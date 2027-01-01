@@ -7,15 +7,13 @@ import { openPracticeLine } from '../../src/app/practiceLine';
 import { LATER, phone, timers } from '../app/real-line';
 import type { Named } from '../../src/desk/history/asked';
 import { form } from './facts';
+import { names } from './names';
 
 /** Always the same numbers for the same seed, so a failure can be looked at again. */
 const dice = (seed: number) => (n: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor((seed / 2 ** 32) * n); };
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 let number = 0;
 const uuid = () => `00000000-0000-4000-8000-${String(++number).padStart(12, '0')}`;
-
-/** What only the newer contract puts into a receipt, by its job. The door of the older one would not let it in, so the store adds it. */
-export const names = new Map<string, Partial<Named>>();
 
 type Way = 'restore' | 'undo' | 'cut';
 /** What the page says now. `entry` of a cut: null = it says that there was none. */
@@ -255,7 +253,7 @@ export async function run(seed: number, show: Show, steps = 45): Promise<string[
       const shop = this.shop();
       const saved = [...this.now().page?.jobs.values() ?? []].filter((j) => j.state === 'saved' && j.kind === 'add');
       const at = kind === 'cut' ? 'now' : one(saved)?.id;
-      if (!shop || !at || this.now().page!.needSnapshot) return;
+      if (!shop || !at || this.now().page?.needSnapshot !== false) return;
       this.question = { kind, at };
       this.dead = false;
       this.was = this.seen(kind, at);
@@ -281,7 +279,7 @@ export async function run(seed: number, show: Show, steps = 45): Promise<string[
     const say = (what: string) => wrong.add(`${what} (seed ${seed}, ${at})`);
     const now = tab.now();
     tab.face.changed?.();
-    const key = `${now.shopId} ${now.phone.mode} ${now.sees}`;
+    const key = `${now.shopId} ${now.phone.mode} ${now.sees} ${now.link === 'ended'}`;
     if (key !== tab.saw) { if (tab.saw && !/^undefined/.test(tab.saw)) { tab.gave = []; tab.cleared++; if (tab.question) tab.dead = true; } tab.saw = key; }
     if (tab.question) {
       const is = tab.seen(tab.question.kind, tab.question.at);

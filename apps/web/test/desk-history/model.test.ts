@@ -10,7 +10,7 @@ import { run, type Show } from './model';
 
 vi.mock('../../src/app/now', async (original) => {
   const real = await original<typeof import('../../src/app/now')>();
-  const { names } = await import('./model');
+  const { names } = await import('./names');
   return {
     ...real,
     /** The receipts get what only the newer contract has. And a line that was left does not write any more, as in useLine. */

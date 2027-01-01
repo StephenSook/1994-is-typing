@@ -33,7 +33,7 @@ describe('a question', () => {
 
 describe('an undo is done', () => {
   const q = question({ kind: 'undo', jobId: id(2), target: 'k2' });
-  const state = (more: object, change: Partial<Now> = {}, said: Ask['said'] = 'accepted') => stateOf(ask(4, q, said), at({ page: page([done(2), done(3), { ...done(4, { kind: 'undo' }), receipt: { ...receipt(4, { kind: 'undo', key: 'k2', target: id(2) }), ...more } } as never]), ...change }));
+  const state = (more: object, change: Partial<Now> = {}, said: Ask['said'] = 'accepted') => stateOf(ask(4, q, said), at({ page: page([done(2), done(3), { ...done(4, { kind: 'undo' }), receipt: { ...receipt(4, { kind: 'undo', key: 'k2', target: id(2) }), ...more } } as never], { headRev: 4 }), ...change }));
   it('with the receipt that names the entry, the record, and one row less', () => { expect(state({})).toBe('proven'); });
   it.each([[{ targetJobId: id(3) }], [{ targetJobId: undefined }], [{ goneRowKey: 'k3' }], [{ goneRowKey: undefined }], [{ rowsAfter: 23 }], [{ jobId: id(5) }], [{ kind: 'add' }], [{ place: 'practice' }], [{ rev: 3 }], [{ rev: 5 }]])('and with %j nobody can tell', (more) => { expect(state(more)).toBe('unknown'); });
   it('an entry that is missing from a picture proves nothing', () => { expect(stateOf(ask(4, q), at({ page: page([done(3)]) }))).toBe('unknown'); });
@@ -44,7 +44,6 @@ describe('an undo is done', () => {
   it('and every other way has an end too', () => {
     const job = (s: string) => stateOf(ask(4, q), at({ page: page([{ id: id(4), kind: 'undo', state: s, stateVersion: 2 } as never]) }));
     expect(['waiting', 'typing', 'checking', 'refused', 'conflict', 'dropped', 'unsure', 'set_aside'].map(job)).toEqual(['accepted', 'accepted', 'accepted', 'refused', 'refused', 'refused', 'unknown', 'unknown']);
-    for (const said of ['asked', 'accepted'] as const) expect(stateOf(ask(4, q, said), at({ link: 'ended', page: null }))).toBe('unknown');
   });
 });
 

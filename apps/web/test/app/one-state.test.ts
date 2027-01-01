@@ -101,7 +101,7 @@ it('every call that names a job names its shop too', async () => {
   others.take_keyboard = async ({ request_id }) => waitingJob({ id: request_id as string, kind: 'desk' });
   await page.line.read(ID);
   await page.line.undo(await page.line.previewUndo(ID));
-  await page.line.restore(question(page.now.get(), 'restore', '3', ID)!);
+  await page.line.restore({ ...question(page.now.get(), 'cut', '3')!, kind: 'restore' });
   await page.line.takeKeyboard();
   const named = calls.filter(([name]) => name !== 'add_job');
   expect(new Set(named.map(([name]) => name))).toEqual(new Set(['read_job', 'preview_undo', 'request_undo', 'restore_copy', 'take_keyboard']));

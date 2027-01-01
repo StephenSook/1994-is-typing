@@ -63,7 +63,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   const mine = () => now.set({ mine: session.list(shop?.shopId) });
   /** An answer that is older than another one about the same entry is thrown away. `visit`: and so is one that was asked for before the page let go. */
-  const answered = (job: JobInSnapshot, visit = now.get().visit) => {
+  const answered = (job: JobInSnapshot, visit: number | undefined) => {
     learn(job.id, { it: 'answer' });
     mine();
     const { answers } = now.get();
@@ -227,7 +227,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       shopId, onError, readJob: readOwn,
       // The machine can have named it while it waited here. Then it is there already, and is only asked about.
       send: (job) => (entryOf(job.id)?.taken ? readOwn(job.id) : fresh(job.id, () => api.addJob(job))),
-      onChange: (_, answer) => { if (answer) answered(answer); count(); void refused(); },
+      onChange: (_, answer) => { if (answer) answered(answer, now.get().visit); count(); void refused(); },
       mayGo(id) {
         const entry = entryOf(id);
         if (session.shop()?.shopId !== shopId || (entry && !session.mark(id, after(entry, { it: 'goes' })))) return false;
@@ -478,7 +478,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       inThisShop(q.shopId);
       if (q.kind !== 'cut') {
         const job = await known({ id, shopId: q.shopId });
-        if (job && told(now, id, { said: 'accepted' })) answered(job);
+        if (job && told(now, id, { said: 'accepted' })) answered(job, now.get().visit);
         return;
       }
       if (said === 'unknown' && cutId) { told(now, id, { said: 'accepted' }); return followCut(id, cutId); }

@@ -21,23 +21,26 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
   const go = (change: () => void) => { had.current = !!self.current?.contains(document.activeElement); change(); };
   useLayoutEffect(() => { if (had.current) self.current?.querySelector<HTMLElement>('[data-first]')?.focus(); had.current = false; });
   // The shop can need minutes. Whoever says no, or whose question is over, does not wait for it any longer.
-  useEffect(() => {
-    if (!q || !previewUndo) return;
-    const own = new AbortController();
-    void previewUndo(target, own.signal, q.shopId).then((preview) => {
-      if (own.signal.aborted) return;
-      const file = (form as { file?: string }).file ?? preview?.gone[0]?.file;
-      const key = preview?.gone.find((row) => row.file === file)?.key;
-      const good = preview?.targetJobId === target && preview.expectedHead === q.head && key !== undefined;
-      go(() => { if (good) setAnswer({ to: q, preview, key }); else { leave(); setNone(true); } });
-    });
-    return () => own.abort();
-    // Only a new question asks the shop.
-  }, [q]);
+  const waiting = useRef<{ q: Question; end: AbortController }>(undefined);
+  useEffect(() => { if (waiting.current?.q !== q) waiting.current?.end.abort(); }, [q]);
+  useEffect(() => () => waiting.current?.end.abort(), []);
   if (!previewUndo || !undo) return null;
 
   const keep = () => go(leave);
-  const start = () => go(() => { setNone(false); ask(open(now, 'undo', '', target)); });
+  const start = () => {
+    const next = open(now, 'undo', '', target);
+    go(() => { setNone(false); ask(next); });
+    if (!next) return;
+    const end = new AbortController();
+    waiting.current = { q: next, end };
+    void previewUndo(target, end.signal, next.shopId).then((preview) => {
+      if (end.signal.aborted) return;
+      const file = (form as { file?: string }).file ?? preview?.gone[0]?.file;
+      const key = preview?.gone.find((row) => row.file === file)?.key;
+      const good = preview?.targetJobId === target && preview.expectedHead === next.head && key !== undefined;
+      go(() => { if (good) setAnswer({ to: next, preview, key }); else { leave(); setNone(true); } });
+    });
+  };
   const details = `goes-${target}`;
   if (q && answer?.to === q) {
     const { preview, key } = answer;
