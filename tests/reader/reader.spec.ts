@@ -49,14 +49,19 @@ class Visit {
   async quiet(ms: number) {
     for (let count = -1; count !== this.heard.length;) { count = this.heard.length; await pause(ms); }
   }
+  /**
+   * Goes on until the words are spoken, over this many places at most. VoiceOver sometimes says "Last form element" in the middle of the form and
+   * stays where it is, and the next try goes on. That is no new place, so it is not counted, but it may not happen more often than there are places.
+   */
   async until(words: string, how: 'nextHeading' | 'nextControl', most: number) {
     const spoken: string[] = [];
-    for (let i = 0; i < most; i++) {
+    for (let places = 0, stays = 0; places < most && stays <= most;) {
       const now = await this.step(how === 'nextHeading' ? 'next heading' : 'next control', this.reader[how]);
       if (now.some((one) => holds(one, words))) return;
       spoken.push(...now);
+      if (now.some((one) => plain(one).startsWith('Last '))) stays++; else places++;
     }
-    throw Error(`"${words}" was not spoken in ${most} steps, but: ${spoken.join(' / ') || 'nothing'}`);
+    throw Error(`"${words}" was not spoken in ${most} places, but: ${spoken.join(' / ') || 'nothing'}`);
   }
   /**
    * Opens the page and comes to the empty form. The example stays as long as somebody may be listening to it, and then "Your turn" ends it.
@@ -167,10 +172,20 @@ plainTest('a walk that stops says what was heard instead, and its log does not c
   const heard: Heard[] = [];
   const reader = { voice: 'stand-in', heard, beats: () => 0, stop: () => undefined, nextControl: async () => { heard.push({ at: Date.now(), words: heard.length ? 'Name edit text' : 'Use an example button' }); } } as unknown as Reader;
   const walk = visiting(page, reader, 'a walk that stops', (visit) => visit.until('Your turn', 'nextControl', 2));
-  await expect(walk).rejects.toThrow('"Your turn" was not spoken in 2 steps, but: Use an example button / Name edit text');
+  await expect(walk).rejects.toThrow('"Your turn" was not spoken in 2 places, but: Use an example button / Name edit text');
   const log = readFileSync(join(import.meta.dirname, 'out', 'rehearsal-a-walk-that-stops.md'), 'utf8');
-  expect(log).toContain('It stopped before its end: "Your turn" was not spoken in 2 steps');
+  expect(log).toContain('It stopped before its end: "Your turn" was not spoken in 2 places');
   expect(log).not.toContain('No fault found');
+});
+
+plainTest('a voice that stays where it is takes no place away, and is not asked for ever', async ({ page }) => {
+  const walk = (says: string[]) => {
+    const heard: Heard[] = [];
+    const reader = { voice: 'stand-in', heard, beats: () => 0, stop: () => undefined, nextControl: async () => { heard.push({ at: Date.now(), words: says[heard.length % says.length]! }); } } as unknown as Reader;
+    return new Visit(page, reader).until('Save', 'nextControl', 2).then(() => heard.length, (error: Error) => `${heard.length} ${error.message.split(",")[0]}`);
+  };
+  expect(await walk(['More button', 'Last form element More button', 'Save button'])).toBe(3);
+  expect(await walk(['Last form element More button'])).toBe('3 "Save" was not spoken in 2 places');
 });
 
 test('one save', async ({ visit }) => {
