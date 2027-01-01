@@ -238,8 +238,22 @@ impl Frame {
         let mut got: Vec<Shown> = Vec::new();
         for row in 0..self.rows {
             let line = self.letters(table, row);
+            let sign = |c: &char| matches!(c, '-' | '=' | ':' | '─');
+            let mut names: Vec<(usize, usize, String)> = Vec::new();
             for (at, len, key) in key_names(&line) {
-                let (before, after): (String, String) = (line[..at].iter().collect(), line[at + len..].iter().collect());
+                // In `DEL-delete`, `F3=End` and `Ins Insert` the second name is the word of the first one, and no key.
+                let word = names.last().is_some_and(|(from, n, first)| {
+                    let between = &line[from + n..at];
+                    between.iter().all(|c| sign(c) || *c == ' ') && (between.iter().any(sign) || *first == key)
+                });
+                if !word {
+                    names.push((at, len, key));
+                }
+            }
+            for (i, (at, len, key)) in names.iter().cloned().enumerate() {
+                // The word of a key ends where the next key begins.
+                let end = names.get(i + 1).map_or(COLS, |next| next.0);
+                let (before, after): (String, String) = (line[..at].iter().collect(), line[at + len..end].iter().collect());
                 let closed = after.trim_start_matches([' ', '>', ')', ']', '}']);
                 let named = closed.trim_start_matches(['-', '=', ':', '─', ' ']);
                 let left = before.trim_end_matches(['<', '(', '[', '{']);
@@ -257,6 +271,10 @@ impl Frame {
                 }
             }
         }
+        // A key that takes something away or leaves, here or by its name, is never offered as the key for a new record.
+        let away = |s: &Shown| matches!(s.role, Role::Danger | Role::Leave) || matches!(s.key.as_str(), "Delete" | "Backspace" | "Esc");
+        let away: Vec<String> = got.iter().filter(|s| away(s)).map(|s| s.key.clone()).collect();
+        got.iter_mut().filter(|s| s.role == Role::Add && away.contains(&s.key)).for_each(|s| s.role = Role::Other);
         got
     }
 

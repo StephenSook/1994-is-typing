@@ -507,6 +507,15 @@ class Keys(Case):
             self.copy(p, allowed=given).press("F3")
         self.assertEqual((p.keys(), given.all), ([], {}))
 
+    def test_the_key_for_a_new_record_is_never_delete(self):
+        """The foot line of Alankar. Delete in front of INS-insert is the word of DEL, and it takes the shown record away."""
+        p = Program([(8, 2, "Name : SAMPLE"), (24, 3, "F2-print  F4-edit  F7-select DEL-delete  INS-insert   ESC-go to main menu")], (), (8, 73))
+        given = Allowed(self.top.name, begins=True)
+        c = self.copy(p, allowed=given)
+        with self.assertRaises(one.Danger):
+            c.add()
+        self.assertEqual([list(one["keys"]) for one in given.all.values()], [["Insert"]])
+
     def test_a_cursor_that_a_key_moved_still_counts(self):
         p = Program([(9, 5, "3. Files"), (10, 5, "5. Void")], (), (9, 4), lambda p, key: setattr(p, "cursor_at", (p.cursor_at[0] + 1, 4)))
         given = Allowed(self.top.name, begins=True)

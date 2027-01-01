@@ -3,7 +3,7 @@
 use finder::learn::danger::{self, Press};
 use finder::learn::look::{self, Around, Asks, Frame, Told};
 use finder::learn::private::Private;
-use finder::learn::words::Judged;
+use finder::learn::words::{Judged, Role};
 
 fn table() -> text::Table {
     text::Table::by_name("cp437").expect("cp437")
@@ -158,6 +158,62 @@ fn a_text_of_a_person_is_hidden_and_the_rest_is_not() {
     // A dangerous word inside such a text still counts, and nobody writes down which one it was.
     let f = screen(&[(3, 5, "Name:"), (9, 12, "delete99")]);
     assert_eq!(refused(&f, &table(), &Press::Key("F2".into()), &around(&["delete99"])).as_deref(), Some("a word on a hidden place"));
+}
+
+/// The word behind one key can be the name of another key. A key that deletes, erases or leaves is never the key for a new record.
+#[test]
+fn the_word_of_a_key_is_no_key() {
+    let all =
+        |line: &str| -> Vec<(String, String)> { screen(&[(24, 2, line)]).keys(&table()).into_iter().map(|s| (s.key, s.word)).collect() };
+    let is = |key: &str, word: &str| (key.to_owned(), word.to_owned());
+    // The foot line of Alankar.
+    assert_eq!(
+        all("F2-print  F4-edit  F7-select DEL-delete  INS-insert   ESC-go to main menu"),
+        [
+            is("F2", "print"),
+            is("F4", "edit"),
+            is("F7", "select"),
+            is("Delete", "delete"),
+            is("Insert", "insert"),
+            is("Esc", "go to main menu")
+        ]
+    );
+    assert_eq!(all("F3=End  INS=New"), [is("F3", "End"), is("Insert", "New")]);
+    let add = |lines: &[(usize, usize, &str)]| -> Vec<String> {
+        screen(lines).keys(&table()).into_iter().filter(|s| s.role == Role::Add).map(|s| s.key).collect()
+    };
+    for (line, key) in [
+        ("DEL-delete  INS-insert", "Insert"),
+        ("INS=insert DEL=delete", "Insert"),
+        ("DEL=delete INS=insert", "Insert"),
+        ("INS: insert  DEL: delete", "Insert"),
+        ("Del Delete  Ins Insert", "Insert"),
+        ("F2-delete F3-new", "F3"),
+        ("F3-new F2-delete", "F3"),
+        ("F2=Insert  F3=Delete", "F2"),
+        ("F2=Delete  F3=Insert", "F3"),
+        ("F8-erase F9=Add  F10:quit", "F9"),
+        ("<Del> Delete  <Ins> Insert", "Insert"),
+    ] {
+        assert_eq!(add(&[(24, 2, line)]), [key], "{line}");
+    }
+    // No key at all is better than one of these.
+    for line in [
+        "DEL-delete New",
+        "DEL=New",
+        "Delete  INS",
+        "Delete New",
+        "ESC-new",
+        "F2=New or delete",
+        "F2-quit new",
+        "F3=erase  New",
+        "F3-Delete Insert",
+    ] {
+        assert!(add(&[(24, 2, line)]).is_empty(), "{line}: {:?}", add(&[(24, 2, line)]));
+    }
+    // The same key says two things on two lines.
+    assert!(add(&[(3, 2, "F5=New"), (24, 2, "F5=Delete")]).is_empty());
+    assert!(add(&[(3, 2, "F5=Quit"), (24, 2, "F5=New")]).is_empty());
 }
 
 /// The yes of a person is for one key on one screen: every letter, every colour and the cursor.
