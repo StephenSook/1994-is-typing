@@ -55,17 +55,23 @@ class Visit {
     throw Error(`"${words}" was not spoken in ${most} steps, but: ${spoken.join(' / ') || 'nothing'}`);
   }
   /**
-   * Opens the page, lets the example go by and comes to the empty form. "Your turn" is no part of this way: six seconds after "Saved" the
-   * example goes by itself, the keys of VoiceOver do not stop that clock, and it needs eight seconds and more to come into the page.
+   * Opens the page and comes to the empty form. The example stays as long as somebody may be listening to it, and then "Your turn" ends it.
+   * An older page took it away by itself after six seconds, before the voice was in the page. Then the form is empty already.
    */
   async arrive() {
     await this.page.goto('/');
     await expect(this.page.locator('.ph-foot [role=status]')).toContainText('Saved', { timeout: 60000 });
-    await expect(this.page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     await this.quiet(SETTLE * 2);
     expect(this.reader.beats(), 'somebody listens').toBeGreaterThan(0);
     await this.step('goes into the page', this.reader.begin);
     await this.until('New customer', 'nextHeading', 6);
+    if (await this.page.getByRole('button', { name: 'Your turn', exact: true }).isVisible()) {
+      await this.until('Your turn', 'nextControl', 6);
+      const spoken = await this.step('presses it', this.reader.act);
+      // The button is gone, so the page must bring the person to the head of the empty form.
+      if (!spoken.some((one) => holds(one, 'New customer'))) this.faults.push(`after "Your turn" the head of the form was not spoken, but: ${spoken.join(' / ') || 'nothing'}`);
+    }
+    await expect(this.page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   }
   /** Comes to the first box by the voice alone. */
   async firstBox() {
