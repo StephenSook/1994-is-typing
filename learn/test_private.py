@@ -5,7 +5,7 @@ It needs no old program and no container: the two other sides are played by smal
 import ast, concurrent.futures, contextlib, io, json, os, pathlib, pty, re, subprocess, sys, tempfile, types, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import ask, cloud, learn, one, out, ready, texts
+import allow, ask, cloud, learn, one, out, ready, texts
 
 SECRET = "hunter2x"
 
@@ -657,6 +657,20 @@ class Map(unittest.TestCase):
         for same in (None, "Consorcios"):  # with no other way the letters stay, and the whole map is not ready
             box, _ = took(dict(S=same, N=same))
             self.assertEqual((sorted(box["choices"]), box.get("further")), (["N", "S"], None))
+
+    def test_a_yes_to_several_keys_is_asked_again_and_is_never_a_yes_to_all(self):
+        """Red before: the word yes was a silent no for every key."""
+        one = dict(lines=["Form"], cursor=[0, 0], labels=[], keys={"Enter": None, "End": None})
+
+        def said(*answers):
+            left, told = list(answers), []
+            out = types.SimpleNamespace(show=lambda *_: None, ask=lambda _: left.pop(0), say=told.append)
+            return allow.at_terminal(one, None, out), len(told), len(left)
+
+        self.assertEqual(said("yes", "2"), ({"Enter": False, "End": True}, 1, 0))
+        self.assertEqual(said("yes", "yes", "yes", "1"), ({"Enter": False, "End": False}, 3, 1))
+        for no in ("", "none", "no"):
+            self.assertEqual(said(no, "1"), ({"Enter": False, "End": False}, 0, 1))
 
     def test_the_value_of_a_box_does_not_belong_in_the_keys_back(self):
         k = learn.Learner.__new__(learn.Learner)

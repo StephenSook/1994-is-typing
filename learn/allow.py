@@ -111,7 +111,12 @@ def at_terminal(one, whole=None, out=PLAIN):
     out.show("", *rows, "", *about(one, keys))
     if len(keys) == 1:
         return {keys[0]: out.ask("May it? (yes or no): ").lower() in ("y", "yes")}
-    return chosen(keys, out.ask("Which of these may it press? (the numbers, like 1 or 1 3, or none): "))
+    for _ in range(3):
+        answer = out.ask("Which of these may it press? (the numbers, like 1 or 1 3, or none): ")
+        if answer.strip().lower() in ("", "none", "no", "n") or any(chosen(keys, answer).values()):
+            break
+        out.say("That names no key, so it counts as a no for all of them. Each key needs its own number.")
+    return chosen(keys, answer)
 
 
 def chosen(keys, answer):
