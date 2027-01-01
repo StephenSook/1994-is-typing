@@ -1,0 +1,59 @@
+{
+  "from": "the clean book",
+  "did": [
+    "the setup program of the register, page \"Passwords & Name\", the name \"SAMPLE SHOP MNOPQRSTU\" over the old one, Esc, F1",
+    "the computer is switched off"
+  ],
+  "saw": [
+    "REGISTER NAME:SAMPLE SHOP MNOPQRSTU",
+    "File name = KEYSHOP.POS Register name = SAMPLE SHOP MNOPQRSTU"
+  ],
+  "name": "SAMPLE SHOP MNOPQRSTU",
+  "before": {
+    "POLE.DAT 0 to 39": "524547495354455220495320434c4f53454420202020504c454153452055534520414e4f54484552",
+    "KEYSHOP.POS 26 to 51": "53414d504c452053484f50202020202020202020202020202020"
+  },
+  "after": {
+    "POLE.DAT 0 to 39": "524547495354455220495320434c4f53454420202020504c454153452055534520414e4f54484552",
+    "KEYSHOP.POS 26 to 51": "53414d504c452053484f50204d4e4f5051525354552020202020"
+  },
+  "parent": "f26b7ddaa1353ba4d90d943f95cdfb6e9726245b5b0e781b1faa3b25b24a1b35",
+  "sha": "42b95fa9dfeb9c72849ca6c3754a82bc67fbe7a1e083eb0f493388b85890f2ee",
+  "sizes": {},
+  "changes": {
+    "KEYSHOP.POS": [
+      [
+        10,
+        "2f6de93d577c25510f4dc91d775c0571"
+      ],
+      [
+        38,
+        "4d4e4f505152535455202020202020203a67abe78c3fb41a1a478bc7ac1f943a"
+      ],
+      [
+        120,
+        "f1336a07985fc6cfd1134a27b87fe6ef"
+      ],
+      [
+        208,
+        "3852bbc44796539118729be467b673b1ad675e3e3f48f2178d477e1e1f68d237"
+      ],
+      [
+        711,
+        "000000000000000000"
+      ],
+      [
+        784,
+        "6a536f092213bdf04a734f2902339dd0"
+      ],
+      [
+        1544,
+        "47dea653f01db73b67fe8673d03d971b2000"
+      ],
+      [
+        23920,
+        "86a5be856d2ef89fa6859ea54d0ed8bfc5ee172610f9b19fe5ce370630d991bfc240481fbbf2573ee260683f9bd2771ec9c6db2a835b1788e9e6fb0aa37b37a8f0beb5dbb2414f68d09e95fb92616f48a9616505538f90dd8941452573afb0fd"
+      ]
+    ]
+  }
+}

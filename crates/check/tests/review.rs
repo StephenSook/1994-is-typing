@@ -114,8 +114,16 @@ fn finding_05_the_second_of_two_equal_names_has_no_entry() {
     file(&mut without, "SOCIOS.DBF")[name(1)].copy_from_slice(&new);
     index_again(&mut without);
     *file(&mut lost, "SOCIOS01.CDX") = without.files["SOCIOS01.CDX"].clone();
-    assert_eq!(away("desk", &i, &before, &lost, &keys), Err("side"));
-    assert_eq!(records(&i.map, &lost), Err("side"));
+    // That is what the program does (camera3-same-name-edit.json), so it is right, and the answer names the second one.
+    let job = saves::job_on_the_book("desk", &i, &before, &lost, &keys);
+    let said = saves::ask(&job, &before, &lost, None).expect("as the program does it");
+    assert_eq!(
+        said.not_in_index.iter().map(|n| (n.key.trim().to_owned(), n.same_as.clone())).collect::<Vec<_>>(),
+        [(key(1).trim().to_owned(), None)]
+    );
+    assert_eq!(records(&i.map, &lost), records(&i.map, &after), "no record is missing in the list");
+    // When both had a key, nobody may lose it.
+    assert_eq!(away("desk", &i, &after, &lost, &[]), Err("side"));
 }
 
 #[test]

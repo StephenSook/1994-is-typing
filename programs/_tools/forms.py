@@ -118,8 +118,8 @@ FORMS = {
         "title": (5, "FICHA DE CADASTRO DE SOCIOS"), "masked": [[0, 66, 14], [7, 55, 5]],
         "openRow": {"by": "last", "keys": [key("Down", "Cadastramento"), key("Down"), key("Enter"), key("Enter", "Consulta por N"), text("F", "FINAL"), key("Enter")]},
         "side": [side("SOCIOS.DBF", "header", "the date of the last change and the number of rows"), side("SOCIOS.DBF", "counter", "0 on a new member: films out now", "NUME_FITAS"),
-                 side("SOCIOS.DBF", "counter", "0 on a new member: credit card", "FICHA_CRED"), side("SOCIOS01.CDX", "index", "its own list by number"),
-                 side("SOCIOS02.CDX", "index", "its own list by name")],
+                 side("SOCIOS.DBF", "counter", "0 on a new member: credit card", "FICHA_CRED"), side("SOCIOS01.CDX", "index", "its own list by name"),
+                 side("SOCIOS02.CDX", "index", "its own list by number")],
         "danger": [("Exclus\u00f5es", {"text": "E"})],
     },
     "dhpos": {
@@ -140,6 +140,7 @@ FORMS = {
         "openRow": {"by": "last", "keys": [text("3", "File Maintenance"), key("Enter"), text("2", "Vendor list"), key("Enter"), key("End", "STOCK NUMBER"), key("Up")]},
         "side": [*[side("KEYSHOP.TBL", "counter", "0 on a new line. This form never changes it", c) for c in ("CATEGORY", "SOLD", "VALUE", "ONHAND", "COST", "MODEL", "PACK")],
                  side("KEYSHOP.IDX", "index", "one byte for each line: the stock number modulo 256"), side("KEYSHOP.POS", "counter", "the register's own totals and time"),
+                 side("NULL1", "counter", "the totals of the day, printed anew with each start"), side("NULL2", "counter", "the same page once more"),
                  side("POLE.DAT", "counter", "the words for the price sign on the counter"), side("WLSDFKJN.DRY", "counter", "the last thing it printed")],
         "danger": [("Set Date/Time", {"text": "6"}), ("Read inventory", {"text": "9"}), ("Move/Export lines", {"key": "F5"})],
     },

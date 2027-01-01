@@ -161,6 +161,9 @@ fn full([year, month, day]: [u8; 3]) -> (u32, u8, u8) {
 pub fn printed_day(days: Option<&MachineDays>, text: &[u8], kind: JobKind) -> bool {
     let (Some(days), Ok(text)) = (days, std::str::from_utf8(text)) else { return false };
     let [month, day, year] = text.split('-').collect::<Vec<_>>()[..] else { return false };
+    if [month.len(), day.len(), year.len()] != [2, 2, 4] {
+        return false;
+    }
     let written = format!("{year}{month}{day}");
     book::is_day(&written) && (days.has(&written, kind == JobKind::Desk) || kind == JobKind::Undo && written < days.end)
 }

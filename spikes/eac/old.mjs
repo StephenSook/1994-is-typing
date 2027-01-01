@@ -23,7 +23,7 @@ await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
 const browser = await chromium.launch();
 // The maths chip of this emulator is not exact enough: with it the program calls the tax number 111.222.399-12 wrong, which it took in the
 // other emulator. NO87 is a name that the program itself looks for. It then counts without the chip.
-const conf = (start) => `[dosbox]
+const conf = (start, day) => `[dosbox]
 machine=svga_s3
 memsize=16
 [cpu]
@@ -36,13 +36,14 @@ sbtype=none
 @echo off
 mount c book
 c:
-date 12-31-2026
+date ${day}
 config -securemode
 set NO87=1
 ${start.split(';').join('\n')}
 `;
 export const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
-const KEYS = { Enter: [13, 0x1c], Esc: [27, 0x01], Backspace: [8, 0x0e], Insert: [0, 0x52], End: [0, 0x4f], Up: [0, 0x48], Left: [0, 0x4b], Right: [0, 0x4d], Down: [0, 0x50] };
+const KEYS = { Enter: [13, 0x1c], Esc: [27, 0x01], Backspace: [8, 0x0e], Insert: [0, 0x52], End: [0, 0x4f], Up: [0, 0x48], Left: [0, 0x4b], Right: [0, 0x4d], Down: [0, 0x50],
+  Home: [0, 0x47], PageUp: [0, 0x49], PageDown: [0, 0x51], Delete: [0, 0x53], Tab: [9, 0x0f], ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`F${i + 1}`, [0, 0x3b + i]])) };
 const ROWS = ['1234567890-=', 'qwertyuiop[]', "asdfghjkl;'`", '\\zxcvbnm,./'];
 const SCANS = Object.fromEntries(ROWS.flatMap((row, r) => [...row].map((c, i) => [c, [0x02, 0x10, 0x1e, 0x2b][r] + i])));
 SCANS[' '] = 0x39;
@@ -50,11 +51,11 @@ const SHIFT = Object.fromEntries([...'!@#$%^&*()_+{}:"~|<>?'].map((c, i) => [c, 
 const scanOf = (c) => SCANS[SHIFT[c] ?? c.toLowerCase()] ?? 0; // a letter above 126 has none
 
 /** One computer with the files, and `start` typed. `letters` is the code page, `ignore` the cells that change by themselves. */
-export async function computer(files, start, { toByte, toLetter }, ignore = []) {
+export async function computer(files, start, { toByte, toLetter }, ignore = [], day = '12-31-2026') {
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.waitForFunction(() => document.title === 'ready');
-  await page.evaluate(([f, c]) => window.start(f, c), [files.map(([n, b]) => [n, b.toString('base64')]), conf(start)]);
+  await page.evaluate(([f, c]) => window.start(f, c), [files.map(([n, b]) => [n, b.toString('base64')]), conf(start, day)]);
   const look = () => page.evaluate(() => window.look());
   const quiet = new Set(ignore.flatMap(([r, c, n]) => Array.from({ length: n }, (_, i) => r * 80 + c + i)));
   /** The screen, after nothing moved on it for a moment. */

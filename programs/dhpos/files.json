@@ -1,21 +1,52 @@
 [
+  {"file": "FORKED/AKLJHN.FGH", "role": "kept", "later": true, "why": "made with the first sale at the desk. Nobody can read it"},
   {"file": "KEYSHOP.DAT", "role": "kept", "why": "empty in the book of the maker. We have never seen anything in it"},
+  {"file": "KEYSHOP.HR", "role": "kept", "later": true, "why": "made with the first sale at the desk. One line with the day, the time and the total"},
   {"file": "KEYSHOP.IDX", "role": "index", "of": "KEYSHOP.TBL"},
+  {"file": "KEYSHOP.KIT", "role": "kept", "later": true, "why": "made with the first sale at the desk. The number of the sale and the items"},
+  {"file": "KEYSHOP.KT1", "role": "kept", "later": true, "why": "made with the first sale at the desk. The same bytes as KEYSHOP.KIT"},
   {"file": "KEYSHOP.POS", "role": "counter", "size": 37200, "ranges": [
-    {"at": 0, "len": 1, "holds": "count", "what": "goes up by one each time the program runs"},
-    {"at": 627, "len": 1, "holds": "count", "what": "makes the same step as byte 0. Nobody has told us why it stands there twice"}
+    {"at": 0, "len": 2, "holds": "count", "rounds": {"last": 9999, "at": 79, "whole": 627, "wholeLast": 32766}, "what": "goes up by one each time the program starts and with each sale. The slip shows it with four digits"},
+    {"at": 79, "len": 1, "holds": "withCount", "what": "how often that number began again at 0. Real runs show 0 to 3"},
+    {"at": 627, "len": 2, "holds": "withCount", "what": "the same number. It goes on after 9999 and begins again after 32766"}
   ], "why": "the totals of the register and the name of the shop"},
   {"file": "KEYSHOP.TBL", "role": "table"},
-  {"file": "NULL1", "role": "kept", "why": "an empty till slip that came with the program"},
-  {"file": "NULL2", "role": "kept", "why": "an empty till slip that came with the program"},
+  {"file": "NULL1", "role": "words", "frame": "01a85cd0367d5e0022befbed0b0599f727c77b5721a69ed947af5889b1eb23cf", "ranges": [
+    {"at": 140, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "cash sales"},
+    {"at": 155, "len": 7, "holds": "number", "of": [{"file": "KEYSHOP.POS", "at": 346, "len": 4}, {"file": "KEYSHOP.POS", "at": 360, "len": 4}], "what": "how many of them"},
+    {"at": 632, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "net sales"},
+    {"at": 700, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "gross sales"},
+    {"at": 802, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "cash of this register"},
+    {"at": 911, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "cash in the register"},
+    {"at": 1335, "len": 14, "holds": "number", "of": [{"file": "KEYSHOP.POS", "at": 346, "len": 4}, {"file": "KEYSHOP.POS", "at": 360, "len": 4}], "what": "how many sales"},
+    {"at": 1540, "len": 14, "holds": "number", "of": [{"file": "KEYSHOP.POS", "at": 346, "len": 4}, {"file": "KEYSHOP.POS", "at": 360, "len": 4}], "what": "how many sales and everything else"}
+  ], "why": "the totals of the day as it prints them. It writes them anew with each start"},
+  {"file": "NULL2", "role": "words", "frame": "01a85cd0367d5e0022befbed0b0599f727c77b5721a69ed947af5889b1eb23cf", "ranges": [
+    {"at": 140, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "cash sales"},
+    {"at": 155, "len": 7, "holds": "number", "of": [{"file": "KEYSHOP.POS", "at": 346, "len": 4}, {"file": "KEYSHOP.POS", "at": 360, "len": 4}], "what": "how many of them"},
+    {"at": 632, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "net sales"},
+    {"at": 700, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "gross sales"},
+    {"at": 802, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "cash of this register"},
+    {"at": 911, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "cash in the register"},
+    {"at": 1335, "len": 14, "holds": "number", "of": [{"file": "KEYSHOP.POS", "at": 346, "len": 4}, {"file": "KEYSHOP.POS", "at": 360, "len": 4}], "what": "how many sales"},
+    {"at": 1540, "len": 14, "holds": "number", "of": [{"file": "KEYSHOP.POS", "at": 346, "len": 4}, {"file": "KEYSHOP.POS", "at": 360, "len": 4}], "what": "how many sales and everything else"}
+  ], "why": "the totals of the day as it prints them. It writes them anew with each start"},
   {"file": "POLE.DAT", "role": "words", "size": 80, "ranges": [
-    {"at": 0, "len": 40, "holds": "words", "words": ["WELCOME TO                   SAMPLE SHOP", "REGISTER IS CLOSED    PLEASE USE ANOTHER"], "what": "the two lines of the sign, 20 letters each"},
+    {"at": 0, "len": 40, "holds": "words", "words": ["WELCOME TO          ~~~~~~~~~~~~~~~~~~~~", "REGISTER IS CLOSED    PLEASE USE ANOTHER"], "name": {"file": "KEYSHOP.POS", "at": 26, "len": 26}, "what": "the two lines of the sign, 20 letters each, with the name of the shop at the right end of the second one"},
     {"at": 58, "len": 1, "holds": "any", "what": "one byte behind the words. It was 35 before and 36 or 37 after a run, and nobody knows what it counts"}
   ], "why": "the words for the price sign on the counter"},
   {"file": "TIMING.DAT", "role": "kept", "why": "one number. Nobody has told us what the program does with it"},
-  {"file": "WLSDFKJN.DRY", "role": "words", "ranges": [
+  {"file": "WLSDFKJN.DRY", "role": "words", "frame": "a3efea23f1b811a63bc6cb454560489b86b2d9c82d6584b7fc76493e9f7c35e3", "ranges": [
     {"at": 82, "len": 4, "holds": "words", "words": ["9999"], "what": "the number of this run, under the word TRAN"},
     {"at": 116, "len": 5, "holds": "words", "words": ["99:99"], "what": "the time of this run"},
+    {"at": 382, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "cash sales"},
+    {"at": 397, "len": 7, "holds": "number", "of": [{"file": "KEYSHOP.POS", "at": 346, "len": 4}, {"file": "KEYSHOP.POS", "at": 360, "len": 4}], "what": "how many of them"},
+    {"at": 874, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "net sales"},
+    {"at": 942, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "gross sales"},
+    {"at": 1044, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "cash of this register"},
+    {"at": 1153, "len": 15, "holds": "sum", "of": [{"file": "KEYSHOP.POS", "at": 280, "len": 4}, {"file": "KEYSHOP.POS", "at": 316, "len": 4}], "what": "cash in the register"},
+    {"at": 1577, "len": 14, "holds": "number", "of": [{"file": "KEYSHOP.POS", "at": 346, "len": 4}, {"file": "KEYSHOP.POS", "at": 360, "len": 4}], "what": "how many sales"},
+    {"at": 1782, "len": 14, "holds": "number", "of": [{"file": "KEYSHOP.POS", "at": 346, "len": 4}, {"file": "KEYSHOP.POS", "at": 360, "len": 4}], "what": "how many sales and everything else"},
     {"at": 1854, "len": 10, "holds": "day", "what": "the day of this run"}
-  ], "why": "the last thing that it printed"}
+  ], "why": "the last thing that it printed: this page after a start, and the slip after a sale"}
 ]

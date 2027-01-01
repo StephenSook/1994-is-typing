@@ -1,6 +1,7 @@
 //! Tables that the map does not describe. Nobody knows what their fields mean, but every row of them is read and compared.
-use crate::{Input, OtherRows, Reason, View, reason, rows, undo};
-use contract::{JobKind, Table};
+use crate::{Input, OtherRows, Reason, View, reason, rows, tables, undo};
+use contract::{BookSource, JobKind, Table};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
@@ -50,7 +51,9 @@ pub fn check(i: &Input, before: &View, after: &View) -> Result<OtherRows, Reason
 
 /// At the desk a person may change any table of the program, and a book from outside is a new book. But the same program made the
 /// head of every table, and a record that was deleted before stays as it was until its place is used again.
-pub fn whole_book(before: &View, after: &View) -> Result<(), Reason> {
+/// The answer names every deleted row that this job brought or changed. Nobody sees it in the program, but it is in the file.
+pub fn whole_book((before, parent): (&View, &BookSource), (after, child): (&View, &BookSource)) -> Result<Vec<DeletedPlace>, Reason> {
+    let mut named = Vec::new();
     for a in before.tables() {
         let b = after.table(&a.file).ok_or_else(|| reason("file", &a.file, "missing table"))?;
         if !rows::raw(a, before.data(&a.file))?.same_frame(&rows::raw(b, after.data(&a.file))?) {
@@ -68,8 +71,26 @@ pub fn whole_book(before: &View, after: &View) -> Result<(), Reason> {
         if !new.iter().enumerate().all(stays) {
             return Err(reason("rows", &a.file, "a deleted record changed"));
         }
+        let text = |b, row| book::texts_of(b, &a.file, &a.columns, row);
+        for (at, p) in new.iter().enumerate().filter(|(_, p)| !p.lives) {
+            let quiet = old.get(at).is_some_and(|was| {
+                // The list of records already names an item that is gone, and its place is empty then.
+                was.lives && !tables::is_dbf(a) || was.raw[1..] == p.raw[1..] && text(parent, p.raw) == text(child, p.raw)
+            });
+            if !quiet {
+                named.push(DeletedPlace { file: a.file.clone(), row_number: at as u32 + 1 });
+            }
+        }
     }
-    Ok(())
+    Ok(named)
+}
+
+/// A place in a table, counted from one, with a row that is marked as deleted.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeletedPlace {
+    pub file: String,
+    pub row_number: u32,
 }
 
 fn sha(place: &Place) -> String {

@@ -1,0 +1,105 @@
+{
+  "from": "camera3-eac-pair-6",
+  "did": [
+    "SOCIOS, Modificações",
+    "SAMPLE, JOSE ABACATE, Enter: member 23 comes",
+    "write SAMPLE, JOSE CAMELIA over the name",
+    "Enter through all boxes, Confirmar",
+    "no other member: Não"
+  ],
+  "saw": [
+    "search for SAMPLE, JOSE ABACATE: MENSAGEM: Nome Nao Encontrado",
+    "list by name: SAMPLE, JOSE CAMELIA 00023 555-0199 05/06"
+  ],
+  "index": {
+    "before": {
+      "rows": 24,
+      "members": [
+        "21 SAMPLE, URSULA UMBUZEIRO",
+        "22 SAMPLE, VITOR VIDEIRAL",
+        "23 SAMPLE, JOSE ABACATE",
+        "24 SAMPLE, JOSE ABACATE"
+      ],
+      "byName": 23,
+      "jose": [
+        {
+          "row": 23,
+          "member": 23,
+          "bytes": "53414d504c452c204a4f53452041424143415445",
+          "text": "SAMPLE, JOSE ABACATE"
+        }
+      ],
+      "byNumber": [
+        [
+          21,
+          21
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          23,
+          23
+        ],
+        [
+          24,
+          24
+        ]
+      ]
+    },
+    "after": {
+      "rows": 24,
+      "members": [
+        "21 SAMPLE, URSULA UMBUZEIRO",
+        "22 SAMPLE, VITOR VIDEIRAL",
+        "23 SAMPLE, JOSE CAMELIA",
+        "24 SAMPLE, JOSE ABACATE"
+      ],
+      "byName": 23,
+      "jose": [
+        {
+          "row": 23,
+          "member": 23,
+          "bytes": "53414d504c452c204a4f53452043414d454c4941",
+          "text": "SAMPLE, JOSE CAMELIA"
+        }
+      ],
+      "byNumber": [
+        [
+          21,
+          21
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          23,
+          23
+        ],
+        [
+          24,
+          24
+        ]
+      ]
+    }
+  },
+  "parent": "0fcd9ab71d745908d40ea2ec51b95f539811fcde29cd3aa9556dfd1167bbd9fb",
+  "sha": "962c2f15b13f0e5f212e825afa8e9135641baf2065314307925c625d2a747113",
+  "sizes": {},
+  "changes": {
+    "SOCIOS.DBF": [
+      [
+        7228,
+        "43414d454c4941"
+      ]
+    ],
+    "SOCIOS01.CDX": [
+      [
+        2912,
+        "43414d454c4941"
+      ]
+    ]
+  }
+}

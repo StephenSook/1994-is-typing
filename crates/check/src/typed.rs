@@ -33,13 +33,21 @@ fn edit(i: &Input, before: &Folder, after: &Folder, new: &Row, asked: &Vals) -> 
     }
     for c in &t.columns {
         let name = &c.name;
-        let moved = old.bytes.get(name) != new.bytes.get(name)
-            || (c.kind == "M" && rows::memo_pointer(before, t, old, name) != rows::memo_pointer(after, t, new, name));
+        let other = old.bytes.get(name) != new.bytes.get(name);
+        let moved = other || (c.kind == "M" && rows::memo_pointer(before, t, old, name) != rows::memo_pointer(after, t, new, name));
         let approved = map.boxes.iter().any(|b| b.column == *name && asked.contains_key(&b.key));
         let side = map
             .side_changes
             .iter()
             .any(|s| s.file == map.file && s.column.as_ref() == Some(name) && c.kind != "M" && values::may_become(s.kind, c, new));
+        // The program may write a text again at the end of its file. The map says for which column.
+        let allowed = |s: &contract::SideChange| s.file == map.file && s.column.as_ref() == Some(name) && s.kind == SideKind::Memo;
+        if moved && !other && !approved {
+            if map.side_changes.iter().any(allowed) {
+                continue;
+            }
+            return Err(reason("field", name, "the text is the same, but it stands at another place, and the map does not allow that"));
+        }
         if moved && !approved && !side {
             return Err(reason("field", name, "an unasked column changed"));
         }

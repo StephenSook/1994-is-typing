@@ -81,6 +81,59 @@ January 1, 2027. In each text box without a pattern each letter from a to z and 
 
 **What this does not show.** With the real map the gate does not work in Camera 3 yet. Three steps of its way back to the record wait for no words, so no session starts. And the word of its danger key, `Exclusões`, stands in the menu in front of the form, so no key goes out. The test puts the words in and takes the danger key out, in its own copy only.
 
+## What comes later: the second of two with one name
+
+Measured on January 1, 2027, from the book in which 23 and 24 are both `SAMPLE, JOSE ABACATE` and only 23 has a key. The steps are typed in Camera 3 itself.
+
+| Step | Keys by name | 24 is found by name |
+|---|---|---|
+| Before | 23 for 24 rows, 24 has none | No, 23 comes |
+| 23 gets another name (Modificações) | 23 for 24 rows: the key of 23 is the new name, **24 still has none** | **No: "Nome Nao Encontrado"** |
+| After that, Organizar Arquivos | 24 for 24 rows | Yes |
+| Or: 23 is deleted (Exclusões) | 23 for 23 rows: **24 has the key** | Yes |
+| After that, Organizar Arquivos | The same | Yes |
+| Only Organizar Arquivos, both names as they were | 23 for 24 rows, 24 has none | No, 23 comes |
+
+A deletion takes the row out of the file at once: 24 becomes row 23, and `SOCIOS.DBF` is 300 bytes shorter. By number 24 is in the index all the time.
+
+## The counter of the cash register
+
+`KEYSHOP.POS` holds the same number at 0 and at 627. It is two bytes, the low one first. It is no counter of starts only: each start adds 1, **and each sale adds 1**. The sale page shows the next number.
+
+| Put in before | After each start | |
+|---|---|---|
+| 254 | 255, 256 (`00 01`), 257, then a start with one sale: 259, then 260 | It carries into 1 and 628, starts and sells |
+| 766 (`fe 02`) | 767, 768 (`00 03`), then a start with one sale: 770 | The same when the next byte is not 0 |
+| 32766 | **0**, 1 | It begins again |
+| 65534 | 0 and 65535, then 1 and 0 | The program never writes such a number itself. The two places then differ |
+| 9998 | 9999, then **0 at 0 and 10000 at 627**, and `KEYSHOP.POS` 79 becomes 1; then 1 and 10001 | The number at 0 is the one that is printed, with four digits. It never gets past 9999, so the two places are different from then on |
+| 9999 at 0, 1 at 79, 19999 at 627 | 0, **2 at 79**, 20000; then 1, 2, 20001 | 79 counts the rounds of the printed number |
+| 2766 at 0, 3 at 79, 32766 at 627 | 2767, 3, **0**; then 2768, 3, 1 | So the number at 627 begins again after 32766. The one at 0 and the round go on |
+
+The first sale also makes `KEYSHOP.HR`, `KEYSHOP.KIT`, `KEYSHOP.KT1` and a folder `FORKED` with a file in it. They stay.
+
+What a sale and the start after it write (`dhpos-runs-sale-of-500-*`, `dhpos-runs-sale-of-2-*`, `dhpos-after-sale-*`):
+
+- **The total** stands in cents at 280 and 316 of `KEYSHOP.POS`, the low byte first. 750.00 is `f8 24 01`, so it has three bytes at least. What comes after the third we did not see.
+- **346 and 360** count sales and not pieces: 1 after one sale of two cups, and after one of 500.
+- **The stock item** in `KEYSHOP.TBL` holds three numbers of four bytes at 114633: the pieces sold in thousandths, the total in cents, and the stock that is left in thousandths. 4 cups were there. After a sale of 500 the stock says 0.
+- **The slip** has the number of pieces and the total in columns that end at the same place for 1.50, 3.00 and 750.00. `NULL1` and `NULL2` get the sum of the cash sales and their number at the next start.
+- **A start on the next day** of the old computer changes the same files as one on the same day, and the sums stay. Only the clock on the slip is different.
+- **Our entry after a sale** changes the files that it changes without one, and `NULL1` and `NULL2`, which every start after a sale writes.
+
+### The name of the shop on its sign
+
+The name was typed in the register's own setup program, and then the register was started once (`dhpos-name-*.json`). The setup takes up to 26 letters and keeps them at 26 to 51 of `KEYSHOP.POS`. The start writes the sign into `POLE.DAT`: `WELCOME TO` in the first 20 places and the name in the next 20, at their right end.
+
+| Name | On the sign |
+|---|---|
+| `SAMPLE SHOP MNOPQRST`, 20 letters | all of it |
+| `SAMPLE SHOP MNOPQRSTU`, 21 letters | `AMPLE SHOP MNOPQRSTU`: the sign cuts the **front** |
+| `SAMPLE SHOP MNOPQRSTUVWXYZ`, 26 letters | ` SHOP MNOPQRSTUVWXYZ`: the last 20, and the first of them is a space |
+| ` SAMPLE SHOP B`, a space in front | The setup shows the space while it is typed and then keeps the name without it |
+
+`after.mjs` reads the disk only when two looks two seconds apart are the same. A start and a sale are not the same bytes each time: the clock in `WLSDFKJN.DRY` and `KEYSHOP.HR`, and all of `FORKED/AKLJHN.FGH`.
+
 ## The saves
 
 `crates/check/tests/saves/camera3-eac-*.json`, in the same form as `camera3.json`. Each has the SHA-256 of the whole book before and after, and every byte that changed. The whole books come out of them again:
@@ -88,6 +141,8 @@ January 1, 2027. In each text box without a pattern each letter from a to z and 
 ```sh
 python3 spikes/eac/books.py FOLDER     # writes both whole books of each save, after both hashes are right
 ```
+
+`dhpos-runs-*.json`, `dhpos-after-sale-*.json`, `dhpos-name-*.json` and `camera3-same-name-*.json` are steps of the last two parts, made by `spikes/eac/after.mjs`. They are no saves of our form, so they have no `values`. `from` names the step before, `set` the bytes that we put in ourselves, and `sizes` the length of each file that is new or has another length.
 
 It also prints the name and the key of each save. `camera3-eac.json` lists all saves, with what was typed, what the box showed and the order of the keys. In the saves `pair-2`, `pair-4`, `pair-5`, `pair-6`, `sign-pair-2`, `sign-pair-4`, `sign-pair-5` and `sign-pair-6` the book before is the one after another save, which `on` names. All others begin with the clean book of `programs/camera3/book`.
 
@@ -97,6 +152,11 @@ It also prints the name and the key of each save. `camera3-eac.json` lists all s
 pnpm exec node spikes/eac/run.mjs control    # one save that we have from the other emulator, once more
 pnpm exec node spikes/eac/run.mjs write      # all saves, about 70 seconds each
 pnpm exec node spikes/eac/boxes.mjs          # small letters in every text box of the five programs
+pnpm exec node spikes/eac/after.mjs names    # two members with one name, in Camera 3
+pnpm exec node spikes/eac/after.mjs runs     # the counter of the cash register
+pnpm exec node spikes/eac/after.mjs rounds   # the same after 19999 and after 32766
+POSCONFG=FILE pnpm exec node spikes/eac/after.mjs shops    # the name on its sign. The setup program is in the maker's package
+pnpm exec node spikes/eac/after.mjs later    # its number 10000, large sales, the next day, and our entry after a sale
 pnpm exec node spikes/eac/boxes.mjs keys     # signs, digits and accents in the name index of Alankar and fluxo-caixa
 ```
 

@@ -25,6 +25,7 @@ pub fn of(f: &BookFile, d: &[u8]) -> Parts {
         Role::Memo => return memo(d),
         Role::Index => "stock index: one byte for each place",
         Role::Counter => "counter: any byte",
+        Role::Words if f.frame.is_some() => "page: any byte",
         Role::Words => "words: any byte",
         Role::Kept => "kept: any byte",
     };

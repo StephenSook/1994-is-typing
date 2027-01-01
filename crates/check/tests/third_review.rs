@@ -271,5 +271,5 @@ fn m4_another_holder_is_another_note() {
     }
     let i: Input = serde_json::from_value(v).expect("edit");
     let notes = ask(&i, &before, &after, None).expect("the edit").not_in_index;
-    assert_eq!(notes.iter().map(|n| (n.key.as_str(), n.same_as.as_str())).collect::<Vec<_>>(), [("24", "1")]);
+    assert_eq!(notes.iter().map(|n| (n.key.as_str(), n.same_as.as_deref())).collect::<Vec<_>>(), [("24", Some("1"))]);
 }

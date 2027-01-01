@@ -132,14 +132,14 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
             "WLSDFKJN.DRY" => &[(82..86, "digits"), (116..118, "digits"), (119..121, "digits")],
             _ => &[],
         };
-        if stock && name != "KEYSHOP.IDX" && before != after {
+        if stock && name != "KEYSHOP.IDX" && (before != after || name == "KEYSHOP.POS") {
             let (mut a, mut b) = (before.clone(), after.clone());
             for (place, what) in places {
                 let (Some(x), Some(y)) = (a.get_mut(place.clone()), b.get_mut(place.clone())) else {
                     return Err(format!("{name} is cut"));
                 };
                 let fine = match *what {
-                    "one more" => x == y || y[0] == x[0].wrapping_add(1) && y[0] > 0,
+                    "one more" => y[0] == x[0].wrapping_add(1) && y[0] > 0,
                     "digits" => y.iter().all(u8::is_ascii_digit),
                     "the sign" => {
                         x == y

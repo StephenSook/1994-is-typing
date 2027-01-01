@@ -222,7 +222,14 @@ pub fn stored(c: &Column, map: &FormMap, raw: &str) -> Option<(Vec<u8>, Vec<u8>)
     let data = if c.kind == "digits" {
         let digits = raw.replace('.', "");
         let significant = digits.trim_start_matches('0');
-        if significant.is_empty() { vec![b'0'] } else { significant.as_bytes().to_vec() }
+        // An empty box leaves the column empty. The number nothing is a 0.
+        if digits.is_empty() {
+            vec![]
+        } else if significant.is_empty() {
+            vec![b'0']
+        } else {
+            significant.as_bytes().to_vec()
+        }
     } else {
         text::encode(raw, &map.text.storage).ok()?
     };
@@ -283,6 +290,14 @@ mod tests {
     fn row(value: &str, bytes: &str) -> Row {
         let one = |s: String| [("N".to_owned(), s)].into();
         Row { number: 1, key: "1".into(), deleted: false, values: one(value.into()), bytes: one(text::raw_hex(bytes.as_bytes())) }
+    }
+
+    /// Invented: no form of ours has a box that may be empty over such a column.
+    #[test]
+    fn an_empty_number_is_blank_and_not_0() {
+        let map: FormMap = serde_json::from_str(include_str!("../../../programs/dhpos/map.json")).expect("map");
+        let whole = |raw| stored(&column("digits", 7, 2), &map, raw).expect("fits").1;
+        assert_eq!([whole(""), whole("0.00"), whole("1.50")], [b"       ", b"      0", b"    150"]);
     }
 
     #[test]

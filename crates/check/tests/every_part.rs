@@ -1,7 +1,8 @@
 //! Every part of every file of the five books, damaged in every kind of job. The program makes the cases itself. Each one must
 //! be refused, or stand in the list below with the reason why it may pass. An entry that lets nothing through is an error too.
 //!
-//! Each part of a file is tried at its first and its last byte, and of many rows, items or keys five are tried. For every single
+//! Each part of a file is tried at its first and its last byte, and of many rows, items or keys five are tried. Every byte that the
+//! job itself changed is tried too, and the whole place of the register that the new item takes. For every single
 //! byte of every file, also of the long ones (some minutes for each program):
 //! EVERY=byte cargo test --release -p check --test every_part -- --nocapture
 mod parts;
@@ -38,6 +39,12 @@ const MAY_PASS: &[(&str, &[Where], &[&str], &str)] = &[
         &[Both],
         &ALL,
         "the place has no number, so it holds no item. The program writes all of it when it takes the place",
+    ),
+    (
+        "empty item that the record takes",
+        &[Parent],
+        &["add", "desk", "import"],
+        "the item is compared whole after the job, with the request or with the empty form, and never with the empty place before it",
     ),
     ("item: bytes without a name", &[Both], &ALL, "between the columns of the register. Nobody knows them, so a job may not change them"),
     ("record of the job: bytes without a name", &[Both], &["add", "edit", "desk", "import"], "the same bytes in the new item"),
@@ -98,14 +105,19 @@ const MAY_PASS: &[(&str, &[Where], &[&str], &str)] = &[
     ),
     ("place that the program writes", &[Child], &ALL, "another time, another number of the run, or the byte that nobody can explain"),
     ("place that the program writes", &[Both], &ALL, "it was so before the job"),
+    ("counter of one length file: kept from before", &[Child], &["desk"], "a visit can end without a start of the program"),
     (
-        "counter of one length file: kept from before",
+        "index file: kept from before",
         &[Child],
-        &["add", "undo", "desk"],
-        "the program did not count this run. That says nothing about the record",
+        &["import"],
+        "a list of different names may leave out a record of the new book, and the answer names that record",
     ),
     ("words of one length file: kept from before", &[Child], &["add", "undo", "desk"], "the same for the price sign"),
-    ("words file: kept from before", &[Child], &["add", "undo", "desk"], "the same for what it printed"),
+    ("page file: kept from before", &[Child], &["add", "undo", "desk"], "the same for what it printed"),
+    // A page is written anew as a whole, so after the job all of it is proven.
+    ("page*", &[Parent], &["add", "edit", "desk"], "another thing was printed before the job, like the slip of a sale"),
+    ("page*", &[Both], &ALL, "nobody reads it, and it was so before the job"),
+    ("page*", &[Parent, Child], &["import"], "the same as for words"),
 ];
 const ALL: [&str; 5] = JOBS;
 const BUT_UNDO: [&str; 4] = ["add", "edit", "desk", "import"];
@@ -167,6 +179,9 @@ type Passed = BTreeMap<(&'static str, Where, &'static str), String>;
 fn named(map: &FormMap, f: &BookFile, rows: usize, (part, piece): (&'static str, usize)) -> &'static str {
     const STOCK: [&str; 13] =
         ["DESC", "PRICE", "CATEGORY", "TAX", "SOLD", "VALUE", "ONHAND", "STOCK", "COST", "MODEL", "PACK", "VENDORNO", "SALE"];
+    if f.file == map.file && part.starts_with("empty item") && piece / 1000 == 977 {
+        return "empty item that the record takes";
+    }
     if f.file != map.file || !["row: words", "item: words", "item: bytes without a name"].contains(&part) {
         return part;
     }
@@ -259,11 +274,14 @@ impl Look<'_> {
 
     fn bytes(&mut self, every: bool) {
         for f in self.list {
+            let touched = touched(f, &self.work.parent.files[&f.file], &self.work.child.files[&f.file]);
             for (places, book) in [(&[Parent][..], &self.work.parent), (&[Child, Both], &self.work.child)] {
                 let data = &book.files[&f.file];
                 let parts = parts::of(f, data);
                 let rows = usize::from(data.get(4).copied().unwrap_or(0));
-                for at in chosen(&parts, every) {
+                let all: BTreeSet<_> =
+                    chosen(&parts, every).into_iter().chain(touched.iter().copied().filter(|at| *at < data.len())).collect();
+                for at in all {
                     let part = named(&self.work.input.map, f, rows, parts[at]);
                     self.case(part, f, at, places, &|b| {
                         b.files.get_mut(&f.file).expect("file").get_mut(at).map(|byte| *byte ^= 1).is_some()
@@ -279,6 +297,7 @@ fn whole(f: &BookFile, what: &'static str) -> &'static str {
     let role = match f.role {
         Role::Counter if f.size.is_some() => "counter of one length",
         Role::Counter => "counter",
+        Role::Words if f.frame.is_some() => "page",
         Role::Words if f.size.is_some() => "words of one length",
         Role::Words => "words",
         Role::Kept => "kept",
@@ -288,6 +307,17 @@ fn whole(f: &BookFile, what: &'static str) -> &'static str {
         Role::Memo => "memo",
     };
     Box::leak(format!("{role} file: {what}").into_boxed_str())
+}
+
+/// Every byte that the good job changed, and the whole place that the register gives to its new item. What a job writes over is
+/// the one place where a wrong byte of the old book leaves no trace, so each byte of it is tried.
+fn touched(f: &BookFile, old: &[u8], new: &[u8]) -> BTreeSet<usize> {
+    let mut all: BTreeSet<_> = (0..old.len().max(new.len())).filter(|at| old.get(*at) != new.get(*at)).collect();
+    if f.role == Role::Table && f.columns.is_none() {
+        let places: BTreeSet<_> = all.iter().map(|at| at / 120).collect();
+        all.extend(places.into_iter().flat_map(|n| n * 120..(n + 1) * 120));
+    }
+    all
 }
 
 /// The first and the last byte of each part. Of many rows, items or keys: the first two, the middle one and the last two.
@@ -330,7 +360,9 @@ fn look(id: &str, job: &'static str) -> (usize, Passed) {
     work.ask(&work.parent, &work.child, &work.parent).unwrap_or_else(|code| panic!("{id} {job}: the good one is refused: {code}"));
     let program = id.split_once('-').map_or(id, |(program, _)| program);
     let text = std::fs::read_to_string(format!("../../programs/{program}/files.json")).expect("list");
-    let list: Vec<BookFile> = serde_json::from_str(&text).expect("list");
+    let mut list: Vec<BookFile> = serde_json::from_str(&text).expect("list");
+    // later_steps.rs looks at the files that come with a sale.
+    list.retain(|f| !f.later);
     let mut look = Look { id, work: &work, list: &list, tried: 0, passed: Passed::new() };
     look.whole_files();
     look.bytes(every);

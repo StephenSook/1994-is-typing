@@ -6,7 +6,7 @@ export type Ask =
   | { op: 'look' } | { op: 'press'; letter: number; scan: number } | { op: 'files' };
 interface Engine {
   HEAPU8: Uint8Array; HEAPU16: Uint16Array; memoryContents: { memBase: number };
-  FS: { mkdirTree(path: string): void; writeFile(path: string, bytes: Uint8Array | string): void; readFile(path: string): Uint8Array; readdir(path: string): string[] };
+  FS: { mkdirTree(path: string): void; writeFile(path: string, bytes: Uint8Array | string): void; readFile(path: string): Uint8Array; readdir(path: string): string[]; stat(path: string): { mode: number }; isDir(mode: number): boolean };
   _dumpMemory(withRegisters: boolean): void; callMain(args: string[]): void; receive(message: unknown): void; messageHandler(message: unknown): void;
 }
 type Load = (own: object) => Promise<Engine>;
@@ -49,6 +49,11 @@ function find() {
 }
 const word = (at: number) => M.HEAPU8[base + at]! | (M.HEAPU8[base + at + 1]! << 8);
 
+/** All files, also the ones in folders. A folder itself ends with a slash and has no bytes. */
+const inside = (folder: string): Files => M.FS.readdir(`${BOOK}/${folder}`).filter((n) => !/^\.\.?$/.test(n)).flatMap((n): Files => {
+  const name = `${folder}${n}`;
+  return M.FS.isDir(M.FS.stat(`${BOOK}/${name}`).mode) ? [[`${name}/`, new Uint8Array()], ...inside(`${name}/`)] : [[name, M.FS.readFile(`${BOOK}/${name}`)]];
+});
 const jobs = {
   async start({ engine, wasm, files, conf }: Extract<Ask, { op: 'start' }>) {
     const g = globalThis as unknown as Record<string, unknown>;
@@ -76,7 +81,7 @@ const jobs = {
     M.FS.mkdirTree('/home/web_user/.jsdos');
     M.FS.writeFile('/home/web_user/.jsdos/dosbox.conf', conf);
     M.FS.mkdirTree(BOOK);
-    for (const [name, bytes] of files) M.FS.writeFile(`${BOOK}/${name}`, bytes);
+    for (const [name, bytes] of files) if (name.endsWith('/')) M.FS.mkdirTree(`${BOOK}/${name.slice(0, -1)}`); else M.FS.writeFile(`${BOOK}/${name}`, bytes);
     M.messageHandler({ data: { name: 'wc-run', props: { sessionId: 'eac' } } });
   },
   /** The letters as bytes, their colours, where the cursor stands, and how many keys still wait. Nothing while there is only a picture. */
@@ -90,7 +95,7 @@ const jobs = {
     const next = tail + 2 >= word(0x482) ? word(0x480) : tail + 2;
     M.HEAPU8.set([next & 255, next >> 8], base + 0x41c);
   },
-  files: (): Files => M.FS.readdir(BOOK).filter((n) => !/^\.\.?$/.test(n)).map((n) => [n, M.FS.readFile(`${BOOK}/${n}`)]),
+  files: (): Files => inside(''),
 };
 self.addEventListener('message', (e: MessageEvent<Ask | undefined>) => {
   const ask = e.data;
