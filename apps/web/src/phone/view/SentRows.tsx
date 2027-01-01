@@ -11,7 +11,9 @@ export function SentRows({ phone, page }: { phone: PhoneModel; page: RefObject<H
   const phases = phasesOf(phone.now, entry?.id ?? '');
   // Nobody types while the power is off, so no row is lit then.
   const now = status?.key === 'power_cut' ? undefined : [...phases].findLast(([, phase]) => phase === 'started')?.[0];
-  const phaseOf = (key: string) => (phases.get(key) === 'started' && key !== now ? undefined : phases.get(key));
+  // And "Saved at" speaks of then, so no box has the tick of now.
+  const no = status?.key === 'saved_at' ? 'matched' : 'started';
+  const phaseOf = (key: string) => (phases.get(key) === no && key !== now ? undefined : phases.get(key));
 
   // On a small phone the box being typed can be below the edge, or under the answer.
   useEffect(() => {

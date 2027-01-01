@@ -493,12 +493,14 @@ it('without the door the details of a saved entry stay for half a minute, and it
   const pass = await noDoor(all, all);
   const title = () => all.view.container.querySelector('.answer')!.textContent;
   const receipt = () => all.store.get().page?.jobs.get(ID)?.receipt;
+  const ticks = () => all.view.container.querySelectorAll('.ph [data-phase="matched"]').length;
   await pass(25);
   expect([all.answer(), !!receipt()]).toEqual(['saved_at', true]);
   expect(title()).toMatch(/^Saved at .?10:32/);
   // It speaks of then, so it does not look like the Saved of now, and nothing can be taken back without a line.
   const box = all.view.container.querySelector('.answer')!;
   expect([box.getAttribute('data-tone'), box.querySelector('.answer-say > svg')]).toEqual(['plain', null]);
+  expect(ticks()).toBe(0);
   expect(all.view.queryByRole('button', { name: 'Undo' })).toBeNull();
   await pass(8);
   expect([all.answer(), !!receipt()]).toEqual(['saved_at', false]);
@@ -507,7 +509,7 @@ it('without the door the details of a saved entry stay for half a minute, and it
   all.gate.door = door('everything');
   await pass(31);
   await all.hear(table([saved()], 8));
-  expect([all.answer(), !!receipt()]).toEqual(['saved', true]);
+  expect([all.answer(), !!receipt(), ticks()]).toEqual(['saved', true, 7]);
   expect(title()).not.toMatch(/10:32/);
 });
 it('without the door the values of an open record go after half a minute, and the words of the person stay', async () => {
