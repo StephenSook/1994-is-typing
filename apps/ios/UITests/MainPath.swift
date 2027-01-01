@@ -164,7 +164,7 @@ final class MainPath: ShopCase {
     app.terminate()
     launch(server: false, fresh: false, language: "en")
     app.buttons["More"].firstMatch.tap()
-    app.buttons["My last entries"].tap()
+    app.buttons["My last entries"].firstMatch.tap()
     XCTAssertTrue(app.staticTexts["1 waiting on this phone"].comes(8))
   }
 
@@ -175,7 +175,7 @@ final class MainPath: ShopCase {
     app.buttons["Open your own shop"].tap()
     _ = see("old-screen")
     app.buttons["More"].firstMatch.tap()
-    app.buttons["Find a record"].tap()
+    app.buttons["Find a record"].firstMatch.tap()
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.comes(5))
     field.tap()

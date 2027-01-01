@@ -12,7 +12,7 @@ struct AnswerView: View {
     VStack(alignment: .leading, spacing: 14) {
       if said.status.name == .typing {
         VStack(alignment: .leading, spacing: 10) {
-          Bubble(text: saying.title).padding(.leading, 12)
+          Bubble(text: saying.title, news: station.page?.boxNow?.key).padding(.leading, 12)
           if let more = saying.more { Text(more).font(.subheadline).foregroundStyle(Paint.muted) }
         }
       } else { fact(said, saying, tone, job) }

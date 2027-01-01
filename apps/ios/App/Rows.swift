@@ -153,14 +153,12 @@ struct SentRow: View {
 /// A word on its way: what 1994 has already stands in its own letters, the rest still in ours.
 struct Crossing: View {
   let typed: String, rest: String
-  @Environment(\.accessibilityReduceMotion) private var still
   @ScaledMetric private var cursor: CGFloat = 11
   var body: some View {
     HStack(alignment: .lastTextBaseline, spacing: 0) {
       if !typed.isEmpty { PixelText(String(typed.suffix(14)), Paint.onTyping, size: 9).fixedSize().alignmentGuide(.lastTextBaseline) { $0.height * 0.8 } }
-      TimelineView(.periodic(from: .now, by: 0.27)) { time in
-        let on = still || Int(time.date.timeIntervalSinceReferenceDate / 0.27) % 2 == 0
-        Rectangle().fill(Paint.onTyping).frame(width: cursor, height: 3).opacity(on ? 1 : 0)
+      Ticker(every: 0.27) { step in
+        Rectangle().fill(Paint.onTyping).frame(width: cursor, height: 3).opacity((step ?? 0) % 2 == 0 ? 1 : 0)
       }
       .frame(width: cursor, height: 3)
       Text(rest).font(.body.weight(.medium)).foregroundStyle(Paint.onTyping).lineLimit(1).padding(.leading, 2)

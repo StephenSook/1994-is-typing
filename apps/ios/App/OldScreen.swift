@@ -33,8 +33,8 @@ struct LiveStrip: View {
 /// Letters of the old screen in whole dots, with the blinking cursor and a frame around the box that is being typed.
 struct Cells: View {
   let screen: ScreenState, corner: Corner, rows: Int, cols: Int, cell: OldType.Cell
+  /// The box that is being typed now. Only then the cursor blinks. While nothing is typed it stands still.
   var box: [Int]?
-  @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
     let picture = OldType.draw(screen, from: corner, rows: rows, cols: cols, cell: cell)
@@ -50,9 +50,8 @@ struct Cells: View {
       }
       let (row, col) = (screen.row - corner.row, screen.col - corner.col)
       if (0..<rows).contains(row), (0..<cols).contains(col), screen.row < screen.rows {
-        TimelineView(.periodic(from: .now, by: 0.27)) { time in
-          Rectangle().fill(.white).frame(width: cell.width, height: max(2, cell.height / 8))
-            .opacity(still || Int(time.date.timeIntervalSinceReferenceDate / 0.27) % 2 == 0 ? 1 : 0)
+        Ticker(every: 0.27, moving: box != nil, news: box?.description) { step in
+          Rectangle().fill(.white).frame(width: cell.width, height: max(2, cell.height / 8)).opacity((step ?? 0) % 2 == 0 ? 1 : 0)
         }
         .frame(width: cell.width, height: max(2, cell.height / 8))
         .offset(x: cell.width * CGFloat(col), y: cell.height * CGFloat(row) + cell.height * 7 / 8)

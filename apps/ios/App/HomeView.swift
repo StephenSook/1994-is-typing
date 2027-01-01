@@ -8,6 +8,7 @@ struct HomeView: View {
   enum Over: Identifiable { case settings, scanBox, scanJoin, screen; var id: Self { self } }
   @State private var path: [Place] = []
   @State private var over: Over?
+  @State private var choosing = false
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -54,10 +55,13 @@ struct HomeView: View {
     if station.link != .resting {
       ToolbarItemGroup(placement: .topBarTrailing) {
         tool("scan", Words.scan, "barcode.viewfinder") { over = .scanBox }
-        Menu {
-          Button { path = [.find] } label: { Label(Words.find, systemImage: "magnifyingglass") }.accessibilityIdentifier("find").disabled(station.shop == nil || station.link == .ended)
-          Button { path = [.entries] } label: { Label(Words.lastJobs, systemImage: "clock") }.accessibilityIdentifier("entries")
-        } label: { Label(Words.buttonMore, systemImage: "ellipsis") }.accessibilityIdentifier("more")
+        // A dialog and no menu. The menu of the system melts out of the bar, and on the slow computers of GitHub
+        // the app was still moving a minute after the tap.
+        tool("more", Words.buttonMore, "ellipsis") { choosing = true }
+          .confirmationDialog(Words.buttonMore, isPresented: $choosing, titleVisibility: .hidden) {
+            if station.shop != nil, station.link != .ended { Button(Words.find) { path = [.find] }.accessibilityIdentifier("find") }
+            Button(Words.lastJobs) { path = [.entries] }.accessibilityIdentifier("entries")
+          }
       }
     }
   }
