@@ -26,8 +26,8 @@ const phone = (files: Files) => edited(files, '5', { TELCLI: PHONE });
 const parts = (files: Files): Files => files.map(([name, bytes]) => [name, name === 'CVBPECAS.DBF' ? Uint8Array.from([...bytes, 7]) : bytes]);
 const once = (work: (files: Files) => Files) => { let left = 1; return (files: Files) => (left-- > 0 ? work(files) : files); };
 
-/** The old computer takes for ever to open a customer for the nth time, until its plug is pulled. */
-function hangs(nth: number) {
+/** The old computer takes for ever to open a customer, or to type, for the nth time, until its plug is pulled. Then its files are out of reach too. */
+function hangs(nth: number, what: 'open' | 'type' = 'open') {
   let end: (why: Error) => void = () => undefined;
   let here: () => void = () => undefined;
   const held = new Promise<void>((done) => { here = done; });
@@ -35,7 +35,14 @@ function hangs(nth: number) {
   const pcs = (own: Computers): Computers => ({
     make(seen) {
       const pc = own.make(seen);
-      return { ...pc, open: (plan) => (++looked === nth ? new Promise((_, fail) => { end = fail; here(); }) : pc.open(plan)) };
+      let off = false;
+      const held = () => new Promise<never>((_, fail) => { end = (why) => { off = true; fail(why); }; here(); });
+      return {
+        ...pc,
+        open: (plan) => (what === 'open' && ++looked === nth ? held() : pc.open(plan)),
+        type: async (plan) => { const nthTime = what === 'type' && ++looked === nth; await pc.type(plan); if (nthTime) await held(); },
+        files: () => (off ? Promise.reject(new Error('off')) : pc.files()),
+      };
     },
     end() { end(new Error('off')); own.end(); },
   });
@@ -143,6 +150,18 @@ describe('the desk worked before the first letter, and both are kept', () => {
 
   it('the plug is pulled while the work of the desk is being looked at', async () => {
     const { held, pcs } = hangs(1);
+    const { practice, ends } = await tab(database(), { person: { before: once(phone) }, pcs });
+    await practice.save(ANA, ONE);
+    await held;
+    await practice.cut();
+    await ends(ONE, 'saved');
+    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
+    expect(last(practice.files(), 1)).toEqual([['23', 'SAMPLE, ANA']]);
+    practice.close();
+  });
+
+  it('the plug is pulled while we type after the desk', async () => {
+    const { held, pcs } = hangs(1, 'type');
     const { practice, ends } = await tab(database(), { person: { before: once(phone) }, pcs });
     await practice.save(ANA, ONE);
     await held;

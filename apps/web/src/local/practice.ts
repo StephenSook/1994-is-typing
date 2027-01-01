@@ -269,14 +269,12 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     throw stop;
   }
 
-  /** The work of somebody else in the computer that typed our entry, if there is any. `first` is its book in the moment before our first key. */
-  async function workIn(pc: Computer, first: Files, typed: Files, parent: Head, number: string): Promise<typeof theirs> {
-    // Nothing of ours was typed before our first key. So what had changed until then is somebody else's.
-    if ((await bookSha(first)) !== parent.sha) return { files: first, from: parent.sha };
-    // After it only the customer with our number can be ours. A file that says more than the old screen shows came out wrong, and is nobody's work.
+  /** Did somebody else type while we typed? Only the customer with our number can be ours.
+   *  A file that says more than the old screen shows came out wrong, and is nobody's work. */
+  async function typedToo(pc: Computer, typed: Files, parent: Head, number: string) {
     const rows = checker.rows(typed);
     const others = changedRows(checker.rows(parent.files), rows).filter((key) => key !== number);
-    return others.length && (await shows(pc, rows, others).catch(() => true)) ? { files: typed, from: parent.sha } : undefined;
+    return others.length > 0 && shows(pc, rows, others).catch(() => true);
   }
 
   /** Every new step asks this first. So nothing goes on in secret after the plug was pulled. */
@@ -320,25 +318,24 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       desk = undefined;
       let stopped: unknown;
       try { await pc.type(plan); } catch (error) { stopped = error; }
+      // Before our first key nothing is ours, and nothing at all when it did not even come to the menu. So what had changed until then is
+      // somebody else's. The next turn of this entry keeps that first, also after a cut, and types into the book that it gives.
+      const first = disk.first ?? (stopped ? await pc.files().catch(() => undefined) : undefined);
+      const found = first && bookOn(first);
+      if (found && (await bookSha(found)) !== parent.sha) { theirs = { files: found, from: parent.sha }; throw new Stop('stopped', 'somebody worked at the old computer'); }
       powered(before);
       let typed: Files;
-      let first: Files;
       try {
         typed = bookOn(await pc.files());
-        // It did not even come to the menu, so nothing in this book is ours.
-        first = disk.first ? bookOn(disk.first) : stopped ? typed : parent.files;
-        theirs = await workIn(pc, first, typed, parent, number);
+        if (await typedToo(pc, typed, parent, number)) theirs = { files: typed, from: parent.sha, ...(entry.view.state === 'checking' && { mixed: job.id }) };
       } catch (error) { throw stopped ?? error; }
-      if (theirs && theirs.files !== first) {
+      if (theirs) {
         // Both typed at the same time. When our save key was pressed, our entry can be in that book too.
-        if (entry.view.state === 'checking') theirs.mixed = job.id;
         pc.end();
         pc = undefined;
         await keepTheirs(job.id, before);
         throw new Theirs('conflict');
       }
-      // The next turn of this entry keeps that work first, and types into the book that it gives.
-      if (theirs) throw new Stop('stopped', 'somebody worked at the old computer');
       if (stopped) throw stopped;
       const clean = sameFiles(typed, parent.files);
       const files = hand ? hand.touch(clean) : clean;
