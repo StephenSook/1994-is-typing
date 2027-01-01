@@ -377,9 +377,17 @@ class Letters(Case):
 
         self.assertEqual(after(form, [[9, 16, 4]], (9, 16)), "", "the form is still there")
         self.assertIsNone(after([(5, 20, "Main menu"), (9, 5, "Customers"), (10, 5, "Cars")], (), (24, 0)))
+        menu = [(2, 5, "Suppliers"), (2, 20, "Staff"), (4, 5, "Customers")]
+        p.draw(menu, [[4, 5, 12]], (4, 5))
+        c.still(0)
+        c.way = [c.f]
+        self.assertIsNone(after(menu, [[4, 5, 12]], (4, 5)), "red before: the lit line of the menu before the form was a window")
         second = [(5, 20, "Customers"), (8, 10, "\u250c" + "\u2500" * 12 + " Car groups " + "\u2500" * 12 + "\u2510"), (12, 12, "Number:")]
         self.assertEqual(after(second, [[12, 20, 6]], (12, 20)), "the window 'Car groups'")
         self.assertEqual(after(second, (), (12, 20)), "the window 'Car groups'", "red before: no box is lit in it")
+        over = [(5, 20, "Customers"), (8, 10, "\u250c" + "\u2500" * 12 + " Car groups " + "\u2500" * 12 + "\u2510"), (9, 11, "Number:")]
+        self.assertEqual(after(over, [[9, 16, 4]], (9, 16)), "the window 'Car groups'", "red before: its cursor stands where the form has a box")
+        self.assertEqual(after(form[:2], [[9, 16, 4]], (9, 16)), "", "the form came back empty")
         self.assertEqual(after([*second, (24, 2, "Go on (Y/N)?")], (), (24, 15)), "a question")
         self.assertIsNone(after(second, [[12, 20, 6]], (12, 20), expectTitle=None), "before the title is known nothing is said")
 

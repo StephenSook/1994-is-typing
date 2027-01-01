@@ -202,15 +202,19 @@ class Typist(Copy):
         read = lambda b: self.brain("read_box", frame=self.f, table=self.s.table, rule=b)["shown"]
         typed = all(read(b) == values.get(b["key"], "") for b in self.map["boxes"])
         here = self.look()["here"]
-        known = [b["at"] for b in self.map["boxes"]] + self.map["maskedCells"]
+        # A window can have its cursor at the very place where the form has a box. So only the words around the boxes say which one it is.
+        inside = {r * 80 + c + i for r, c, n in [b["at"] for b in self.map["boxes"]] + self.map["maskedCells"] for i in range(n)}
+        same = form and moved(self.f, self.opened[-1], [*self.idle, *inside])[0] < 20
         asks = self.where(self.f, self.form, [])[0] in ("question", "answers")
-        if here in known or typed and not asks:
-            return ""
         if asks:
             return "a question"
-        if not here and (not form or moved(self.f, self.opened[-1], self.idle)[0] < 20):
-            return "" if form else None
+        if same or typed:
+            return ""
+        if not form and (not here or any(moved(self.f, w, self.idle)[0] < 20 for w in self.way)):
+            return None  # the lit line of the menu that the form came from is a place too
         over = self.brain("title", frame=self.f, table=self.s.table, first=here or [*self.f["cursor"], 1], covered=[])["title"]
+        if over and over["text"].split() == title["text"].split():
+            return ""
         words = [" ".join(over["text"].split())] if over else []
         old = self.brain("old", folder=self.s.home, table=self.s.table, texts=words)["old"]
         return next((f"the window {w!r}" for w, o, c in zip(words, old, self.s.private.clean(words)) if not o and w == c and not self.has_typed(w)), "another window")
