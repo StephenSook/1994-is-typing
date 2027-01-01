@@ -13,7 +13,7 @@ export function noteFor({ now, trouble, ask, old, form, draft, again, forgotten,
   const { link, phone, waiting } = now;
   if (trouble) return { kind: 'warn', title: t(trouble) };
   if (elsewhere) return { kind: 'warn', title: t('wordsElsewhere'), act: { label: t('buttonNewShop'), run: moveHere } };
-  if (doubt) return { kind: 'warn', title: t('twiceAsk'), more: draft.row ? undefined : t('twiceHint'), act: { label: t('buttonTwice'), run: saveTwice, what: 'twice' } };
+  if (doubt) return { kind: 'warn', title: t('twiceAsk'), more: draft.row ? undefined : t('twiceHint'), act: { label: t('buttonTwice'), run: saveTwice, what: `twice ${draft.kin}` } };
   if (forgotten && isEmpty(draft)) return { kind: 'plain', title: t('forgotten') };
   if (ask.same) return { kind: 'plain', title: t('noChange') };
   if (waiting > 0 && (phone.offline || link !== 'open')) return { kind: 'offline', title: t('waiting_on_phone', { count: waiting }), more: t('ifLost') };
