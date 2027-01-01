@@ -268,3 +268,18 @@ fn regression_blank_letter() {
     let setup = ShopLetters::Chart { photo, bytes, ink: inks()[0] };
     assert_eq!(ScreenReader::new(table.name(), &table.sha_hex(), 25, setup, inks()).err(), Some(CoreError::BadLetters));
 }
+
+/// Bytes 0 and 255 are empty cells on a DOS screen, like the space. Their picture has no dots.
+#[test]
+fn a_chart_may_hold_every_empty_byte() {
+    let table = program::table();
+    let (mut p, _) = chart(table);
+    p.bytes[1997..].copy_from_slice(&[0, 32, 255]);
+    let mut font = face(&p);
+    (font[0], font[255]) = (Some([0; 16]), Some([0; 16]));
+    let shot = Camera::default().draw(&p, &font);
+    let setup = ShopLetters::Chart { photo: grey(&shot), bytes: p.bytes.clone(), ink: inks()[0] };
+    let eye = ScreenReader::new(table.name(), &table.sha_hex(), 25, setup, inks()[..1].to_vec()).unwrap();
+    let Seen::Clear { screen } = (1..=3).map(|taken| eye.look(grey(&shot), taken).unwrap()).last().unwrap() else { panic!() };
+    assert_eq!(screen.lines()[24].chars().rev().take(3).collect::<String>(), "   ");
+}
