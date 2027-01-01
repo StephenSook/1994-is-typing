@@ -252,7 +252,10 @@ class PromiseTest {
         assertEquals(listOf(shopA.shopId), line.find("x").map { it.shopId })
         // The rights of this person go up. What was found before can hold what they may no longer see.
         fun picture(seq: Long, rights: Long) = wires.last().say(Recorded.snapshot.copy(shopId = shopA.shopId, seq = seq, rightsVersion = rights, jobs = emptyList()))
+        val early = line.find("x").single()
+        assertTrue("the control", line.news.value.shows(early))
         picture(1, 1)
+        assertFalse("nobody knew the rights when it was asked for", line.news.value.shows(early))
         val found = line.find("x").single()
         assertTrue("the control", line.news.value.shows(found))
         picture(2, 2)

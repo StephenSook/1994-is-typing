@@ -30,7 +30,7 @@ enum class Link {
 data class Found(
     val row: RecordRow, val shopId: String,
     /** The rights of this person when it was asked for (0 = nobody knew). */
-    val rights: Long = 0,
+    val rights: Long,
 )
 
 /** Everything the app knows about the old computer, in one place. Line writes it, the screens only read it. */
@@ -79,7 +79,7 @@ data class Now(
     /** The word of the machine and that of the database as one. Only what was said under the rights of now is still there. */
     private fun live(id: String): JobInSnapshot? = page?.jobs?.get(id).let { said -> answers[id]?.let { latest(said, it) } ?: said }
     /** May this row still be shown? What was found under older rights can hold what this person may no longer see. */
-    fun shows(found: Found) = found.shopId == shopId && (found.rights == 0L || found.rights >= (page?.rights ?: 0))
+    fun shows(found: Found) = found.shopId == shopId && found.rights >= (page?.rights ?: 0)
     /** The highest version of a job that this phone ever heard of, also when nothing says so any more. */
     internal fun highest(id: String): Long = maxOf(page?.omitted?.get(id) ?: 0, mine.find { it.id == id }?.last?.stateVersion ?: 0)
     private fun known(id: String): Known? {
@@ -432,6 +432,8 @@ class Line(
         if (link == Link.Busy) later(20_000) { open() }
     }
 
+    /** The rights of this person went up, and every copy of a record that this phone read is gone. The open form lets its own go too. */
+    var onRaise: () -> Unit = {}
     /** The entries in the last picture that nobody could read, just as the line gave them. */
     private var marks: Map<String, JobInSnapshot> = emptyMap()
 
@@ -445,12 +447,14 @@ class Line(
         fun known(job: JobInSnapshot) = if (!job.unread) job else job.copy(stateVersion = maxOf(job.stateVersion, state.value.highest(job.id), state.value.answers[job.id]?.stateVersion ?: 0))
         val page = said.copy(jobs = said.jobs.mapValues { known(it.value) })
         state.update { it.copy(answers = it.answers - fresh) }
-        if (before.page?.rights != page.rights) {
+        val raised = before.page?.rights != page.rights && session.rights(page.shopId) < page.rights
+        if (raised) {
             unwritten.replaceAll { id, said -> before.mine.find { it.id == id }?.copy(last = said.first)?.under(page.rights)?.last?.let { it to said.second } ?: said }
-            try { session.forget(page.shopId, page.rights) } catch (e: NoRoom) { onError(e) }
-            state.update { it.copy(mine = it.mine.map { m -> if (m.shopId == page.shopId) m.under(page.rights) else m }) }
+            try { session.letGo(page.shopId, page.rights) } catch (e: NoRoom) { onError(e) }
+            state.update { it.copy(mine = it.mine.map { m -> if (m.shopId == page.shopId) m.letGo(page.rights) else m }) }
         }
         onPageNow(page)
+        if (raised) onRaise()
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
         for (job in page.jobs.values + page.early.values) if (!job.unread || job.id in fresh) heard(job)
@@ -462,8 +466,7 @@ class Line(
         val early = before.answers.filter { (id, job) -> (first || job.isOlderThan(page) || before.page?.eventNo != page.eventNo && !job.state.settled) && (page.jobs[id]?.stateVersion ?: 0) < job.stateVersion }.keys
         for (id in early) if (id != looked) scope.launch { quietly { check(id) } }
         val id = looked ?: return
-        val raised = before.page != null && before.page.rights != 0L && before.page.rights < page.rights
-        if ((id in before.answers || raised && id !in state.value.line) && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { check(id) } }
+        if ((id in before.answers || before.page != null && before.page.rights != 0L && before.page.rights < page.rights && id !in state.value.line) && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { check(id) } }
     }
 
     private fun JobInSnapshot.isOlderThan(page: Page) = rights != 0L && rights < page.rights
@@ -596,6 +599,12 @@ class Line(
         val rights = state.value.page?.rights ?: 0
         return api!!.findRecords(form.id, query).ifStill(asked).map { Found(it, here, rights) }
     }
+    /** One record as it is now. */
+    suspend fun again(key: String): RecordRow {
+        val found = checkNotNull(find(key).find { it.row.key == key }) { "The record is gone" }
+        check(state.value.shows(found)) { "The rights changed while it was read" }
+        return found.row
+    }
     suspend fun previewUndo(jobId: String): UndoPreview { val asked = life; return checkNotNull(api).previewUndo(jobId, state.value.page?.headRev ?: 0).ifStill(asked) ?: throw UnclearAnswer("The preview is still being made") }
 
     fun note(entry: Mine, noted: String) { session.note(entry.id, noted); refresh(); live?.send(ClientMessage("need_snapshot")) }
@@ -644,7 +653,7 @@ class Line(
         val row = checkNotNull(entry.row)
         check(entry.shopId != null && entry.shopId == shop?.shopId) { "The record is of another shop" }
         askedBefore(JobKind.Edit, entry.id)?.let { return@once it }
-        val there = checkNotNull(find(row.key).find { it.row.key == row.key }) { "The record is gone" }.row
+        val there = again(row.key)
         val id = numberFor("keep", entry.id, "${there.rowVersion}", there.hash)
         val next = entry.copy(id = id, kind = JobKind.Edit, noted = null, taken = false, last = null, lastAt = null, replaces = null, over = entry.id, kin = null, heirs = null, record = there, row = EditsRow(there.key, there.rowVersion, there.hash))
         wish(next) { it.keepMine(id, entry.id, there.rowVersion, there.hash) }

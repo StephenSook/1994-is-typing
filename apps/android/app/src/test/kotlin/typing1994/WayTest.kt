@@ -342,7 +342,7 @@ class WayTest {
         open()
         val seen = typing1994.contract.RecordRow(41, parts.form.id, "7", 3, "a".repeat(64), mapOf("name" to "OLD NAME", "city" to "CAMPINAS"), "c".repeat(64))
         rule.runOnUiThread {
-            parts.phone.open(Found(seen, now.shopId!!)); parts.phone.change("name", WHO)
+            parts.phone.open(Found(seen, now.shopId!!, 1)); parts.phone.change("name", WHO)
             shop.set("""{"net":"refuse"}""")
             assertTrue(parts.phone.save(Words(rule.activity).reader))
             val entry = now.mine.single { it.id == parts.phone.shown }

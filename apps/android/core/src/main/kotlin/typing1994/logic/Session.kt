@@ -187,14 +187,21 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     fun remember(entry: Mine) = put(mapOf("mine" to json(mines, mine().filterNot { it.id != entry.id && it.kind == entry.kind && it.over != null && it.over == entry.over && !it.known }.with(entry))))
     fun note(id: String, noted: String) = put(mapOf("mine" to json(mines, mine().map { if (it.id == id) it.copy(noted = noted) else it })))
 
-    /** The rights of this person in each shop, as the last picture said. */
-    private val rights = mutableMapOf<String?, Long>()
-    /** Nothing that was read in this shop under older rights stays on this phone. */
-    fun forget(shopId: String, rights: Long) {
-        this.rights[shopId] = rights
-        val now = mine()
-        val next = now.map { if (it.shopId == shopId) it.under(rights) else it }
-        if (next != now) put(mapOf("mine" to json(mines, next)))
+    @Serializable private data class Rights(val shopId: String, val n: Long)
+    /** The rights of this person in this shop, as the last picture said. 0 = nobody knows. */
+    fun rights(shopId: String?): Long = read("rights", Rights.serializer())?.takeIf { it.shopId == shopId }?.n ?: 0
+    /**
+     * The rights of this person in this shop went up. Every copy of a record of it goes, and every receipt, whatever became of the entry.
+     * The number goes onto the disk in the same step, so when this fails the next start does it.
+     */
+    fun letGo(shopId: String, rights: Long) {
+        if (last()?.shopId != shopId) return
+        fun List<Mine>.let() = map { if (it.shopId == shopId) it.letGo(rights) else it }
+        val held = held()?.let { if (it.draft.shopId == shopId) it.copy(draft = it.draft.letGo()) else it }
+        put(mapOf(
+            "waiting" to json(mines, waiting().let()), "mine" to json(mines, mine().let()), "held" to held?.let { json(Held.serializer(), it) },
+            "rights" to json(Rights.serializer(), Rights(shopId, rights)),
+        ))
     }
 
     /**
@@ -202,7 +209,7 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
      * highest version stays beside it, whatever comes late and after every restart.
      */
     fun hear(job: JobInSnapshot, at: Long) = keep.step {
-        lists(waiting().filter { it.id != job.id }, mine().map { if (it.id == job.id) it.heard(job, at).under(rights[it.shopId] ?: 0) else it })
+        lists(waiting().filter { it.id != job.id }, mine().map { if (it.id == job.id) it.heard(job, at).under(rights(it.shopId)) else it })
         last()?.let { stores(it.shopId).forget(job.id) }
     }
 

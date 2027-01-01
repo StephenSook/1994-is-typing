@@ -77,6 +77,9 @@ class StoryPhone(private val context: Context) {
         if (!now.shop) line.again()
         quiet()
     }
+    /** What a search hears. No story searches. */
+    var finds: (() -> Reply)? = null
+    fun onDisk(words: String) = words in context.getDatabasePath(file).readBytes().toString(Charsets.ISO_8859_1)
     private var online = true
     fun close() { line.close(); scope.cancel(); quiet(); db.close(); waits.clear() }
     fun clear() { close(); context.deleteDatabase(file) }
@@ -100,6 +103,7 @@ class StoryPhone(private val context: Context) {
             "wake" -> Reply(202, """{"state":"starting"}""")
             "add_job" -> { sent += body.getValue("job").jsonObject.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content }; reply(wait(name), body) }
             "read_job" -> reply(standing?.also { answered++ } ?: wait(name), body)
+            "find_records" -> (finds ?: unknown("A call", name))()
             else -> unknown("A call", name)
         }
     }
