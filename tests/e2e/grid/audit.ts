@@ -95,10 +95,11 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
         if (lang === 'en' || e.closest('.crt-words,.old-words,.row-value,.bytes,[data-column] b,.given code,.given kbd,.others h3 bdi,.old-keys [lang]')) return;
         if (e.matches('.old-keys kbd') && e.parentElement?.hasAttribute('aria-label')) return;
         if (e.matches('.old-keys button[aria-label]')) {
-          const caption = e.querySelector('[lang]')?.textContent;
-          if (caption && text.endsWith(' ' + caption)) text = text.slice(0, -caption.length - 1);
           const key = e.querySelector('kbd')?.textContent;
-          if (key && text.endsWith(', ' + key)) text = text.slice(0, -key.length - 2);
+          const caption = e.querySelector('[lang]')?.textContent;
+          const legend = caption ? key + ' ' + caption : key;
+          if (legend && text.startsWith(legend + ', ')) text = text.slice(legend.length + 2);
+          else if (caption && text === legend) text = key ?? '';
         }
         if (e.matches('.answer-title,.last span'))
           text = text.replace(/(?<=\S) \(\u2068(?:Saved|The old program said no|Could not tell)\u2069\)$/, '');

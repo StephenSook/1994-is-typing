@@ -11,7 +11,7 @@ test('the grid catches planted faults beside legitimate lookalikes', async ({ pa
   await page.setContent(`<!doctype html><html lang="de"><head><title>Probe</title></head><body>
     <main style="font:20px/20px Arial"><p>Name</p><p>aa<br>aa</p>
     <div class="crt"><pre class="crt-words">File Enter Saved</pre></div>
-    <div class="old-keys"><button style="width:160px;height:48px" aria-label="Eingabe, Enter"><kbd>Enter</kbd></button></div>
+    <div class="old-keys"><button style="width:160px;height:48px" aria-label="Enter, Eingabe"><kbd>Enter</kbd></button></div>
     <p class="answer-title">Gespeichert (\u2068Saved\u2069)</p></main></body></html>`);
   expect(await audit(page, 'de', 100, 'idle')).toEqual([]);
   await page.evaluate(() => {
@@ -22,7 +22,7 @@ test('the grid catches planted faults beside legitimate lookalikes', async ({ pa
       <div class="ph" style="direction:rtl;width:400px"><input aria-label="Name"></div>
       <div style="position:absolute;left:0;top:0;width:100%;height:100%;background:transparent"></div>
       <div style="color:#aaa;background:white">Dieser Text ist kaum lesbar</div>`);
-    document.querySelector('.old-keys button')!.setAttribute('aria-label', 'Left, Enter');
+    document.querySelector('.old-keys button')!.setAttribute('aria-label', 'Enter, Left');
     document.querySelector('input')!.focus();
     console.error('planted');
   });
