@@ -166,4 +166,6 @@ The test also takes the rules away, one at a time, and the program has to find a
 - One kind of entry: an add. An undo and a restore are in it for what they do to others.
 - A preview of an undo, a notice, the lock screen, a phone that sleeps, and another person who signs in. The second model has lists of records, and a preview follows the same rule.
 - A line that nobody notices to be dead: for up to 25 seconds plain Saved can stand there although something came after it.
+- A request that is slower than the answer "no such job": when somebody writes the same customer again under a new number after that answer, and the old request arrives after all, the shop has two records.
+- Two tabs of one browser: when the work goes from one tab to the other, a write that the old tab had already begun can still land after the first one of the new tab.
 - No document says when the server really sends a 403. Somebody who was removed gets a 410.
