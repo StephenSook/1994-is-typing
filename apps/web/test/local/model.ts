@@ -326,6 +326,8 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           if (what === 'cut') { await moment('plug').catch(() => undefined); cuts++; return practice.cut(); }
           if (what === 'other') { asked[TWO]!++; await practice.save(BEA, TWO).catch(() => undefined); return; }
           if (what === 'again' || what === 'looked') {
+            // With a phone number that the desk gave her it is not the same customer to the copy, and only a person can say so. This one looked.
+            if (what === 'looked' && has(practice.files(), (r) => readable(r.values.NOMCLI!) === 'SAMPLE, ANA' && /\d/.test(r.values.TELCLI!))) return;
             asked[ONE]!++;
             await practice.save(ANA, ONE, what === 'looked').catch(() => undefined);
             return;
