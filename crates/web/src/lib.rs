@@ -22,6 +22,13 @@ pub fn read_book(meta: &str, bytes: &[u8]) -> Result<String, String> {
     json(&book::read_book(&p.new).map(|f| f.tables))
 }
 
+/// Every record of the form's file by the fields of the form: the records that a shop starts with. For the server only.
+#[wasm_bindgen]
+pub fn records(meta: &str, bytes: &[u8]) -> Result<String, String> {
+    let p = Packet::read(meta, bytes)?;
+    json(&check::records(&p.new, &p.map.ok_or("missing map")?))
+}
+
 #[wasm_bindgen]
 pub fn compare(meta: &str, bytes: &[u8]) -> Result<String, String> {
     let p = Packet::read(meta, bytes)?;

@@ -61,7 +61,7 @@ fn one_row_added_old_same() {
     let mut after = before.clone();
     let dbf = after.files.get_mut(DBF).expect("sample");
     dbf[4] = 3;
-    dbf[1] = 99;
+    dbf[1..4].copy_from_slice(&[99, 12, 31]);
     dbf.pop();
     dbf.extend_from_slice(b"  24sample          \x1a");
     let diff = between(&before, &after, &[allow(DBF, SideKind::Header)]);
@@ -76,6 +76,11 @@ fn one_row_added_old_same() {
     assert_eq!(diff.side.len(), 1);
     assert_eq!((diff.side[0].at, diff.side[0].len, diff.side[0].kind), (1, 7, SideKind::Header));
     assert!(!between(&before, &after, &[allow(DBF, SideKind::Date)]).refused.is_empty());
+    // The old header has no day at all, and that may stay. A new one with only a year in it was not written by a program.
+    after.files.get_mut(DBF).expect("sample")[1..4].copy_from_slice(&[99, 0, 0]);
+    assert_eq!(between(&before, &after, &[allow(DBF, SideKind::Header)]).refused.len(), 1);
+    after.files.get_mut(DBF).expect("sample")[1..4].fill(0);
+    assert!(between(&before, &after, &[allow(DBF, SideKind::Header)]).refused.is_empty());
 }
 
 #[test]

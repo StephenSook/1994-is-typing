@@ -85,7 +85,10 @@ pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<
         {
             return Err(reason("map", &b.key, "check screen coordinates and unique business columns"));
         }
-        if add && !asked.contains_key(&b.key) {
+        // The program asks for a customer number, and the person does not know the next free one. The machine picks it.
+        // A key in words, like a name, is always the person's own.
+        let picked = b.column == map.key_column && b.number.is_some();
+        if add && !picked && !asked.contains_key(&b.key) {
             return Err(reason("field", &b.key, "missing field, even an empty box must be sent"));
         }
     }
@@ -118,8 +121,16 @@ pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<
     let mut found = Vals::new();
     let mut found_bytes = Vals::new();
     for b in &map.boxes {
-        let Some(want) = asked.get(&b.key) else { continue };
         let col = table.columns.iter().find(|c| c.name == b.column).ok_or_else(|| reason("map", &b.key, "missing column"))?;
+        let Some(want) = asked.get(&b.key) else {
+            if add {
+                // The number of the new row still has to fit its box. The receipt shows it as the key of the row, and not
+                // among the fields, because nobody asked for it.
+                let raw = new.values.get(&b.column).ok_or_else(|| reason("key", &map.file, "the new key cannot be read"))?;
+                values::read(b, col, map, new, &values::display(b, raw)?)?;
+            }
+            continue;
+        };
         let (value, bytes) = values::read(b, col, map, new, want)?;
         if !typed.not_seen_on_screen.contains(&b.key) && typed.screen_readback.get(&b.key) != Some(want) {
             return Err(reason("screen", &b.key, "the reopened box differs from the approved text"));
