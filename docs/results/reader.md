@@ -86,7 +86,7 @@ From the first run, [53059175253](https://github.com/StephenSook/1994-is-typing/
 
 | Walk | What must be true |
 |---|---|
-| One save | Each box says its name. Every state that stands for 1.5 seconds or longer is spoken once, in order. While the check is held back for 6 seconds nobody says "Saved". After it, "Saved" is spoken |
+| One save | Each box says its name, and says it first: a name that only comes in the error after it is a fault. Every state that stands for 1.5 seconds or longer is spoken once, in order. While the check is held back for 6 seconds nobody says "Saved". After it, the exact words of a save in a shop are spoken once. "Saved in this browser" is a fault |
 | Every box | Each box behind "More" says its name too |
 | Save with nothing in it | The keyboard goes to the box, and the reason is spoken |
 | The old program says no | "The old program said no" is spoken, and so is the reason |

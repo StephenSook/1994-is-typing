@@ -8,7 +8,7 @@ import { voiceOver } from '@guidepup/guidepup';
 import { voiceOverTest } from '@guidepup/playwright';
 import { expect, test as plainTest, type Page } from '@playwright/test';
 import { standIn, type Reader } from './reader.ts';
-import { headings, holds, missing, nameless, plain, savedAfter, states, type Given, type Heard } from './rules.ts';
+import { headings, holds, missing, nameless, plain, savedAfter, SHOP_LINE, states, went, type Given, type Heard } from './rules.ts';
 import { write } from './spoken.ts';
 import { voiceOverReader } from './voiceover.ts';
 
@@ -29,6 +29,11 @@ class Visit {
 
   /** The state of the entry. Under it there can be a second place, which speaks about an undo. */
   get answer() { return this.page.locator('.ph-foot [role=status]').first(); }
+  /** The save in a shop, in its exact words. A save that only the browser has also begins with "Saved". */
+  async saved() {
+    await expect(this.answer.locator('.answer-title')).toHaveText('Saved', { timeout: 60000 });
+    await expect(this.answer.locator('.answer-line')).toHaveText(SHOP_LINE);
+  }
   get heard() { return this.reader.heard; }
   since = (at: number) => this.heard.filter((one) => one.at >= at);
   async rules(set: object) { return (await this.page.context().request.post('/control', { data: { set } })).json() as Promise<{ jobs: { state: string }[] }>; }
@@ -69,7 +74,7 @@ class Visit {
    */
   async arrive() {
     await this.page.goto('/');
-    await expect(this.answer).toContainText('Saved', { timeout: 60000 });
+    await this.saved();
     await this.quiet(SETTLE * 2);
     expect(this.reader.beats(), 'somebody listens').toBeGreaterThan(0);
     await this.step('goes into the page', this.reader.begin);
@@ -208,10 +213,10 @@ test('one save', async ({ visit }) => {
   expect(visit.reader.beats(), 'somebody listened all the time').toBeGreaterThan(beats);
   const receipt = Date.now();
   await visit.rules({ hold: false });
-  await expect(visit.answer).toContainText('Saved');
+  await visit.saved();
   await pause(real ? 6000 : 1800);
   const end = Date.now();
-  visit.faults.push(...states(visit.answers(from), visit.since(from), end), ...savedAfter(receipt, visit.since(from)));
+  visit.faults.push(...went(['1994 is typing', 'Checking the file', 'Saved'], visit.answers(from)), ...states(visit.answers(from), visit.since(from), end), ...savedAfter(receipt, visit.since(from)));
   expect(visit.faults).toEqual([]);
 });
 
@@ -255,7 +260,7 @@ test('a no of the old program is spoken with its reason', async ({ visit }) => {
   await pause(real ? 10000 : 1800);
   const spoken = visit.since(from);
   // The reason is in the words of the old program, which is Portuguese.
-  visit.faults.push(...states(visit.answers(from), spoken, Date.now()), ...missing(['CODIGO JA CADASTRADO'], spoken));
+  visit.faults.push(...went(['1994 is typing', 'The old program said no'], visit.answers(from)), ...states(visit.answers(from), spoken, Date.now()), ...missing(['CODIGO JA CADASTRADO'], spoken));
   if (spoken.some(({ words }) => holds(words, 'Saved'))) visit.faults.push('"Saved" was spoken for an entry that the old program refused');
   expect(visit.faults).toEqual([]);
 });
