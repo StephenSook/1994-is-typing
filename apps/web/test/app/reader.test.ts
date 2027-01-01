@@ -2,7 +2,8 @@ import { Form } from '@1994/contract';
 import { expect, it } from 'vitest';
 import { exampleFor } from '../../src/app/example';
 import { customer } from '../../src/app/programs/sccv';
-import { dateTyped, fieldsFor, firstBoxes, keysFor, latinDigits, readerFor, yesOrNo } from '../../src/app/reader';
+import { dateTyped, fieldsFor, firstBoxes, keysFor, latinDigits, readerFor } from '../../src/app/reader';
+import { yesOrNo } from '../../src/app/yesOrNo';
 import { check } from '../../src/phone/rules';
 import { form as recorded } from '../phone/recorded';
 

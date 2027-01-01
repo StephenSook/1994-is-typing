@@ -17,4 +17,5 @@ export { takeSample } from '../../app/sample';
 export { forgetBrowser } from '../../app/forget';
 export { startPractice } from '../../app/startPractice';
 export { handOver } from '../../app/download';
+export { yesOrNo } from '../../app/yesOrNo';
 export { bringUp } from './bringUp';

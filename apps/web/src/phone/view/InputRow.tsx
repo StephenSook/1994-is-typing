@@ -1,6 +1,6 @@
 import type { Field, Form } from '@1994/contract';
 import { useId, type ReactNode } from 'react';
-import { dateTyped, keysFor, latinDigits, yesOrNo, type Order } from '../../app/reader';
+import { dateTyped, keysFor, latinDigits, type Order } from '../../app/reader';
 import { input } from '../../words';
 import { useWords } from '../../words/use';
 import type { Checked } from '../rules';
@@ -43,7 +43,7 @@ export function InputRow({ field, form, value, checked, problem, old, order, las
     control = (
       <div className="row-value row-picks" role="radiogroup" aria-labelledby={`${id}-label`} aria-required={box.required} {...says}>
         {box.choices.map((choice) => {
-          const word = yesOrNo(choice, field, form);
+          const word = later?.yesOrNo(choice, field, form);
           return (
             <label key={choice}>
               {/* A second tap on the same one takes it back, when the box may stay empty. */}

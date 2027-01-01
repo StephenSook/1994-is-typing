@@ -1,7 +1,6 @@
-import type { Field, Form, RecordRow, UndoPreview } from '@1994/contract';
+import type { Field, Form, RecordRow, UndoPreview, Vals } from '@1994/contract';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
-import type { Suggestions } from '../phone/paste';
 import { initial } from '../phone/page';
 import { UNKNOWN, type Mine, type Session } from '../session';
 import type { Said } from '../words/use';
@@ -270,9 +269,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       void run(async (l) => l.look());
     },
     /** Puts what a pasted message says into the boxes. */
-    fill(found: Suggestions) {
-      const filled = Object.entries(found.boxes).filter(([, box]) => box.value);
-      written((was) => ({ ...was, values: { ...was.values, ...Object.fromEntries(filled.map(([key, box]) => [key, box.value])) }, unsure: filled.filter(([, box]) => box.confidence !== 'sure').map(([key]) => key) }));
+    fill(values: Vals, unsure: string[]) {
+      written((was) => ({ ...was, values: { ...was.values, ...values }, unsure }));
       setExample('gone');
     },
     /** The records that were found, with the shop they are in. */
