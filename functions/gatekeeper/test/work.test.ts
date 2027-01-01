@@ -22,8 +22,8 @@ function bench(reserved: object = { state: 'ready', machineId: 'vm', url: 'machi
   };
   const tools: Tools = {
     machines, key: async () => 'ours', now: () => now, house: { backend: 'b', publishableKey: 'p', gate: 'g', checker: 'c' },
-    visitor: (bearer) => async (name, args) => {
-      asked.push({ name, args, as: bearer ?? 'guest' });
+    visitor: (shown) => async (name, args) => {
+      asked.push({ name, args, as: shown?.bearer ? `${shown.bearer}, page ${shown.signIn}` : 'guest' });
       return { shopId: shop, role: 'guest', rightsVersion: 4, session: 'one', kind: 'guest', place: 'cloud', sees: 'everything', endsAt: '2027-01-03T12:20:00Z', work: true, ...may };
     },
     call: async (name, args) => {
@@ -88,9 +88,9 @@ test('somebody who may not come in starts no machine', async () => {
 test('the visitor asks as the visitor', async () => {
   const b = bench();
   await b.post('/door', request);
-  await b.post('/door', { contract: CONTRACT_VERSION, shopId: shop }, 'POST', { authorization: 'Bearer x' });
+  await b.post('/door', { contract: CONTRACT_VERSION, shopId: shop }, 'POST', { authorization: 'Bearer x', 'x-sign-in': '7' });
   expect(b.asked.filter((a) => a.name === 'may_open')).toEqual([
-    { name: 'may_open', as: 'guest', args: { shop_id: shop, guest_credential: credential } }, { name: 'may_open', as: 'Bearer x', args: { shop_id: shop } }]);
+    { name: 'may_open', as: 'guest', args: { shop_id: shop, guest_credential: credential } }, { name: 'may_open', as: 'Bearer x, page 7', args: { shop_id: shop } }]);
 });
 
 test('a wake rings only when there is work', async () => {

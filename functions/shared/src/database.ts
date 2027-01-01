@@ -29,6 +29,9 @@ export function calls(client: Client): Call {
 export const asService = (url: string) =>
   calls(createClient(url, { awsCredentialsProvider: fromNodeProviderChain() }) as unknown as Client);
 
+/** What a signed-in visitor shows: the token, and the number that tells this page from the other ones of the same person. */
+export interface Shown { bearer?: string; signIn?: string }
+
 /** As a visitor, with the public key. The Gatekeeper passes on what the visitor showed and learns no more than they may. */
-export const asVisitor = (url: string, publishableKey: string, bearer?: string) =>
-  calls(createClient(url, publishableKey, bearer ? { global: { headers: { Authorization: bearer } } } : {}) as unknown as Client);
+export const asVisitor = (url: string, publishableKey: string, { bearer, signIn }: Shown = {}) =>
+  calls(createClient(url, publishableKey, { global: { headers: { ...(bearer && { Authorization: bearer }), ...(signIn && { 'x-sign-in': signIn }) } } }) as unknown as Client);

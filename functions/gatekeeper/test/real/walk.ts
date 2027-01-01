@@ -32,7 +32,7 @@ export function cloud(db: Database, rust: Rust) {
     alive: async () => true, stop: async () => undefined, key: async () => 'a key of AWS', look: async ({ id }) => { rung.push(id); },
   };
   const tools: Tools = {
-    machines, call: asService(db.url), visitor: (bearer) => asVisitor(db.url, 'public', bearer), key: async () => db.gatekeeper,
+    machines, call: asService(db.url), visitor: (shown) => asVisitor(db.url, 'public', shown), key: async () => db.gatekeeper,
     house: { backend: db.url, publishableKey: 'public', gate: 'https://gate.example', checker: 'https://checker.example' },
     links: { read: async (object) => object, write: async (object) => ({ url: object, headers: { 'if-none-match': '*' } }) },
   };

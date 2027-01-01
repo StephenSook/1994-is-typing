@@ -117,7 +117,7 @@ Resources:
     Properties:
       TargetFunctionArn: !Ref Gatekeeper
       AuthType: NONE
-      Cors: { AllowOrigins: !Ref Pages, AllowMethods: [GET, POST], AllowHeaders: [content-type, authorization, x-guest-credential], AllowCredentials: true, MaxAge: 3600 }
+      Cors: { AllowOrigins: !Ref Pages, AllowMethods: [GET, POST], AllowHeaders: [content-type, authorization, x-guest-credential, x-sign-in], AllowCredentials: true, MaxAge: 3600 }
   GatekeeperOpen: { Type: AWS::Lambda::Permission, Properties: { FunctionName: !Ref Gatekeeper, Action: 'lambda:InvokeFunctionUrl', Principal: '*', FunctionUrlAuthType: NONE } }
   GatekeeperOpenToo: { Type: AWS::Lambda::Permission, Properties: { FunctionName: !Ref Gatekeeper, Action: 'lambda:InvokeFunction', Principal: '*', InvokedViaFunctionUrl: true } }
 

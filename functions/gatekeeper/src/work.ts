@@ -1,5 +1,5 @@
 import { CONTRACT_VERSION, DoorRequest, WakeRequest, type DoorAnswer, type WakeAnswer } from '@1994/contract';
-import type { Call } from '@1994/lambda/database';
+import type { Call, Shown } from '@1994/lambda/database';
 import { oneMachine, type Helpers } from '@1994/lambda/shop';
 import { PORT } from '@1994/lambda/machines';
 import { sign, ticketKey, type Ticket } from '@1994/lambda/ticket';
@@ -13,7 +13,7 @@ export interface Links {
 }
 export interface Tools extends Helpers {
   /** Asks the database as the visitor, with what the visitor showed. */
-  visitor: (bearer?: string) => Call;
+  visitor: (shown?: Shown) => Call;
   links: Links;
 }
 
@@ -36,8 +36,7 @@ function read<T>(schema: z.ZodType<T>, event: WebEvent): T {
 }
 
 function enter(tools: Tools, event: WebEvent, shopId: string, credential?: string): Promise<MayOpen> {
-  const bearer = event.headers?.authorization;
-  return tools.visitor(bearer)('may_open', { shop_id: shopId, ...(credential && { guest_credential: credential }) }) as Promise<MayOpen>;
+  return tools.visitor({ bearer: event.headers?.authorization, signIn: event.headers?.['x-sign-in'] })('may_open', { shop_id: shopId, ...(credential && { guest_credential: credential }) }) as Promise<MayOpen>;
 }
 
 async function door(event: WebEvent, tools: Tools): Promise<WebAnswer> {
