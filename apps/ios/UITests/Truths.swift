@@ -60,8 +60,8 @@ final class Truths: ShopCase {
   }
 
   /// Saves one entry, whose receipt also has the number that the old program gave by itself, and opens the receipt.
-  private func openReceipt() {
-    server.extra = ["key": "code", "asked": "23", "shown": "23", "found": "23"]
+  private func openReceipt(_ number: ContractServer.Object = ["key": "code", "asked": "23", "shown": "23", "found": "23"]) {
+    server.extra = number
     openShop()
     save("Maria")
     _ = see("answer-waiting")
@@ -82,6 +82,29 @@ final class Truths: ShopCase {
     XCTAssertTrue(card("Customer number").exists)
     shot("receipt-number")
     XCTAssertFalse(card("Customer number").label.contains("Phone sent"), card("Customer number").label)
+  }
+  /// The old screen does not show it, so nobody can say how it stood there. The file still can.
+  func test_a_box_that_the_old_screen_hides_says_so() {
+    launch(language: "en")
+    openReceipt(["key": "code", "asked": "23", "found": "23", "notSeenOnScreen": true])
+    for _ in 0..<6 where !card("Customer number").exists { app.swipeUp() }
+    XCTAssertTrue(card("Customer number").label.contains("Hidden on screen (1)"), card("Customer number").label)
+    XCTAssertFalse(card("Customer number").label.contains("Old screen shows"), card("Customer number").label)
+    shot("receipt-hidden-box")
+  }
+  /// What was taken out of a receipt says nothing about whose entry it is. This one is the visitor's own.
+  func test_a_receipt_with_hidden_boxes_says_nothing_about_the_owner() {
+    launch(language: "en")
+    server.hides = true
+    openShop()
+    save("Maria")
+    _ = see("answer-waiting")
+    server.job("saved", version: 4)
+    _ = see("answer-saved")
+    see("checks").tap()
+    XCTAssertTrue(app.staticTexts["Row count matches"].comes(4))
+    shot("receipt-hidden")
+    XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'not yours'")).count, 0)
   }
   func test_the_receipt_counts_the_boxes_that_match() {
     launch(language: "en")

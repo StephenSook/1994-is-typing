@@ -51,14 +51,14 @@ internal fun contradicts(b: ReceiptField, form: Form?): Boolean {
 /** The whole evidence for one box. */
 internal fun proves(b: ReceiptField, form: Form?) = foundRight(b) && (b.notSeenOnScreen == true || shownRight(b, form))
 
-/** The checks, from the receipt and nothing else. added is null when the rows were not counted. */
-data class Checks(val shown: Int, val shownOf: Int, val hidden: Int, val found: Int, val of: Int, val added: Long?, val rowsRight: Boolean) {
+/** The checks, from the receipt and nothing else. rowsRight is null when the rows were not counted, and when nothing was typed: no rule says how many rows an undo takes out. */
+data class Checks(val shown: Int, val shownOf: Int, val hidden: Int, val found: Int, val of: Int, val rowsRight: Boolean?) {
     val screenRight get() = shown == shownOf && of > 0
     val fileRight get() = found == of && of > 0
 }
 fun checksOf(r: ReceiptView): Checks {
     val seen = r.fields.filter { it.notSeenOnScreen != true }
     val (before, after) = r.rowsBefore to r.rowsAfter
-    val added = if (before == null || after == null) null else after - before
-    return Checks(seen.count { shownRight(it) }, seen.size, r.fields.size - seen.size, r.fields.count { foundRight(it) }, r.fields.size, added, added == if (r.kind == JobKind.Add) 1L else 0L)
+    val more = when (r.kind) { JobKind.Add -> 1L; JobKind.Edit -> 0L; else -> null }
+    return Checks(seen.count { shownRight(it) }, seen.size, r.fields.size - seen.size, r.fields.count { foundRight(it) }, r.fields.size, if (before == null || after == null || more == null) null else after - before == more)
 }

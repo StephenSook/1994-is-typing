@@ -364,7 +364,7 @@ private fun Proof(r: ReceiptView, entry: Mine) {
             add(c.screenRight to words.t(R.string.checkScreen, c.shown, c.shownOf) + if (c.hidden > 0) ". " + words.t(R.string.hidden, c.hidden) else "")
             add(c.fileRight to words.t(R.string.checkFile, c.found, c.of))
         }
-        if (c.added != null) add(c.rowsRight to words.t(R.string.checkRows))
+        c.rowsRight?.let { add(it to words.t(R.string.checkRows)) }
     }
     if (checks.isEmpty()) return
     QuietButton(words.t(R.string.receipt), Modifier.padding(start = 0.dp), mark = if (open) Marks.up else Marks.down) { open = !open }
@@ -396,7 +396,9 @@ private fun Boxes(r: ReceiptView, entry: Mine) {
         Say(fields.find { it.key == b.key }?.label ?: b.key, Type.button)
         // The machine finds the customer number itself, so this phone never sent it.
         if (b.key in entry.send) Fact(words.t(R.string.sent), null) { Say(b.asked.orEmpty(), Type.value) }
-        Fact(words.t(R.string.shown), b.notSeenOnScreen == true || shownRight(b)) { Box(Modifier.background(Color.Black).padding(horizontal = 8.dp, vertical = 5.dp)) { PixelText(b.shown.orEmpty().ifEmpty { " " }, Color.White, cell = 8) } }
+        // What the old screen hides was not seen by anybody. So it is neither right nor wrong there.
+        if (b.notSeenOnScreen == true) Say(words.t(R.string.hidden, 1), Type.small, colour = look.muted)
+        else Fact(words.t(R.string.shown), shownRight(b)) { Box(Modifier.background(Color.Black).padding(horizontal = 8.dp, vertical = 5.dp)) { PixelText(b.shown.orEmpty().ifEmpty { " " }, Color.White, cell = 8) } }
         Fact(words.t(R.string.found), foundRight(b)) { Say(b.found.orEmpty(), Type.value) }
     }
 }

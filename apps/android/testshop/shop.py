@@ -25,6 +25,7 @@ START = {
     "stop_at": None,     # the box where a job in mode typing or power stands still
     "stop_after": 6,     # after so many letters
     "undo": "soon",      # soon: null until the bell was rung after the first question, as the real one. never: always null. Or the word of a refusal
+    "hide": None,        # the box that the old screen does not show
     "wish": "good",      # the yes to an undo. held: it is taken, and the answer waits. lost: it is taken, and the answer is lost. refuse: it is not taken
 }
 control = dict(START)
@@ -145,6 +146,10 @@ async def work(shop, j):
         else: j["row"], values = j["editsRow"]["key"], {**shop.rows[j["editsRow"]["key"]]["values"], **j["values"]}
         put(shop, j["row"], values)
         receipt["fields"] = [dict(key=k, asked=v, shown=masked(v, *FIELDS[k][3:]).strip(), found=v) for k, v in (values if j["kind"] == "add" else j["values"]).items() if v]
+    for f in receipt["fields"]:
+        if f["key"] == c["hide"]:
+            f.pop("shown")
+            f["notSeenOnScreen"] = True
     receipt.update(rowsBefore=before, rowsAfter=len(shop.rows) + 22)
     shop.state(j, "saved", receipt=receipt)
 

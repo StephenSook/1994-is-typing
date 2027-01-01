@@ -82,8 +82,12 @@ public struct ReceiptChecks: Sendable, Equatable {
   public var shown: Int, seen: Int, hidden: Int, found: Int, total: Int
   /// Boxes that are right in the file, and on the screen where the screen can show them.
   public var right: Int
-  /// nil when the receipt has no count of the rows.
+  /// nil when the receipt has no count of the rows, and for everything that is no entry somebody typed: no rule says how many rows an undo takes out.
   public var rowsRight: Bool?
+  /// Somebody typed it. So the rows have a rule, and each box has something to show.
+  public var typed: Bool
+  /// Is there anything to show behind Saved?
+  public var tells: Bool
   public var screenRight: Bool { shown == seen && total > 0 }
   public var fileRight: Bool { found == total && total > 0 }
 
@@ -96,7 +100,9 @@ public struct ReceiptChecks: Sendable, Equatable {
     found = receipt.fields.count(where: \.foundRight)
     total = receipt.fields.count
     right = receipt.fields.count { $0.proves(form) }
-    if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : 0) }
+    typed = receipt.kind == .add || receipt.kind == .edit
+    tells = typed || total > 0 && !receipt.hidden
+    if typed, let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : 0) }
   }
 }
 

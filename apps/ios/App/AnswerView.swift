@@ -57,7 +57,7 @@ struct AnswerView: View {
       PixelText(reason, Paint.oldWhite, size: reason.count > 22 ? 8 : 10).padding(.horizontal, 12).padding(.vertical, 9).background(Paint.oldBlack)
         .accessibilityElement(children: .combine)
     }
-    if said.status.name == .saved, job?.receipt != nil {
+    if said.status.name == .saved, let receipt = job?.receipt, ReceiptChecks(receipt, form.form).tells {
       Button { proof = true } label: { Text(Words.receipt) }.buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("checks").padding(.vertical, -8)
     }
     if entry.noted != nil, said.status.name == .unsure { Text(Words.noted).font(.subheadline).foregroundStyle(Paint.text) }
@@ -154,9 +154,8 @@ struct ProofView: View {
             check(checks.screenRight, Words.checkScreen(shown: checks.shown, total: checks.seen) + (checks.hidden > 0 ? ". " + Words.hidden(count: checks.hidden) : ""))
             check(checks.fileRight, Words.checkFile(found: checks.found, total: checks.total))
           }
-          if let right = checks.rowsRight { check(right, Words.checkRows) } else { Text(Words.uncounted).font(.subheadline).foregroundStyle(Paint.muted) }
-          if receipt.hidden { Text(Words.proofHidden).font(.subheadline).foregroundStyle(Paint.muted) }
-          else if receipt.kind == .add || receipt.kind == .edit, checks.total > 0 {
+          if let right = checks.rowsRight { check(right, Words.checkRows) } else if checks.typed { Text(Words.uncounted).font(.subheadline).foregroundStyle(Paint.muted) }
+          if !receipt.hidden, checks.typed, checks.total > 0 {
             Text(Words.boxesMatch(found: checks.right, total: checks.total)).font(.headline).foregroundStyle(Paint.text).padding(.top, 4)
             ForEach(receipt.fields, id: \.key) { card($0) }
           }
@@ -181,7 +180,8 @@ struct ProofView: View {
     VStack(alignment: .leading, spacing: 8) {
       Text(form.form.fields.first { $0.key == box.key }.map(Words.label) ?? box.key).font(.headline).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
       if entry.sent(box.key) { line(Words.sent, box.asked, old: false) }
-      line(Words.shown, box.shown, old: true)
+      // What the old screen hides was not seen by anybody. So it says so, and shows no empty line.
+      if box.notSeenOnScreen == true { name(Words.hidden(count: 1)) } else { line(Words.shown, box.shown, old: true) }
       line(Words.found, box.found, old: true)
     }
     .frame(maxWidth: .infinity, alignment: .leading).padding(16)

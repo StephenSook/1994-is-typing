@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.BatteryManager
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
@@ -18,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +76,19 @@ class AnswerTest {
         rule.runOnUiThread { parts.phone.another() }
         rule.waitForIdle()
         assertEquals("nobody listens when the answer is gone", before, listeners())
+    }
+
+    /** The old screen does not show it, so nobody can say that it was right there. The file still can. */
+    @Test fun `a box that the old screen hides says so, without a tick`() {
+        shop.set("""{"hide":"name"}""")
+        save()
+        says(Say.Saved)
+        rule.onNodeWithText(word(R.string.receipt)).performScrollTo().performClick()
+        val hidden = rule.onNodeWithText(word(R.string.hidden, "1")).performScrollTo().fetchSemanticsNode()
+        assertNull("no tick and no cross beside it", hidden.config.getOrNull(SemanticsProperties.ContentDescription))
+        val boxes = rule.onAllNodesWithTextCount(word(R.string.found))
+        assertTrue(boxes > 3)
+        assertEquals("the others were on the screen", boxes - 1, rule.onAllNodesWithTextCount(word(R.string.shown)))
     }
 
     @Test fun `the receipt leads to the page about the checks`() {

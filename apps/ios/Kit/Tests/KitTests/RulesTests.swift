@@ -175,6 +175,14 @@ import Testing
     r.fields = []
     #expect(!ReceiptChecks(r).screenRight && !ReceiptChecks(r).fileRight)
   }
+  /// An undo may take one row out, or none. No rule says what the count has to be, so nobody says that it matches or that it does not.
+  @Test func the_rows_are_checked_only_for_an_entry_that_was_typed() throws {
+    var r = Recorded.read(ReceiptView.self, "shapes/receipt-view")
+    for (kind, before, after, right) in [(JobKind.add, 5, 6, true), (.add, 5, 5, false), (.edit, 5, 5, true), (.edit, 5, 6, false), (.undo, 6, 5, nil), (.undo, 5, 5, nil), (.restore, 5, 5, nil)] as [(JobKind, Int, Int, Bool?)] {
+      (r.kind, r.rowsBefore, r.rowsAfter) = (kind, before, after)
+      #expect(ReceiptChecks(r).rowsRight == right, "\(kind) \(before) \(after)")
+    }
+  }
   @Test func letter_tables_are_the_webs_own() throws {
     let old = try OldLetters(Data(contentsOf: Recorded.repo.appending(path: "apps/web/src/look/crt/letters.json")))
     let t = old.table("cp860")

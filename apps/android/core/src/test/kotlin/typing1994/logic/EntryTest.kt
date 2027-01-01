@@ -84,12 +84,20 @@ class EntryTest {
 
     @Test fun `the four checks come from the receipt and say when one is wrong`() {
         val r = Contract.RECEIPT.read(Recorded.value("shapes/receipt-view"))
-        checksOf(r).let { assertTrue(it.screenRight && it.fileRight && it.rowsRight); assertEquals(1L, it.added) }
+        checksOf(r).let { assertTrue(it.screenRight && it.fileRight && it.rowsRight == true) }
         assertFalse(checksOf(r.copy(fields = r.fields.map { it.copy(found = "x") })).fileRight)
         assertFalse(checksOf(r.copy(fields = r.fields.map { it.copy(shown = "x") })).screenRight)
         assertFalse(checksOf(r.copy(fields = emptyList())).screenRight)
-        checksOf(r.copy(rowsAfter = null)).let { assertNull(it.added); assertFalse(it.rowsRight) }
+        checksOf(r.copy(rowsAfter = null)).let { assertNull(it.rowsRight) }
         checksOf(r.copy(fields = r.fields.map { it.copy(shown = null, notSeenOnScreen = true) })).let { assertEquals(2, it.hidden); assertEquals(0, it.shownOf) }
+    }
+
+    /** An undo may take one row out, or none. No rule says what the count has to be, so nobody says that it matches or that it does not. */
+    @Test fun `the rows are checked only for an entry that was typed`() {
+        val r = Contract.RECEIPT.read(Recorded.value("shapes/receipt-view"))
+        fun rows(kind: JobKind, before: Long, after: Long) = checksOf(r.copy(kind = kind, rowsBefore = before, rowsAfter = after)).rowsRight
+        assertEquals(listOf(true, false, true, false), listOf(rows(JobKind.Add, 5, 6), rows(JobKind.Add, 5, 5), rows(JobKind.Edit, 5, 5), rows(JobKind.Edit, 5, 6)))
+        for (kind in JobKind.entries - JobKind.Add - JobKind.Edit) for (after in listOf(4L, 5L)) assertNull("$kind $after", rows(kind, 5, after))
     }
 
     @Test fun `every old letter has a picture and an unproven table never guesses`() {

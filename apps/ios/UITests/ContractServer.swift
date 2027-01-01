@@ -10,7 +10,7 @@ final class ContractServer: @unchecked Sendable {
 
   private let queue = DispatchQueue(label: "contract"), listener: NWListener
   private var live: [ObjectIdentifier: NWConnection] = [:], seq = 0, frame = 0
-  private var _jobs: [Object] = [], _calls: [(path: String, body: Object)] = [], _lost: [(path: String, body: Object)] = [], _extra: Object?
+  private var _jobs: [Object] = [], _calls: [(path: String, body: Object)] = [], _lost: [(path: String, body: Object)] = [], _extra: Object?, _hides = false
   private var _door = "aws", _down = false, _records: [Object] = []
   /// The preview of an undo: it was asked for, a machine made it, no machine makes it, or the shop says this word.
   private var _asked = false, _made = false, _slow = false, _undo: String?
@@ -47,6 +47,8 @@ final class ContractServer: @unchecked Sendable {
   var lost: [(path: String, body: Object)] { queue.sync { _lost } }
   /// A box that the machine filled by itself. It stands in every receipt.
   var extra: Object? { get { queue.sync { _extra } } set { queue.sync { _extra = newValue } } }
+  /// The receipt says that it leaves out a box that this role may not see.
+  var hides: Bool { get { queue.sync { _hides } } set { queue.sync { _hides = newValue } } }
   var jobs: [Object] { queue.sync { _jobs } }
   /// No machine makes the preview of an undo.
   var slowUndo: Bool { get { queue.sync { _slow } } set { queue.sync { _slow = newValue } } }
@@ -127,7 +129,7 @@ final class ContractServer: @unchecked Sendable {
   private func receipt(_ job: Object) -> Object {
     let values = job["values"] as? [String: String] ?? [:], adds = job["kind"] as? String == "add"
     let fields = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } } + (values["group"].map { [["key": "group", "asked": $0, "shown": $0, "found": $0]] } ?? []) + (_extra.map { [$0] } ?? [])
-    return ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "rowsBefore": 22, "rowsAfter": adds ? 23 : 22, "ms": 7420, "fields": fields, "hidden": false, "place": "cloud"]
+    return ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "rowsBefore": 22, "rowsAfter": adds ? 23 : 22, "ms": 7420, "fields": fields, "hidden": _hides, "place": "cloud"]
   }
   private func snapshot() {
     send(["t": "snapshot", "headRev": head, "eventNo": 100 + seq, "power": "on", "paused": false, "jobs": _jobs.map(Self.shown)])
