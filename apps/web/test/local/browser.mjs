@@ -123,8 +123,17 @@ const tests = {
 
   async cut_during_save({ context }) {
     const seen = new Set();
+    // How long this computer needs from the check to the end of the write. A slow one writes long after a fixed pause is over.
+    const first = await open(context);
+    const whole = await save(first);
+    await reached(first, whole, ['checking']);
+    const from = Date.now();
+    await reached(first, whole, ['saved']);
+    const took = Date.now() - from;
+    await first.evaluate(() => window.practice.clear());
+    await first.close();
     // Closed at many moments, the last ones around the write itself. Each round starts from an empty browser.
-    for (const [when, wait] of [['typing', 0], ['typing', 150], ['checking', 0], ...Array.from({ length: 12 }, (_, i) => ['checking', 60 + 25 * i])]) {
+    for (const [when, wait] of [['typing', 0], ['typing', 150], ['checking', 0], ...Array.from({ length: 12 }, (_, i) => ['checking', Math.round(took * (i + 1) / 7)])]) {
       let page = await open(context);
       const id = await save(page);
       await reached(page, id, [when]);
@@ -143,7 +152,7 @@ const tests = {
       await page.close();
     }
     assert.deepEqual([...seen].sort(), [0, 1], 'the cuts must fall on both sides of the write');
-    return 'cut 15 times';
+    return `cut 15 times, a write took ${took} ms`;
   },
 
   async practice_never_sends({ context }) {
