@@ -67,7 +67,11 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         val data = try { Contract.fromText(reply.body) } catch (_: SerializationException) { null }
         if (reply.status in 200..299) return data ?: throw UnclearAnswer("Invalid database answer")
         fun said(key: String) = ((data as? JsonObject)?.get(key) as? JsonPrimitive)?.contentOrNull
-        throw Refusal(said("code"), reply.status, if (reply.status == 409 || reply.status == 422) said("details").let { word -> Refusal.Word.entries.find { it.text == word } } else null, if (name == "read_job") (reply.retryAfter ?: 0) * 1000 else 0)
+        val word = said("details")
+        throw Refusal(
+            said("code"), reply.status, Refusal.Word.entries.find { reply.status == 409 && it.text == word }, if (name == "read_job") (reply.retryAfter ?: 0) * 1000 else 0,
+            Refusal.TooMuch.entries.find { reply.status == 422 && it.text == word },
+        )
     }
 
     private suspend fun gate(path: String, body: JsonElement? = null): Reply {

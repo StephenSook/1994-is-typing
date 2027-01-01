@@ -54,8 +54,8 @@ import typing1994.logic.turned
 enum class Trouble { Full, Failed, /** These words are of another shop. */ Elsewhere, /** Nobody made the preview of an undo in time. */ UndoSlow, /** The shop does not take it back. */ UndoCannot, /** More records match than one answer holds. */ TooWide, /** The one that matches is too large. */ TooLarge }
 internal fun troubleOf(error: Exception) = when {
     error is NoRoom -> Trouble.Full
-    error is Refusal && error.word == Refusal.Word.SearchTooWide -> Trouble.TooWide
-    error is Refusal && error.word == Refusal.Word.AnswerTooLarge -> Trouble.TooLarge
+    error is Refusal && error.tooMuch == Refusal.TooMuch.Wide -> Trouble.TooWide
+    error is Refusal && error.tooMuch == Refusal.TooMuch.Large -> Trouble.TooLarge
     else -> Trouble.Failed
 }
 /** The box that needs the person after a tap on Save. n changes with each tap, so the keyboard goes there again. */

@@ -7,7 +7,7 @@ import Observation
   public enum Trouble: Sendable, Equatable {
     case full, failed, elsewhere, undoSlow, undoCannot, tooWide, tooLarge
     init(_ error: any Error) {
-      switch (error as? ServerError)?.word {
+      switch (error as? ServerError)?.tooMuch {
       case .search_too_wide: self = .tooWide
       case .answer_too_large: self = .tooLarge
       default: self = .failed

@@ -176,14 +176,14 @@ class ConfirmTest : TwoShops() {
 
     /** These two words are about what was typed. The person may see the book as before. */
     @Test fun `a search that is too wide hides nothing`() = runTest {
-        for (word in Refusal.Word.entries.filter { it.isOfSearch }) {
+        for (word in Refusal.TooMuch.entries) {
             val phone = phone(Servers())
             picture(phone, rights = 1)
             val (turn, lines) = phone.now.turn to phone.wires.size
             phone.at.instead["find_records"] = { said(422, word.text) }
             var heard: Exception? = null
             phone.does { try { phone.line.find("a") } catch (e: Refusal) { heard = e } }; runCurrent()
-            assertEquals(word, (heard as Refusal).word)
+            assertEquals(word, (heard as Refusal).tooMuch)
             assertTrue(phone.now.mayShow)
             assertEquals(listOf(turn, lines, 0), listOf(phone.now.turn, phone.wires.size, phone.wires.last().closed))
             // Any other word is a no as every other one.
