@@ -1,3 +1,4 @@
+import ImageIO
 import XCTest
 
 extension XCUIElement {
@@ -167,10 +168,46 @@ final class MainPath: ShopCase {
     shot("last-apps")
   }
 
-  /// The disk and the server take ten seconds when the person comes back. The cover waits for neither.
+  /// The very pictures that iOS keeps of the app and shows among the last apps, for light and for dark. This is why there is a cover.
+  func test_the_picture_that_iOS_keeps_holds_only_the_cover() throws {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    fill("name", "Maria")
+    let left = Date()
+    XCUIDevice.shared.press(.home)
+    var kept: [URL] = []
+    for _ in 0..<Int(40 * Self.slow) where kept.count < 2 {
+      Thread.sleep(forTimeInterval: 0.25)
+      kept = pictures(since: left)
+    }
+    XCTAssertGreaterThanOrEqual(kept.count, 2, "iOS kept no new picture")
+    for file in kept {
+      let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil)), picture = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+      let shown = XCTAttachment(image: UIImage(cgImage: picture))
+      (shown.name, shown.lifetime) = ("kept-by-iOS", .keepAlways)
+      add(shown)
+      let rows = points(picture), wide = 60, plain = rows[0]
+      // The name of the app stands in the middle. Everything above and below it is one colour.
+      let marked = (0..<rows.count / wide).filter { row in rows[row * wide..<(row + 1) * wide].contains { abs(Int($0) - Int(plain)) > 12 } }
+      XCTAssertFalse(marked.isEmpty, "the control: the name of the app is not in the picture")
+      XCTAssertTrue(marked.allSatisfy { (60...70).contains($0) }, "iOS kept more than the cover, in the rows \(marked)")
+    }
+  }
+  /// Only a simulator lets a test see the folders of another app.
+  private func pictures(since left: Date) -> [URL] {
+    let apps = URL.homeDirectory.deletingLastPathComponent(), files = FileManager.default
+    let scenes = ((try? files.contentsOfDirectory(at: apps, includingPropertiesForKeys: nil)) ?? []).map { $0.appending(path: "Library/SplashBoard/Snapshots/sceneID:app.oldtyping.phone-default") }
+    return scenes.flatMap { (try? files.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] }.filter { file in
+      file.pathExtension == "ktx" && ((try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) > left
+    }
+  }
+
+  /// The person comes back, and the disk gives no answer until this test has looked. The cover does not wait for the disk.
+  /// Only what belongs to the app is judged: what happens after iOS told it that it is the active one. How long iOS takes for that is written down and not judged.
   /// Only pictures of the screen are looked at, because an app that is busy gives no answer about itself.
   func test_the_cover_is_gone_before_the_app_does_anything_else() {
-    launch(language: "en", more: ["TEST_SLOW_DISK": "10"])
+    Sign.looked.set()
+    launch(language: "en", more: ["TEST_SLOW_DISK": "1"])
     app.buttons["Open your own shop"].tap()
     see("settings").tap()
     XCTAssertTrue(app.buttons["Close"].firstMatch.comes(4))
@@ -182,33 +219,53 @@ final class MainPath: ShopCase {
     func drag(_ from: Double, _ to: Double) {
       system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: from)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: to)))
     }
+    Sign.away.set(0)
     for _ in 0..<3 where !over.exists { drag(0, 0.9); _ = over.comes(4) }
     XCTAssertTrue(over.exists, "iOS did not open its page")
-    XCTAssertFalse(same(look(), page), "the control")
-    var began = Date(), now = page
-    // A pull can get lost. Then the page of iOS is still there, and the time begins again.
-    for _ in 0..<3 {
-      drag(0.99, 0.1)
-      began = Date()
-      repeat { now = look() } while !same(now, page) && Date().timeIntervalSince(began) < 20
-      if same(now, page) || !over.exists { break }
+    func wait(_ seconds: Double, _ until: () -> Bool) {
+      let began = Sign.now
+      while !until(), since(began) < seconds { Thread.sleep(forTimeInterval: 0.02) }
     }
-    let seconds = Date().timeIntervalSince(began)
-    print("the cover was gone after \(seconds) s")
+    // While its page comes down, iOS calls the app active and not active in turn.
+    wait(4 * Self.slow) { Sign.away.time != 0 }
+    XCTAssertNotEqual(Sign.away.time, 0, "the app is still in front")
+    XCTAssertFalse(same(look(), page), "the control")
+    Sign.allCases.forEach { $0.set(0) }
+    var pull = Sign.now
+    // A pull can get lost. Then the page of iOS is still there.
+    for _ in 0..<3 where Sign.active.time == 0 && over.exists {
+      pull = Sign.now
+      drag(0.99, 0.1)
+      wait(4 * Self.slow) { Sign.active.time != 0 }
+    }
+    wait(60) { Sign.held.time != 0 }
+    XCTAssertNotEqual(Sign.held.time, 0, "iOS did not give the app back, or the disk did not hold it up")
+    // 5 seconds are for a slow computer. On a Mac the first picture is already without the cover.
+    let began = Sign.now
+    var now = look()
+    while !same(now, page), since(began) < 5 { now = look() }
+    let looked = Sign.now, (active, uncovered, held) = (Sign.active.time, Sign.uncovered.time, Sign.held.time)
     shot("came-back")
-    XCTAssertTrue(same(now, page), "the page did not come back")
-    // 0.21 s on a Mac. 5 is for a slow computer, and still half of what the disk takes.
-    XCTAssertLessThan(seconds, 5, "the cover waited for the disk")
+    Sign.looked.set()
+    print("iOS said active \(since(pull, active)) s after the pull began, and that is not judged")
+    print("the app had the cover off \(since(active, uncovered)) s later, and the picture \(same(now, page) ? "without" : "still with") it was there \(since(active, looked)) s later")
+    XCTAssertTrue(same(now, page), "the cover waited for the disk")
+    XCTAssertNotEqual(held, 0, "the control: the disk still held up the app when the picture was taken")
+    XCTAssertTrue(active != 0 && uncovered >= active, "the app did not take the cover off")
+    XCTAssertLessThan(since(active, uncovered), 5, "the app did something else before it took the cover off")
   }
+  private func since(_ a: UInt64, _ b: UInt64 = Sign.now) -> Double { (Double(b) - Double(a)) / 1e9 }
   /// The screen without the clock of iOS, in small grey points.
-  private func look() -> [UInt8] {
-    let picture = XCUIScreen.main.screenshot().image.cgImage!, (wide, high) = (60, 130)
+  private func look() -> [UInt8] { Array(points(XCUIScreen.main.screenshot().image.cgImage!).dropFirst(60 * 12)) }
+  /// 130 rows of 60 points.
+  private func points(_ picture: CGImage) -> [UInt8] {
+    let (wide, high) = (60, 130)
     var points = [UInt8](repeating: 0, count: wide * high)
     points.withUnsafeMutableBytes { room in
       let paper = CGContext(data: room.baseAddress, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: wide, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
       paper.draw(picture, in: CGRect(x: 0, y: 0, width: wide, height: high))
     }
-    return Array(points.dropFirst(wide * 12))
+    return points
   }
   private func same(_ a: [UInt8], _ b: [UInt8]) -> Bool { zip(a, b).filter { abs(Int($0) - Int($1)) > 12 }.count * 100 < a.count }
 

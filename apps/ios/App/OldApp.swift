@@ -31,6 +31,11 @@ import SwiftUI
 @MainActor final class Cover {
   private var windows: [UIWindow] = []
   func show(_ now: Bool) {
+    #if DEBUG
+      if !now { Sign.active.first() }
+      // The last thing of all, also after the drawing.
+      defer { if !now { Sign.uncovered.first() } }
+    #endif
     // Drawn at once, and not at the end of this turn: what the app does next, with the disk for example, can take long.
     defer { CATransaction.flush() }
     guard now else {

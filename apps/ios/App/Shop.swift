@@ -10,7 +10,7 @@ import UIKit
   private let watch = NWPathMonitor()
   private var beginning: Task<Void, Never>?, round: Task<Void, Never>?
   private var active = false
-  private let offline: Bool, disk: () -> Void
+  private let offline: Bool
   /// See lowBattery.
   let battery: () -> Int?
   /// Only what kind of thing went wrong. Never a name, a key or a word of an entry.
@@ -19,7 +19,7 @@ import UIKit
   /// Throws when what the phone kept cannot be read yet. See Opening.
   fileprivate init(_ settings: Settings, sender: Sender?, inFront: Bool) throws {
     self.sender = sender
-    (offline, battery, disk) = (settings.offline, settings.battery, settings.disk)
+    (offline, battery) = (settings.offline, settings.battery)
     let folder = URL.applicationSupportDirectory.appending(path: "shop", directoryHint: .isDirectory)
     let keeper = Keychain()
     if settings.fresh { try? FileManager.default.removeItem(at: folder) }
@@ -74,7 +74,6 @@ import UIKit
 
   func here() async {
     active = true
-    disk()
     await begin()
     await sender?.stop()
     await station.sendAgain()
@@ -136,6 +135,7 @@ import UIKit
     open(inFront: false)
   }
   func open(inFront: Bool) {
+    if inFront { settings.disk() }
     if shop == nil { shop = try? Shop(settings, sender: sender, inFront: inFront) }
   }
 
@@ -151,7 +151,7 @@ import UIKit
   var addresses: Addresses?, site: Site?, fresh = false
   /// Only a test sets this: a phone without a signal.
   var offline = false
-  /// Only a test sets this: a disk that answers late when the person comes back to the app, and holds up everything after it.
+  /// Only a test sets this: a disk that answers only when the test has looked, and holds up everything until then.
   var disk: () -> Void = {}
   var battery: () -> Int? = { lowBattery(UIDevice.current.batteryLevel, unplugged: UIDevice.current.batteryState == .unplugged) }
   var connect: (Door) -> any LiveSocket = { WebSocket($0) }
@@ -168,9 +168,17 @@ import UIKit
     }
     settings.fresh = test["TEST_FRESH"] != nil
     settings.offline = test["TEST_OFFLINE"] != nil
-    if let seconds = test["TEST_SLOW_DISK"].flatMap(TimeInterval.init) {
-      var began = false
-      settings.disk = { if began { Thread.sleep(forTimeInterval: seconds) } else { began = true } }
+    if test["TEST_SLOW_DISK"] != nil {
+      // The app may hear it from iOS before its own pages do.
+      NotificationCenter.default.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: nil) { _ in Sign.active.first() }
+      NotificationCenter.default.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: nil) { _ in Sign.away.set() }
+      settings.disk = {
+        guard Sign.looked.time == 0 else { return }
+        Sign.held.set()
+        let end = Date().addingTimeInterval(60)
+        while Sign.looked.time == 0, Date() < end { Thread.sleep(forTimeInterval: 0.01) }
+        Sign.held.set(0)
+      }
     }
     // A simulator has no battery.
     if let level = test["TEST_BATTERY"].flatMap(Float.init) { settings.battery = { lowBattery(level / 100, unplugged: true) } }
