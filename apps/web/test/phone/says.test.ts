@@ -58,7 +58,8 @@ it.each(['cloud', 'practice', 'old_pc'] as const)('only a matching page uses a %
 });
 it.each(JobKind.options)('receipt line for %s comes from this job', kind => {
   const row = saved.jobs.get(add.id)!;
-  const receipt = { ...row.receipt!, kind, rowsBefore: 45, rowsAfter: kind === 'edit' ? 45 : kind === 'undo' ? 44 : 46 };
+  // The view of an undo has no box. CONTRACT.md, "The key of a record in a receipt".
+  const receipt = { ...row.receipt!, kind, fields: kind === 'undo' ? [] : row.receipt!.fields, rowsBefore: 45, rowsAfter: kind === 'edit' ? 45 : kind === 'undo' ? 44 : 46 };
   const page = receive(base, { ...snapshot, seq: 2, headRev: receipt.rev, jobs: [{ ...row, kind, receipt }] }, 1);
   expect(says(page, add.id).line).toEqual(kind === 'add' ? { key: kind, added: 1, unchanged: 45 } : { key: kind });
   const other = { ...receipt, jobId: crypto.randomUUID() };

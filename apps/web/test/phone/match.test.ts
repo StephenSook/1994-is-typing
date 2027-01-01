@@ -64,9 +64,9 @@ it.each([
 it('a box that was sent and is not in the receipt is not agreement, whoever reads it', () => {
   for (const hidden of [[], ['city']]) {
     const without = (...keys: string[]) => { const r = receipt(words, { hidden }); return { ...r, fields: r.fields.filter((f) => ![...keys, ...hidden].includes(f.key)) }; };
-    expect(isFor(without(), add(words), hiding('city'))).toBe(true);
-    expect(isFor(without('state'), add(words), hiding('city'))).toBe(false);
-    expect(isFor(without('name', 'postcode', 'state'), add(words), hiding('city'))).toBe(false);
+    expect(isFor(without(), add(words), hiding(...hidden))).toBe(true);
+    expect(isFor(without('state'), add(words), hiding(...hidden))).toBe(false);
+    expect(isFor(without('name', 'postcode', 'state'), add(words), hiding(...hidden))).toBe(false);
   }
 });
 
@@ -80,8 +80,9 @@ it('a cleared box needs a receipt that says it is empty', () => {
 it('a new record with words that nobody wrote is not this one', () => {
   expect(isFor(receipt({ ...words, city: 'RECIFE' }), add(words))).toBe(false);
   expect(isFor(receipt(words), add(words))).toBe(true);
-  // A change names only its own boxes. The rest of the record is what it was.
-  expect(isFor(receipt({ ...words, city: 'RECIFE' }, { kind: 'edit' }), edit(words))).toBe(true);
+  // An edit shows the change that was asked for and no other one. CONTRACT.md, "The key of a record in a receipt", at "An edit".
+  expect(isFor(receipt({ ...words, city: 'RECIFE' }, { kind: 'edit' }), edit(words))).toBe(false);
+  expect(isFor(receipt(words, { kind: 'edit' }), edit(words))).toBe(true);
 });
 
 it('the number that the program picked stands there whole, without being asked for, and nothing else does', () => {

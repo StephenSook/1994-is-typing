@@ -261,6 +261,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "It proves something about another entry."
@@ -308,6 +309,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "The job is a new customer and the receipt is of a change."
@@ -556,7 +558,7 @@
     "why": "The receipt was true once. The state of the job is the newer word."
   },
   {
-    "name": "the receipt of a job that is still being checked",
+    "name": "the receipt of a job of which nobody can tell",
     "sent": {
       "kind": "add",
       "values": {
@@ -574,7 +576,7 @@
     "job": {
       "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
       "kind": "add",
-      "state": "checking",
+      "state": "unsure",
       "stateVersion": 4,
       "receipt": {
         "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
@@ -1111,7 +1113,7 @@
     "hiddenFor": {"city": ["guest"]}
   },
   {
-    "name": "the screen cannot show this box",
+    "name": "the fixed box, and the screen does not show it",
     "sent": {
       "kind": "add",
       "values": {
@@ -1159,11 +1161,11 @@
       }
     },
     "headRev": 8,
-    "saved": true,
-    "why": "The receipt says so with notSeenOnScreen. The file is still asked."
+    "saved": false,
+    "why": "For a fixed box all three values have to agree. Nothing stands there as shown."
   },
   {
-    "name": "the screen cannot show this box, and an empty text stands there",
+    "name": "the fixed box, and the screen shows nothing in it",
     "sent": {
       "kind": "add",
       "values": {
@@ -1211,8 +1213,8 @@
       }
     },
     "headRev": 8,
-    "saved": true,
-    "why": "What the screen says of such a box is no evidence, for or against."
+    "saved": false,
+    "why": "For a fixed box all three values have to agree. The screen shows an empty text."
   },
   {
     "name": "the screen cannot show this box, and the file has something else",
@@ -1556,6 +1558,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "One of the two speaks against this entry."
@@ -1609,6 +1612,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "A receipt has each box once. Two of them are not a receipt that we know how to read."
@@ -1662,6 +1666,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "The same for a box that the machine filled."
@@ -2526,8 +2531,8 @@
       }
     },
     "headRev": 8,
-    "saved": true,
-    "why": "The rest of an old record is what it was. A change says nothing about it."
+    "saved": false,
+    "why": "An edit shows the change that was asked for. Nobody asked for a city."
   },
   {
     "name": "a change, and the number of its customer beside it",
@@ -4562,6 +4567,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "A box that stands there twice says two things."
@@ -6894,5 +6900,899 @@
     "headRev": 8,
     "saved": false,
     "why": "The note does not stand for a proof."
+  },
+  {
+    "name": "a box that the form hides from this role stands there",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "hiddenFor": {"phone": ["guest"]},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The form keeps the telephone from a guest. So the box is in the list of the hidden ones and never in the receipt."
+  },
+  {
+    "name": "another device: a box that the form hides from this role stands there",
+    "sent": null,
+    "hiddenFor": {"phone": ["guest"]},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The form keeps the telephone from a guest, whoever sent the entry."
+  },
+  {
+    "name": "a box that the form hides from another role stands there",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "hiddenFor": {"phone": ["staff"]},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The form keeps the telephone from staff, and this person is a guest."
+  },
+  {
+    "name": "a change, and a box that the form hides from this role stands there",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "hiddenFor": {"phone": ["guest"]},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}, {"key": "phone", "asked": "", "shown": "", "found": ""}],
+        "hidden": [],
+        "restricted": true
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The form keeps the telephone from a guest."
+  },
+  {
+    "name": "an undo that shows a box",
+    "sent": {"kind": "undo", "values": {}, "undo": {"targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "goneRowKey": "23"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "undo",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "undo",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "goneRowKey": "23",
+        "laterJobsSame": true,
+        "rowsBefore": 23,
+        "rowsAfter": 22,
+        "ms": 7420,
+        "fields": [{"key": "name", "asked": "ALICE", "shown": "ALICE", "found": "ALICE"}],
+        "hidden": []
+      }
+    },
+    "contract": "refuses",
+    "headRev": 8,
+    "saved": false,
+    "why": "The view of an undo has no box."
+  },
+  {
+    "name": "an undo that names a hidden box",
+    "sent": {"kind": "undo", "values": {}, "undo": {"targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "goneRowKey": "23"}},
+    "hiddenFor": {"phone": ["guest"]},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "undo",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "undo",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "goneRowKey": "23",
+        "laterJobsSame": true,
+        "rowsBefore": 23,
+        "rowsAfter": 22,
+        "ms": 7420,
+        "fields": [],
+        "hidden": ["phone"]
+      }
+    },
+    "contract": "refuses",
+    "headRev": 8,
+    "saved": false,
+    "why": "The view of an undo names no hidden box."
+  },
+  {
+    "name": "the screen cannot show this box",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "found": "ANN SAMPLE", "notSeenOnScreen": true},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The receipt says so with notSeenOnScreen, and nothing stands there as shown. The file is still asked."
+  },
+  {
+    "name": "the screen cannot show this box, and it shows something else",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "BOB", "found": "ANN SAMPLE", "notSeenOnScreen": true},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "notSeenOnScreen excuses a picture that is missing, and never another one."
+  },
+  {
+    "name": "the screen cannot show this box, and it shows the same",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE", "notSeenOnScreen": true},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "All three values agree, so there is nothing to excuse."
+  },
+  {
+    "name": "the fixed box, and the screen shows something else",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "S", "found": "N", "notSeenOnScreen": true},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "For a fixed box all three values have to agree. N was asked for, and S is on the screen."
+  },
+  {
+    "name": "a box that the database left empty, and the screen shows something else",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "", "shown": "OTHER", "found": "", "notSeenOnScreen": true},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The database filled this box with an empty text, so all three values have to be empty."
+  },
+  {
+    "name": "a box that the database left empty, and the screen does not show it",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "", "found": "", "notSeenOnScreen": true},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The database filled this box with an empty text, so all three values have to be there and empty."
+  },
+  {
+    "name": "a box that was sent left the form",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "formWithout": ["phone"],
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The form of now has no telephone. So the receipt has none either, and it does not name it as hidden."
+  },
+  {
+    "name": "a box that was sent left the form, and it stands there",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "formWithout": ["phone"],
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The form of now has no telephone, so the receipt is about another form."
+  },
+  {
+    "name": "a box that was sent left the form, and the list names it",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "formWithout": ["phone"],
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": ["phone"]
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The list names only boxes that the form of this person has."
+  },
+  {
+    "name": "a change of a box that left the form",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "formWithout": ["phone"],
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}],
+        "hidden": [],
+        "restricted": true
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The receipt says that a part was changed which this person cannot see."
+  },
+  {
+    "name": "a change of a box that left the form, and no word about it",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "formWithout": ["phone"],
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}],
+        "hidden": []
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The change was asked for a box that is not there now, so the receipt has to say that there is a part which this person cannot see."
+  },
+  {
+    "name": "a change of a box that is hidden now, and no word about it",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "hiddenFor": {"phone": ["guest"]},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}],
+        "hidden": ["phone"]
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The list names a hidden box, so a part was changed that this person cannot see. The receipt has to say so."
+  },
+  {
+    "name": "a change of a box that is hidden now",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "hiddenFor": {"phone": ["guest"]},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}],
+        "hidden": ["phone"],
+        "restricted": true
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The form keeps the telephone from this role now, and the receipt says that a part was changed which this person cannot see."
+  },
+  {
+    "name": "another device: a change with a hidden box, and no word about it",
+    "sent": null,
+    "hiddenFor": {"phone": ["guest"]},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}],
+        "hidden": ["phone"]
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The list names a hidden box, so a part was changed that this person cannot see. The receipt has to say so."
+  },
+  {
+    "name": "another device: a change with a hidden box",
+    "sent": null,
+    "hiddenFor": {"phone": ["guest"]},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}],
+        "hidden": ["phone"],
+        "restricted": true
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The receipt says that a part was changed which this person cannot see."
   }
 ]

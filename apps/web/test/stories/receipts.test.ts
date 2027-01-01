@@ -12,8 +12,8 @@ import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
 
 /** A file with fewer cases than it had is not a file that we agree with. */
-const CASES = 149;
-const KEYS = ['name', 'sent', 'hiddenFor', 'job', 'headRev', 'saved', 'why'];
+const CASES = 170;
+const KEYS = ['name', 'sent', 'hiddenFor', 'formWithout', 'job', 'contract', 'headRev', 'saved', 'why'];
 const words = await loadWords('en');
 
 it('no case is lost, and none says something that this runner does not know', () => {
@@ -24,19 +24,17 @@ it('no case is lost, and none says something that this runner does not know', ()
 });
 
 it.each(file)('$name', ({ sent, job: said, headRev, saved, why, ...rest }) => {
-  // The contract refuses the receipt of another job or kind, and a box that is there twice. The page does not say Saved over them either.
   const job = said as unknown as JobInSnapshot;
-  const { receipt } = job;
-  const once = !receipt || new Set(receipt.fields.map((f) => f.key)).size === receipt.fields.length;
-  expect(JobInSnapshot.safeParse(said).success).toBe(!receipt || (receipt.jobId === job.id && receipt.kind === job.kind && once));
+  const { hiddenFor = {}, formWithout = [], contract } = rest as { hiddenFor?: Partial<Record<string, Role[]>>; formWithout?: string[]; contract?: 'refuses' };
+  // What the contract refuses is no Saved either, when it reaches the page all the same.
+  expect(JobInSnapshot.safeParse(said).success).toBe(contract !== 'refuses');
   const mine: Mine[] = [];
   // Nothing was sent from here: the page shows the entry of another phone.
   if (sent) {
     const back = 'undo' in sent && sent.undo ? { of: sent.undo.targetJobId, goneRow: sent.undo.goneRowKey } : 'restore' in sent ? { of: String(sent.restore) } : {};
     mine.push({ id: job.id, ...sent, ...back, send: sent.values, formId: 'customer', formVersion: 1, shopId: 's', taken: true, tried: true } as unknown as Mine);
   }
-  const { hiddenFor = {} } = rest as { hiddenFor?: Partial<Record<string, Role[]>> };
-  const form: Form = { ...customer, fields: customer.fields.map((f) => ({ ...f, hiddenFor: hiddenFor[f.key] ?? f.hiddenFor })) };
+  const form: Form = { ...customer, fields: customer.fields.filter((f) => !formWithout.includes(f.key)).map((f) => ({ ...f, hiddenFor: hiddenFor[f.key] ?? f.hiddenFor })) };
   const now = openNow({
     ...atRest(true, mine, 0), form, link: 'open', shop: true, shopId: 's', phone: { mode: 'cloud', machine: 'aws' },
     page: { ...initial('s'), headRev, needSnapshot: false, power: 'on', jobs: new Map([[job.id, job]]) },
