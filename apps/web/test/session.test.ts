@@ -102,7 +102,7 @@ it('a full browser does not say that it joined', () => {
   expect([s.lasting, openSession(() => { throw Error('no'); }).lasting]).toEqual([true, false]);
 });
 
-it.each(['mine', 'waiting'])('a browser that cannot mark what stays behind does not go to the other shop: %s', (list) => {
+it.each(['mine', 'waiting'])('what stays behind is left behind also when there was no room to write that on it: %s', (list) => {
   const kept = new Map<string, string>();
   let full = false;
   const session = openSession(() => storeOn(kept, { setItem: (n, v) => { if (full && n.startsWith(`1994:${list}`) && v.includes('left')) throw Error('full'); kept.set(n, v); } }));
@@ -112,9 +112,11 @@ it.each(['mine', 'waiting'])('a browser that cannot mark what stays behind does 
   session.remember(entry);
   session.wait(entry);
   full = true;
-  expect(session.join(shop('b'))).toBe(false);
-  expect(session.shop()?.shopId).toBe('a');
-  expect([session.joined(), session.mine(), session.waiting()]).toEqual([null, [entry], [entry]]);
+  expect(session.join(shop('b'))).toBe(true);
+  for (const s of [session, openSession(() => storeOn(kept))]) {
+    expect([s.shop()?.shopId, s.joined(), s.toGo('b')]).toEqual(['b', 'b', 0]);
+    expect([s.mine(), s.waiting()]).toEqual([[{ ...entry, shopId: 'a', left: true }], [{ ...entry, shopId: 'a', left: true }]]);
+  }
 });
 
 it('remembers only the last jobs, the newest first', () => {

@@ -13,8 +13,9 @@ import { story } from './story';
 const FIRST = Number(process.env.WHOLE_SEED ?? 1);
 const RUNS = Number(process.env.WHOLE_RUNS ?? 200);
 const words = await loadWords('en');
+const other = await loadWords('fr');
 /** What has to happen in some of the stories. */
-const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays', 'looked in the middle of an entry', 'typed old words again', 'thrown away', 'a no after an earlier send', 'an answer before the first picture', 'an old picture after a gap', 'an undo after a wait'];
+const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays', 'looked in the middle of an entry', 'typed old words again', 'thrown away', 'a no after an earlier send', 'an answer before the first picture', 'an old picture after a gap', 'an undo after a wait', 'a shop that did not find it', 'another language', 'saved in the practice copy', 'back from the practice copy', 'an old tab wrote', 'a number that is somebody else now', 'the same yes after a reload', 'opened again', 'without the screen'];
 let leave: () => void;
 
 beforeAll(() => {
@@ -36,7 +37,7 @@ it(`${RUNS} random stories, and after every step nothing is said that the shop d
       const numbers = chance(-seed);
       vi.spyOn(crypto, 'randomUUID').mockImplementation(() => numbers.uuid() as ReturnType<typeof crypto.randomUUID>);
       vi.setSystemTime(Date.UTC(2027, 0, 1));
-      const { run, clock, seen: here } = await story(seed, words);
+      const { run, clock, seen: here } = await story(seed, words, other);
       clock((ms) => { vi.advanceTimersByTime(ms); });
       await run().catch((error: Error) => { wrong.push(error.message); });
       for (const what of here) seen.set(what, (seen.get(what) ?? 0) + 1);

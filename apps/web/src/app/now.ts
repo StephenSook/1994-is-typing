@@ -86,7 +86,17 @@ export const atRest = (connected: boolean, mine: readonly Mine[], waiting: numbe
  * windows, the room and the sounds can never read two different states of one entry.
  */
 export function openNow(first: Now) {
-  const whole = (next: Now) => (next.page ? { ...next, page: withAnswers(next.page, next.answers) } : next);
+  function whole(next: Now): Now {
+    // What the machine or an answer said before the last doubt about an entry is no proof any more. Only a newer word, or a new answer, is.
+    const stale = next.mine.filter((e) => e.since !== undefined && (jobOf(next, e.id)?.stateVersion ?? Infinity) <= e.since);
+    if (stale.length) {
+      const answers = new Map(next.answers);
+      const page = next.page && { ...next.page, jobs: new Map(next.page.jobs), omitted: new Map(next.page.omitted) };
+      for (const { id, since } of stale) { answers.delete(id); page?.jobs.delete(id); page?.omitted.set(id, Math.max(since!, page.omitted.get(id) ?? 0)); }
+      next = { ...next, answers, page };
+    }
+    return next.page ? { ...next, page: withAnswers(next.page, next.answers) } : next;
+  }
   let now = whole(first);
   const heard = new Set<() => void>();
   return {
@@ -112,6 +122,17 @@ export function jobOf({ page, answers }: Pick<Now, 'page' | 'answers'>, id: stri
   const answer = answers.get(id);
   return answer && (!page || newer(page, answer)) ? answer : page?.jobs.get(id);
 }
+/** The newest version that anybody named of this job. 0: nobody did. */
+export const versionOf = ({ page, answers, heard }: Pick<Now, 'page' | 'answers' | 'heard'>, id: string) =>
+  Math.max(0, ...[page?.jobs.get(id)?.stateVersion, page?.omitted.get(id), answers.get(id)?.stateVersion, heard?.get(id)].filter((n) => n !== undefined));
+/**
+ * The one place where a page lets go of a shop: another shop, the end of it, the practice copy, or a person who may see more or less than before.
+ * Nothing that it was told stays. Only the versions do, so that an older picture is not believed later. What is shown next comes out of the next picture.
+ */
+export const letGo = (now: Now) => ({
+  page: null, answers: new Map(), typed: undefined,
+  heard: new Map([...now.heard ?? [], ...now.page?.omitted ?? [], ...now.page?.jobs ?? [], ...now.answers].map(([id]) => [id, versionOf(now, id)])),
+} satisfies Partial<Now>);
 export const settled = (job: JobInSnapshot | undefined) => !!job && SETTLED.has(job.state);
 
 /** The page with the database's own answers put in, where they are newer. */

@@ -143,7 +143,7 @@ export function backend(config: Config) {
     },
     async readJob(id: string, shopId = current().shopId) {
       if (shopId !== current().shopId) throw Error('Wrong shop');
-      return job('read_job', { job_id: id }, id);
+      return job('read_job', { shop_id: shopId, job_id: id }, id);
     },
     async findRecords(formId: string, query: string) {
       const rows = RecordRow.array().parse(await call('find_records', { shop_id: current().shopId, form_id: formId, query }));
@@ -170,22 +170,22 @@ export function backend(config: Config) {
       return result;
     },
     takeKeyboard(id: string) {
-      return job('take_keyboard', { request_id: id }, id, 'desk');
+      return job('take_keyboard', { shop_id: current().shopId, request_id: id }, id, 'desk');
     },
     keepMine(id: string, previous: string, rowVersion: number, seenHash: string) {
-      return job('keep_mine', { request_id: id, job_id: previous, row_version: rowVersion, seen_hash: seenHash }, id, 'edit');
+      return job('keep_mine', { shop_id: current().shopId, request_id: id, job_id: previous, row_version: rowVersion, seen_hash: seenHash }, id, 'edit');
     },
     requestUndo(id: string, previewId: string) {
-      return job('request_undo', { request_id: id, preview_id: previewId }, id, 'undo');
+      return job('request_undo', { shop_id: current().shopId, request_id: id, preview_id: previewId }, id, 'undo');
     },
     /** One question. Null: a machine has to make the preview first. */
     async previewUndo(target: string, head: number) {
-      const answer = UndoPreview.nullable().parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
+      const answer = UndoPreview.nullable().parse(await call('preview_undo', { shop_id: current().shopId, target_job_id: target, expected_head: head }));
       if (answer && (answer.expectedHead !== head || answer.targetJobId !== target)) throw Error('Wrong preview');
       return answer;
     },
     restoreCopy(id: string, rev: number, head: number) {
-      return job('restore_copy', { request_id: id, rev, expected_head: head }, id, 'restore');
+      return job('restore_copy', { shop_id: current().shopId, request_id: id, rev, expected_head: head }, id, 'restore');
     },
   };
 }

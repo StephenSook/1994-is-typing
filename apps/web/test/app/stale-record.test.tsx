@@ -2,7 +2,7 @@
 import { screen as page, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
-import type { RecordRow } from '@1994/contract';
+import type { ReceiptView, RecordRow } from '@1994/contract';
 import { customer } from '../../src/app/programs/sccv';
 import { plain } from '../look/see';
 import { openPage } from './open-page';
@@ -27,7 +27,11 @@ async function opened() {
   const other = async (row: RecordRow, how: 'told' | 'missed' = 'told') => {
     book.row = row;
     const { rev, formId, key, rowVersion, hash, values } = row;
-    await all.hear(how === 'told' ? { t: 'record', op: 'upsert', rev, formId, key, rowVersion, hash, values } : { t: 'snapshot', headRev: rev, eventNo: rev, power: 'on', paused: false, jobs: [] });
+    // The receipt of that change. It is what proves that the record is still the same one.
+    const id = crypto.randomUUID();
+    const job = { id, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'edit', rev, device: 'phone', ms: 1, fields: [], hidden: true } as ReceiptView } as const;
+    if (how === 'missed') return all.hear({ t: 'snapshot', headRev: rev, eventNo: rev, power: 'on', paused: false, jobs: [job] });
+    await all.hear({ t: 'record', op: 'upsert', rev, formId, key, rowVersion, hash, values }, { t: 'job', headRev: rev, ...job });
   };
   const save = async () => { await user.click(page.getByRole('button', { name: 'Save' })); return all.line.send.mock.calls.at(-1)?.[0]; };
   return { ...all, find, other, save };

@@ -1,0 +1,122 @@
+// What is known of one job: sent, seen saved, gone, tried again, taken back. Each word about it stands on an answer that came after the question.
+import { expect, it, vi } from 'vitest';
+import type { UndoPreview } from '@1994/contract';
+import { sccv } from '../../src/app/programs/sccv';
+import { mayBeIn } from '../../src/app/twice';
+import { originOf } from '../../src/app/entry';
+import { statusOf } from '../../src/app/usePhone';
+import { receiptFor } from '../../src/draft-assets/recorded';
+import { loadWords } from '../../src/words';
+import { ID, mine } from './open-page';
+import { LATER, phone, table, waitingJob } from './real-line';
+
+const words = await loadWords('en');
+type Page = ReturnType<ReturnType<typeof phone>['open']>;
+const key = ({ now }: Page, id = ID) => statusOf(now.get(), id, words, sccv).key;
+const preview = (expectedHead: number): UndoPreview => ({ previewId: crypto.randomUUID(), targetJobId: ID, expectedHead, gone: [], laterJobs: 0, endsAt: LATER });
+
+async function saved() {
+  const all = phone({ computer: true });
+  const page = all.open();
+  const receipt = { ...receiptFor(ID, mine().send), rev: 8 };
+  const job = { ...waitingJob({ id: ID, kind: 'add' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt } as never;
+  await page.hear(table([], 7));
+  await page.save(mine());
+  await vi.waitFor(() => expect(all.sentTo()).toHaveLength(1));
+  await page.hear(table([job], 8));
+  expect(key(page)).toBe('saved');
+  return { ...all, page, job };
+}
+
+it('an entry that was Saved and is missing later is "could not tell", also when the newest list no longer names it, and its words are not new ones', async () => {
+  const { page } = await saved();
+  await page.hear(table([], 9));
+  expect(await page.line.read(ID)).toBe(false);
+  expect(key(page)).toBe('unsure');
+  const entry = page.session.mine().find((e) => e.id === ID)!;
+  expect(mayBeIn(page.now.get(), page.session, originOf(entry))).toEqual([ID]);
+  page.line.close();
+});
+
+it('a new try does not bring the old receipt back', async () => {
+  const { page, database, job } = await saved();
+  await page.line.read(ID);
+  expect(key(page)).toBe('unsure');
+  let answer: (job: unknown) => void = () => undefined;
+  let asked = 0;
+  database.read_job = () => new Promise((done) => { asked++; answer = done; });
+  void page.line.ask(ID);
+  await vi.waitFor(() => expect(key(page)).toBe('refreshing'));
+  // The machine only says again what it said before the question.
+  await page.hear(table([job], 8, 9));
+  expect(key(page)).toBe('refreshing');
+  await vi.waitFor(() => expect(asked).toBe(1));
+  answer(job);
+  await vi.waitFor(() => expect(key(page)).toBe('saved'));
+  page.line.close();
+});
+
+it('a browser that cannot write it down still says what it knows', async () => {
+  const { page, full } = await saved();
+  full.of = (name) => name.startsWith('1994:');
+  await page.line.read(ID);
+  expect(key(page)).toBe('unsure');
+  page.now.set({ mine: page.session.list(page.now.get().shopId) });
+  expect(key(page)).toBe('unsure');
+  page.line.close();
+});
+
+it('an undo whose answer got lost keeps its number over a reload, so the same preview is asked for once', async () => {
+  const { page, open, others, database, calls } = await saved();
+  others.request_undo = () => Promise.reject({ status: 0 });
+  const first = preview(8);
+  await expect(page.line.undo(first)).rejects.toBeTruthy();
+  page.line.close();
+  database.read_job = async () => null;
+  const next = open();
+  await next.hear(table([], 8, 10));
+  await next.look();
+  await next.line.undo(first).catch(() => undefined);
+  const ids = calls.filter(([name]) => name === 'request_undo').map(([, args]) => args.request_id);
+  expect(ids.length).toBeGreaterThan(1);
+  expect(new Set(ids).size).toBe(1);
+  next.line.close();
+});
+
+it('a preview of a book that went on is not sent', async () => {
+  const { page, calls } = await saved();
+  const old = preview(8);
+  await page.hear(table([], 9));
+  await expect(page.line.undo(old)).rejects.toBeTruthy();
+  expect(calls.filter(([name]) => name === 'request_undo')).toEqual([]);
+  page.line.close();
+});
+
+it('every call that names a job names its shop too', async () => {
+  const { page, calls, opened, others } = await saved();
+  others.preview_undo = async () => preview(8);
+  others.request_undo = async ({ request_id }) => waitingJob({ id: request_id as string, kind: 'undo' });
+  others.restore_copy = async ({ request_id }) => waitingJob({ id: request_id as string, kind: 'restore' });
+  others.take_keyboard = async ({ request_id }) => waitingJob({ id: request_id as string, kind: 'desk' });
+  await page.line.read(ID);
+  await page.line.undo(await page.line.previewUndo(ID));
+  await page.line.restore(3);
+  await page.line.takeKeyboard();
+  const named = calls.filter(([name]) => name !== 'add_job');
+  expect(new Set(named.map(([name]) => name))).toEqual(new Set(['read_job', 'preview_undo', 'request_undo', 'restore_copy', 'take_keyboard']));
+  for (const [name, args] of named) expect(args.shop_id, name).toBe(opened[0]);
+  page.line.close();
+});
+
+// This rule is in phone/match.ts, which lane/rules repairs. It waits for that, and goes red here when it is there.
+it.fails('an undo whose receipt counts one more row is not Undone', () => {
+  const undo = mine({}, { kind: 'undo', of: crypto.randomUUID(), shopId: '1994', taken: true });
+  const receipt = { ...receiptFor(ID, {}), kind: 'undo', rowsBefore: 23, rowsAfter: 24, rev: 8 };
+  const all = phone({ computer: true });
+  const page = all.open();
+  const job = { ...waitingJob({ id: ID, kind: 'undo' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt } as never;
+  page.now.set({ mine: [undo], phone: { mode: 'cloud' }, page: { ...page.now.get().page!, shopId: '1994', headRev: 8, jobs: new Map([[ID, job]]), omitted: new Map(), boxes: new Map(), needSnapshot: false } as never });
+  const said = key(page);
+  page.line.close();
+  expect(said).toBe('unsure');
+});

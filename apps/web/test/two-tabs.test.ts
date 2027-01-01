@@ -1,7 +1,7 @@
 // Two tabs of one browser share its store and nothing else, and a tab can be stopped between any two of its writes.
 import { expect, it } from 'vitest';
 import { openSession, type Mine, type Store } from '../src/session';
-import { listIn, storeOn } from './map-store';
+import { storeOn } from './map-store';
 
 const entry = (id: string, more: Partial<Mine> = {}): Mine => ({ id, kind: 'add', formId: 'customer', formVersion: 1, values: { name: id }, send: { name: id }, ...more });
 const shop = (shopId: string) => ({ shopId, guestCredential: 'x', endsAt: '2099-01-01T00:00:00Z' });
@@ -66,14 +66,14 @@ const before = () => new Map<string, string>([
 ]);
 const all4 = (s: ReturnType<typeof openSession>) => [s.mine(), s.waiting(), s.outboxes(), s.unsent()];
 
-it('the entries that an earlier version kept are all there, in their order, and are read from the old form once', () => {
+it('the entries that an earlier version kept are all there, in their order, and nothing is taken out of the old form', () => {
   const all = before();
   const [mine, waiting] = ['mine', 'waiting'].map((list) => JSON.parse(all.get(`1994:${list}`)!) as Mine[]);
   const s = openSession(() => storeOn(all));
   expect([s.deviceId, s.shop()?.shopId]).toEqual(['phone', 'now']);
   expect(all4(s)).toEqual([mine, waiting, ['then', 'now'], { never: 2, unknown: 1, refused: 0 }]);
-  expect(['mine', 'waiting', 'outboxes'].filter((list) => all.has(`1994:${list}`))).toEqual([]);
-  expect(listIn(all, 'mine')).toHaveLength(3);
+  // Another tab may write in them at this very moment.
+  expect(all).toEqual(before());
   // What is written from now on comes before them, and what goes stays away.
   s.remember(entry('4'));
   s.drop('2');
@@ -88,11 +88,15 @@ it('a page that is closed at any moment of that change loses nothing', () => {
     const all = before();
     let n = 0;
     const alive = () => { if (++n >= stop) throw Error('This page is gone'); };
-    try { openSession(() => storeOn(all, { setItem: (k, v) => { alive(); all.set(k, v); }, removeItem: (k) => { alive(); all.delete(k); } })); } catch { /* It was closed. */ }
+    try {
+      const s = openSession(() => storeOn(all, { setItem: (k, v) => { alive(); all.set(k, v); }, removeItem: (k) => { alive(); all.delete(k); } }));
+      // Each one gets its own place when something becomes known of it.
+      for (const id of ['0', '1', '2', '3']) { s.mark(id, {}); if (n >= stop) break; }
+    } catch { /* It was closed. */ }
     if (n >= stop) stopped++;
     expect(all4(openSession(() => storeOn(all))), `closed at write ${stop}`).toEqual(whole);
   }
-  expect(stopped).toBeGreaterThan(8);
+  expect(stopped).toBeGreaterThan(6);
 });
 
 it.each([['nothing more fits', 0], ['only a little more fits', 2]])('a full browser still shows the entries of the earlier version, and lets go of the one that is thrown away: %s', (_, room) => {
@@ -111,13 +115,12 @@ it.each([['nothing more fits', 0], ['only a little more fits', 2]])('a full brow
   expect([...all.values()].join()).not.toContain('"name":"2"');
   // There is room again.
   full = false;
-  expect([ids(openSession(() => store).mine()), all.has('1994:mine')]).toEqual([['3', '1'], false]);
+  expect([ids(openSession(() => store).mine()), all.has('1994:mine')]).toEqual([['3', '1'], true]);
 });
 
 it('a tab with the earlier version, open since before, can still write its list, and nothing of it is lost', () => {
   const { all, a } = twoTabs(before());
-  expect(all.has('1994:mine')).toBe(false);
-  all.set('1994:mine', JSON.stringify([entry('late')]));
+  all.set('1994:mine', JSON.stringify([entry('late'), ...JSON.parse(all.get('1994:mine')!) as Mine[]]));
   expect(ids(a.mine()).sort()).toEqual(['1', '2', '3', 'late']);
   expect(a.mark('late', { tried: true })).toBe(true);
   expect(ids(openSession(() => storeOn(all)).mine()).sort()).toEqual(['1', '2', '3', 'late']);

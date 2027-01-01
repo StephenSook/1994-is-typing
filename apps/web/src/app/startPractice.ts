@@ -1,5 +1,5 @@
 import type { Session } from '../session';
-import { atRest, type NotStarted, type NowStore } from './now';
+import { atRest, letGo, type NotStarted, type NowStore } from './now';
 import type { Connect, Practise } from './useLine';
 
 const why = (error: unknown) => (error instanceof Error && 'why' in error ? (error.why as NotStarted) : 'broken');
@@ -19,12 +19,12 @@ export function startPractice({ now, session, practise, newBook, leave, open, cl
   const { link } = now.get();
   const blank = { shopId: undefined, askedAt: undefined, quietFrom: undefined, typed: undefined, cut: undefined, lostAt: undefined, form: undefined, stored: undefined };
   leave();
-  now.set({ ...atRest(true, own.mine(), 0), ...blank, link: 'opening', phone: { mode: 'practice' }, practice: 'starting', askedAt: Date.now() });
+  now.set({ ...atRest(true, own.mine(), 0), ...letGo(now.get()), ...blank, link: 'opening', phone: { mode: 'practice' }, practice: 'starting', askedAt: Date.now() });
   // It did not start, or its book is gone. Either way nothing that it said stays on the page.
   const onGone = (error: unknown) => {
     console.warn(error);
     leave();
-    now.set({ ...atRest(!!cloud, session.mine(), session.toGo()), ...blank, link, practice: why(error) });
+    now.set({ ...atRest(!!cloud, session.mine(), session.toGo()), ...letGo(now.get()), ...blank, link, practice: why(error) });
     if (cloud) cloud().catch(() => undefined);
   };
   open((options) => practise({ ...options, newBook, onGone }), own).catch(onGone);

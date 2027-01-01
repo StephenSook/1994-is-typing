@@ -7,6 +7,7 @@ import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { browser, type Tab } from './browser';
 import { chance } from './chance';
+import { practising } from '../../src/app/now';
 import { broken, GONE, type Meant, type Wish } from './rules';
 
 const STEPS = {
@@ -14,12 +15,12 @@ const STEPS = {
   entry: 14, change: 8, write: 3, save: 5, another: 3, show: 6, answer: 34, find: 4, again: 3, old: 5,
   // What the shop does, and how it reaches the page.
   look: 5, retype: 6, delete: 4,
-  live: 20, machine: 5, hear: 6, others: 3, late: 7, time: 6,
+  live: 20, machine: 5, hear: 6, others: 3, late: 7, time: 6, remade: 3,
   // What goes wrong.
-  slow: 4, gap: 4, reload: 3, close: 1, tab: 2, crash: 4, full: 1, room: 3, offline: 2, online: 4, cut: 2, join: 1, over: 1, moved: 2,
+  slow: 4, gap: 4, forget: 5, practice: 3, speak: 4, yesterday: 2, undoAgain: 3, fullStart: 1, rights: 3, reload: 3, close: 1, tab: 2, crash: 4, full: 1, room: 3, offline: 2, online: 4, cut: 2, join: 1, over: 1, moved: 2,
 };
 
-export async function story(seed: number, words: Said, steps = 32) {
+export async function story(seed: number, words: Said, other: Said, steps = 32) {
   const by = chance(seed);
   const lasting = !by.luck(4);
   const b = browser(by, words, { lasting });
@@ -37,7 +38,7 @@ export async function story(seed: number, words: Said, steps = 32) {
     for (const m of b.written()) for (const wish of wishes.values()) if (Object.values(m.send).some((v) => v.startsWith(`${wish.tag} `))) wish.ids.add(m.id);
   }
   const { quiet } = b;
-  const hereOf = (tab: Tab) => tab.now.get().shopId ?? tab.session.joined() ?? 'first';
+  const hereOf = (tab: Tab) => practising(tab.now.get()) ? 'practice' : tab.now.get().shopId ?? tab.session.joined() ?? 'first';
 
   /** The person says yes to another shop. A change of a record takes all the words of that record along. */
   const takeAlong = (tab: Tab, values: Vals, to: string) => { for (const wish of wishes.values()) if (wish === forms.get(tab) || Object.values(values).some((v) => v.startsWith(`${wish.tag} `))) wish.for.add(to); };
@@ -54,10 +55,26 @@ export async function story(seed: number, words: Said, steps = 32) {
       return does(() => tab.phone.change('address', `${tag} N. ${by.below(99)}-B`));
     }
     const tag = `ANN ${++tags}`;
-    const wish = { tag, for: new Set([hereOf(tab)]), ids: new Set<string>(), twice: 0 };
+    const wish: Wish = { tag, for: new Set([hereOf(tab)]), ids: new Set<string>(), twice: 0 };
     wishes.set(tag, wish); forms.set(tab, wish);
+    await birthday(tab, wish);
     for (const [key, text] of [['name', `${tag} ${by.of(['D\'AVILA', 'B-52', 'J. R.', 'SILVA'])}`], ['postcode', '13010-000'], ['state', 'SP']] as const) await does(() => tab.phone.change(key, text));
   }
+
+  /** Somebody writes a day, sometimes with another language in the middle of it. */
+  async function birthday(tab: Tab, wish: Wish) {
+    if (!by.luck(40) || tab.dead) return;
+    const [d, m] = [1 + by.below(12), 1 + by.below(12)].map((n) => String(n).padStart(2, '0')) as [string, string];
+    wish.day = `${d}/${m}/90`;
+    await does(() => tab.phone.change('birthday', tab.phone.reader.order === 'mdy' ? `${m}/${d}/` : `${d}/${m}/`));
+    if (by.luck(30)) await does(() => speak(tab));
+    await does(() => tab.phone.change('birthday', `${tab.phone.draft.values.birthday}1990`));
+  }
+  /** What each page speaks now. */
+  const french = new WeakSet<Tab>();
+  function speak(tab: Tab) { if (french.delete(tab)) return tab.speak(words); french.add(tab); seen.add('another language'); return tab.speak(other); }
+  /** The name of the record that the person opened to change it. */
+  const person = new WeakMap<Tab, string>();
 
   /** The numbers of these words that went out and may be in some shop. A new number beside one of them needs a yes, also in the next shop. */
   const mayBeIn = (wish: Wish) => [...wish.ids].filter((id) => {
@@ -67,6 +84,16 @@ export async function story(seed: number, words: Said, steps = 32) {
 
   async function save(tab: Tab) {
     if (tab.phone.entry) return;
+    // Under that number there is another record now, as far as the page can tell.
+    if (tab.phone.draft.row && tab.phone.draft.newer && by.luck(60)) {
+      seen.add('opened again');
+      const had = person.get(tab);
+      await does(() => tab.phone.openAgain());
+      await quiet();
+      if (tab.dead) return;
+      const name = tab.phone.draft.row?.values.name;
+      if (name !== undefined && !tab.phone.draft.newer) { person.set(tab, name); if (name !== had) forms.delete(tab); }
+    }
     if (tab.phone.elsewhere) {
       if (by.luck(50)) { takeAlong(tab, tab.phone.draft.values, hereOf(tab)); await does(() => tab.phone.moveHere()); }
     }
@@ -85,8 +112,11 @@ export async function story(seed: number, words: Said, steps = 32) {
       if (!tab.dead && !tab.phone.entry) for (const w of all) w.twice--;
     }
     if (tab.dead) return;
-    if (tab.phone.entry && old.length && yes === wish!.twice) throw Error(`C: "${wish!.tag}" got a new number, and nobody asked about ${old.join(', ')}`);
+    // The practice copy has a book of its own, so there cannot be two in it.
+    if (tab.phone.entry && old.length && !practising(tab.now.get()) && yes === wish!.twice) throw Error(`C: "${wish!.tag}" got a new number, and nobody asked about ${old.join(', ')}`);
     const { entry, trouble, elsewhere, draft, ask } = tab.phone as Tab['phone'];
+    if (entry?.kind === 'edit' && entry.was?.name !== person.get(tab)) throw Error(`J: the person opened ${person.get(tab)}, and the change is for ${entry.was?.name}`);
+    if (entry && practising(tab.now.get())) { forms.delete(tab); seen.add('saved in the practice copy'); return; }
     if (entry && wish) { wish.ids.add(entry.id); forms.delete(tab); if (!b.written().some((m) => m.id === entry.id) && !b.out.has(entry.id)) throw Error(`D: taken and not kept: ${entry.id}`); }
     // Not taken: the words are still there and the page says why.
     else if (wish && (!trouble && !elsewhere && ask.n === before.ask.n)) throw Error('D: not taken, and nothing is said');
@@ -112,7 +142,7 @@ export async function story(seed: number, words: Said, steps = 32) {
       if (!wish) forms.delete(tab);
       if (wish) { forms.set(tab, wish); if (entry.kind === 'add') wish.for.add(hereOf(tab)); }
       // A change goes on in the shop of its record, and so does everything that is written into it from here on.
-      if (entry.row) opened.set(tab, entry.shopId!);
+      if (entry.row) { opened.set(tab, entry.shopId!); person.set(tab, entry.was?.name ?? ''); }
       return does(() => phone.changeIt());
     }
     if ((key === 'dropped' || key === 'unknown') && phone.ended) {
@@ -122,14 +152,22 @@ export async function story(seed: number, words: Said, steps = 32) {
       takeAlong(tab, { ...entry.was, ...entry.values }, tab.now.get().link === 'ended' ? 'first' : hereOf(tab));
       return does(() => phone.intoNewShop());
     }
-    if (key === 'conflict') return does(() => phone.keepMine());
+    if (key === 'conflict') {
+      if (entry.kind !== 'edit') return does(() => phone.another());
+      await does(() => phone.keepMine());
+      await quiet();
+      // Another record has that number now, so it stands in the form.
+      const { row } = tab.phone.draft;
+      if (!tab.dead && !tab.phone.entry && row) { opened.set(tab, entry.shopId!); person.set(tab, row.values.name!); forms.delete(tab); seen.add('opened again'); }
+      return undefined;
+    }
     if (key === 'saved' && entry.kind === 'add' && by.luck(50)) {
       let preview: Awaited<ReturnType<typeof phone.previewUndo>>;
       await does(async () => { void phone.previewUndo(entry.id).then((p) => { preview = p; }); });
       await quiet();
       // The page asks again by itself. Not everybody waits for it.
       for (let n = by.below(4); n && !preview && !tab.dead; n--) { await does(() => { time(2000); }); await quiet(); }
-      if (preview && !tab.dead) { seen.add('an undo after a wait'); await does(() => { void tab.phone.undo(preview!); }); }
+      if (preview && !tab.dead) { seen.add('an undo after a wait'); yes.set(tab.now.get().shopId!, preview); await does(() => { void tab.phone.undo(preview!); }); }
       return undefined;
     }
     // The rest is a wait. Most people look at it a little longer.
@@ -137,6 +175,8 @@ export async function story(seed: number, words: Said, steps = 32) {
     return undefined;
   }
 
+  /** The last preview in each shop that somebody said yes to. */
+  const yes = new Map<string, Parameters<Tab['phone']['undo']>[0]>();
   /** The shop of the record in the form. */
   const opened = new WeakMap<Tab, string>();
   const found = new WeakMap<Tab, { shopId: string; rows: Parameters<Tab['phone']['open']>[0][] }>();
@@ -145,7 +185,9 @@ export async function story(seed: number, words: Said, steps = 32) {
     if (had?.rows.length && !tab.phone.entry && !Object.values(tab.phone.draft.values).some(Boolean)) {
       found.delete(tab);
       if (had.shopId === tab.now.get().shopId) opened.set(tab, had.shopId);
-      await does(() => tab.phone.open(by.of(had.rows), had.shopId));
+      const row = by.of(had.rows);
+      if (had.shopId === tab.now.get().shopId) person.set(tab, row.values.name!);
+      await does(() => tab.phone.open(row, had.shopId));
       if (tab.phone.draft.row && opened.get(tab) !== had.shopId) throw Error('E: a record of another shop was opened');
       return undefined;
     }
@@ -254,6 +296,14 @@ export async function story(seed: number, words: Said, steps = 32) {
     if (!tabs.length) return open();
     const tab = by.of(tabs);
     const shop = shopOf(tab);
+    // While the copy in this browser runs, the person writes there, saves, or leaves it.
+    if (practising(tab.now.get()) && !['reload', 'close', 'tab', 'crash', 'full', 'room', 'offline', 'online', 'speak', 'late', 'machine', 'others', 'yesterday'].includes(what)) {
+      if (tab.phone.entry) await does(() => tab.phone.another());
+      if (by.luck(70)) await write(tab);
+      if (!tab.dead && by.luck(40)) await save(tab);
+      if (!tab.dead && by.luck(50)) await leavePractice(tab);
+      return undefined;
+    }
     switch (what) {
       case 'begin': return undefined;
       // A whole entry, and a whole change of a record that was found.
@@ -264,7 +314,8 @@ export async function story(seed: number, words: Said, steps = 32) {
         await quiet();
         if (!tab.dead && found.get(tab)) await find(tab);
         // Somebody else can be faster with the same record.
-        if (by.luck(30)) shop?.elsewhere();
+        if (by.luck(30)) shop?.elsewhere(); else if (by.luck(45)) { await remade(tab); await does(() => b.hear(tab)); await quiet(); }
+        if (by.luck(40)) { await does(() => b.hear(tab)); await quiet(); }
         if (!tab.dead && tab.phone.draft.row) await write(tab);
         return tab.dead ? undefined : save(tab);
       }
@@ -304,6 +355,45 @@ export async function story(seed: number, words: Said, steps = 32) {
       case 'online': return online(true);
       case 'cut': return does(() => b.drop(tab));
       case 'others': shop?.elsewhere(); return undefined;
+      case 'remade': return remade(tab);
+      // Somebody changes what this person may see. The machine ends the line, and the page comes back with the other right.
+      case 'rights': world.blind = !world.blind; for (const each of tabs) await does(() => b.drop(each)); await does(() => { time(4000); }); await quiet(); if (!tab.dead) await does(() => b.hear(tab)); return undefined;
+      case 'speak': return does(() => speak(tab));
+      case 'practice': return does(() => tab.practice(by.luck(75)));
+      case 'fullStart': world.full = true; b.die(tab); return open();
+      // Somebody saves in a tab that has been open since yesterday.
+      case 'yesterday': {
+        const tag = `ANN ${++tags}`;
+        const id = by.uuid();
+        const send = { name: `${tag} SILVA`, postcode: '13010000', state: 'SP', group: 'N' };
+        if (b.yesterday({ id, kind: 'add', formId: 'customer', formVersion: 1, values: send, send })) { wishes.set(tag, { tag, for: new Set(['first']), ids: new Set([id]), twice: 0 }); seen.add('an old tab wrote'); }
+        return undefined;
+      }
+      // The shop does not find an entry that it has, and the person goes on with what the page offers.
+      case 'forget': {
+        const mine = savedOf(tab);
+        if (!mine.length) return undefined;
+        const { id } = by.of(mine);
+        world.forgets = true;
+        await does(() => { void tab.line.read(id).catch(() => undefined); });
+        await quiet();
+        world.forgets = by.luck(30);
+        if (!tab.dead) await does(() => tab.phone.show(id));
+        for (let n = 0; n < 4 && !tab.dead && tab.phone.entry?.id === id; n++) { await quiet(); await answer(tab); if (by.luck(30)) await does(() => b.hear(tab)); await check('forget'); }
+        world.forgets = false;
+        return undefined;
+      }
+      // The answer to a yes got lost, the page is loaded anew, and the person says yes to the same preview again.
+      case 'undoAgain': {
+        const preview = yes.get(tab.now.get().shopId ?? '');
+        if (!preview || !shop) return undefined;
+        b.die(tab); open();
+        const back = b.live().at(-1)!;
+        await quiet(); await does(() => b.hear(back)); await quiet();
+        if (back.dead || back.now.get().shopId !== shop.id) return undefined;
+        seen.add('the same yes after a reload');
+        return does(() => { void back.phone.undo(preview); });
+      }
       case 'join': {
         const next = b.newShop();
         next.others = true;
@@ -331,6 +421,11 @@ export async function story(seed: number, words: Said, steps = 32) {
       case 'again': if (tab.now.get().link === 'ended') await does(() => tab.phone.again()); return undefined;
     }
   }
+  async function remade(tab: Tab) {
+    const key = tab.phone.draft.row?.key ?? by.of([...shopOf(tab)?.rows.keys() ?? ['']]);
+    if (key) { shopOf(tab)?.remade(key); seen.add('a number that is somebody else now'); }
+  }
+  async function leavePractice(tab: Tab) { if (practising(tab.now.get()) && tab.leavePractice) { seen.add('back from the practice copy'); await does(() => tab.leavePractice!()); } }
   async function online(on: boolean) {
     world.offline = !on;
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: on });
@@ -352,6 +447,7 @@ export async function story(seed: number, words: Said, steps = 32) {
     await quiet();
     numbers();
     for (const what of b.happened) seen.add(what);
+    for (const tab of b.live()) if (tab.blind && !tab.now.get().sees) seen.add('without the screen');
     for (const tab of b.live()) { if (tab.phone.status) seen.add(`status ${tab.phone.status.key}`); if (tab.phone.twice) seen.add('asked about two'); if (tab.phone.doubt) seen.add('asked about old words'); if (tab.phone.elsewhere) seen.add('asked about another shop'); if (tab.phone.trouble) seen.add(tab.phone.trouble); }
     for (const shop of b.shops.values()) for (const j of shop.jobs.values()) { seen.add(`job ${j.kind} ${j.state}`); if (j.kind === 'edit' && j.of) seen.add('kept mine'); if (j.state === 'saved' && !shop.holds(j.id, shop.moment)) seen.add('wrong receipt'); }
     if ([...wishes.values()].some((w) => w.twice)) seen.add('sent twice after the question');
@@ -390,7 +486,8 @@ export async function story(seed: number, words: Said, steps = 32) {
 
   /** Everything works again. Now each entry of the shop that is here has to arrive, once, and each word on the page has to be the last truth. */
   async function end() {
-    Object.assign(world, { full: false, faults: false, dying: 0 });
+    Object.assign(world, { full: false, faults: false, forgets: false, dying: 0 });
+    for (const tab of b.live()) await leavePractice(tab);
     await online(true);
     // Often one page stays open. It has to bring in what the closed ones left, without a reload.
     const stays = by.luck(50) ? by.of(b.live().length ? b.live() : [undefined]) : undefined;
@@ -421,7 +518,9 @@ export async function story(seed: number, words: Said, steps = 32) {
       const key = tab.phone.status?.key;
       const job = shop.jobs.get(id);
       if (!job) { if (!refused) throw Error(`end: ${id} never came to the shop, and the page says ${key}`); continue; }
-      const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? 'saved' : ['unsure', 'refreshing', 'unknown'])
+      // The shop did not find it once, and no newer picture or answer came since. Or a box that this phone sent is hidden from this person now, so nothing proves it to them.
+      const doubt = tab.doubts.has(id) || (tab.blind && mine.some((m) => m.id === id && Object.hasOwn(m.send, 'address')));
+      const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? ['saved', ...(doubt ? ['unsure'] : [])] : ['unsure', 'refreshing', 'unknown'])
         // An answer with the receipt of another entry is thrown away whole, also when it says undone.
         : job.state === 'undone' && job.receipt?.jobId !== id ? ['undone', 'refreshing', 'unknown'] : job.state;
       if (![right].flat().includes(key as never)) throw Error(`end: the shop says ${job.state}, and the page says ${key}: ${id}`);

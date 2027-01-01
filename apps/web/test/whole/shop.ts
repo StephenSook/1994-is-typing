@@ -38,7 +38,7 @@ export class Shop {
   /** The machine lists only the last ones. Some lists are so short that an entry falls out at once. */
   private readonly listed: number;
   private keys = 900;
-  private readonly previews = new Map<string, string>();
+  private readonly previews = new Map<string, { of: string; head: number }>();
   private readonly wished = new Set<string>();
   constructor(readonly id: string, private readonly by: Chance, private readonly tell: (shop: Shop, word: Word) => void) { this.listed = by.of([1, 2, 5]); }
 
@@ -101,16 +101,18 @@ export class Shop {
     // A machine has to make it, so the first answer is always: not yet.
     if (!this.wished.has(`${of} ${head}`)) { this.wished.add(`${of} ${head}`); return null; }
     const previewId = this.by.uuid();
-    this.previews.set(previewId, of);
+    this.previews.set(previewId, { of, head });
     return { previewId, targetJobId: of, expectedHead: head, gone: [], laterJobs: 0, endsAt: LATER };
   }
   undo(id: string, previewId: string): JobInSnapshot {
     this.open();
     const here = this.jobs.get(id);
     if (here) return this.seen(here);
-    const of = this.previews.get(previewId);
-    if (!of) throw no('NO_PREVIEW');
-    return this.put(id, 'undo', { send: {}, of });
+    const preview = this.previews.get(previewId);
+    if (!preview) throw no('NO_PREVIEW');
+    // As the database does it: the yes was to another version of the book.
+    if (preview.head !== this.headRev) { this.put(id, 'undo', { send: {}, of: preview.of }); this.set(this.jobs.get(id)!, 'conflict'); return this.seen(this.jobs.get(id)!); }
+    return this.put(id, 'undo', { send: {}, of: preview.of });
   }
 
   /** What the machine tells a page that asks for everything. */
@@ -196,6 +198,17 @@ export class Shop {
     const job: Job = { id: this.by.uuid(), kind: 'edit', state: 'checking', stateVersion: 3, send: { address: `RUA ${this.moment}` }, row: { key: row.key, version: row.version }, good: [] };
     this.jobs.set(job.id, job);
     this.save(job, true);
+  }
+
+  /** Somebody deletes a record and makes another one, which gets the same number. */
+  remade(key: string) {
+    const row = this.rows.get(key);
+    if (!row) return;
+    const id = this.by.uuid();
+    const values = { name: `BOB ${this.moment}`, address: 'RUA OUTRA', postcode: '13010-000', state: 'SP' };
+    this.rows.set(key, { key, values, version: row.version + 1, rev: ++this.headRev });
+    this.jobs.set(id, { id, kind: 'add', state: 'checking', stateVersion: 3, send: {}, others: true, good: [] });
+    this.set(this.jobs.get(id)!, 'saved', { receipt: { jobId: id, place: 'cloud', kind: 'add', rev: this.headRev, device: 'phone', ms: 5, hidden: true, rowsBefore: this.rows.size - 1, rowsAfter: this.rows.size, fields: [] } });
   }
 
   /** Did the book hold exactly these words, and did a check say so, at that moment? */

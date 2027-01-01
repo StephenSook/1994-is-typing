@@ -33,9 +33,12 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const { key, title, more } = status;
   const reason = job?.reason;
   // The browser is full. A new practice book is the only thing here that makes room.
-  const twice = phone.twice && (key === 'unsure' || key === 'set_aside');
+  const unclear = key === 'unsure' || key === 'set_aside';
+  const twice = phone.twice && unclear;
   const noRoom = key === 'set_aside' && phone.practising && (reason === 'storage_full' || phone.now.practice === 'full');
-  const said = key === 'refused' && reason && !isCode(reason) ? reason : undefined;
+  // What the old program said stands on its screen. So only those who may see that read it.
+  const { sees } = phone.now;
+  const said = sees && key === 'refused' && reason && !isCode(reason) ? reason : undefined;
   const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={main ? 'ph-main' : 'ph-second'} onClick={onClick}>{label}</button>;
   const next = button(sample ? t('buttonTurn') : t('buttonAnother'), phone.another, true);
 
@@ -58,25 +61,26 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
       {(key === 'saved' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} sent={entry.send} />}
-      {entry.noted && (key === 'unsure' || key === 'set_aside') && <p className="answer-line">{t('noted')}</p>}
+      {entry.noted && unclear && <p className="answer-line">{t('noted')}</p>}
 
       {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
       {sample && key === 'typing' && next}
       {!sample && (key === 'dropped' || key === 'unknown') && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
       {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
       {!sample && key === 'unknown' && !phone.ended && button(t('buttonRetry'), phone.askAgain, true)}
-      {!sample && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : button(t('buttonRetry'), phone.tryAgain, true))}
+      {!sample && sees && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : button(t('buttonRetry'), phone.tryAgain, true))}
       {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{button(t('buttonNewBook'), () => phone.practise(true), true)}</>}
-      {!sample && key === 'conflict' && <div className="answer-pair">{button(t('buttonTheirs'), phone.another)}{button(t('buttonMine'), phone.keepMine, true)}</div>}
-      {!sample && key === 'unsure' && !entry.noted && !twice && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}
-      {!sample && twice && (
+      {!sample && key === 'conflict' && <div className="answer-pair">{entry.kind === 'edit' && button(t('buttonTheirs'), phone.another)}{entry.kind === 'edit' ? button(t('buttonMine'), phone.keepMine, true) : next}</div>}
+      {!sample && !sees && unclear && button(t('buttonAnother'), phone.another, true)}
+      {!sample && sees && key === 'unsure' && !entry.noted && !twice && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}
+      {!sample && sees && twice && (
         <div className="undo" role="group" aria-label={t('twiceAsk')}>
           <p className="undo-ask">{t('twiceAsk')}</p>
           {entry.kind === 'add' && <p className="answer-line">{t('twiceHint')}</p>}
           <div className="answer-pair">{button(t('buttonThere'), () => phone.note('there'))}{button(t('buttonTwice'), phone.sendTwice)}</div>
         </div>
       )}
-      {!sample && key === 'unsure' && entry.noted && !twice && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
+      {!sample && sees && key === 'unsure' && entry.noted && !twice && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
       {!sample && !['typing', 'saved', 'undone', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && button(t('buttonReload'), () => location.reload(), true)}

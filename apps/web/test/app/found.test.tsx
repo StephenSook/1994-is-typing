@@ -8,7 +8,7 @@ import { snapshot } from '../../src/draft-assets/recorded';
 import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
 import { ID, maria, mine, openPage } from './open-page';
-import { LATER, phone, waitingJob } from './real-line';
+import { LATER, phone, table, waitingJob } from './real-line';
 
 const user = userEvent.setup();
 const words = await loadWords('en');
@@ -53,7 +53,7 @@ it('two taps on Undo are one wish while the first one is on its way', async () =
   tab.session.remember(mine(undefined, { shopId: opened[0], taken: true }));
   others.request_undo = async ({ request_id }) => waitingJob({ id: String(request_id), kind: 'undo' });
   database.read_job = async (id) => waitingJob({ id, kind: 'undo' });
-  const preview = { previewId: A, targetJobId: ID, expectedHead: 1, gone: [], laterJobs: 0, endsAt: LATER };
+  const preview = { previewId: A, targetJobId: ID, expectedHead: 0, gone: [], laterJobs: 0, endsAt: LATER };
   await tab.line.undo(preview);
   await tab.line.undo(preview);
   expect(calls.filter(([name]) => name === 'request_undo')).toHaveLength(1);
@@ -110,7 +110,7 @@ it('an undo that was already done when the second tap came is not asked for agai
   await tab.is('busy');
   tab.session.remember(mine(undefined, { shopId: opened[0], taken: true }));
   others.request_undo = async ({ request_id }) => waitingJob({ id: String(request_id), kind: 'undo' });
-  const preview = { previewId: A, targetJobId: ID, expectedHead: 1, gone: [], laterJobs: 0, endsAt: LATER };
+  const preview = { previewId: A, targetJobId: ID, expectedHead: 0, gone: [], laterJobs: 0, endsAt: LATER };
   await tab.line.undo(preview);
   // It is done, and this page has not heard so yet.
   database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 2, device: 'phone', ms: 5, hidden: false, fields: [] } });
@@ -120,9 +120,11 @@ it('an undo that was already done when the second tap came is not asked for agai
 });
 
 it('a change that was kept over another one and never arrived stays in the list and says so', async () => {
-  const { open, opened, others, database } = phone();
+  const { open, opened, others, database } = phone({ computer: true });
   const tab = open();
-  await tab.is('busy');
+  // The shop has a receipt of the change that somebody else made in between, so it is still the same record.
+  const theirs = crypto.randomUUID();
+  await tab.hear(table([{ id: theirs, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: theirs, place: 'cloud', kind: 'edit', rev: 3, device: 'phone', ms: 1, fields: [], hidden: true } }], 3));
   const row = { key: '7', rowVersion: 2, seenHash: 'a'.repeat(64) };
   const old = mine(undefined, { shopId: opened[0], kind: 'edit', row, taken: true });
   tab.session.remember(old);

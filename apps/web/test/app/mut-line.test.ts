@@ -26,22 +26,27 @@ it('after a reload only the unsent entry goes out, never the example or one alre
 });
 
 it('keep mine uses the current version of the exact record, never a nearby result', async () => {
-  const { open, opened, others, calls } = phone();
-  const { line, is } = open();
+  const { open, opened, others, calls } = phone({ computer: true });
+  const { line, hear } = open();
   try {
-    await is('busy');
+    await hear(table([], 1));
     await expect(line.keepMine(entry(opened[0]!))).rejects.toThrow('Only a change');
     const row = { key: '12', rowVersion: 1, seenHash: 'a'.repeat(64) };
     const edit = { ...entry(opened[0]!), kind: 'edit' as const, row };
     const other = { formId: edit.formId, rev: 2, key: '120', rowVersion: 2, hash: 'b'.repeat(64), copy: 'c'.repeat(64), values: {} };
-    const current = { ...other, key: row.key, rowVersion: 3, hash: 'd'.repeat(64) };
+    const current = { ...other, key: row.key, rowVersion: 2, hash: 'd'.repeat(64) };
     others.find_records = async () => [other];
     await expect(line.keepMine(edit)).rejects.toThrow('The record is gone');
     expect(calls.some(([name]) => name === 'keep_mine')).toBe(false);
     others.find_records = async () => [other, current];
     others.keep_mine = async args => waitingJob({ id: String(args.request_id), kind: 'edit' });
+    // Without a receipt of a change it may as well be somebody else who has that number now.
+    await expect(line.keepMine(edit)).rejects.toMatchObject({ row: current });
+    expect(calls.some(([name]) => name === 'keep_mine')).toBe(false);
+    const id = crypto.randomUUID();
+    await hear(table([{ id, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'edit', rev: 2, device: 'phone', ms: 1, fields: [], hidden: true } as never }], 2));
     await line.keepMine(edit);
-    expect(calls.find(([name]) => name === 'keep_mine')?.[1]).toMatchObject({ job_id: edit.id, row_version: 3, seen_hash: current.hash });
+    expect(calls.find(([name]) => name === 'keep_mine')?.[1]).toMatchObject({ job_id: edit.id, row_version: 2, seen_hash: current.hash });
   } finally { line.close(); }
 });
 
@@ -148,7 +153,7 @@ it('an entry already tried before reload is read before any new send', async () 
   } finally { back.line.close(); }
 });
 
-it('a missing entry loses its taken mark and a read for another shop is refused', async () => {
+it('an entry that the shop had and does not find is "could not tell", and a read for another shop is refused', async () => {
   const { open, opened, calls } = phone();
   const { line, session, is } = open();
   try {
@@ -156,12 +161,16 @@ it('a missing entry loses its taken mark and a read for another shop is refused'
     const mine = entry(opened[0]!);
     session.remember({ ...mine, taken: true });
     expect(await line.read(mine.id)).toBe(false);
-    expect(session.mine()[0]?.refused).toBe(true);
-    expect(session.mine()[0]?.taken).toBeUndefined();
+    expect(session.mine()[0]).toMatchObject({ gone: true, tried: true });
+    expect(session.mine()[0]?.refused).toBeUndefined();
+    // One that only went out, and that the shop never named, is not there.
+    session.remember({ ...mine, tried: true });
+    expect(await line.read(mine.id)).toBe(false);
+    expect(session.mine()[0]).toMatchObject({ refused: true });
     const other = entry(crypto.randomUUID());
     session.remember(other);
     await expect(line.read(other.id)).rejects.toThrow('That shop has ended');
-    expect(calls.filter(([name]) => name === 'read_job')).toHaveLength(1);
+    expect(calls.filter(([name]) => name === 'read_job')).toHaveLength(2);
   } finally { line.close(); }
 });
 

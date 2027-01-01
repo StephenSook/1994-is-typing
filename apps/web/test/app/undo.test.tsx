@@ -119,3 +119,45 @@ it('an undo that worked says Undone, in the list and when it is opened, and neve
   // The fact stands there once.
   expect(answer.querySelectorAll('.answer-line')).toHaveLength(0);
 });
+
+it('a book that goes on ends the preview at once, and a new one is asked for', async () => {
+  const { asked, hear, line } = await open();
+  await user.click(button('Undo'));
+  await act(async () => { asked[0]!.wait.done(preview); });
+  expect(page.getByRole('group', { name: 'Undo this entry?' })).toBeTruthy();
+  await hear(table([saved()], 9) as never);
+  expect(page.queryByRole('group', { name: 'Undo this entry?' })).toBeNull();
+  expect(asked).toHaveLength(2);
+  expect(document.activeElement).toBe(button('Keep it'));
+  await act(async () => { asked[1]!.wait.done({ ...preview, expectedHead: 9 }); });
+  await user.click(button('Undo'));
+  expect(line.undo.mock.calls.map(([p]) => (p as UndoPreview).expectedHead)).toEqual([9]);
+});
+
+it('an undo that somebody else was faster than offers nothing that it cannot do', async () => {
+  const { hear } = await openPage({ entries: [mine({}, { kind: 'undo', of: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03', shopId: '1994', taken: true })] });
+  await hear(table([{ ...waitingJob({ id: ID, kind: 'undo' }), state: 'conflict', stateVersion: 4, queuePosition: undefined }], 8) as never);
+  await user.click(document.querySelector<HTMLElement>('.last button')!);
+  expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('conflict');
+  expect(page.queryByRole('button', { name: /Keep mine/i })).toBeNull();
+  expect(button('Add another')).toBeTruthy();
+});
+
+it('the keyboard stays where it is while an undo is on its way, and goes to the answer after it', async () => {
+  const gone = later<undefined>();
+  const { asked, line, hear } = await open();
+  line.undo.mockImplementation(() => gone.promise);
+  await user.click(button('Undo'));
+  await act(async () => { asked[0]!.wait.done(preview); });
+  button('Undo').focus();
+  await user.keyboard('{Enter}');
+  expect(document.activeElement).toBe(button('Undo'));
+  // A second Enter asks for nothing.
+  await user.keyboard('{Enter}');
+  expect([line.undo.mock.calls.length, asked.length]).toEqual([1, 1]);
+  await act(async () => gone.done(undefined));
+  expect(document.activeElement).toBe(button('Undo'));
+  await hear(table([{ ...saved(), state: 'undone', stateVersion: 5 }], 9) as never);
+  expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('undone');
+  expect(document.activeElement).toBe(document.querySelector('.ph-foot'));
+});
