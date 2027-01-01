@@ -4,3 +4,4 @@ export { Extras } from './Extras';
 export { LastJobs } from './LastJobs';
 export { SentRow } from './SentRow';
 export { exampleFor } from '../../app/example';
+export { forgetBrowser } from '../../app/forget';
