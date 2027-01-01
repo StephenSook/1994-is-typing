@@ -221,3 +221,50 @@ fn glare_gives_no_key() {
         assert_eq!(session.see(seen), Ok(Action::Unsure));
     }
 }
+
+#[test]
+fn regression_replayed_screen() {
+    let (eye, session) = (reader(program::table()), sccv());
+    let shot = photo(&Program::new(), 1);
+    let look = |taken| eye.look(grey(&shot), taken).unwrap();
+    look(1);
+    look(2);
+    let Seen::Clear { screen: older } = look(3) else { panic!() };
+    let Seen::Clear { screen } = look(4) else { panic!() };
+    assert_eq!(session.see(Seen::Clear { screen: screen.clone() }), Ok(Action::Wait));
+    let repeated: Vec<_> = (0..5).map(|_| session.see(Seen::Clear { screen: screen.clone() })).collect();
+    assert_eq!(repeated, vec![Err(CoreError::OldPicture); 5]);
+    assert_eq!(session.see(Seen::Clear { screen: older }), Err(CoreError::OldPicture));
+}
+
+#[test]
+fn regression_movement_after_key() {
+    let (eye, session, old) = (reader(program::table()), sccv(), Program::new());
+    let (bytes, attrs) = old.page();
+    let p = Page { name: String::new(), rows: Rows::R25, table: program::table(), bytes, attrs };
+    let shot = Camera::default().shoot(&p);
+    let mut action = Action::Wait;
+    for taken in 1..=7 {
+        action = session.see(eye.look(grey(&shot), taken).unwrap()).unwrap();
+    }
+    assert!(matches!(action, Action::Send { .. }));
+    eye.start_again().unwrap();
+    let moved = Camera { shift: 8, ..Default::default() }.shoot(&p);
+    let seen = eye.look(grey(&moved), 8).unwrap();
+    assert!(matches!(seen, Seen::NotSure { doubt: Doubt::Moved, .. }));
+    assert!(matches!(session.see(seen), Ok(Action::NeedsPerson { why: WhyStopped::CameraMoved, .. })));
+    eye.start_again().unwrap();
+    assert!(matches!(eye.look(grey(&moved), 9), Ok(Seen::NotSure { doubt: Doubt::Moved, .. })));
+    assert!(matches!(eye.look(grey(&shot), 10), Ok(Seen::NotSure { doubt: Doubt::Counting, .. })));
+}
+
+#[test]
+fn regression_blank_letter() {
+    let table = program::table();
+    let (p, bytes) = chart(table);
+    let mut font = face(&p);
+    font[b'A' as usize] = Some([0; 16]);
+    let photo = grey(&Camera::default().draw(&p, &font));
+    let setup = ShopLetters::Chart { photo, bytes, ink: inks()[0] };
+    assert_eq!(ScreenReader::new(table.name(), &table.sha_hex(), 25, setup, inks()).err(), Some(CoreError::BadLetters));
+}

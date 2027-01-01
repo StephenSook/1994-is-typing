@@ -53,7 +53,7 @@ impl Font {
         for (i, (b, ink)) in labels.into_iter().enumerate() {
             let patch = grid.patch(photo, rows, i);
             let bits = ink.bits(&patch).ok_or(Reason::Font)?;
-            if table.picture(b).is_none() || patterns[b as usize].replace(bits).is_some_and(|old| old != bits) {
+            if (bits == 0 && b != b' ') || table.picture(b).is_none() || patterns[b as usize].replace(bits).is_some_and(|old| old != bits) {
                 return Err(Reason::Font);
             }
         }

@@ -39,11 +39,13 @@ private struct Script: Decodable {
   @Test func one_job_from_pictures_to_read_back() async throws {
     let (eye, session) = (try script.reader(), try script.session(script.job))
     #expect(script.steps.count > 20)
+    var captureID: UInt64 = 0
     for step in script.steps {
       let picture = try script.picture(step.picture)
       var action = Action.wait
       for _ in 0..<20 where action == .wait {
-        let seen = try await eye.see(picture)
+        captureID += 1
+        let seen = try await eye.see(picture, captureID: captureID)
         if case .clear(let screen) = seen { #expect(screen.lines() == step.lines) }
         action = try session.see(seen: seen)
       }
@@ -60,11 +62,23 @@ private struct Script: Decodable {
     }
   }
 
+  @Test func capture_ids_survive_a_restart() async throws {
+    let eye = try script.reader()
+    let picture = try script.picture("00.grey")
+    _ = try await eye.see(picture, captureID: 7)
+    try await eye.startAgain()
+    for captureID in [UInt64(7), 6] {
+      await #expect(throws: CoreError.OldPicture) {
+        _ = try await eye.see(picture, captureID: captureID)
+      }
+    }
+  }
+
   @Test func glare_gives_the_cells_and_no_key() async throws {
     let (eye, session) = (try script.reader(), try script.session(script.job))
     let picture = try script.picture("glare.grey")
-    for _ in 0..<8 {
-      let seen = try await eye.see(picture)
+    for captureID in UInt64(1)...8 {
+      let seen = try await eye.see(picture, captureID: captureID)
       guard case .notSure(let doubt, let cells) = seen else { Issue.record("glare was read"); return }
       #expect(doubt == .cells && cells.contains(Place(row: 12, col: 41)))
       #expect(try session.see(seen: seen) == .unsure)

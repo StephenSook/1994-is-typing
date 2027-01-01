@@ -159,6 +159,7 @@ pub enum Seen {
 pub struct OldScreen {
     screen: screen::Screen,
     table: &'static str,
+    taken: u64,
     run: u64,
 }
 
@@ -211,7 +212,7 @@ impl ScreenReader {
             let mut inside = self.inside.lock().map_err(|_| CoreError::Broken)?;
             let (table, run) = (inside.eye.table.name(), inside.run);
             Ok(match inside.eye.look(&photo, taken)? {
-                Ok(screen) => Seen::Clear { screen: Arc::new(OldScreen { screen, table, run }) },
+                Ok(screen) => Seen::Clear { screen: Arc::new(OldScreen { screen, table, run, taken }) },
                 Err(doubt) => Seen::NotSure {
                     doubt: match doubt.reason {
                         eye::Reason::Waiting => Doubt::Counting,
@@ -358,6 +359,7 @@ struct Typing {
     driver: driver::Session,
     /// The reader's run at the last key. A screen of that run or an older one shows the time before the key.
     key_run: Option<u64>,
+    last_taken: Option<u64>,
 }
 
 /// One job on one old computer. It remembers where it is.
@@ -394,7 +396,7 @@ impl Session {
                 form::Refused::Job(why) => CoreError::BadJob { why },
                 form::Refused::Letters(fields) => CoreError::LettersNotProven { fields },
             })?;
-            Ok(Self { inside: Mutex::new(Typing { driver, key_run: None }) })
+            Ok(Self { inside: Mutex::new(Typing { driver, key_run: None, last_taken: None }) })
         })
     }
 
@@ -404,8 +406,14 @@ impl Session {
             let mut inside = self.inside.lock().map_err(|_| CoreError::Broken)?;
             let answer = match &seen {
                 Seen::Clear { screen } if screen.table != inside.driver.table() => return Err(CoreError::OtherTable),
-                Seen::Clear { screen } if inside.key_run.is_some_and(|run| screen.run <= run) => inside.driver.see(Look::Counting),
                 Seen::Clear { screen } => {
+                    if inside.last_taken.is_some_and(|last| screen.taken <= last) {
+                        return Err(CoreError::OldPicture);
+                    }
+                    inside.last_taken = Some(screen.taken);
+                    if inside.key_run.is_some_and(|run| screen.run <= run) {
+                        return action(inside.driver.see(Look::Counting));
+                    }
                     let answer = inside.driver.see(Look::Clear(&screen.screen));
                     if matches!(answer, driver::Action::Press(_)) {
                         inside.key_run = Some(screen.run);

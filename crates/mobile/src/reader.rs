@@ -76,10 +76,10 @@ impl Eye {
             return Err(BadPicture::Old);
         }
         self.last_taken = Some(taken);
-        Ok(self.reader.read(photo))
+        Ok(self.reader.read_fixed(photo))
     }
 
     pub fn forget(&mut self) {
-        self.reader.reset();
+        self.reader.restart_count();
     }
 }

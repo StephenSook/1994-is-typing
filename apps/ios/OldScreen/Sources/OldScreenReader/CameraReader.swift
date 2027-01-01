@@ -8,26 +8,31 @@ import Kit
 public actor CameraReader: Kit.ScreenReader {
   private let eye: OldScreenCore.ScreenReader
   private let rows: Int
-  private var taken: UInt64 = 0
+  // Kit supplies no capture ID. Its display-only readings must never count toward a key.
+  private let preview: OldScreenCore.ScreenReader
+  private var previewCount: UInt64 = 0
 
   public init(table: String, tableSha: String, rows: UInt32, letters: ShopLetters, inks: [InkLevels]) throws {
     eye = try OldScreenCore.ScreenReader(table: table, tableSha: tableSha, rows: rows, letters: letters, inks: inks)
+    preview = try OldScreenCore.ScreenReader(table: table, tableSha: tableSha, rows: rows, letters: letters, inks: inks)
     self.rows = Int(rows)
   }
 
-  /// What the careful typist needs. It must see the doubt too.
-  public func see(_ picture: CGImage) throws -> Seen {
-    let grey = try Self.grey(picture)
-    taken += 1
-    return try eye.look(picture: grey, taken: taken)
+  /// Pass the original camera timestamp in one fixed unit, including on retries.
+  public func see(_ picture: CGImage, captureID: UInt64) throws -> Seen {
+    try eye.look(picture: Self.grey(picture), taken: captureID)
   }
 
-  /// After every key, and after a pause of the camera.
-  public func startAgain() throws { try eye.startAgain() }
+  /// After every key or pause. A new camera position needs a new reader.
+  public func startAgain() throws {
+    try eye.startAgain()
+    try preview.startAgain()
+  }
 
   /// nil: no old screen in the picture. Empty cells: a screen, but not sure yet.
   public func read(_ picture: CGImage) throws -> ScreenReading? {
-    switch try see(picture) {
+    previewCount += 1
+    switch try preview.look(picture: Self.grey(picture), taken: previewCount) {
     case .clear(let screen):
       let cells = screen.lines().flatMap { $0.map(Character?.some) }
       guard cells.count == rows * 80 else { throw CoreError.Broken }
