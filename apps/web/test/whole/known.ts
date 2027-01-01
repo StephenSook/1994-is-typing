@@ -3,8 +3,8 @@
 import type { JobInSnapshot, JobState } from '@1994/contract';
 
 /** What this browser wrote down, whichever of its tabs did it: for each entry its version and the times of the questions whose answers proved it. */
-export interface Marks { at: Map<string, { version: number; times: Set<number> }>; ops: Map<string, number> }
-export const marks = (): Marks => ({ at: new Map(), ops: new Map() });
+export interface Marks { at: Map<string, { version: number; times: Set<number> }>; ops: Map<string, number>; /** How often the shop did not have this number. */ gone: Map<string, number> }
+export const marks = (): Marks => ({ at: new Map(), ops: new Map(), gone: new Map() });
 
 export class Known {
   private all = 0;
@@ -19,10 +19,23 @@ export class Known {
   private readonly good = new Map<string, { state: JobState; version: number; holds: boolean; stamp: string; /** Or it came after something that took its right away. */ either?: true }>();
   /** What came since the page was quiet, and the moment at which it came: the shop of the page, and how often somebody said no. */
   private fresh: { id: string; mark?: { version: number; times: Set<number> }; stamp: string; was: string }[] = [];
+  /** How many of those this page knows. */
+  private readonly read = new Map<string, number>();
   constructor(private readonly kept: Marks) {}
 
   /** What this phone wrote down before this page began. */
-  begins(id: string, version: number, state?: JobState) { this.trace('begins', id, version, state); this.version.set(id, version); if (state) this.state.set(id, state); else this.torn.set(id, version); }
+  begins(id: string, version: number, state?: JobState) { this.trace('begins', id, version, state); this.read.set(id, this.kept.gone.get(id) ?? 0); this.version.set(id, version); if (state) this.state.set(id, state); else this.torn.set(id, version); }
+  /**
+   * This page takes over the work, and reads what the one before wrote down. When the shop did not have the number meanwhile, all that was heard of it is over,
+   * in every page of this browser: rule 18. So what is written down counts, and not what this page heard before. Else the newer of the two counts.
+   */
+  takes(id: string, { version, state }: { version: number; state?: JobState }) {
+    const has = this.version.get(id) ?? 0;
+    const over = (this.kept.gone.get(id) ?? 0) > (this.read.get(id) ?? 0);
+    if (over) this.forgets(id);
+    if (over || version > has || (version === has && !state)) this.begins(id, version, state);
+  }
+  private forgets(id: string) { for (const all of [this.version, this.state, this.torn, this.good]) all.delete(id); this.read.set(id, this.kept.gone.get(id) ?? 0); }
   /** What happened to this entry so far. The same text before and after a question means that nothing came between. */
   stamp(id: string) { return `${this.all} ${this.one.get(id) ?? 0}`; }
   /** Rule 4: it can be about every entry. `lost`: also the time of a proof counts no longer. */
@@ -53,7 +66,9 @@ export class Known {
   gone(id: string, moment: string) {
     this.trace('gone', id);
     const mark = this.kept.at.get(id);
-    for (const all of [this.version, this.state, this.torn, this.good, this.kept.at]) all.delete(id);
+    this.kept.gone.set(id, (this.kept.gone.get(id) ?? 0) + 1);
+    this.kept.at.delete(id);
+    this.forgets(id);
     this.one.set(id, (this.one.get(id) ?? 0) + 1);
     if (mark) this.fresh.push({ id, mark, stamp: this.stamp(id), was: moment });
   }
