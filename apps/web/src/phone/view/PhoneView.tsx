@@ -52,7 +52,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
       {entry ? (
         <div className="ph-rows" data-many={Object.values(entry.values).filter(Boolean).length > 5 || undefined}>
           {later ? <later.SentRows phone={phone} page={page} /> : phone.fields.filter((f) => entry.values[f.key]).map((field) => (
-            <div key={field.key} className="row"><span className="row-label">{field.label}</span><span className="row-value"><bdi>{shownAs(entry, field.key, phone.reader)}</bdi></span></div>
+            <div key={field.key} className="row"><span className="row-label">{field.label}</span><span className="row-value row-still"><bdi>{shownAs(entry, field.key, phone.reader)}</bdi></span></div>
           ))}
         </div>
       ) : <OpenForm phone={phone} onLanguage={onLanguage} ask={ask} later={later} failed={failed} />}
