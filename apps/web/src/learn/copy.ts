@@ -3,7 +3,7 @@
 // next is asked from the Rust rules. No name, word or place of any program stands here.
 import type { BoxRule, KeyStep, Vals } from '@1994/contract';
 import type { Emulator, Screen } from './emulator';
-import type { Around, At, Frame, Guess, KeyName, Look, Press, Rules, Whose } from './rules';
+import type { Around, At, Frame, Guess, KeyName, Look, No, Press, Pressed, Rules, Run, Whose } from './rules';
 
 /** What a person has to give before anything can start. */
 export interface Given { lines: string[]; table: string; keyboard: string; language: string; menu: string[] }
@@ -19,12 +19,8 @@ export interface Typed { shown: Record<string, string>; extra: { kind: 'question
 
 /** The copy cannot go on. `ask` holds a question that a person must read. */
 export class Stuck extends Error {
-  /** `byBox`: because of what a box did with our value. Not a lost cursor, a slow program, a danger or a question. */
-  constructor(why: string, readonly ask?: { question: string; answers: string[] }, readonly byBox = false) { super(why); }
+  constructor(why: string, readonly ask?: { question: string; answers: string[] }) { super(why); }
 }
-/** Letters of one value: sent to its box, shown by the box from the start on, and all there are. */
-export interface Sent { sent: number; took: number; of: number }
-
 /** Names to codes: scan code and letter, as the keyboard sends them. */
 export const KEYS: Record<string, [scan: number, letter: number]> = {
   Enter: [0x1c, 13], Esc: [1, 27], Backspace: [0x0e, 8], Delete: [0x53, 0], Home: [0x47, 0], End: [0x4f, 0], PageUp: [0x49, 0], PageDown: [0x51, 0],
@@ -35,6 +31,9 @@ const HEX = Array.from({ length: 256 }, (_, n) => n.toString(16).padStart(2, '0'
 const hex = (bytes: Uint8Array) => { let out = ''; for (const b of bytes) out += HEX[b]; return out; };
 export const frameOf = (s: Screen): Frame => ({ rows: 25, cursor: s.cursor, cells: hex(s.cells), colours: hex(s.colours) });
 const same = (a: Uint8Array, b: Uint8Array) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+const stands = (a: Screen, b: Screen) => a.cursor[0] === b.cursor[0] && a.cursor[1] === b.cursor[1] && same(a.cells, b.cells) && same(a.colours, b.colours);
+/** A place belongs to a box only inside its columns. The last one is its start and its width, minus one. */
+const inside = ([row, col]: [number, number], [r, c, n]: At) => row === r && col >= c && col < c + n;
 const equal = (a: At, b: At) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 const pressOf = (step: string): Press => (step.startsWith('=') ? { command: step.slice(1) } : { key: step });
 
@@ -49,13 +48,15 @@ export class Copy {
   private keys: string[] = [];
   private f!: Screen;
   private disk = '';
-  /** What happened to the value of each box of the plan, and the box that the work is in now. */
-  readonly sent: Record<string, Sent> = {};
-  atBox?: string;
+  /** Every key with the screen that it went in on. This is the evidence, and nobody here draws a conclusion from it. */
+  private steps: Pressed[] = [];
+  /** The last text that went into each place. */
+  readonly entered: Record<string, string> = {};
   private idle: Set<number>;
 
   constructor(private pc: Emulator, private rules: Rules, private setup: Setup, private note: (n: Note) => void) { this.idle = new Set(setup.idle); }
 
+  get run(): Run { return { steps: this.steps, last: this.pc.found ? frameOf(this.pc.screen()) : null }; }
   get frame(): Frame { return frameOf(this.f); }
   private get table() { return this.setup.given.table; }
 
@@ -101,19 +102,33 @@ export class Copy {
   private newWords(before?: Frame) { return this.rules.ask('new_words', { folder: this.setup.home, table: this.table, frame: this.frame, before, typed: this.typed }); }
 
   // ---- press ----
-  private gate(press: Press, key: string) {
-    const why = this.rules.ask('may', { frame: this.frame, table: this.table, press, around: this.around() });
-    if (why === null) return;
-    this.note({ t: 'refused', key, why });
-    throw new Stuck(`${key} is called "${why}", so it was not pressed`);
+  private no(press: Press, into?: At): No | null {
+    return this.rules.ask('may', { frame: this.frame, table: this.table, press, around: this.around(), into });
   }
-  private async push(scan: number, letter: number) {
+  /** The one way to a key. The rule decides about the whole screen as it stands, clocks too. When any place of it is different after a wait,
+   *  the rule decides again. `box`: the key goes in only while the cursor stands in it. Says whether it went in. */
+  private async send(press: Press, [scan, letter]: [number, number], name: string, { box, sofar = '', from }: { box?: At; sofar?: string; from?: string } = {}) {
     const end = this.pc.now() + 8000;
-    while (this.pc.waiting()) {
-      if (this.pc.now() > end) throw new Stuck('the program does not take keys');
-      await this.pc.sleep(2);
+    for (;;) {
+      const on = this.f = this.pc.screen();
+      if (box && !inside(on.cursor, box)) return false;
+      const ours = box && sofar && this.rules.ask('same', { kind: 'text', typed: sofar, shown: this.content(box) });
+      const no = this.no(press, ours ? box : undefined);
+      if (no) {
+        this.note({ t: 'refused', key: name, why: no.kind === 'allow' ? no.why.word : no.why });
+        throw new Stuck(no.kind === 'allow' ? `${name} stays out: "${no.why.word}" stands on the screen, and nobody can allow a key on this page` : `${name} stays out: a person must read this question: ${no.why}`);
+      }
+      while (this.pc.waiting()) {
+        if (this.pc.now() > end) throw new Stuck('the program does not take keys');
+        await this.pc.sleep(2);
+      }
+      if (stands(this.pc.screen(), on)) {
+        this.steps.push({ on: frameOf(on), press, ...(from && { from }) });
+        this.pc.press(letter, scan);
+        return true;
+      }
+      if (this.pc.now() > end) throw new Stuck('the screen does not stand still, so no key can go in on a screen that we looked at');
     }
-    this.pc.press(letter, scan);
   }
   private byte(letter: string) {
     const got = this.rules.ask('encode', { table: this.table, text: letter });
@@ -124,30 +139,26 @@ export class Copy {
   /** A key by its name, or `=S` for one letter as an answer. */
   async press(step: string, quiet = 24) {
     const press = pressOf(step);
-    this.gate(press, step);
+    const code = 'key' in press ? KEYS[press.key] : 'command' in press ? [0, this.byte(press.command)] as [number, number] : undefined;
+    if (!code) throw new Stuck(`there is no key ${step}`);
+    await this.send(press, code, step);
     this.keys.push(step);
     this.note({ t: 'key', key: step });
-    if ('key' in press) {
-      const code = KEYS[press.key];
-      if (!code) throw new Stuck(`there is no key ${press.key}`);
-      await this.push(...code);
-    } else if ('command' in press) await this.push(0, this.byte(press.command));
     return this.still(quiet);
   }
 
   /** Letters into one box, only while the cursor stands in it. Says how many went in, and which ones changed nothing. */
-  private async type(at: At, text: string) {
-    this.gate({ typed: text[0]! }, 'a letter');
+  private async type(at: At, text: string, from?: string) {
     this.note({ t: 'box', at, value: text });
     this.typed.push(text);
-    const [row, col, size] = at;
+    this.entered[at.join()] = text;
+    const [row] = at;
     const line = (s: Screen) => s.cells.subarray(row * 80, row * 80 + 80);
     const silent: number[] = [];
     let typed = 0;
     for (const letter of text) {
       const was = this.pc.screen();
-      if (was.cursor[0] !== row || was.cursor[1] < col || was.cursor[1] > col + size) break;
-      await this.push(0, this.byte(letter));
+      if (!await this.send({ typed: letter }, [0, this.byte(letter)], 'a letter', { box: at, sofar: text.slice(0, typed), from })) break;
       const end = this.pc.now() + 60;
       const rests = this.pc.rests + 60;
       for (;;) {
@@ -168,8 +179,8 @@ export class Copy {
     const often = (key: string) => Array<string>(at[2]).fill(key);
     ways: for (const how of [often('Backspace'), ['Home', ...often('Delete')], ['End', ...often('Backspace')]]) {
       for (const key of how) {
-        if (this.rules.ask('may', { frame: this.frame, table: this.table, press: { key }, around: this.around() }) !== null) continue ways;
-        await this.push(...KEYS[key]!);
+        if (this.no({ key })) continue ways;
+        await this.send({ key }, KEYS[key]!, key);
         if ((key === 'Home' || key === 'End') && (await this.still(12)).cursor[0] !== at[0]) return;
       }
       await this.still();
@@ -312,7 +323,7 @@ export class Copy {
         const asks = !!now.asks?.active && !!now.asks.yes && !inside;
         if (!asks && value && inside && !this.rules.ask('same', { kind: guess.kind, typed: value, shown })) { broke.add(idea); continue; }
         if (inside) {
-          if (this.rules.ask('may', { frame: this.frame, table: this.table, press: { key: 'Enter' }, around: this.around() }) !== null) { broke.add(idea); continue; }
+          if (this.no({ key: 'Enter' })) { broke.add(idea); continue; }
           await this.press('Enter');
         }
         const next = this.look(before);
@@ -410,8 +421,13 @@ export class Copy {
 
   // ---- a record with a plan ----
   private boxHere(plan: Plan) {
+    const { cursor } = this.f;
+    return plan.boxes.find((b) => inside(cursor, b.at)) ?? (plan.kept.some((m) => inside(cursor, m)) ? 'pass' : undefined);
+  }
+  /** Enter still belongs to a full box when the cursor waits just behind it, and no other box stands there. A letter does not. */
+  private waits(plan: Plan, { at }: { at: At }) {
     const [row, col] = this.f.cursor;
-    return plan.boxes.find((b) => row === b.at[0] && col >= b.at[1] && col <= b.at[1] + b.at[2]) ?? (plan.kept.some((m) => row === m[0] && col >= m[1] && col < m[1] + m[2]) ? 'pass' : undefined);
+    return inside([row, col], at) || (row === at[0] && col === at[1] + at[2] && !this.boxHere(plan) && !this.look().here);
   }
   /** Each value into its own box, in the order of the plan. With a rule for a box, the box must show the value. */
   async fill(plan: Plan, values: Vals): Promise<Typed> {
@@ -419,7 +435,6 @@ export class Copy {
     const todo = [...plan.boxes];
     for (let n = 0; todo.length; n++) {
       if (n > 3 * plan.boxes.length + 60) throw new Stuck(`the cursor never came to ${todo.length} boxes`);
-      this.atBox = undefined;
       await this.still();
       const here = this.boxHere(plan);
       if (!here || here === 'pass' || here.key !== todo[0]!.key) {
@@ -430,26 +445,17 @@ export class Copy {
         continue;
       }
       const value = values[here.key] ?? '';
-      this.atBox = here.key;
-      let byBox = false;
       if (value) {
-        const { typed } = await this.type(here.at, value);
-        const shows = this.content(here.at).toUpperCase();
-        let took = typed;
-        while (took && !shows.includes(value.slice(0, took).toUpperCase())) took--;
-        this.sent[here.key] = { sent: typed, took, of: value.length };
-        // When the cursor went away in the middle, the rest was never sent, and nobody said no to it.
-        byBox = typed === value.length || took < typed;
+        await this.type(here.at, value, here.key);
       } else this.note({ t: 'box', at: here.at });
-      if (this.boxHere(plan) === here) {
+      if (this.waits(plan, here)) {
         await this.press('Enter');
-        if (value && this.boxHere(plan) === here && !(await this.known(plan)) && this.boxHere(plan) === here) throw new Stuck(`the program does not take ${value}`, undefined, byBox);
+        if (value && this.waits(plan, here) && !(await this.known(plan)) && this.waits(plan, here)) throw new Stuck(`the program does not take ${value}`);
       }
       shown[here.key] = this.content(here.at);
-      if (here.rule && this.rules.ask('read_box', { frame: this.frame, table: this.table, rule: here.rule }) !== value) throw new Stuck(`the box ${here.key} does not show what was typed`, undefined, byBox);
+      if (here.rule && this.rules.ask('read_box', { frame: this.frame, table: this.table, rule: here.rule }) !== value) throw new Stuck(`the box ${here.key} does not show what was typed`);
       todo.shift();
     }
-    this.atBox = undefined;
     this.note({ t: 'box', at: null });
     return { shown, extra: [] };
   }
@@ -478,8 +484,8 @@ export class Copy {
     const typeKey = async () => {
       const here = this.boxHere(plan);
       if (by !== 'key' || typed || !key || !here || here === 'pass' || here.key !== keyBox) return;
-      await this.type(here.at, key);
-      if (this.boxHere(plan) === here) await this.press('Enter');
+      await this.type(here.at, key, keyBox);
+      if (this.waits(plan, here)) await this.press('Enter');
       typed = true;
     };
     const end = this.pc.now() + 30000;
@@ -492,6 +498,6 @@ export class Copy {
     await this.still(60);
     await typeKey();
     await this.still(60);
-    return { frame: this.frame, typed };
+    return { typed };
   }
 }

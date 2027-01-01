@@ -55,6 +55,54 @@ test('it learns the program in this browser, and finds the same places as the ma
   await expect(page.locator('.question')).toHaveCount(0);
 });
 
+/** Writes down every real worker of the page: what it was sent, whether it answered, and whether it was ended. */
+const watched = (page: Page) => page.addInitScript(() => {
+  /** Every compiled program in a message, however deep it lies. */
+  const modules = (x: unknown): number => x instanceof WebAssembly.Module ? 1 : ArrayBuffer.isView(x) || !x || typeof x !== 'object' ? 0 : Object.values(x).reduce((n: number, v) => n + modules(v), 0);
+  const all: { name: string; modules: number; answered: boolean; ended: boolean }[] = [];
+  Object.assign(window, {
+    workersOfTheTest: all, countsModules: modules({ a: [new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]))] }),
+    Worker: class extends Worker {
+      private it = { name: '', modules: 0, answered: false, ended: false };
+      constructor(url: string | URL, o?: WorkerOptions) { super(url, o); this.it.name = o?.name ?? ''; all.push(this.it); this.addEventListener('message', () => { this.it.answered = true; }); }
+      override postMessage(m: unknown, ...more: []) { this.it.modules += modules(m); super.postMessage(m, ...more); }
+      override terminate() { this.it.ended = true; super.terminate(); }
+    },
+  });
+});
+const workers = (page: Page) => page.evaluate(() => (window as unknown as { workersOfTheTest: { name: string; modules: number; answered: boolean; ended: boolean }[] }).workersOfTheTest);
+
+// Safari's engine makes machine code in the background, and keeps it in a table of the compiled program. When several workers share one
+// compiled program they share that table, and WebKit 2413 sometimes ended the whole page over it.
+test('every worker really runs, and none shares a compiled program with another one', async ({ page }) => {
+  await watched(page);
+  await page.goto('/learn/');
+  await expect(main(page)).toHaveAttribute('data-stage', 'boxes', { timeout: 60000 });
+  const all = await workers(page);
+  expect(new Set(all.map((w) => w.name)).size, 'the copies and the rules').toBeGreaterThan(2);
+  expect(all.filter((w) => w.name === 'rules' && w.answered)).toHaveLength(1);
+  expect(all.filter((w) => w.name.startsWith('copy') && w.answered).length).toBeGreaterThan(1);
+  expect(await page.evaluate(() => (window as unknown as { countsModules: number }).countsModules), 'the count can see one').toBe(1);
+  expect(all.map((w) => w.modules)).toEqual(all.map(() => 0));
+});
+
+test('after a file that is no program the next run starts clean', async ({ page }) => {
+  await watched(page);
+  const words = { status: 200, contentType: 'text/html', body: '<!doctype html><p>We are back soon</p>' };
+  // The host sends words in the place of a file, and says that all is well: first for the emulator itself, then for the script that starts it.
+  for (const [file, started] of [[/wdosbox[^/]*\.pack/, false], [/wdosbox[^/]*\.js/, true]] as const) {
+    await page.route(file, (route) => route.fulfill(words));
+    await page.goto('/learn/');
+    await expect(main(page)).toHaveAttribute('data-now', 'broke', { timeout: 60000 });
+    const all = await workers(page);
+    expect(all.length > 0, 'a run that got as far as its workers').toBe(started);
+    expect(all.filter((w) => !w.ended), 'nothing runs on').toEqual([]);
+    await page.unroute(file);
+  }
+  await page.locator('.state button').click();
+  await expect(main(page)).toHaveAttribute('data-stage', 'same', { timeout: 60000 });
+});
+
 test('a copy that dies in the middle is said, and a new one does its work', async ({ page }) => {
   await page.addInitScript(() => {
     const all: { name?: string; worker: Worker }[] = [];
@@ -91,11 +139,12 @@ test('it stops when the reader says so, and goes on from there', async ({ page }
 test('the failed programs stand beside the others, in the same size', async ({ page }) => {
   await page.goto('/learn/');
   const cards = page.locator('.others li');
-  await expect(cards).toHaveCount(6);
+  await expect(cards).toHaveCount(8);
   // The live run above can fail while the stored one passed, so each card says which run it speaks of.
-  await expect(cards.locator('.earlier')).toHaveText(Array<string>(6).fill('Earlier run on our computer'));
+  await expect(cards.locator('.earlier')).toHaveText(Array<string>(8).fill('Earlier run on our computer'));
   await expect(cards.filter({ hasText: 'SIGNA' })).toContainText('Not learned');
-  await expect(cards.filter({ hasText: 'ChessClubDB' })).toContainText('Not learned');
+  await expect(cards.filter({ hasText: 'ChessClubDB' })).toContainText('None of us knew this program before its first test, and it failed that test.');
+  await expect(cards.filter({ hasText: 'A small practice program that we wrote ourselves.' })).toHaveCount(2);
   const sizes = await cards.evaluateAll((all) => all.map((c) => [Math.round(c.getBoundingClientRect().width), getComputedStyle(c.querySelector('.verdict')!).fontSize].join()));
   expect(new Set(sizes).size).toBe(1);
   // A phone is not wide enough for a file, so it breaks into rows and nothing runs out of the page.

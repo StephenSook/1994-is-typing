@@ -58,17 +58,18 @@ describe('the rules in the browser', () => {
 
   it('refuse the key that says yes to deleting', () => {
     const frame = screen(['', '', 'Excluir este registro (S/N)?']);
-    expect(rules.ask('may', { frame, table: 'cp860', press: { typed: 'S' } })).toMatch(/\w/);
+    expect(rules.ask('may', { frame, table: 'cp860', press: { typed: 'S' } })).toMatchObject({ kind: 'allow' });
     // A box on a quiet screen takes the same letter, so the refusal above is about the words.
     expect(rules.ask('may', { frame: screen(['', '', 'Nome: ']), table: 'cp860', press: { typed: 'S' } })).toBeNull();
   });
 
   it('publish only when every kind of test ran and passed', () => {
-    const row = (part: Try['part'], n: number): Try[] => Array.from({ length: n }, (_, i) => ({ part, values: `${part} ${i}`, map: 'm', checked: part !== 'bad', reopened: part !== 'bad', refused: part === 'bad' }));
+    const row = (part: Try['part'], n: number): Try[] => Array.from({ length: n }, (_, i) => ({ part, values: { name: `${part} ${i}` }, map: 'm', state: part === 'bad' ? 'notSaved' : 'saved', openedAgain: part !== 'bad', fate: part === 'bad' ? 'refused' : null }));
     const tries = [...row('test', 5), ...row('bad', 1), ...row('unseen', 5)];
-    const out = (all: Try[]) => rules.ask('publish', { tries: all }).published;
+    const out = (all: Try[], earlier: Record<string, string>[] = []) => rules.ask('publish', { tries: all, earlier }).published;
     expect(out(tries)).toBe(true);
-    expect(out(tries.map((t, i) => ({ ...t, checked: i !== 3 && t.checked })))).toBe(false);
+    expect(out(tries.map((t, i) => ({ ...t, openedAgain: i !== 3 && t.openedAgain })))).toBe(false);
+    expect(out(tries, [{ name: 'unseen 2' }]), 'a record that any copy typed before').toBe(false);
     for (const part of ['test', 'bad', 'unseen']) expect(out(tries.filter((t) => t.part !== part)), part).toBe(false);
   });
 

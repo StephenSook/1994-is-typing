@@ -1,9 +1,9 @@
 // One worker holds one old computer at a time. The page asks for a whole job, like "walk through the form" or "save this record".
 // Each job gets a new computer with new memory and a new disk, and ends with its files.
 import type { KeyStep, Vals } from '@1994/contract';
-import { Copy, Stuck, type Learned, type Note, type Plan, type Sent, type Setup, type Typed, type Walked } from './copy';
+import { Copy, Stuck, type Learned, type Note, type Plan, type Setup, type Typed, type Walked } from './copy';
 import { Emulator, say, type Code, type Power } from './emulator';
-import { loadRules, type Files, type Frame, type Rules } from './rules';
+import { loadRules, type Files, type Frame, type Rules, type Run } from './rules';
 
 export type Job =
   /** To the form and away again, with nothing typed. */
@@ -12,11 +12,11 @@ export type Job =
   | { op: 'record'; plan: Plan; values: Vals; explore: boolean }
   | { op: 'reopen'; plan: Plan; by: 'key' | 'last'; keyBox?: string; key?: string };
 export interface Visited { steps: KeyStep[]; first: Frame; opened: Frame; idle: number[] }
-export interface Results { visit: Visited; walk: Walked; record: Typed; reopen: { frame: Frame; typed: boolean } }
+export interface Results { visit: Visited; walk: Walked; record: Typed; reopen: { typed: boolean } }
 /** Why a copy stopped before its end, and a question that a person must read. */
-export interface Stop { why: string; ask?: { question: string; answers: string[] }; /** the box it stopped in, and whether that box was the reason */ box?: string; byBox?: boolean }
+export interface Stop { why: string; ask?: { question: string; answers: string[] } }
 /** `files` is there also when the copy stopped: what it did to them is evidence too. */
-export type Outcome<K extends Job['op']> = { got?: Results[K]; stop?: Stop; /** what each box did with its value */ sent?: Record<string, Sent>; files: Files };
+export type Outcome<K extends Job['op']> = { got?: Results[K]; stop?: Stop; /** every key and its screen, of a job that proves something */ run?: Run; /** the last text of each place */ entered: Record<string, string>; files: Files };
 
 export type Ask =
   | { t: 'plug'; power: Power; rules: Code; book: Files; letters: string }
@@ -66,6 +66,8 @@ async function run(job: Job, setup: Setup, files: Files, today: string): Promise
     film();
     if (performance.now() - heard > 500) { heard = performance.now(); tell({ t: 'alive' }); }
   };
+  // What the files hold and what the screens showed is evidence also when the copy stopped.
+  const left = () => ({ ...((job.op === 'record' || job.op === 'reopen') && { run: c.run }), entered: c.entered, files: e.files() });
   try {
     const got = await (async () => {
       switch (job.op) {
@@ -86,11 +88,11 @@ async function run(job: Job, setup: Setup, files: Files, today: string): Promise
       }
     })();
     film(true);
-    return { got, sent: c.sent, files: e.files() };
+    return { got, ...left() };
   } catch (error) {
     if (!(error instanceof Stuck)) throw error;
     film(true);
-    return { stop: { why: error.message, ask: error.ask, box: c.atBox, byBox: error.byBox }, sent: c.sent, files: e.files() };
+    return { stop: { why: error.message, ask: error.ask }, ...left() };
   } finally {
     e.onRest = () => {};
     e.end();

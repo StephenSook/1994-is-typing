@@ -5,7 +5,7 @@ import type { Copies } from './copies';
 import type { Given, Known, Plan, Setup } from './copy';
 import type { Job, Outcome, Results, Stop } from './copy.worker';
 import type { Judge } from './judge';
-import type { At, Bad, Bytes, Column, Files, Frame, Guess, KeyName, Landed, Open, Said, Try, Understood, Verdict } from './rules';
+import type { At, Bytes, Column, Files, Frame, Guess, KeyName, Landed, Open, Try, Understood, Verdict } from './rules';
 
 export type Stage = 'same' | 'walk' | 'pair' | 'boxes' | 'more' | 'again' | 'test' | 'unseen';
 /** What one copy is busy with. `box` is the one box that is different this time. */
@@ -33,14 +33,6 @@ export type Tell = (told: Told) => void;
 
 /** The learner ends here, with a reason and sometimes one question for a person. */
 export class NotLearned extends Error { constructor(why: string, readonly open: Open[] = []) { super(why); } }
-
-/** What the rules have to know before they say that a bad record was refused. A run that only got stuck is none. */
-export function badOf(box: string, { stop, sent }: Pick<Outcome<'record'>, 'stop' | 'sent'>, said: Pick<Said, 'rows' | 'unread' | 'differences'>): Bad {
-  return {
-    ...(sent?.[box] ?? { sent: 0, took: 0, of: 0 }), stopped: stop ? { here: stop.box === box, byBox: stop.byBox ?? false } : null,
-    rows: said.rows, unread: said.unread, wrong: said.differences.some((d) => d.field === box && d.kind === 'wrong'),
-  };
-}
 
 interface Box { key: string; at: At; known: Known; guess: Guess; choices?: string[]; pool?: string[]; column?: string; required: boolean }
 interface Ending { end: KeyStep[]; answers: Plan['answers']; leave: KeyStep[] }
@@ -82,6 +74,8 @@ export class Learner {
   /** Tries that wait for an answer of a person. */
   private open: { box: Box; value: string; question: Question }[] = [];
   private folders = 0;
+  /** What every copy so far typed, by its places. The last five records may be none of these. */
+  private typed: Record<string, string>[] = [];
 
   constructor(private copies: Copies<Work>, private judge: Judge, private given: Given, private id: { program: string; form: string; name: string }, private tell: Tell) {
     this.setup = { given, idle: [], seed: 1, home: 'book', told: [] };
@@ -103,7 +97,11 @@ export class Learner {
     this.judge.keep(name, files);
     return name;
   }
-  private run<J extends Job>(job: J, work: Work, files?: Files) { return this.copies.run(job, this.setup, work, files); }
+  private async run<J extends Job>(job: J, work: Work, files?: Files) {
+    const out = await this.copies.run(job, this.setup, work, files);
+    this.typed.push(out.entered);
+    return out;
+  }
 
   // ---- 1. two copies without any change ----
   private async unchanged() {
@@ -212,7 +210,7 @@ export class Learner {
     const more = (got?.extra ?? []).map((x) => ({ whenShown: x.words, press: x.keys.map(press) }));
     if (stop?.ask) this.asked.push({ about: 'a question of the program', ...stop.ask, settles: ['how to go on after this question'] });
     const typed = Object.fromEntries(Object.entries(values).filter(([, v]) => v));
-    const landed = await this.judge.ask('record', { before: 'book', after: name, typed });
+    const landed = await this.judge.ask('record', { before: 'book', after: name, file: this.file || undefined, typed });
     return { name, stop, shown: got?.shown ?? {}, landed, values, asked: ending.answers.length, ending: { ...ending, answers: [...ending.answers, ...more] } };
   }
   private async twice() {
@@ -358,9 +356,11 @@ export class Learner {
       if (yes.length && yes.length < mine.length) x.pool = yes;
     }
     this.open = took.flatMap(({ box, value, got: { stop } }) => (stop?.ask ? [{ box, value, question: { box: box.key, value, text: stop.ask.question, answers: stop.ask.answers } }] : []));
-    const full = Object.keys(this.pair[0].landed!.found).length;
+    // It may stay empty when its own column is empty then, and every other box still stands in its own column.
     await Promise.all(empty.map(async ({ box, got }) => {
-      box.required = await this.judge.ask('required', { empty: got.landed ? Object.keys(got.landed.found).length : null, stopped: !!got.stop, full, kind: type(box).type });
+      const row: Vals = got.landed ? await this.judge.ask('mine', { before: 'book', after: got.name, file: this.file, row: got.landed.row }) : {};
+      const others = this.boxes.every((x) => x === box || !this.base[x.key] || got.landed?.found[x.key]?.includes(x.column!));
+      box.required = await this.judge.ask('required', { empty: others && row[box.column!]?.trim() === '', stopped: !!got.stop, kind: type(box).type });
     }));
     await this.letters();
   }
@@ -434,15 +434,15 @@ export class Learner {
   /** How the program shows a record again, after a new start on the files of the first copy. */
   private async again() {
     this.stage('again');
-    const { files } = await this.run({ op: 'record', plan: this.plan(this.good), values: this.base, explore: true }, { stage: 'again' });
+    const { files, run } = await this.run({ op: 'record', plan: this.plan(this.good), values: this.base, explore: true }, { stage: 'again' });
     const after = await this.keep(files);
     const by = (kind: 'key' | 'last', more: string[]) => ({ by: kind, keys: [...this.menu, ...steps(more)] });
     for (const way of [by('key', []), by('last', ['End']), by('last', ['PageDown']), by('last', ['PageUp']), by('last', [])]) {
       let built = await this.build(way);
-      const { got } = await this.reopen(built.map, this.base, files, { stage: 'again' });
+      const { got, run: seen } = await this.reopen(built.map, this.base, files, { stage: 'again' });
       if (!got) continue;
-      const said = await this.judge.ask('saved', { map: built.map, before: 'book', after, asked: this.base, reopened: got.frame });
-      if (!said.saved) continue;
+      const said = await this.judge.ask('proof', { map: built.map, before: 'book', after, asked: this.base, run: run!, again: [seen!, this.opened], bad: null });
+      if (said.state !== 'saved' || !said.openedAgain) continue;
       if (way.by === 'key' && !got.typed) built = await this.build({ ...way, by: 'last' }); // nobody asked for a key on this way
       return built;
     }
@@ -459,22 +459,22 @@ export class Learner {
       const made = await this.run({ op: 'record', plan: this.mapPlan(map), values, explore: false }, work);
       const name = await this.keep(made.files);
       const again = made.stop ? undefined : await this.reopen(map, values, made.files, work);
-      const said = await this.judge.ask('saved', { map, before: 'book', after: name, asked: values, reopened: again?.got?.frame ?? null });
+      const said = await this.judge.ask('proof', { map, before: 'book', after: name, asked: values, run: made.run!, again: again?.got ? [again.run!, this.opened] : null, bad: wrong?.box ?? null });
       this.judge.forget(name);
-      const checked = said.saved && !made.stop;
-      const no = wrong && await this.judge.ask('refusal', { bad: badOf(wrong.box, made, said) });
-      const got: Try = { part, values: await digest(values), map: sha, checked, reopened: checked && said.shownAt !== null, refused: !checked && !!no?.refused };
-      this.tell({ t: 'try', part, ok: part === 'bad' ? got.refused : got.checked && got.reopened, why: no?.how ?? made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined, what: wrong?.what });
+      const got: Try = { part, values, map: sha, state: said.state, openedAgain: said.openedAgain, fate: said.bad?.fate ?? null };
+      const ok = part === 'bad' ? said.state === 'notSaved' && (got.fate === 'refused' || got.fate === 'unfinished') : said.state === 'saved' && said.openedAgain;
+      this.tell({ t: 'try', part, ok, why: said.bad?.how ?? made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined, what: wrong?.what });
       return got;
     };
     this.stage('test');
     const bad = await this.badRecord();
     const tries = await Promise.all([...(await Promise.all([11, 12, 13, 14, 15].map((s) => this.record(s)))).map((v) => one('test', v)), ...(bad ? [one('bad', bad.values, bad)] : [])]);
+    const earlier = this.typed.map((t): Vals => Object.fromEntries(this.boxes.map((b) => [b.key, t[b.at.join()] ?? ''])));
     // Made only now, after the map is fixed and the test records are done.
     this.stage('unseen');
     const from = 1000 + crypto.getRandomValues(new Uint16Array(1))[0]!;
     tries.push(...await Promise.all((await Promise.all([0, 1, 2, 3, 4].map((n) => this.record(from + n)))).map((v) => one('unseen', v))));
-    const verdict = await this.judge.ask('publish', { tries });
+    const verdict = await this.judge.ask('publish', { tries, earlier });
     this.tell({ t: 'end', verdict, ...built });
     for (const { question } of this.open) this.tell({ t: 'question', question });
     return { verdict, ...built };

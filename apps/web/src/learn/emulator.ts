@@ -74,13 +74,16 @@ export class Emulator {
     };
     let ready = () => {};
     const waits = new Promise<void>((done) => { ready = done; });
-    this.M = await load({
+    // A file that is no program never calls back. Without this the copy would wait for ever.
+    let fail: (why: unknown) => void = () => {};
+    const broke = new Promise<never>((_, no) => { fail = no; });
+    this.M = await Promise.race([broke, load({
       postMessage: (name: string) => { if (name === 'ws-ready') ready(); },
       instantiateWasm: (imports: WebAssembly.Imports, done: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) => {
-        void WebAssembly.instantiate(power.wasm, imports).then(({ instance, module }) => done(instance, module));
+        void WebAssembly.instantiate(power.wasm, imports).then(({ instance, module }) => done(instance, module)).catch(fail);
         return {};
       },
-    });
+    })]);
     const M = this.M;
     M.callMain([own]);
     await waits;

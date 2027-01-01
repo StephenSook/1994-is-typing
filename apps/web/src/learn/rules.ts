@@ -9,12 +9,18 @@ export type At = [row: number, col: number, length: number];
 /** One screen as the rules read it. Letters and colours as hex. */
 export interface Frame { rows: number; cursor: [number, number]; cells: string; colours: string }
 export interface Around { before?: Frame; ours: At[]; moving: number[]; told: { question: string; answer: string }[] }
+/** One key that the program took, and the screen that it went in on. `from`: the box of the record whose value this letter belongs to. */
+export interface Pressed { on: Frame; press: Press; from?: string }
+/** One run of the old program, from its start to its last screen. */
+export interface Run { steps: Pressed[]; last: Frame | null }
+/** Why a key stays out. `allow`: this dangerous word stands on the screen, and nobody allowed this key on it. `question`: nobody read it. */
+export type No = { kind: 'allow'; why: { word: string; screen: string } } | { kind: 'question'; why: string };
 /** The keys that a map can hold. */
 export type KeyName = Extract<KeyStep['press'], { key: string }>['key'];
 export type Press = { key: string } | { command: string } | { typed: string };
 export type Kind = 'text' | 'digits' | 'number' | 'date' | 'time';
 export interface Guess { label: string; kind: Kind; slots: number; places: number; order: string; yearDigits: number; mark: string; choices: string[]; mask?: string }
-export interface Asks { row: number; words: string; text: string; yes: string | null; no: string | null; judged: 'danger' | 'unknown' | 'harmless'; active: boolean }
+export interface Asks { row: number; words: string; text: string; yes: string | null; no: string | null; judged: 'unknown' | 'harmless'; active: boolean }
 export type What = 'question' | 'answers' | 'window' | 'box' | 'other';
 export interface Look {
   lines: string[]; here: At | null; label: string | null; content: string | null; asks: Asks | null; letter: string | null; what: What | null;
@@ -28,11 +34,13 @@ export interface Place { at: number; len: number }
 export interface Bytes { record: Place; columns: Record<string, Place>; bytes: number[]; differ: Place[] | null }
 export interface Named { key: string; oldLabel: string; label: string; at: At; byPerson: boolean }
 export interface Open { about: string; question: string; answers: string[]; settles: string[] }
-export interface Said { saved: boolean; why: string | null; key: string | null; shownAt: number | null; row: number | null; /** new living rows, and nothing when nobody could read the file */ rows: number; unread: boolean; differences: { field: string; typed: string; stored: string; kind: string }[] }
-export interface Try { part: 'test' | 'bad' | 'unseen'; values: string; map: string; checked: boolean; reopened: boolean; refused: boolean }
-/** What happened to the one wrong value of a bad record. The shape of `Bad` in crates/finder/src/learn/gate.rs. */
-export interface Bad { sent: number; took: number; of: number; stopped: { here: boolean; byBox: boolean } | null; rows: number; unread: boolean; wrong: boolean }
-export interface Verdict { published: boolean; why: string[]; test: [number, number]; bad: [number, number]; unseen: [number, number] }
+/** What the checker says about a record. Nobody else says "saved". */
+export type State = 'saved' | 'notSaved';
+/** What became of the one wrong value. The names of `Fate` in crates/finder/src/learn/proof.rs. */
+export type Fate = 'refused' | 'unfinished' | 'accepted' | 'changed' | 'cannot_say';
+export interface Proof { state: State; why: string | null; openedAgain: boolean; shownAt: number | null; bad: { fate: Fate; how: string; left: string[] } | null }
+export interface Try { part: 'test' | 'bad' | 'unseen'; values: Vals; map: string; state: State; openedAgain: boolean; fate: Fate | null }
+export interface Verdict { published: boolean; why: string[]; test: [number, number]; bad: [number, number]; unseen: [number, number]; fate: Fate | null }
 export interface Understood { bytes: number; of: number; unknown: Place[] }
 export interface Seen {
   formId: string; formName: string; programId: string; language: string; table: string; tableProof: 'words' | 'person'; keyboard: string; evidenceId: string; provenLetters: string;
@@ -44,7 +52,8 @@ export interface Seen {
 /** Each question of crates/watch/src/ask.rs, with the shape of its answer. */
 export interface Questions {
   look: [{ frame: Frame; table: string; around?: Around; last?: Frame }, Look];
-  may: [{ frame: Frame; table: string; press: Press; around?: Around }, string | null];
+  /** `into`: the box that our text goes into, when it shows nothing but the letters that went in so far. */
+  may: [{ frame: Frame; table: string; press: Press; around?: Around; into?: At }, No | null];
   content: [{ frame: Frame; table: string; at: At }, string];
   guess: [{ content: string; label: string }, Guess];
   ideas: [{ folder: string; guess: Guess; held: string; seed: number }, Idea[]];
@@ -56,7 +65,7 @@ export interface Questions {
   value: [{ want: Omit<Guess, 'mask'>; seed: number; way: number }, string | null];
   bad: [{ want: Omit<Guess, 'mask'> }, [value: string, what: string] | null];
   letter_table: [{ folder: string; screens: string[] }, { proven?: string; ask?: string[]; unknown?: true }];
-  record: [{ before: string; after: string; typed: Vals }, Landed | null];
+  record: [{ before: string; after: string; file?: string; typed: Vals }, Landed | null];
   held: [{ before: string; after: string; file: string; typed: Vals }, Record<string, string[]>];
   causes: [{ file: string; row: number; one: string; two: string; changed: [box: string, folder: string, row: number][] }, { noise: string[]; byBox: Record<string, string[]> }];
   prove: [{ boxes: { key: string; alone: string[] | null; held: string[] }[] }, [column: string | null, proof: 'changed' | 'holds' | 'none'][]];
@@ -65,18 +74,17 @@ export interface Questions {
   mine: [{ before: string; after: string; file: string; row: number }, Vals];
   taken: [{ folder: string; value: string }, boolean];
   proven: [{ typed: string; stored: string; shown: string }, string];
-  required: [{ empty: number | null; stopped: boolean; full: number; kind: string }, boolean];
+  required: [{ empty: boolean; stopped: boolean; kind: string }, boolean];
   bytes: [{ folder: string; file: string; row: number; other?: string }, Bytes];
   names: [{ boxes: [label: string | null, at: At][]; fixes: never[] }, Named[]];
   print: [{ frame: Frame; table: string; holes: At[] }, string];
   title: [{ frame: Frame; table: string; first: At; covered: At[] }, Seen['title'] | null];
   build: [{ seen: Seen; before: string; afters: string[] }, { map: FormMap; form: Form; problems: string[] }];
   read_box: [{ frame: Frame; table: string; rule: BoxRule }, string | null];
-  saved: [{ map: FormMap; before: string; after: string; asked: Vals; reopened: Frame | null }, Said];
+  proof: [{ map: FormMap; before: string; after: string; asked: Vals; run: Run; again: [run: Run, empty: Frame] | null; bad: string | null }, Proof];
   understood: [{ folder: string; file: string; known: string[] }, Understood];
   question: [{ open: Open[] }, Open | null];
-  refusal: [{ bad: Bad }, { refused: boolean; how: string }];
-  publish: [{ tries: Try[] }, Verdict];
+  publish: [{ tries: Try[]; earlier: Vals[] }, Verdict];
   encode: [{ table: string; text: string }, number[] | null];
   letters: [{ table: string }, string[]];
   digest: [{ of: unknown }, string];

@@ -31,6 +31,7 @@ export class Session {
   private judge?: Judge;
   private learner?: Learner;
   private run = 0;
+  private broke = false;
 
   constructor(private lanes: number) { this.state = start(lanes); }
 
@@ -78,11 +79,16 @@ export class Session {
   private async during(work: () => Promise<unknown>) {
     const run = this.run;
     try { await work(); } catch (error) {
-      if (run === this.run) this.put({ t: 'broke', why: error instanceof Error ? error.message : String(error) });
+      if (run !== this.run) return;
+      this.put({ t: 'broke', why: error instanceof Error ? error.message : String(error) });
+      // Nothing of a run that broke is used again: not its rules, and not its files, because they can be the reason.
+      this.broke = true;
+      this.kit = this.learner = undefined;
     }
     if (run !== this.run) return;
     this.copies?.end();
     this.copies = undefined;
+    if (this.broke || !this.state.question) { this.judge?.end(); this.judge = undefined; } // nobody asks the rules any more
   }
 
   /** From the start, on new computers. */
@@ -95,8 +101,9 @@ export class Session {
     this.work = [];
     this.put({ t: 'start', lanes: this.lanes });
     void this.during(async () => {
-      const kit = await (this.kit ??= loadKit().catch((error: unknown) => { this.kit = undefined; throw error; }));
+      const kit = await (this.kit ??= loadKit(this.broke));
       if (run !== this.run) return;
+      this.broke = false;
       this.copies = this.plug(kit);
       this.copies.hide(document.hidden);
       this.judge = judge(kit.rules, given.table, kit.book);
