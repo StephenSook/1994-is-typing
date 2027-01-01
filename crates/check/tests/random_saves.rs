@@ -95,7 +95,7 @@ fn some_byte(dice: &mut Dice, old: u8) -> u8 {
 fn damage(dice: &mut Dice, c: &Case, s: &Shape, input: &mut Input, book: &mut BookSource) -> &'static str {
     let file = c.input.map.file.clone();
     let names: Vec<String> = book.files.keys().cloned().collect();
-    let kind = dice.below(12);
+    let kind = dice.below(13);
     let row = |i: usize| s.start + i * s.width;
     if matches!(kind, 5..=7) {
         // Mostly the files that this save touched.
@@ -122,6 +122,16 @@ fn damage(dice: &mut Dice, c: &Case, s: &Shape, input: &mut Input, book: &mut Bo
                 "a file is longer"
             }
         };
+    }
+    if kind == 12 {
+        // The program was cut off after the row and before the rest.
+        let touched: Vec<_> = names.iter().filter(|n| **n != file && c.parent.files[*n] != c.after.files[*n]).collect();
+        if touched.is_empty() {
+            return "nothing";
+        }
+        let name = (*dice.one(&touched)).clone();
+        book.files.insert(name.clone(), c.parent.files[&name].clone());
+        return "a file as it was before";
     }
     if kind == 11 {
         return lie(dice, input);

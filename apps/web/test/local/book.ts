@@ -26,13 +26,16 @@ export function columns(dbf: Uint8Array) {
 }
 export const shape = (dbf: Uint8Array) => { const v = new DataView(dbf.buffer, dbf.byteOffset); return { count: v.getUint32(4, true), start: v.getUint16(8, true), size: v.getUint16(10, true) }; };
 
+/** The day that the old program writes into it. */
+export const DAY = { start: '20261231', end: '20261231' };
+
 /** The file with one more record, as the old program writes it. */
 export function typed(files: Files, code: string, values: Record<string, string>): Files {
   const old = customers(files);
   const { count, start, size } = shape(old);
   const record = new Uint8Array(size).fill(32);
   for (const { name, at, width, kind } of columns(old)) {
-    const word = name === 'CODCLI' ? code : name === 'DATCLI' ? '20261231' : values[name] ?? '';
+    const word = name === 'CODCLI' ? code : name === 'DATCLI' ? DAY.start : values[name] ?? '';
     record.set(text(kind === 'N' ? word.padStart(width) : word), at);
   }
   const end = start + count * size;
@@ -40,8 +43,30 @@ export function typed(files: Files, code: string, values: Record<string, string>
   now.set(old.subarray(0, end));
   now.set(record, end);
   now[end + size] = 0x1a;
+  now.set([2, 4, 6].map((at) => Number(DAY.start.slice(at, at + 2))), 1);
   new DataView(now.buffer).setUint32(4, count + 1, true);
-  return files.map(([name, bytes]) => [name, name === map.file ? now : bytes]);
+  return files.map(([name, bytes]) => [name, name === map.file ? now : name === INDEX ? listed(bytes, code, count + 1) : bytes]);
+}
+
+const INDEX = 'CVICLI1.NTX';
+/** The program's own list of customer numbers, with one more. It has one page here: how many, where each is, and then each as page, record and number. */
+function listed(old: Uint8Array, code: string, record: number) {
+  const now = old.slice();
+  const page = new DataView(now.buffer, 1024);
+  const key = text(code.trim().padStart(5, '0'));
+  const count = page.getUint16(0, true);
+  const place = (i: number) => page.getUint16(2 + 2 * i, true);
+  const before = (i: number) => String.fromCharCode(...now.subarray(1024 + place(i) + 8, 1024 + place(i) + 13)) < String.fromCharCode(...key);
+  let at = 0;
+  while (at < count && before(at)) at++;
+  const free = place(count + 1);
+  for (let i = count; i >= at; i--) page.setUint16(2 + 2 * (i + 1), place(i), true);
+  page.setUint16(2 + 2 * at, free, true);
+  page.setUint32(free, 0, true);
+  page.setUint32(free + 4, record, true);
+  now.set(key, 1024 + free + 8);
+  page.setUint16(0, count + 1, true);
+  return now;
 }
 
 /** The same files with other words in some columns of one customer. */
@@ -91,6 +116,7 @@ export function oldComputers(checker: Checker, typing: (say: (key: string) => vo
         },
         files: async () => { alive(); return pc.files; },
         last: async () => { alive(); pc.off = true; return pc.files; },
+        days: async () => { alive(); return DAY; },
         rest: async () => undefined, end() { pc.off = true; },
       } satisfies Computer;
     },

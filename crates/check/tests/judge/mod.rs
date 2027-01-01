@@ -1,4 +1,6 @@
 //! The second reader. It only knows bytes, and it is simple on purpose: it must not repeat a mistake of the first one.
+mod index;
+
 use check::Input;
 use contract::{BookSource, BookTable, Proof, Reader, SideKind};
 
@@ -74,14 +76,6 @@ fn plain(n: &[u8]) -> bool {
     n == b"0" || (!n.is_empty() && n[0] != b'0' && n.iter().all(u8::is_ascii_digit))
 }
 
-fn a_day(d: &[u8]) -> bool {
-    let n = |r: std::ops::Range<usize>| std::str::from_utf8(&d[r]).ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
-    d.iter().all(u8::is_ascii_digit) && n(0..4) > 0 && {
-        let last = [31, if n(0..4) % 4 == 0 { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-        last.get((n(4..6) as usize).wrapping_sub(1)).is_some_and(|last| (1..=*last).contains(&n(6..8)))
-    }
-}
-
 /// What a person takes for the same key.
 fn alike(kind: &str, stock: bool, key: &[u8]) -> String {
     let text: String = key.iter().filter(|b| **b != 0).map(|&b| char::from(b)).collect();
@@ -107,6 +101,19 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
         if before != after && (!rule || after.len() < before.len()) {
             return Err(format!("{name} changed"));
         }
+        if before != after && name.ends_with(".DBF") {
+            // The old lines of another table, the fields before them and the mark after them. Only whole lines are new.
+            let (start, width, rows) = (number(&before[8..10]), number(&before[10..12]), number(&before[4..8]));
+            let old_lines = start + rows * width;
+            let more = after.len() - before.len();
+            let same = before[0] == after[0] && before[8..old_lines] == after[8..old_lines] && before.last() == after.last();
+            if !same || !more.is_multiple_of(width) || number(&after[4..8]) != rows + more / width {
+                return Err(format!("{name}: an old line"));
+            }
+            if before[1..4] != after[1..4] && ![[26, 12, 31], [126, 12, 31]].contains(&[after[1], after[2], after[3]]) {
+                return Err(format!("{name}: the day"));
+            }
+        }
     }
     let table = old.tables.iter().find(|t| t.file == map.file).expect("table");
     let (a, b) = (&old.files[&map.file], &new.files[&map.file]);
@@ -119,6 +126,9 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
     let more = usize::from(!edit && !stock);
     if b.len() != a.len() + more * width || dbf && (number(&b[4..8]) != rows + more || b.last() != a.last()) {
         return no("size");
+    }
+    if dbf && a[1..4] != b[1..4] && ![[26, 12, 31], [126, 12, 31]].contains(&[b[1], b[2], b[3]]) {
+        return no("the day of the header");
     }
     let row = |d: &[u8], n: usize| d[start + n * width..start + (n + 1) * width].to_vec();
     let differs: Vec<usize> = (0..rows).filter(|&n| row(a, n) != row(b, n)).collect();
@@ -163,14 +173,17 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
                     && (!stock || !is_key || text.iter().all(u8::is_ascii_digit))
                     && asked[&b.key].chars().all(|l| map.text.proven_letters.contains(l))
             }
-            (None, Some(SideKind::Date)) => a_day(cell) || *cell == was[c.at..c.at + c.len] || !edit && *cell == vec![b' '; c.len],
+            (None, Some(SideKind::Date)) => cell == b"20261231" || edit && *cell == was[c.at..c.at + c.len],
             (None, Some(_)) if edit => true,
             // The register stores these counters in binary. A printed '0' would mean 48.
             (None, Some(SideKind::Counter)) if stock => cell.iter().all(|&byte| byte == 0),
             (None, Some(_)) => {
                 let (nul, blank) =
                     (cell.iter().all(|&x| x == 0), cell.iter().all(|&x| x == b' ') && !c.kind.contains("-le") && c.kind != "u8");
-                blank || !dbf && nul || c.kind == "L" && cell == b"F" || c.kind != "L" && is(b"0")
+                blank && !["N", "F", "L"].contains(&c.kind.as_str())
+                    || !dbf && nul
+                    || c.kind == "L" && cell == b"F"
+                    || c.kind != "L" && is(b"0")
             }
             (None, None) if edit => *cell == was[c.at..c.at + c.len],
             (None, None) if is_key => {
@@ -201,6 +214,20 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
             if [&typed.changed_row_key, &typed.file_row_key, &typed.screen_row_key].iter().any(|k| k.as_bytes() != said) {
                 return no("the runner names another row");
             }
+        }
+    }
+    let all: Vec<_> = (0..rows + more)
+        .map(|n| {
+            let (row, columns) = (row(b, n), &columns);
+            move |name: &str| columns.iter().find(|c| c.name == name).map(|c| row[c.at..c.at + c.len].to_vec()).expect("column")
+        })
+        .collect();
+    for rule in map.side_changes.iter().filter(|s| s.kind == SideKind::Index) {
+        let (before, after) = (&old.files[&rule.file], &new.files[&rule.file]);
+        // One is the program's list of diskettes, and the other has its own rule below.
+        let another = ["DISKNR.NTX", "KEYSHOP.IDX"].contains(&rule.file.as_str());
+        if !index::good(&rule.file, before, after, &all) || !edit && !another && before == after {
+            return Err(format!("the index {}", rule.file));
         }
     }
     if stock {

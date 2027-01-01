@@ -1,4 +1,4 @@
-use crate::{Book, BookSource, BookTable, FileError, FileProblem, Folder, Reader, Table, error, field, read_tables};
+use crate::{Book, BookSource, BookTable, FileError, FileProblem, Folder, Reader, Room, Table, error, field, read_tables};
 use contract::{Column, FixedLayout, Vals};
 use std::collections::BTreeSet;
 
@@ -67,7 +67,7 @@ fn columns(spec: &BookTable, layout: &FixedLayout) -> Result<Vec<Column>, FileEr
     Ok(columns)
 }
 
-pub(crate) fn read(_: &BookSource, spec: &BookTable, data: &[u8], letters: &text::Table) -> Result<Table, FileError> {
+pub(crate) fn read(_: &BookSource, spec: &BookTable, data: &[u8], letters: &text::Table, room: &mut Room) -> Result<Table, FileError> {
     let file = &spec.file;
     let layout = spec
         .layout
@@ -84,6 +84,7 @@ pub(crate) fn read(_: &BookSource, spec: &BookTable, data: &[u8], letters: &text
     if data.len() < start || !(data.len() - start).is_multiple_of(width) {
         return Err(error(file, FileProblem::CutShort, Some(data.len()), "the header or last record ends early"));
     }
+    room.take(file, ((data.len() - start) / width) as u64, layout.columns.len())?;
     let mut rows = Vec::new();
     for (i, record) in data[start..].chunks_exact(width).enumerate() {
         // Keep the physical place and its raw bytes even when it holds no item.

@@ -10,7 +10,7 @@ import type { Files } from '../../src/local/pc.worker';
 import { runPractice, type Practice } from '../../src/local/practice';
 import { BOXES, readColumn } from '../../src/local/sccv';
 import { initial, receive, type Page } from '../../src/phone/store';
-import { book, customers, edited, program, typed } from './book';
+import { book, customers, DAY, edited, program, typed } from './book';
 
 /** What can happen. lost = the disk cannot be read any more. corrupt = the disk comes out with a wrong letter that the screen does not show. */
 export const ACTS = ['phone5', 'phone6', 'add', 'parts', 'ours', 'cut', 'reload', 'tab', 'corrupt', 'noScreen', 'wrongCode', 'stop', 'lost', 'again'] as const;
@@ -151,6 +151,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           files: () => until(async () => { alive(); await moment(`files ${which()}`, pc); alive(); const now = out(pc); await moment(`read ${which()}`, pc); return now; }),
           // Reads the disk and switches off in one step, so nothing can be typed between the two.
           last: () => until(async () => { alive(); await moment(`files ${which()}`, pc).catch((error: unknown) => { pc.failed = true; throw error; }); alive(); const now = out(pc); pc.off = true; return now; }),
+          days: async () => { alive(); return DAY; },
           rest: async () => undefined,
           end: () => { if (pc.failed) unseen(pc); pc.off = true; }, // the last look failed, and there is no other
         } satisfies Computer;

@@ -87,7 +87,7 @@ it('the change that is shown is the change that was made', () => {
 });
 
 it('a checker that lets everything pass is seen at once: the page is told that it got through', async () => {
-  const lenient = { ...checker, check: ({ draft }: Parameters<Checker['check']>[0]) => ({ sha: draft.sha, parentSha: '', unchanged: 0, receipt: draft }) } as Checker;
+  const lenient = { ...checker, check: ({ draft }: Parameters<Checker['check']>[0]) => ({ sha: draft.sha, parentSha: '', unchanged: 0, receipt: draft }) } as unknown as Checker;
   const { practice, tricks, saved, last } = await open({ broken: lenient });
   tricks.face.arm('byte');
   tricks.sends(ID);
@@ -161,8 +161,8 @@ it('the first and the last byte of every column, in the new record and in an old
   expect(looked).toBe(own.length + ends.length);
 }, 60000);
 
-it('a gap that we know: the program writes the day into the new record by itself, and another day there gets through', async () => {
+it('the program writes the day into the new record by itself, and another day there gets a no too', async () => {
   const { count, start, size } = shape(customers(book));
   const day = start + count * size + columns(customers(book)).find((c) => c.name === 'DATCLI')!.at + 7;
-  expect((await sweep(() => [day])).through).toEqual([day]);
+  expect((await sweep(() => [day])).through).toEqual([]);
 });
