@@ -1,5 +1,5 @@
 // What may say that this person still sees the shop's values: only the newest no of the shop counts, and only a line and a question that began
-// after it, in the same session. The same cases as apps/android/app/src/test/kotlin/typing1994/ConfirmTest.kt.
+// after it, in the same session. The same cases as apps/android/core/src/test/kotlin/typing1994/logic/ConfirmTest.kt.
 import Foundation
 import Testing
 @testable import Kit
