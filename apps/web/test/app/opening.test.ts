@@ -4,7 +4,7 @@ import { atRest, openNow, type Now } from '../../src/app/now';
 import { openPracticeLine } from '../../src/app/practiceLine';
 import { customer as form } from '../../src/app/programs/sccv';
 import type { Computers } from '../../src/local/computer';
-import { openKeep, type Keep } from '../../src/local/keep';
+import { KeepError, openKeep, type Keep } from '../../src/local/keep';
 import { runPractice, type Practice } from '../../src/local/practice';
 import { openSession } from '../../src/session';
 import { book, edited, oldComputers, program, realChecker } from '../local/book';
@@ -78,5 +78,17 @@ it('a question that was open from the start can be seen at once, also when its e
   const at = second.seen.find((s) => s.practice === 'open' && s.question)!;
   expect(at.mine.map((m) => m.id)).toEqual(first.ids);
   expect(at.question!.up(at, undefined, false)).toBe(first.ids[0]);
+  close();
+});
+
+it.each([['the storage is closed', true], ['the book takes it', false]])('"Try again" on an entry of which nobody knows, and %s: it stops being unknown only when the book has it', async (_, shut) => {
+  const { line, ids: [id], now } = await start({
+    pcs: oldComputers(await realChecker()), waiting: ['SAMPLE, ANA'], onError: () => undefined,
+    change: (k) => { let puts = 0; return { ...k, put: async (e) => { if (puts++ === 0) throw new Error('nobody knows'); if (shut) throw new KeepError('closed'); return k.put(e); } }; },
+  });
+  const { ask, close } = await line;
+  await vi.waitFor(() => expect(now.get().failed.get(id!)).toBe('unknown'));
+  await ask!(id!);
+  expect(now.get().failed.has(id!)).toBe(shut);
   close();
 });

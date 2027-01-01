@@ -5,6 +5,7 @@ import { PixelText } from '../../desk/PixelText';
 import { Trick } from '../../extras/trick';
 import { oldWords } from '../../words';
 import { useWords } from '../../words/use';
+import { Careful } from './Careful';
 import { Cross, Slips, Tick } from './marks';
 import { NoSignal } from './NoSignal';
 import { Proof } from './Proof';
@@ -39,6 +40,8 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const said = key === 'refused' && reason && !isCode(reason) && reason;
   // One open question, one green button: its own. What leads away from it comes back when it is answered.
   const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={main && !Ask ? 'ph-main' : 'ph-second'} onClick={onClick}>{label}</button>;
+  /** An answer after which something is typed or given up. Each time the entry is in another state it is another question. */
+  const answer = (label: string, onAnswer: () => void, main = false): ReactNode => <Careful what={`${entry.id} ${key} ${job?.stateVersion} ${entry.noted} ${twice}`} className={main && !Ask ? 'ph-main' : 'ph-second'} onAnswer={onAnswer}>{label}</Careful>;
   const next = !Ask && button(sample ? t('buttonTurn') : t('buttonAnother'), phone.another, true);
 
   return (
@@ -64,23 +67,23 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {(good || key === 'undone' || sample) && next}
       {!sample && (key === 'dropped' || key === 'unknown') && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
       {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
-      {!sample && key === 'unknown' && !phone.ended && button(t('buttonRetry'), phone.askAgain, true)}
-      {!sample && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : button(t('buttonRetry'), phone.tryAgain, true))}
-      {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{button(t('buttonNewBook'), () => phone.practise(true), true)}</>}
-      {!sample && key === 'conflict' && <div className="answer-pair">{button(t('buttonTheirs'), phone.another)}{button(t('buttonMine'), phone.keepMine, true)}</div>}
+      {!sample && key === 'unknown' && !phone.ended && answer(t('buttonRetry'), phone.askAgain, true)}
+      {!sample && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : answer(t('buttonRetry'), phone.tryAgain, true))}
+      {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{answer(t('buttonNewBook'), () => phone.practise(true), true)}</>}
+      {!sample && key === 'conflict' && <div className="answer-pair">{answer(t('buttonTheirs'), phone.another)}{answer(t('buttonMine'), phone.keepMine, true)}</div>}
       {Ask && <Ask phone={phone} />}
       {!sample && key === 'unsure' && !Ask && !twice && (
         <div className="answer-pair">
           {entry.noted
-            ? <>{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</>
-            : <>{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</>}
+            ? <>{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && answer(t('buttonRetry'), phone.tryAgain)}</>
+            : <>{answer(t('buttonMissing'), () => phone.note('missing'))}{answer(t('buttonThere'), () => phone.note('there'))}</>}
         </div>
       )}
       {twice && (
         <div className="undo" role="group" aria-label={t('twiceAsk')}>
           <p className="undo-ask">{t('twiceAsk')}</p>
           {entry.kind === 'add' && <p className="answer-line">{t('twiceHint')}</p>}
-          <div className="answer-pair">{button(t('buttonThere'), () => phone.note('there'))}{button(t('buttonTwice'), phone.sendTwice)}</div>
+          <div className="answer-pair">{answer(t('buttonThere'), () => phone.note('there'))}{answer(t('buttonTwice'), phone.sendTwice)}</div>
         </div>
       )}
       {!sample && !['typing', 'saved', 'undone', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}

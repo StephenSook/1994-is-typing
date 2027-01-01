@@ -63,12 +63,13 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
   const two = (n: number) => String(n).padStart(2, '0');
   /** A computer that was switched off takes no more work. Without this the question would start a new one in secret. */
   const own = <T>(seen: Seen, message: Ask) => (on === seen ? ask<T>(message) : Promise.reject(new Stop('stopped', 'the old computer was switched off')));
-  const make = (seen: Seen, given = new Date()): Computer => ({
-    start: (files, d) => {
+  const make = (seen: Seen, given = new Date(), stands = false): Computer => ({
+    async start(files, d) {
       on = seen;
       given = d;
       const seconds = (d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds();
-      return ask({ op: 'start', start: { ...engine, files, today: `${two(d.getMonth() + 1)}-${two(d.getDate())}-${d.getFullYear()}`, seconds } });
+      await ask({ op: 'start', start: { ...engine, files, today: `${two(d.getMonth() + 1)}-${two(d.getDate())}-${d.getFullYear()}`, seconds } });
+      stands = true;
     },
     type: (plan) => own(seen, { op: 'type', plan }),
     open: (plan) => own(seen, { op: 'open', plan }),
@@ -83,7 +84,8 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
     end() {
       if (on !== seen) return;
       on = undefined;
-      if (waits) pull(new Stop('stopped', 'the old computer was switched off'));
+      // One whose start was stopped can still run in there. So its worker goes with it.
+      if (waits || !stands) pull(new Stop('stopped', 'the old computer was switched off'));
       else worker?.postMessage({ op: 'off' } satisfies Ask);
     },
   });

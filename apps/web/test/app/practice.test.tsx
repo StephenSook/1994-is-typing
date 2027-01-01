@@ -119,7 +119,7 @@ describe('the offer', () => {
     await user.click(button(START));
     expect(await page.findByText(/Your practice book is damaged/)).toRead('Your old practice entries are thrown away.');
     expect(engine.calls.cleared).toBe(0);
-    await user.click(button('Start a new book'));
+    await user.click(await ripe('Start a new book'));
     expect(practise.mock.calls[1]![0].newBook).toBe(true);
     await started();
     expect(engine.calls.cleared).toBe(1);
@@ -196,7 +196,7 @@ describe('the page while the copy runs', () => {
     expect(foot()).toRead('This browser has no room to keep it.');
     expect(foot().textContent).not.toMatch(/We stopped trying|Saved/);
     expect(page.queryByRole('button', { name: 'Try again' })).toBeNull();
-    await user.click(button('Start a new book'));
+    await user.click(await ripe('Start a new book'));
     await waitFor(() => expect(engine.calls.cleared).toBe(1));
     expect(field('Name')).toHold('Ann');
     expect(document.querySelector('.last'), 'the old entries are gone with their book').toBeNull();
@@ -234,7 +234,7 @@ describe('the page while the copy runs', () => {
     const { session, started } = await openOff(engine);
     await user.click(button(START));
     expect(session.practice().setting('book')).toBeNull();
-    await user.click(await page.findByRole('button', { name: 'Start a new book' }));
+    await user.click(await ripe('Start a new book'));
     await started();
     expect(session.practice().setting('book')).toMatch(/^[0-9a-f-]{36}$/);
   });
@@ -248,7 +248,7 @@ describe('the page while the copy runs', () => {
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
     await engine.say('set_aside', { reason: 'storage_closed' });
-    await user.click(button('Try again'));
+    await user.click(await ripe('Try again'));
     await waitFor(() => expect(engine.saved).toHaveLength(2));
     expect(engine.saved[1]).toEqual(engine.saved[0]);
     expect(store.get().mine).toHaveLength(1);
@@ -271,7 +271,7 @@ describe('the page while the copy runs', () => {
     // No other way out is offered here. "It is not there" would be a guess.
     expect(within(foot()).getAllByRole('button').map((b) => plain(b.textContent!))).toEqual(['Keep it', 'Put it back']);
     await user.click(await ripe(answer));
-    await waitFor(() => expect(engine.calls.chosen).toEqual([[book, 'q1']]));
+    await waitFor(() => expect(engine.calls.chosen).toEqual([[book, 'q1', []]]));
     expect(engine.saved).toHaveLength(1);
     engine.book.question = undefined;
     await engine.say('unsure', { reason: 'may_be_there' });
@@ -310,7 +310,7 @@ describe('the page while the copy runs', () => {
     await engine.say('unsure', { reason: 'computer_lost' });
     expect(within(foot()).getAllByRole('button').map((b) => plain(b.textContent!))).toEqual([name]);
     await user.click(await ripe(name));
-    await waitFor(() => expect(engine.calls.chosen).toEqual([['last', 'q1']]));
+    await waitFor(() => expect(engine.calls.chosen).toEqual([['last', 'q1', []]]));
   });
 
   it('an entry that could not be written down at first goes in under its own number when it can', async () => {
@@ -329,7 +329,7 @@ describe('the page while the copy runs', () => {
     await user.click(button('Save'));
     await waitFor(() => expect(store.get().practice).toBe('closed'));
     shut = false;
-    await user.click(button('Try again'));
+    await user.click(await ripe('Try again'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
     expect(session.practice().waiting(), 'nothing is left that a reload would send once more').toEqual([]);
     expect(engine.saved[0]!.id).toBe(session.practice().mine()[0]!.id);
@@ -393,7 +393,7 @@ describe('the page while the copy runs', () => {
     await engine.say('typing');
     await user.click(button('Desk'));
     await user.click(page.getByRole('menuitem', { name: 'Power' }));
-    await user.click(button('Cut it'));
+    await user.click(await ripe('Cut it'));
     expect(engine.calls.cut).toBe(1);
     await engine.power('stopped');
     expect(foot()).toRead('Power is off');

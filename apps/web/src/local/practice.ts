@@ -11,7 +11,7 @@ import type { Computer, Computers, Seen } from './computer';
 import { Stop, type Plan, type Shown } from './driver';
 import { KeepError, type Entry, type Head, type Keep, type Question, type Shop } from './keep';
 import type { Files } from './pc.worker';
-import { approve, BOXES, columnFor, keysFor, map, readBox, readColumn, shownFor, type Approved } from './sccv';
+import { approve, BOXES, columnFor, keysFor, map, plain, readBox, readColumn, shownFor, type Approved } from './sccv';
 
 type Pictures = Parameters<Seen['frame']>[0];
 type Body<T> = T extends unknown ? Omit<T, 'shopId' | 'fence' | 'seq'> : never;
@@ -63,7 +63,7 @@ export interface Practice {
   question(): { number: string; id?: string; values?: Vals; files?: Files; usable: boolean } | undefined;
   /** The answer to the question with this number: go on with the book as it was found, or with the last good one. Then the other one is gone.
    *  When that question is not the open one any more, nothing happens. */
-  choose(book: 'found' | 'last', number: string): Promise<void>;
+  choose(book: 'found' | 'last', number: string, waits?: readonly { id: string; values: Vals }[]): Promise<void>;
   /** Lets a hand at the files of the entry with this number, the next time it is typed and only then. A reload forgets it. */
   meddle(id: string, hand: Hand): void;
   /** Sends the snapshot and the whole screen again. */
@@ -206,9 +206,11 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   async function computer(files: Files) {
     if (ended) throw new Stop('stopped', 'the practice copy was closed');
     const pc = computers.make({ frame: onFrame, tell: (step) => { listen(step); } });
-    await pc.start([...program, ...files], new Date());
-    if (ended) { pc.end(); throw new Stop('stopped', 'the practice copy was closed'); }
-    return pc;
+    try {
+      await pc.start([...program, ...files], new Date());
+      if (ended) throw new Stop('stopped', 'the practice copy was closed');
+      return pc;
+    } catch (error) { pc.end(); throw error; } // nobody else knows it yet, so whatever stops the start also ends it here
   }
   /** The book on a disk. The program itself must be unchanged. */
   function bookOn(disk: Files): Files {
@@ -300,6 +302,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   /** Can this customer of a book be our entry? The number that we typed it under, or the same name, is enough to say so. */
   const canBe = (entry: Entry, row: BookRow) => row.key === entry.number
     || (entry.job.kind === 'add' && readColumn(BOXES[0]!, row.values[BOXES[0]!.column]!).trim() === entry.job.values[BOXES[0]!.key]);
+  /** The same words in every box. */
+  const isSame = ({ job }: Entry, row: BookRow) => job.kind === 'add' && BOXES.every((b) => plain(row.values[b.column] ?? '').trim() === plain(columnFor(b, job.values[b.key] ?? '')).trim());
   let judged: { files?: Files; ok: boolean } | undefined; // the page asks with every picture, and the answer of a disk stays the same
   const isUsable = (q: Question) => {
     if (!q.files || q.from !== head.sha) return false;
@@ -569,7 +573,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     } catch (error) { console.warn('The old computer did not start. The next entry starts one.', error); }
   }
 
-  const choose = (which: 'found' | 'last', number: string) => inTurn(async () => {
+  const choose: Practice['choose'] = (which, number, waits = []) => inTurn(async () => {
     const [question] = questions;
     if (ended || question?.id !== number) return;
     if (which === 'found' && !isUsable(question)) throw new Error('The shop cannot go on with the book as it was found.');
@@ -594,8 +598,18 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       step(then, more ? { state: 'unsure', reason: 'somebody_else' } : doubt ? { state: 'unsure', reason: 'may_be_there' } : { state: 'waiting' });
       answered.set(e, then);
     }
+    // So is an entry that this browser could not write down. The phone still has it, and sends it again one day.
+    const more = found ? waits.map((w) => ({ id: w.id, values: approve(w.values).values })) : [];
+    const late: Entry[] = [];
+    for (const { id, values } of more) {
+      if (!values || line.some((e) => e.view.id === id)) continue;
+      const entry = { ...newEntry(id, values, late.length), doubt: true };
+      if (!fresh.some((row) => canBe(entry, row))) continue;
+      step(entry, { state: 'unsure', reason: 'may_be_there' });
+      late.push(entry);
+    }
     const known = !unwritten.has(question);
-    try { await keep.choose(question, good, found, [...answered.values()], known); answered.forEach(wrote); } catch (error) {
+    try { await keep.choose(question, good, found, [...answered.values(), ...late], known); [...answered.values(), ...late].forEach(wrote); } catch (error) {
       if (gone(error)) return;
       // Another tab was faster. The computer that stands here has an older book now, and it is looked at before it goes.
       if (moved(error)) { stand = true; return takeOver(); }
@@ -606,6 +620,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     unwritten.delete(question);
     questions = questions.filter((q) => q !== question);
     line = line.map((e) => answered.get(e) ?? e);
+    line.push(...late);
     if (found) {
       head = found;
       const { rev } = found;
@@ -667,13 +682,14 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
 
   /** The same tap once more. An entry that a person has to decide about is tried again under its own number, because another page can have saved it meanwhile.
    *  But never while a question is open about it. While it can be in the book, only a person who looked can send it again: a page also sends an entry
-   *  again by itself when it was closed too early, and that is no answer. `seen` is the book that the person looked at. Of another book it says nothing. */
+   *  again by itself when it was closed too early, and that is no answer. `seen` is the book that the person looked at. Of another book it says nothing.
+   *  And a button is not the last gate: when a customer with the very same words is in the book, the person is asked once more. */
   function known(id: string, values: Vals, seen?: string) {
     const looked = seen === head.sha;
     const old = line.find((e) => e.view.id === id);
     if (!old) return undefined;
     if (old.job.kind !== 'add' || JSON.stringify(old.job.values) !== JSON.stringify(values)) throw new Error('Job number reused with a different body');
-    const canBeThere = old.doubt && !looked && checker.rows(head.files).some((row) => canBe(old, row));
+    const canBeThere = old.doubt && checker.rows(head.files).some((row) => (looked ? isSame : canBe)(old, row));
     if (!canBeThere && !questions.some((q) => q.entry === id) && ['set_aside', 'conflict', 'unsure'].includes(old.view.state)) {
       old.tries = 0;
       if (looked) old.doubt = false;
@@ -684,14 +700,18 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     tellJob(old);
     return { id };
   }
+  const newEntry = (id: string, values: Vals, after = 0): Entry => ({
+    n: (line.at(-1)?.n ?? 0) + 1 + after, tries: 0,
+    job: { id, ...shop, placeVersion: 1, place: 'practice', kind: 'add', formId: map.formId, formVersion: map.version, values },
+    view: { id, kind: 'add', state: 'waiting', stateVersion: heard.get(id) ?? 1, queuePosition: line.filter(active).length },
+  });
   async function take(id: string, values: Vals, seen?: string): Promise<SaveAnswer> {
     if (ended) throw new PracticeError('open_elsewhere');
     // Another tab can have answered the question, and even have saved the entry.
     if (questions.some((q) => q.entry === id)) try { await takeOver(); } catch (error) { if (gone(error)) throw new PracticeError('open_elsewhere'); }
     const old = known(id, values, seen);
     if (old) return old;
-    const job: PracticeJob = { id, ...shop, placeVersion: 1, place: 'practice', kind: 'add', formId: map.formId, formVersion: map.version, values };
-    const entry: Entry = { n: (line.at(-1)?.n ?? 0) + 1, job, tries: 0, view: { id, kind: 'add', state: 'waiting', stateVersion: heard.get(id) ?? 1, queuePosition: line.filter(active).length } };
+    const entry = newEntry(id, values);
     try { await keep.put(entry); } catch (first) {
       let error = first;
       if (moved(first)) try { await takeOver(); const theirs = known(id, values, seen); if (theirs) return theirs; } catch (closed) { error = closed; }

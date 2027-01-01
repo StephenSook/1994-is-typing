@@ -23,7 +23,7 @@ const phone = (key: string) => (files: Files) => edited(files, key, { TELCLI: '(
 const few = (ms: number) => act(() => new Promise<void>((done) => { setTimeout(done, ms); }));
 let n = 0;
 
-it.each([['Put it back', 200], ['Keep it', 200], ['Put it back', 350]])('a double tap on "%s", %i ms apart, when a second question is behind the first', async (name, gap) => {
+it.each(['Put it back', 'Keep it'])('a double tap on "%s" when a second question is behind the first', async (name) => {
   vi.spyOn(console, 'warn').mockReturnValue(undefined);
   const checker = await realChecker();
   let practice!: Practice;
@@ -44,10 +44,10 @@ it.each([['Put it back', 200], ['Keep it', 200], ['Put it back', 350]])('a doubl
   await act(() => practice.cut()); desk = phone('6'); await act(() => practice.cut()); desk = undefined;
   const first = practice.question()!.number;
   fireEvent.click(await ripe(name));
-  await few(gap);
+  // However slow this computer is: the second tap comes when the second question stands there.
+  await waitFor(() => { expect(practice.question()).toBeDefined(); expect(practice.question()!.number).not.toBe(first); expect(button('Put it back').getAttribute('aria-disabled')).toBe('true'); }, { timeout: 4000 });
   const now = practice.question()?.number;
-  expect(now, 'the second question is there').not.toBe(first);
-  const again = button(name === 'Keep it' ? 'Put it back' : name);
+  const again = button('Put it back');
   again.focus();
   fireEvent.pointerDown(again); fireEvent.click(again);
   await user.keyboard('{Enter}');
@@ -55,7 +55,7 @@ it.each([['Put it back', 200], ['Keep it', 200], ['Put it back', 350]])('a doubl
   expect(practice.question()?.number, 'the second tap of a double tap answers nothing').toBe(now);
   expect(document.activeElement).toBe(again);
   // A press that began after it was there to be read does.
-  await user.click(await ripe(name === 'Keep it' ? 'Put it back' : name));
+  await user.click(await ripe('Put it back'));
   await waitFor(() => expect(practice.question()).toBeUndefined());
 }, 30000);
 
@@ -86,4 +86,35 @@ it.each([1, 2])('the desk works at the computer that stands there while the ques
   if (taps === 2) { fireEvent.pointerDown(there); fireEvent.click(there); }
   await few(500);
   expect(practice.question()?.number, 'the second question waits for an answer of its own').toBe(second);
+}, 30000);
+
+it.each(['a double tap', 'one tap, and then a person who did not look'])('the desk worked after our typing, "Keep it" by %s: the entry is in the book once', async (how) => {
+  vi.spyOn(console, 'warn').mockReturnValue(undefined);
+  const checker = await realChecker();
+  let practice!: Practice; let left = 1;
+  const own = oldComputers(checker, undefined, { after: (f) => (left-- > 0 ? phone('5')(f) : f) });
+  const db = `double tap ${n++}`;
+  const open = (async (options: object) => (practice = await runPractice({ keep: await openKeep(db), checker, computers: own, program, book }, { dark: 0, ...options } as Parameters<typeof runPractice>[1]))) as never;
+  const practise = vi.fn<Practise>((options) => openPracticeLine({ ...options, open }));
+  const { store } = await openPage({ now: { link: 'off', shop: false }, connected: false, on: false, practise });
+  await user.type(field('Name'), 'Ann'); await user.type(field('Postcode'), '13010-000');
+  await user.click(button(`Start practice, ${practiceSize} MB`));
+  await waitFor(() => expect(store.get()).toMatchObject({ practice: 'open', link: 'open' }));
+  await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+  await user.click(button('Save'));
+  await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 4000 });
+  await user.click(await ripe('Keep it'));
+  await waitFor(() => expect(said()).toContain('Is it there?'), { timeout: 4000 });
+  const times = () => practice.records().filter((r) => r.values.name === 'ANN').length;
+  if (how === 'a double tap') {
+    await user.click(document.querySelector('.answer-pair button')!); // what stands now where "Keep it" stood
+    await few(1500);
+    expect(page.queryByRole('button', { name: 'Try again' }), 'the second tap said nothing').toBeNull();
+  } else {
+    await user.click(await ripe('It is not there'));
+    await user.click(await ripe('Try again'));
+    await few(800);
+  }
+  expect(said()).toContain('Is it there?');
+  expect(times()).toBe(1);
 }, 30000);

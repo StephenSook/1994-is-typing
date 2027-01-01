@@ -91,6 +91,8 @@ async function loadEngine(url: string): Promise<Load> {
   return load;
 }
 
+/** So long js-dos has for its own start, and after that the program for its menu. */
+const SLOW = 30000;
 async function start({ engine, wasm, files, today, seconds }: Start) {
   const load = await (engineOnce ??= loadEngine(engine).catch((error: unknown) => { engineOnce = undefined; throw error; }));
   const own = session = `practice ${++count}`;
@@ -123,17 +125,19 @@ async function start({ engine, wasm, files, today, seconds }: Start) {
   })]);
   tell = (name) => M.messageHandler({ data: { name, props: { sessionId: own } } });
   M.callMain([own]);
-  await Promise.race([fails, waits]);
+  const late = sleep(SLOW).then(() => { throw new Stop('stopped', 'js-dos does not answer'); });
+  late.catch(() => undefined);
+  await Promise.race([fails, late, waits]);
   M.FS.mkdirTree('/home/web_user/.jsdos');
   M.FS.writeFile('/home/web_user/.jsdos/dosbox.conf', conf(today));
   M.FS.mkdirTree(BOOK);
   for (const [name, bytes] of files) M.FS.writeFile(`${BOOK}/${name}`, bytes);
   given = files;
   tell('wc-run');
-  const end = performance.now() + 30000;
+  const end = performance.now() + SLOW;
   while (!find() || !onMenu(frame())) {
     if (performance.now() > end) throw new Stop('stopped', 'the program did not start');
-    await sleep(20);
+    await Promise.race([fails, sleep(20)]);
   }
 }
 

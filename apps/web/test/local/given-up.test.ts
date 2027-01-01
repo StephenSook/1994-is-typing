@@ -167,3 +167,40 @@ it('a book with a broken file cannot be kept: from it no entry could be saved an
   await ends(ONE, 'saved');
   practice.close();
 });
+
+it.each(['the same page', 'the page was opened again'])('the browser could not write the entry down once, the person types it by hand, "Keep it", then "Try again": %s', async (where) => {
+  const name = db();
+  let shut = true; let desk = false;
+  const change = (k: Keep): Keep => ({ ...k, put: async (e) => { if (shut) { shut = false; throw new KeepError('closed'); } return k.put(e); } });
+  const byHand = (f: Files) => (desk ? (desk = false, anaByHand(f)) : f);
+  let now = await tab(name, { change, person: { before: byHand } });
+  await expect(now.practice.save(ANA, ONE)).rejects.toMatchObject({ why: 'closed' }); // the page says: set aside
+  desk = true;
+  await now.practice.save(BEA, TWO); await now.ends(TWO, 'unsure');
+  // The phone keeps what nobody took, and says it together with the answer.
+  await now.practice.choose('found', now.practice.question()!.number, [{ id: ONE, values: ANA }]); await now.ends(TWO, 'saved');
+  if (where !== 'the same page') { now.practice.close(); now = await tab(name); }
+  await now.practice.save(ANA, ONE); await few(400);
+  expect([now.state(ONE), often(now.practice.files(), 'SAMPLE, ANA')]).toEqual(['unsure', 1]);
+  now.practice.close();
+});
+
+it('an entry that was typed under a number before, and then a person types it by hand under another one, "Keep it", "Try again"', async () => {
+  // First the plug: the entry is asked about under number 23. "Put it back". Then it is given up, and number 23 goes to another customer.
+  let desk: ((f: Files) => Files) | undefined; let stops = 0; let own!: Computers;
+  const after = once(phone);
+  const pcs = (real: Computers): Computers => (own = { ...real, cut: async () => { const d = await real.cut(); return d && desk ? desk(d) : d; } });
+  const { practice, ends, state } = await tab(db(), { typing: async () => { if (stops-- > 0) throw new Stop('stopped', 'x'); }, person: { after }, pcs });
+  expect(own).toBeDefined();
+  await practice.save(ANA, ONE); await ends(ONE, 'unsure');
+  stops = 2;
+  await practice.choose('last', practice.question()!.number); await ends(ONE, 'set_aside');
+  await practice.cut();
+  desk = (f) => typed(typed(f, '23', { NOMCLI: 'SAMPLE, CY', CEPCLI: '13010000', UFCLI: 'SP', CONSOR: 'N' }), '24', { NOMCLI: 'SAMPLE, ANA', CEPCLI: '13010000', UFCLI: 'SP', CONSOR: 'N' });
+  await practice.cut();
+  desk = undefined;
+  await practice.choose('found', practice.question()!.number); await few();
+  await practice.save(ANA, ONE); await few(400);
+  expect([state(ONE), often(practice.files(), 'SAMPLE, ANA')]).toEqual(['unsure', 1]);
+  practice.close();
+});

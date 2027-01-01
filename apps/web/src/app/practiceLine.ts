@@ -81,14 +81,15 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
     try { await book.cut(); now.set({ cut: 'ready' }); } catch (error) { now.set({ cut: 'failed' }); throw error; }
   }
   async function choose(which: 'found' | 'last', question: string) {
-    await book.choose(which, question);
+    // What the phone wrote down and the book never took is looked for too: a person can have typed it by hand.
+    await book.choose(which, question, session.waiting().map(({ id, send }) => ({ id, values: send })));
     // "It is not there" was said about the book before. Of the files that were found a person has to look again.
     if (which !== 'found') return;
     for (const { id, noted } of session.mine()) if (noted === 'missing') session.mark(id, { noted: undefined });
     now.set({ mine: session.mine() });
   }
-  /** `looked`: the person looked at the old screen, says that the entry is not there, and wants it typed again. */
-  async function send(entry: Mine, looked = false) {
+  /** True when the book has it, or said no to it. `looked`: the person looked at the old screen, says that the entry is not there, and wants it typed again. */
+  async function send(entry: Mine, looked = false): Promise<boolean> {
     // The example of the page goes in by itself. A trick is only for what the visitor sends.
     if (!entry.sample) tricks.sends(entry.id);
     try {
@@ -98,12 +99,14 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
       session.sent(entry.id);
       session.mark(entry.id, { taken: true, shopId: book.shopId, ...(looked && { noted: undefined }) });
       now.set({ mine: session.mine(), practice: 'open' });
+      return true;
     } catch (error) {
       const why = whyNot(error);
       // The page has left this book. The entry is written down and goes into the next one.
-      if (why === 'open_elsewhere') return;
+      if (why === 'open_elsewhere') return false;
       if (why !== 'full' && why !== 'closed') throw error;
       now.set({ practice: why });
+      return false;
     }
   }
 
@@ -111,7 +114,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   async function ask(id: string) {
     const entry = session.mine().find((m) => m.id === id);
     if (!entry) return;
-    await send(entry);
+    if (!(await send(entry))) return;
     const failed = new Map(now.get().failed);
     if (failed.get(id) === UNKNOWN && failed.delete(id)) now.set({ failed });
   }
@@ -128,7 +131,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
     });
   }
   return {
-    send: (entry) => send(entry, entry.noted === 'missing'), ask, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
+    send: async (entry) => { await send(entry, entry.noted === 'missing'); }, ask, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
     cut, tricks: tricks.face, choose,
     takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot,
     // The same entry under its own number. The copy looks first whether it can be in the book already.

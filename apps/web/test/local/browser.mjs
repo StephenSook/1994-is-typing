@@ -19,14 +19,20 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 
 // As strict as our site can be: only its own files, and WebAssembly. No eval, no blob.
 const rules = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'";
 const measuring = process.argv.at(-1) === 'measure';
-/** What a test puts in front of the worker's file: so many starts of js-dos fail in it. */
+/** In so many of the next workers js-dos gets no memory. A computer that did not start takes its worker with it, so each start has its own. */
 let failing = 0;
-const BROKEN = (n) => `{ let left = ${n}; const real = WebAssembly.instantiate; WebAssembly.instantiate = (...a) => (left-- > 0 ? Promise.reject(new RangeError('no memory for it')) : real.apply(WebAssembly, a)); }\n`;
+const BROKEN = "WebAssembly.instantiate = () => Promise.reject(new RangeError('no memory for it'));\n";
+/** An engine in place of js-dos that stops in its start, or that never says that it is ready. */
+let engine;
+const FAKE = { stops: "setTimeout(() => options.onAbort('out of memory'), 50)", silent: '0' };
+const fake = (how) => `define([], () => async (options) => ({ callMain() { ${FAKE[how]}; }, messageHandler() {}, receive() {} }));`;
 const server = createServer((req, res) => {
   const name = new URL(req.url, 'http://x').pathname;
   try {
     const file = readFileSync(join(out, name === '/' ? 'index.html' : name));
-    const body = failing && name.includes('pc.worker') ? BROKEN(failing) + file : file;
+    const broken = failing > 0 && name.includes('pc.worker');
+    if (broken) failing--;
+    const body = broken ? BROKEN + file : engine && /wdosbox.*js$/.test(name) ? fake(engine) : file;
     res.writeHead(200, { ...(!measuring && { 'content-security-policy': rules, 'cache-control': 'no-store' }), 'content-type': TYPES[name.split('.').at(-1)] ?? (name === '/' ? 'text/html' : 'application/octet-stream') }).end(body);
   } catch { res.writeHead(404).end(); }
 });
@@ -206,6 +212,24 @@ const tests = {
       const last = (await kept(page)).names.at(-1);
       assert.equal(last, 'AFTER THE PLUG');
     } finally { failing = 0; }
+  },
+
+  async a_start_that_ends_badly_leaves_nothing({ context }) {
+    // js-dos stops, or is silent for half a minute. Then its worker is gone, the lock is free, and the next start is a healthy one.
+    try {
+      for (const how of ['stops', 'silent']) {
+        const page = await open(context, false);
+        engine = how;
+        const start = Date.now();
+        assert.equal(await page.evaluate(() => window.begin(0).then(() => 'opened', window.whyNot)), 'broken', how);
+        assert.ok(Date.now() - start < 45000, how);
+        assert.equal(page.workers().length, 0, `${how}: no old computer is left`);
+        assert.deepEqual(await page.evaluate(() => navigator.locks.query().then((l) => l.held.map((x) => x.name))), [], how);
+        engine = undefined;
+        assert.equal(await page.evaluate(() => window.begin(0).then(() => 'opened', window.whyNot)), 'opened', how);
+        await page.close();
+      }
+    } finally { engine = undefined; }
   },
 
   async practice_never_sends({ context }) {

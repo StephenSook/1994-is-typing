@@ -2,40 +2,74 @@ import { expect, it } from 'vitest';
 import { READ_FIRST, readFirst } from '../../src/phone/view/readFirst';
 
 const setUp = () => { let now = 0; const first = readFirst(() => now); return { first, after: (ms: number) => { now += ms; } }; };
+const ready = () => { const all = setUp(); all.first.shows('one'); all.after(READ_FIRST); return all; };
 
 it('takes an answer only from a press that began after the question stood there for the whole time', () => {
   const { first, after } = setUp();
   first.shows('one');
-  expect(first.answers()).toBe(false);
+  expect(first.answers('one')).toBe(false);
   after(READ_FIRST - 1);
-  first.begins();
+  first.begins('one');
   after(500);
-  expect(first.answers()).toBe(false); // it began too early and ended late
-  first.begins();
-  expect(first.answers()).toBe(true);
+  expect(first.answers('one')).toBe(false); // it began too early and ended late
+  first.begins('one');
+  expect(first.answers('one')).toBe(true);
 });
 it('a press that began on the question before answers nothing', () => {
-  const { first, after } = setUp();
-  first.shows('one'); after(READ_FIRST);
-  first.begins();
+  const { first, after } = ready();
+  first.begins('one');
   first.shows('two'); after(READ_FIRST);
-  expect(first.answers()).toBe(false);
+  expect(first.answers('two')).toBe(false);
 });
-it('a key that is held down answers nothing', () => {
+it('a question that is drawn and that nobody said is there yet takes nothing, however long the one before stood', () => {
+  const { first } = ready();
+  expect(first.ripe('two')).toBe(false);
+  expect(first.answers('two')).toBe(false);
+  first.begins('two');
+  expect(first.answers('two')).toBe(false);
+});
+it('a held Enter clicks again and again, and only its first click can answer', () => {
+  const { first, after } = ready();
+  first.begins('one', true);
+  expect(first.answers('one')).toBe(true);
+  first.shows('two'); after(2 * READ_FIRST);
+  for (let i = 0; i < 3; i++) { first.repeats(); expect(first.answers('two')).toBe(false); }
+});
+it('a key that went down somewhere else answers nothing here', () => {
+  const { first } = ready();
+  first.repeats();
+  expect(first.answers('one')).toBe(false);
+});
+it('a held Space answers when it is let go, if it went down in time', () => {
+  const { first, after } = ready();
+  first.begins('one', true); after(600); first.repeats(); first.repeats();
+  expect(first.answers('one')).toBe(true);
+  const early = setUp();
+  early.first.shows('one'); early.first.begins('one', true); early.after(READ_FIRST); early.first.repeats();
+  expect(early.first.answers('one')).toBe(false);
+});
+it('a finger that went down early and slid away is forgotten', () => {
   const { first, after } = setUp();
-  first.shows('one'); after(READ_FIRST);
-  first.begins(true);
-  expect(first.answers()).toBe(false);
+  first.shows('one'); after(300); first.begins('one'); after(900); first.ends();
+  expect(first.answers('one'), 'its own click, right after').toBe(false);
+  first.begins('one'); first.shows('two'); first.ends(); after(5000);
+  expect(first.answers('two'), 'a screen reader, much later').toBe(true);
+});
+it('a key that is down while the keyboard goes away is forgotten, and a finger is not', () => {
+  const { first, after } = setUp();
+  first.shows('one'); first.begins('one', true); first.leaves(); after(READ_FIRST);
+  expect(first.answers('one')).toBe(true);
+  first.shows('two'); first.begins('two'); first.leaves(); after(READ_FIRST);
+  expect(first.answers('two')).toBe(false);
 });
 it('the same question, drawn again, goes on with its time, and one that nobody could see begins again', () => {
   const { first, after } = setUp();
   first.shows('one'); after(READ_FIRST / 2); first.shows('one'); after(READ_FIRST / 2);
-  expect(first.ripe()).toBe(true);
+  expect(first.ripe('one')).toBe(true);
   first.shows(); first.shows('one');
-  expect(first.ripe()).toBe(false);
+  expect(first.ripe('one')).toBe(false);
 });
 it('a screen reader sends only the click', () => {
-  const { first, after } = setUp();
-  first.shows('one'); after(READ_FIRST);
-  expect(first.answers()).toBe(true);
+  const { first } = ready();
+  expect(first.answers('one')).toBe(true);
 });

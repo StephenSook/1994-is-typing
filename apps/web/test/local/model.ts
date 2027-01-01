@@ -21,7 +21,7 @@ export type Act = (typeof ACTS)[number];
 export const MOMENTS = ['idle', 'start', 'answer', 'plug', 'first', 'typing', 'typed', 'open 1', 'opened 1', 'files 1', 'read 1', 'open 2', 'opened 2', 'files 2', 'read 2', 'before keep', 'after keep', 'before put', 'gap'] as const;
 export type Moment = (typeof MOMENTS)[number];
 export interface Happens { at: Moment; does: Act; nth?: number }
-/** looked = the person looked at the book, and the entry is not there. The two doubles are double taps on an answer: the second one comes when the next question may stand there. */
+/** looked = the person says that the entry is not in the book. Some of them did not look. The two doubles are double taps on an answer: the second one comes when the next question may stand there. */
 export type One = 'found' | 'last' | 'again' | 'looked' | 'reload' | 'other' | 'cut' | 'found twice' | 'last twice';
 /** Two of them at once, or one. */
 export type Tap = One | [One, One];
@@ -326,7 +326,6 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           if (what === 'cut') { await moment('plug').catch(() => undefined); cuts++; return practice.cut(); }
           if (what === 'other') { asked[TWO]!++; await practice.save(BEA, TWO).catch(() => undefined); return; }
           if (what === 'again' || what === 'looked') {
-            if (what === 'looked' && has(practice.files(), (r) => readable(r.values.NOMCLI!) === 'SAMPLE, ANA')) return;
             asked[ONE]!++;
             await practice.save(ANA, ONE, what === 'looked').catch(() => undefined);
             return;
@@ -335,13 +334,13 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           if (shown.id) asked[shown.id]!++;
           const twice = what.endsWith('twice');
           const found = what.startsWith('found') && shown.usable;
-          // An entry that could not be written down is not in the line, so nobody looks it up, and it is typed as a new one later.
-          if (found) { adopted = true; if (twin) most[ONE] = (tab!.page!.jobs.has(ONE) ? 0 : 1) + Math.max(tab!.page!.jobs.has(ONE) ? 1 : 0, checker.rows(shown.files!.filter(([f]) => book.some(([b]) => b === f))).filter((r) => readable(r.values.NOMCLI!) === 'SAMPLE, ANA').length); }
+          // The desk typed the same person, and the person here took that book. What was sent by then is looked for in it. Only what comes later is another customer.
+          if (found) { adopted = true; if (twin) most[ONE] = Math.max(most[ONE]!, (asked[ONE] ? 0 : 1) + checker.rows(shown.files!.filter(([f]) => book.some(([b]) => b === f))).filter((r) => readable(r.values.NOMCLI!) === 'SAMPLE, ANA').length); }
           // Every change that is only in the book as it was found goes with this choice.
           const goes = found ? [] : changes.filter((c) => !c.given && shown.files && c.there(shown.files));
           for (const c of goes) c.given = 'choice';
           answered.add(shown.number);
-          const answer = practice.choose(found ? 'found' : 'last', shown.number);
+          const answer = practice.choose(found ? 'found' : 'last', shown.number, asked[ONE] ? [{ id: ONE, values: ANA }] : []); // the phone still has what it sent
           await moment('answer').catch(() => undefined);
           // A book that another tab made old meanwhile cannot be taken any more.
           const no = await answer.then(() => undefined, (error: unknown) => error);
@@ -354,8 +353,9 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           for (let i = 0; i < 20 && !question(); i++) await wait(1);
           const next = question();
           first.shows(next?.number); ms.now += 200;
-          first.begins();
-          if (!next || next.number === shown.number || !first.answers()) return;
+          if (!next || next.number === shown.number) return;
+          first.begins(next.number);
+          if (!first.answers(next.number)) return;
           if (next.id) asked[next.id]!++;
           for (const c of changes) if (next.files && c.there(next.files)) broken.add('the second tap of a double tap threw work of the desk away');
           answered.add(next.number);

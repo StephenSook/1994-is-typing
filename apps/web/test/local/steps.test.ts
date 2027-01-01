@@ -73,9 +73,10 @@ it('"It is not there" was said about the book before: with the files that were f
   await Promise.all([practice.choose('found', practice.question()!.number), practice.save(ANA, ONE, true)]);
   await few(300);
   expect([state(ONE), often(practice.files(), 'SAMPLE, ANA')]).toEqual(['unsure', 1]);
-  // And now the person looks at this book. (It is there, so this is a wrong answer. Only a person can say that.)
+  // And now a person says so of this book. It is there with the very same words, so the copy asks once more and types nothing.
   await practice.save(ANA, ONE, true);
-  await ends(ONE, 'saved');
+  await few(300);
+  expect([state(ONE), often(practice.files(), 'SAMPLE, ANA')]).toEqual(['unsure', 1]);
   practice.close();
 });
 
@@ -163,16 +164,18 @@ it('M "Put it back" when the browser has no room for the entry either: the quest
   practice.close();
 });
 
-it('P1 an entry that may be there is only typed again by a person who looked, and then it is', async () => {
-  const { practice, ends, job } = await tab(db(), { person: { after: once(phone) } });
+it.each([['with the very same words', phone, 'unsure', 1], ['and the desk gave that customer another name', (f: Files) => edited(f, '23', { NOMCLI: 'SOMEBODY ELSE' }), 'saved', 1]] as const)('P1 an entry that may be there, %s: a page that sends it again types nothing, and a person who says that it is not there is believed only when it is not', async (_, work, end, times) => {
+  const { practice, ends, job } = await tab(db(), { person: { after: once(work) } });
   await practice.save(ANA, ONE);
   await ends(ONE, 'unsure');
   await practice.choose('found', practice.question()?.number ?? '');
+  const was = often(practice.files(), 'SAMPLE, ANA');
   for (let i = 0; i < 5; i++) await practice.save(ANA, ONE);
   await few();
-  expect([job(ONE)!.state, often(practice.files(), 'SAMPLE, ANA')]).toEqual(['unsure', 1]); // nobody looked
+  expect([job(ONE)!.state, often(practice.files(), 'SAMPLE, ANA')]).toEqual(['unsure', was]); // nobody looked
   await practice.save(ANA, ONE, true);
-  await ends(ONE, 'saved');
+  await few(400);
+  expect([job(ONE)!.state, often(practice.files(), 'SAMPLE, ANA')]).toEqual([end, times]);
   practice.close();
 });
 

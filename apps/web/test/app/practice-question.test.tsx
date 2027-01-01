@@ -87,9 +87,9 @@ it('P1 after "Keep it" on an entry that may be there: "It is not there", "Try ag
   await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 4000 });
   await user.click(await ripe('Keep it'));
   await waitFor(() => expect(said()).toContain('Is it there?'), { timeout: 4000 });
-  await user.click(button('It is not there'));
+  await user.click(await ripe('It is not there'));
   const was = said();
-  await user.click(button('Try again'));
+  await user.click(await ripe('Try again'));
   await few();
   expect(said()).not.toBe(was);
 }, 20000);
@@ -101,7 +101,7 @@ it('files that were found and kept later: "It is not there" has to be said again
   await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 4000 });
   await user.click(await ripe('Keep it'));
   await waitFor(() => expect(said()).toContain('Is it there?'), { timeout: 4000 });
-  await user.click(button('It is not there'));
+  await user.click(await ripe('It is not there'));
   const { id } = session.practice().mine()[0]!;
   const noted = () => session.practice().mine().find((m) => m.id === id)!.noted;
   expect(noted()).toBe('missing');
