@@ -5,6 +5,7 @@ import { backend } from '../phone/backend';
 import { live } from '../phone/live';
 import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
+import { neither, sameContent } from '../phone/page';
 import type { Page } from '../phone/store';
 import { NoSuchJob, UnclearAnswer } from '../phone/answer';
 import { permanentReason } from '../phone/delivery';
@@ -57,7 +58,11 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** An answer that is older than another one about the same entry is thrown away. */
   const answered = (job: JobInSnapshot) => {
     const { answers } = now.get();
-    if (job.stateVersion >= (answers.get(job.id)?.stateVersion ?? 0)) now.set({ answers: new Map(answers).set(job.id, job) });
+    const old = answers.get(job.id);
+    const rights = (one: JobInSnapshot & { rightsVersion?: number }) => one.rightsVersion ?? 0;
+    if (old && (rights(job) < rights(old) || job.stateVersion < old.stateVersion || (job.receiptTooLarge && job.stateVersion === old.stateVersion))) return;
+    const torn = old && old.stateVersion === job.stateVersion && rights(old) === rights(job) && !old.receiptTooLarge && !sameContent(old, job);
+    now.set({ answers: new Map(answers).set(job.id, torn ? { ...job, ...neither(job), receipt: undefined, reason: undefined } : job) });
   };
   const head = () => now.get().page?.headRev ?? 0;
   /** A good answer that was on its way while the book changed can be out of date, so the database is asked again. */
@@ -382,7 +387,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     },
     async previewUndo(jobId) {
       inThisShop(entryOf(jobId)?.shopId);
-      return api.previewUndo(jobId, head());
+      const preview = await api.previewUndo(jobId, head());
+      if (!preview) throw Error('The old computer still makes the preview');
+      return preview;
     },
     async undo(preview) {
       inThisShop(entryOf(preview.targetJobId)?.shopId);

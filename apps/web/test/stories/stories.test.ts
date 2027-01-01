@@ -10,15 +10,15 @@ import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 45;
-interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string }
+const STORIES = 54;
+interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
   asks?: boolean; sends?: number; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
 }
 const stories = file as unknown as Story[];
 const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'form', 'leftOut', 'notWithout'];
-const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'jobs', 'job', 'shop', 'words', 'text'];
+const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text'];
 /** What a story can need that not every client has. This page has all of it. */
 const HAS = new Set(['old_shops']);
 /** The states of the page in the words of the file. */
@@ -75,7 +75,7 @@ it.each(stories)('$name', async (story) => {
       }
       case 'send': return own.send(heard(step));
       case 'read': return own.read(heard(step));
-      case 'snapshot': return own.machine({ t: 'snapshot', seq: step.seq, headRev: step.headRev, eventNo: step.eventNo, power: 'on', paused: false, jobs: step.jobs!.map(jobOf) }, false);
+      case 'snapshot': return own.machine({ t: 'snapshot', seq: step.seq, headRev: step.headRev, eventNo: step.eventNo, rightsVersion: step.rightsVersion ?? 1, power: 'on', paused: false, jobs: step.jobs!.map(jobOf) }, false);
       case 'event': {
         if (step.shop && step.shop !== 'other') throw Error(`A shop that this runner does not know: ${step.shop}`);
         return own.machine({ t: 'job', seq: step.seq, headRev: step.headRev, ...jobOf(step.job) }, !!step.shop);

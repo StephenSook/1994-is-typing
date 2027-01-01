@@ -31,7 +31,7 @@ function cloud(hold: Promise<void>) {
       const { job, shop_id } = args as { job: (typeof sent)[number]; shop_id: string };
       sent.push(job);
       await hold;
-      return { data: { shopId: shop_id, id: job.id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 0 }, error: null };
+      return { data: { shopId: shop_id, rightsVersion: 1, id: job.id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 0 }, error: null };
     },
   });
   return { connect, sent, opened: () => opened };

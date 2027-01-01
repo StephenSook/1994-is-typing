@@ -1,13 +1,13 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import {
   CloudJob, CONTRACT_VERSION, CutAnswer, CutRequest, CutStatus, DoorAnswer, DoorRequest,
-  GuestShop, RecordRow, UndoPreview, WakeAnswer, WakeRequest, type JobKind,
+  GuestShop, PreviewAnswer, RecordRow, WakeAnswer, WakeRequest, type JobKind,
 } from '@1994/contract';
 import { cloudAnswer, draftOf, UnclearAnswer } from './answer';
 import { limited } from './limit';
 
 type Rpc = (name: string, args: Record<string, unknown>) =>
-  PromiseLike<{ data: unknown; error: { code?: string } | null; status?: number }>;
+  PromiseLike<{ data: unknown; error: { code?: string; details?: string } | null; status?: number }>;
 
 type Config = {
   gate: string;
@@ -61,7 +61,7 @@ export function backend(config: Config) {
     const { data, error, status } = await rpc(name, args);
     // A truncated success body reaches us as an SDK error with the original HTTP status.
     if (error && !error.code && status && status >= 200 && status < 300) throw new UnclearAnswer('Invalid database answer');
-    if (error) throw Object.assign(Error('Database request failed'), { code: error.code, status });
+    if (error) throw Object.assign(Error('Database request failed'), { code: error.code, status, details: error.details });
     return data;
   }
 
@@ -179,8 +179,10 @@ export function backend(config: Config) {
     requestUndo(id: string, previewId: string) {
       return job('request_undo', { request_id: id, preview_id: previewId }, id, 'undo');
     },
+    /** Null while the old computer still makes it: ask again. */
     async previewUndo(target: string, head: number) {
-      const answer = UndoPreview.parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
+      const answer = PreviewAnswer.parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
+      if (!answer || 'state' in answer) return null;
       if (answer.expectedHead !== head || answer.targetJobId !== target) throw Error('Wrong preview');
       return answer;
     },

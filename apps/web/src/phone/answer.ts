@@ -20,8 +20,17 @@ export function cloudAnswer(data: unknown, { id, shopId, kind, draftId }: Asked)
   const same = answer.id === id ? !draftId || !draft || draft === draftId : !!draftId && draft === draftId;
   if (!same || answer.shopId !== shopId || (kind && answer.kind !== kind)) throw new UnclearAnswer('Wrong job answer');
   if (answer.receipt && answer.receipt.place !== 'cloud') throw new UnclearAnswer('Wrong receipt');
-  return answer;
+  // The receipt did not fit into the answer, so nobody can tell what is in the file.
+  return answer.receiptTooLarge ? { ...answer, state: 'unsure' } : answer;
 }
+
+const CANNOT = new Set(['only_an_add', 'not_saved', 'changed_later', 'cannot_rebuild', 'index', 'preview_too_large']);
+/**
+ * What a refused preview of an undo means, by the word in `details`. cannot: this entry cannot be undone. new_head and new_preview: ask for another one.
+ * again: it did not work this time. That is also so for a word that nobody here knows, because it says nothing about the entry.
+ */
+export const refusedPreview = (details: unknown): 'cannot' | 'new_head' | 'new_preview' | 'again' =>
+  CANNOT.has(details as string) ? 'cannot' : details === 'book_moved' ? 'new_head' : details === 'no_preview' ? 'new_preview' : 'again';
 
 /** The draft that an entry was made from. */
 export const draftOf = (job: CloudJob) => ('draft' in job ? job.draft?.id : undefined);

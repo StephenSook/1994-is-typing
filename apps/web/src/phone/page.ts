@@ -22,6 +22,10 @@ export interface Page {
   omitted: ReadonlyMap<string, number>;
   /** Entries whose last word nobody could read, as they stand in `jobs`. The next readable word of the same version counts again. */
   unread: ReadonlyMap<string, JobInSnapshot>;
+  /** Entries of which two different things were said under one version. Nobody can tell until a higher version comes. */
+  torn: ReadonlyMap<string, number>;
+  /** The number of what this person may see and do. Nothing that was said under another one stands here. 0: no picture yet. */
+  rights: number;
   boxes: ReadonlyMap<string, ReadonlyMap<string, EventOf<'box'>['phase']>>;
   keyboard?: EventOf<'keyboard'>;
   power?: Power;
@@ -38,6 +42,11 @@ export interface Page {
 export function initial(shopId: string): Page {
   return {
     shopId, fence: 0, seq: 0, headRev: 0, eventNo: 0, jobs: new Map(), boxes: new Map(),
-    omitted: new Map(), unread: new Map(), paused: false, needSnapshot: true, needFullScreen: false,
+    omitted: new Map(), unread: new Map(), torn: new Map(), rights: 0, paused: false, needSnapshot: true, needFullScreen: false,
   };
 }
+
+/** One version of an entry has one content: its state, its reason and its receipt. Only the place of a waiting entry moves without a new version. */
+export const sameContent = (a: JobInSnapshot, b: JobInSnapshot) => JSON.stringify([a.state, a.reason, a.receipt]) === JSON.stringify([b.state, b.reason, b.receipt]);
+/** What is left of an entry when two words about one version speak against each other. */
+export const neither = ({ id, kind, stateVersion }: JobInSnapshot): JobInSnapshot => ({ id, kind, state: 'unsure', stateVersion });

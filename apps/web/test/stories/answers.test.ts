@@ -7,7 +7,7 @@ import { cloudAnswer, NoSuchJob, UnclearAnswer, type Asked } from '../../src/pho
 const cases = file as unknown as { name: string; sent: Asked & { kind: JobKind }; answer: unknown; gives: string; id?: string; why: string }[];
 
 it('no case is lost', () => {
-  expect(cases.length).toBeGreaterThanOrEqual(21);
+  expect(cases.length).toBeGreaterThanOrEqual(25);
   expect(new Set(cases.map((c) => c.gives))).toEqual(new Set(['job', 'null', 'unclear']));
 });
 

@@ -14,7 +14,7 @@ interface Job {
   of?: string;
   /** Another person made it. */
   others?: boolean;
-  receipt?: ReceiptView; reason?: string;
+  receipt?: ReceiptView; receiptTooLarge?: true; reason?: string;
   /** Since which moment the book holds exactly these words, and until when. */
   good: [moment: number, yes: boolean][];
 }
@@ -42,15 +42,15 @@ export class Shop {
   private readonly previews = new Map<string, string>();
   constructor(readonly id: string, private readonly by: Chance, private readonly tell: (shop: Shop, word: Word) => void) { this.listed = by.of([1, 2, 5]); }
 
-  private seen({ id, kind, state, stateVersion, receipt, reason }: Job): JobInSnapshot {
+  private seen({ id, kind, state, stateVersion, receipt, receiptTooLarge, reason }: Job): JobInSnapshot {
     const line = [...this.jobs.values()].filter((j) => j.state === 'waiting');
-    return { id, kind, state, stateVersion, ...(state === 'waiting' && { queuePosition: line.findIndex((j) => j.id === id) }), ...(receipt && { receipt }), ...(reason && { reason }) };
+    return { id, kind, state, stateVersion, ...(state === 'waiting' && { queuePosition: line.findIndex((j) => j.id === id) }), ...(receipt && { receipt }), ...(receiptTooLarge && { receiptTooLarge }), ...(reason && { reason }) };
   }
   /** What a call gives back names the shop too. */
-  private said(job: Job): JobAnswer { return { shopId: this.id, ...this.seen(job) }; }
+  private said(job: Job): JobAnswer { return { shopId: this.id, rightsVersion: 1, ...this.seen(job) }; }
   private open() { if (this.over) throw no('SHOP_ENDED'); }
   private set(job: Job, state: JobState, more: Partial<Job> = {}) {
-    Object.assign(job, { receipt: undefined, reason: undefined }, more, { state, stateVersion: job.stateVersion + 1 });
+    Object.assign(job, { receipt: undefined, receiptTooLarge: undefined, reason: undefined }, more, { state, stateVersion: job.stateVersion + 1 });
     this.moment++;
     this.tell(this, { moment: this.moment, about: job.kind === 'undo' && state === 'saved' ? [job.id, job.of!] : [job.id], event: { t: 'job', headRev: this.headRev, ...this.seen(job) } });
   }
@@ -111,7 +111,7 @@ export class Shop {
 
   /** What the machine tells a page that asks for everything. */
   picture(): Word {
-    const word: Word = { moment: this.moment, about: 'all', event: { t: 'snapshot', headRev: this.headRev, eventNo: this.moment, power: 'on', paused: false, jobs: [...this.jobs.values()].slice(-this.listed).map((j) => this.seen(j)) } };
+    const word: Word = { moment: this.moment, about: 'all', event: { t: 'snapshot', headRev: this.headRev, eventNo: this.moment, rightsVersion: 1, power: 'on', paused: false, jobs: [...this.jobs.values()].slice(-this.listed).map((j) => this.seen(j)) } };
     this.old.push(word);
     return word;
   }
@@ -140,27 +140,27 @@ export class Shop {
     return row;
   }
   private save(job: Job, good: boolean) {
-    // A sign or a letter that is not the person's, a box that the check does not speak about, one without its evidence, one that is there twice, or one
-    // that the person left empty.
-    const how = good ? 'good' : this.by.pick({ sign: 4, letter: 3, silent: 3, number: 1, hidden: 3, unseen: 2, double: 2, extra: job.kind === 'add' ? 2 : 0 });
+    // A sign or a letter that is not the person's, a box that the check does not speak about, one that the form hides from nobody, one without its
+    // evidence, one that is there twice, one that the person left empty, or a receipt that does not fit into a message.
+    const how = good ? 'good' : this.by.pick({ sign: 4, letter: 3, silent: 3, number: 1, hidden: 3, unseen: 2, double: 2, large: 2, extra: job.kind === 'add' ? 2 : 0 });
     // The signs of a box with a pattern belong to the pattern, so only a box without one shows a lost sign.
     const [name, value] = this.by.of(Object.entries(job.send).filter(([key, v]) => v && (how !== 'sign' || key === 'name' || key === 'address')));
     const words = { ...job.send };
     if (how === 'sign') words[name] = /[^A-Z0-9 ]/.test(value) ? value.replace(/[^A-Z0-9 ]/, '') : `${value}.`;
     if (how === 'letter') words[name] = `${value}X`;
     const row = this.type(job, words);
-    const said = Object.entries(words).filter(([key]) => how !== 'silent' || key !== name);
-    const fields: ReceiptView['fields'] = said.map(([key, text]) => ({ key, asked: text, shown: text, found: text, ...(key === 'city' && how === 'extra' && { asked: undefined, shown: undefined, found: 'RECIFE' }), ...(key === name && how === 'hidden' && { found: undefined }), ...(key === name && how === 'unseen' && { shown: undefined }) }));
+    const said = Object.entries(words).filter(([key]) => (how !== 'silent' && how !== 'hidden') || key !== name);
+    const fields: ReceiptView['fields'] = said.map(([key, text]) => ({ key, asked: text, shown: text, found: text, ...(key === 'city' && how === 'extra' && { asked: undefined, shown: undefined, found: 'RECIFE' }), ...(key === name && how === 'unseen' && { shown: undefined }) }));
     if (how === 'double') fields.push({ key: name, asked: `${value}X`, shown: `${value}X`, found: `${value}X` });
     // The program picked the number of a new customer, and the group comes from the form.
     if (job.kind === 'add') fields.unshift({ key: 'code', shown: row.key, found: row.key }, { key: 'group', asked: 'N', shown: 'N', found: 'N' });
     const receipt: ReceiptView = {
-      jobId: how === 'number' ? this.by.uuid() : job.id, place: 'cloud', kind: job.kind, rev: row.rev, device: 'phone', file: FILE, changedRowKey: row.key, ms: 5, hidden: how === 'hidden' || how === 'extra' || this.by.luck(5),
+      jobId: how === 'number' ? this.by.uuid() : job.id, place: 'cloud', kind: job.kind, rev: row.rev, device: 'phone', file: FILE, changedRowKey: row.key, ms: 5, hidden: how === 'hidden' ? [name] : [],
       rowsBefore: this.rows.size - (job.kind === 'add' ? 1 : 0), rowsAfter: this.rows.size,
       fields,
     };
     job.good.push([this.moment + 1, how === 'good']);
-    this.set(job, 'saved', { receipt });
+    this.set(job, 'saved', how === 'large' ? { receiptTooLarge: true } : { receipt });
   }
   private takeBack(job: Job) {
     const target = this.jobs.get(job.of!)!;
@@ -173,7 +173,7 @@ export class Shop {
     // The machine names the undo and not each entry that it changed. That is why a page has to ask for a new picture.
     Object.assign(target, { state: 'undone', stateVersion: target.stateVersion + 1 });
     this.moment++;
-    this.set(job, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: 'undo', rev, device: 'phone', file: FILE, targetJobId: target.id, goneRowKey: row.key, rowsBefore: this.rows.size + 1, rowsAfter: this.rows.size, laterJobsSame: true, ms: 5, hidden: false, fields: [] } });
+    this.set(job, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: 'undo', rev, device: 'phone', file: FILE, targetJobId: target.id, goneRowKey: row.key, rowsBefore: this.rows.size + 1, rowsAfter: this.rows.size, laterJobsSame: true, ms: 5, hidden: [], fields: [] } });
   }
   /** Somebody else takes an entry back, from another phone. */
   takenBack(id: string, named = false) {

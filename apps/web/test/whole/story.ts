@@ -11,7 +11,7 @@ import { broken, GONE, type Meant, type Wish } from './rules';
 
 const STEPS = {
   // What a person does.
-  entry: 14, change: 8, write: 3, save: 5, another: 3, show: 6, answer: 34, find: 4, again: 3, old: 5,
+  entry: 14, change: 8, write: 3, save: 5, another: 3, show: 6, answer: 34, find: 4, again: 3, old: 9,
   // What the shop does, and how it reaches the page.
   look: 5, retype: 6, delete: 4,
   live: 20, machine: 5, hear: 6, others: 3, late: 7, time: 6,
@@ -282,7 +282,7 @@ export async function story(seed: number, words: Said, steps = 32) {
         if (!all.length) return undefined;
         await does(() => tab.phone.show(by.of(all).id));
         if (!tab.dead) await answer(tab);
-        if (!tab.dead && by.luck(20)) await retype(tab);
+        if (!tab.dead && by.luck(50)) await retype(tab);
         return tab.dead ? undefined : save(tab);
       }
       case 'find': return find(tab);

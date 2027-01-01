@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { DoorAnswer, JobState, JobKind } from '@1994/contract';
+import { DoorAnswer, JobState, JobKind, type ReceiptView } from '@1994/contract';
+import { customer } from '../../src/app/programs/sccv';
 import { initial, receive, reconnect } from '../../src/phone/store';
 import { fromDoor } from '../../src/phone/door';
 import { says } from '../../src/phone/says';
@@ -57,7 +58,7 @@ it.each(['cloud', 'practice', 'old_pc'] as const)('only a matching page uses a %
 });
 it.each(JobKind.options)('receipt line for %s comes from this job', kind => {
   const row = saved.jobs.get(add.id)!;
-  const receipt = { ...row.receipt!, kind, rowsBefore: 45, rowsAfter: kind === 'edit' ? 45 : 46 };
+  const receipt = { ...row.receipt!, kind, rowsBefore: 45, rowsAfter: kind === 'edit' ? 45 : kind === 'undo' ? 44 : 46 };
   const page = receive(base, { ...snapshot, seq: 2, headRev: receipt.rev, jobs: [{ ...row, kind, receipt }] }, 1);
   expect(says(page, add.id).line).toEqual(kind === 'add' ? { key: kind, added: 1, unchanged: 45 } : { key: kind });
   const other = { ...receipt, jobId: crypto.randomUUID() };
@@ -70,17 +71,20 @@ it('Saved needs a receipt that agrees with it', () => {
   const name = whole.fields.find((f) => f.key === 'name');
   const rest = whole.fields.filter((f) => f !== name);
   const number = rest.filter((f) => f.key === 'code');
+  // The form of a shop that keeps every box from a guest. The number of the record is never one of them.
+  const form = { ...customer, fields: customer.fields.map((f) => ({ ...f, hiddenFor: ['guest' as const] })) };
+  const hidden = rest.concat(name!).filter((f) => f.key !== 'code').map((f) => f.key);
   const said = (change: Partial<typeof whole>, kind = row.kind, place = whole.place) => {
     const receipt = { ...whole, kind, place, ...change };
     const page = receive(base, { ...snapshot, seq: 2, headRev: receipt.rev, jobs: [{ ...row, kind, receipt }] }, 1);
-    return says(page, add.id, { mode: place, storedJobId: add.id }).key;
+    return says(page, add.id, { mode: place, storedJobId: add.id, ...(change.hidden && { words: { form } }) }).key;
   };
   expect(said({})).toBe('saved');
   expect(said({ rowsBefore: undefined, rowsAfter: undefined })).toBe('saved');
   expect(said({ rowsAfter: whole.rowsBefore }, 'edit')).toBe('saved');
   expect(said({ fields: [{ ...name!, shown: undefined, notSeenOnScreen: true }, ...rest] })).toBe('saved');
   // A role that may not see a field still learns that its entry is in the file.
-  expect(said({ hidden: true, fields: number })).toBe('saved');
+  expect(said({ hidden, fields: number })).toBe('saved');
   for (const [what, change, kind] of [
     ['no new row', { rowsAfter: whole.rowsBefore }],
     ['two new rows', { rowsAfter: whole.rowsBefore! + 2 }],
@@ -89,8 +93,8 @@ it('Saved needs a receipt that agrees with it', () => {
     ['nothing in the file', { fields: [{ ...name!, found: undefined }, ...rest] }],
     ['other letters on the screen', { fields: [{ ...name!, shown: 'MARIO EXAMPLE' }, ...rest] }],
     ['no field at all', { fields: [] }],
-    ['no number of the new record, also when some are hidden', { hidden: true, fields: [] }],
-    ['other letters in the file, also when some are hidden', { hidden: true, fields: [{ ...name!, found: 'MARIA EXAMPL' }, ...number] }],
+    ['no number of the new record, also when some are hidden', { hidden, fields: [] }],
+    ['other letters in the file, also when some are hidden', { hidden: hidden.filter((key) => key !== 'name'), fields: [{ ...name!, found: 'MARIA EXAMPL' }, ...number] }],
   ] as [string, Partial<typeof whole>, 'edit'?][]) {
     for (const place of ['cloud', 'practice', 'old_pc'] as const) expect(said(change, kind, place), `${what}, ${place}`).toBe('unsure');
   }
@@ -100,7 +104,7 @@ it('restore invalidates other receipts until the next snapshot', () => {
   const success = job('saved');
   if (success.state !== 'saved') throw Error('fixture');
   const page = receive(saved, { ...success, id, kind: 'restore', seq: 3, headRev: 9,
-    receipt: { ...success.receipt, jobId: id, kind: 'restore', rev: 9 } }, 2);
+    receipt: { ...success.receipt, jobId: id, kind: 'restore', rev: 9, sameAsRev: 7 } as ReceiptView }, 2);
   expect(says(page, add.id).key).toBe('refreshing');
 });
 it('omitting an undone job cannot revive a late receipt', () => {

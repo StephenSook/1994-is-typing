@@ -1,5 +1,6 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
 import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
+import { neither, sameContent } from '../phone/page';
 import { proofOf } from '../phone/proof';
 import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
@@ -104,18 +105,31 @@ export type NowStore = ReturnType<typeof openNow>;
 
 const SETTLED = new Set(['saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']);
 
-/** Does this answer of the database say more than the machine did? The page keeps the version of a job also when it is no longer in the list. */
-const newer = ({ jobs, omitted }: Page, { id, stateVersion }: JobInSnapshot) => stateVersion > (jobs.get(id)?.stateVersion ?? (omitted.get(id) ?? 0) - 1);
+type Answer = JobInSnapshot & { rightsVersion?: number };
+/**
+ * What an answer of the database adds to what the machine said, or nothing. One that was written under older rights says nothing any more.
+ * The page keeps the version of a job also when it is no longer in the list.
+ */
+function better({ jobs, omitted, unread, torn, rights }: Page, answer: Answer): JobInSnapshot | undefined {
+  const { id, stateVersion, rightsVersion = rights, receiptTooLarge } = answer;
+  const known = jobs.get(id);
+  if (rightsVersion < rights) return undefined;
+  if (stateVersion > (known?.stateVersion ?? (omitted.get(id) ?? 0) - 1)) return answer;
+  if (known?.stateVersion !== stateVersion || receiptTooLarge || torn.get(id) === stateVersion) return undefined;
+  if (rightsVersion > rights || unread.has(id)) return answer;
+  // Two contents under one version: nobody can tell which one is right.
+  return sameContent(known, answer) ? undefined : neither(known);
+}
 /** One job as we know it now, from the one of the two that is newer. Without a picture of the shop there is only the answer. */
 export function jobOf({ page, answers }: Pick<Now, 'page' | 'answers'>, id: string): JobInSnapshot | undefined {
   const answer = answers.get(id);
-  return answer && (!page || newer(page, answer)) ? answer : page?.jobs.get(id);
+  return answer && (page ? better(page, answer) : answer) || page?.jobs.get(id);
 }
 export const settled = (job: JobInSnapshot | undefined) => !!job && SETTLED.has(job.state);
 
 /** The page with the database's own answers put in, where they are newer. */
 export function withAnswers(page: Page, answers: Now['answers']): Page {
-  const more = [...answers].filter(([, answer]) => newer(page, answer));
+  const more = [...answers.values()].flatMap((answer) => { const job = better(page, answer); return job ? [[job.id, job] as const] : []; });
   return more.length ? { ...page, jobs: new Map([...page.jobs, ...more]) } : page;
 }
 

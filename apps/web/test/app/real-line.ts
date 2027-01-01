@@ -42,9 +42,9 @@ export function phone({ computer = false } = {}) {
     calls.push([name, args]);
     try {
       const data = name === 'add_job' ? await database.add_job(args.job as Job) : name === 'read_job' ? await database.read_job(args.job_id as string) : others[name] ? await others[name]!(args) : [];
-      // Every job that the shop gives back names its shop.
+      // Every job that the shop gives back names its shop, and the rights of the person who asks.
       const isJob = !!data && typeof data === 'object' && 'stateVersion' in data;
-      return { data: isJob ? { shopId: args.shop_id, ...data } : data, error: null };
+      return { data: isJob ? { shopId: args.shop_id, rightsVersion: 1, ...data } : data, error: null };
     } catch (error) { return failure(error); }
   };
   const request = async (url: string, init: RequestInit) => {
@@ -93,7 +93,7 @@ export function phone({ computer = false } = {}) {
   return { gate, open, opened, calls, sentTo, database, others, full, over, all };
 }
 
-export const table = (jobs: JobInSnapshot[], headRev: number, eventNo = headRev): Bare => ({ t: 'snapshot', headRev, eventNo, power: 'on', paused: false, jobs });
+export const table = (jobs: JobInSnapshot[], headRev: number, eventNo = headRev): Bare => ({ t: 'snapshot', headRev, eventNo, rightsVersion: 1, power: 'on', paused: false, jobs });
 
 /** All rows of the line to a shop, as this browser keeps them. */
 export const rows = (shopId: string) => new Promise<string>((done) => {

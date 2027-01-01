@@ -6,7 +6,7 @@ import { add, snapshot, recorded } from './recorded';
 
 const session = DoorRequest.parse(recorded('requests/door'));
 const guest = GuestShop.parse(recorded('requests/guest-shop'));
-const job = { ...snapshot.jobs.find(j => j.id === add.id)!, shopId: add.shopId };
+const job = { ...snapshot.jobs.find(j => j.id === add.id)!, shopId: add.shopId, rightsVersion: 1 };
 const row = RecordRow.parse(recorded('shapes/record-row'));
 const cut = CutAnswer.parse(recorded('requests/cut-answer'));
 function setup() {
@@ -161,7 +161,7 @@ it.each(['practice', 'old_pc'] as const)('rejects %s receipts on both cloud path
   const { api, rpc } = setup();
   const saved = snapshot.jobs.find(j => j.state === 'saved')!;
   const receipt = { ...saved.receipt!, jobId: add.id, place };
-  rpc.mockResolvedValue({ data: { ...saved, shopId: add.shopId, id: add.id, receipt }, error: null });
+  rpc.mockResolvedValue({ data: { ...saved, shopId: add.shopId, rightsVersion: 1, id: add.id, receipt }, error: null });
   await expect(api.addJob(add)).rejects.toThrow(/receipt/i);
   await expect(api.readJob(add.id)).rejects.toThrow(/receipt/i);
 });

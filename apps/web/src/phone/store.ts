@@ -1,5 +1,5 @@
 import type { JobInSnapshot, LiveEvent } from '@1994/contract';
-import { initial, type EventOf, type Page } from './page';
+import { initial, neither, sameContent, type EventOf, type Page } from './page';
 import './match';
 
 export { initial, type Page };
@@ -36,13 +36,15 @@ function screenUpdate(page: Page, e: EventOf<'screen'>): Page {
   return { ...page, screen: { ...prior, frame, cursor, cells, colours } };
 }
 
-function latest(old: JobInSnapshot | undefined, next: JobInSnapshot, page: Page, unread?: ReadonlySet<string>) {
-  if (!old || old.stateVersion < next.stateVersion) return next;
-  // Nobody can read what the machine says now, or nobody could read what it said before.
-  if (old.stateVersion === next.stateVersion && (unread?.has(next.id) || page.unread.has(next.id))) return next;
-  // Other jobs moving can change position without changing this job's state.
-  if (old.stateVersion === next.stateVersion && old.state === 'waiting' && next.state === 'waiting') return next;
-  return old;
+/** The newer of two words about one entry. `free`: nobody could read one of the two, so the other one counts. `torn` collects what nobody can tell. */
+function latest(old: JobInSnapshot | undefined, next: JobInSnapshot, torn: Map<string, number>, free: boolean) {
+  const { id, stateVersion } = next;
+  if (old && old.stateVersion > stateVersion) return old;
+  if ((torn.get(id) ?? 0) >= stateVersion) return old ?? neither({ ...next, stateVersion: torn.get(id)! });
+  if (!old || old.stateVersion < stateVersion || free) return next;
+  if (sameContent(old, next)) return next.state === 'waiting' ? next : old;
+  torn.set(id, stateVersion);
+  return neither(next);
 }
 
 /** The highest version of each job that this page heard of, whatever comes late. */
@@ -66,18 +68,24 @@ export function receive(page: Page, e: LiveEvent, now: number, unread?: Readonly
   const needFullScreen = base.needFullScreen || (gap && !!base.screen);
   const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now, needFullScreen };
   if (e.t === 'snapshot') {
-    if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...next, needSnapshot: true };
+    if (e.rightsVersion < page.rights || e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...next, needSnapshot: true };
+    // What was read under other rights is not compared and not kept.
+    if (page.rights && e.rightsVersion > page.rights) page = { ...page, jobs: new Map(), omitted: new Map(), unread: new Map(), torn: new Map(), screen: undefined, bytes: undefined };
+    const torn = new Map(page.torn);
     // Keep only version numbers for jobs that fell out of the snapshot.
     const omitted = highest(page.omitted, page.jobs.values());
     const jobs = new Map<string, JobInSnapshot>();
     for (const job of e.jobs) {
       if ((page.omitted.get(job.id) ?? 0) > job.stateVersion) continue;
-      jobs.set(job.id, latest(jobs.get(job.id) ?? page.jobs.get(job.id), job, page, unread));
+      const twice = jobs.get(job.id);
+      jobs.set(job.id, latest(twice ?? page.jobs.get(job.id), job, torn, !!unread?.has(job.id) || (!twice && page.unread.has(job.id))));
       omitted.delete(job.id);
     }
+    // An older word about an entry that nobody could read leaves it as it is, and the next readable one still counts.
+    const still = [...page.unread].filter(([id, mark]) => jobs.get(id) === mark).map(([id]) => id);
     return {
-      ...next, headRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
-      lineReason: undefined, boxes: new Map(), jobs, omitted, unread: notRead(jobs, unread ?? []), needSnapshot: false,
+      ...next, headRev: e.headRev, eventNo: e.eventNo, rights: e.rightsVersion, power: e.power, paused: e.paused, screen: page.screen, bytes: page.bytes, needFullScreen: needFullScreen && base.screen === page.screen,
+      lineReason: undefined, boxes: new Map(), jobs, omitted, torn, unread: notRead(jobs, [...still, ...(unread ?? [])]), needSnapshot: false,
     };
   }
   if (base.needSnapshot || gap) {
@@ -96,14 +104,15 @@ export function receive(page: Page, e: LiveEvent, now: number, unread?: Readonly
     }
     case 'job': {
       const old = page.jobs.get(e.id);
-      const job = latest(old, e, page, unread);
+      const torn = new Map(page.torn);
+      const job = latest(old, e, torn, !!unread || page.unread.has(e.id));
       if (job === old || e.stateVersion <= (page.omitted.get(e.id) ?? 0) && !unread) return next;
       if (e.state === 'saved' && e.headRev < page.headRev) return { ...next, needSnapshot: true, omitted: highest(page.omitted, [e]) };
-      // A restore or undo can also change jobs we have not heard about yet.
-      const needSnapshot = e.state === 'saved' && changesOthers(e);
+      // A restore or undo can also change jobs we have not heard about yet, also one that nobody could read.
+      const needSnapshot = (e.state === 'saved' || !!unread) && changesOthers(e);
       const jobs = new Map(page.jobs).set(e.id, job);
       const still = [...page.unread.keys()].filter((id) => id !== e.id);
-      return { ...next, jobs, unread: notRead(jobs, unread ? [...still, e.id] : still), headRev: Math.max(page.headRev, e.headRev), needSnapshot };
+      return { ...next, jobs, torn, unread: notRead(jobs, unread ? [...still, e.id] : still), headRev: Math.max(page.headRev, e.headRev), needSnapshot };
     }
     case 'power': return { ...next, power: e.state, needSnapshot: e.state !== 'on' };
     case 'keyboard': return { ...next, keyboard: e };

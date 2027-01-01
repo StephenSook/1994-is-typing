@@ -20,7 +20,7 @@ export function Proof({ receipt, form }: { receipt: ReceiptView; form: Told }) {
       </button>
       <div id={id} hidden={!open}>
         <ol>{checks.map((c) => <li key={c.key} data-ok={c.ok}>{c.ok ? <Tick size={20} /> : <Cross size={20} />}<span>{c.words}</span></li>)}</ol>
-        {cards.length > 0 && !receipt.hidden && (
+        {cards.length > 0 && (
           <>
             <p className="cards-sum">{t('boxesMatch', { found: boxesRight(receipt, form), total: cards.length })}</p>
             <ul className="cards">

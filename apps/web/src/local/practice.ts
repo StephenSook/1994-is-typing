@@ -109,7 +109,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   function look() {
     for (const e of line.filter(active)) if (e.view.state === 'waiting') e.view.queuePosition = place(e);
     eventNo = Math.max(eventNo, line.reduce((n, e) => n + e.view.stateVersion, 0));
-    emit({ t: 'snapshot', headRev: head.rev, eventNo, power, paused: false, jobs: line.map((e) => e.view) });
+    emit({ t: 'snapshot', headRev: head.rev, eventNo, rightsVersion: 1, power, paused: false, jobs: line.map((e) => e.view) });
     wholeScreen();
     emit({ t: 'keyboard', holder: 'driver', mine: false });
   }
@@ -289,7 +289,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       { key: KEY, shown: r.screenRowKey, found: r.fileRowKey },
       ...BOXES.map(({ key }) => ({ key, asked: r.asked[key], shown: r.screenReadback[key], found: r.found[key] })),
     ],
-    hidden: false,
+    hidden: [],
   });
 
   /** The bytes of the customer file that are new, in pieces. Two pieces with fewer than 8 old bytes between them are one. */

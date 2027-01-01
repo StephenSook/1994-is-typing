@@ -110,10 +110,10 @@ it('an undo that was already done when the second tap came is not asked for agai
   await tab.is('busy');
   tab.session.remember(mine(undefined, { shopId: opened[0], taken: true }));
   others.request_undo = async ({ request_id }) => waitingJob({ id: String(request_id), kind: 'undo' });
-  const preview = { previewId: A, targetJobId: ID, expectedHead: 1, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '23', before: null, after: {}, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
+  const preview = { previewId: A, targetJobId: ID, expectedHead: 1, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '23', before: {}, after: null, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
   await tab.line.undo(preview);
   // It is done, and this page has not heard so yet.
-  database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 2, device: 'phone', ms: 5, hidden: false, file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: '23', rowsBefore: 23, rowsAfter: 22, laterJobsSame: true, fields: [] } });
+  database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 2, device: 'phone', ms: 5, hidden: [], file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: '23', rowsBefore: 23, rowsAfter: 22, laterJobsSame: true, fields: [] } });
   await tab.line.undo(preview);
   expect(calls.filter(([name]) => name === 'request_undo')).toHaveLength(1);
   tab.line.close();
