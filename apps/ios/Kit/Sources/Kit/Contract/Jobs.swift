@@ -41,6 +41,14 @@ public struct Job: Contracted, Equatable {
     }
   }
 
+  /// The draft that the entry was made from.
+  public var draftId: String? {
+    switch ask {
+    case .add(let entry), .edit(let entry, _): entry.draft?.id
+    default: nil
+    }
+  }
+
   private enum Keys: CodingKey {
     case id, deviceId, shopId, placeVersion, place, kind, editsRow, sessionId, targetJobId, expectedHead, previewId, targetRev, uploadSha
   }

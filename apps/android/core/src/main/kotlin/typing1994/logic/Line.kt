@@ -27,7 +27,11 @@ enum class Link {
 }
 
 /** One row of a search, with the shop where it was found. The same key is somebody else in another shop. */
-data class Found(val row: RecordRow, val shopId: String)
+data class Found(
+    val row: RecordRow, val shopId: String,
+    /** The rights of this person when it was asked for (0 = nobody knew). */
+    val rights: Long,
+)
 
 /** Everything the app knows about the old computer, in one place. Line writes it, the screens only read it. */
 data class Now(
@@ -72,7 +76,10 @@ data class Now(
     /** It was so once. Nobody can say at this moment whether it still is. */
     private data class Past(val job: JobInSnapshot, val at: Long?) : Known
 
+    /** The word of the machine and that of the database as one. Only what was said under the rights of now is still there. */
     private fun live(id: String): JobInSnapshot? = page?.jobs?.get(id).let { said -> answers[id]?.let { latest(said, it) } ?: said }
+    /** May this row still be shown? What was found under older rights can hold what this person may no longer see. */
+    fun shows(found: Found) = found.shopId == shopId && found.rights >= (page?.rights ?: 0)
     /** The highest version of a job that this phone ever heard of, also when nothing says so any more. */
     internal fun highest(id: String): Long = maxOf(page?.omitted?.get(id) ?: 0, mine.find { it.id == id }?.last?.stateVersion ?: 0)
     private fun known(id: String): Known? {
@@ -200,7 +207,9 @@ class Line(
             val waiting = session.waiting()
             val beside = waiting.count { !it.held && it.id !in line }
             val goes = beside + line.count { !it.value.wentOut }
-            val mine = session.mine().map { m -> unwritten[m.id]?.let { m.heard(it.first, it.second) } ?: m }
+            // While the disk still owes the wipe, what it gives back goes here again.
+            val rights = state.value.page?.takeIf { it.shopId == last?.shopId && session.rights(it.shopId) < it.rights }?.rights
+            val mine = session.mine().map { m -> unwritten[m.id]?.let { m.heard(it.first, it.second) } ?: m }.map { m -> if (rights != null && m.shopId == last?.shopId) m.letGo(rights) else m }
             state.update {
                 it.copy(
                     shopId = last?.shopId, shopName = session.shopName(), joined = session.joined(), mine = mine, line = line, beside = waiting.map { w -> w.id }.toSet(),
@@ -237,7 +246,7 @@ class Line(
     private fun answered(job: JobInSnapshot) {
         val was = state.value
         if (job.stateVersion < maxOf(was.page?.jobs?.get(job.id)?.stateVersion ?: 0, was.answers[job.id]?.stateVersion ?: 0, was.highest(job.id))) return
-        state.update { it.copy(answers = it.answers + (job.id to latest(it.answers[job.id], job))) }
+        state.update { if (job.rights != 0L && job.rights < (it.page?.rights ?: 0)) it else it.copy(answers = it.answers + (job.id to latest(it.answers[job.id], job))) }
         heard(job)
     }
     /** The entry that the person looked at last. When the book changes, it is asked about again. */
@@ -334,7 +343,7 @@ class Line(
         for (entry in session.waiting()) {
             if (entry.held || entry.shopId != null && entry.shopId != here || session.unasked(entry)) continue
             // The old program would stop at an empty box that it needs. So it is never asked, and the person sees that nothing was typed.
-            session.intoLine(entry, here, incomplete = missing(entry, form, program) != null)
+            session.intoLine(entry, here, incomplete = missing(entry, form) != null)
         }
         refresh()
         line.drain()
@@ -425,31 +434,53 @@ class Line(
         if (link == Link.Busy) later(20_000) { open() }
     }
 
-    private fun onPage(page: Page) {
+    /** The rights of this person went up, and every copy of a record that this phone read is gone. The open form lets its own go too. */
+    var onRaise: () -> Unit = {}
+    /** The entries in the last picture that nobody could read, just as the line gave them. */
+    private var marks: Map<String, JobInSnapshot> = emptyMap()
+
+    private fun onPage(said: Page) {
         if (state.value.link == Link.Ended) return
-        val before = state.value
+        val seen = marks
+        marks = (said.early + said.jobs).filterValues { it.unread }
+        // What the database said before this counts no more. What it says from now on does.
+        val fresh = marks.filter { (id, job) -> seen[id] !== job }.keys
+        val before = state.value.let { it.copy(answers = it.answers - fresh) }
+        fun known(job: JobInSnapshot) = if (!job.unread) job else job.copy(stateVersion = maxOf(job.stateVersion, state.value.highest(job.id), state.value.answers[job.id]?.stateVersion ?: 0))
+        val page = said.copy(jobs = said.jobs.mapValues { known(it.value) })
+        state.update { it.copy(answers = it.answers - fresh) }
+        // Each picture asks. So a wipe that found no room is tried again, and the open form hears it only once.
+        val owes = session.rights(page.shopId) < page.rights
+        if (owes) {
+            unwritten.replaceAll { id, said -> before.mine.find { it.id == id }?.copy(last = said.first)?.under(page.rights)?.last?.let { it to said.second } ?: said }
+            try { session.letGo(page.shopId, page.rights) } catch (e: NoRoom) { onError(e) }
+            state.update { it.copy(mine = it.mine.map { m -> if (m.shopId == page.shopId) m.letGo(page.rights) else m }) }
+        }
         onPageNow(page)
+        if (owes && before.page?.rights != page.rights) onRaise()
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
-        for (job in page.jobs.values + page.early.values) heard(job)
+        for (job in page.jobs.values + page.early.values) if (!job.unread || job.id in fresh) heard(job)
         // Something that a full phone heard, and this picture leaves the entry out or knows less of it. There may be room again.
         if (unwritten.isNotEmpty()) refresh()
         // Every answer from before the first picture was only for the time being, and one about an entry on its way counts until the next
         // picture. The entries that the picture leaves out, or knows less of, are asked about again.
         val first = before.page?.power == null && page.power != null
-        val early = before.answers.filter { (id, job) -> (first || before.page?.eventNo != page.eventNo && !job.state.settled) && (page.jobs[id]?.stateVersion ?: 0) < job.stateVersion }.keys
+        val early = before.answers.filter { (id, job) -> (first || job.isOlderThan(page) || before.page?.eventNo != page.eventNo && !job.state.settled) && (page.jobs[id]?.stateVersion ?: 0) < job.stateVersion }.keys
         for (id in early) if (id != looked) scope.launch { quietly { check(id) } }
         val id = looked ?: return
-        if (id in before.answers && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { check(id) } }
+        if ((id in before.answers || before.page != null && before.page.rights != 0L && before.page.rights < page.rights && id !in state.value.line) && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { check(id) } }
     }
 
+    private fun JobInSnapshot.isOlderThan(page: Page) = rights != 0L && rights < page.rights
     private fun onPageNow(page: Page) = state.update { was ->
         // A book that went to another version can have undone an entry, so an old answer of the database counts no more.
         // Until the first picture nobody knows how the book stands. Version 0 is the first one of a new book, and a page that heard nothing yet
         // has no power, so that tells the first picture and not the head.
         val answers = if (was.page?.power == null && page.power != null || was.page?.headRev != page.headRev) emptyMap() else was.answers.filter { (id, job) ->
             // An entry on its way goes on without a new book. So after each picture only what was over by then is still known.
-            job.stateVersion >= (page.omitted[id] ?: 0) && (job.state.settled || was.page.eventNo == page.eventNo)
+            // What was read under older rights can hold what this person may no longer see. This is the one place where it goes.
+            !job.isOlderThan(page) && job.stateVersion >= (page.omitted[id] ?: 0) && (job.state.settled || was.page.eventNo == page.eventNo)
         }
         val next = was.copy(page = page, answers = answers, link = if (page.needSnapshot) was.link else Link.Open)
         val at = next.box?.let { (_, key) -> form.fields.find { it.key == key }?.box?.at }
@@ -461,7 +492,7 @@ class Line(
      * An entry without a box that the old program needs is a mistake of the app. The form asks for it first.
      */
     fun post(new: Mine): Boolean {
-        require(missing(new, form, program) == null) { "A box that the old program needs is empty" }
+        require(missing(new, form) == null) { "A box that the old program needs is empty" }
         require(new.kind == JobKind.Add || new.kind == JobKind.Edit) { "Only an entry of the form goes this way" }
         session.mine().find { it.id == new.id }?.let { old ->
             // A second tap. The same number never carries other words.
@@ -557,6 +588,7 @@ class Line(
             fun book() = state.value.page.let { it?.headRev to (it?.power != null) }
             val before = book()
             val job = checkNotNull(api).readJob(jobId).ifStill(asked)
+            if (job.rights < (state.value.page?.rights ?: 0)) return@repeat
             if (book() == before) return answered(job)
             // It does not count as the state of now, but its version stays known, also when the next question gets lost.
             heard(job)
@@ -567,9 +599,16 @@ class Line(
         checkNotNull(ensureShop()) { "The shop is over" }
         val asked = life
         val here = checkNotNull(shop).shopId
-        return api!!.findRecords(form.id, query).ifStill(asked).map { Found(it, here) }
+        val rights = state.value.page?.rights ?: 0
+        return api!!.findRecords(form.id, query).ifStill(asked).map { Found(it, here, rights) }
     }
-    suspend fun previewUndo(jobId: String): UndoPreview { val asked = life; return checkNotNull(api).previewUndo(jobId, state.value.page?.headRev ?: 0).ifStill(asked) }
+    /** One record as it is now. */
+    suspend fun again(key: String): RecordRow {
+        val found = checkNotNull(find(key).find { it.row.key == key }) { "The record is gone" }
+        check(state.value.shows(found)) { "The rights changed while it was read" }
+        return found.row
+    }
+    suspend fun previewUndo(jobId: String): UndoPreview { val asked = life; return checkNotNull(api).previewUndo(jobId, state.value.page?.headRev ?: 0).ifStill(asked) ?: throw UnclearAnswer("The preview is still being made") }
 
     fun note(entry: Mine, noted: String) { session.note(entry.id, noted); refresh(); live?.send(ClientMessage("need_snapshot")) }
 
@@ -608,7 +647,7 @@ class Line(
 
     suspend fun undo(preview: UndoPreview): String = once("undo ${preview.targetJobId}") {
         askedBefore(JobKind.Undo, preview.targetJobId)?.let { return@once it }
-        val entry = Mine(numberFor("undo", preview.previewId), JobKind.Undo, form.id, form.version, shopId = checkNotNull(shop).shopId, over = preview.targetJobId)
+        val entry = Mine(numberFor("undo", preview.previewId), JobKind.Undo, form.id, form.version, shopId = checkNotNull(shop).shopId, over = preview.targetJobId, goneRow = preview.gone.find { it.file == form.file }?.key)
         wish(entry) { it.requestUndo(entry.id, preview.previewId) }
     }
 
@@ -617,7 +656,7 @@ class Line(
         val row = checkNotNull(entry.row)
         check(entry.shopId != null && entry.shopId == shop?.shopId) { "The record is of another shop" }
         askedBefore(JobKind.Edit, entry.id)?.let { return@once it }
-        val there = checkNotNull(find(row.key).find { it.row.key == row.key }) { "The record is gone" }.row
+        val there = again(row.key)
         val id = numberFor("keep", entry.id, "${there.rowVersion}", there.hash)
         val next = entry.copy(id = id, kind = JobKind.Edit, noted = null, taken = false, last = null, lastAt = null, replaces = null, over = entry.id, kin = null, heirs = null, record = there, row = EditsRow(there.key, there.rowVersion, there.hash))
         wish(next) { it.keepMine(id, entry.id, there.rowVersion, there.hash) }

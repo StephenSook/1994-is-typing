@@ -1,14 +1,17 @@
 import type { Now } from '../app/now';
+import { machineSays } from '../phone/says';
 import type { MachineState } from './types';
 
 /** Without a word for this long the picture may be old. While it types a word comes with every letter. */
 const QUIET = { busy: 4000, resting: 30000 };
 
-export function machineOf({ cut, link, page }: Now): MachineState {
-  const power = page?.power;
-  if (cut === 'stopped' || power === 'stopped') return 'off';
-  if (cut === 'starting' || power === 'starting') return 'starting';
-  if (page?.screen) return 'on';
+export function machineOf({ cut, link, page, phone, sees, askedAt }: Now): MachineState {
+  const said = page && machineSays(page, phone);
+  if (cut === 'stopped' || said === 'power_cut') return 'off';
+  if (cut === 'starting' || said === 'machine_starting') return 'starting';
+  // The last picture stays while a new one is on its way. Who may not see it knows from the machine's own words that it is there.
+  if (page && (sees ? page.screen : !said && link === 'open')) return 'on';
+  if (page?.power === 'on' && askedAt === undefined && (link === 'open' || link === 'opening')) return 'checking';
   return link === 'opening' || link === 'open' || link === 'resting' ? 'starting' : 'none';
 }
 

@@ -7,6 +7,8 @@ import Testing
   static let session = Recorded.read(DoorRequest.self, "requests/door"), guest = Recorded.read(GuestShop.self, "requests/guest-shop")
   static let row = Recorded.read(RecordRow.self, "shapes/record-row")
   static let job = OutboxTests.answer
+  /// The same, as the client keeps it: with the rights under which the database wrote it.
+  static let heard = { var heard = job; heard.rights = 1; return heard }()
   static let there = Addresses(url: "https://db.example.org", key: "public.local", gate: "https://gate.example.org/gate")!
   let server = FakeServer(), timers = Timers()
 
@@ -28,6 +30,7 @@ import Testing
     mine.shopId = Self.guest.shopId
     _ = try await api.addJob(CloudJob(mine))
     #expect(body(1)["guest_credential"] == .text(Self.guest.guestCredential))
+    #expect(body(1)["shop_id"] == .text(Self.guest.shopId))
     let sent = try Contract.read(CloudJob.self, from: body(1)["job"]!)
     #expect(sent.job == mine)
   }
@@ -40,7 +43,7 @@ import Testing
   }
   @Test func reads_only_checked_jobs_and_rows() async throws {
     let api = backend()
-    #expect(try await api.readJob(Self.job.id) == Self.job)
+    #expect(try await api.readJob(Self.job.id) == Self.heard)
     server.answer = { _ in (json([Self.row]), 200) }
     #expect(try await api.findRecords(Self.row.formId, "Maria") == [Self.row])
     await #expect(throws: Misuse.wrongForm) { try await api.findRecords("another", "") }
@@ -72,12 +75,12 @@ import Testing
       return (json(j), 200)
     }
     _ = try await api.requestUndo(Self.job.id, previewId: preview.previewId)
-    #expect(server.paths[0] == "request_undo" && body(0) == ["request_id": .text(Self.job.id), "preview_id": .text(preview.previewId), "guest_credential": guest])
+    #expect(server.paths[0] == "request_undo" && body(0) == ["shop_id": .text(Self.guest.shopId), "request_id": .text(Self.job.id), "preview_id": .text(preview.previewId), "guest_credential": guest])
     // The machine is woken beside it. That call must not come in between.
     await until { server.paths.contains("wake") }
     server.calls = []
     _ = try await api.keepMine(Self.job.id, over: "old", rowVersion: 4, seenHash: Self.row.hash)
-    #expect(server.paths[0] == "keep_mine" && body(0) == ["request_id": .text(Self.job.id), "job_id": .text("old"), "row_version": .number(4), "seen_hash": .text(Self.row.hash), "guest_credential": guest])
+    #expect(server.paths[0] == "keep_mine" && body(0) == ["shop_id": .text(Self.guest.shopId), "request_id": .text(Self.job.id), "job_id": .text("old"), "row_version": .number(4), "seen_hash": .text(Self.row.hash), "guest_credential": guest])
   }
   @Test(arguments: [("aws", 200), ("old-pc", 200), ("starting", 202), ("database", 202), ("wait", 202), ("old-app", 426), ("practice", 503)])
   func checks_door_responses(_ source: String, _ status: Int) async throws {
@@ -111,7 +114,7 @@ import Testing
       if call.path == "wake", !failed { failed = true; throw URLError(.timedOut) }
       return (call.path == "wake" ? json(Recorded.value("requests/wake-answer")) : json(Self.job), 200)
     }
-    #expect(try await api.addJob(Recorded.add) == Self.job)
+    #expect(try await api.addJob(Recorded.add) == Self.heard)
     await until { !timers.all.isEmpty }
     await timers.all[0].run()
     #expect(server.paths.filter { $0 == "wake" }.count == 2 && server.paths.filter { $0 == "add_job" }.count == 1)
@@ -156,7 +159,7 @@ import Testing
     await until { server.calls.count == 1 }
     _ = try await api.openGuestShop()
     gate.release()
-    #expect(try await pending.value == Self.job)
+    #expect(try await pending.value == Self.heard)
     #expect(!server.paths.contains("wake"))
   }
   @Test func the_key_of_the_guest_is_never_in_an_address() async throws {

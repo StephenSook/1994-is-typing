@@ -1,45 +1,61 @@
-// The short list of this phone, with an entry that a person has to decide about.
+// The short list of this phone, with an entry that a person has to decide about. opening.test.ts has the same for the practice copy.
 import type { JobInSnapshot } from '@1994/contract';
-import { expect, it } from 'vitest';
-import { atRest, openNow } from '../../src/app/now';
-import { keepsUnsure } from '../../src/app/withPage';
-import { openSession, type Mine } from '../../src/session';
+import { expect, it, vi } from 'vitest';
+import type { Mine, Session } from '../../src/session';
+import { ID, mine } from './open-page';
+import { phone, table, waitingJob } from './real-line';
 
-const entry = (id: string): Mine => ({ id, kind: 'add', formId: 'customer', formVersion: 1, values: { name: 'Ana' }, send: { name: 'ANA' }, taken: true });
-function setUp() {
-  const kept = new Map<string, string>();
-  const session = openSession(() => ({ lasting: true, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); }, removeItem: (k) => void kept.delete(k) }));
-  session.remember(entry('one'));
-  const now = openNow(atRest(true, session.mine(), 0));
-  let version = 1;
-  const is = (state: JobInSnapshot['state']) => { now.set({ answers: new Map([['one', { id: 'one', kind: 'add', state, stateVersion: version++ } as JobInSnapshot]]) }); keepsUnsure(session, now); };
-  const after = (n: number) => { for (let i = 0; i < n; i++) session.remember(entry(`later ${version++}`)); return session.mine().some((m) => m.id === 'one'); };
-  return { session, now, is, after };
+let n = 0;
+/** Others come after it. Is it still on the list then? */
+const after = (session: Session, count: number) => {
+  for (let i = 0; i < count; i++) session.remember({ ...mine(), id: `later ${n++}`, taken: true } as Mine);
+  return session.mine().some((m) => m.id === ID);
+};
+async function inTheCloud() {
+  const all = phone({ computer: true });
+  const page = all.open();
+  await page.hear(table([], 7));
+  await page.save(mine());
+  await vi.waitFor(() => expect(all.sentTo()).toHaveLength(1));
+  let version = 2;
+  const is = (state: JobInSnapshot['state']) => {
+    const job = { ...waitingJob({ id: ID, kind: 'add' }), state, stateVersion: version, queuePosition: undefined } as JobInSnapshot;
+    all.database.read_job = async () => job as never;
+    return page.hear(table([job], 7 + version++));
+  };
+  return { all, page, is };
 }
 
-it.each(['unsure', 'set_aside', 'conflict'] as const)('%s: it stays, however many come after it', (state) => {
-  const { is, after, now } = setUp();
-  is(state);
-  expect(after(40)).toBe(true);
-  expect(now.get().mine.find((m) => m.id === 'one')?.unsure).toBe(true);
+it.each(['unsure', 'set_aside', 'conflict'] as const)('%s: it stays, however many come after it, also after a reload', async (state) => {
+  const { all, page, is } = await inTheCloud();
+  await is(state);
+  expect(after(page.session, 40)).toBe(true);
+  page.line.close();
+  const next = all.open();
+  expect(after(next.session, 40)).toBe(true);
+  next.line.close();
 });
-it('saved: it goes when twelve others came', () => {
-  const { is, after } = setUp();
-  is('unsure'); is('saved');
-  expect(after(11)).toBe(true);
-  expect(after(1)).toBe(false);
+it('two words under one version speak against each other: nobody could tell, so it stays', async () => {
+  const { page, is } = await inTheCloud();
+  await is('typing');
+  const job = { ...waitingJob({ id: ID, kind: 'add' }), state: 'checking', stateVersion: 2, queuePosition: undefined } as JobInSnapshot;
+  await page.hear(table([job], 10));
+  expect(page.session.mine().find((m) => m.id === ID)?.heard?.torn).toBe(true);
+  expect(after(page.session, 40)).toBe(true);
+  page.line.close();
 });
-it('a person saw it on the old screen: that is a decision too', () => {
-  const { is, after, session } = setUp();
-  is('unsure');
-  session.mark('one', { noted: 'there' });
-  is('unsure');
-  expect(after(12)).toBe(false);
+it('the shop could tell after all: it goes when twelve others came', async () => {
+  const { page, is } = await inTheCloud();
+  await is('unsure');
+  await is('refused');
+  expect(after(page.session, 11)).toBe(true);
+  expect(after(page.session, 1)).toBe(false);
+  page.line.close();
 });
-it('a line that says nothing about it changes nothing', () => {
-  const { is, after, session, now } = setUp();
-  is('unsure');
-  now.set({ answers: new Map() });
-  keepsUnsure(session, now);
-  expect(after(12)).toBe(true);
+it('a person saw it on the old screen: that is a decision too', async () => {
+  const { page, is } = await inTheCloud();
+  await is('unsure');
+  page.session.mark(ID, { noted: 'there' });
+  expect(after(page.session, 12)).toBe(false);
+  page.line.close();
 });

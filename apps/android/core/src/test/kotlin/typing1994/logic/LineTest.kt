@@ -60,7 +60,7 @@ class LineTest {
         answers["wake"] = { Reply(200, """{"state":"on"}""") }
         answers["add_job"] = { body ->
             val job = Contract.JOB.read(Contract.json.parseToJsonElement(body!!).jsonObject.getValue("job"))
-            Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), JobInSnapshot(job.id, job.kind, JobState.Waiting, 1, queuePosition = 0)))
+            Reply(200, answerOf(JobInSnapshot(job.id, job.kind, JobState.Waiting, 1, queuePosition = 0), job.shopId).toString())
         }
     }
     private fun sentIds() = asked.filter { it.first == "add_job" }.map { Contract.JOB.read(Contract.json.parseToJsonElement(it.second!!).jsonObject.getValue("job")).id }
@@ -80,7 +80,7 @@ class LineTest {
     @Test fun `from Save to the receipt`() = runTest {
         server()
         val line = line()
-        val said = entry().copy(send = Recorded.add.values!!)
+        val said = entry().copy(send = allBoxes() + Recorded.add.values!!)
         line.post(said)
         assertEquals("kept before anything is asked", listOf(said), session().waiting())
         assertTrue(asked.isEmpty())
@@ -91,11 +91,11 @@ class LineTest {
         val wire = wires.single()
         wire.say(Recorded.snapshot)
         assertEquals(Link.Open, line.news.value.link)
-        assertEquals(1, line.news.value.said(entry().id).status.position)
+        assertEquals(1L, line.news.value.said(entry().id).status.position)
         wire.say((Recorded.event("job-typing") as JobSaid).copy(seq = 2))
         wire.say((Recorded.event("box-started") as BoxSaid).copy(seq = 3))
         assertEquals(entry().id to "name", line.news.value.box)
-        wire.say((Recorded.event("job-saved") as JobSaid).copy(seq = 4))
+        wire.say((Recorded.event("job-saved") as JobSaid).copy(seq = 4, receipt = receiptFor(said, rev = 8)))
         assertEquals(Say.Saved, line.news.value.said(entry().id).status.say)
         assertEquals(0, line.news.value.unanswered)
     }
@@ -411,7 +411,7 @@ class LineTest {
         answers["find_records"] = { Reply(200, "[$row]") }
         answers["keep_mine"] = { body ->
             val id = Contract.json.parseToJsonElement(body!!).jsonObject.getValue("request_id").let { Contract.json.decodeFromJsonElement(kotlinx.serialization.serializer<String>(), it) }
-            Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), JobInSnapshot(id, JobKind.Edit, JobState.Waiting, 1, 0)))
+            Reply(200, answerOf(JobInSnapshot(id, JobKind.Edit, JobState.Waiting, 1, 0), guest.shopId).toString())
         }
         val line = line()
         line.look(); runCurrent()
@@ -436,7 +436,7 @@ class LineTest {
     @Test fun `delete while a send is on its way leaves nothing, whatever comes back`() = runTest {
         val late: Map<String, () -> Reply> = mapOf(
             "refused" to { Reply(400, "{}") }, "lost" to { throw OFFLINE }, "unclear" to { Reply(200, "{") },
-            "answered" to { Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), Recorded.snapshot.jobs.first { it.id == Recorded.add.id })) },
+            "answered" to { Reply(200, answerOf(Recorded.snapshot.jobs.first { it.id == Recorded.add.id }, guest.shopId).toString()) },
         )
         for ((name, reply) in late) for (checking in listOf(false, true)) {
             keep.clear(); lines.clear(); asked.clear()

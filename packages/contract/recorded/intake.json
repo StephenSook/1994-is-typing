@@ -1,0 +1,36 @@
+{
+  "about": [
+    "Does a request hold the boxes that it has to hold? TypeScript and Rust run this list, and a server can run it too.",
+    "Each case begins with requests/sccv-customer.json and programs/sccv/form.json. kind = edit makes a change of the record 23 out of it. put = values, drop = boxes that are taken out first, form = other keys of the request, hiddenFor = the roles that the form keeps from a box, role = who asks. The request has to be good as AddJob and for the form."
+  ],
+  "cases": [
+    {"name": "a whole new customer", "kind": "add", "role": "guest", "good": true},
+    {"name": "a new customer without the box name", "kind": "add", "role": "guest", "drop": ["name"], "good": false},
+    {"name": "a new customer without the box address", "kind": "add", "role": "guest", "drop": ["address"], "good": false},
+    {"name": "a new customer without the box city", "kind": "add", "role": "guest", "drop": ["city"], "good": false},
+    {"name": "a new customer without the box postcode", "kind": "add", "role": "guest", "drop": ["postcode"], "good": false},
+    {"name": "a new customer without the box state", "kind": "add", "role": "guest", "drop": ["state"], "good": false},
+    {"name": "a new customer without the box phone", "kind": "add", "role": "guest", "drop": ["phone"], "good": false},
+    {"name": "a new customer without the box rg", "kind": "add", "role": "guest", "drop": ["rg"], "good": false},
+    {"name": "a new customer without the box cic", "kind": "add", "role": "guest", "drop": ["cic"], "good": false},
+    {"name": "a new customer without the box birthday", "kind": "add", "role": "guest", "drop": ["birthday"], "good": false},
+    {"name": "a new customer with an empty box", "kind": "add", "role": "guest", "put": {"city": ""}, "good": true},
+    {"name": "a new customer with the number that the program picks", "kind": "add", "role": "guest", "put": {"code": "23"}, "good": false},
+    {"name": "a new customer with the fixed box", "kind": "add", "role": "guest", "put": {"group": "N"}, "good": false},
+    {"name": "a box that the form does not have", "kind": "add", "role": "guest", "put": {"shoe": "44"}, "good": false},
+    {"name": "a box called constructor", "kind": "add", "role": "guest", "put": {"constructor": "x"}, "good": false},
+    {"name": "a box that is hidden from a guest, sent by a guest", "kind": "add", "role": "guest", "hiddenFor": {"city": ["guest"]}, "good": false},
+    {"name": "a box that is hidden from a guest, left out by a guest", "kind": "add", "role": "guest", "drop": ["city"], "hiddenFor": {"city": ["guest"]}, "good": true},
+    {"name": "a box that is hidden from staff, left out by a guest", "kind": "add", "role": "guest", "drop": ["city"], "hiddenFor": {"city": ["staff"]}, "good": false},
+    {"name": "a box that is hidden from staff, sent by the owner", "kind": "add", "role": "owner", "hiddenFor": {"city": ["staff"]}, "good": true},
+    {"name": "a box that is hidden from staff, sent by staff", "kind": "add", "role": "staff", "hiddenFor": {"city": ["staff"]}, "good": false},
+    {"name": "a request that names another form", "kind": "add", "role": "guest", "form": {"formId": "other"}, "good": false},
+    {"name": "a request that names another version of the form", "kind": "add", "role": "guest", "form": {"formVersion": 2}, "good": false},
+    {"name": "a change of one box", "kind": "edit", "role": "guest", "drop": ["address", "city", "postcode", "state", "phone", "rg", "cic", "birthday"], "good": true},
+    {"name": "a change of nothing", "kind": "edit", "role": "guest", "drop": ["name", "address", "city", "postcode", "state", "phone", "rg", "cic", "birthday"], "good": false},
+    {"name": "a change of the number of the customer", "kind": "edit", "role": "guest", "put": {"code": "24"}, "drop": ["address", "city", "postcode", "state", "phone", "rg", "cic", "birthday"], "good": false},
+    {"name": "a change of the fixed box", "kind": "edit", "role": "guest", "put": {"group": "S"}, "drop": ["address", "city", "postcode", "state", "phone", "rg", "cic", "birthday"], "good": false},
+    {"name": "a change of a hidden box", "kind": "edit", "role": "guest", "drop": ["address", "city", "postcode", "state", "phone", "rg", "cic", "birthday"], "hiddenFor": {"name": ["guest"]}, "good": false},
+    {"name": "a change of a box that the form does not have", "kind": "edit", "role": "guest", "put": {"shoe": "44"}, "drop": ["address", "city", "postcode", "state", "phone", "rg", "cic", "birthday"], "good": false}
+  ]
+}

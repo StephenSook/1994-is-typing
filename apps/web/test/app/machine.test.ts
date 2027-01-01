@@ -3,6 +3,8 @@ import { atRest, openNow, type Now } from '../../src/app/now';
 import { hear } from '../../src/app/sounds';
 import { machineOf, silence } from '../../src/desk/machine';
 import { box, job, machine, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
+import { initial } from '../../src/phone/page';
+import { answer, receive } from '../../src/phone/store';
 import { ID, mine } from './open-page';
 
 function talk() {
@@ -42,6 +44,24 @@ it('each sound belongs to a real thing, and Saved rings only with a receipt', ()
   expect(player.typed).toHaveBeenCalled();
   step(job(ID, 'checking'), { t: 'bytes', file: 'CVBCLIEN.DBF', at: 1, hex: '53' }, job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
   expect(played()).toEqual(['slip', 'disk', 'saved']);
+});
+
+it('a message of the shop does not ring, its answer does once, and the same answer again after a new picture does not', () => {
+  const { store, player, played } = talk();
+  const turn = (page: Now['page']) => { const before = store.get(); store.set({ page }); hear(before, store.get(), player); };
+  const saved = { ...job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }) };
+  const told = { ...saved, shopId: 'cloud', rightsVersion: 1 };
+  const cloud = receive({ ...initial('cloud'), own: () => true }, { ...snapshot(), rightsVersion: 1, shopId: 'cloud', fence: 1, seq: 1 } as never, 1);
+  turn(cloud);
+  turn(receive(cloud, { ...saved, shopId: 'cloud', fence: 1, seq: 2 } as never, 1));
+  expect(store.get().page!.jobs.get(ID)?.state).toBe('saved');
+  expect(played()).toEqual([]);
+  turn(answer(store.get().page!, told as never, { at: 5, fits: true }));
+  expect(played()).toEqual(['saved']);
+  turn(receive(store.get().page!, { ...snapshot(), rightsVersion: 1, headRev: 9, eventNo: 9, jobs: [saved], shopId: 'cloud', fence: 1, seq: 3 } as never, 1));
+  expect(store.get().page!.proofs.get(ID)).toBe('gone');
+  turn(answer(store.get().page!, told as never, { at: 6, fits: true }));
+  expect(played()).toEqual(['saved']);
 });
 
 it('the power sound waits for the real answer', () => {

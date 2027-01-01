@@ -1,11 +1,13 @@
 """The main form of each program, corrected by hand. write_forms.py turns this into form.json, map.json and manifest.json.
 
-Every position, column and key here was tried on the real program by run_map.py. Four things need a rule:
+Every position, column and key here was tried on the real program by run_map.py. Six things need a rule:
 
 maskedCells  Cells that change by themselves (a clock, a date the program fills in, a list behind the form). When the
              cursor stops inside one of them while boxes are still open, it is a box we do not fill: press Enter, type nothing.
 afterSaveAnswers  A question the program asks, during the boxes or after the save. Each is answered when its words show.
 openRow.keys Keys from the main menu. With by "key", the row's key is typed when the cursor stands in the key's own box.
+picked       The key of a new record is not asked from anybody: the driver takes the highest number plus 1.
+fixed        What every new record gets in a box that nobody is asked for.
 number       A box may show a big number in groups, like 1.234,56. The group marks are taken off before the box is compared, but only
              when each stands in its own place. What is typed has none: 1234,56.
 """
@@ -41,7 +43,7 @@ COMMA = {"decimal": ",", "places": 2, "stored": "dbf-N"}
 DAY4 = {"order": "dmy", "yearDigits": 4, "century": None, "calendar": "gregory"}
 FORMS = {
     "sccv": {
-        "id": "customer", "name": "New customer", "language": "pt", "letters": 860, "keyboard": "po 860", "file": "CVBCLIEN.DBF", "keyColumn": "CODCLI",
+        "id": "customer", "name": "New customer", "language": "pt", "letters": 860, "keyboard": "po 860", "file": "CVBCLIEN.DBF", "keyColumn": "CODCLI", "picked": True, "fixed": {"group": "N"},
         "fields": [
             big("code", "Customer number", "Codigo", (8, 22, 5), "CODCLI", need=True, kind="number", number=WHOLE, hint="A free number"),
             big("name", "Name", "Nome", (9, 22, 35), "NOMCLI", need=True),

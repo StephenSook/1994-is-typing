@@ -34,8 +34,9 @@ export async function launch() {
         await api.default();
         globalThis.api = api;
       });
-      entry.run = calls=>page.evaluate(batch=>batch.map(({op,meta,bytes})=>
-        globalThis.api[op](meta,Uint8Array.from(bytes))), calls);
+      entry.run = calls=>page.evaluate(batch=>batch.map(({op,meta,bytes})=>{
+        try { return globalThis.api[op](meta,Uint8Array.from(bytes)); } catch (why) { return JSON.stringify({Refused:String(why)}); }
+      }), calls);
     }
     return opened;
   } catch (e) {

@@ -32,6 +32,10 @@
     "keyboard": "po 860",
     "provenLetters": " !\"#$%&()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]_abcdefghijklmnopqrstuvwxyz{|}ÇüéâãàÁçêÊèÍÔìÃÂÉÀÈôõòÚùÌÕÜ¢£ÙÓáíóúñÑªº¿Ò½¼¡«»"
   },
+  "file": "SOCIOS.DBF",
+  "rowKey": {
+    "picked": true
+  },
   "fields": [
     {
       "key": "name",

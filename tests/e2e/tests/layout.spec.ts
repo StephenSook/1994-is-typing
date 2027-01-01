@@ -118,7 +118,7 @@ for (const [locale, title] of [['he-IL', 'he'], ['fa-IR', 'fa']] as const) {
       // The same old picture in English, dot for dot.
       const other = await (await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', viewport: page.viewportSize()!, reducedMotion: 'reduce', extraHTTPHeaders: { 'x-world': `${world}-en` } })).newPage();
       await other.goto('/');
-      await expect(other.locator('.ph-foot [role=status]')).toContainText('Saved');
+      await expect(other.locator('.answer-say')).toContainText('Saved');
       // The page lets no style in from outside, so the bar is hidden through the element itself.
       const picture = async (p: Page) => {
         await p.locator('.bar').evaluateAll((bars) => bars.forEach((bar) => { (bar as HTMLElement).style.visibility = 'hidden'; }));
@@ -136,7 +136,7 @@ test.describe('de', () => {
   test('long German words fit, and Save stays in view', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(page.locator('.ph-foot [role=status]')).toContainText(/\p{Nd}/u);
+    await expect(page.locator('.answer-say')).toContainText(/\p{Nd}/u);
     await page.locator('.ph-main').click();
     await page.locator('.ph-more').click();
     expect(await wide(page)).toBe(0);

@@ -27,7 +27,7 @@ async function unpacked(url: string) {
   return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 const [wasm, checker, { program, book }] = await Promise.all([
-  unpacked(engineWasm).then((b) => WebAssembly.compile(b)), unpacked(checkerWasm).then((b) => WebAssembly.compile(b)).then(loadChecker) as Promise<Checker>, unpacked(pack).then(split),
+  unpacked(engineWasm), unpacked(checkerWasm).then((b) => WebAssembly.compile(b)).then(loadChecker) as Promise<Checker>, unpacked(pack).then(split),
 ]);
 const make = (): Computers => {
   const own = computers({ engine: new URL(engine, document.baseURI).href, wasm });

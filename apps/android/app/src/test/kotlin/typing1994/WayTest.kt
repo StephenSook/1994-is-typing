@@ -76,7 +76,7 @@ class WayTest {
         rule.onNodeWithText("Saved").assertIsDisplayed()
         val job = shop.jobs().single()
         assertEquals("saved", job.getValue("state").jsonPrimitive.content)
-        assertEquals(mapOf("group" to "N", "name" to "ZEBULON QUARTERMAIN", "postcode" to "13010000", "state" to "SP", "phone" to "00195550101"), job.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content })
+        assertEquals(mapOf("name" to "ZEBULON QUARTERMAIN", "address" to "", "city" to "", "postcode" to "13010000", "state" to "SP", "phone" to "00195550101", "rg" to "", "cic" to "", "birthday" to "", "group" to "N"), job.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content })
         assertEquals(1, shop.asked().count { it.endsWith("/add_job") })
         tap(R.string.buttonUndo)
         rule.until("the question") { rule.onAllNodesWithTextCount(word(R.string.undoAsk)) == 1 }
@@ -301,20 +301,25 @@ class WayTest {
         assertNotEquals(first, parts.db.get("shop"))
     }
 
+    /** The apps of earlier tests still look for their own shop, and the system gives an address out again. So a stranger may knock here first. */
     @Test fun `an answer that never ends is cut off, and says nothing about the entry`() {
         val far = java.net.ServerSocket(0)
-        val sender = kotlin.concurrent.thread {
-            far.accept().use { s ->
-                val out = s.getOutputStream()
-                out.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n".toByteArray())
-                try { while (true) out.write(ByteArray(65536) { ' '.code.toByte() }) } catch (_: java.io.IOException) { }
-            }
+        val mine = java.util.UUID.randomUUID().toString()
+        val hungUp = java.util.concurrent.CountDownLatch(1)
+        fun answer(s: java.net.Socket) = s.use {
+            if (s.getInputStream().bufferedReader().readLine()?.contains(mine) != true) return@use
+            val out = s.getOutputStream()
+            out.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n".toByteArray())
+            try { while (true) out.write(ByteArray(65536) { ' '.code.toByte() }) } catch (_: java.io.IOException) { hungUp.countDown() }
         }
-        val net = Net(parts.scope)
-        val reply = kotlinx.coroutines.runBlocking { net.call("GET", "http://127.0.0.1:${far.localPort}/", emptyMap(), null) }
-        assertTrue(reply.body.length > typing1994.logic.LONGEST_ANSWER)
-        sender.join(5000)
-        assertFalse("it hung up", sender.isAlive)
+        kotlin.concurrent.thread(isDaemon = true) {
+            try { while (true) far.accept().let { s -> kotlin.concurrent.thread(isDaemon = true) { answer(s) } } } catch (_: java.io.IOException) { }
+        }
+        java.net.Socket("127.0.0.1", far.localPort).use {
+            val reply = kotlinx.coroutines.runBlocking { Net(parts.scope).call("GET", "http://127.0.0.1:${far.localPort}/$mine", emptyMap(), null) }
+            assertTrue(reply.body.length > typing1994.logic.LONGEST_ANSWER)
+        }
+        assertTrue("it hung up", hungUp.await(5, java.util.concurrent.TimeUnit.SECONDS))
         far.close()
     }
 
@@ -337,7 +342,7 @@ class WayTest {
         open()
         val seen = typing1994.contract.RecordRow(41, parts.form.id, "7", 3, "a".repeat(64), mapOf("name" to "OLD NAME", "city" to "CAMPINAS"), "c".repeat(64))
         rule.runOnUiThread {
-            parts.phone.open(Found(seen, now.shopId!!)); parts.phone.change("name", WHO)
+            parts.phone.open(Found(seen, now.shopId!!, 1)); parts.phone.change("name", WHO)
             shop.set("""{"net":"refuse"}""")
             assertTrue(parts.phone.save(Words(rule.activity).reader))
             val entry = now.mine.single { it.id == parts.phone.shown }

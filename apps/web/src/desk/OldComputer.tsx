@@ -26,11 +26,16 @@ export function OldComputer({ state, tiny, onView, ...look }: Props) {
   const silent = machine === 'on' ? silentFor : undefined;
   return (
     <OldGlass
-      {...look} label={t(practising(now) ? 'practiceCopy' : 'windowProgram')} lang={form.oldLanguage} picture={now.page?.screen} box={machine === 'on' ? state.box : undefined} dark={machine === 'off'} canCopy onView={onView}
+      {...look} label={t(practising(now) ? 'practiceCopy' : 'windowProgram')} lang={form.oldLanguage} picture={now.sees ? now.page?.screen : undefined} box={machine === 'on' ? state.box : undefined} dark={machine === 'off'} canCopy onView={onView}
+      // The phone says what becomes of an entry. The old screen speaks only to the person who has its keyboard.
+      quiet={!(now.page?.keyboard?.holder === 'person' && now.page.keyboard.mine)}
       silentFor={silent} silentWords={silent === undefined ? undefined : t('silent', { count: Math.floor(silent / 1000) })}
     >
       {offered ? <PracticeOffer why={whyNone(state, t)} problem={now.practice === 'starting' || now.practice === 'open' ? undefined : now.practice} onStart={act.practise!} />
         : machine === 'starting' ? <WakeCard now={now} seconds={seconds} />
+          // It works, and this person may not see its screen.
+          : machine === 'on' && !now.sees ? <p className="old-none" role="status">{t('stepMachine')}</p>
+          : machine === 'checking' ? <p className="old-none" role="status">{t('refreshing')}</p>
           : machine === 'none' ? <p className="old-none" role="status">{whyNone(state, t)}</p> : undefined}
     </OldGlass>
   );

@@ -18,7 +18,7 @@ async function start({ name = `opening ${n++}`, pcs, change = (k) => k, waiting 
   let practice!: Practice;
   const open = (async (options: object) => (practice = await runPractice({ keep: change(await openKeep(name)), checker, computers: pcs, program, book }, { dark: 0, ...options } as Parameters<typeof runPractice>[1]))) as never;
   const kept = new Map<string, string>();
-  const session = openSession(() => ({ lasting: true, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => void kept.delete(k) }), Date.now).practice();
+  const session = openSession(() => ({ lasting: true, get length() { return kept.size; }, key: (i: number) => [...kept.keys()][i] ?? null, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => void kept.delete(k) }), Date.now).practice();
   const ids = waiting.map((who) => {
     const values = { name: who, postcode: '13010000', state: 'SP', group: 'N' };
     const e = { id: crypto.randomUUID(), kind: 'add' as const, formId: 'customer', formVersion: 1, values, send: values };
@@ -116,13 +116,17 @@ it('an entry of which nobody can tell stays on the list, however many come after
     pcs: oldComputers(await realChecker(), undefined, { after: (f) => (left-- > 0 ? edited(f, '5', { TELCLI: '(0019)555-0199' }) : f) }), waiting: ['SAMPLE, ANA'],
   });
   const { choose, close } = await line;
-  const others = (n: number) => { for (let i = 0; i < n; i++) session.remember({ ...session.mine()[0]!, id: crypto.randomUUID(), taken: true, unsure: undefined }); };
+  const others = (n: number) => { for (let i = 0; i < n; i++) session.remember({ ...session.mine()[0]!, id: crypto.randomUUID(), taken: true, heard: undefined }); };
   const there = () => session.mine().some((m) => m.id === ids[0]);
   await vi.waitFor(() => expect(practice().question()).toBeDefined(), { timeout: 4000 });
+  // What the page holds of it says the same, because it is written down again from there.
+  expect(now.get().mine.find((m) => m.id === ids[0])?.heard?.state).toBe('unsure');
   others(13);
   expect([there(), session.mine().length]).toEqual([true, 13]);
   await choose!('last', practice().question()!.number);
   await vi.waitFor(() => expect(now.get().stored?.size).toBe(1), { timeout: 4000 });
+  // Only the next picture of the book may say Saved of it, so that is not written down.
+  expect(session.mine().find((m) => m.id === ids[0])?.heard).toBeUndefined();
   others(1);
   expect([there(), session.mine().length]).toEqual([false, 12]);
   close();

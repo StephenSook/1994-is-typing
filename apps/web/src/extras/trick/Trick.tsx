@@ -68,7 +68,7 @@ function Choice({ phone, tricks, onSent, onBack }: { phone: PhoneModel; tricks: 
     if (going) return;
     tricks.arm(way);
     setGoing(true);
-    phone.fill({ boxes: Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value, confidence: 'sure' as const }])), unused: [] });
+    phone.fill(values, []);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { e.stopPropagation(); onBack(); }

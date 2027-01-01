@@ -8,7 +8,7 @@ import Testing
 
   // MARK: B. Saved needs a receipt of these exact words
 
-  @Test func a_receipt_with_hidden_boxes_is_still_held_against_the_words_of_this_entry() async throws {
+  @Test func a_receipt_is_held_against_the_words_of_this_entry() async throws {
     let two = try Two(), (_, id) = try await two.open("Ann")
     await two.taken(id)
     let good = two.good(id), name = good.receipt!.fields.firstIndex { $0.key == "name" }!
@@ -16,19 +16,19 @@ import Testing
       ("another person", { $0.fields[name] = .init(key: "name", asked: "BOB", shown: "ANN", found: "BOB", notSeenOnScreen: nil) }),
       ("another person on the screen", { $0.fields[name].shown = "BOB" }),
       ("another person in the file", { $0.fields[name].found = "BOB" }),
+      ("a hidden box that the form hides from nobody", { $0.hidden = [$0.fields.remove(at: name).key] }),
       ("the box is not in it", { $0.fields.remove(at: name) }),
       ("nothing about the file", { $0.fields[name].found = nil }),
     ]
     for (n, (why, change)) in wrong.enumerated() {
       var job = good
-      job.receipt!.hidden = true
       change(&job.receipt!)
       job.stateVersion = 5 + n
       two.world.snapshot(2 + n, [job])
       #expect(two.said(id) == .unsure, "\(why)")
     }
     var right = good
-    (right.receipt!.hidden, right.stateVersion) = (true, 90)
+    right.stateVersion = 90
     two.world.snapshot(90, [right])
     #expect(two.said(id) == .saved, "the control")
   }
@@ -49,13 +49,13 @@ import Testing
     #expect(say(13, "postcode", shown: "13010-000", found: "13010000") == .saved, "the pattern of the box")
     #expect(say(14, "postcode", shown: "13010-001", found: "13010000") == .unsure)
     #expect(say(15, "postcode", shown: "13010.000", found: "13010000") == .unsure, "another sign than the pattern has")
-    #expect(say(16, "code", shown: "00007", found: "7") == .saved, "a number")
+    #expect(say(16, "code", shown: "00007", found: "7") == .unsure, "the key of the record is a plain number")
     #expect(say(17, "name", shown: "A-B", found: "0A-B") == .unsure)
   }
   @Test func a_box_that_was_emptied_has_to_be_empty_in_the_file() {
     let row = Recorded.read(RecordRow.self, "shapes/record-row")
     let entry = Entry(id: newNumber(), kind: .edit, formId: "customer", formVersion: Form.sccvCustomer.version, values: ["city": ""], send: ["city": ""], record: row, at: Date())
-    func receipt(_ lines: [ReceiptView.Line]) -> ReceiptView { ReceiptView(jobId: entry.id, place: .cloud, kind: .edit, rev: 1, device: "yard", file: nil, rowsBefore: 22, rowsAfter: 22, ms: 1, fields: lines, hidden: false) }
+    func receipt(_ lines: [ReceiptView.Line]) -> ReceiptView { ReceiptView(jobId: entry.id, place: .cloud, kind: .edit, rev: 1, device: "yard", file: Form.sccvCustomer.file, changedRowKey: row.key, targetJobId: nil, goneRowKey: nil, laterJobsSame: nil, sameAsRev: nil, rowsBefore: 22, rowsAfter: 22, ms: 1, fields: lines, hidden: []) }
     let other = ReceiptView.Line(key: "name", asked: "ANN", shown: "ANN", found: "ANN", notSeenOnScreen: nil)
     #expect(receipt([other, .init(key: "city", asked: "", shown: "", found: "", notSeenOnScreen: nil)]).agrees(with: entry))
     #expect(!receipt([other]).agrees(with: entry))
@@ -138,14 +138,23 @@ import Testing
   @Test func a_search_result_opens_only_in_the_shop_where_it_was_found() async throws {
     let two = try Two()
     try await two.station.openGuestShop()
-    two.world.snapshot()
     let row = Recorded.read(RecordRow.self, "shapes/record-row")
     two.instead["find_records"] = { _ in (json([row]), 200) }
+    let early = try await two.station.find("customer", "MARIA")
+    #expect(two.station.shows(early[0]), "the control")
+    two.world.snapshot()
+    #expect(!two.station.shows(early[0]), "nobody knew the rights when it was asked for")
     let found = try await two.station.find("customer", "MARIA")
     let form = FormModel(two.station)
     form.open(found[0])
     #expect(form.row == row, "the control")
     form.another()
+    // The rights of this person go up. What was found before can hold what they may no longer see.
+    two.world.say(.snapshot(.init(headRev: 41, eventNo: 300, rightsVersion: 2, power: .on, paused: false, jobs: [])), 2)
+    form.open(found[0])
+    #expect(!two.station.shows(found[0]) && form.row == nil)
+    let again = try await two.station.find("customer", "MARIA")
+    #expect(two.station.shows(again[0]))
     try await two.station.join("abcd-1234")
     form.open(found[0])
     #expect(form.row == nil && form.isEmpty && form.trouble == .elsewhere)

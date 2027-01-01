@@ -25,7 +25,7 @@ it('a hundred thousand records with one key are refused before they are read', a
   file.set(new TextEncoder().encode(' 1'.repeat(count)), 65);
   const before = wasm.memory.buffer.byteLength;
   const meta = {
-    tables: [{ file: 'ONE.DBF', reader: 'dbf', keyColumn: 'ID', layout: null }],
+    tables: [{ file: 'ONE.DBF', reader: 'dbf', keyColumn: 'ID' }],
     storageTable: map.text.storage.table,
     files: [['ONE.DBF', file.length]],
     map: { ...map, programId: 'one', sideChanges: [], file: 'ONE.DBF', keyColumn: 'ID' },

@@ -41,6 +41,12 @@ def corrections(raw, boxes):
     return out
 
 
+def row_key(f, boxes):
+    """The box that holds the key of a record. When the program never shows the key, it is the program that picks it."""
+    box = next((b["key"] for b in boxes if b["column"] == f["keyColumn"]), None)
+    return {**({"box": box} if box else {}), "picked": f.get("picked", box is None)}
+
+
 def with_line(f, words, step):
     """The whole question line, for the steps where a recording or the source shows it."""
     line = f.get("lines", {}).get(words)
@@ -66,7 +72,8 @@ def main(root, raws):
         fixes = corrections(raw, boxes)
         write(f"{home}/corrections.json", {"program": program, "rawMap": "found.json" if raw else None, "why": "found.json is what find_boxes.py wrote, never edited. map.json is the corrected map. Each line below is one correction by hand.", "corrections": fixes})
         text = text_rule(program, f)
-        write(f"{home}/form.json", {"id": f["id"], "programId": program, "version": 1, "name": f["name"], "oldLanguage": f["language"], "text": text, "fields": f["fields"]})
+        fields = [{**x, **({"fixed": f["fixed"][x["key"]]} if x["key"] in f.get("fixed", {}) else {})} for x in f["fields"]]
+        write(f"{home}/form.json", {"id": f["id"], "programId": program, "version": 1, "name": f["name"], "oldLanguage": f["language"], "text": text, "file": f["file"], "rowKey": row_key(f, boxes), "fields": fields})
         row, title = f["title"]
         write(f"{home}/map.json", {
             "formId": f["id"], "programId": program, "version": 1, "startKeys": f["startKeys"], "pathKeys": f["pathKeys"], "boxes": boxes, "endKeys": [with_line(f, s.get("waitFor"), s) for s in f["endKeys"]], "leaveKeys": f["leaveKeys"],

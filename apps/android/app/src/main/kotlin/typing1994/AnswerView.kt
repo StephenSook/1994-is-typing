@@ -90,7 +90,7 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
             // This stays while its words change, so a screen reader says each change once.
             Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 when (say) {
-                    Say.Waiting -> Slips((told.status.position ?: 1) - 1)
+                    Say.Waiting -> Slips(((told.status.position ?: 1) - 1).toInt())
                     Say.WaitingOnPhone, Say.Offline -> Mark(Marks.noSignal, 28.dp, ink)
                     Say.Refused, Say.Dropped -> Mark(Marks.cross, 26.dp, ink)
                     Say.Saved, Say.ReadBack -> Mark(Marks.tick, 40.dp, look.ok)
@@ -352,7 +352,7 @@ private fun Proof(r: ReceiptView, entry: Mine) {
     var open by rememberSaveable { mutableStateOf(false) }
     val c = remember(r) { checksOf(r) }
     val checks = buildList {
-        if (r.fields.isNotEmpty() && !r.hidden) {
+        if (r.fields.isNotEmpty()) {
             add(c.screenRight to words.t(R.string.checkScreen, c.shown, c.shownOf) + if (c.hidden > 0) ". " + words.t(R.string.hidden, c.hidden) else "")
             add(c.fileRight to words.t(R.string.checkFile, c.found, c.of))
         }
@@ -367,7 +367,7 @@ private fun Proof(r: ReceiptView, entry: Mine) {
             Say(text, Type.label)
         }
     }
-    if (r.fields.isEmpty() || r.hidden || r.kind != JobKind.Add && r.kind != JobKind.Edit) return
+    if (r.fields.isEmpty() || r.kind != JobKind.Add && r.kind != JobKind.Edit) return
     Say(words.t(R.string.boxesMatch, r.fields.count { (it.notSeenOnScreen == true || shownRight(it)) && foundRight(it) }, r.fields.size), Type.button)
     for (b in r.fields) Column(Modifier.fillMaxWidth().background(look.paper, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(14.dp), Arrangement.spacedBy(8.dp)) {
         Say(fields.find { it.key == b.key }?.label ?: b.key, Type.button)

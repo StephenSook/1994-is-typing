@@ -19,6 +19,8 @@ extension KeptPlace { init(_ kept: KeptShop) { self.init(shopId: kept.shop.shopI
 /// One row of a search, with the shop where it was found. The same key is somebody else in another shop.
 public struct Found: Sendable, Equatable, Identifiable {
   public let row: RecordRow, shopId: String
+  /// The rights of this person when it was asked for (0 = nobody knew).
+  let rights: Int
   public var id: String { row.id }
 }
 
@@ -301,24 +303,38 @@ public struct Found: Sendable, Equatable, Identifiable {
     if link == .busy { later(20) { [weak self] in await self?.open() } }
   }
 
-  private func heard(_ next: Page) {
+  /// The entries in the last picture that nobody could read, just as the line gave them.
+  private var marks: [String: JobInSnapshot] = [:]
+
+  private func heard(_ said: Page) {
     guard link != .ended else { return }
+    let seen = marks
+    marks = said.early.merging(said.jobs) { $1 }.filter { $1.unread != nil }
+    let fresh = Set(marks.filter { seen[$0]?.unread != $1.unread }.keys)
+    var next = said
+    for (id, job) in said.jobs where job.unread != nil { next.jobs[id]?.stateVersion = max(job.stateVersion, highest(id), answers[id]?.stateVersion ?? 0) }
+    // What the database said before this counts no more. What it says from now on does.
+    for id in fresh { answers[id] = nil }
     // A page that heard nothing yet has no power. Until its first picture nobody knows how the book stands, so every answer of the
     // database is only for the time being. An entry on its way goes on without a new book, so an answer about it counts until the next
     // picture. The entries that the picture leaves out, or knows less of, are asked about again.
     let first = page?.power == nil && next.power != nil, picture = first || page?.eventNo != next.eventNo
-    let early = answers.filter { (first || picture && !$1.state.isSettled) && (next.jobs[$0]?.stateVersion ?? 0) < $1.stateVersion }.map(\.key)
+    // What was read under older rights can hold what this person may no longer see. This is the one place where it goes, so nothing that
+    // reads an answer has to ask for the rights.
+    let raised = page.map { $0.rights != 0 && $0.rights < next.rights } ?? false
+    func old(_ job: JobInSnapshot) -> Bool { job.rights != 0 && job.rights < next.rights }
+    let early = answers.filter { (first || old($1) || picture && !$1.state.isSettled) && (next.jobs[$0]?.stateVersion ?? 0) < $1.stateVersion }.map(\.key)
     // A book that went to another version can have undone an entry, so an old answer of the database counts no more.
     // One that is older than a state the machine once named does not come back either.
     let before = answers
     // Version 0 is the first one of a new book, so the head alone does not tell that there was a picture.
-    answers = first || page?.headRev != next.headRev ? [:] : answers.filter { $1.stateVersion >= next.omitted[$0] ?? 0 && !(picture && !$1.state.isSettled) }
+    answers = first || page?.headRev != next.headRev ? [:] : answers.filter { !old($1) && $1.stateVersion >= next.omitted[$0] ?? 0 && !(picture && !$1.state.isSettled) }
     page = next
+    letGo(next.shopId, next.rights)
     for id in early where id != looked { askQuietly(id) }
-    if let looked, before[looked] != nil, answers[looked] == nil, next.jobs[looked] == nil { askQuietly(looked) }
+    if let looked, before[looked] != nil || raised && line[looked] == nil, answers[looked] == nil, next.jobs[looked] == nil { askQuietly(looked) }
     if next.screen != nil || !sees { askedAt = nil }
-    for job in next.jobs.values { news(job) }
-    for job in next.early.values { news(job) }
+    for job in Array(next.jobs.values) + Array(next.early.values) where job.unread == nil || fresh.contains(job.id) { news(job) }
     // Something that a full phone heard, and this picture leaves the entry out or knows less of it. There may be room again.
     for entry in mine where unwritten.contains(entry.id) && next.jobs[entry.id] == nil { if let last = entry.last { write(last, entry.lastAt ?? clock.now()) } }
     if !next.needSnapshot {
@@ -344,6 +360,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     for stop in asking.values { stop() }
     asking = [:]
     (live, outbox, page, answers, failed, line, loose, looked, askedAt, withheld) = (nil, nil, nil, [:], [:], [:], [], nil, nil, [])
+    (rights, wiped, wiping) = (0, 0, 0)
     phone = PhoneState(offline: phone.offline)
   }
   /// A shop that is over, and nothing of it is left.
@@ -454,7 +471,9 @@ public struct Found: Sendable, Equatable, Identifiable {
     // What was written after the end of a shop waits for the next one.
     if link != .ended { entry.shopId = shop?.shopId }
     draftTurn += 1
+    let before = raises
     try await storage.keep(entry, life: life, turn: draftTurn)
+    raised(since: before)
     await reread()
     guard life == self.life else { throw Misuse.closed }
     guard let outbox, let shop, link != .ended, mayGo(entry) else { return }
@@ -489,11 +508,14 @@ public struct Found: Sendable, Equatable, Identifiable {
       // Two reads can come back in another order than they were made.
       guard turn == self.turn, life == self.life, kept.moment > readAt else { return }
       readAt = kept.moment
+      (rights, wiped) = (max(rights, kept.rights), max(wiped, kept.rights))
       let before = Dictionary(mine.map { ($0.id, $0) }) { a, _ in a }
       mine = kept.mine.map { entry in
+        var entry = entry
+        // The disk still owes the wipe, so what it gives back goes here again.
+        if kept.rights < rights { entry.letGo(under: rights) }
         // What was heard a moment ago may still be on its way to the disk.
         guard let last = before[entry.id]?.last, last.stateVersion > entry.last?.stateVersion ?? 0 else { return entry }
-        var entry = entry
         (entry.last, entry.lastAt) = (last, before[entry.id]?.lastAt)
         // Or the phone had no room for it at that moment. Without it an old answer could count again after the next start.
         write(last, entry.lastAt ?? clock.now())
@@ -510,9 +532,50 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// does not list the job any more.
   private func took(_ job: JobInSnapshot) {
     let known = max(page?.jobs[job.id]?.stateVersion ?? 0, answers[job.id]?.stateVersion ?? 0, highest(job.id))
-    guard job.stateVersion >= known else { return }
+    // What was said before the rights of this person changed says nothing any more.
+    guard job.stateVersion >= known, job.rights == 0 || job.rights >= page?.rights ?? 0 else { return }
     answers[job.id] = Page.latest(answers[job.id], job)
     news(job)
+  }
+  /// What counts of the word of the machine and that of the database. An answer that is still there beside a word that nobody could read came later.
+  /// The rights of this person in this shop, as the last picture said, also the last one before the app was closed.
+  private var rights = 0
+  /// The same for the disk. It goes up only after the wipe worked.
+  private var wiped = 0
+  /// The wipe that runs now.
+  private var wiping = 0
+  /// Goes up each time when the rights do. Whoever reads a record and writes it down looks if it did in between.
+  private(set) var raises = 0
+  /// The open forms. They let the record go too.
+  var onRaise: [() -> Void] = []
+  /// When the rights of this person went up, every copy of a record that this phone read goes, in memory and on the disk, and every receipt.
+  /// Each picture asks. So a wipe that found no room is tried again, and the open forms hear it only once.
+  private func letGo(_ shop: String, _ rights: Int) {
+    if self.rights < rights {
+      (self.rights, raises) = (rights, raises + 1)
+      for i in mine.indices where mine[i].shopId == shop { mine[i].letGo(under: rights) }
+      for form in onRaise { form() }
+    }
+    if max(wiped, wiping) < rights { wipe(shop, rights) }
+  }
+  private func wipe(_ shop: String, _ rights: Int) {
+    let turn = turn
+    wiping = rights
+    Task {
+      do {
+        try await storage.letGo(shop: shop, under: rights)
+        if turn == self.turn { wiped = max(wiped, rights) }
+      } catch { onError(error) }
+      if turn == self.turn, wiping == rights { wiping = 0 }
+      // The list can have been read a moment before.
+      await reread()
+    }
+  }
+  /// An entry was written down with a record that was read before the rights went up.
+  private func raised(since before: Int) { if before != raises, let shop { wipe(shop.shopId, rights) } }
+  private static func now(_ said: JobInSnapshot, _ answer: JobInSnapshot?) -> JobInSnapshot {
+    if said.unread != nil, let answer { return Page.latest(said, answer) }
+    return Page.latest(answer, said)
   }
   /// The highest version of a job that this phone ever heard of, also when nothing says so any more.
   private func highest(_ id: String) -> Int { max(page?.omitted[id] ?? 0, mine.first { $0.id == id }?.last?.stateVersion ?? 0) }
@@ -559,9 +622,17 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   public func find(_ formId: String, _ query: String) async throws -> [Found] {
     guard let backend, let shop else { throw Misuse.noShop }
-    let turn = turn, rows = try await backend.findRecords(formId, query)
+    let turn = turn, rights = page?.rights ?? 0, rows = try await backend.findRecords(formId, query)
     guard turn == self.turn else { throw Misuse.anotherShop }
-    return rows.map { Found(row: $0, shopId: shop.shopId) }
+    return rows.map { Found(row: $0, shopId: shop.shopId, rights: rights) }
+  }
+  /// May this row still be shown? What was found in one shop is somebody else in another, and what was found under older rights can hold
+  /// what this person may no longer see.
+  public func shows(_ found: Found) -> Bool { found.shopId == shop?.shopId && found.rights >= page?.rights ?? 0 }
+  /// One record as it is now.
+  func again(_ formId: String, _ row: Job.Row) async throws -> RecordRow {
+    guard let found = try await find(formId, row.key).first(where: { same($0.row.key, row.key) }), shows(found) else { throw Misuse.wrongAnswer }
+    return found.row
   }
   /// Reads one job from the database, for an entry that the machine did not list.
   public func read(_ id: String) async throws {
@@ -596,6 +667,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     for _ in 0..<4 {
       let (head, seen) = (page?.headRev, page?.power != nil), answer = try await backend.readJob(id)
       guard turn == self.turn else { return }
+      if answer.rights != 0, answer.rights < page?.rights ?? 0 { continue }
       if head == page?.headRev, seen == (page?.power != nil) { return took(answer) }
       // It does not count as the state of now, but its version stays known, also when the next question gets lost.
       news(answer)
@@ -644,9 +716,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func keep(_ entry: Entry) async throws -> String {
     guard let backend, let row = entry.row, entry.shopId == shop?.shopId else { throw Misuse.noShop }
     if let first = try await askedBefore(.edit, entry.id) { return first }
-    let turn = turn
-    guard let now = try await backend.findRecords(entry.formId, row.key).first(where: { same($0.key, row.key) }) else { throw Misuse.wrongAnswer }
-    guard turn == self.turn else { throw Misuse.anotherShop }
+    let now = try await again(entry.formId, row)
     var next = entry
     (next.id, next.kind, next.last, next.lastAt, next.noted, next.at) = (number(for: "keep", entry.id, String(now.rowVersion), now.hash), .edit, nil, nil, nil, clock.now())
     (next.record, next.row, next.over, next.replaces, next.kin, next.heirs) = (now, .init(now), entry.id, nil, nil, nil)
@@ -657,6 +727,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     guard let backend, let page else { throw Misuse.noShop }
     let turn = turn, preview = try await backend.previewUndo(id, head: page.headRev)
     guard turn == self.turn else { throw Misuse.anotherShop }
+    guard let preview else { throw Unclear.answer("The preview is still being made") }
     return preview
   }
   public func undo(_ preview: UndoPreview, of entry: Entry) async throws -> String { try await once("undo " + entry.id) { try await self.takeBack(preview, entry) } }
@@ -665,7 +736,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     if let first = try await askedBefore(.undo, entry.id) { return first }
     var next = entry
     (next.id, next.kind, next.last, next.lastAt, next.noted, next.at) = (number(for: "undo", preview.previewId), .undo, nil, nil, nil, clock.now())
-    (next.over, next.replaces, next.kin, next.heirs) = (entry.id, nil, nil, nil)
+    (next.over, next.goneRow) = (entry.id, preview.gone.first { row in Form.of(entry).map { same($0.file, row.file) } ?? false }?.key)
+    (next.replaces, next.kin, next.heirs, next.record) = (nil, nil, nil, nil)
     let id = next.id
     return try await asked(next) { try await backend.requestUndo(id, previewId: preview.previewId) }
   }
@@ -687,9 +759,10 @@ public struct Found: Sendable, Equatable, Identifiable {
     return nil
   }
   private func asked(_ entry: Entry, _ run: () async throws -> JobInSnapshot) async throws -> String {
-    let (turn, life) = (turn, life), before = mine.contains { $0.id == entry.id }
+    let (turn, life, raise) = (turn, life, raises), before = mine.contains { $0.id == entry.id }
     // Written down first: when the answer gets lost, the shop may have taken it, and the phone still knows its number.
     try await storage.remember(entry, life: life)
+    raised(since: raise)
     await reread()
     guard turn == self.turn else { throw Misuse.anotherShop }
     do {
@@ -744,11 +817,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     case before(JobInSnapshot, Date)
     case nothing
   }
+  /// The word of the machine and that of the database as one. Only what was said under the rights of now is still there.
+  private func live(_ id: String) -> JobInSnapshot? { page?.jobs[id].map { Self.now($0, answers[id]) } ?? answers[id] }
   private func known(_ id: String) -> Known {
     let entry = mine.first { $0.id == id }
-    var live = answers[id]
-    if let said = page?.jobs[id] { live = Page.latest(live, said) }
-    if let live, live.stateVersion >= highest(id) {
+    if let live = live(id), live.stateVersion >= highest(id) {
       let job = live.believed(for: entry)
       let open = live.state == .saved && live.proof(for: entry, head: page?.headRev) == .open
       // A book that this phone has not seen can have undone it.
@@ -779,7 +852,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     func say(_ name: Status.Name, asks: Bool = false, sent: Bool = false) -> Said { Said(status: Status(name: name, offline: phone.offline, waiting: phone.waiting), why: link == .ended ? .ended : nil, asks: asks, sent: sent) }
     let settled = (job ?? before?.0)?.state.isSettled == true, over = link == .ended
     // The shop calls it saved, and its receipt does not hold these words.
-    if job?.state == .unsure, (self.page?.jobs[id].map { Page.latest(answers[id], $0) } ?? answers[id])?.state == .saved { return say(.unsure, asks: !over) }
+    if job?.state == .unsure, live(id)?.state == .saved { return say(.unsure, asks: !over) }
     if !settled, failed[id] != nil { return say(.dropped) }
     if !settled, job == nil, before == nil, entry != nil, line[id] == nil, !loose.contains(id) { return say(.unsure, asks: !over, sent: true) } // asked for, and the answer got lost
     if !settled, over {

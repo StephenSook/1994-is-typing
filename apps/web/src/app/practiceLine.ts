@@ -5,11 +5,13 @@ import { clearPractice, openPractice, whyNot, type Practice } from '../local';
 import { forPractice } from '../local/sccv';
 import { openTricks } from '../local/tricks';
 import { wordsOf } from '../local/words';
-import { Ask } from '../phone/view/Ask';
+import { fits } from '../phone/match';
+import { heardOf } from '../phone/page';
 import { initial, receive } from '../phone/store';
-import { UNKNOWN, type Mine, type Session } from '../session';
-import { jobOf, type Line, type Now, type NowStore } from './now';
-import { keepsUnsure, withPage } from './withPage';
+import { Ask } from '../phone/view/Ask';
+import { UNKNOWN, waitsForPerson, type Mine, type Session } from '../session';
+import { jobOf, told, type Line, type Now, type NowStore } from './now';
+import { withPage } from './withPage';
 
 interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; onError?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
 
@@ -62,16 +64,27 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
     session.remember({ id, shopId: from.shopId, taken: true, kind: 'add', formId: form.id, formVersion: form.version, values, send: values });
     now.set({ mine: session.mine() });
   };
+  /** An entry that a person has to decide about stays on that list: session.ts. Of the others nothing is written down here, because the next picture proves them. */
+  const keepMarks = () => {
+    const { page, mine } = now.get();
+    let changed = false;
+    for (const { id, heard } of mine) {
+      const said = page ? heardOf(page, id) : undefined;
+      const next = waitsForPerson(said) ? said : undefined;
+      if (said && JSON.stringify(next) !== JSON.stringify(heard)) { session.know(id, { heard: next }); changed = true; }
+    }
+    if (changed) now.set({ mine: session.mine() });
+  };
   const stopLooking = () => { document.removeEventListener('visibilitychange', look); window.removeEventListener('storage', heard); };
   try {
     if (newBook) { await clear(); session.empty(); session.keepSetting(BOOK, crypto.randomUUID()); now.set({ mine: [] }); }
     practice = await open({
       onGone() { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
       onEvent(event) {
-        const page = receive(now.get().page ?? initial(event.shopId), event, Date.now());
+        const page = receive(now.get().page ?? { ...initial(event.shopId), local: (job) => fits(job, { ...told(now.get()), mode: 'practice' }) }, event, performance.now());
         if (practice) onTheList(practice);
         now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && known(practice, now)) });
-        keepsUnsure(session, now);
+        keepMarks();
         tricks.hears(event);
       },
     });
@@ -128,7 +141,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   // A question can be there from the start.
   onTheList(book);
   now.set({ practice: 'open', shop: true, shopId: book.shopId, ...known(book, now) });
-  keepsUnsure(session, now);
+  keepMarks();
   // Written while it was still starting, or when the page was closed too early. They get into the line in this order, before anything that comes later.
   // Nobody waits for them here: while the first one is typed, the page needs this line for the plug and for going away.
   for (const entry of session.waiting()) {
@@ -141,8 +154,6 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
     send: async (entry) => { await send(entry, entry.noted === 'missing'); }, ask, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
     cut, tricks: tricks.face, choose,
     takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot,
-    // The same entry under its own number. The copy looks first whether it can be in the book already.
-    keepMine: async (entry) => { await send(entry); return entry.id; },
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };
 }

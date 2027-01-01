@@ -10,6 +10,8 @@ interface Props {
   words: Said;
   invitation: string | null;
   session: Pick<Session, 'shop' | 'unsent' | 'lasting' | 'join'>;
+  /** From here on this is the tab that works. False: this browser has no room for another shop. */
+  begin: () => Promise<boolean>;
   /** Uses the invitation up. Null when this build has no address of a shop. */
   ask: ((invitation: string) => Promise<GuestShop>) | null;
   /** The browser is in the other shop now. */
@@ -17,7 +19,7 @@ interface Props {
 }
 
 /** Asks first. Nothing leaves this browser before the tap. */
-export function Join({ words, invitation, session, ask, onIn }: Props) {
+export function Join({ words, invitation, session, begin, ask, onIn }: Props) {
   const { t } = words;
   const [step, setStep] = useState<'ask' | 'joining' | 'gone' | 'again' | 'full'>('ask');
   const say = (title: string, more?: ReactNode, action?: ReactNode) => <Card words={words} title={title} action={action}>{more}</Card>;
@@ -33,7 +35,8 @@ export function Join({ words, invitation, session, ask, onIn }: Props) {
   const join = async () => {
     setStep('joining');
     try {
-      if (session.join(await ask(invitation))) onIn();
+      // An invitation works once, so the room is looked for first.
+      if (await begin() && session.join(await ask(invitation))) onIn();
       else setStep('full');
     } catch (error) {
       setStep(isGone(error) ? 'gone' : 'again');

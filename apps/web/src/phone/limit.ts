@@ -1,7 +1,12 @@
+import { fromText } from '@1994/contract';
+
 /** No answer that we ask for comes near this. A larger one is not read, so it cannot fill the memory of a phone. */
 export const MOST = 1024 * 1024;
 
-/** The same answer when it is small enough. Of a larger one only a broken beginning is left, so it counts like an answer that was cut off on the way: nobody knows what it said. */
+/**
+ * The same answer when it is small enough and written as the contract says. Of any other one only a broken beginning is left, so it counts like an
+ * answer that was cut off on the way: nobody knows what it said.
+ */
 export async function limited(response: Response): Promise<Response> {
   const { body, status, statusText, headers } = response;
   if (!body) return response;
@@ -20,5 +25,6 @@ export async function limited(response: Response): Promise<Response> {
   const all = new Uint8Array(size);
   let at = 0;
   for (const piece of pieces) { all.set(piece, at); at += piece.length; }
+  try { if (size && response.ok) fromText(new TextDecoder().decode(all)); } catch { return cut(); }
   return new Response(all, { status, statusText, headers });
 }

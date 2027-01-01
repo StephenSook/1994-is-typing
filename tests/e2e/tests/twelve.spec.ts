@@ -405,9 +405,11 @@ test('a chosen desk has its colours at once, also after a reload and before the 
   await page.keyboard.press('t');
   await page.getByRole('menuitemcheckbox', { name: 'Blueprint' }).click();
   expect(await paint()).toEqual(['rgb(42, 90, 156)', '#0f2f5e']);
-  await page.route(/\/assets\/Desk-/, () => new Promise(() => undefined)); // the desk never comes
+  let kept = 0;
+  await page.route(/\/assets\/WithDesk-/, () => { kept++; return new Promise(() => undefined); }); // the desk never comes
   await page.reload({ waitUntil: 'commit' });
   await expect(page.locator('.desk .office')).toBeAttached();
+  await expect.poll(() => kept, 'the page asked for the desk').toBeGreaterThan(0);
   await expect(page.locator('.win')).toHaveCount(0);
   expect(await paint()).toEqual(['rgb(42, 90, 156)', '#0f2f5e']);
 });

@@ -110,8 +110,21 @@ import Foundation
   }
 
   private func heard(_ text: String, from current: any LiveSocket) {
-    guard text.utf8.count <= Backend.longest, let event = try? Contract.read(LiveEvent.self, from: Data(text.utf8)), event.shopId == shopId else {
+    let event: LiveEvent
+    switch page.hear(text) {
+    case .event(let said, let whole):
+      event = said
+      if !whole { badMessages += 1 }
+    case .notOurs:
       badMessages += 1
+      return
+    case .lost:
+      badMessages += 1
+      // What it said can be anything, so nothing good is said any more until the machine has told it all again.
+      var next = page
+      next.needSnapshot = true
+      update(next)
+      if socket === current { askSnapshot() }
       return
     }
     let next = page.receive(event, at: clock.now())

@@ -23,7 +23,10 @@ import typing1994.contract.*
     val held: Boolean = false,
     /** Written by the first app only: a shop answered that it has this entry. Now `last` says it. */
     val taken: Boolean = false,
-    /** The whole record as it stood when the person opened it. So "Change it" stays a change of that record. */
+    /**
+     * The whole record as it stood when the person opened it. So "Change it" stays a change of that record. It goes when the rights of this
+     * person go up, and then "Change it" reads the record again.
+     */
     val record: RecordRow? = null,
     /** The last thing the shop said about it, and when. It is never shown as the present state. */
     val last: JobInSnapshot? = null,
@@ -32,6 +35,8 @@ import typing1994.contract.*
     val replaces: String? = null,
     /** The entry that this one takes back or insists on. So a second tap finds the first try, also under another number. */
     val over: String? = null,
+    /** The key of the record that goes away with the entry it takes back, from the preview that the person said yes to. */
+    val goneRow: String? = null,
     /** The first entry with these words, and every number under which they may be in a book. Set when they were taken up again. */
     val kin: String? = null,
     val heirs: List<String>? = null,
@@ -39,7 +44,19 @@ import typing1994.contract.*
     /** Some shop spoke about it. */
     val known get() = last != null || taken
     /** With the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late. */
-    fun heard(job: JobInSnapshot, at: Long): Mine = latest(last, job.believed(this)).let { if (it == last) this else copy(last = it, lastAt = at) }
+    fun heard(job: JobInSnapshot, at: Long): Mine {
+        if (!job.unread && last != null && last.stateVersion > job.stateVersion) return this
+        val said = job.believed(this)
+        // "Nobody can tell" was kept without its reason. So a word of the same version that can be read counts, but never after two different ones.
+        val own = last?.state == JobState.Unsure && !last.torn && said.state != JobState.Unsure && last.stateVersion == said.stateVersion
+        return (if (own) said else latest(last, said)).let { if (it == last) this else copy(last = it, lastAt = at) }
+    }
+    /** The rights went up, so what was read before can hold what this person may no longer see. What they typed stays. */
+    fun letGo(rights: Long): Mine = copy(record = null).under(rights)
+    /** Of the last word of the shop under older rights only the state and its time stay. */
+    fun under(rights: Long): Mine = if (last == null || last.rights >= rights || last.receipt == null && last.reason == null) this
+        // For the contract a job without its receipt is one whose receipt nobody can read here, so the next answer of the same version counts.
+        else copy(last = last.copy(receipt = null, reason = null, receiptTooLarge = if (last.receipt != null) true else last.receiptTooLarge))
     /** Only what the person wrote in the form can go back into it, or go out once more. Taking back an entry is no such thing. */
     val mayChange get() = kind == JobKind.Add || kind == JobKind.Edit && row != null
 }
@@ -55,6 +72,12 @@ fun bodyOf(e: Mine, shopId: String, deviceId: String) = Job(
 
 @Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet(), /** The shop where the record is, or where these words were written. Null = there was none. */ val shopId: String? = null, /** The refused entry whose words these were. */ val replaces: String? = null, /** Set when these words were in an entry before. */ val origin: Origin? = null) {
     val isEmpty get() = row == null && values.values.none { it.isNotEmpty() }
+    /** The record is known, and not one box of it. It has to be read again before anything is done with it. */
+    val isBare get() = row != null && row.values.isEmpty()
+    /** The rights went up: the boxes of the record go, and what the person typed stays. */
+    fun letGo() = if (row == null || isBare) this else copy(values = values.filter { (key, word) -> word != row.values[key].orEmpty() }, row = row.copy(values = emptyMap()))
+    /** The record as it is now, with what the person typed on top. It stays the version that they opened, so the shop can still tell when somebody else changed it. */
+    fun readAgain(now: RecordRow) = copy(values = now.values + values, row = now.copy(rowVersion = checkNotNull(row).rowVersion, hash = row.hash))
 }
 
 /** The boxes this draft sends. Of an old record only the changed ones go, so nothing else in it can be touched. */
@@ -72,7 +95,7 @@ data object Same : Ready
  * The first box that the old program needs and that this entry would leave empty. Null = it can be typed.
  * A change of a record sends only some boxes, so there only an emptied one counts.
  */
-fun missing(entry: Mine, form: Form, program: Program): String? = form.fields.filter { it.box.required && it.key !in program.byMachine }.find { f ->
+fun missing(entry: Mine, form: Form): String? = form.fields.filter { it.box.required && form.asks(it) }.find { f ->
     when (entry.kind) {
         JobKind.Add -> entry.send[f.key].isNullOrBlank()
         JobKind.Edit -> entry.send[f.key]?.isBlank() == true
@@ -80,19 +103,16 @@ fun missing(entry: Mine, form: Form, program: Program): String? = form.fields.fi
     }
 }?.key
 
-/** An entry ready to go, or the first box that needs the person. */
-fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String, Checked>, id: String, fixed: Vals = emptyMap()): Ready {
+/** An entry ready to go, or the first box that needs the person. The shop fills the boxes that nobody is asked for, so they never go out. */
+fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String, Checked>, id: String): Ready {
     fields.find { checks[it.key]?.problems?.isNotEmpty() == true }?.let { return Fix(it.key) }
     val values = linkedMapOf<String, String>()
     val send = linkedMapOf<String, String>()
-    // What nobody is asked for goes only into a new record.
-    if (draft.row == null) send += fixed
     for (f in sends(draft, fields)) {
         val raw = draft.values[f.key].orEmpty()
-        // An emptied box of an old record is a change too. An empty box of a new one is nothing.
-        if (raw.isBlank() && draft.row == null) continue
-        values[f.key] = raw
+        // Every box goes out, also an empty one, so that the shop knows that the person left it empty. In the list of words it is nothing.
         send[f.key] = checks.getValue(f.key).send.orEmpty()
+        if (raw.isNotBlank() || draft.row != null) values[f.key] = raw
     }
     if (draft.row != null && send.isEmpty()) return Same
     return Go(Mine(id, if (draft.row == null) JobKind.Add else JobKind.Edit, form.id, form.version, values, send, draft.row?.let { EditsRow(it.key, it.rowVersion, it.hash) }, shopId = draft.shopId, record = draft.row, replaces = draft.replaces))
@@ -110,7 +130,10 @@ class JobNumbers(private val next: () -> String) {
 /** Every box that must be filled in, or the first four when there is none. The others wait behind "More". */
 fun firstBoxes(fields: List<Field>): List<Field> = fields.filter { it.box.required }.ifEmpty { fields.take(4) }
 
-fun fieldsFor(form: Form, role: Role) = form.fields.filter { role !in it.hiddenFor }
+/** Nobody is asked for a fixed value, or for a key that the program picks. */
+private fun Form.asks(field: Field) = field.fixed == null && !isPicked(field.key)
+/** The boxes that this person fills. */
+fun fieldsFor(form: Form, role: Role) = form.fields.filter { role !in it.hiddenFor && form.asks(it) }
 
 /** A number pad has no slash. So the app puts it in while the person types, and never when they take letters away. */
 fun dateTyped(before: String, now: String, order: String): String {

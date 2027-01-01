@@ -40,7 +40,7 @@ export function counted(n: Numbers): Record<string, Record<string, number>> {
   for (const { point } of kills) points.set(point, (points.get(point) ?? 0) + 1);
   const sum = (key: string) => kills.reduce((all, r) => all + r[key], 0);
 
-  const spec = text('docs/spikes/2f.md').split('\n').filter((l) => /^\| [A-D] \|/.test(l));
+  const spec = text('docs/spikes/2f.md').split('\n').filter((l) => /^\| [A-DF] \|/.test(l));
   const large = text('spec/check.sh').match(/LossLimit = \d+\/LossLimit = (\d+)\//)!;
   const { wakes } = json('spikes/2b/results/main.json');
   const { many } = json('spikes/2b/results/many-10.json');
@@ -66,14 +66,14 @@ export function counted(n: Numbers): Record<string, Record<string, number>> {
   const screens = json('apps/web/test/look/frames/sccv.json').screens.length;
 
   return {
-    save: { boxes: same, oldRows: save.receipt.rowsBefore, newRows: save.receipt.rowsAfter - save.receipt.rowsBefore },
+    save: { boxes: same, notSent: save.receipt.fields.filter((f) => f.asked === undefined && f.found && f.shown === f.found).length, oldRows: save.receipt.rowsBefore, newRows: save.receipt.rowsAfter - save.receipt.rowsBefore },
     programs: { programs: n.programs.length },
     unseen: { blind: blind.length, blindLanded: blind.filter((l) => l.includes("'landed': True")).length, copies: Math.max(...later.map((l) => l.length)), landed: Math.min(...later.map((l) => l.filter((x) => x.includes('landed YES')).length)) },
     learn: { programs: learned.filter((p) => p.published).length, tests: least((p) => p.final.saved), fresh: least((p) => p.final.unseen), firstTry: learned.filter((p) => p.firstTry.published).length, passed: least((p) => p.again.at(-1)!.passed) },
     sealed: { runs: sealed('Form written').length, forms: sealed('Form written').filter((x) => x !== 'no').length, boxes: Math.min(...sealed('Real boxes found').map(parseFloat)), falseYes: sealed('False yes').reduce((all, x) => all + Number(x), 0) },
     refuse: { accepted: /for id in \[(.*?)\]/.exec(text('crates/check/tests/real_saves.rs'))![1]!.split(',').length, bytes: Number(/\^= (\d)/.exec(text('crates/check/tests/real_saves.rs'))![1]) },
     plug: { kills: kills.length, points: points.size, each: Math.min(...points.values()), lost: sum('lost'), doubled: sum('doubled') },
-    spec: { states: row('docs/spikes/2f.md', 'E, larger')[1]!, dropped: spec.length, loses: spec.filter((l) => /NeverLost|NoLoss/.test(l)).length, doubles: spec.filter((l) => /NeverDoubled/.test(l)).length, replacements: Number(large[1]), sales: Number(/\bSales = (\d+)/.exec(text('spec/Save.cfg'))![1]) },
+    spec: { states: row('docs/spikes/2f.md', 'E, larger')[1]!, dropped: spec.length, loses: spec.filter((l) => /NeverLost|NoLoss/.test(l)).length, doubles: spec.filter((l) => /NeverDoubled/.test(l)).length, twoJobs: spec.filter((l) => /OneJobPerDraft/.test(l)).length, replacements: Number(large[1]), sales: Number(/\bSales = (\d+)/.exec(text('spec/Save.cfg'))![1]) },
     wake: { wakes: wakes.length, slowest: Math.max(...wakes.map((w: { s: number }) => w.s)), same: wakes.filter((w: Record<string, boolean>) => w.same_screen && w.same_box && w.key_lands).length },
     many: { asked: many.asked, running: many.running, lastReady: Math.round(many.all_up_s) },
     access: { answers: Number(answers), expected: Number(expected), wrong: Number(wrong), visitors },

@@ -35,6 +35,10 @@
       "keyboard": "us 860",
       "provenLetters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,/-()"
     },
+    "file": "CVBCLIEN.DBF",
+    "rowKey": {
+      "picked": true
+    },
     "fields": [
       {
         "key": "name",

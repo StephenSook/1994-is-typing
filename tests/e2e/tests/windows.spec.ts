@@ -50,6 +50,10 @@ const JOBS: Record<string, (page: Page, own: string) => Promise<void>> = {
     await tabTo(page, 'Put it back');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('alertdialog')).toBeVisible();
+    // The words do not stand on the buttons.
+    const at = (what: string) => page.getByRole('alertdialog').locator(what).first().boundingBox();
+    const [line, button] = [(await at('p'))!, (await at('button'))!];
+    expect(button.y - line.y - line.height).toBeGreaterThanOrEqual(12);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('alertdialog')).toBeHidden();
     expect(await holder(page)).toBe('Put it back');

@@ -7,19 +7,58 @@ public struct JobInSnapshot: Contracted, Equatable {
   /// 0 = next.
   public var queuePosition: Int?
   public var reason: String?, receipt: ReceiptView?
+  /// The receipt did not fit into the message. So nobody can tell what is in the file, and no part of the app says Saved or Undone over it.
+  public var receiptTooLarge: Bool?
+  /// Nobody could read what the machine said of it last, and this names that one time. This app puts it there. It goes into no message and onto no disk.
+  public var unread: UUID?
+  /// The rights of this person when this was said (0 = nobody knows), and if two different things were said under one version. This app puts both there.
+  public var rights = 0, torn = false
+  private enum CodingKeys: CodingKey { case id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge }
   public func check() throws {
     try Rule.uuid(id, "id")
     try Rule.positive(stateVersion, "stateVersion")
     try Rule.count(queuePosition, "queuePosition")
     try receipt?.check()
-    try need(state != .saved || receipt != nil, "saved needs its receipt")
+    try need(receipt.map { $0.jobId == id && $0.kind == kind } ?? true, "the receipt of another job or kind")
+    try need(receiptTooLarge == nil || receiptTooLarge == true && receipt == nil && state != .waiting, "it has its receipt, or the receipt was too large")
+    try need(state != .saved || receipt != nil || receiptTooLarge == true, "saved needs its receipt")
     try need(state != .waiting || queuePosition != nil, "waiting needs its place in line")
+  }
+}
+
+/// How every database function gives back a job: with its shop, and with the draft it was made from.
+/// When two phones send one draft, both get the one job that was accepted, so its id can be the other phone's.
+/// rightsVersion = the number of what this person may see and do. Nothing that was read under another one is compared.
+public struct JobAnswer: Contracted, Equatable {
+  public var job: JobInSnapshot, shopId: String, rightsVersion: Int, draftId: String?
+  private enum Keys: CodingKey { case shopId, rightsVersion, draftId }
+  public init(job: JobInSnapshot, shopId: String, rightsVersion: Int, draftId: String? = nil) { (self.job, self.shopId, self.rightsVersion, self.draftId) = (job, shopId, rightsVersion, draftId) }
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: Keys.self)
+    shopId = try box.decode(String.self, forKey: .shopId)
+    rightsVersion = try box.decode(Int.self, forKey: .rightsVersion)
+    draftId = try box.decodeIfPresent(String.self, forKey: .draftId)
+    job = try JobInSnapshot(from: decoder)
+    job.rights = rightsVersion
+  }
+  public func encode(to encoder: any Encoder) throws {
+    var box = encoder.container(keyedBy: Keys.self)
+    try box.encode(shopId, forKey: .shopId)
+    try box.encode(rightsVersion, forKey: .rightsVersion)
+    try box.encodeIfPresent(draftId, forKey: .draftId)
+    try job.encode(to: encoder)
+  }
+  public func check() throws {
+    try Rule.uuid(shopId, "shopId")
+    try Rule.positive(rightsVersion, "rightsVersion")
+    if let draftId { try Rule.uuid(draftId, "draftId") }
+    try job.check()
   }
 }
 
 /// Everything the machine tells a phone. seq counts per connection. A gap asks for a new snapshot. An older fence is ignored.
 public struct LiveEvent: Contracted, Equatable {
-  public struct Snapshot: Codable, Sendable, Equatable { public var headRev: Int, eventNo: Int, power: Power, paused: Bool, jobs: [JobInSnapshot] }
+  public struct Snapshot: Codable, Sendable, Equatable { public var headRev: Int, eventNo: Int, rightsVersion: Int, power: Power, paused: Bool, jobs: [JobInSnapshot] }
   public struct FullScreen: Codable, Sendable, Equatable { public var frame: Int, rows: Int, cols: Int, cells: String, colours: String, cursor: [Int], table: String }
   public struct PartScreen: Codable, Sendable, Equatable {
     public struct Row: Codable, Sendable, Equatable { public var row: Int, cells: String, colours: String }
@@ -43,7 +82,8 @@ public struct LiveEvent: Contracted, Equatable {
     }
   }
   public struct Record: Codable, Sendable, Equatable {
-    public enum Op: String, Codable, Sendable { case upsert, delete }
+    /// too_large: the record changed and does not fit into a message, so what a phone knew of it is old.
+    public enum Op: String, Codable, Sendable { case upsert, delete, too_large }
     public var op: Op, rev: Int, formId: String, key: String, rowVersion: Int, hash: String?, values: Vals?
   }
   public struct Bytes: Codable, Sendable, Equatable { public var file: String, at: Int, hex: String }
@@ -122,6 +162,7 @@ public struct LiveEvent: Contracted, Equatable {
     case .snapshot(let v):
       try Rule.count(v.headRev, "headRev")
       try Rule.count(v.eventNo, "eventNo")
+      try Rule.positive(v.rightsVersion, "rightsVersion")
       try v.jobs.check()
       try need(v.jobs.allSatisfy { ($0.receipt?.rev ?? 0) <= v.headRev }, "a receipt from after the head")
     case .full(let v):
@@ -140,12 +181,12 @@ public struct LiveEvent: Contracted, Equatable {
       try cursor(v.cursor)
     case .box(let v):
       try Rule.uuid(v.jobId, "jobId")
-      try Rule.id(v.key, "key")
+      try Rule.field(v.key, "key")
     case .job(let v):
       try Rule.count(v.headRev, "headRev")
       try v.job.check()
       // Only a waiting job has a place in line, and it has nothing else.
-      try need(v.job.state == .waiting ? v.job.reason == nil && v.job.receipt == nil : v.job.queuePosition == nil, "a key that this state does not have")
+      try need(v.job.state == .waiting ? v.job.reason == nil && v.job.receipt == nil && v.job.receiptTooLarge == nil : v.job.queuePosition == nil, "a key that this state does not have")
       try need(v.job.state != .saved || v.job.reason == nil, "a saved job has no reason")
       try need((v.job.receipt?.rev ?? 0) <= v.headRev, "a receipt from after the head")
     case .record(let v):

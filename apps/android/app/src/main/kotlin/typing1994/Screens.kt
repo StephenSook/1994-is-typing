@@ -102,8 +102,9 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
             if (rows?.isEmpty() == true) Say(words.t(R.string.findNone), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
             if (parts.phone.trouble != null) Say(words.t(R.string.didNotWork), colour = LocalLook.current.stop)
         }
-        // What was found in another shop is of no use in this one.
-        rows.orEmpty().filter { it.shopId == now.shopId }.take(20).forEach { found -> GoRow(found.row.values[name] ?: found.row.key, found.row.key) { parts.phone.open(found); onBack() } }
+        // The rights of this person went up, so the rows are asked for again.
+        LaunchedEffect(now.page?.rights) { if (rows.orEmpty().any { it.shopId == now.shopId && !now.shows(it) }) look() }
+        rows.orEmpty().filter(now::shows).take(20).forEach { found -> GoRow(found.row.values[name] ?: found.row.key, found.row.key) { parts.phone.open(found); onBack() } }
     }
 }
 

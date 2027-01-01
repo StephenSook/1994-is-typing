@@ -57,9 +57,10 @@
 .slips-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 14px; min-height: 26px; }
 .slips-list li + li { border-top: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
 .slips-list bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.slips-list span:last-child { flex: none; color: var(--soft); }
+.slips-list small, .slips-list span:last-child { flex: none; color: var(--soft); }
+.slips-list small { margin-inline-start: auto; font: inherit; }
 .slips-list li[data-state='typing'] { background: #ffe23d; color: #15181a; }
-.slips-list li[data-state='typing'] span:last-child { color: #15181a; }
+.slips-list li[data-state='typing'] :is(span, small) { color: #15181a; }
 
 /* Shop files */
 .copies-scroll { max-height: 176px; overflow-y: auto; }

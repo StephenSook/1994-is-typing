@@ -150,18 +150,57 @@ public struct ReceiptDraft: Contracted, Equatable {
 }
 
 /// What a visitor may see. place says where it was typed: a practice receipt is never called saved.
+/// An add and an edit name the record that changed, and its file. An undo names the entry it took back, the record that is gone and its file.
+/// A restore names the revision that the book is equal to now.
 public struct ReceiptView: Contracted, Equatable {
   public struct Line: Codable, Sendable, Equatable { public var key: String, asked: String?, shown: String?, found: String?, notSeenOnScreen: Bool? }
-  public var jobId: String, place: Place, kind: JobKind, rev: Int, device: String, file: String?, rowsBefore: Int?, rowsAfter: Int?, ms: Int, fields: [Line]
-  /// True when fields were taken out for this role.
-  public var hidden: Bool
+  /// The old program lists the name of `key` only once in this index, and it lists `sameAs`. A note and no proof: it never makes an entry Saved
+  /// and never takes that away.
+  public struct NotInIndex: Codable, Sendable, Equatable { public var file: String, key: String, index: String, sameAs: String }
+  public var jobId: String, place: Place, kind: JobKind, rev: Int, device: String, file: String?, changedRowKey: String?
+  public var targetJobId: String?, goneRowKey: String?, laterJobsSame: Bool?, sameAsRev: Int?, rowsBefore: Int?, rowsAfter: Int?, ms: Int, fields: [Line]
+  /// The edit changed a box that this person may not see.
+  public var restricted: Bool?
+  /// The boxes of this entry that this person may not see.
+  public var hidden: [String]
+  public var notInIndex: [NotInIndex]?, notInIndexMore: Int?
   public func check() throws {
     try Rule.uuid(jobId, "jobId")
     try Rule.positive(rev, "rev")
     try Rule.count(rowsBefore, "rowsBefore")
     try Rule.count(rowsAfter, "rowsAfter")
     try Rule.count(ms, "ms")
-    for f in fields { try Rule.id(f.key, "fields.key") }
+    try Rule.letters(device, 0...80, "device")
+    for key in fields.map(\.key) + hidden { try Rule.field(key, "a box") }
+    try need(Set(fields.map(\.key) + hidden).count == fields.count + hidden.count, "a box is there once, or hidden once")
+    try need(restricted == nil || restricted == true && kind == .edit, "only an edit can change a part that this person cannot see")
+    try checkNotes()
+    if let changedRowKey { try Rule.text(changedRowKey, "changedRowKey") }
+    let typed = kind == .add || kind == .edit
+    try need(typed ? changedRowKey != nil || place == .old_pc : changedRowKey == nil, "an add and an edit name the record that changed, and nothing else does")
+    if let file { try Rule.text(file, "file") }
+    try need(file != nil || !(kind == .undo || typed && place != .old_pc), "it names the file")
+    try need((sameAsRev != nil) == (kind == .restore), "a restore, and nothing else, names the revision that it is equal to")
+    try Rule.count(sameAsRev, "sameAsRev")
+    try need(sameAsRev ?? 0 < rev, "a restore is equal to an older revision")
+    guard kind == .undo else { return try need(targetJobId == nil && goneRowKey == nil && laterJobsSame == nil, "only an undo takes something back") }
+    try Rule.uuid(targetJobId ?? "", "targetJobId")
+    try Rule.text(goneRowKey ?? "", "goneRowKey")
+    try need(laterJobsSame == true, "the later entries are not the same")
+    try need(rowsAfter.map { $0 + 1 } == rowsBefore && rowsBefore != nil, "an undo leaves one row less")
+  }
+  private func checkNotes() throws {
+    let notes = notInIndex ?? []
+    try need(notInIndex == nil || (1...20).contains(notes.count) && kind != .restore, "from 1 to 20 notes, and none for a restore")
+    for n in notes {
+      for (v, name) in [(n.file, "file"), (n.key, "key"), (n.index, "index"), (n.sameAs, "sameAs")] { try Rule.text(v, name) }
+      try need(!same(n.key, n.sameAs) && !(kind == .undo && goneRowKey.map { same($0, n.key) } == true), "the note names two records, and the first is in the book")
+    }
+    for (i, n) in notes.enumerated() { try need(!notes[..<i].contains { same($0.file, n.file) && same($0.key, n.key) && same($0.index, n.index) }, "one note for a record and an index") }
+    if let notInIndexMore {
+      try Rule.positive(notInIndexMore, "notInIndexMore")
+      try need(notes.count == 20, "more only after a full list")
+    }
   }
 }
 
@@ -170,7 +209,7 @@ public struct RecordRow: Contracted, Equatable, Hashable, Identifiable {
   public var rev: Int, formId: String, key: String, rowVersion: Int, hash: String, values: Vals, copy: String
   public var id: String { key }
   public func check() throws {
-    try Rule.positive(rev, "rev")
+    try Rule.count(rev, "rev")
     try Rule.id(formId, "formId")
     try Rule.text(key, "key")
     try Rule.positive(rowVersion, "rowVersion")

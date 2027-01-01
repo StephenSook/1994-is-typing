@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { ForgetQuestion } from '../../src/desk/Question';
 import { atRest, openNow } from '../../src/app/now';
 import type { PhoneModel } from '../../src/app/usePhone';
+import { askNote } from '../../src/phone/view/askNote';
 import { Careful } from '../../src/phone/view/Careful';
 import { Note, noteFor } from '../../src/phone/view/Note';
 import { loadWords } from '../../src/words';
@@ -26,8 +27,8 @@ it('"Forget everything": one more entry that no shop has', async () => {
 
 it('"Save it again?" about another entry', async () => {
   const words = await loadWords('en');
-  const note = (kin: string) => noteFor({ now: openNow(atRest(true, [], 0)).get(), ask: { n: 0 }, draft: { values: {}, unsure: [], kin }, doubt: true, saveTwice: nothing } as unknown as PhoneModel, words.t);
-  const page = (kin: string) => <WordsContext value={words}><Note note={note(kin)} later={{ Careful } as never} /></WordsContext>;
+  const note = (kin: string) => noteFor({ now: openNow(atRest(true, [], 0)).get(), ask: { n: 0 }, draft: { values: {}, unsure: [], kin }, doubt: true, saveTwice: nothing, later: { parts: { askNote } } } as unknown as PhoneModel, words.t);
+  const page = (kin: string) => <WordsContext value={words}><Note note={note(kin)} t={words.t} later={{ Careful } as never} /></WordsContext>;
   const view = render(page('one'));
   const button = view.getByRole('button', { name: words.t('buttonTwice') });
   await ready(button);
