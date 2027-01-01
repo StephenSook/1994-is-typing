@@ -10,6 +10,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -295,6 +297,69 @@ class SameTest {
         assertNotEquals(Say.Checking, line.says())
         settle()
         assertEquals(Say.Saved, line.says())
+    }
+
+    /**
+     * The rights of this person go up, and the new picture does not list the entry. What was read under the old rights is not shown until
+     * the shop answers again. Both ways are tried: the phone was told by the database, or by the picture before.
+     */
+    @Test fun `what was read under older rights is not shown when the new picture leaves the entry out`() {
+        for (listed in listOf(false, true)) runTest {
+            server()
+            val line = line()
+            line.post(entry()); settle()
+            fun picture(seq: Long, rights: Long, vararg jobs: JobInSnapshot) =
+                wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = 41, eventNo = 100 + seq, rightsVersion = rights, jobs = jobs.toList()))
+            if (listed) picture(1, 1, saved()) else picture(1, 1)
+            answers["read_job"] = { say(saved()) }
+            line.read(entry().id); settle()
+            assertEquals("the control", Say.Saved, line.says())
+            assertTrue("the control", line.news.value.job(entry().id)!!.receipt!!.fields.isNotEmpty())
+            val gate = CompletableDeferred<Unit>()
+            var reads = 0
+            val hidden = saved().with { copy(fields = emptyList(), hidden = fields.map { it.key }) }
+            answers["read_job"] = { reads += 1; gate.await(); Reply(200, JsonObject(answerOf(hidden, shop.shopId).jsonObject + ("rightsVersion" to JsonPrimitive(2))).toString()) }
+            picture(2, 2); settle()
+            assertEquals(1, reads)
+            assertEquals(null, line.news.value.answers[entry().id])
+            assertEquals(null, line.news.value.job(entry().id))
+            assertNotEquals(Say.Saved, line.says())
+            gate.complete(Unit); settle()
+            assertTrue(line.news.value.job(entry().id)!!.receipt!!.fields.isEmpty())
+            assertEquals(1, reads)
+            line.close()
+            keep.all.clear(); keep.lines.clear(); wires.clear(); asked.clear()
+        }
+    }
+
+    /**
+     * What was read under older rights does not stay on this phone either, also when the app was closed while they went up. The state and its
+     * time stay, and the next answer of the same version counts.
+     */
+    @Test fun `what was read under older rights leaves the disk`() {
+        for (closed in listOf(false, true)) runTest {
+            keep.all.clear(); keep.lines.clear(); wires.clear()
+            server()
+            var line = line()
+            line.post(entry()); settle()
+            fun picture(seq: Long, rights: Long, vararg jobs: JobInSnapshot) =
+                wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = 41, eventNo = 100 + seq, rightsVersion = rights, jobs = jobs.toList()))
+            val file = saved().receipt!!.file!!
+            fun onDisk() = keep.all.values.any { file in it }
+            picture(1, 1, saved()); settle()
+            assertTrue("the control", onDisk() && line.says() == Say.Saved)
+            if (closed) { line.close(); line = line(); line.look(); settle() }
+            answers["read_job"] = { throw OFFLINE }
+            picture(if (closed) 1 else 2, 2); settle()
+            assertFalse(onDisk())
+            fun last() = line.news.value.mine.single().last!!
+            assertEquals(Triple(JobState.Saved, 4L, null), Triple(last().state, last().stateVersion, last().receipt))
+            assertNotEquals(Say.Saved, line.says())
+            picture(if (closed) 2 else 3, 2, saved()); settle()
+            assertEquals(Say.Saved, line.says())
+            assertEquals(line.news.value.job(entry().id), last())
+            line.close()
+        }
     }
 
     // ---------- while everything is deleted ----------

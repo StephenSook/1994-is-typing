@@ -187,12 +187,22 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     fun remember(entry: Mine) = put(mapOf("mine" to json(mines, mine().filterNot { it.id != entry.id && it.kind == entry.kind && it.over != null && it.over == entry.over && !it.known }.with(entry))))
     fun note(id: String, noted: String) = put(mapOf("mine" to json(mines, mine().map { if (it.id == id) it.copy(noted = noted) else it })))
 
+    /** The rights of this person in each shop, as the last picture said. */
+    private val rights = mutableMapOf<String?, Long>()
+    /** Nothing that was read in this shop under older rights stays on this phone. */
+    fun forget(shopId: String, rights: Long) {
+        this.rights[shopId] = rights
+        val now = mine()
+        val next = now.map { if (it.shopId == shopId) it.under(rights) else it }
+        if (next != now) put(mapOf("mine" to json(mines, next)))
+    }
+
     /**
      * Whatever the shop says about an entry: it has it. So the entry waits for nothing here, an earlier refusal was not the last word, and the
      * highest version stays beside it, whatever comes late and after every restart.
      */
     fun hear(job: JobInSnapshot, at: Long) = keep.step {
-        lists(waiting().filter { it.id != job.id }, mine().map { if (it.id == job.id) it.heard(job, at) else it })
+        lists(waiting().filter { it.id != job.id }, mine().map { if (it.id == job.id) it.heard(job, at).under(rights[it.shopId] ?: 0) else it })
         last()?.let { stores(it.shopId).forget(job.id) }
     }
 

@@ -171,7 +171,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (shown != null && !draft.isEmpty) { shown = null; trouble = null; mayDouble = false } else fresh()
     }
     /** Not into another shop than the one where it was found. */
-    fun open(found: Found) { if (found.shopId == line.shopId && !over) fresh(DraftEntry(found.row.values, found.row, shopId = found.shopId)) else trouble = if (over) Trouble.Failed else Trouble.Elsewhere }
+    fun open(found: Found) { if (found.shopId == line.shopId && line.news.value.shows(found) && !over) fresh(DraftEntry(found.row.values, found.row, shopId = found.shopId)) else trouble = if (over) Trouble.Failed else Trouble.Elsewhere }
 
     fun show(id: String) {
         shown = id

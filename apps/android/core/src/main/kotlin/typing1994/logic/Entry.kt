@@ -42,11 +42,16 @@ import typing1994.contract.*
     val known get() = last != null || taken
     /** With the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late. */
     fun heard(job: JobInSnapshot, at: Long): Mine {
+        if (!job.unread && last != null && last.stateVersion > job.stateVersion) return this
         val said = job.believed(this)
         // "Nobody can tell" was kept without its reason. So a word of the same version that can be read counts, but never after two different ones.
         val own = last?.state == JobState.Unsure && !last.torn && said.state != JobState.Unsure && last.stateVersion == said.stateVersion
         return (if (own) said else latest(last, said)).let { if (it == last) this else copy(last = it, lastAt = at) }
     }
+    /** Without what was read under older rights: it can hold what this person may no longer see. Only the state and its time stay. */
+    fun under(rights: Long): Mine = if (last == null || last.rights >= rights || last.receipt == null && last.reason == null) this
+        // For the contract a job without its receipt is one whose receipt nobody can read here, so the next answer of the same version counts.
+        else copy(last = last.copy(receipt = null, reason = null, receiptTooLarge = if (last.receipt != null) true else last.receiptTooLarge))
     /** Only what the person wrote in the form can go back into it, or go out once more. Taking back an entry is no such thing. */
     val mayChange get() = kind == JobKind.Add || kind == JobKind.Edit && row != null
 }

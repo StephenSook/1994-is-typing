@@ -27,7 +27,11 @@ enum class Link {
 }
 
 /** One row of a search, with the shop where it was found. The same key is somebody else in another shop. */
-data class Found(val row: RecordRow, val shopId: String)
+data class Found(
+    val row: RecordRow, val shopId: String,
+    /** The rights of this person when it was asked for (0 = nobody knew). */
+    val rights: Long = 0,
+)
 
 /** Everything the app knows about the old computer, in one place. Line writes it, the screens only read it. */
 data class Now(
@@ -72,8 +76,10 @@ data class Now(
     /** It was so once. Nobody can say at this moment whether it still is. */
     private data class Past(val job: JobInSnapshot, val at: Long?) : Known
 
-    /** An answer from before the rights of this person changed says nothing any more. */
-    private fun live(id: String): JobInSnapshot? = page?.jobs?.get(id).let { said -> answers[id]?.takeIf { it.rights == 0L || it.rights >= (page?.rights ?: 0) }?.let { latest(said, it) } ?: said }
+    /** The word of the machine and that of the database as one. Only what was said under the rights of now is still there. */
+    private fun live(id: String): JobInSnapshot? = page?.jobs?.get(id).let { said -> answers[id]?.let { latest(said, it) } ?: said }
+    /** May this row still be shown? What was found under older rights can hold what this person may no longer see. */
+    fun shows(found: Found) = found.shopId == shopId && (found.rights == 0L || found.rights >= (page?.rights ?: 0))
     /** The highest version of a job that this phone ever heard of, also when nothing says so any more. */
     internal fun highest(id: String): Long = maxOf(page?.omitted?.get(id) ?: 0, mine.find { it.id == id }?.last?.stateVersion ?: 0)
     private fun known(id: String): Known? {
@@ -238,7 +244,7 @@ class Line(
     private fun answered(job: JobInSnapshot) {
         val was = state.value
         if (job.stateVersion < maxOf(was.page?.jobs?.get(job.id)?.stateVersion ?: 0, was.answers[job.id]?.stateVersion ?: 0, was.highest(job.id))) return
-        state.update { it.copy(answers = it.answers + (job.id to latest(it.answers[job.id], job))) }
+        state.update { if (job.rights != 0L && job.rights < (it.page?.rights ?: 0)) it else it.copy(answers = it.answers + (job.id to latest(it.answers[job.id], job))) }
         heard(job)
     }
     /** The entry that the person looked at last. When the book changes, it is asked about again. */
@@ -439,6 +445,11 @@ class Line(
         fun known(job: JobInSnapshot) = if (!job.unread) job else job.copy(stateVersion = maxOf(job.stateVersion, state.value.highest(job.id), state.value.answers[job.id]?.stateVersion ?: 0))
         val page = said.copy(jobs = said.jobs.mapValues { known(it.value) })
         state.update { it.copy(answers = it.answers - fresh) }
+        if (before.page?.rights != page.rights) {
+            unwritten.replaceAll { id, said -> before.mine.find { it.id == id }?.copy(last = said.first)?.under(page.rights)?.last?.let { it to said.second } ?: said }
+            try { session.forget(page.shopId, page.rights) } catch (e: NoRoom) { onError(e) }
+            state.update { it.copy(mine = it.mine.map { m -> if (m.shopId == page.shopId) m.under(page.rights) else m }) }
+        }
         onPageNow(page)
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
@@ -448,19 +459,22 @@ class Line(
         // Every answer from before the first picture was only for the time being, and one about an entry on its way counts until the next
         // picture. The entries that the picture leaves out, or knows less of, are asked about again.
         val first = before.page?.power == null && page.power != null
-        val early = before.answers.filter { (id, job) -> (first || before.page?.eventNo != page.eventNo && !job.state.settled) && (page.jobs[id]?.stateVersion ?: 0) < job.stateVersion }.keys
+        val early = before.answers.filter { (id, job) -> (first || job.isOlderThan(page) || before.page?.eventNo != page.eventNo && !job.state.settled) && (page.jobs[id]?.stateVersion ?: 0) < job.stateVersion }.keys
         for (id in early) if (id != looked) scope.launch { quietly { check(id) } }
         val id = looked ?: return
-        if (id in before.answers && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { check(id) } }
+        val raised = before.page != null && before.page.rights != 0L && before.page.rights < page.rights
+        if ((id in before.answers || raised && id !in state.value.line) && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { check(id) } }
     }
 
+    private fun JobInSnapshot.isOlderThan(page: Page) = rights != 0L && rights < page.rights
     private fun onPageNow(page: Page) = state.update { was ->
         // A book that went to another version can have undone an entry, so an old answer of the database counts no more.
         // Until the first picture nobody knows how the book stands. Version 0 is the first one of a new book, and a page that heard nothing yet
         // has no power, so that tells the first picture and not the head.
         val answers = if (was.page?.power == null && page.power != null || was.page?.headRev != page.headRev) emptyMap() else was.answers.filter { (id, job) ->
             // An entry on its way goes on without a new book. So after each picture only what was over by then is still known.
-            job.stateVersion >= (page.omitted[id] ?: 0) && (job.state.settled || was.page.eventNo == page.eventNo)
+            // What was read under older rights can hold what this person may no longer see. This is the one place where it goes.
+            !job.isOlderThan(page) && job.stateVersion >= (page.omitted[id] ?: 0) && (job.state.settled || was.page.eventNo == page.eventNo)
         }
         val next = was.copy(page = page, answers = answers, link = if (page.needSnapshot) was.link else Link.Open)
         val at = next.box?.let { (_, key) -> form.fields.find { it.key == key }?.box?.at }
@@ -579,7 +593,8 @@ class Line(
         checkNotNull(ensureShop()) { "The shop is over" }
         val asked = life
         val here = checkNotNull(shop).shopId
-        return api!!.findRecords(form.id, query).ifStill(asked).map { Found(it, here) }
+        val rights = state.value.page?.rights ?: 0
+        return api!!.findRecords(form.id, query).ifStill(asked).map { Found(it, here, rights) }
     }
     suspend fun previewUndo(jobId: String): UndoPreview { val asked = life; return checkNotNull(api).previewUndo(jobId, state.value.page?.headRev ?: 0).ifStill(asked) ?: throw UnclearAnswer("The preview is still being made") }
 
