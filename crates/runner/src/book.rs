@@ -123,6 +123,15 @@ pub fn lay_out(folder: &Path, fixed: &Files, book: &Files) -> Result<(), BookErr
     Ok(())
 }
 
+/// The old program runs as another user than we do. It gets this folder and nothing else.
+pub fn give_to(folder: &Path, user: u32) -> io::Result<()> {
+    use std::os::unix::fs::chown;
+    for entry in fs::read_dir(folder)? {
+        chown(entry?.path(), Some(user), Some(user))?;
+    }
+    chown(folder, Some(user), Some(user))
+}
+
 /// The book as it lies in the folder now. The caller has seen that the emulator holds none of its files open.
 pub fn freeze(folder: &Path, fixed: &Files) -> Result<Files, BookError> {
     let mut found: BTreeMap<_, _> = read_folder(folder)?;
