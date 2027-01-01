@@ -33,6 +33,7 @@
     <string name="cameraOff">Esta app no puede usar la cámara.</string>
     <string name="capitals">%1$s convierte las letras sin acento en mayúsculas.</string>
     <string name="century">Revisa el año completo.</string>
+    <string name="checkArrived">Comprobando si llegó</string>
     <string name="checkFile">Coinciden en el archivo (%1$s/%2$s)</string>
     <string name="checkRows">Coincide el total de filas</string>
     <string name="checkScreen">Coinciden en pantalla (%1$s/%2$s)</string>
@@ -145,7 +146,6 @@
     <string name="scanWrong">Este número de bastidor no cuadra. Escanéalo otra vez.</string>
     <string name="sendLater">Se enviará al volver la conexión.</string>
     <string name="sent">El teléfono envió</string>
-    <string name="sentNoAnswer">Enviado, aún sin respuesta</string>
     <string name="setAsideHint">Dejamos de intentarlo. Sigue el próximo registro.</string>
     <string name="set_aside">Apartado</string>
     <string name="settings">Ajustes</string>

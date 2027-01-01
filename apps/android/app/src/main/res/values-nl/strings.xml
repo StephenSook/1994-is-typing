@@ -32,6 +32,7 @@
     <string name="cameraOff">Deze app mag de camera niet gebruiken.</string>
     <string name="capitals">%1$s zet letters zonder accent om in hoofdletters.</string>
     <string name="century">Controleer het hele jaartal.</string>
+    <string name="checkArrived">We kijken of het is aangekomen</string>
     <string name="checkFile">Klopt in het bestand (%1$s/%2$s)</string>
     <string name="checkRows">Aantal rijen klopt</string>
     <string name="checkScreen">Klopt op het scherm (%1$s/%2$s)</string>
@@ -143,7 +144,6 @@
     <string name="scanWrong">Dit chassisnummer klopt niet. Scan het nog eens.</string>
     <string name="sendLater">Verzending zodra er weer verbinding is.</string>
     <string name="sent">Telefoon stuurde</string>
-    <string name="sentNoAnswer">Verstuurd, nog geen antwoord</string>
     <string name="setAsideHint">We zijn gestopt. De volgende invoerregel gaat door.</string>
     <string name="set_aside">Apart gezet</string>
     <string name="settings">Instellingen</string>

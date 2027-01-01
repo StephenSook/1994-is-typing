@@ -36,6 +36,7 @@
     <string name="cameraOff">لا يمكن لهذا التطبيق استخدام الكاميرا.</string>
     <string name="capitals">يحوّل %1$s الحروف العادية إلى حروف كبيرة.</string>
     <string name="century">راجع السنة كاملة.</string>
+    <string name="checkArrived">نتحقق مما إذا كان قد وصل</string>
     <string name="checkFile">تطابق في الملف (%1$s/%2$s)</string>
     <string name="checkRows">عدد الصفوف مطابق</string>
     <string name="checkScreen">تطابق على الشاشة (%1$s/%2$s)</string>
@@ -151,7 +152,6 @@
     <string name="scanWrong">رقم الهيكل هذا غير صحيح. امسحه مرة أخرى.</string>
     <string name="sendLater">سيُرسل عند عودة الاتصال.</string>
     <string name="sent">أرسل الهاتف</string>
-    <string name="sentNoAnswer">أُرسل، ولا رد بعد</string>
     <string name="setAsideHint">توقفنا عن المحاولة. الآن دور الإدخال التالي.</string>
     <string name="set_aside">وُضع جانبًا</string>
     <string name="settings">الإعدادات</string>

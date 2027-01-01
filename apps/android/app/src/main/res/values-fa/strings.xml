@@ -32,6 +32,7 @@
     <string name="cameraOff">این برنامه اجازه استفاده از دوربین را ندارد.</string>
     <string name="capitals">%1$s حروف معمولی را به حروف بزرگ تبدیل می‌کند.</string>
     <string name="century">سال کامل را بررسی کنید.</string>
+    <string name="checkArrived">در حال بررسی رسیدن آن</string>
     <string name="checkFile">تطابق در فایل (%1$s/%2$s)</string>
     <string name="checkRows">تعداد سطرها مطابقت دارد</string>
     <string name="checkScreen">تطابق روی صفحه (%1$s/%2$s)</string>
@@ -143,7 +144,6 @@
     <string name="scanWrong">این شماره شاسی درست نیست. دوباره اسکن کنید.</string>
     <string name="sendLater">با وصل شدن اینترنت ارسال می‌شود.</string>
     <string name="sent">گوشی فرستاد</string>
-    <string name="sentNoAnswer">فرستاده شد، هنوز پاسخی نیست</string>
     <string name="setAsideHint">تلاش دوباره را متوقف کردیم. حالا نوبت ثبت بعدی است.</string>
     <string name="set_aside">کنار گذاشته شد</string>
     <string name="settings">تنظیمات</string>

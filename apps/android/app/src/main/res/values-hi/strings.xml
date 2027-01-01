@@ -32,6 +32,7 @@
     <string name="cameraOff">इस ऐप को कैमरे की अनुमति नहीं है।</string>
     <string name="capitals">%1$s सामान्य अक्षरों को बड़े अक्षरों में बदल देता है।</string>
     <string name="century">पूरा साल जाँचें।</string>
+    <string name="checkArrived">जाँच रहे हैं कि पहुँचा या नहीं</string>
     <string name="checkFile">फ़ाइल में मेल (%1$s/%2$s)</string>
     <string name="checkRows">पंक्तियों की संख्या सही है</string>
     <string name="checkScreen">स्क्रीन पर मेल (%1$s/%2$s)</string>
@@ -143,7 +144,6 @@
     <string name="scanWrong">यह चेसिस नंबर सही नहीं बैठता। फिर से स्कैन करें।</string>
     <string name="sendLater">कनेक्शन आते ही भेज दिया जाएगा।</string>
     <string name="sent">फ़ोन ने भेजा</string>
-    <string name="sentNoAnswer">भेजा गया, अभी जवाब नहीं आया</string>
     <string name="setAsideHint">हमने कोशिश बंद कर दी है। अब अगली एंट्री की बारी है।</string>
     <string name="set_aside">अलग रखा गया</string>
     <string name="settings">सेटिंग</string>

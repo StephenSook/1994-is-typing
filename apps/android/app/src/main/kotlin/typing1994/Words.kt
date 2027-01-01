@@ -131,9 +131,10 @@ class Words(private val context: Context) {
             Say.Checking -> title = t(R.string.checking)
             Say.Refused -> title = t(R.string.refused)
             Say.Conflict -> { title = t(R.string.conflict); more = t(R.string.conflictHint) }
-            Say.Unsure -> if (said.sent) {
-                title = t(R.string.sentNoAnswer)
-                more = if (said.ended) t(R.string.droppedHint) else if (s.offline) t(R.string.offlineHint) else null
+            // The phone writes down that it goes before it goes. So without an answer nobody knows that it went, and "Sent" would be a guess.
+            Say.Unsure -> if (said.sent && !said.ended) {
+                title = t(R.string.checkArrived)
+                more = if (s.offline) t(R.string.offlineHint) else null
             } else { title = t(R.string.unsure); more = if (said.ended) t(R.string.droppedHint) else if (said.asks) null else t(R.string.unsureHint) }
             Say.SetAside -> { title = t(R.string.set_aside); more = t(R.string.setAsideHint) }
             Say.Undone -> title = t(R.string.undone)

@@ -33,6 +33,7 @@
     <string name="cameraOff">This app may not use the camera.</string>
     <string name="capitals">%1$s turns plain letters into capitals.</string>
     <string name="century">Check the full year.</string>
+    <string name="checkArrived">Checking whether it arrived</string>
     <string name="checkFile">File matches (%1$s/%2$s)</string>
     <string name="checkRows">Row count matches</string>
     <string name="checkScreen">Screen matches (%1$s/%2$s)</string>
@@ -144,7 +145,6 @@
     <string name="scanWrong">This car number does not add up. Please scan it again.</string>
     <string name="sendLater">Will send when back online.</string>
     <string name="sent">Phone sent</string>
-    <string name="sentNoAnswer">Sent, no answer yet</string>
     <string name="setAsideHint">We stopped trying. The next entry goes on.</string>
     <string name="set_aside">Set aside</string>
     <string name="settings">Settings</string>

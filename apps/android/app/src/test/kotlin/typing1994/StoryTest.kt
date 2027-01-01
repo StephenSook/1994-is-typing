@@ -137,7 +137,7 @@ class StoryTest {
             story["say"]?.jsonPrimitive?.content?.let { right ->
                 assertTrue("the entry is in the list", now.mine.any { it.id == id })
                 val told = words.told(now, id, SCCV)
-                val say = if (told.title == words.t(R.string.sentNoAnswer)) "sent_no_answer" else SAY[told.say] ?: unknown("A state of this phone", told.say.name)
+                val say = if (told.title == words.t(R.string.checkArrived)) "sent_no_answer" else SAY[told.say] ?: unknown("A state of this phone", told.say.name)
                 assertEquals("it says", right, say)
                 // The list and the lock screen know nothing of a saved entry when the form does not.
                 assertEquals("the list", right == "saved", now.job(id)?.state == JobState.Saved)

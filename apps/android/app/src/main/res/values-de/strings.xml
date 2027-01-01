@@ -32,6 +32,7 @@
     <string name="cameraOff">Diese App darf die Kamera nicht nutzen.</string>
     <string name="capitals">%1$s schreibt die Buchstaben a bis z groß.</string>
     <string name="century">Volle Jahreszahl prüfen.</string>
+    <string name="checkArrived">Wir prüfen, ob es angekommen ist</string>
     <string name="checkFile">In der Datei identisch (%1$s/%2$s)</string>
     <string name="checkRows">Zeilenzahl stimmt</string>
     <string name="checkScreen">Am Bildschirm identisch (%1$s/%2$s)</string>
@@ -143,7 +144,6 @@
     <string name="scanWrong">Diese Fahrgestellnummer geht nicht auf. Bitte noch einmal scannen.</string>
     <string name="sendLater">Versand bei erneuter Verbindung.</string>
     <string name="sent">Vom Handy gesendet</string>
-    <string name="sentNoAnswer">Gesendet, noch keine Antwort</string>
     <string name="setAsideHint">Wir haben aufgehört. Der nächste Eintrag ist dran.</string>
     <string name="set_aside">Zurückgestellt</string>
     <string name="settings">Einstellungen</string>

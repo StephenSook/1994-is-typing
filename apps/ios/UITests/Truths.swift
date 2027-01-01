@@ -31,7 +31,7 @@ final class Truths: ShopCase {
     Thread.sleep(forTimeInterval: 2)
     shot("no-signal")
     XCTAssertTrue(app.descendants(matching: .any)["answer-waiting_on_phone"].firstMatch.exists, "it says that an entry was sent which never left the phone")
-    XCTAssertFalse(app.staticTexts["Sent, no answer yet"].exists)
+    XCTAssertFalse(app.staticTexts["Checking whether it arrived"].exists)
     XCUIDevice.shared.press(.home)
     Thread.sleep(forTimeInterval: 11)
     XCTAssertTrue(server.jobs.isEmpty)

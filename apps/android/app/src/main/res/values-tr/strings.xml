@@ -32,6 +32,7 @@
     <string name="cameraOff">Bu uygulama kamerayı kullanamıyor.</string>
     <string name="capitals">%1$s a-z arasındaki küçük harfleri büyük harfe çevirir.</string>
     <string name="century">Yılın tamamını kontrol edin.</string>
+    <string name="checkArrived">Ulaşıp ulaşmadığına bakılıyor</string>
     <string name="checkFile">Dosyada eşleşenler (%1$s/%2$s)</string>
     <string name="checkRows">Satır sayısı doğru</string>
     <string name="checkScreen">Ekranda eşleşenler (%1$s/%2$s)</string>
@@ -143,7 +144,6 @@
     <string name="scanWrong">Bu şasi numarası tutmuyor. Lütfen yeniden tarayın.</string>
     <string name="sendLater">Bağlantı gelince gönderilir.</string>
     <string name="sent">Telefonun gönderdiği</string>
-    <string name="sentNoAnswer">Gönderildi, henüz yanıt yok</string>
     <string name="setAsideHint">Denemeyi bıraktık. Sıradaki kayıt devam ediyor.</string>
     <string name="set_aside">Bir kenara bırakıldı</string>
     <string name="settings">Ayarlar</string>

@@ -32,6 +32,7 @@
     <string name="cameraOff">Приложението не може да ползва камерата.</string>
     <string name="capitals">%1$s превръща обикновените букви в главни.</string>
     <string name="century">Проверете всичките четири цифри на годината.</string>
+    <string name="checkArrived">Проверяваме дали е пристигнало</string>
     <string name="checkFile">Съвпадат във файла (%1$s/%2$s)</string>
     <string name="checkRows">Броят на редовете съвпада</string>
     <string name="checkScreen">Съвпадат на екрана (%1$s/%2$s)</string>
@@ -143,7 +144,6 @@
     <string name="scanWrong">Този номер на рама не излиза. Сканирайте го отново.</string>
     <string name="sendLater">Ще се изпрати при възстановяване на връзката.</string>
     <string name="sent">Телефонът изпрати</string>
-    <string name="sentNoAnswer">Изпратено, още няма отговор</string>
     <string name="setAsideHint">Спряхме да опитваме. Продължава следващият запис.</string>
     <string name="set_aside">Отложено</string>
     <string name="settings">Настройки</string>

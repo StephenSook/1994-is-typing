@@ -33,6 +33,7 @@
     <string name="cameraOff">Questa app non può usare la fotocamera.</string>
     <string name="capitals">%1$s converte le lettere senza accento in maiuscole.</string>
     <string name="century">Controlla l\'anno intero.</string>
+    <string name="checkArrived">Verifichiamo se è arrivato</string>
     <string name="checkFile">Corrispondenze nel file (%1$s/%2$s)</string>
     <string name="checkRows">Numero di righe corretto</string>
     <string name="checkScreen">Corrispondenze sullo schermo (%1$s/%2$s)</string>
@@ -145,7 +146,6 @@
     <string name="scanWrong">Questo numero di telaio non torna. Scansionalo di nuovo.</string>
     <string name="sendLater">Invio automatico al ritorno della connessione.</string>
     <string name="sent">Inviato dal telefono</string>
-    <string name="sentNoAnswer">Inviato, ancora nessuna risposta</string>
     <string name="setAsideHint">Abbiamo smesso di provare. Tocca alla prossima voce.</string>
     <string name="set_aside">Messo da parte</string>
     <string name="settings">Impostazioni</string>

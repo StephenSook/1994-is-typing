@@ -34,6 +34,7 @@
     <string name="cameraOff">Ta aplikacja nie może używać aparatu.</string>
     <string name="capitals">%1$s zamienia zwykłe litery na wielkie.</string>
     <string name="century">Sprawdź pełny rok.</string>
+    <string name="checkArrived">Sprawdzamy, czy dotarło</string>
     <string name="checkFile">Zgodne w pliku (%1$s/%2$s)</string>
     <string name="checkRows">Liczba wierszy się zgadza</string>
     <string name="checkScreen">Zgodne na ekranie (%1$s/%2$s)</string>
@@ -147,7 +148,6 @@
     <string name="scanWrong">Ten numer nadwozia się nie zgadza. Zeskanuj go jeszcze raz.</string>
     <string name="sendLater">Telefon wyśle po odzyskaniu połączenia.</string>
     <string name="sent">Telefon wysłał</string>
-    <string name="sentNoAnswer">Wysłane, jeszcze bez odpowiedzi</string>
     <string name="setAsideHint">Przestaliśmy próbować. Następny wpis idzie dalej.</string>
     <string name="set_aside">Odłożono</string>
     <string name="settings">Ustawienia</string>

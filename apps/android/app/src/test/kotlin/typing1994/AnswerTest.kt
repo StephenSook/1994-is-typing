@@ -78,6 +78,19 @@ class AnswerTest {
         assertEquals("nobody listens when the answer is gone", before, listeners())
     }
 
+    /** The phone writes down that it goes before it goes. Without an answer nobody knows that it went, so nothing says "Sent". */
+    @Test fun `without an answer it is being checked, and in an ended shop nobody checks any more`() {
+        shop.set("""{"net":"down"}""")
+        save()
+        says(Say.Unsure)
+        assertEquals(1, rule.onAllNodesWithTextCount(word(R.string.checkArrived)))
+        val now = parts.line.news.value
+        fun told(now: typing1994.logic.Now) = Words(rule.activity).told(now, parts.phone.shown!!, parts.program)
+        assertEquals(word(R.string.checkArrived), told(now).title)
+        val over = told(now.copy(link = typing1994.logic.Link.Ended, line = emptyMap()))
+        assertEquals(word(R.string.unsure) to word(R.string.droppedHint), over.title to over.more)
+    }
+
     /** The old screen does not show it, so nobody can say that it was right there. The file still can. */
     @Test fun `a box that the old screen hides says so, without a tick`() {
         shop.set("""{"hide":"name"}""")

@@ -388,7 +388,7 @@ final class MainPath: ShopCase {
   /// The line to the server broke. The entry went out, so it does not wait on this phone, and nobody knows yet whether it arrived.
   private func noAnswer() {
     _ = see("answer-unsure")
-    XCTAssertTrue(app.staticTexts["Sent, no answer yet"].exists)
+    XCTAssertTrue(app.staticTexts["Checking whether it arrived"].exists)
   }
 
   /// The person saves without a way to the server and leaves. The system sends it when the server is back, while the app sleeps.

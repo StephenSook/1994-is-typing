@@ -41,7 +41,8 @@ extension Words {
     case .checking: return Saying(checking)
     case .refused: return Saying(refused)
     case .undone: return Saying(undone)
-    case .unsure where said.sent: return Saying(sentNoAnswer, said.why == .ended ? droppedHint : status.offline ? offlineHint : nil)
+    // The phone writes down that it goes before it goes. So without an answer nobody knows that it went, and "Sent" would be a guess.
+    case .unsure where said.sent: return said.why == .ended ? Saying(unsure, droppedHint) : Saying(checkArrived, status.offline ? offlineHint : nil)
     case .unsure: return Saying(unsure, unsureHint)
     case .conflict: return Saying(conflict, conflictHint)
     case .set_aside: return Saying(set_aside, setAsideHint)

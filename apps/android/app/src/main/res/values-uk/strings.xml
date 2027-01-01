@@ -34,6 +34,7 @@
     <string name="cameraOff">Застосунку не дозволено користуватися камерою.</string>
     <string name="capitals">%1$s перетворює звичайні літери на великі.</string>
     <string name="century">Перевірте всі чотири цифри року.</string>
+    <string name="checkArrived">Перевіряємо, чи дійшло</string>
     <string name="checkFile">Збігаються у файлі (%1$s/%2$s)</string>
     <string name="checkRows">Кількість рядків збігається</string>
     <string name="checkScreen">Збігаються на екрані (%1$s/%2$s)</string>
@@ -147,7 +148,6 @@
     <string name="scanWrong">Цей номер кузова не сходиться. Скануйте ще раз.</string>
     <string name="sendLater">Надішлемо, коли з\'явиться зв\'язок.</string>
     <string name="sent">Телефон надіслав</string>
-    <string name="sentNoAnswer">Надіслано, відповіді ще немає</string>
     <string name="setAsideHint">Ми більше не пробуємо. Іде наступний запис.</string>
     <string name="set_aside">Відкладено</string>
     <string name="settings">Налаштування</string>

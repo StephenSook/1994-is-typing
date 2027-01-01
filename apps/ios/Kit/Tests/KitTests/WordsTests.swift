@@ -62,4 +62,11 @@ import Testing
     #expect(more(offline: false, nil) == nil && more(offline: false, .open) == nil)
     #expect(more(offline: false, .off) == Words.notConnected)
   }
+  /// The phone writes down that it goes before it goes. Without an answer nobody knows that it went, so nothing says "Sent".
+  @Test func without_an_answer_it_is_being_checked_and_in_an_ended_shop_nobody_checks_any_more() {
+    func say(_ why: Station.Link?, offline: Bool = false) -> Saying { Words.say(Said(status: Status(name: .unsure, offline: offline, waiting: 0), why: why, sent: true), .sccv) }
+    #expect(say(nil) == Saying(Words.checkArrived, nil))
+    #expect(say(nil, offline: true) == Saying(Words.checkArrived, Words.offlineHint))
+    #expect(say(.ended) == Saying(Words.unsure, Words.droppedHint))
+  }
 }

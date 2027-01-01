@@ -34,6 +34,7 @@
     <string name="cameraOff">Tato aplikace nesmí používat fotoaparát.</string>
     <string name="capitals">Program %1$s mění malá písmena bez diakritiky na velká.</string>
     <string name="century">Ověřte celý rok.</string>
+    <string name="checkArrived">Ověřujeme, zda to dorazilo</string>
     <string name="checkFile">Shoda v souboru (%1$s/%2$s)</string>
     <string name="checkRows">Počet řádků souhlasí</string>
     <string name="checkScreen">Shoda na obrazovce (%1$s/%2$s)</string>
@@ -147,7 +148,6 @@
     <string name="scanWrong">Toto číslo karoserie nesedí. Načtěte ho znovu.</string>
     <string name="sendLater">Po připojení se odešle automaticky.</string>
     <string name="sent">Telefon odeslal</string>
-    <string name="sentNoAnswer">Odesláno, zatím bez odpovědi</string>
     <string name="setAsideHint">Přestali jsme to zkoušet. Pokračuje další záznam.</string>
     <string name="set_aside">Odloženo</string>
     <string name="settings">Nastavení</string>

@@ -33,6 +33,7 @@
     <string name="cameraOff">Este app não pode usar a câmera.</string>
     <string name="capitals">%1$s converte as letras sem acento em maiúsculas.</string>
     <string name="century">Confira o ano completo.</string>
+    <string name="checkArrived">Conferindo se chegou</string>
     <string name="checkFile">Confere no arquivo (%1$s/%2$s)</string>
     <string name="checkRows">Total de linhas correto</string>
     <string name="checkScreen">Confere na tela (%1$s/%2$s)</string>
@@ -145,7 +146,6 @@
     <string name="scanWrong">Este número de chassi não confere. Leia de novo.</string>
     <string name="sendLater">O envio é automático quando a conexão voltar.</string>
     <string name="sent">O celular enviou</string>
-    <string name="sentNoAnswer">Enviado, ainda sem resposta</string>
     <string name="setAsideHint">Paramos de tentar. O próximo registro continua.</string>
     <string name="set_aside">De lado por enquanto</string>
     <string name="settings">Configurações</string>

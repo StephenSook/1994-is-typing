@@ -33,6 +33,7 @@
     <string name="cameraOff">Cette appli ne peut pas utiliser l\'appareil photo.</string>
     <string name="capitals">%1$s met les lettres sans accent en majuscules.</string>
     <string name="century">Vérifiez l\'année complète.</string>
+    <string name="checkArrived">On vérifie si c\'est arrivé</string>
     <string name="checkFile">Concordances dans le fichier (%1$s/%2$s)</string>
     <string name="checkRows">Nombre de lignes correct</string>
     <string name="checkScreen">Concordances à l\'écran (%1$s/%2$s)</string>
@@ -145,7 +146,6 @@
     <string name="scanWrong">Ce numéro de châssis est incohérent. Scannez-le encore.</string>
     <string name="sendLater">Envoi automatique au retour de la connexion.</string>
     <string name="sent">Envoi du téléphone</string>
-    <string name="sentNoAnswer">Envoyé, pas encore de réponse</string>
     <string name="setAsideHint">Nous avons arrêté d\'essayer. La saisie suivante continue.</string>
     <string name="set_aside">Mis de côté</string>
     <string name="settings">Réglages</string>

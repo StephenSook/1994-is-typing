@@ -33,6 +33,7 @@
     <string name="cameraOff">Апликација не сме да користи камеру.</string>
     <string name="capitals">%1$s претвара обична слова у велика.</string>
     <string name="century">Проверите све четири цифре године.</string>
+    <string name="checkArrived">Проверавамо да ли је стигло</string>
     <string name="checkFile">Поклапање у датотеци (%1$s/%2$s)</string>
     <string name="checkRows">Број редова се поклапа</string>
     <string name="checkScreen">Поклапање на екрану (%1$s/%2$s)</string>
@@ -145,7 +146,6 @@
     <string name="scanWrong">Овај број шасије није исправан. Скенирајте га поново.</string>
     <string name="sendLater">Слање чим се веза врати.</string>
     <string name="sent">Телефон је послао</string>
-    <string name="sentNoAnswer">Послато, још нема одговора</string>
     <string name="setAsideHint">Престали смо да покушавамо. Иде следећи унос.</string>
     <string name="set_aside">Остављено по страни</string>
     <string name="settings">Подешавања</string>

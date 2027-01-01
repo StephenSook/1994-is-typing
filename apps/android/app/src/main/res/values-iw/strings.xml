@@ -33,6 +33,7 @@
     <string name="cameraOff">לאפליקציה אין גישה למצלמה.</string>
     <string name="capitals">%1$s הופכת אותיות רגילות לאותיות גדולות.</string>
     <string name="century">נא לבדוק את השנה המלאה.</string>
+    <string name="checkArrived">בודקים אם זה הגיע</string>
     <string name="checkFile">התאמות בקובץ (%1$s/%2$s)</string>
     <string name="checkRows">מספר השורות מתאים</string>
     <string name="checkScreen">התאמות במסך (%1$s/%2$s)</string>
@@ -145,7 +146,6 @@
     <string name="scanWrong">מספר השלדה הזה לא מסתדר. נא לסרוק שוב.</string>
     <string name="sendLater">השליחה תתבצע כשהחיבור יחזור.</string>
     <string name="sent">נשלח מהטלפון</string>
-    <string name="sentNoAnswer">נשלח, עדיין אין תשובה</string>
     <string name="setAsideHint">הפסקנו לנסות. עכשיו תורו של הרישום הבא.</string>
     <string name="set_aside">הונח בצד</string>
     <string name="settings">הגדרות</string>

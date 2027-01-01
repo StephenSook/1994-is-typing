@@ -136,7 +136,7 @@ struct Story: Sendable, CustomTestStringConvertible {
       if let right = story["say"]?.text {
         #expect(station.mine.contains { $0.id == id }, "the entry is in the list")
         let said = station.said(id)
-        let say = Words.say(said, .sccv).title == Words.sentNoAnswer ? "sent_no_answer" : says[said.status.name] ?? said.status.name.rawValue
+        let say = Words.say(said, .sccv).title == Words.checkArrived ? "sent_no_answer" : says[said.status.name] ?? said.status.name.rawValue
         #expect(say == right)
         // The list and the lock screen know nothing of a saved entry when the form does not.
         #expect((station.job(id)?.state == .saved) == (right == "saved"), "the list")

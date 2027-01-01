@@ -32,6 +32,7 @@
     <string name="cameraOff">Η εφαρμογή δεν μπορεί να χρησιμοποιήσει την κάμερα.</string>
     <string name="capitals">Το %1$s μετατρέπει τα γράμματα a-z σε κεφαλαία.</string>
     <string name="century">Ελέγξτε ολόκληρο το έτος.</string>
+    <string name="checkArrived">Ελέγχουμε αν έφτασε</string>
     <string name="checkFile">Συμφωνούν στο αρχείο (%1$s/%2$s)</string>
     <string name="checkRows">Σωστό πλήθος γραμμών</string>
     <string name="checkScreen">Συμφωνούν στην οθόνη (%1$s/%2$s)</string>
@@ -143,7 +144,6 @@
     <string name="scanWrong">Αυτός ο αριθμός πλαισίου δεν βγαίνει σωστός. Σαρώστε τον ξανά.</string>
     <string name="sendLater">Αυτόματη αποστολή μόλις επανέλθει η σύνδεση.</string>
     <string name="sent">Έστειλε το κινητό</string>
-    <string name="sentNoAnswer">Στάλθηκε, δεν ήρθε απάντηση ακόμα</string>
     <string name="setAsideHint">Σταματήσαμε να προσπαθούμε. Συνεχίζει η επόμενη.</string>
     <string name="set_aside">Στην άκρη</string>
     <string name="settings">Ρυθμίσεις</string>
