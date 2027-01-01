@@ -70,7 +70,9 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   return {
     send, ask: cannot, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
     cut, tricks: tricks.face,
-    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, keepMine: cannot,
+    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot,
+    // The book has the work of the desk by now. So "mine" is the same entry once more, typed into that book.
+    keepMine: async (entry) => { await send(entry); return entry.id; },
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };
 }

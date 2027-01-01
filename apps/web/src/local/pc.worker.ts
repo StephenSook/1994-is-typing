@@ -2,14 +2,15 @@
 // new memory and a new disk, gives it the book, and lets the driver type. So nothing is fetched again after the first start.
 // How the screen is read: js-dos can copy the first megabyte as the old computer sees it. We look once for the place
 // where that memory really is, and read and write there from then on. No picture is ever read.
-import { onMenu, openCustomer, Stop, typeCustomer, type Frame, type Pc, type Plan, type Tell } from './driver';
+import { onMenu, openCustomer, Stop, typeCustomer, type Frame, type Pc, type Plan, type Step } from './driver';
 
 export type Files = [name: string, bytes: Uint8Array][];
 export interface Start { engine: string; wasm: WebAssembly.Module; files: Files; today: string }
 export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' } | { op: 'rest' } | { op: 'off' };
 export type Answer =
   | { t: 'frame'; cells: Uint8Array; colours: Uint8Array; cursor: [number, number] }
-  | { t: 'tell'; step: Parameters<Tell>[0] }
+  | { t: 'tell'; step: Exclude<Step, { step: 'starting' }> }
+  | { t: 'book'; files: Files } // the disk, in the moment before the first key of an entry
   | { t: 'done'; result: unknown }
   | { t: 'stop'; how: Stop['how'] | 'broken'; reason: string };
 
@@ -186,11 +187,12 @@ let resting = false;
 let filming = false;
 let shownAt = 0;
 
+const disk = (): Files => M.FS.readdir(BOOK).filter((n) => !/^\.\.?$/.test(n)).map((n) => [n, M.FS.readFile(`${BOOK}/${n}`)]);
 const jobs = {
   start: (ask: Extract<Ask, { op: 'start' }>) => start(ask.start),
-  type: (ask: Extract<Ask, { op: 'type' }>) => typeCustomer(pc, ask.plan, (step) => { say({ t: 'tell', step }); }),
+  type: (ask: Extract<Ask, { op: 'type' }>) => typeCustomer(pc, ask.plan, (step) => { say('step' in step && step.step === 'starting' ? { t: 'book', files: disk() } : { t: 'tell', step }); }),
   open: (ask: Extract<Ask, { op: 'open' }>) => openCustomer(pc, ask.plan),
-  files: async (): Promise<Files> => M.FS.readdir(BOOK).filter((n) => !/^\.\.?$/.test(n)).map((n) => [n, M.FS.readFile(`${BOOK}/${n}`)]),
+  files: async () => disk(),
   off: async () => { session = ''; filming = resting = false; },
   rest: async () => { resting = true; tell('wc-pause'); },
 };

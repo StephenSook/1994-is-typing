@@ -41,7 +41,7 @@ async function open(context, begin = true, pace = 0) {
 }
 const save = (page, values = JOAO) => page.evaluate((v) => window.practice.save(v), values).then((a) => { assert.ok(a.id, JSON.stringify(a)); return a.id; });
 const reached = (page, id, states) => page.waitForFunction(([i, s]) => window.events.find((e) => e.t === 'job' && e.id === i && s.includes(e.state)), [id, states], { timeout: 60000, polling: 20 }).then((h) => h.jsonValue());
-const DONE = ['saved', 'refused', 'set_aside'];
+const DONE = ['saved', 'refused', 'set_aside', 'conflict', 'unsure'];
 const kept = (page) => page.evaluate(() => ({ rows: window.practice.records().length, stored: [...window.practice.stored()], names: window.practice.records().map((r) => r.values.name) }));
 const clean = async (page) => assert.deepEqual(await page.evaluate(() => window.wrong), [], 'every message keeps the contract');
 /** What the browser's database itself holds, read without our code. */
@@ -196,6 +196,48 @@ const tests = {
     await page.evaluate(() => window.clearPractice());
     await page.evaluate(() => window.begin(0));
     assert.equal((await kept(page)).rows, START_ROWS);
+  },
+
+  async desk_work_is_kept({ context }) {
+    // Nobody can reach the keyboard of the old computer from the page. So the disk of the first computer gets what a person there would have left.
+    const work = (page, what) => page.evaluate((w) => {
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (m, ...more) {
+        if (m?.op !== 'start') return post.call(this, m, ...more);
+        Worker.prototype.postMessage = post;
+        const files = m.start.files.map(([name, bytes]) => [name, bytes.slice()]);
+        const file = files.find(([name]) => name === (w === 'parts' ? 'CVBPECAS.DBF' : 'CVBCLIEN.DBF'))[1];
+        const word = (at) => file[at] | (file[at + 1] << 8);
+        const row = file.subarray(word(8) + 4 * word(10), word(8) + 5 * word(10)); // customer 5
+        if (w === 'parts') file[file.length - 2] ^= 1;
+        else if (w === 'gone') row[0] = 42; // the mark of a deleted row
+        else row.set(new TextEncoder().encode('(0019)555-0199'), new TextDecoder('latin1').decode(row).indexOf('(0019)555-0104'));
+        return post.call(this, { ...m, start: { ...m.start, files } }, ...more);
+      };
+    }, what);
+    const five = (page) => page.evaluate(() => window.practice.records().find((r) => r.key === '5')?.values.phone ?? 'gone');
+    for (const [what, end, phone] of [['phone', 'saved', '(0019)555-0199'], ['gone', 'saved', 'gone'], ['parts', 'conflict', '(0019)555-0104']]) {
+      const page = await open(context, false);
+      await work(page, what);
+      await page.evaluate(() => window.begin(0));
+      const id = await save(page);
+      const first = await reached(page, id, DONE);
+      assert.equal(first.state, end, `${what}: ${first.reason ?? ''}`);
+      assert.equal(await five(page), phone, what);
+      // Once it found the work of the desk, and once it typed or asked. A third time would be a computer that got stuck.
+      assert.equal(await page.evaluate((i) => window.events.filter((e) => e.t === 'job' && e.id === i && e.state === 'typing').length, id), 2, `${what}: tries`);
+      assert.equal((await database(page)).rev, end === 'saved' ? 2 : 1, 'the work of the desk has its own number');
+      if (end === 'conflict') {
+        assert.notEqual(await page.evaluate((i) => window.say(i).key, id), 'saved_in_browser');
+        // The person taps again, and the same entry goes into that book.
+        await page.evaluate(([i, v]) => window.practice.save(v, i), [id, JOAO]);
+        await page.waitForFunction((i) => window.practice.stored().has(i), id, { timeout: 60000 });
+      }
+      assert.deepEqual((await kept(page)).names.filter((n) => n === 'SAMPLE, JOÃO').length, 1, 'once, not twice');
+      await clean(page);
+      await page.evaluate(() => window.practice.clear());
+      await page.close();
+    }
   },
 
   async every_letter_goes_through({ context }) {

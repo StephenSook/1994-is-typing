@@ -2,7 +2,12 @@
 import { Stop, type Plan, type Shown } from './driver';
 import type { Answer, Ask, Files, Start } from './pc.worker';
 
-export interface Seen { frame(f: Extract<Answer, { t: 'frame' }>): void; tell(step: Extract<Answer, { t: 'tell' }>['step']): void }
+export interface Seen {
+  frame(f: Extract<Answer, { t: 'frame' }>): void;
+  tell(step: Extract<Answer, { t: 'tell' }>['step']): void;
+  /** What is on the disk when an entry is about to be typed. Its first key comes right after that. */
+  book(files: Files): void;
+}
 export interface Computer {
   start(files: Files, today: Date): Promise<void>;
   type(plan: Plan): Promise<void>;
@@ -34,6 +39,7 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
       const answer = e.data;
       if (answer.t === 'frame') on?.frame(answer);
       else if (answer.t === 'tell') on?.tell(answer.step);
+      else if (answer.t === 'book') on?.book(answer.files);
       else if (answer.t === 'done') settle()?.done(answer.result);
       else if (answer.t === 'stop') settle()?.fail(answer.how === 'broken' ? new Error(answer.reason) : new Stop(answer.how, answer.reason));
     };

@@ -253,6 +253,31 @@ describe('the page while the copy runs', () => {
     expect(store.get().mine).toHaveLength(1);
   });
 
+  it.each(['Keep mine', 'Keep theirs'])('somebody worked at the old computer, so the entry waits for a person: %s', async (answer) => {
+    const { engine, started } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('conflict', { reason: 'somebody_else' });
+    // This person opened no record, so nothing is said of one.
+    expect(foot()).toRead('Someone changed this');
+    expect(foot()).not.toRead('It is not what you opened.');
+    expect(foot()).not.toRead('Saved in this browser');
+    await user.click(button(answer));
+    if (answer === 'Keep theirs') {
+      expect(engine.saved).toHaveLength(1);
+      expect((button('Save') as HTMLButtonElement).disabled).toBe(false);
+      return;
+    }
+    await waitFor(() => expect(engine.saved).toHaveLength(2));
+    expect(engine.saved[1]).toEqual(engine.saved[0]);
+    await engine.say('saved');
+    expect(foot()).toRead('Saved in this browser');
+  });
+
   it('an entry that could not be written down at first goes in under its own number when it can', async () => {
     const engine = standIn();
     let shut = true;
