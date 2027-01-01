@@ -5,6 +5,11 @@ import Testing
 @testable import Kit
 
 @MainActor @Suite struct ConfirmTests {
+  /// What the server says, and the test can change it.
+  final class Said {
+    var text: String
+    init(_ text: String) { self.text = text }
+  }
   /// The shop says no to a search. Then only what begins after that confirms anything.
   private func refuse(_ world: World) async {
     let before = world.server.answer
@@ -89,5 +94,66 @@ import Testing
     world.timers.now += Times.hideValuesAfter + 1
     world.station.lookAtRight()
     #expect(world.station.screen == nil && !world.station.mayShow)
+  }
+
+  /// The door says that this person sees something else now. No picture said so yet, and the next one can come before its screen.
+  @Test(arguments: [("everything", "no_screen"), ("no_screen", "everything")]) func what_the_door_changes_takes_the_old_screen_away_for_good(first: String, then: String) async throws {
+    let world = try World(), before = world.server.answer
+    let sees = Said(first)
+    world.server.answer = { call in
+      guard call.path == "door", case .object(var door) = Recorded.value("requests/door-answer-aws") else { return try await before(call) }
+      door["sees"] = .text(sees.text)
+      return (json(JSON.object(door)), 200)
+    }
+    try await world.station.openGuestShop()
+    world.snapshot()
+    guard case .full(let full) = Recorded.event("screen-full").body else { Issue.record("no full screen in the recording"); return }
+    world.say(.full(full), 2)
+    #expect(world.station.screen != nil)
+    sees.text = then
+    world.sockets.last!.onClose?()
+    await nextLine(world)
+    world.snapshot(2)
+    #expect(world.station.mayShow && world.station.screen == nil, "the picture confirms the right of now, and the screen is from before it")
+  }
+
+  /// The first number that anybody names can come from an answer. A picture that is older than that is as old as every other one.
+  @Test(arguments: ["add_job", "read_job"]) func the_first_number_of_the_rights_holds_for_the_line_too(call: String) async throws {
+    let world = try World(), before = world.server.answer, id = newNumber(), shop = world.guest.shopId
+    world.server.answer = { said in
+      if said.path == call { return (json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0), rights: 5, shop: shop), 200) }
+      return try await before(said)
+    }
+    try await world.station.openGuestShop()
+    if call == "read_job" { try await world.station.read(id) } else {
+      try await world.station.post(Entry(id: id, formId: Form.sccvCustomer.id, formVersion: Form.sccvCustomer.version, values: ["name": "Ann"], send: allBoxes(["name": "ANN"]), at: world.timers.now))
+      await until { world.station.book.rights == 5 }
+    }
+    #expect(world.station.book.rights == 5 && world.station.page?.rights == 5)
+    let line = try #require(world.sockets.last)
+    #expect(line.closed == 0, "it did not say anything yet, so nothing of it is old")
+    world.timers.now += Times.hideValuesAfter + 1
+    world.station.lookAtRight()
+    picture(world, rights: 4)
+    #expect(!world.station.mayShow && world.station.page?.needSnapshot == true && line.closed > 0)
+  }
+
+  /// The shop's own words about an entry are for the rights under which they were said.
+  @Test func a_reason_that_was_said_under_lower_rights_is_neither_shown_nor_compared() async throws {
+    let world = try World(), before = world.server.answer, id = newNumber(), shop = world.guest.shopId
+    let reason = Said("the line of an old screen")
+    world.server.answer = { said in
+      guard said.path == "add_job" || said.path == "read_job" else { return try await before(said) }
+      let job = JobInSnapshot(id: id, kind: .add, state: .refused, stateVersion: 3, reason: reason.text)
+      return (json(job, rights: said.path == "add_job" ? 1 : 2, shop: shop), 200)
+    }
+    try await world.station.openGuestShop()
+    picture(world, rights: 2)
+    try await world.station.post(Entry(id: id, formId: Form.sccvCustomer.id, formVersion: Form.sccvCustomer.version, values: ["name": "Ann"], send: allBoxes(["name": "ANN"]), at: world.timers.now))
+    await until { world.station.book.facts(id) != nil }
+    #expect(world.station.book.facts(id)?.state == .refused && world.station.reason(id) == nil, "the state counts, and the words do not")
+    reason.text = "another line of the new one"
+    try await world.station.read(id)
+    #expect(world.station.reason(id) == reason.text && world.station.state(id) == .refused, "two different words under two different rights are no two contents")
   }
 }

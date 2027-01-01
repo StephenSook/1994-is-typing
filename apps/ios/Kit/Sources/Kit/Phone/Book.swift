@@ -7,10 +7,15 @@ import Foundation
 /// What a word outside of an answer says about one entry. Its receipt is never read (rule 1). What nobody could read is nil (rule 17).
 public struct Hint: Sendable, Equatable {
   public var id: String, kind: JobKind?, state: JobState?, version: Int?, reason: String?, position: Int?, target: String?
+  /// The number of the rights under which it was said. 0 = it came on the line, and that one is always of the rights of now.
+  public var rights = 0
   public init(id: String, kind: JobKind?, state: JobState?, version: Int?, reason: String? = nil, position: Int? = nil, target: String? = nil) {
     (self.id, self.kind, self.state, self.version, self.reason, self.position, self.target) = (id, kind, state, version, reason, position, target)
   }
-  public init(_ job: JobInSnapshot) { self.init(id: job.id, kind: job.kind, state: job.claim, version: job.stateVersion, reason: job.reason, position: job.queuePosition, target: job.targetJobId) }
+  public init(_ job: JobInSnapshot) {
+    self.init(id: job.id, kind: job.kind, state: job.claim, version: job.stateVersion, reason: job.reason, position: job.queuePosition, target: job.targetJobId)
+    rights = job.rights
+  }
 }
 
 /// What is known of one entry and has to outlive the app. No box of the book and no reason of the shop is in it.
@@ -187,7 +192,8 @@ public struct Book: Sendable, Equatable {
   public mutating func hint(_ job: Hint, _ time: TimeInterval, _ date: Date) {
     all[job.id, default: One(asked: time)].kind = job.kind ?? all[job.id]?.kind
     if let version = job.version, let state = job.state {
-      if hear(job.id, version, state, job.reason, date) { all[job.id]!.position = job.position }
+      // The words of the shop are for the rights under which they were said, and two of them are compared only under the same (rule 11).
+      if hear(job.id, version, state, job.rights == 0 || job.rights == rights ? job.reason : nil, date) { all[job.id]!.position = job.position }
     } else {
       // Nobody knows what it says, so what stands there proves nothing, and the shop is asked.
       disturb([job.id])

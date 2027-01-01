@@ -169,11 +169,11 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// The one place where the shop's values go. Versions, states, proofs and the person's own words stay.
   /// `line` = the live line is of the new rights already, so what it brought stays there.
-  private func hide(line: Bool = false) {
+  private func hide() {
     mayShow = false
     records = [:]
     page?.hide()
-    if !line { live?.hide() }
+    live?.hide()
     for i in mine.indices { mine[i].letGo() }
     for run in onLetGo { run() }
   }
@@ -462,12 +462,16 @@ public struct Found: Sendable, Equatable, Identifiable {
     turn += 1
     book.newRights(now ?? book.rights)
     stopUndo()
-    hide(line: line)
-    if !line {
-      page = page?.raised(to: book.rights)
-      live?.raise(to: book.rights)
-    }
+    hide()
+    sameRights()
+    if !line { live?.giveUp() }
     keepRights()
+  }
+  /// The one place that tells the page and the line what the book knows, also for the first number that anybody names. So no picture under
+  /// lower rights counts, wherever the higher number came from.
+  private func sameRights() {
+    page = page?.raised(to: book.rights)
+    live?.raise(to: book.rights)
   }
   /// The one way to go on with something that was read before a wait. In between this person may have lost the right to see it, or the phone
   /// went into another shop, or the shop is over. Then nothing of it is written.
@@ -650,6 +654,8 @@ public struct Found: Sendable, Equatable, Identifiable {
       readAt = kept.moment
       if let shop, book.shopId == shop.shopId {
         let now = clock.steady()
+        // A picture can have come before the file was read, and then its number is not the newest one.
+        if book.rights > 0, kept.rights > book.rights { otherRights(kept.rights, line: false) }
         book.remember(rights: kept.rights, operations: kept.operations)
         wiped = max(wiped, kept.rights)
         for entry in kept.mine where entry.shopId == shop.shopId && told[entry.id] == nil && entry.facts != nil && book.facts(entry.id) == nil {
@@ -680,6 +686,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func isHere(_ entry: Entry) -> Bool { shop != nil && entry.shopId == shop?.shopId }
   /// After every word and every answer: what is known now goes to the lists, the disk and the lock screen, and whatever is due is asked.
   private func settle() {
+    sameRights()
     for i in mine.indices where isHere(mine[i]) {
       let id = mine[i].id
       guard let facts = book.facts(id) else { continue }

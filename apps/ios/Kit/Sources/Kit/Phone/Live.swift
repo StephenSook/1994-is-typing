@@ -198,12 +198,8 @@ enum LineWord: Sendable, Equatable {
   func giveUp() {
     if socket != nil || asksTheDoor { retry() }
   }
-  /// The database named higher rights before the machine did. What this line says is from before them.
-  func raise(to rights: Int) {
-    guard rights > page.rights else { return }
-    page = page.raised(to: rights)
-    giveUp()
-  }
+  /// Somebody named higher rights before this line did. A picture under lower ones counts no more.
+  func raise(to rights: Int) { page = page.raised(to: rights) }
 
   private func askSnapshot() {
     guard cancelAsk == nil, send(.need_snapshot) else { return }
