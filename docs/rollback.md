@@ -29,3 +29,11 @@ Still open: the same with a database behind it, and one real save after going ba
 - A rollback leaves automatic promotion on. The next deploy goes live over it.
 - The broken version keeps answering at its own address.
 - `production` needs a person's yes: `scripts/deploy --env production --yes-production`.
+
+## Practice on GitHub Pages
+
+If AWS stops serving the site, the [practice copy](https://stephensook.github.io/1994-is-typing/) still runs the old program in the browser. Entries stay in that browser. Shop history, undo, sharing and owner setup need the main site.
+
+In repository Settings, open Pages and set Source to GitHub Actions. Under Actions, run "Practice on Pages" by hand from a tested branch. A push to `release` also publishes it. For a rollback, run the workflow from a known good tag that contains it. This does not change AWS.
+
+Open the link in a clean browser. Tap Start practice, wait for the example, then choose Your turn and save a name. Check for "Saved in this browser" and open the receipt to see three ticks. Reload, start practice again and find the same name.
