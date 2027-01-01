@@ -209,7 +209,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     if (elsewhere()) return setAsk((was) => ({ n: was.n + 1 }));
     // It is another record now, as far as anybody can tell. The page says so above this button.
     if (draft.row && draft.newer) return setAsk((was) => ({ n: was.n + 1 }));
-    const next = ready(draft, form, fields, checks, numbers.save(), reader, program.fixed);
+    const next = ready(draft, form, fields, checks, numbers.save(), reader);
     setDoubt(false);
     const { twice } = parts;
     if ('entry' in next && draft.kin && !twice) {

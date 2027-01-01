@@ -13,17 +13,18 @@ pub use forms::*;
 pub use jobs::*;
 pub use readers::*;
 
-use serde::de::DeserializeOwned;
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
-/// Goes up with every change that an open page or an installed app cannot read.
+/// Goes up with every change that an open page or an installed app cannot read. Nothing was released with 1 yet, so it is still 1.
 pub const CONTRACT_VERSION: u32 = 1;
 
 /// Values by field key. An empty box is "" and is never left out. Nothing here is trimmed or changed on the way.
 pub type Vals = BTreeMap<String, String>;
 
 pub(crate) fn vals_fit(v: &Vals) -> bool {
-    v.len() <= 64 && v.iter().all(|(k, x)| !k.is_empty() && k.chars().count() <= 80 && x.chars().count() <= 2000)
+    v.len() <= 64 && v.iter().all(|(k, x)| is_id(k) && x.chars().count() <= 2000)
 }
 
 /// Rules that the shape of a type cannot hold. An empty list means the value is good.
@@ -33,9 +34,29 @@ pub trait Checked {
     }
 }
 
+/// Every side can hold this one. A number beyond it is refused, also as a counter, a version or a revision.
+const MOST: u64 = 2_147_483_647;
+
+fn countable(v: &Value) -> bool {
+    match v {
+        Value::Number(n) => n.as_i64().is_some_and(|n| n.unsigned_abs() <= MOST),
+        Value::Array(all) => all.iter().all(countable),
+        Value::Object(all) => all.values().all(countable),
+        Value::Null | Value::Bool(_) | Value::String(_) => true,
+    }
+}
+
 /// Read a value and check its rules. Use this at every edge, never plain `serde_json::from_str`.
-pub fn read<T: DeserializeOwned + Checked>(json: &str) -> Result<T, String> {
-    let value: T = serde_json::from_str(json).map_err(|e| e.to_string())?;
+/// Whatever does not come back out of the type is refused: a key that nobody knows, or a null where the key has to be left out.
+pub fn read<T: DeserializeOwned + Serialize + Checked>(json: &str) -> Result<T, String> {
+    let given: Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    if !countable(&given) {
+        return Err("a number that is not whole or too large".to_owned());
+    }
+    let value = T::deserialize(&given).map_err(|e| e.to_string())?;
+    if serde_json::to_value(&value).map_err(|e| e.to_string())? != given {
+        return Err("a key or a null that does not belong here".to_owned());
+    }
     let problems = value.problems();
     if problems.is_empty() { Ok(value) } else { Err(problems.join("; ")) }
 }
@@ -48,12 +69,45 @@ pub(crate) fn is_hex(s: &str) -> bool {
     s.len().is_multiple_of(2) && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
+/// Lower case, with a version from 1 to 8 and the usual variant. The same pattern as on every other side.
 pub(crate) fn is_uuid(s: &str) -> bool {
     s.len() == 36
         && s.bytes().enumerate().all(|(i, b)| match i {
             8 | 13 | 18 | 23 => b == b'-',
-            _ => b.is_ascii_hexdigit(),
+            14 => (b'1'..=b'8').contains(&b),
+            19 => matches!(b, b'8' | b'9' | b'a' | b'b'),
+            _ => b.is_ascii_digit() || (b'a'..=b'f').contains(&b),
         })
+}
+
+/// 1 to 80 letters. One letter is one Unicode code point.
+pub(crate) fn is_id(s: &str) -> bool {
+    (1..=80).contains(&s.chars().count())
+}
+
+/// "2027-01-08T20:15:00Z", with at most 9 decimals of a second: a day and a time that exist, always in UTC.
+pub(crate) fn is_moment(s: &str) -> bool {
+    let Some((whole, part)) = s.strip_suffix('Z').and_then(|s| s.split_at_checked(19)) else { return false };
+    let shaped = whole.bytes().enumerate().all(|(i, b)| match i {
+        4 | 7 => b == b'-',
+        10 => b == b'T',
+        13 | 16 => b == b':',
+        _ => b.is_ascii_digit(),
+    });
+    let decimals = part.strip_prefix('.').is_some_and(|d| (1..=9).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()));
+    if !shaped || !(part.is_empty() || decimals) {
+        return false;
+    }
+    let number = |from: usize, to: usize| whole[from..to].parse::<u32>().unwrap_or(99);
+    let (year, month, day) = (number(0, 4), number(5, 7), number(8, 10));
+    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    let last = match month {
+        2 => 28 + u32::from(leap),
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => 0,
+    };
+    (1..=last).contains(&day) && number(11, 13) < 24 && number(14, 16) < 60 && number(17, 19) < 60
 }
 
 pub(crate) struct Rules(Vec<String>);
@@ -72,11 +126,17 @@ impl Rules {
         self.0.extend(more);
         self
     }
+    pub(crate) fn id(&mut self, s: &str) -> &mut Self {
+        self.need(is_id(s), "a name of 1 to 80 letters")
+    }
+    pub(crate) fn moment(&mut self, s: &str) -> &mut Self {
+        self.need(is_moment(s), "expected a moment in UTC")
+    }
     pub(crate) fn sha(&mut self, s: &str) -> &mut Self {
         self.need(is_sha(s), "expected a sha-256 in lower-case hex")
     }
     pub(crate) fn uuid(&mut self, s: &str) -> &mut Self {
-        self.need(is_uuid(s), "expected a job, shop or device number")
+        self.need(is_uuid(s), "expected a lower-case uuid")
     }
     pub(crate) fn done(&mut self) -> Vec<String> {
         std::mem::take(&mut self.0)

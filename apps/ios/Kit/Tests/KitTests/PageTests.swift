@@ -30,6 +30,8 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     #expect(states == [.waiting, .typing, .checking, .saved])
     let proof = try #require(receipt), checks = ReceiptChecks(proof)
     #expect(checks.screenRight && checks.fileRight && checks.rowsRight == true)
+    // Nobody sent the number of the customer. The machine found it, and the receipt shows it.
+    #expect(proof.fields.filter { $0.asked == nil }.map { [$0.key, $0.shown, $0.found] } == [["code", "23", "23"]])
     // Every box that the machine called right is right in the picture that the phone draws too.
     #expect(typed.count == proof.fields.count)
     for line in proof.fields { #expect(typed[line.key]?.trimmed == line.shown?.trimmed, "\(line.key)") }

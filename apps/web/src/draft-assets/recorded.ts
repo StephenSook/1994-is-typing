@@ -1,5 +1,5 @@
 // Recorded messages of the old program, for the workshop page and the tests. The product never imports this file.
-import { LiveEvent, ReceiptView } from '@1994/contract';
+import { LiveEvent, ReceiptView, type Form } from '@1994/contract';
 import jobSaved from '@1994/contract/recorded/events/job-saved.json';
 import { withPage } from '../app/withPage';
 import type { NowStore } from '../app/now';
@@ -49,10 +49,13 @@ export const box = (jobId: string, key: string, phase: 'started' | 'matched' | '
 /** The recorded receipt for this entry. "shown" comes from the recorded screen, letter by letter. */
 export function receiptFor(jobId: string, sent: Record<string, string>): ReceiptView {
   const last = [snapshot(), screen('question-correct')].reduce((page, event, i) => receive(page, LiveEvent.parse({ ...event, shopId: SHOP, fence: 2, seq: i + 1 }), 0), initial(SHOP)).screen!;
-  return ReceiptView.parse({
-    ...jobSaved.value.receipt, jobId, rev: 2,
-    fields: customer.fields.filter((f) => sent[f.key]).map((f) => ({ key: f.key, asked: sent[f.key], shown: typedSoFar(last, f.box.at), found: sent[f.key] })),
-  });
+  const on = (f: Form['fields'][number]) => typedSoFar(last, f.box.at);
+  const { rowKey, fields } = customer;
+  // The program picked this number, so it stands there without being asked for.
+  const key = fields.find((f) => f.key === rowKey.box)!;
+  const number = on(key).trim();
+  const boxes = fields.flatMap((f) => { const word = sent[f.key] ?? f.fixed; return f === key || word === undefined ? [] : [{ key: f.key, asked: word, shown: on(f), found: word }]; });
+  return ReceiptView.parse({ ...jobSaved.value.receipt, jobId, rev: 2, changedRowKey: number, fields: [{ key: key.key, shown: number, found: number }, ...boxes] });
 }
 
 /** One whole recorded entry with the pauses of the real run. [wait in ms, message] */

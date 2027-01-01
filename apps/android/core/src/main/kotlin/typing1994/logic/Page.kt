@@ -53,7 +53,11 @@ private fun screenUpdate(page: Page, e: ScreenSaid): Page {
 
 /** The newer of two answers about one job. */
 internal fun latest(old: JobInSnapshot?, next: JobInSnapshot) = when {
+    // Nobody can read what the machine says now. That counts at once, also over a newer word, and keeps the version of that one.
+    next.unread -> next.copy(stateVersion = maxOf(next.stateVersion, old?.stateVersion ?: 0))
     old == null || old.stateVersion < next.stateVersion -> next
+    // One version has one state. So this "nobody can tell" was our own, and now there is a word again that can be read.
+    old.stateVersion == next.stateVersion && old.state == JobState.Unsure && next.state != JobState.Unsure -> next
     // Other jobs that move can change a place in the line without a new state of this job.
     old.stateVersion == next.stateVersion && old.state == JobState.Waiting && next.state == JobState.Waiting -> next
     else -> old
@@ -82,7 +86,7 @@ fun receive(page: Page, e: LiveEvent, now: Long): Page {
             val old = page.jobs[e.id]
             val job = latest(old, e.job)
             when {
-                job === old || e.stateVersion <= (page.omitted[e.id] ?: 0) -> next
+                job === old || e.stateVersion <= (page.omitted[e.id] ?: 0) && !e.unread -> next
                 e.state == JobState.Saved && e.headRev < page.headRev -> next.copy(needSnapshot = true, omitted = page.omitted + (e.id to e.stateVersion))
                 else -> next.copy(
                     jobs = page.jobs + (e.id to job), headRev = maxOf(page.headRev, e.headRev),

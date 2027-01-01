@@ -20,6 +20,8 @@ export interface Page {
   eventNo: number;
   jobs: ReadonlyMap<string, JobInSnapshot>;
   omitted: ReadonlyMap<string, number>;
+  /** Entries whose last word nobody could read, as they stand in `jobs`. The next readable word of the same version counts again. */
+  unread: ReadonlyMap<string, JobInSnapshot>;
   boxes: ReadonlyMap<string, ReadonlyMap<string, EventOf<'box'>['phase']>>;
   keyboard?: EventOf<'keyboard'>;
   power?: Power;
@@ -38,6 +40,6 @@ export interface Page {
 export function initial(shopId: string): Page {
   return {
     shopId, fence: 0, seq: 0, headRev: 0, eventNo: 0, jobs: new Map(), boxes: new Map(),
-    omitted: new Map(), paused: false, needSnapshot: true, needFullScreen: false,
+    omitted: new Map(), unread: new Map(), paused: false, needSnapshot: true, needFullScreen: false,
   };
 }

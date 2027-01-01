@@ -1,0 +1,35 @@
+{
+  "schema": "ReceiptView",
+  "value": {
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "kind": "add",
+    "rev": 8,
+    "device": "yard",
+    "file": "CVBCLIEN.DBF",
+    "rowsBefore": 22,
+    "rowsAfter": 23,
+    "ms": 7420,
+    "fields": [
+      {
+        "key": "code",
+        "shown": "23",
+        "found": "23"
+      },
+      {
+        "key": "name",
+        "asked": "MARIA EXAMPLE",
+        "shown": "MARIA EXAMPLE",
+        "found": "MARIA EXAMPLE"
+      },
+      {
+        "key": "phone",
+        "asked": "4045550100",
+        "shown": "(4045)550-100",
+        "found": "4045550100"
+      }
+    ],
+    "hidden": false,
+    "place": "cloud"
+  },
+  "why": "an add names the record that changed"
+}

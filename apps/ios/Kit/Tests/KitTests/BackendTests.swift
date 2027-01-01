@@ -28,6 +28,7 @@ import Testing
     mine.shopId = Self.guest.shopId
     _ = try await api.addJob(CloudJob(mine))
     #expect(body(1)["guest_credential"] == .text(Self.guest.guestCredential))
+    #expect(body(1)["shop_id"] == .text(Self.guest.shopId))
     let sent = try Contract.read(CloudJob.self, from: body(1)["job"]!)
     #expect(sent.job == mine)
   }
@@ -72,12 +73,12 @@ import Testing
       return (json(j), 200)
     }
     _ = try await api.requestUndo(Self.job.id, previewId: preview.previewId)
-    #expect(server.paths[0] == "request_undo" && body(0) == ["request_id": .text(Self.job.id), "preview_id": .text(preview.previewId), "guest_credential": guest])
+    #expect(server.paths[0] == "request_undo" && body(0) == ["shop_id": .text(Self.guest.shopId), "request_id": .text(Self.job.id), "preview_id": .text(preview.previewId), "guest_credential": guest])
     // The machine is woken beside it. That call must not come in between.
     await until { server.paths.contains("wake") }
     server.calls = []
     _ = try await api.keepMine(Self.job.id, over: "old", rowVersion: 4, seenHash: Self.row.hash)
-    #expect(server.paths[0] == "keep_mine" && body(0) == ["request_id": .text(Self.job.id), "job_id": .text("old"), "row_version": .number(4), "seen_hash": .text(Self.row.hash), "guest_credential": guest])
+    #expect(server.paths[0] == "keep_mine" && body(0) == ["shop_id": .text(Self.guest.shopId), "request_id": .text(Self.job.id), "job_id": .text("old"), "row_version": .number(4), "seen_hash": .text(Self.row.hash), "guest_credential": guest])
   }
   @Test(arguments: [("aws", 200), ("old-pc", 200), ("starting", 202), ("database", 202), ("wait", 202), ("old-app", 426), ("practice", 503)])
   func checks_door_responses(_ source: String, _ status: Int) async throws {

@@ -76,7 +76,7 @@ class WayTest {
         rule.onNodeWithText("Saved").assertIsDisplayed()
         val job = shop.jobs().single()
         assertEquals("saved", job.getValue("state").jsonPrimitive.content)
-        assertEquals(mapOf("group" to "N", "name" to "ZEBULON QUARTERMAIN", "postcode" to "13010000", "state" to "SP", "phone" to "00195550101"), job.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content })
+        assertEquals(mapOf("name" to "ZEBULON QUARTERMAIN", "address" to "", "city" to "", "postcode" to "13010000", "state" to "SP", "phone" to "00195550101", "rg" to "", "cic" to "", "birthday" to "", "group" to "N"), job.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content })
         assertEquals(1, shop.asked().count { it.endsWith("/add_job") })
         tap(R.string.buttonUndo)
         rule.until("the question") { rule.onAllNodesWithTextCount(word(R.string.undoAsk)) == 1 }

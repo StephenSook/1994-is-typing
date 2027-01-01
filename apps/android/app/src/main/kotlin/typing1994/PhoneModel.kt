@@ -128,7 +128,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         doubt = false
         // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
         if (over && draft.shopId != null) { openShop(); return false }
-        return when (val next = ready(draft, form, fields, checkAll(draft, form, fields, reader), numbers.save(), program.fixed)) {
+        return when (val next = ready(draft, form, fields, checkAll(draft, form, fields, reader), numbers.save())) {
             is Go -> {
                 val origin = draft.origin ?: return post(next.entry)
                 val rest = line.news.value.mayBeIn(origin).filter { it != next.entry.id }
@@ -142,7 +142,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     /** False when a box that the old program needs is empty, or when the entry could not be kept. Then the form stays as it is and says so. */
     private fun post(entry: Mine): Boolean {
-        missing(entry, form, program)?.let { ask = Ask(key = it, n = ask.n + 1); return false }
+        missing(entry, form)?.let { ask = Ask(key = it, n = ask.n + 1); return false }
         val kept = try { line.post(entry) } catch (_: IllegalStateException) { trouble = if (entry.shopId != null && entry.shopId != line.shopId) Trouble.Elsewhere else Trouble.Failed; return false }
         if (!kept) { trouble = Trouble.Full; return false }
         // The draft went away with the same write. The form keeps nothing of it, so other words can never go under its number.
@@ -224,7 +224,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     private fun again(entry: Mine) {
         if (shown != entry.id) return
         // Written by an older app that did not ask for a box that 1994 needs. So the words go into the form, with that box asking.
-        missing(entry, form, program)?.let { key ->
+        missing(entry, form)?.let { key ->
             fresh(DraftEntry(entry.record?.values.orEmpty() + entry.values, entry.record, shopId = entry.shopId, origin = originOf(entry)))
             ask = Ask(key = key, n = ask.n + 1)
             return

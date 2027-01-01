@@ -28,13 +28,17 @@ class NoSuchJob : UnclearAnswer("No such job")
 /** The other side said no, with its own code or the number of the reply. */
 class Refusal(val code: String?, val status: Int?) : Exception("Request failed: ${code ?: status}")
 
-fun cloudAnswer(data: JsonElement, id: String, kind: JobKind? = null): JobInSnapshot {
+/**
+ * What the shop says about this entry. The answer of another shop, kind or entry says nothing.
+ * Only a draft can be known under another number: when two phones send it, both get the one job that was accepted first.
+ */
+fun cloudAnswer(data: JsonElement, id: String, shopId: String, kind: JobKind? = null, draftId: String? = null): JobInSnapshot {
     if (data is JsonNull) throw NoSuchJob()
-    val answer = Contract.jobAnswer(data)
-    if (answer == null || answer.id != id || kind != null && answer.kind != kind) throw UnclearAnswer("Wrong job answer")
-    val receipt = answer.receipt
-    if (receipt != null && (receipt.place != Place.Cloud || receipt.jobId != id || receipt.kind != answer.kind)) throw UnclearAnswer("Wrong receipt")
-    return answer
+    val answer = Contract.jobAnswer(data) ?: throw UnclearAnswer("Wrong job answer")
+    val same = if (answer.id == id) draftId == null || answer.draftId == null || answer.draftId == draftId else draftId != null && answer.draftId == draftId
+    if (!same || answer.shopId != shopId || kind != null && answer.kind != kind) throw UnclearAnswer("Wrong job answer")
+    if (answer.receipt != null && answer.receipt.place != Place.Cloud) throw UnclearAnswer("Wrong receipt")
+    return answer.job
 }
 
 /**

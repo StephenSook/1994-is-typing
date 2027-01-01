@@ -72,27 +72,39 @@ func span(_ at: [Int]) throws { try need(at.count == 3 && at[0] >= 0 && at[1] >=
 public struct Field: Contracted, Equatable, Identifiable {
   public enum Kind: String, Codable, Sendable { case text, number, date, choice }
   public var key: String, label: String, oldLabel: String, hint: String?, kind: Kind, box: BoxRule, hiddenFor: [Role]
+  /// What the server puts into this box of every new record. Nobody is asked for it and no client sends it.
+  public var fixed: String?
   public var id: String { key }
   public func check() throws {
     try Rule.id(key, "key")
     try Rule.text(label, "label")
+    if let fixed { try Rule.letters(fixed, 1...2000, "fixed") }
     try box.check()
   }
 }
 
 public struct Form: Contracted, Equatable, Identifiable {
-  public var id: String, programId: String, version: Int, name: String, oldLanguage: String, text: TextRule, fields: [Field]
+  /// The box that holds the key of a record. picked: the program finds the key of a new record, and no client sends it.
+  /// No box: the program never shows it.
+  public struct RowKey: Codable, Sendable, Equatable { public var picked: Bool, box: String? }
+  public var id: String, programId: String, version: Int, name: String, oldLanguage: String, text: TextRule
+  /// The file that a save of this form changes.
+  public var file: String
+  public var rowKey: RowKey, fields: [Field]
   public func check() throws {
     try Rule.id(id, "form.id")
     try Rule.id(programId, "programId")
     try Rule.positive(version, "version")
     try Rule.text(name, "name")
-    try need(oldLanguage.count >= 2, "oldLanguage")
+    try need(oldLanguage.unicodeScalars.count >= 2, "oldLanguage")
     try text.check()
     try need(!fields.isEmpty, "a form without fields")
     try fields.check()
     try need(Set(fields.map(\.key)).count == fields.count, "two fields have the same key")
     try need(fields.allSatisfy { same($0.key, $0.box.key) }, "a field and its box need the same key")
+    try Rule.text(file, "file")
+    let key = rowKey.box.map { box in fields.contains { same($0.key, box) && $0.fixed == nil } } ?? rowKey.picked
+    try need(key, "the key has a box that somebody fills, or the program picks it")
   }
 }
 
@@ -105,7 +117,7 @@ public struct Key: Contracted, Equatable {
   public var key: Named?, text: String?
   public func check() throws {
     try need((key == nil) != (text == nil), "a named key or text, not both")
-    if let text { try need((1...80).contains(text.utf16.count), "text: 1 to 80 letters") }
+    if let text { try Rule.letters(text, 1...80, "text") }
   }
 }
 /// The whole line of a question: its first letter, how wide its place is, and every word with one space between.
@@ -217,7 +229,7 @@ public struct ProgramManifest: Contracted, Equatable {
     try Rule.positive(version, "version")
     for (v, n) in [(name, "name"), (maker, "maker"), (licence, "licence"), (start.command, "command")] { try Rule.text(v, n) }
     if let year { try need((1975...2015).contains(year), "year") }
-    try need(country.utf16.count == 2 && language.utf16.count >= 2, "country or language")
+    try need(country.unicodeScalars.count == 2 && language.unicodeScalars.count >= 2, "country or language")
     try need(URL(string: source)?.scheme != nil, "source is not an address")
     try Rule.values(start.conf, "conf")
     for (name, sha) in fixedFiles { try Rule.sha(sha, name) }

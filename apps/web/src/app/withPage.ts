@@ -9,13 +9,18 @@ export function withPage(before: Now, said: Page, form: Form): Partial<Now> {
   // shop is such a change too: nobody knows which book the answers from before it were about.
   // An entry that was still on its way goes on without a new book. So after each picture only what was over by then is still known.
   const { answers: had } = before;
-  const answers = before.page?.headRev !== said.headRev ? new Map<string, JobInSnapshot>()
+  const kept = before.page?.headRev !== said.headRev ? new Map<string, JobInSnapshot>()
     : before.page.eventNo !== said.eventNo ? new Map([...had].filter(([, job]) => settled(job))) : had;
+  // Nobody can read what the machine says of these now, so what the database said before counts no more either.
+  const fresh = [...said.unread].filter(([id, job]) => before.page?.unread.get(id) !== job).map(([id]) => id);
+  const answers = fresh.some((id) => kept.has(id)) ? new Map([...kept].filter(([id]) => !fresh.includes(id))) : kept;
   // The machine can be behind the database. What it says of an entry that is known to be further is not shown, and that entry is asked about.
   const heard = highest(before.heard ?? new Map(), had.values());
   const page = { ...said, jobs: new Map(said.jobs), omitted: new Map(said.omitted) };
   for (const [id, version] of heard) {
     if ((page.jobs.get(id)?.stateVersion ?? 0) >= version) continue;
+    const mark = said.unread.get(id);
+    if (mark && (answers.get(id)?.stateVersion ?? 0) < version) { page.jobs.set(id, { ...mark, stateVersion: version }); continue; }
     page.jobs.delete(id);
     page.omitted.set(id, Math.max(version, page.omitted.get(id) ?? 0));
   }

@@ -6,7 +6,7 @@ import { add, snapshot, recorded } from './recorded';
 
 const session = DoorRequest.parse(recorded('requests/door'));
 const guest = GuestShop.parse(recorded('requests/guest-shop'));
-const job = snapshot.jobs.find(j => j.id === add.id)!;
+const job = { ...snapshot.jobs.find(j => j.id === add.id)!, shopId: add.shopId };
 const row = RecordRow.parse(recorded('shapes/record-row'));
 const cut = CutAnswer.parse(recorded('requests/cut-answer'));
 function setup() {
@@ -29,7 +29,7 @@ it('opens a guest shop once and uses the returned credential for later calls', a
   expect(await api.openGuestShop()).toEqual(guest);
   expect(rpc).toHaveBeenCalledWith('open_guest_shop', {});
   expect(await api.addJob(add)).toEqual(job);
-  expect(rpc).toHaveBeenCalledWith('add_job', { job: add, guest_credential: guest.guestCredential });
+  expect(rpc).toHaveBeenCalledWith('add_job', { shop_id: guest.shopId, job: add, guest_credential: guest.guestCredential });
 });
 it('uses an invitation without a word about the shop that the phone is in', async () => {
   const { api, rpc } = setup();
@@ -144,6 +144,20 @@ it('a missed wake retries without adding the job twice', async () => {
     vi.useRealTimers();
   }
 });
+it('an answer about another shop, or without a shop, says nothing about the entry', async () => {
+  const { api, rpc } = setup();
+  for (const shopId of [crypto.randomUUID(), undefined]) {
+    rpc.mockResolvedValue({ data: { ...job, shopId }, error: null });
+    await expect(api.addJob(add)).rejects.toThrow(/answer/i);
+    await expect(api.readJob(job.id)).rejects.toThrow(/answer/i);
+  }
+});
+it('every question names its shop, also the first one of somebody who has no credential', async () => {
+  const { rpc, request } = setup();
+  const api = backend({ gate: '/gate', rpc, request, session: { contract: session.contract, shopId: session.shopId } });
+  await api.readJob(job.id);
+  expect(rpc).toHaveBeenCalledWith('read_job', { shop_id: session.shopId, job_id: job.id });
+});
 it('rejects a row returned for a different form', async () => {
   const { api, rpc } = setup();
   rpc.mockResolvedValueOnce({ data: [row], error: null });
@@ -153,7 +167,7 @@ it.each(['practice', 'old_pc'] as const)('rejects %s receipts on both cloud path
   const { api, rpc } = setup();
   const saved = snapshot.jobs.find(j => j.state === 'saved')!;
   const receipt = { ...saved.receipt!, jobId: add.id, place };
-  rpc.mockResolvedValue({ data: { ...saved, id: add.id, receipt }, error: null });
+  rpc.mockResolvedValue({ data: { ...saved, shopId: add.shopId, id: add.id, receipt }, error: null });
   await expect(api.addJob(add)).rejects.toThrow(/receipt/i);
   await expect(api.readJob(add.id)).rejects.toThrow(/receipt/i);
 });

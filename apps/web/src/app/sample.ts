@@ -1,5 +1,5 @@
 // The one marked example that shows a new visitor how it works. Loaded after the first screen.
-import type { Field, Form, Vals } from '@1994/contract';
+import type { Field, Form } from '@1994/contract';
 import { check, type Reader } from '../phone/rules';
 import { SAMPLE, type Mine, type Session } from '../session';
 import { exampleFor } from './example';
@@ -30,13 +30,13 @@ const mayShow = (session: Session) => {
   return known;
 };
 
-interface Options { session: Session; store: NowStore; line: () => Promise<Line>; form: Form; fields: readonly Field[]; fixed: Vals; reader: Reader; /** The person can have begun, or the shop can have gone, while this was on its way. */ late: () => unknown }
+interface Options { session: Session; store: NowStore; line: () => Promise<Line>; form: Form; fields: readonly Field[]; reader: Reader; /** The person can have begun, or the shop can have gone, while this was on its way. */ late: () => unknown }
 
 /** Writes the example down and sends it, or does nothing when it is not for this tab to send. */
-export async function takeSample({ session, store, line, form, fields, fixed, reader, late }: Options): Promise<void> {
+export async function takeSample({ session, store, line, form, fields, reader, late }: Options): Promise<void> {
   if (late() || !(await mayShow(session)) || late()) return;
   const values = exampleFor(form, fields, 0, reader);
-  const send = { ...fixed, ...Object.fromEntries(fields.filter((f) => values[f.key]).map((f) => [f.key, check(f, form.text, values[f.key]!, reader).send ?? ''])) };
+  const send = Object.fromEntries(fields.map((f) => [f.key, check(f, form.text, values[f.key] ?? '', reader).send ?? '']));
   const entry: Mine = { id: crypto.randomUUID(), kind: 'add', formId: form.id, formVersion: form.version, values, send, sample: true };
   // The mark comes first. A page that is closed right here has then sent none, never two.
   if (!session.keepSample(entry.id) || !session.remember(entry)) return;

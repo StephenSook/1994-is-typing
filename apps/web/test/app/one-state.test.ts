@@ -108,15 +108,18 @@ it('every call that names a job names its shop too', async () => {
   page.line.close();
 });
 
-// This rule is in phone/match.ts, which lane/rules repairs. It waits for that, and goes red here when it is there.
-it.fails('an undo whose receipt counts one more row is not Undone', () => {
-  const undo = mine({}, { kind: 'undo', of: crypto.randomUUID(), shopId: '1994', taken: true });
-  const receipt = { ...receiptFor(ID, {}), kind: 'undo', rowsBefore: 23, rowsAfter: 24, rev: 8 };
+it('an undo is only Undone when its receipt is about that entry, its record, and one row less', () => {
+  const [of, other] = [crypto.randomUUID(), crypto.randomUUID()];
+  const undo = mine({}, { kind: 'undo', of, goneRow: '23', shopId: '1994', taken: true });
+  const right = { jobId: ID, place: 'cloud', kind: 'undo', rev: 8, device: 'phone', ms: 5, hidden: false, fields: [], file: 'CVBCLIEN.DBF', targetJobId: of, goneRowKey: '23', laterJobsSame: true, rowsBefore: 23, rowsAfter: 22 };
   const all = phone({ computer: true });
   const page = all.open();
-  const job = { ...waitingJob({ id: ID, kind: 'undo' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt } as never;
-  page.now.set({ mine: [undo], phone: { mode: 'cloud' }, page: { ...page.now.get().page!, shopId: '1994', headRev: 8, jobs: new Map([[ID, job]]), omitted: new Map(), boxes: new Map(), needSnapshot: false } as never });
-  const said = key(page);
+  const said = (change: object) => {
+    const job = { ...waitingJob({ id: ID, kind: 'undo' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt: { ...right, ...change } } as never;
+    page.now.set({ mine: [undo], phone: { mode: 'cloud' }, page: { ...page.now.get().page!, shopId: '1994', headRev: 8, jobs: new Map([[ID, job]]), omitted: new Map(), boxes: new Map(), needSnapshot: false } as never });
+    return key(page);
+  };
+  expect(said({})).toBe('saved');
+  for (const wrong of [{ rowsAfter: 24 }, { rowsAfter: 23 }, { targetJobId: other }, { goneRowKey: '24' }, { file: 'OTHER.DBF' }]) expect(said(wrong), JSON.stringify(wrong)).toBe('unsure');
   page.line.close();
-  expect(said).toBe('unsure');
 });

@@ -44,7 +44,7 @@ it('keep mine uses the current version of the exact record, never a nearby resul
     await expect(line.keepMine(edit)).rejects.toMatchObject({ row: current });
     expect(calls.some(([name]) => name === 'keep_mine')).toBe(false);
     const id = crypto.randomUUID();
-    await hear(table([{ id, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'edit', rev: 2, device: 'phone', ms: 1, fields: [], hidden: true } as never }], 2));
+    await hear(table([{ id, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'edit', rev: 2, device: 'phone', ms: 1, fields: [], hidden: true, changedRowKey: row.key } as never }], 2));
     await line.keepMine(edit);
     expect(calls.find(([name]) => name === 'keep_mine')?.[1]).toMatchObject({ job_id: edit.id, row_version: 2, seen_hash: current.hash });
   } finally { line.close(); }

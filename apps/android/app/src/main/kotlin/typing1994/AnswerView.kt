@@ -90,7 +90,7 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
             // This stays while its words change, so a screen reader says each change once.
             Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 when (say) {
-                    Say.Waiting -> Slips((told.status.position ?: 1) - 1)
+                    Say.Waiting -> Slips(((told.status.position ?: 1) - 1).toInt())
                     Say.WaitingOnPhone, Say.Offline -> Mark(Marks.noSignal, 28.dp, ink)
                     Say.Refused, Say.Dropped -> Mark(Marks.cross, 26.dp, ink)
                     Say.Saved, Say.ReadBack -> Mark(Marks.tick, 40.dp, look.ok)

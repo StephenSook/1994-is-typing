@@ -44,20 +44,18 @@ export function checkAll(draft: Draft, form: Pick<Form, 'text'>, fields: readonl
 }
 
 /** An entry ready to go, or the first box that needs the person. "same" = nothing to change in the record. */
-export function ready(draft: Draft, form: Form, fields: readonly Field[], checks: Readonly<Record<string, Checked>>, id: string, reader: Reader, fixed: Vals = {}): { entry: Mine } | { fix: string } | { same: true } {
+export function ready(draft: Draft, form: Form, fields: readonly Field[], checks: Readonly<Record<string, Checked>>, id: string, reader: Reader): { entry: Mine } | { fix: string } | { same: true } {
   const bad = fields.find((f) => checks[f.key]?.problems.length);
   if (bad) return { fix: bad.key };
   const values: Vals = {};
-  // What nobody is asked for goes only into a new record.
-  const send: Vals = draft.row ? {} : { ...fixed };
+  const send: Vals = {};
   const orders: NonNullable<Mine['orders']> = {};
   for (const f of sends(draft, fields, reader)) {
     const raw = draft.values[f.key] ?? '';
-    // An emptied box of an old record is a change too. An empty box of a new one is nothing.
-    if (!raw.trim() && !draft.row) continue;
-    values[f.key] = raw;
-    if (f.kind === 'date' && raw) orders[f.key] = orderOf(draft, f, reader);
+    if (f.kind === 'date' && raw.trim()) orders[f.key] = orderOf(draft, f, reader);
+    // Every box goes out, also an empty one, so that the shop knows that the person left it empty. In the list of words it is nothing.
     send[f.key] = checks[f.key]!.send ?? '';
+    if (raw.trim() || draft.row) values[f.key] = raw;
   }
   if (draft.row && !Object.keys(send).length) return { same: true };
   const { row } = draft;

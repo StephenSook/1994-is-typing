@@ -58,6 +58,15 @@ import Testing
 }
 
 func json(_ value: some Encodable) -> Data { try! Contract.write(value) }
+/// How every function of the database gives back a job. Nobody checks it here, so a test can also send a bad one.
+func json(_ job: JobInSnapshot, shop: String = Recorded.read(GuestShop.self, "requests/guest-shop").shopId) -> Data { json(JobAnswer(job: job, shopId: shop)) }
+/// What goes out of these words: every box that a person is asked for, and the ones they left empty as "".
+func allBoxes(_ words: Vals) -> Vals { Dictionary(uniqueKeysWithValues: Form.sccvCustomer.fields(for: .guest).map { ($0.key, "") }).merging(words) { $1 } }
+func line(_ key: String, _ value: String) -> ReceiptView.Line { .init(key: key, asked: value, shown: value, found: value, notSeenOnScreen: nil) }
+/// The boxes on the receipt of a new record: the program picked the number, and the database filled in the group.
+func added(_ send: Vals, key: String) -> [ReceiptView.Line] {
+  [.init(key: "code", asked: nil, shown: key, found: key, notSeenOnScreen: nil)] + send.sorted { $0.key < $1.key }.map { line($0, $1) } + [line("group", "N")]
+}
 
 /// Lets a test hold an answer back.
 @MainActor final class Gate {

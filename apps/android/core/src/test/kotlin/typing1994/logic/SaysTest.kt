@@ -19,7 +19,7 @@ class SaysTest {
     @Test fun `every recorded state has its own word`() = JobState.entries.forEach { state ->
         val status = says(stateFor(state), add.id)
         assertEquals(state.name, status.say.name)
-        if (state == JobState.Waiting) assertEquals(3, status.position)
+        if (state == JobState.Waiting) assertEquals(3L, status.position)
         if (state != JobState.Saved) assertNull(status.line)
     }
 

@@ -3,6 +3,7 @@ import type { JobInSnapshot, JobKind, LiveEvent } from '@1994/contract';
 import { expect, vi } from 'vitest';
 import { openLine } from '../../src/app/line';
 import { atRest, openNow } from '../../src/app/now';
+import { customer } from '../../src/app/programs/sccv';
 import { openSession, type Mine } from '../../src/session';
 import { storeOn } from '../map-store';
 
@@ -39,7 +40,9 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     calls.push([name, args]);
     try {
       const data = name === 'add_job' ? await database.add_job(args.job as Job) : name === 'read_job' ? await database.read_job(args.job_id as string) : others[name] ? await others[name]!(args) : [];
-      return { data, error: null };
+      // Every job that the shop gives back names its shop.
+      const isJob = !!data && typeof data === 'object' && 'stateVersion' in data;
+      return { data: isJob ? { shopId: args.shop_id, ...data } : data, error: null };
     } catch (error) { return failure(error); }
   };
   /** Every ring at the gate, with the job that it was for. */
@@ -67,7 +70,7 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     }
     const waits: { ms: number; run: () => Promise<void> }[] = [];
     const line = openLine({
-      addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now, form: { id: 'customer', version: 1, fields: [] } as never,
+      addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now, form: customer,
       rpc, request, Socket, clock: clock ?? { now: Date.now, later(ms, run) { const one = { ms, run }; waits.push(one); return () => { if (waits.includes(one)) waits.splice(waits.indexOf(one), 1); }; } },
     });
     const is = (link: string) => vi.waitFor(() => expect(now.get().link).toBe(link));

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SCHEMAS, type SchemaName, LiveEvent, Receipt } from '../src/index.ts';
+import { SCHEMAS, type SchemaName, CloudJob, LiveEvent, Receipt } from '../src/index.ts';
 
 const root = join(import.meta.dirname, '../recorded');
 type Example = { schema: SchemaName; why?: string; value: unknown };
@@ -44,4 +44,25 @@ it('asked_not_equal_found_is_rejected', () => {
   expect(Receipt.safeParse(r).success).toBe(true);
   r.found.phone = '4045550109';
   expect(Receipt.safeParse(r).error?.issues[0]?.path).toEqual(['found', 'phone']);
+});
+
+it('SCCV shows the generated key and accounts for every submitted value', () => {
+  const job = CloudJob.parse(by('requests/sccv-customer.json'));
+  const full = Receipt.parse(by('shapes/sccv-receipt.json'));
+  const flow = JSON.parse(readFileSync(join(root, 'flows/sccv-add-customer.json'), 'utf8')) as { value: unknown[] };
+  const saved = LiveEvent.parse(flow.value.at(-1));
+  if (job.kind !== 'add' || full.kind !== 'add' || saved.t !== 'job' || saved.state !== 'saved') throw Error('expected a saved add');
+  expect(saved.id).toBe(job.id);
+  expect(full.jobId).toBe(job.id);
+  expect(job.values).not.toHaveProperty('code');
+  // The form has N for the group, and the database writes it into the stored request.
+  expect(job.values).not.toHaveProperty('group');
+  const stored = { ...job.values, group: 'N' };
+  expect(full.asked).toEqual(stored);
+  expect([full.changedRowKey, full.fileRowKey, full.screenRowKey]).toEqual(['23', '23', '23']);
+  expect(saved.receipt.fields).toHaveLength(Object.keys(stored).length + 1);
+  expect(saved.receipt.fields.filter(f => f.key === 'code')).toEqual([{ key: 'code', shown: '23', found: '23' }]);
+  for (const [key, value] of Object.entries(stored)) {
+    expect(saved.receipt.fields.find(f => f.key === key)).toMatchObject({ asked: value, found: value });
+  }
 });

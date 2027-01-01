@@ -68,13 +68,13 @@ import Testing
     await two.taken(id)
     let entry = try #require(two.station.mine.first), good = two.good(id)
     #expect(good.believed(for: entry).state == .saved, "the control")
-    func line(_ key: String, _ value: String) -> ReceiptView.Line { .init(key: key, asked: value, shown: value, found: value, notSeenOnScreen: nil) }
     let wrong: [(String, (inout ReceiptView) -> Void)] = [
       ("the name of another person beside this one", { $0.fields.append(line("name", "BOB")) }),
       ("the same box twice", { $0.fields.append(line("name", "MARIA")) }),
-      ("a box that the machine fills, twice", { $0.fields.append(line("code", "7")) }),
-      ("a city that nobody wrote", { $0.fields.append(line("city", "SANTOS")) }),
-      ("a city that only the file has", { $0.hidden = true; $0.fields.append(.init(key: "city", asked: nil, shown: nil, found: "SANTOS", notSeenOnScreen: nil)) }),
+      ("the key of the record, twice", { $0.fields.append($0.fields.first { $0.key == "code" }!) }),
+      ("nothing about a city that was sent empty", { $0.fields.removeAll { $0.key == "city" } }),
+      ("a city that nobody wrote", { $0.fields.removeAll { $0.key == "city" }; $0.fields.append(line("city", "SANTOS")) }),
+      ("a city that only the file has", { $0.hidden = true; $0.fields.removeAll { $0.key == "city" }; $0.fields.append(.init(key: "city", asked: nil, shown: nil, found: "SANTOS", notSeenOnScreen: nil)) }),
       ("a box that this form does not have", { $0.fields.append(line("shoe", "42")) }),
     ]
     for (why, change) in wrong {
@@ -82,13 +82,12 @@ import Testing
       change(&job.receipt!)
       #expect(job.believed(for: entry).state == .unsure, "\(why)")
     }
-    var empty = good
-    empty.receipt!.fields += [line("city", ""), line("phone", "")]
-    #expect(empty.believed(for: entry).state == .saved, "a box that stayed empty")
     var change = entry, other = good
-    (change.kind, change.send) = (.edit, ["city": "SANTOS"])
+    (change.kind, change.send, change.row) = (.edit, ["city": "SANTOS"], .init(key: "7", rowVersion: 1, seenHash: String(repeating: "a", count: 64)))
     (other.kind, other.receipt!.kind, other.receipt!.rowsAfter, other.receipt!.fields) = (.edit, .edit, 22, [line("city", "SANTOS"), line("name", "MARIA")])
     #expect(other.believed(for: change).state == .saved, "a change says what the rest of the record holds")
+    other.receipt!.changedRowKey = "8"
+    #expect(other.believed(for: change).state == .unsure, "another record")
   }
 
   @Test(arguments: ["another entry", "another kind", "another kind of both", "a practice copy", "after the head"])
@@ -103,15 +102,18 @@ import Testing
     case "a practice copy": job.receipt!.place = .practice
     default: job.receipt!.rev = 99
     }
-    // The contract lets no event with a receipt from after the head through, and the client no such answer about another entry.
+    // The contract lets no event with the receipt of another entry or from after the head through, and the client no such answer.
     // So what can come, comes over both ways.
+    #expect(((try? job.check()) == nil) == ["another entry", "another kind", "another kind of both"].contains(how))
     if how != "after the head" { two.world.say(.job(.init(headRev: 41, job: job)), 2) }
+    // An entry with a receipt that the contract refuses, or of another kind, is an entry that nobody can tell of, and at once. The other
+    // two say nothing about it, and the shop is asked again.
+    let speaks = how == "another entry" || how.contains("kind")
     two.world.jobs[id] = job
     _ = try? await two.station.read(id)
-    // Only one of them speaks about these words. The others say nothing about them, so nobody is sent to look, and the shop is asked again.
-    #expect(two.said(id) == (how == "another kind of both" ? .unsure : .refreshing), "the form")
+    #expect(two.said(id) == (speaks ? .unsure : .refreshing), "the form")
     #expect(two.station.job(id)?.state != .saved, "the list")
-    #expect(!two.world.news.contains { $0.state == .saved || how != "another kind of both" && $0.state == .unsure }, "the lock screen")
+    #expect(!two.world.news.contains { $0.state == .saved || !speaks && $0.state == .unsure }, "the lock screen")
     if how == "after the head" { return }
     try await Task.sleep(for: .milliseconds(20))
     #expect(try await two.station.storage.mine().first?.last?.state != .saved, "the disk")
@@ -267,6 +269,8 @@ import Testing
     #expect(two.said(id) == .saved, "the control")
     var undo = two.good(newNumber(), rev: 43)
     (undo.kind, undo.receipt!.kind) = (.undo, .undo)
+    (undo.receipt!.targetJobId, undo.receipt!.goneRowKey, undo.receipt!.laterJobsSame, undo.receipt!.changedRowKey) = (id, "23", true, nil)
+    (undo.receipt!.rowsBefore, undo.receipt!.rowsAfter, undo.receipt!.fields) = (23, 22, [])
     // Message 3 got lost.
     two.world.say(what == "an undo" ? .job(.init(headRev: 43, job: undo)) : .record(.init(op: .delete, rev: 43, formId: "customer", key: "7", rowVersion: 2, hash: nil, values: nil)), 4)
     #expect(two.said(id) != .saved && two.station.page?.seq == 4, "the control: it was heard, and nothing is said before the next picture")

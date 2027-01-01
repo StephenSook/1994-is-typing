@@ -22,7 +22,7 @@ class EntryTest {
     @Test fun `a new entry sends the words as the old program takes them and keeps the person's own`() {
         val entry = (go(DraftEntry(mapOf("name" to "Maria", "address" to ""))) as Go).entry
         assertEquals(mapOf("name" to "Maria"), entry.values)
-        assertEquals(mapOf("name" to "MARIA"), entry.send)
+        assertEquals("every box goes out, also an empty one", form.fields.associate { it.key to "" } + ("name" to "MARIA"), entry.send)
         assertEquals(JobKind.Add, entry.kind)
         val job = bodyOf(entry.copy(id = Recorded.add.id), Recorded.add.shopId, Recorded.add.deviceId)
         assertEquals(emptyList<Issue>(), problems("CloudJob", Contract.JOB.write(job)))
@@ -89,7 +89,7 @@ class EntryTest {
         assertFalse(checksOf(r.copy(fields = r.fields.map { it.copy(shown = "x") })).screenRight)
         assertFalse(checksOf(r.copy(fields = emptyList())).screenRight)
         checksOf(r.copy(rowsAfter = null)).let { assertNull(it.added); assertFalse(it.rowsRight) }
-        checksOf(r.copy(fields = r.fields.map { it.copy(shown = null, notSeenOnScreen = true) })).let { assertEquals(2, it.hidden); assertEquals(0, it.shownOf) }
+        checksOf(r.copy(fields = r.fields.map { it.copy(shown = null, notSeenOnScreen = true) })).let { assertEquals("and the number that the program picked", 3, it.hidden); assertEquals(0, it.shownOf) }
     }
 
     @Test fun `every old letter has a picture and an unproven table never guesses`() {
@@ -107,7 +107,7 @@ class EntryTest {
 class ProgramsTest {
     private val folder = File(checkNotNull(System.getProperty("programs")) { "no programs" }, "sccv")
     private val guest = fieldsFor(CUSTOMER, Role.Guest)
-    private fun save(vararg typed: Pair<String, String>) = DraftEntry(mapOf(*typed)).let { ready(it, CUSTOMER, guest, checkAll(it, CUSTOMER, guest, Reader()), "id", SCCV.fixed) }
+    private fun save(vararg typed: Pair<String, String>) = DraftEntry(mapOf(*typed)).let { ready(it, CUSTOMER, guest, checkAll(it, CUSTOMER, guest, Reader()), "id") }
 
     @Test fun `the form is the program's own, byte for byte`() {
         assertArrayEquals(folder.resolve("form.json").readBytes(), sccvForm())
@@ -116,6 +116,12 @@ class ProgramsTest {
         val manifest = Contract.json.parseToJsonElement(folder.resolve("manifest.json").readText()).jsonObject
         assertEquals(listOf(SCCV.id, SCCV.name, "${SCCV.year}", SCCV.yearProof), listOf("id", "name", "year", "yearProof").map { manifest.getValue(it).jsonPrimitive.content })
         assertEquals(1994, SCCV.proven)
+        // The box that the machine fills by itself is the key of the map.
+        val map = Contract.json.parseToJsonElement(folder.resolve("map.json").readText()).jsonObject
+        val key = map.getValue("boxes").jsonArray.map { it.jsonObject }.filter { it.getValue("column") == map.getValue("keyColumn") }.map { it.getValue("key").jsonPrimitive.content }
+        assertEquals(key, listOf(CUSTOMER.rowKey.box))
+        assertTrue(CUSTOMER.rowKey.picked)
+        assertEquals(1, key.size)
         assertNull(SCCV.copy(yearProof = " ").proven)
     }
 
@@ -126,14 +132,15 @@ class ProgramsTest {
         for (role in Role.entries) assertTrue(fieldsFor(CUSTOMER, role).none { it.key == "code" || it.key == "group" })
     }
 
-    @Test fun `the group always goes as N, the number never goes`() {
+    @Test fun `nobody sends the group or the number, and every other box goes, also an empty one`() {
         val entry = (save("name" to "Maria", "postcode" to "13010-000", "state" to "sp", "code" to "7", "group" to "S") as Go).entry
-        assertEquals(mapOf("group" to "N", "name" to "MARIA", "postcode" to "13010000", "state" to "SP"), entry.send)
+        assertEquals(allBoxes("name" to "MARIA", "postcode" to "13010000", "state" to "SP"), entry.send)
+        assertEquals(CUSTOMER.fields.map { it.key }.toSet() - "code" - "group", entry.send.keys)
         assertEquals("the person did not write it", setOf("name", "postcode", "state"), entry.values.keys)
         // A changed record sends only what changed.
         val row = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(values = mapOf("code" to "7", "name" to "MARIA", "group" to "S"))
         val draft = DraftEntry(row.values + ("name" to "Ana"), row)
-        assertEquals(mapOf("name" to "ANA"), (ready(draft, CUSTOMER, guest, checkAll(draft, CUSTOMER, guest, Reader()), "id", SCCV.fixed) as Go).entry.send)
+        assertEquals(mapOf("name" to "ANA"), (ready(draft, CUSTOMER, guest, checkAll(draft, CUSTOMER, guest, Reader()), "id") as Go).entry.send)
     }
 
     @Test fun `each box that the program needs asks for itself`() {
@@ -141,23 +148,26 @@ class ProgramsTest {
         for ((key, _) in whole) assertEquals(Fix(key), save(*whole.filter { it.first != key }.toTypedArray()))
         for ((key, _) in whole) assertEquals(Fix(key), save(*whole.map { if (it.first == key) key to "  " else it }.toTypedArray()))
         val entry = (save(*whole) as Go).entry
-        assertNull(missing(entry, CUSTOMER, SCCV))
-        for (key in entry.send.keys) {
-            assertEquals(key, missing(entry.copy(send = entry.send - key), CUSTOMER, SCCV))
-            assertEquals(key, missing(entry.copy(send = entry.send + (key to " ")), CUSTOMER, SCCV))
+        assertNull(missing(entry, CUSTOMER))
+        for ((key, _) in whole) {
+            assertEquals(key, missing(entry.copy(send = entry.send - key), CUSTOMER))
+            assertEquals(key, missing(entry.copy(send = entry.send + (key to " ")), CUSTOMER))
         }
         val edit = entry.copy(kind = JobKind.Edit, send = mapOf("city" to ""))
-        assertNull("a change sends only some boxes", missing(edit, CUSTOMER, SCCV))
-        assertEquals("state", missing(edit.copy(send = mapOf("state" to "")), CUSTOMER, SCCV))
+        assertNull("a change sends only some boxes", missing(edit, CUSTOMER))
+        assertEquals("state", missing(edit.copy(send = mapOf("state" to "")), CUSTOMER))
     }
 
     /** One whole save that was recorded from the real program. What a person writes here is what that program took. */
     @Test fun `the phone sends what the real program took, all but the number that the machine finds`() {
         val events = Recorded.value("flows/sccv-add-customer").jsonArray.map(Contract::liveEvent)
         val receipt = events.filterIsInstance<JobSaid>().last().job.receipt!!
+        // Nobody sent the number of the customer. The machine found it, and the receipt shows it.
+        assertEquals(listOf(Triple("code", "23", "23")), receipt.fields.filter { it.asked == null }.map { Triple(it.key, it.shown, it.found) })
+        checksOf(receipt).let { assertTrue(it.screenRight && it.fileRight && it.rowsRight) }
         val asked = receipt.fields.associate { it.key to it.asked.orEmpty() }
         assertEquals(CUSTOMER.fields.map { it.key }.toSet(), asked.keys)
-        assertEquals(asked - "code", (save(*guest.map { it.key to asked.getValue(it.key) }.toTypedArray()) as Go).entry.send)
+        assertEquals(asked - "code" - "group", (save(*guest.map { it.key to asked.getValue(it.key) }.toTypedArray()) as Go).entry.send)
         for (f in guest.filter { it.kind != FieldKind.Date }) assertEquals(f.key, receipt.fields.first { it.key == f.key }.shown?.trim(), check(f, CUSTOMER.text, asked.getValue(f.key)).shown)
         assertEquals(events.filterIsInstance<BoxSaid>().map { it.key }.distinct(), CUSTOMER.fields.map { it.key })
     }

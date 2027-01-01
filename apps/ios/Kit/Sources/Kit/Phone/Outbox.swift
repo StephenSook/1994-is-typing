@@ -210,9 +210,9 @@ public enum Outcome: Sendable {
   public static func request(_ waiting: Waiting, _ job: CloudJob, _ backend: Backend) throws -> URLRequest {
     waiting.step.maySend ? try backend.request("add_job", Backend.addArguments(job)) : try backend.request("read_job", ["job_id": .text(job.job.id)])
   }
-  public nonisolated static func outcome(_ data: Data, _ status: Int, _ failure: (any Error)?, id: String, kind: JobKind, step: Step) -> Outcome {
+  public nonisolated static func outcome(_ data: Data, _ status: Int, _ failure: (any Error)?, id: String, shopId: String, kind: JobKind, draftId: String? = nil, step: Step) -> Outcome {
     if failure != nil { return Outcome(ServerError(status: 0), step: step) }
-    do { return .answer(try cloudAnswer(try Backend.body(data, status), id: id, kind: step.maySend ? kind : nil)) } catch { return Outcome(error, step: step) }
+    do { return .answer(try cloudAnswer(try Backend.body(data, status), id: id, shopId: shopId, kind: step.maySend ? kind : nil, draftId: step.maySend ? draftId : nil)) } catch { return Outcome(error, step: step) }
   }
 
   /// The next job for a send while the app is not on the screen. A damaged one is put aside first.

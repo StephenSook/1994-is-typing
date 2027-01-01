@@ -86,7 +86,7 @@ def unproven(built, program, confirmed):
             return t in (f"{program.id}-new-record", f"learner-{program.id}-new-record") or t in confirmed
         if name == "provenLetters":
             return list(t) == sorted(set(t))  # each letter once and in order: that is no text
-        if name == "key" and "/press/" not in path:
+        if name == "key" and "/press/" not in path or path == "/form/rowKey/box":
             return t in keys
         if name in ("file",):
             return t in program.files or says(t) or says(t.rsplit(".", 1)[0])

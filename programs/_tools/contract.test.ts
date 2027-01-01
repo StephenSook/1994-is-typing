@@ -83,9 +83,12 @@ describe('the recorded save of S.C.C.V.', () => {
     expect(receipt.rowsAfter).toBe(receipt.rowsBefore + 1);
     const typed = events.filter((e) => e.t === 'bytes' && e.file === receipt.file).map((e) => Buffer.from(e.hex as string, 'hex').toString('latin1')).join('');
     const bare = typed.replace(/[-.()]/g, '');
+    // Nobody sends the number of a new customer. The screen and the file have to say the same one.
+    expect(receipt.fields.filter((f) => f.asked === undefined).map((f) => f.key)).toEqual(['code']);
     for (const f of receipt.fields) {
-      expect(f.found, f.key).toBe(f.asked);
-      if (f.key !== 'birthday') expect(bare, f.key).toContain(f.asked!.replace(/[-.()]/g, ''));
+      const word = f.asked ?? f.shown!;
+      expect(f.found, f.key).toBe(word);
+      if (f.key !== 'birthday') expect(bare, f.key).toContain(word.replace(/[-.()]/g, ''));
     }
     expect(typed).toContain('19620605');
   });

@@ -1,4 +1,4 @@
-use crate::{Checked, Rows, Rules, Vals};
+use crate::{Checked, Rows, Rules, Vals, vals_fit};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -171,7 +171,7 @@ pub struct BoxRule {
 impl Checked for BoxRule {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.need(!self.key.is_empty(), "a box needs a key")
+        r.id(&self.key)
             .need(self.at.2 > 0 && self.max_bytes > 0, "a box needs a length")
             .need(self.choices.as_ref().is_none_or(|c| !c.is_empty()), "a list needs choices");
         if let Some(d) = &self.date {
@@ -205,11 +205,29 @@ pub struct Field {
     #[serde(rename = "box")]
     pub rule: BoxRule,
     pub hidden_for: Vec<Role>,
+    /// What the server puts into this box of every new record. Nobody is asked for it and no client sends it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed: Option<String>,
 }
 impl Checked for Field {
     fn problems(&self) -> Vec<String> {
-        Rules::new().need(!self.label.is_empty(), "a field needs a label").also(self.rule.problems()).done()
+        Rules::new()
+            .id(&self.key)
+            .need(!self.label.is_empty(), "a field needs a label")
+            .need(self.fixed.as_ref().is_none_or(|f| (1..=2000).contains(&f.chars().count())), "a fixed value has 1 to 2000 letters")
+            .also(self.rule.problems())
+            .done()
     }
+}
+
+/// The box that holds the key of a record. `picked`: the program finds the key of a new record, and no client sends it.
+/// No box: the program never shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RowKey {
+    #[serde(rename = "box", default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    pub picked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -221,13 +239,26 @@ pub struct Form {
     pub name: String,
     pub old_language: String,
     pub text: TextRule,
+    /// The file that a save of this form changes.
+    pub file: String,
+    pub row_key: RowKey,
     pub fields: Vec<Field>,
 }
 impl Checked for Form {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
         let keys: BTreeSet<_> = self.fields.iter().map(|f| &f.key).collect();
-        r.need(self.version > 0, "versions start at 1")
+        let key = match &self.row_key.field {
+            Some(key) => self.fields.iter().any(|f| f.key == *key && f.fixed.is_none()),
+            None => self.row_key.picked,
+        };
+        r.id(&self.id)
+            .id(&self.program_id)
+            .need(self.version > 0, "versions start at 1")
+            .need(!self.name.is_empty(), "a form needs a name")
+            .need(self.old_language.chars().count() >= 2, "a form needs its language")
+            .need(!self.file.is_empty(), "a form names the file it writes")
+            .need(key, "the key has a box that somebody fills, or the program picks it")
             .need(!self.fields.is_empty(), "a form needs fields")
             .need(keys.len() == self.fields.len(), "two fields have the same key")
             .need(self.fields.iter().all(|f| f.key == f.rule.key), "a field and its box need the same key")
@@ -351,7 +382,11 @@ pub struct SideChange {
     pub column: Option<String>,
     pub note: String,
 }
-impl Checked for SideChange {}
+impl Checked for SideChange {
+    fn problems(&self) -> Vec<String> {
+        Rules::new().need(!self.file.is_empty(), "which file").done()
+    }
+}
 pub type SideChanges = Vec<SideChange>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -438,7 +473,10 @@ pub struct FormMap {
 impl Checked for FormMap {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.need(self.version > 0, "versions start at 1")
+        r.id(&self.form_id)
+            .id(&self.program_id)
+            .need(self.version > 0, "versions start at 1")
+            .need(!self.file.is_empty() && !self.key_column.is_empty(), "a map names its file and its key column")
             .need(!self.boxes.is_empty(), "a map needs boxes")
             .need(!self.end_keys.is_empty(), "a map needs its save key")
             .need(!self.open_row.keys.is_empty(), "a map needs a way to open the row again")
@@ -456,6 +494,9 @@ impl Checked for FormMap {
         }
         for answer in &self.after_save_answers {
             r.also(answer.problems());
+        }
+        for side in &self.side_changes {
+            r.also(side.problems());
         }
         r.done()
     }
@@ -485,6 +526,7 @@ impl Checked for FixedLayout {
         Rules::new()
             .need(self.record_bytes > 0 && !self.columns.is_empty(), "a layout needs a record size and columns")
             .need(self.columns.iter().all(|c| c.len > 0 && c.at + c.len <= self.record_bytes), "a column runs past the end of its record")
+            .need(self.columns.iter().all(|c| !c.name.is_empty() && !c.kind.is_empty()), "a column has a name and a type")
             .done()
     }
 }
@@ -508,7 +550,8 @@ pub struct BookTable {
 impl Checked for BookTable {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.need(self.reader == Reader::Dbf || self.layout.is_some(), "a fixed-size table needs its layout");
+        r.need(self.reader == Reader::Dbf || self.layout.is_some(), "a fixed-size table needs its layout")
+            .need(!self.file.is_empty() && !self.key_column.is_empty(), "a table names its file and its key column");
         if let Some(l) = &self.layout {
             r.also(l.problems());
         }
@@ -564,7 +607,16 @@ pub struct ProgramManifest {
 impl Checked for ProgramManifest {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.need(self.year.is_none_or(|y| (1975..=2015).contains(&y)), "that is not the year of an old program")
+        r.id(&self.id)
+            .need(self.version > 0, "versions start at 1")
+            .need(
+                !self.name.is_empty() && !self.maker.is_empty() && !self.licence.is_empty(),
+                "a program has a name, a maker and a licence",
+            )
+            .need(self.country.chars().count() == 2 && self.language.chars().count() >= 2, "a country has two letters")
+            .need(vals_fit(&self.start.conf) && !self.start.command.is_empty(), "a program has its start command")
+            .need(self.year.is_none_or(|y| (1975..=2015).contains(&y)), "that is not the year of an old program")
+            .need(self.source.split_once("://").is_some_and(|(a, b)| !a.is_empty() && !b.is_empty()), "the source is an address")
             .need(!self.book_files.is_empty() && !self.tables.is_empty(), "a program needs its book files and tables")
             .sha(&self.original_sha)
             .sha(&self.clean_book_sha);

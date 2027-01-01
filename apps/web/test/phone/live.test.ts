@@ -45,15 +45,25 @@ it('validates every message and requests a full screen for a missing frame', asy
   expect(socket.protocol).toEqual(['lambda-microvms', 'lambda-microvms.authentication.' + aws.token, 'lambda-microvms.port.8080']);
   expect(socket.url).not.toContain(aws.token);
   socket.message(snapshot);
+  // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
   socket.message({ ...event('job-saved', 'job'), seq: 2, receipt: undefined });
+  expect(client.page.jobs.get(add.id)?.state).toBe('unsure');
+  expect(client.page.needSnapshot).toBe(false);
   socket.message(null);
   socket.onmessage?.call(socket as unknown as WebSocket, new MessageEvent('message', { data: '{' }));
   expect(client.badMessages).toBe(3);
+  // And nobody can tell what the last two said, so the machine is asked for everything, once.
+  expect(client.page.needSnapshot).toBe(true);
+  expect(socket.send.mock.calls).toEqual([[JSON.stringify({ t: 'need_snapshot' })]]);
+  // An older word about it than the one that nobody could read changes nothing. A newer one does.
+  socket.message({ ...snapshot, seq: 5, headRev: 8 });
+  expect(client.page.jobs.get(add.id)?.state).toBe('unsure');
+  socket.message({ ...snapshot, seq: 6, headRev: 8, jobs: snapshot.jobs.map((job) => (job.id === add.id ? { ...job, stateVersion: 5 } : job)) });
   expect(client.page.jobs.get(add.id)?.state).toBe('waiting');
-  socket.message({ ...event('screen-part', 'screen'), seq: 2 });
-  expect(socket.send).toHaveBeenCalledWith(JSON.stringify({ t: 'need_full_screen' }));
-  socket.message({ ...event('box-started', 'box'), seq: 3 });
-  expect(socket.send).toHaveBeenCalledOnce();
+  socket.message({ ...event('screen-part', 'screen'), seq: 7 });
+  expect(socket.send).toHaveBeenLastCalledWith(JSON.stringify({ t: 'need_full_screen' }));
+  socket.message({ ...event('box-started', 'box'), seq: 8 });
+  expect(socket.send).toHaveBeenCalledTimes(2);
   client.close();
 });
 it('rejects a queued success if the phone slept past renewal', async () => {

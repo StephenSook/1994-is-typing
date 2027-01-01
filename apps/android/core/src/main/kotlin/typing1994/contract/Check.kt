@@ -26,9 +26,10 @@ private val JsonElement.whole: Long?
         val plain = (this as? JsonPrimitive)?.takeIf { !it.isString && it !is JsonNull } ?: return null
         return try { BigDecimal(plain.content).longValueExact().takeIf { it in -MOST..MOST } } catch (_: ArithmeticException) { null } catch (_: NumberFormatException) { null }
     }
-private const val MOST = 9007199254740991L // the largest number that every side of the contract can count to
+internal const val MOST = 2147483647L // every side can hold this one. A number beyond it is refused, also as a counter, a version or a revision
 
-internal fun text(min: Int = 0, max: Int = Int.MAX_VALUE) = rule("text of $min to $max letters") { v -> v.text?.let { it.length in min..max } == true }
+/** One letter is one Unicode code point, as the database counts them. */
+internal fun text(min: Int = 0, max: Int = Int.MAX_VALUE) = rule("text of $min to $max letters") { v -> v.text?.let { it.codePointCount(0, it.length) in min..max } == true }
 internal fun whole(min: Long = -MOST, max: Long = MOST) = rule("a whole number from $min to $max") { v -> v.whole?.let { it in min..max } == true }
 internal val yesNo = rule("true or false") { v -> v is JsonPrimitive && !v.isString && v.booleanOrNull != null }
 internal val onlyTrue = rule("only true") { v -> v is JsonPrimitive && !v.isString && v.booleanOrNull == true }
@@ -36,14 +37,16 @@ internal val onlyFalse = rule("only false") { v -> v is JsonPrimitive && !v.isSt
 internal fun one(vararg names: String) = rule("one of ${names.joinToString()}") { it.text in names }
 internal fun number(vararg numbers: Long) = rule("one of ${numbers.joinToString()}") { it.whole in numbers.toList() }
 
-private val UUID = Regex("([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|0{8}-0{4}-0{4}-0{4}-0{12}|f{8}-f{4}-f{4}-f{4}-f{12})")
-internal val uuid = rule("a uuid") { v -> v.text?.let(UUID::matches) == true }
+/** Lower case, with a version from 1 to 8 and the usual variant. The same pattern as on every other side. */
+private val UUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+internal fun isUuid(text: String) = UUID.matches(text)
+internal val uuid = rule("a lower-case uuid") { v -> v.text?.let(::isUuid) == true }
 private fun isHex(c: Char) = c in '0'..'9' || c in 'a'..'f'
 internal val sha = rule("a sha-256 in lower-case hex") { v -> v.text?.let { it.length == 64 && it.all(::isHex) } == true }
 internal val hex = rule("bytes as lower-case hex") { v -> v.text?.let { it.length % 2 == 0 && it.all(::isHex) } == true }
 internal val base64 = rule("base64") { v -> v.text?.let { s -> s.length % 4 == 0 && s.trimEnd('=').let { b -> s.length - b.length <= 2 && b.all { c -> c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '+' || c == '/' } } } == true }
 
-/** The web takes a time without seconds too, and any number of decimals. No server of ours writes those, and Instant cannot read them. */
+/** With its seconds, and at most 9 decimals of them. */
 private val TIME = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?Z")
 internal val moment = rule("a moment in world time") { v ->
     v.text?.let { TIME.matches(it) && runCatching { Instant.parse(it) }.isSuccess } == true

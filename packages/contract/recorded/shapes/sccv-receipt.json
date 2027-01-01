@@ -1,0 +1,86 @@
+{
+  "note": "The receipt of a real save, in crates/check/tests/saves/sccv.json: the hash and the bytes are the ones in the file. Only the numbers of the job, the shop and the revisions are examples.",
+  "schema": "Receipt",
+  "value": {
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "rev": 2,
+    "parentRev": 1,
+    "sha": "4d3ddb29269e288b1625f0e5e312e47554b9ba3e68ac8c52cdba0ec7e5140dae",
+    "ms": 9616,
+    "otherFilesChanged": [
+      "CVICLI1.NTX"
+    ],
+    "file": "CVBCLIEN.DBF",
+    "changedRowKey": "23",
+    "fileRowKey": "23",
+    "screenRowKey": "23",
+    "asked": {
+      "name": "SAMPLE, MARIA MACIEIRA",
+      "address": "RUA DO EXEMPLO, 7",
+      "city": "CAMPINAS",
+      "postcode": "13010000",
+      "state": "SP",
+      "phone": "00195550199",
+      "rg": "1112223990",
+      "cic": "11122233399099",
+      "birthday": "05/06/62",
+      "group": "N"
+    },
+    "screenReadback": {
+      "name": "SAMPLE, MARIA MACIEIRA",
+      "address": "RUA DO EXEMPLO, 7",
+      "city": "CAMPINAS",
+      "postcode": "13010000",
+      "state": "SP",
+      "phone": "00195550199",
+      "rg": "1112223990",
+      "cic": "11122233399099",
+      "birthday": "05/06/62",
+      "group": "N"
+    },
+    "found": {
+      "name": "SAMPLE, MARIA MACIEIRA",
+      "address": "RUA DO EXEMPLO, 7",
+      "city": "CAMPINAS",
+      "postcode": "13010000",
+      "state": "SP",
+      "phone": "00195550199",
+      "rg": "1112223990",
+      "cic": "11122233399099",
+      "birthday": "05/06/62",
+      "group": "N"
+    },
+    "askedBytes": {
+      "name": "53414d504c452c204d41524941204d41434945495241",
+      "address": "52554120444f204558454d504c4f2c2037",
+      "city": "43414d50494e4153",
+      "postcode": "3133303130303030",
+      "state": "5350",
+      "phone": "2830303139293535352d30313939",
+      "rg": "3131312e3232322e3339392d30",
+      "cic": "31313132323233333339392d303939",
+      "birthday": "3139363230363035",
+      "group": "4e"
+    },
+    "foundBytes": {
+      "name": "53414d504c452c204d41524941204d41434945495241",
+      "address": "52554120444f204558454d504c4f2c2037",
+      "city": "43414d50494e4153",
+      "postcode": "3133303130303030",
+      "state": "5350",
+      "phone": "2830303139293535352d30313939",
+      "rg": "3131312e3232322e3339392d30",
+      "cic": "31313132323233333339392d303939",
+      "birthday": "3139363230363035",
+      "group": "4e"
+    },
+    "notSeenOnScreen": [],
+    "reopenedSame": true,
+    "kind": "add",
+    "rowsBefore": 22,
+    "rowsAfter": 23,
+    "oldRowsSame": true,
+    "place": "cloud"
+  }
+}

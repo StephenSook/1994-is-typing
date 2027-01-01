@@ -49,13 +49,13 @@ import Testing
     #expect(say(13, "postcode", shown: "13010-000", found: "13010000") == .saved, "the pattern of the box")
     #expect(say(14, "postcode", shown: "13010-001", found: "13010000") == .unsure)
     #expect(say(15, "postcode", shown: "13010.000", found: "13010000") == .unsure, "another sign than the pattern has")
-    #expect(say(16, "code", shown: "00007", found: "7") == .saved, "a number")
+    #expect(say(16, "code", shown: "00007", found: "7") == .unsure, "the key of the record is a plain number")
     #expect(say(17, "name", shown: "A-B", found: "0A-B") == .unsure)
   }
   @Test func a_box_that_was_emptied_has_to_be_empty_in_the_file() {
     let row = Recorded.read(RecordRow.self, "shapes/record-row")
     let entry = Entry(id: newNumber(), kind: .edit, formId: "customer", formVersion: Form.sccvCustomer.version, values: ["city": ""], send: ["city": ""], record: row, at: Date())
-    func receipt(_ lines: [ReceiptView.Line]) -> ReceiptView { ReceiptView(jobId: entry.id, place: .cloud, kind: .edit, rev: 1, device: "yard", file: nil, rowsBefore: 22, rowsAfter: 22, ms: 1, fields: lines, hidden: false) }
+    func receipt(_ lines: [ReceiptView.Line]) -> ReceiptView { ReceiptView(jobId: entry.id, place: .cloud, kind: .edit, rev: 1, device: "yard", file: Form.sccvCustomer.file, changedRowKey: row.key, targetJobId: nil, goneRowKey: nil, laterJobsSame: nil, rowsBefore: 22, rowsAfter: 22, ms: 1, fields: lines, hidden: false) }
     let other = ReceiptView.Line(key: "name", asked: "ANN", shown: "ANN", found: "ANN", notSeenOnScreen: nil)
     #expect(receipt([other, .init(key: "city", asked: "", shown: "", found: "", notSeenOnScreen: nil)]).agrees(with: entry))
     #expect(!receipt([other]).agrees(with: entry))

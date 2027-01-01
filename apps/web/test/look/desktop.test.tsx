@@ -224,7 +224,7 @@ it('N opens another entry only when the last one is settled, and never throws aw
   }
   // The recorded screen shows other words than this entry, so its receipt gets its own.
   const receipt = receiptFor(id, session.mine()[0]!.send);
-  await hear(job(id, 'saved', { receipt: { ...receipt, fields: receipt.fields.map((f) => ({ ...f, shown: f.asked })) } }));
+  await hear(job(id, 'saved', { receipt: { ...receipt, fields: receipt.fields.map((f) => ({ ...f, shown: f.asked ?? f.shown })) } }));
   expect(await inMenu()).toBe(true);
   await user.keyboard('n');
   expect(heading()).toBeSeen();
@@ -300,7 +300,7 @@ it('the proof and the shop files come from the receipt, and before one they say 
   expect(within(proof()).queryByRole('table')).toBeNull();
   expect(files()).toRead('No copies yet.');
   await hear(job(ID, 'typing'), job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
-  expect(within(proof()).getAllByRole('row')).toHaveLength(8);
+  expect(within(proof()).getAllByRole('row')).toHaveLength(10);
   expect(within(proof()).getAllByRole('row', { name: /^Phone/ })[1]!).toRead('(0019)555-0101');
   expect(files()).toRead('23 +1');
   expect(line.restore).not.toHaveBeenCalled();
@@ -329,7 +329,7 @@ it('the line says 1994 is typing only when the driver types', async () => {
   const other = '0b0b0b0b-42b8-4e89-b572-3596e1c9cede';
   await hear(job(ID, 'typing', { kind: 'desk' }));
   expect(win()).toRead('YoursYou have the keyboard');
-  await hear(job(ID, 'saved', { kind: 'desk', receipt: { ...receiptFor(ID, {}), kind: 'desk' } }), job(other, 'typing', { kind: 'desk' }));
+  await hear(job(ID, 'saved', { kind: 'desk', receipt: { jobId: ID, place: 'cloud', kind: 'desk', rev: 2, device: 'phone', ms: 5, hidden: false, fields: [] } }), job(other, 'typing', { kind: 'desk' }));
   expect(win()).toRead('Another entrySomeone has the keyboard');
   await hear(job(other, 'typing', { kind: 'restore' }));
   expect(win()).toRead('Another entryChecking the file');

@@ -16,7 +16,7 @@ public struct Door: Codable, Sendable, Equatable {
   public var url: String, token: String, port: Int, sees: Sees, endsAt: String
 }
 
-/// A shop that is not yours answers 404, the same as no shop.
+/// 410 a shop that ended, and the same for one that is not yours or not there.
 public enum DoorAnswer: Contracted, Equatable {
   public enum WaitingFor: String, Codable, Sendable { case database, machine }
   public enum Why: String, Codable, Sendable { case full, off }
@@ -153,7 +153,7 @@ public struct Diff: Contracted, Equatable {
     try Rule.count(rowsAfter, "rowsAfter")
   }
 }
-/// What an undo would do, made on a trial copy. The person says yes to exactly this.
+/// What an undo would do, made on a trial copy. The person says yes to exactly this: the row that goes, out of the book of expectedHead.
 public struct UndoPreview: Contracted, Equatable {
   public var previewId: String, targetJobId: String, expectedHead: Int, gone: [RowChange], laterJobs: Int, endsAt: String
   public func check() throws {
@@ -164,6 +164,80 @@ public struct UndoPreview: Contracted, Equatable {
     try Rule.count(laterJobs, "laterJobs")
     try Rule.time(endsAt, "endsAt")
   }
+}
+
+// MARK: What a visitor asks of the database, before the credential is added. Every function takes the shop, and every client of ours always
+// sends it. A call without it is still good for somebody with one shop.
+
+public struct AddJob: Contracted, Equatable {
+  public var job: CloudJob, shop_id: String?
+  public func check() throws {
+    try job.check()
+    try need(shop_id.map { same($0, job.job.shopId) } ?? true, "the job of another shop")
+  }
+}
+public struct ReadJob: Contracted, Equatable {
+  public var job_id: String, shop_id: String?
+  public func check() throws {
+    try Rule.shop(shop_id)
+    try Rule.uuid(job_id, "job_id")
+  }
+}
+public struct FindRecords: Contracted, Equatable {
+  public var form_id: String, query: String, shop_id: String?
+  public func check() throws {
+    try Rule.shop(shop_id)
+    try Rule.id(form_id, "form_id")
+    try Rule.letters(query, 0...2000, "query")
+  }
+}
+public struct KeepMine: Contracted, Equatable {
+  public var request_id: String, job_id: String, row_version: Int, seen_hash: String, shop_id: String?
+  public func check() throws {
+    try Rule.shop(shop_id)
+    for (id, name) in [(request_id, "request_id"), (job_id, "job_id")] { try Rule.uuid(id, name) }
+    try Rule.positive(row_version, "row_version")
+    try Rule.sha(seen_hash, "seen_hash")
+  }
+}
+public struct TakeKeyboard: Contracted, Equatable {
+  public var request_id: String, shop_id: String?
+  public func check() throws {
+    try Rule.shop(shop_id)
+    try Rule.uuid(request_id, "request_id")
+  }
+}
+public struct PreviewUndo: Contracted, Equatable {
+  public var target_job_id: String, expected_head: Int, shop_id: String?
+  public func check() throws {
+    try Rule.shop(shop_id)
+    try Rule.uuid(target_job_id, "target_job_id")
+    try Rule.count(expected_head, "expected_head")
+  }
+}
+public struct RequestUndo: Contracted, Equatable {
+  public var request_id: String, preview_id: String, shop_id: String?
+  public func check() throws {
+    try Rule.shop(shop_id)
+    for (id, name) in [(request_id, "request_id"), (preview_id, "preview_id")] { try Rule.uuid(id, name) }
+  }
+}
+public struct RestoreCopy: Contracted, Equatable {
+  public var request_id: String, rev: Int, expected_head: Int, shop_id: String?
+  public func check() throws {
+    try Rule.shop(shop_id)
+    try Rule.uuid(request_id, "request_id")
+    try Rule.count(rev, "rev")
+    try Rule.count(expected_head, "expected_head")
+  }
+}
+public struct PauseLine: Contracted, Equatable {
+  public var reason: String, shop_id: String?
+  public func check() throws { try Rule.shop(shop_id) }
+}
+public struct ResumeLine: Contracted, Equatable {
+  public var shop_id: String?
+  public func check() throws { try Rule.shop(shop_id) }
 }
 
 public struct ScreenError: Contracted, Equatable {
@@ -229,10 +303,12 @@ public enum Schemas {
     "BoxRule": pass(BoxRule.self), "Field": pass(Field.self), "Form": pass(Form.self), "Key": pass(Key.self), "KeyStep": pass(KeyStep.self),
     "SideChange": pass(SideChange.self), "FormMap": pass(FormMap.self), "FixedLayout": pass(FixedLayout.self), "BookTable": pass(BookTable.self),
     "ProgramManifest": pass(ProgramManifest.self), "CloudJob": pass(CloudJob.self), "PracticeJob": pass(PracticeJob.self), "OldPcJob": pass(OldPcJob.self),
-    "Receipt": pass(Receipt.self), "ReceiptDraft": pass(ReceiptDraft.self), "ReceiptView": pass(ReceiptView.self), "RecordRow": pass(RecordRow.self),
+    "Receipt": pass(Receipt.self), "ReceiptDraft": pass(ReceiptDraft.self), "ReceiptView": pass(ReceiptView.self), "JobAnswer": pass(JobAnswer.self), "RecordRow": pass(RecordRow.self),
     "LiveEvent": pass(LiveEvent.self), "ClientMessage": pass(ClientMessage.self), "DoorRequest": pass(DoorRequest.self), "DoorAnswer": pass(DoorAnswer.self),
     "CutRequest": pass(CutRequest.self), "CutAnswer": pass(CutAnswer.self), "CutStatus": pass(CutStatus.self), "WakeRequest": pass(WakeRequest.self),
     "WakeAnswer": pass(WakeAnswer.self), "GuestShop": pass(GuestShop.self), "Diff": pass(Diff.self), "UndoPreview": pass(UndoPreview.self),
+    "AddJob": pass(AddJob.self), "ReadJob": pass(ReadJob.self), "FindRecords": pass(FindRecords.self), "KeepMine": pass(KeepMine.self), "RequestUndo": pass(RequestUndo.self),
+    "TakeKeyboard": pass(TakeKeyboard.self), "RestoreCopy": pass(RestoreCopy.self), "PreviewUndo": pass(PreviewUndo.self), "PauseLine": pass(PauseLine.self), "ResumeLine": pass(ResumeLine.self),
     "ScreenError": pass(ScreenError.self), "FileError": pass(FileError.self), "BadByte": pass(BadByte.self), "BadLetter": pass(BadLetter.self),
     "Phase": pass(Phase.self), "ScreenEvidence": pass(ScreenEvidence.self),
   ]

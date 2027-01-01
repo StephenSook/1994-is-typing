@@ -98,7 +98,7 @@ public struct Page: Sendable, Equatable {
     case .job(let j):
       let old = jobs[j.job.id]
       let job = Self.latest(old, j.job)
-      if job == old || j.job.stateVersion <= omitted[j.job.id] ?? 0 { return next }
+      if job == old || (j.job.stateVersion <= omitted[j.job.id] ?? 0 && j.job.unread == nil) { return next }
       if j.job.state == .saved, j.headRev < headRev {
         next.needSnapshot = true
         next.omitted[j.job.id] = max(omitted[j.job.id] ?? 0, j.job.stateVersion)
@@ -135,7 +135,16 @@ public struct Page: Sendable, Equatable {
 
   /// The newer of two answers about one job. Everything that shows a job goes through here.
   public static func latest(_ old: JobInSnapshot?, _ next: JobInSnapshot) -> JobInSnapshot {
-    guard let old, old.stateVersion >= next.stateVersion else { return next }
+    guard let old else { return next }
+    // Nobody can read what the machine says now. That counts at once, also over a newer word, and keeps the version of that one.
+    if next.unread != nil {
+      var mark = next
+      mark.stateVersion = max(old.stateVersion, next.stateVersion)
+      return mark
+    }
+    guard old.stateVersion >= next.stateVersion else { return next }
+    // One version has one state. So this "nobody can tell" was our own, and now there is a word again that can be read.
+    if old.stateVersion == next.stateVersion, old.state == .unsure, next.state != .unsure { return next }
     // Other jobs moving can change the place in line without changing this job's state.
     if old.stateVersion == next.stateVersion, old.state == .waiting, next.state == .waiting { return next }
     return old

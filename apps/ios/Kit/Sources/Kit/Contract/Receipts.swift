@@ -150,9 +150,11 @@ public struct ReceiptDraft: Contracted, Equatable {
 }
 
 /// What a visitor may see. place says where it was typed: a practice receipt is never called saved.
+/// An add and an edit name the record that changed. An undo names the entry it took back and the record that is gone.
 public struct ReceiptView: Contracted, Equatable {
   public struct Line: Codable, Sendable, Equatable { public var key: String, asked: String?, shown: String?, found: String?, notSeenOnScreen: Bool? }
-  public var jobId: String, place: Place, kind: JobKind, rev: Int, device: String, file: String?, rowsBefore: Int?, rowsAfter: Int?, ms: Int, fields: [Line]
+  public var jobId: String, place: Place, kind: JobKind, rev: Int, device: String, file: String?, changedRowKey: String?
+  public var targetJobId: String?, goneRowKey: String?, laterJobsSame: Bool?, rowsBefore: Int?, rowsAfter: Int?, ms: Int, fields: [Line]
   /// True when fields were taken out for this role.
   public var hidden: Bool
   public func check() throws {
@@ -162,6 +164,14 @@ public struct ReceiptView: Contracted, Equatable {
     try Rule.count(rowsAfter, "rowsAfter")
     try Rule.count(ms, "ms")
     for f in fields { try Rule.id(f.key, "fields.key") }
+    if let changedRowKey { try Rule.text(changedRowKey, "changedRowKey") }
+    let typed = kind == .add || kind == .edit
+    try need(typed ? changedRowKey != nil || place == .old_pc : changedRowKey == nil, "an add and an edit name the record that changed, and nothing else does")
+    guard kind == .undo else { return try need(targetJobId == nil && goneRowKey == nil && laterJobsSame == nil, "only an undo takes something back") }
+    try Rule.uuid(targetJobId ?? "", "targetJobId")
+    try Rule.text(goneRowKey ?? "", "goneRowKey")
+    try need(laterJobsSame == true, "the later entries are not the same")
+    try need(rowsAfter.map { $0 + 1 } == rowsBefore && rowsBefore != nil, "an undo leaves one row less")
   }
 }
 
@@ -170,7 +180,7 @@ public struct RecordRow: Contracted, Equatable, Hashable, Identifiable {
   public var rev: Int, formId: String, key: String, rowVersion: Int, hash: String, values: Vals, copy: String
   public var id: String { key }
   public func check() throws {
-    try Rule.positive(rev, "rev")
+    try Rule.count(rev, "rev")
     try Rule.id(formId, "formId")
     try Rule.text(key, "key")
     try Rule.positive(rowVersion, "rowVersion")

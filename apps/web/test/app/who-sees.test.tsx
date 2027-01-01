@@ -132,7 +132,7 @@ it('a change stays saved when the box that it changed is hidden from this person
   const { hear, session, now, line, newSocket } = all.open();
   const { gate } = all;
   await hear(table([], 1));
-  session.remember(mine(undefined, { shopId: all.opened[0], tried: true, kind: 'edit' }));
+  session.remember(mine(undefined, { shopId: all.opened[0], tried: true, kind: 'edit', row: { key: '901', rowVersion: 1, seenHash: 'a'.repeat(64) } }));
   now.set({ mine: session.mine() });
   const edit = { ...whole, kind: 'edit' as const, rowsBefore: undefined, rowsAfter: undefined };
   await hear(table([{ ...saved(edit), kind: 'edit' }], 8));

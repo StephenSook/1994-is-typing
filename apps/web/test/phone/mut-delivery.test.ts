@@ -4,6 +4,8 @@ import { jobNumbers } from '../../src/phone/jobs';
 import { openOutbox } from '../../src/phone/outbox';
 import { add, snapshot } from './recorded';
 
+const [answer] = snapshot.jobs as [(typeof snapshot.jobs)[number]];
+
 it('retry before the first save cannot make an entry', () => {
   expect(jobNumbers().retry).toThrow();
 });
@@ -18,7 +20,7 @@ it.each([{ status: 0, code: 'NETWORK' }, { status: 200 }, { status: 408 }, { sta
 it('an entry already waiting for a check is read once even after another tap', async () => {
   const job = { ...add, shopId: crypto.randomUUID() };
   const send = vi.fn();
-  const readJob = vi.fn(async () => snapshot.jobs[0]!);
+  const readJob = vi.fn(async () => ({ ...answer, shopId: job.shopId }));
   const onChange = vi.fn();
   const box = await openOutbox({ shopId: job.shopId, send, readJob, onChange, online: false });
   try {
@@ -39,8 +41,8 @@ it('a third tab cannot check an entry while the second tab is sending it', async
   let finish!: () => void;
   const started = new Promise<void>(resolve => { sent = resolve; });
   const reply = new Promise<void>(resolve => { finish = resolve; });
-  const send = vi.fn(async () => { sent(); await reply; return snapshot.jobs[0]!; });
-  const readJob = vi.fn(async () => snapshot.jobs[0]!);
+  const send = vi.fn(async () => { sent(); await reply; return { ...answer, shopId: job.shopId }; });
+  const readJob = vi.fn(async () => ({ ...answer, shopId: job.shopId }));
   const options = { shopId: job.shopId, send, readJob, online: false };
   const first = await openOutbox({ ...options, mayGo: () => false });
   const second = await openOutbox(options);

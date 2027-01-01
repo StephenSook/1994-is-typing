@@ -38,6 +38,17 @@ fn go(schema: &str, v: &Value) -> Option<Result<Value, String>> {
         "ReceiptDraft" => round::<ReceiptDraft>(v),
         "ReceiptView" => round::<ReceiptView>(v),
         "RecordRow" => round::<RecordRow>(v),
+        "JobAnswer" => round::<JobAnswer>(v),
+        "AddJob" => round::<AddJob>(v),
+        "ReadJob" => round::<ReadJob>(v),
+        "FindRecords" => round::<FindRecords>(v),
+        "KeepMine" => round::<KeepMine>(v),
+        "TakeKeyboard" => round::<TakeKeyboard>(v),
+        "PreviewUndo" => round::<PreviewUndo>(v),
+        "RequestUndo" => round::<RequestUndo>(v),
+        "RestoreCopy" => round::<RestoreCopy>(v),
+        "PauseLine" => round::<PauseLine>(v),
+        "ResumeLine" => round::<ResumeLine>(v),
         "LiveEvent" => round::<LiveEvent>(v),
         "ClientMessage" => round::<ClientMessage>(v),
         "Diff" => round::<Diff>(v),
@@ -78,7 +89,7 @@ fn good_examples_come_back_the_same() {
         n += 1;
     }
     assert!(n >= 70, "walked only {n} examples");
-    assert_eq!(seen.len(), 30, "every Rust type has an example");
+    assert_eq!(seen.len(), 41, "every Rust type has an example");
 }
 
 #[test]
@@ -90,4 +101,111 @@ fn bad_examples_are_refused() {
         n += 1;
     }
     assert!(n >= 22, "walked only {n} examples");
+}
+
+#[test]
+fn sccv_shows_the_generated_key_and_every_submitted_value() {
+    let job = contract::read::<CloudJob>(
+        &include_str!("../../recorded/requests/sccv-customer.json").parse::<Value>().unwrap()["value"].to_string(),
+    )
+    .unwrap();
+    let full =
+        contract::read::<Receipt>(&include_str!("../../recorded/shapes/sccv-receipt.json").parse::<Value>().unwrap()["value"].to_string())
+            .unwrap();
+    let flow: Value = serde_json::from_str(include_str!("../../recorded/flows/sccv-add-customer.json")).unwrap();
+    let saved = contract::read::<LiveEvent>(&flow["value"].as_array().unwrap().last().unwrap().to_string()).unwrap();
+    let Said::Job { id, state: JobState::Saved, receipt: Some(view), .. } = saved.said else { panic!("expected saved") };
+    let Proof::Add { typed, .. } = full.draft.proof else { panic!("expected add") };
+    let mut values = job.0.values().unwrap().clone();
+    assert_eq!(id, job.0.id());
+    assert_eq!(full.draft.job_id, id);
+    assert!(!values.contains_key("code"));
+    // The form has N for the group, and the database writes it into the stored request.
+    assert_eq!(values.insert("group".into(), "N".into()), None);
+    assert_eq!(typed.asked, values);
+    assert_eq!([typed.changed_row_key, typed.file_row_key, typed.screen_row_key], ["23", "23", "23"]);
+    assert_eq!(view.fields.len(), values.len() + 1);
+    let code = view.fields.iter().find(|f| f.key == "code").unwrap();
+    assert_eq!(code.asked, None);
+    assert_eq!(code.shown.as_deref(), Some("23"));
+    assert_eq!(code.found.as_deref(), Some("23"));
+    for (key, value) in &values {
+        let field = view.fields.iter().find(|f| &f.key == key).unwrap();
+        assert_eq!(field.asked.as_ref(), Some(value));
+        assert_eq!(field.found.as_ref(), Some(value));
+    }
+}
+
+/// `{"repeat": x, "times": n}` is x written n times, at any depth.
+fn whole(v: &Value) -> Value {
+    match v {
+        Value::Object(o) if o.contains_key("repeat") && o.contains_key("times") => {
+            Value::String(o["repeat"].as_str().unwrap().repeat(usize::try_from(o["times"].as_u64().unwrap()).unwrap()))
+        }
+        Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), whole(x))).collect()),
+        Value::Array(all) => Value::Array(all.iter().map(whole).collect()),
+        plain => plain.clone(),
+    }
+}
+
+/// The object or list that holds the last step of a path like `fields.0.key`, and that step.
+fn at<'v, 'p>(value: &'v mut Value, path: &'p str) -> (&'v mut Value, &'p str) {
+    let (front, last) = path.rsplit_once('.').map_or((None, path), |(front, last)| (Some(front), last));
+    let holder = front.into_iter().flat_map(|f| f.split('.')).fold(value, |v, step| match step.parse::<usize>() {
+        Ok(n) => &mut v[n],
+        Err(_) => &mut v[step],
+    });
+    (holder, last)
+}
+
+#[test]
+fn odd_cases_get_the_same_answer_as_on_every_other_side() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../recorded");
+    let read = |file: &str| -> Value { serde_json::from_str(&fs::read_to_string(root.join(file)).unwrap()).unwrap() };
+    let all = read("odd.json");
+    let (mut ran, mut wrong) = (0, vec![]);
+    for case in all["cases"].as_array().unwrap() {
+        let mut value = read(case["from"].as_str().unwrap())["value"].take();
+        for path in case["drop"].as_array().into_iter().flatten() {
+            let (holder, last) = at(&mut value, path.as_str().unwrap());
+            holder.as_object_mut().unwrap().remove(last).unwrap();
+        }
+        for (path, new) in case["set"].as_object().into_iter().flatten() {
+            let (holder, last) = at(&mut value, path);
+            holder.as_object_mut().unwrap().insert(last.to_owned(), whole(new));
+        }
+        let Some(got) = go(case["schema"].as_str().unwrap(), &value) else { continue };
+        ran += 1;
+        if got.is_ok() != case["good"].as_bool().unwrap() {
+            wrong.push(format!("{}: {:?}", case["name"], got.err()));
+        }
+    }
+    assert!(ran >= 250, "walked only {ran}");
+    assert!(wrong.is_empty(), "{} of {ran}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// What the checker gave back for real saves of five programs. The same file runs in TypeScript.
+#[test]
+fn the_drafts_of_the_checker_come_back_the_same() {
+    let file: Value = serde_json::from_str(include_str!("../../recorded/drafts.json")).unwrap();
+    let cases = file["cases"].as_array().unwrap();
+    assert_eq!(cases.len(), 15);
+    for case in cases {
+        let back = round::<ReceiptDraft>(&case["value"]);
+        assert_eq!(back.as_ref(), Ok(&case["value"]), "{}", case["name"]);
+    }
+    let sccv = &cases.iter().find(|c| c["name"] == "S.C.C.V., add").unwrap()["value"];
+    for key in ["changedRowKey", "fileRowKey", "screenRowKey"] {
+        assert_eq!(sccv[key], "23");
+    }
+    for list in ["asked", "screenReadback", "found", "askedBytes", "foundBytes"] {
+        assert!(sccv[list].get("code").is_none(), "{list}");
+        // A key that only one of the lists has is no proof.
+        let mut wrong = sccv.clone();
+        wrong[list]["code"] = "23".into();
+        assert!(round::<ReceiptDraft>(&wrong).is_err(), "{list}");
+    }
+    let mut wrong = sccv.clone();
+    wrong["screenRowKey"] = "24".into();
+    assert!(round::<ReceiptDraft>(&wrong).is_err());
 }

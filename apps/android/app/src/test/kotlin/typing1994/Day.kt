@@ -186,6 +186,11 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         for (job in jobs) { hear(job); out[job.id] = true }
         to.ears.message(Contract.json.encodeToString(type, event(shop.shop.shopId, ++to.seq)))
         rest()
+        // The receipt of another job is refused by the contract. What was said of this one before is over at once, also before the next message.
+        if (!fuse.dead) for (job in jobs) if (job.receipt != null && job.receipt?.jobId != job.id) {
+            saw("receipt of another job")
+            if (news.mine.any { it.id == job.id } && news.said(job.id).status.say == Say.Saved) fail("A saved, and the last word about it could not be read")
+        }
     }
     fun snapshot(shot: ModelShop.Shot) {
         val to = socket?.takeIf { !it.closed && here?.over == false && !offline && !fuse.dead } ?: return
@@ -254,7 +259,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     }
 
     private class Answer(val status: Int, val text: String, val about: Pair<String, JobInSnapshot?>? = null)
-    private fun saidOf(job: JobInSnapshot) = Answer(200, Contract.json.encodeToString(JobInSnapshot.serializer(), job), job.id to job)
+    private fun saidOf(job: JobInSnapshot) = Answer(200, JsonObject(Contract.json.encodeToJsonElement(JobInSnapshot.serializer(), job).jsonObject + ("shopId" to JsonPrimitive(here!!.shop.shopId))).toString(), job.id to job)
     private fun saidNo(id: String) = Answer(400, """{"code":"23514"}""").also { refused += id; saw("refused") }
     private val previews = mutableMapOf<String, String>()
 
@@ -300,7 +305,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
                 val target = text("target_job_id")
                 val head = text("expected_head").toLong()
                 if (shop.work[target]?.job?.state != JobState.Saved || head != shop.headRev) return Answer(400, """{"code":"23514"}""")
-                val preview = UndoPreview(UUID.nameUUIDFromBytes("$seed preview ${previews.size}".encodeToByteArray()).toString(), target, head, emptyList(), 0, shop.shop.endsAt)
+                val preview = UndoPreview(UUID.nameUUIDFromBytes("$seed preview ${previews.size}".encodeToByteArray()).toString(), target, head, listOfNotNull(shop.rows.find { it.by == target }?.let { RowChange(ModelShop.FILE, 1, it.key, null, it.words, null, emptyMap()) }), 0, shop.shop.endsAt)
                 previews[preview.previewId] = target
                 Answer(200, Contract.json.encodeToString(UndoPreview.serializer(), preview))
             }

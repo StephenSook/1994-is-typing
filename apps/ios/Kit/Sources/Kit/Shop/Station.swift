@@ -301,8 +301,18 @@ public struct Found: Sendable, Equatable, Identifiable {
     if link == .busy { later(20) { [weak self] in await self?.open() } }
   }
 
-  private func heard(_ next: Page) {
+  /// The entries in the last picture that nobody could read, just as the line gave them.
+  private var marks: [String: JobInSnapshot] = [:]
+
+  private func heard(_ said: Page) {
     guard link != .ended else { return }
+    let seen = marks
+    marks = said.early.merging(said.jobs) { $1 }.filter { $1.unread != nil }
+    let fresh = Set(marks.filter { seen[$0]?.unread != $1.unread }.keys)
+    var next = said
+    for (id, job) in said.jobs where job.unread != nil { next.jobs[id]?.stateVersion = max(job.stateVersion, highest(id), answers[id]?.stateVersion ?? 0) }
+    // What the database said before this counts no more. What it says from now on does.
+    for id in fresh { answers[id] = nil }
     // A page that heard nothing yet has no power. Until its first picture nobody knows how the book stands, so every answer of the
     // database is only for the time being. An entry on its way goes on without a new book, so an answer about it counts until the next
     // picture. The entries that the picture leaves out, or knows less of, are asked about again.
@@ -317,8 +327,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     for id in early where id != looked { askQuietly(id) }
     if let looked, before[looked] != nil, answers[looked] == nil, next.jobs[looked] == nil { askQuietly(looked) }
     if next.screen != nil || !sees { askedAt = nil }
-    for job in next.jobs.values { news(job) }
-    for job in next.early.values { news(job) }
+    for job in Array(next.jobs.values) + Array(next.early.values) where job.unread == nil || fresh.contains(job.id) { news(job) }
     // Something that a full phone heard, and this picture leaves the entry out or knows less of it. There may be room again.
     for entry in mine where unwritten.contains(entry.id) && next.jobs[entry.id] == nil { if let last = entry.last { write(last, entry.lastAt ?? clock.now()) } }
     if !next.needSnapshot {
@@ -514,6 +523,10 @@ public struct Found: Sendable, Equatable, Identifiable {
     answers[job.id] = Page.latest(answers[job.id], job)
     news(job)
   }
+  /// What counts of the word of the machine and that of the database. An answer that is still there beside a word that nobody could read came later.
+  private static func now(_ said: JobInSnapshot, _ answer: JobInSnapshot?) -> JobInSnapshot {
+    if said.unread != nil, let answer { Page.latest(said, answer) } else { Page.latest(answer, said) }
+  }
   /// The highest version of a job that this phone ever heard of, also when nothing says so any more.
   private func highest(_ id: String) -> Int { max(page?.omitted[id] ?? 0, mine.first { $0.id == id }?.last?.stateVersion ?? 0) }
 
@@ -665,7 +678,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     if let first = try await askedBefore(.undo, entry.id) { return first }
     var next = entry
     (next.id, next.kind, next.last, next.lastAt, next.noted, next.at) = (number(for: "undo", preview.previewId), .undo, nil, nil, nil, clock.now())
-    (next.over, next.replaces, next.kin, next.heirs) = (entry.id, nil, nil, nil)
+    (next.over, next.goneRow) = (entry.id, preview.gone.first { row in Form.of(entry).map { same($0.file, row.file) } ?? false }?.key)
+    (next.replaces, next.kin, next.heirs) = (nil, nil, nil)
     let id = next.id
     return try await asked(next) { try await backend.requestUndo(id, previewId: preview.previewId) }
   }
@@ -747,7 +761,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func known(_ id: String) -> Known {
     let entry = mine.first { $0.id == id }
     var live = answers[id]
-    if let said = page?.jobs[id] { live = Page.latest(live, said) }
+    if let said = page?.jobs[id] { live = Self.now(said, live) }
     if let live, live.stateVersion >= highest(id) {
       let job = live.believed(for: entry)
       let open = live.state == .saved && live.proof(for: entry, head: page?.headRev) == .open
@@ -779,7 +793,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     func say(_ name: Status.Name, asks: Bool = false, sent: Bool = false) -> Said { Said(status: Status(name: name, offline: phone.offline, waiting: phone.waiting), why: link == .ended ? .ended : nil, asks: asks, sent: sent) }
     let settled = (job ?? before?.0)?.state.isSettled == true, over = link == .ended
     // The shop calls it saved, and its receipt does not hold these words.
-    if job?.state == .unsure, (self.page?.jobs[id].map { Page.latest(answers[id], $0) } ?? answers[id])?.state == .saved { return say(.unsure, asks: !over) }
+    if job?.state == .unsure, (self.page?.jobs[id].map { Self.now($0, answers[id]) } ?? answers[id])?.state == .saved { return say(.unsure, asks: !over) }
     if !settled, failed[id] != nil { return say(.dropped) }
     if !settled, job == nil, before == nil, entry != nil, line[id] == nil, !loose.contains(id) { return say(.unsure, asks: !over, sent: true) } // asked for, and the answer got lost
     if !settled, over {

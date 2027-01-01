@@ -17,10 +17,11 @@ const preview: UndoPreview = {
 const saved = (kind: 'add' | 'edit' = 'add') => ({ ...waitingJob({ id: ID, kind }), state: 'saved' as const, stateVersion: 4, queuePosition: undefined, receipt: { ...receiptFor(ID, mine().send), ...(kind === 'edit' && { kind, rowsBefore: 23, rowsAfter: 23 }), rev: 8 } as ReceiptView });
 const button = (name: string) => page.getByRole('button', { name });
 
+const FIRST = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03';
 async function open(kind: 'add' | 'edit' = 'add') {
   const asked: { signal: AbortSignal; wait: ReturnType<typeof later<UndoPreview>> }[] = [];
   const previewUndo = vi.fn((_: string, signal: AbortSignal) => { const wait = later<UndoPreview>(); asked.push({ signal, wait }); return wait.promise; });
-  const all = await openPage({ entries: [mine(undefined, { kind, shopId: '1994', taken: true, ...(kind === 'edit' && { row: { key: '900', rowVersion: 1, seenHash: 'a'.repeat(64) } }) })], line: { previewUndo: previewUndo as never } });
+  const all = await openPage({ entries: [mine(undefined, { kind, shopId: '1994', taken: true, ...(kind === 'edit' && { row: { key: '901', rowVersion: 1, seenHash: 'a'.repeat(64) } }) })], line: { previewUndo: previewUndo as never } });
   await user.click(document.querySelector<HTMLElement>('.last button')!);
   await all.hear(table([saved(kind)], 8) as never);
   return { ...all, asked, previewUndo };
@@ -107,8 +108,8 @@ it('a machine that starts for the preview does not end the wait for it', async (
 });
 
 it('an undo that worked says Undone, in the list and when it is opened, and never Saved', async () => {
-  const { hear } = await openPage({ entries: [mine({}, { kind: 'undo', of: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03', shopId: '1994', taken: true })] });
-  const receipt = { ...receiptFor(ID, {}), kind: 'undo' as const, rowsBefore: 23, rowsAfter: 22, rev: 8 } as ReceiptView;
+  const { hear } = await openPage({ entries: [mine({}, { kind: 'undo', of: FIRST, goneRow: '23', shopId: '1994', taken: true })] });
+  const receipt = { ...receiptFor(ID, {}), kind: 'undo' as const, changedRowKey: undefined, targetJobId: FIRST, goneRowKey: '23', laterJobsSame: true, rowsBefore: 23, rowsAfter: 22, rev: 8 } as ReceiptView;
   await hear(table([{ ...waitingJob({ id: ID, kind: 'undo' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt }], 8) as never);
   const row = document.querySelector<HTMLElement>('.last button')!;
   expect(row).toRead(/This entry was undone/);
@@ -135,7 +136,7 @@ it('a book that goes on ends the preview at once, and a new one is asked for', a
 });
 
 it('an undo that somebody else was faster than offers nothing that it cannot do', async () => {
-  const { hear } = await openPage({ entries: [mine({}, { kind: 'undo', of: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03', shopId: '1994', taken: true })] });
+  const { hear } = await openPage({ entries: [mine({}, { kind: 'undo', of: FIRST, goneRow: '23', shopId: '1994', taken: true })] });
   await hear(table([{ ...waitingJob({ id: ID, kind: 'undo' }), state: 'conflict', stateVersion: 4, queuePosition: undefined }], 8) as never);
   await user.click(document.querySelector<HTMLElement>('.last button')!);
   expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('conflict');

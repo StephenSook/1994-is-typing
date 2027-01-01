@@ -11,11 +11,11 @@ export class OtherRecord extends Error {
 /**
  * Is this the record that was seen before? The number does not say so: a deleted one can be made again for somebody else, and that one has a higher
  * version too. Two things prove it. Nothing changed at all, letter for letter. Or it is exactly one version further, and the shop has a receipt of a
- * change for that very version of the book: one receipt is for one record, versions never go down, and only a record that is there can be changed.
+ * change of this very record for that very version of the book: versions never go down, and only a record that is there can be changed.
  */
 export function sameRecord(seen: Seen, now: RecordRow, jobs: Iterable<JobInSnapshot> = []): boolean {
   if (now.rowVersion === seen.rowVersion) return now.hash === seen.hash;
-  return now.rowVersion === seen.rowVersion + 1 && [...jobs].some(({ kind, state, receipt }) => kind === 'edit' && state === 'saved' && receipt?.kind === 'edit' && receipt.rev === now.rev);
+  return now.rowVersion === seen.rowVersion + 1 && [...jobs].some(({ kind, state, receipt }) => kind === 'edit' && state === 'saved' && receipt?.kind === 'edit' && receipt.changedRowKey === now.key && receipt.rev === now.rev);
 }
 
 /**

@@ -1,0 +1,7 @@
+{
+  "schema": "ResumeLine",
+  "value": {
+    "shop_id": ""
+  },
+  "why": "shop_id must be a UUID when given"
+}

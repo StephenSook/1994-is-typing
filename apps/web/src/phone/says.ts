@@ -9,8 +9,8 @@ export interface Phone {
   offline?: boolean;
   databaseAsleep?: boolean;
   machine?: 'starting' | 'wait' | 'aws' | 'old_app';
-  /** The words that this phone sent under this number, and the form they were written in. */
-  words?: Pick<Reading, 'sent' | 'send' | 'boxes' | 'gone'>;
+  /** The entry that this phone sent under this number, and the form it was written in. */
+  words?: Pick<Reading, 'sent' | 'form' | 'gone'>;
 }
 
 type StatusKey = JobState | 'waiting_on_phone' | 'offline' | 'machine_starting' | 'machine_wait'
@@ -58,6 +58,8 @@ export function says(page: Page, id: string, phone: Phone = {}): Status {
   if (mode === 'practice' && (job?.state === 'waiting' || job?.state === 'typing' || job?.state === 'checking') && page.power && page.power !== 'on') return status(page.power === 'starting' ? 'machine_starting' : 'power_cut');
   if (!job) return status(mode === 'practice' ? 'practice' : 'idle');
   if (job.state === 'waiting') return { ...status('waiting'), position: job.queuePosition! + 1 };
+  // Something else went out under this number, so this is no word about it.
+  if (job.state === 'undone' && phone.words?.sent && phone.words.sent.kind !== job.kind) return status('unsure');
   if (job.state !== 'saved') return status(job.state);
   const receipt = proofOf(job, { page, mode, ...phone.words });
   if (!receipt) return status('refreshing');

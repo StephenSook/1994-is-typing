@@ -12,31 +12,28 @@ import { WordsContext } from '../../src/words/use';
 import { ID, mine } from '../app/open-page';
 
 const words = await loadWords('en');
-function open(receipt: ReceiptView, entry = mine(undefined, { shopId: 's', taken: true })) {
+function open(receipt: ReceiptView, entry = mine(undefined, { shopId: 's', taken: true }), form = customer) {
   const job = { id: ID, kind: receipt.kind, state: 'saved', stateVersion: 4, receipt } as JobInSnapshot;
   const now = openNow({ ...atRest(true, [entry], 0), link: 'open', shopId: 's', phone: { mode: 'cloud' }, page: { ...initial('s'), headRev: 8, needSnapshot: false, power: 'on', jobs: new Map([[ID, job]]) } }).get();
-  const { container } = render(<WordsContext value={words}><ProofWindow state={{ now, form: customer } as never} /></WordsContext>);
+  const { container } = render(<WordsContext value={words}><ProofWindow state={{ now, form } as never} /></WordsContext>);
   return { container, cells: (key: string) => [...[...container.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th')!.textContent === (customer.fields.find((f) => f.key === key)?.label ?? key))?.querySelectorAll('td') ?? []].map((td) => td.textContent) };
 }
-const whole = (): ReceiptView => { const r = receiptFor(ID, mine().send); return { ...r, rev: 8, fields: r.fields.filter((f) => f.key !== 'code') }; };
-const machines = customer.fields.find((f) => !Object.hasOwn(mine().send, f.key) && !f.hiddenFor.includes('guest'))!.key;
+const whole = (): ReceiptView => ({ ...receiptFor(ID, mine().send), rev: 8 });
 
 it('what this phone did not send is not "sent"', () => {
-  // A change sends only some boxes, and the receipt can name one more.
+  // A change sends only some boxes, and the receipt can name the number of the record too.
   const receipt: ReceiptView = { ...whole(), kind: 'edit', rowsAfter: undefined, rowsBefore: undefined };
-  receipt.fields = [...receipt.fields, { key: machines, asked: '23', shown: '23', found: '23' }];
-  const { cells } = open(receipt, mine(undefined, { shopId: 's', taken: true, kind: 'edit' }));
+  receipt.fields = receipt.fields.map((f) => (f.key === 'code' ? { ...f, asked: '901' } : f));
+  const { cells } = open(receipt, mine(undefined, { shopId: 's', taken: true, kind: 'edit', row: { key: '901', rowVersion: 1, seenHash: 'a'.repeat(64) } }));
   expect(cells('name')).toEqual(Array(3).fill('SAMPLE, MARIA'));
-  expect(cells(machines)).toEqual(['', '23', '23']);
+  expect(cells('code')).toEqual(['', '901', '901']);
 });
 
 it('a box that this person may not see is not in the window, also when the receipt itself holds it', () => {
-  const secret = customer.fields.find((f) => f.key !== 'code' && f.hiddenFor.includes('guest'))!;
-  const receipt = whole();
-  receipt.fields = [...receipt.fields, { key: secret.key, asked: 'SECRET', shown: 'SECRET', found: 'SECRET' }, { key: 'code', asked: '23', shown: '23', found: '23' }];
-  const { container, cells } = open(receipt);
+  const form = { ...customer, fields: customer.fields.map((f) => (f.key === 'phone' ? { ...f, hiddenFor: ['guest' as const] } : f)) };
+  const { container, cells } = open(whole(), undefined, form);
   expect(cells('name')).toEqual(Array(3).fill('SAMPLE, MARIA'));
-  expect(container.textContent).not.toContain('SECRET');
-  // Nor one that the form does not have at all.
-  expect(container.querySelectorAll('tbody tr')).toHaveLength(whole().fields.length);
+  expect(whole().fields.find((f) => f.key === 'phone')!.found).toBe('00195550101');
+  expect(container.textContent).not.toContain('0019');
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(whole().fields.length - 1);
 });

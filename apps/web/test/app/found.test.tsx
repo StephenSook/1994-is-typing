@@ -110,10 +110,10 @@ it('an undo that was already done when the second tap came is not asked for agai
   await tab.is('busy');
   tab.session.remember(mine(undefined, { shopId: opened[0], taken: true }));
   others.request_undo = async ({ request_id }) => waitingJob({ id: String(request_id), kind: 'undo' });
-  const preview = { previewId: A, targetJobId: ID, expectedHead: 0, gone: [], laterJobs: 0, endsAt: LATER };
+  const preview = { previewId: A, targetJobId: ID, expectedHead: 0, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '23', before: null, after: {}, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
   await tab.line.undo(preview);
   // It is done, and this page has not heard so yet.
-  database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 2, device: 'phone', ms: 5, hidden: false, fields: [] } });
+  database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 2, device: 'phone', ms: 5, hidden: false, file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: '23', rowsBefore: 23, rowsAfter: 22, laterJobsSame: true, fields: [] } });
   await tab.line.undo(preview);
   expect(calls.filter(([name]) => name === 'request_undo')).toHaveLength(1);
   tab.line.close();
@@ -124,7 +124,7 @@ it('a change that was kept over another one and never arrived stays in the list 
   const tab = open();
   // The shop has a receipt of the change that somebody else made in between, so it is still the same record.
   const theirs = crypto.randomUUID();
-  await tab.hear(table([{ id: theirs, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: theirs, place: 'cloud', kind: 'edit', rev: 3, device: 'phone', ms: 1, fields: [], hidden: true } }], 3));
+  await tab.hear(table([{ id: theirs, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: theirs, place: 'cloud', kind: 'edit', rev: 3, device: 'phone', ms: 1, fields: [], hidden: true, changedRowKey: '7' } }], 3));
   const row = { key: '7', rowVersion: 2, seenHash: 'a'.repeat(64) };
   const old = mine(undefined, { shopId: opened[0], kind: 'edit', row, taken: true });
   tab.session.remember(old);

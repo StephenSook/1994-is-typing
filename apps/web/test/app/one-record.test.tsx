@@ -19,7 +19,7 @@ const version = (rowVersion: number, values: Record<string, string> = {}, rev = 
 /** Somebody else's job in this shop: what it was and which version of the book it made. */
 const made = (kind: 'add' | 'edit' | 'restore', rev: number): JobInSnapshot => {
   const id = crypto.randomUUID();
-  return { id, kind, state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind, rev, device: 'phone', ms: 1, fields: [], hidden: true } as ReceiptView };
+  return { id, kind, state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind, rev, device: 'phone', ms: 1, fields: [], hidden: true, ...((kind === 'add' || kind === 'edit') && { changedRowKey: '923' }) } as ReceiptView };
 };
 
 async function opened(practise?: Practise) {

@@ -1,4 +1,4 @@
-use crate::{Checked, Rules, Vals, is_hex, vals_fit};
+use crate::{Checked, JobInSnapshot, Rules, Vals, is_hex, vals_fit};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -105,11 +105,16 @@ impl Checked for Job {
             .uuid(self.shop_id())
             .need(self.place_version() > 0, "versions start at 1")
             .need(self.values().is_none_or(vals_fit), "too many fields, or one too long");
+        if let Self::Add { draft: Some(d), .. } | Self::Edit { draft: Some(d), .. } = self {
+            r.uuid(&d.id).need(d.version > 0, "draft versions start at 1");
+        }
         match self {
-            Self::Add { form_version, .. } => {
-                r.need(*form_version > 0, "versions start at 1");
+            Self::Add { form_id, form_version, .. } => {
+                r.id(form_id).need(*form_version > 0, "versions start at 1");
             }
-            Self::Edit { form_version, edits_row, .. } => {
+            Self::Edit { form_id, form_version, edits_row, .. } => {
+                r.id(form_id);
+                r.need(!edits_row.key.is_empty(), "an edit needs a row key");
                 r.need(*form_version > 0 && edits_row.row_version > 0, "versions start at 1").sha(&edits_row.seen_hash);
             }
             Self::Undo { target_job_id, preview_id, .. } => {
@@ -118,7 +123,10 @@ impl Checked for Job {
             Self::Import { upload_sha, .. } => {
                 r.sha(upload_sha);
             }
-            Self::Desk { .. } | Self::Restore { .. } => {}
+            Self::Desk { session_id, .. } => {
+                r.id(session_id);
+            }
+            Self::Restore { .. } => {}
         }
         r.done()
     }
@@ -172,6 +180,7 @@ impl Typed {
                 "the three row keys are not the same row",
             )
             .need(!self.asked.is_empty(), "nothing was asked")
+            .need(!self.file.is_empty(), "which file")
             .need(self.rows_after == self.rows_before + more, "the number of rows is wrong");
         for (name, part) in [
             ("screenReadback", &self.screen_readback),
@@ -295,7 +304,8 @@ pub struct ViewField {
     pub not_seen_on_screen: Option<bool>,
 }
 
-/// What a visitor may see. Never used as proof.
+/// What a visitor may see. Never used as proof. An add and an edit name the record that changed.
+/// An undo names the entry it took back and the record that is gone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReceiptView {
@@ -308,6 +318,14 @@ pub struct ReceiptView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed_row_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_job_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gone_row_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub later_jobs_same: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows_before: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows_after: Option<u32>,
@@ -318,7 +336,33 @@ pub struct ReceiptView {
 }
 impl Checked for ReceiptView {
     fn problems(&self) -> Vec<String> {
-        Rules::new().uuid(&self.job_id).need(self.rev > 0, "revisions start at 1").done()
+        let mut r = Rules::new();
+        r.uuid(&self.job_id).need(self.rev > 0, "revisions start at 1");
+        for field in &self.fields {
+            r.id(&field.key);
+        }
+        let named = |key: &Option<String>| key.as_ref().is_some_and(|k| !k.is_empty());
+        match self.kind {
+            JobKind::Add | JobKind::Edit => r.need(
+                named(&self.changed_row_key) || (self.place == Place::OldPc && self.changed_row_key.is_none()),
+                "it names the record that changed",
+            ),
+            _ => r.need(self.changed_row_key.is_none(), "only an add or an edit changes one record"),
+        };
+        if self.kind == JobKind::Undo {
+            r.uuid(self.target_job_id.as_deref().unwrap_or_default())
+                .need(
+                    named(&self.gone_row_key) && self.later_jobs_same == Some(true),
+                    "an undo names the record that is gone, and the later ones are the same",
+                )
+                .need(self.rows_before.is_some() && self.rows_before == self.rows_after.map(|n| n + 1), "an undo leaves one row less");
+        } else {
+            r.need(
+                self.target_job_id.is_none() && self.gone_row_key.is_none() && self.later_jobs_same.is_none(),
+                "only an undo takes something back",
+            );
+        }
+        r.done()
     }
 }
 
@@ -338,10 +382,86 @@ pub struct RecordRow {
 impl Checked for RecordRow {
     fn problems(&self) -> Vec<String> {
         Rules::new()
-            .need(self.row_version > 0 && self.rev > 0, "versions start at 1")
+            .need(self.row_version > 0, "row versions start at 1")
+            .id(&self.form_id)
+            .need(!self.key.is_empty(), "a record has a key")
             .need(vals_fit(&self.values), "too many fields, or one too long")
             .sha(&self.hash)
             .sha(&self.copy)
             .done()
     }
 }
+
+/// How every database function gives back a job: with its shop, and with the draft it was made from.
+/// When two phones send one draft, both get the one job that was accepted, so its id can be the other phone's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobAnswer {
+    pub shop_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft_id: Option<String>,
+    #[serde(flatten)]
+    pub job: JobInSnapshot,
+}
+impl Checked for JobAnswer {
+    fn problems(&self) -> Vec<String> {
+        let mut r = Rules::new();
+        r.uuid(&self.shop_id).also(self.job.problems());
+        if let Some(draft) = &self.draft_id {
+            r.uuid(draft);
+        }
+        r.done()
+    }
+}
+
+macro_rules! shop_call {
+    ($(#[$m:meta])* $name:ident { $($field:ident : $ty:ty),* $(,)? }, $problems:expr) => {
+        $(#[$m])*
+        #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+        #[serde(deny_unknown_fields)]
+        pub struct $name {
+            /// Every function takes the shop, and every client of ours always sends it. Only somebody with one shop may leave it out.
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub shop_id: Option<String>,
+            $(pub $field: $ty,)*
+        }
+        impl Checked for $name {
+            fn problems(&self) -> Vec<String> {
+                let mut rules = Rules::new();
+                if let Some(shop) = &self.shop_id {
+                    rules.uuid(shop);
+                }
+                let more: fn(&Self, &mut Rules) = $problems;
+                more(self, &mut rules);
+                rules.done()
+            }
+        }
+    };
+}
+
+shop_call!(AddJob { job: CloudJob }, |c, r| {
+    r.need(c.shop_id.as_deref().is_none_or(|shop| shop == c.job.0.shop_id()), "the job of another shop").also(c.job.problems());
+});
+shop_call!(ReadJob { job_id: String }, |c, r| {
+    r.uuid(&c.job_id);
+});
+shop_call!(FindRecords { form_id: String, query: String }, |c, r| {
+    r.id(&c.form_id).need(c.query.chars().count() <= 2000, "a question of 2000 letters at most");
+});
+shop_call!(KeepMine { request_id: String, job_id: String, row_version: u32, seen_hash: String }, |c, r| {
+    r.uuid(&c.request_id).uuid(&c.job_id).need(c.row_version > 0, "versions start at 1").sha(&c.seen_hash);
+});
+shop_call!(TakeKeyboard { request_id: String }, |c, r| {
+    r.uuid(&c.request_id);
+});
+shop_call!(PreviewUndo { target_job_id: String, expected_head: u32 }, |c, r| {
+    r.uuid(&c.target_job_id);
+});
+shop_call!(RequestUndo { request_id: String, preview_id: String }, |c, r| {
+    r.uuid(&c.request_id).uuid(&c.preview_id);
+});
+shop_call!(RestoreCopy { request_id: String, rev: u32, expected_head: u32 }, |c, r| {
+    r.uuid(&c.request_id);
+});
+shop_call!(PauseLine { reason: String }, |_, _| {});
+shop_call!(ResumeLine {}, |_, _| {});

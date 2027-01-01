@@ -41,8 +41,10 @@ function screenUpdate(page: Page, e: EventOf<'screen'>): Page {
 }
 
 /** For one message. A whole picture is taken as it is, unless it is behind: what it no longer shows is no longer shown. */
-function latest(old: JobInSnapshot | undefined, next: JobInSnapshot) {
+function latest(old: JobInSnapshot | undefined, next: JobInSnapshot, page: Page, unread?: ReadonlySet<string>) {
   if (!old || old.stateVersion < next.stateVersion) return next;
+  // Nobody can read what the machine says now, or nobody could read what it said before.
+  if (old.stateVersion === next.stateVersion && (unread?.has(next.id) || page.unread.has(next.id))) return next;
   // Other jobs moving can change position without changing this job's state.
   if (old.stateVersion === next.stateVersion && old.state === 'waiting' && next.state === 'waiting') return next;
   return old;
@@ -57,12 +59,16 @@ export const highest = (known: ReadonlyMap<string, number>, jobs: Iterable<JobIn
 
 const changesOthers = ({ kind }: JobInSnapshot) => kind === 'restore' || kind === 'undo';
 
-export function receive(page: Page, e: LiveEvent, now: number): Page {
-  const next = take(page, e, now);
+/** Which of these entries nobody can read. */
+const notRead = (jobs: ReadonlyMap<string, JobInSnapshot>, known: Iterable<string>) => new Map([...known].flatMap((id) => (jobs.has(id) ? [[id, jobs.get(id)!] as const] : [])));
+
+/** unread = the entries in it that are only a mark that nobody can tell. */
+export function receive(page: Page, e: LiveEvent, now: number, unread?: ReadonlySet<string>): Page {
+  const next = take(page, e, now, unread);
   // Also when a machine sends it by mistake, and nobody asks for it.
   return next.sees === 'no_screen' ? { ...next, screen: undefined, bytes: undefined, needFullScreen: false } : next;
 }
-function take(page: Page, e: LiveEvent, now: number): Page {
+function take(page: Page, e: LiveEvent, now: number, unread?: ReadonlySet<string>): Page {
   if (e.shopId !== page.shopId || e.fence < page.fence) return page;
   if (e.fence === page.fence && e.seq <= page.seq) return page;
   const base = e.fence > page.fence ? reconnect(page) : page;
@@ -82,7 +88,7 @@ function take(page: Page, e: LiveEvent, now: number): Page {
     }
     return {
       ...next, headRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
-      lineReason: undefined, boxes: new Map(), jobs, omitted, needSnapshot: false,
+      lineReason: undefined, boxes: new Map(), jobs, omitted, unread: notRead(jobs, unread ?? []), needSnapshot: false,
     };
   }
   if (base.needSnapshot || gap) {
@@ -101,12 +107,14 @@ function take(page: Page, e: LiveEvent, now: number): Page {
     }
     case 'job': {
       const old = page.jobs.get(e.id);
-      const job = latest(old, e);
-      if (job === old || e.stateVersion <= (page.omitted.get(e.id) ?? 0)) return next;
+      const job = latest(old, e, page, unread);
+      if (job === old || e.stateVersion <= (page.omitted.get(e.id) ?? 0) && !unread) return next;
       if (e.state === 'saved' && e.headRev < page.headRev) return { ...next, needSnapshot: true, omitted: highest(page.omitted, [e]) };
       // A restore or undo can also change jobs we have not heard about yet.
       const needSnapshot = e.state === 'saved' && changesOthers(e);
-      return { ...next, jobs: new Map(page.jobs).set(e.id, job), headRev: Math.max(page.headRev, e.headRev), needSnapshot };
+      const jobs = new Map(page.jobs).set(e.id, job);
+      const still = [...page.unread.keys()].filter((id) => id !== e.id);
+      return { ...next, jobs, unread: notRead(jobs, unread ? [...still, e.id] : still), headRev: Math.max(page.headRev, e.headRev), needSnapshot };
     }
     case 'power': return { ...next, power: e.state, needSnapshot: e.state !== 'on' };
     case 'keyboard': return { ...next, keyboard: e };

@@ -365,7 +365,7 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
       case 'yesterday': {
         const tag = `ANN ${++tags}`;
         const id = by.uuid();
-        const send = { name: `${tag} SILVA`, postcode: '13010000', state: 'SP', group: 'N' };
+        const send = { name: `${tag} SILVA`, postcode: '13010000', state: 'SP' };
         if (b.yesterday({ id, kind: 'add', formId: 'customer', formVersion: 1, values: send, send })) { wishes.set(tag, { tag, for: new Set(['first']), ids: new Set([id]), twice: 0 }); seen.add('an old tab wrote'); }
         return undefined;
       }
