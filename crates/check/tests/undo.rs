@@ -124,6 +124,8 @@ fn every_real_add_can_be_undone() {
 fn an_undo_keeps_every_later_customer() {
     let (add, published, head, undone) = five();
     assert_eq!(undo(&add, &published, &head, &undone, 4, as_it_is), Ok("23".into()));
+    // Four customers came after the add. To say that nothing did would let the undo take a line out of another table.
+    assert_eq!(undo(&add, &published, &head, &undone, 0, as_it_is), Err("undo"));
 }
 
 #[test]

@@ -1,10 +1,19 @@
 //! The checker about the 37 real saves of docs/spikes/eac.md: names with accents, and two people whose names make the same key.
 mod saves;
 
-use check::{NotInIndex, check};
-use saves::{ask, replay};
+use check::{Input, NotInIndex, check};
+use contract::{BookSource, Letters};
+use saves::ask;
 
 const INDEX: &str = "SOCIOS01.CDX";
+
+/// These names were typed into the program letter by letter, some of them small, to see what its index does. Our form makes
+/// capitals of them first, so here the boxes take every letter as it is.
+fn replay(id: &str) -> (Input, BookSource, BookSource) {
+    let (mut input, parent, after) = saves::replay(id);
+    input.map.boxes.iter_mut().for_each(|b| b.letters = Letters::AsTyped);
+    (input, parent, after)
+}
 
 fn all() -> impl Iterator<Item = String> {
     let pairs = (1..=6).map(|n| format!("pair-{n}"));

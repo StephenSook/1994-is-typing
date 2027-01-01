@@ -44,7 +44,7 @@ fn a_postcode_that_begins_with_zero_is_saved() {
         assert_eq!(postcode(asked, stored), Err("found".into()), "{asked} {stored}");
     }
     for bad in ["131010A", "-310100", "131.100", "1310 00", "113101000"] {
-        assert!(postcode(bad, &bad[..bad.len().min(8)]).is_err(), "{bad}");
+        assert_eq!(postcode(bad, &bad[..bad.len().min(8)]), Err("rule".into()), "{bad}");
     }
 }
 
