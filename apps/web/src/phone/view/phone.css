@@ -68,7 +68,7 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 /* One box that two people changed: both values, side by side. */
 .ph-note .both { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin-top: 6px; }
 .ph-note .both strong { grid-column: 1 / -1; font-weight: 620; }
-.ph-note .both bdi { display: block; font-weight: 520; color: var(--phone-text); overflow-wrap: anywhere; }
+.ph-note .both bdi { display: block; font-weight: 520; color: var(--phone-text); overflow-wrap: anywhere; text-align: match-parent; }
 .ph-note[data-kind='offline'], .ph-note[data-kind='warn'] { color: var(--warn); text-align: start; }
 .ph .ph-note p + .ph-quiet { flex: none; margin: 0; }
 
