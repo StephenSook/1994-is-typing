@@ -141,6 +141,7 @@ export default {
     windowProof: "مدرک",
     howKnow: "از کجا می‌دانید؟",
     windowLimits: "کار نمی‌کند اگر",
+    fitAsk: "آیا در مغازه من کار می‌کند؟",
     windowTrash: "سطل زباله",
     windowRecent: "آخرین رویداد",
     windows: "پنجره‌ها",

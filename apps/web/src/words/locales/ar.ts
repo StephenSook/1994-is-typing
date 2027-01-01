@@ -149,6 +149,7 @@ export default {
     windowProof: "الدليل",
     howKnow: "كيف تعرفون ذلك؟",
     windowLimits: "لن يعمل إذا",
+    fitAsk: "هل سيعمل في متجري؟",
     windowTrash: "سلة المهملات",
     windowRecent: "ما حدث للتو",
     windows: "النوافذ",

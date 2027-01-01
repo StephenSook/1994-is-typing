@@ -140,6 +140,7 @@ export const en = {
   windowProof: "Proof",
   howKnow: "How do you know?",
   windowLimits: "Will not work if",
+  fitAsk: "Will it work for my shop?",
   windowTrash: "Trash",
   windowRecent: "What just happened",
   windows: "Windows",

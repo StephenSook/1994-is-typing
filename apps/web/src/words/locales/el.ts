@@ -141,6 +141,7 @@ export default {
     windowProof: "Αποδεικτικά στοιχεία",
     howKnow: "Πώς το ξέρετε;",
     windowLimits: "Δεν λειτουργεί αν",
+    fitAsk: "Θα δουλέψει στο μαγαζί μου;",
     windowTrash: "Κάδος",
     windowRecent: "Τι έγινε μόλις τώρα",
     windows: "Παράθυρα",

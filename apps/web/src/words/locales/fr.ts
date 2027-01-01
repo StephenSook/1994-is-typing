@@ -143,6 +143,7 @@ export default {
     windowProof: "Preuve",
     howKnow: "Comment le sait-on ?",
     windowLimits: "Ne fonctionne pas si",
+    fitAsk: "Ça marchera dans ma boutique ?",
     windowTrash: "Corbeille",
     windowRecent: "Dernière action",
     windows: "Fenêtres",

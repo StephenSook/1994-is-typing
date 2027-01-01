@@ -141,6 +141,7 @@ export default {
     windowProof: "सबूत",
     howKnow: "आपको कैसे पता?",
     windowLimits: "यह तब नहीं चलेगा जब",
+    fitAsk: "क्या यह मेरी दुकान में चलेगा?",
     windowTrash: "कूड़ादान",
     windowRecent: "अभी क्या हुआ",
     windows: "विंडो",

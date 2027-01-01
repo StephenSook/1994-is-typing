@@ -141,6 +141,7 @@ export default {
     windowProof: "Bewijs",
     howKnow: "Hoe weet je dat?",
     windowLimits: "Werkt niet als",
+    fitAsk: "Werkt het voor mijn winkel?",
     windowTrash: "Prullenbak",
     windowRecent: "Laatste actie",
     windows: "Vensters",

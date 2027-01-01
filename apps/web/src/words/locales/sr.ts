@@ -143,6 +143,7 @@ export default {
     windowProof: "Доказ",
     howKnow: "Како то знате?",
     windowLimits: "Не ради ако",
+    fitAsk: "Хоће ли радити у мојој радњи?",
     windowTrash: "Корпа",
     windowRecent: "Последња радња",
     windows: "Прозори",

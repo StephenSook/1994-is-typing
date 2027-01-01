@@ -141,6 +141,7 @@ export default {
     windowProof: "Nachweis",
     howKnow: "Woher wissen Sie das?",
     windowLimits: "Geht nicht, wenn",
+    fitAsk: "Klappt das in meinem Laden?",
     windowTrash: "Papierkorb",
     windowRecent: "Was gerade passiert ist",
     windows: "Fenster",

@@ -244,6 +244,8 @@ public enum Words {
   public static var findNone: String { String(localized: "findNone", table: "Words", bundle: .module) }
   /// Too many records match. Type more of the name.
   public static var findWide: String { String(localized: "findWide", table: "Words", bundle: .module) }
+  /// Will it work for my shop?
+  public static var fitAsk: String { String(localized: "fitAsk", table: "Words", bundle: .module) }
   /// No box can hold this.
   public static var fitsNothing: String { String(localized: "fitsNothing", table: "Words", bundle: .module) }
   /// Forget everything on this browser

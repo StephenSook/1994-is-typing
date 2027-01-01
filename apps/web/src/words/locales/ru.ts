@@ -145,6 +145,7 @@ export default {
     windowProof: "Подтверждение",
     howKnow: "Откуда вы знаете?",
     windowLimits: "Не работает, если",
+    fitAsk: "Подойдёт ли это моему магазину?",
     windowTrash: "Корзина",
     windowRecent: "Последнее действие",
     windows: "Окна",
