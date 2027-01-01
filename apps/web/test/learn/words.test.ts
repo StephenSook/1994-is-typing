@@ -46,4 +46,6 @@ it('says on every card that it is an earlier run, so a stored pass is not read a
   expect(cards.length).toBe(readTried().length);
   expect(cards.some((c) => c.includes('Learned. Ten new records were saved and shown again.'))).toBe(true);
   for (const card of cards) expect(card).toContain('Earlier run on our computer');
+  // The wrong value decides nothing any more, so no card says more than what the ten records showed.
+  expect(cards.join('')).not.toContain('Every check passed');
 });
