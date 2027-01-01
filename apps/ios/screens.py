@@ -6,6 +6,7 @@
 
 "rest" runs every test that no other part names. A part fails when the number of passed tests is not the number that it should run.
 The Pictures class is not run here: it checks nothing by itself, it takes pictures for people.
+A test whose name ends with "_on_a_real_phone" is run by hand, on a phone.
 
 When a test says nothing for some seconds, the log gets what the main thread of the app does at that moment. It changes no limit and no
 result. It is there because a screen that hangs for one person in fifty cannot be found in any other way."""
@@ -18,6 +19,7 @@ PARTS = {
              "Truths/test_the_receipt_counts_the_boxes_that_match", "Truths/test_the_receipt_shows_only_the_boxes_that_the_person_is_asked_for"],
 }
 NOT_TESTS = "Pictures"
+BY_HAND = "_on_a_real_phone"  # A test with this name needs a phone in the hand. No part runs it.
 
 
 def every():
@@ -30,7 +32,7 @@ def every():
                 name = kind[1]
             elif test := re.match(r"\s+func (test\w*)\(", line):
                 found.append(f"{name}/{test[1]}")
-    return [t for t in found if not t.startswith(NOT_TESTS + "/")]
+    return [t for t in found if not t.startswith(NOT_TESTS + "/") and not t.endswith(BY_HAND)]
 
 
 def tests():

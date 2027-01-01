@@ -254,6 +254,56 @@ final class MainPath: ShopCase {
     XCTAssertTrue(active != 0 && uncovered >= active, "the app did not take the cover off")
     XCTAssertLessThan(since(active, uncovered), 5, "the app did something else before it took the cover off")
   }
+  /// On a real phone, and only by hand: home and back. It opens nothing else, pulls nothing down and keeps no picture of anything but the app.
+  func test_home_and_back_on_a_real_phone() {
+    Sign.looked.set()
+    launch(language: "en", more: ["TEST_SLOW_DISK": "1"])
+    app.buttons["Open your own shop"].tap()
+    fill("name", "Maria")
+    func wait(_ seconds: Double, _ until: () -> Bool) {
+      let began = Sign.now
+      while !until(), since(began) < seconds { Thread.sleep(forTimeInterval: 0.02) }
+    }
+    see("settings").tap()
+    XCTAssertTrue(app.buttons["Close"].firstMatch.comes(4))
+    Thread.sleep(forTimeInterval: 1)
+    let page = look()
+    XCTAssertTrue(same(look(), page), "the control")
+    server.late = 10
+    for slowDisk in [false, true, false, true, false] {
+      for sign in Sign.allCases where sign != .looked { sign.set(0) }
+      XCUIDevice.shared.press(.home)
+      wait(8) { Sign.away.time != 0 }
+      XCTAssertNotEqual(Sign.away.time, 0, "the app is still in front")
+      Thread.sleep(forTimeInterval: 2)
+      XCTAssertFalse(same(look(), page), "the control: this is not the app")
+      Sign.active.set(0)
+      Sign.uncovered.set(0)
+      if slowDisk { Sign.looked.set(0) }
+      app.activate()
+      wait(10) { Sign.uncovered.time != 0 }
+      let began = Sign.now
+      while !same(look(), page), since(began) < 5 { Thread.sleep(forTimeInterval: 0.02) }
+      let seen = Sign.now, held = Sign.held.time
+      let (active, uncovered) = (Sign.active.time, Sign.uncovered.time)
+      let clean = same(look(), page)
+      Sign.looked.set()
+      print("REALPHONE slow disk \(slowDisk): cover off \(since(active, uncovered)) s after iOS said active, seen without it at \(since(active, seen)) s, held \(held != 0)")
+      XCTAssertTrue(clean, "the cover still stands there")
+      XCTAssertTrue(active != 0 && uncovered >= active, "the app did not take the cover off")
+      XCTAssertLessThan(since(active, uncovered), 5)
+      if slowDisk { XCTAssertNotEqual(held, 0, "the control: the disk did not hold up the app") }
+      Thread.sleep(forTimeInterval: 1)
+    }
+    app.buttons["Close"].firstMatch.tap()
+    XCTAssertEqual(see("box-name").value as? String, "Maria")
+    // The last look at the app is the form with a name in it. The picture that iOS keeps of this moment is read from outside.
+    Sign.away.set(0)
+    XCUIDevice.shared.press(.home)
+    wait(8) { Sign.away.time != 0 }
+    XCTAssertNotEqual(Sign.away.time, 0, "the app is still in front")
+    Thread.sleep(forTimeInterval: 4)
+  }
   private func since(_ a: UInt64, _ b: UInt64 = Sign.now) -> Double { (Double(b) - Double(a)) / 1e9 }
   /// The screen without the clock of iOS, in small grey points.
   private func look() -> [UInt8] { Array(points(XCUIScreen.main.screenshot().image.cgImage!).dropFirst(60 * 12)) }
