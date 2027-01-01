@@ -254,6 +254,67 @@ describe('a right that was taken away does not come back by the side door', () =
     expect([page.now.get().page!.bytes, page.now.get().typed]).toEqual([undefined, undefined]);
     page.line.close();
   });
+  it.each([['no longer', 'everything', 'no_screen'], ['again', 'no_screen', 'everything']] as const)('the door says that this person may see the screen %s: nothing from before stands there until the first picture', async (_, before, after) => {
+    const page = await open();
+    const door = (sees: string) => { page.gate.door = async () => Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees }); };
+    page.database.read_job = async () => { throw no(503); };
+    door(before);
+    page.line.again();
+    await page.clock.settle();
+    say(page, 1, table([J, OTHERS], 8, 9));
+    say(page, 2, screen('main-menu'));
+    say(page, 3, { t: 'box', jobId: J.id, key: 'name', phase: 'started' });
+    expect(page.see()).toMatchObject({ shown: true, others: true, screen: before === 'everything' });
+    expect(page.now.get().page!.boxes.size).toBe(1);
+    door(after);
+    page.line.again();
+    await page.clock.settle();
+    expect(page.sockets).toHaveLength(3);
+    expect(page.see()).toEqual(NONE);
+    expect([page.now.get().page!.boxes.size, page.now.get().page!.bytes, page.now.get().typed]).toEqual([0, undefined, undefined]);
+    // An answer brings back the receipt that it has, and no screen and no entry of others.
+    page.database.read_job = async () => J;
+    await page.line.read(J.id);
+    expect(page.see()).toEqual({ shown: true, receipts: 1, others: false, screen: false });
+    page.line.close();
+  });
+  it('the first number of the rights comes with an answer: a picture with a lower one opens no line and confirms nothing', async () => {
+    const clock = timers();
+    const all = phone({ computer: true, clock });
+    const page = { ...all, ...all.open(), clock } as unknown as Awaited<ReturnType<typeof open>>;
+    await clock.settle();
+    page.session.remember({ ...sent, shopId: all.opened[0] });
+    page.now.set({ mine: page.session.mine() });
+    page.database.read_job = async () => ({ ...J, rightsVersion: 5 });
+    await page.line.read(J.id);
+    expect(page.now.get().page!.rights).toBe(5);
+    page.database.read_job = async () => { throw no(503); };
+    await clock.pass(31000);
+    await vi.waitFor(() => expect(page.sockets.length).toBeGreaterThan(0));
+    const [lines, line] = [page.sockets.length, page.sockets.at(-1)!];
+    expect(page.now.get().valuesShown).toBe(false);
+    say(page, 1, { ...table([J, OTHERS], 8, 9), rightsVersion: 4 });
+    expect(line.close).toHaveBeenCalled();
+    expect([page.now.get().valuesShown, page.now.get().page!.live, page.now.get().page!.jobs.has(OTHERS.id), page.now.get().page!.rights]).toEqual([false, false, false, 5]);
+    for (let n = 0; n < 30 && page.sockets.length === lines; n++) await clock.pass(1000);
+    expect(page.sockets.length).toBeGreaterThan(lines);
+    say(page, 1, { ...table([J, OTHERS], 8, 9), rightsVersion: 5 });
+    expect(page.now.get()).toMatchObject({ valuesShown: true, page: { live: true } });
+    page.line.close();
+  });
+  it('an answer under lower rights: its state counts, and its reason is neither shown nor compared', async () => {
+    const page = await open();
+    const said = (more: object) => { page.database.read_job = async () => ({ ...J, receipt: undefined, ...more }) as never; void page.line.read(J.id).catch(quiet); return page.clock.settle(); };
+    const shown = () => { const { state, reason } = page.now.get().page!.jobs.get(J.id)!; return [state, reason]; };
+    await page.hear({ ...table([J, OTHERS], 8, 9), rightsVersion: 2 } as never);
+    await said({ state: 'refused', stateVersion: J.stateVersion + 1, reason: 'WRITTEN FOR OTHER EYES', rightsVersion: 1 });
+    expect(shown()).toEqual(['refused', undefined]);
+    await said({ state: 'refused', stateVersion: J.stateVersion + 1, reason: 'FOR THESE', rightsVersion: 2 });
+    expect(shown()).toEqual(['refused', 'FOR THESE']);
+    await said({ state: 'refused', stateVersion: J.stateVersion + 1, reason: 'WRITTEN FOR OTHER EYES', rightsVersion: 1 });
+    expect(shown()).toEqual(['refused', 'FOR THESE']);
+    page.line.close();
+  });
 });
 
 it('a restore that was heard once takes nothing away after a restart, and one that was never heard does', async () => {

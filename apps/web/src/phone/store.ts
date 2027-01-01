@@ -97,9 +97,10 @@ export function answer(page: Page, job: JobAnswer, { at, late, fits }: Came): Pa
   if (job.shopId !== page.shopId) return page;
   const now = under(page, job.rightsVersion);
   const final = FINAL.has(job.state);
-  // What an answer says under lower rights was written for what this person could see before, so its reason and its receipt are compared with nothing.
+  // What an answer says under lower rights was written for what this person could see before, so its reason and its receipt are compared with nothing and not shown.
   const same = job.rightsVersion === now.rights && { reason: job.reason ?? '', ...(fits && job.receipt && { rest: textOf(job.receipt) }) };
-  const said = word(now, job, { state: job.state, ...same });
+  const was = now.jobs.get(job.id);
+  const said = word(now, same ? job : { ...job, reason: was?.stateVersion === job.stateVersion ? was.reason : undefined }, { state: job.state, ...same });
   if (late) return said;
   const { id } = job;
   const [asks, proofs] = [new Set(said.asks), new Map(said.proofs)];
