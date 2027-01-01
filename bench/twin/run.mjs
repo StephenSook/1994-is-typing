@@ -12,7 +12,7 @@ import { cpus, loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FAULTS } from './jobs.ts';
-import { compare, table } from './report.ts';
+import { compare, table, withSecond } from './report.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const { chromium } = createRequire(join(root, 'tests/e2e/package.json'))('@playwright/test');
@@ -24,13 +24,12 @@ const SECOND = join(root, 'docs/results/twin-2.json');
 const PAGE = join(root, 'docs/results/twin.md');
 const ROUNDS = 3;
 
-const mark = '<!-- second run: written by bench/twin/run.mjs -->';
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 let commit;
 if (process.argv[2] === '--write') {
   const no = existsSync(SECOND) ? 'docs/results/twin-2.json is there. The first whole run after the rule counts, so it is never written over.'
     : git('status', '--porcelain') ? 'Something here is not committed, so nobody could say what was measured.'
-      : !readFileSync(PAGE, 'utf8').includes(mark) ? 'docs/results/twin.md has no rule for a second run.' : '';
+      : !withSecond(readFileSync(PAGE, 'utf8'), '') ? 'docs/results/twin.md has no rule for a second run.' : '';
   if (no) { console.error(no); process.exit(2); }
   commit = git('rev-parse', 'HEAD');
 }
@@ -112,8 +111,7 @@ try {
     console.log(text);
     if (commit) {
       writeFileSync(SECOND, `${JSON.stringify(result, null, 1)}\n`);
-      const [before, after] = readFileSync(PAGE, 'utf8').split(mark);
-      writeFileSync(PAGE, `${before}${mark}\n\n${text}\n${after}`);
+      writeFileSync(PAGE, withSecond(readFileSync(PAGE, 'utf8'), text));
     } else if (!trial) {
       const kept = existsSync(SECOND) ? SECOND : FIRST;
       const name = kept.slice(root.length);

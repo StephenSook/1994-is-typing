@@ -69,6 +69,13 @@ export function table(r: Result, title = 'Results', file = 'twin.json'): string 
   return out.join('\n');
 }
 
+const MARK = '<!-- second run: written by bench/twin/run.mjs -->';
+/** The page with the second run under its rule, or nothing when it has no such rule. All that stands before stays. */
+export function withSecond(page: string, text: string): string | undefined {
+  const at = page.indexOf(MARK);
+  return at < 0 ? undefined : `${page.slice(0, at)}${MARK}\n\n${text}\n`;
+}
+
 /** What is not the same as in the kept result. Times and load may differ, outcomes and books may not. */
 export function compare(kept: Result, now: Result): string[] {
   const out: string[] = [];

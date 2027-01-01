@@ -274,7 +274,7 @@ One thing for the person's part: an empty phone, RG or CIC is written with its m
 
 ## The second run
 
-The first run found a real fault in ours: 3 of 21 got past it, all three where somebody had worked at the old computer. It is repaired in commit `c989046`. The practice copy now looks at the old computer's files right before its first key. When something changed since its last entry, it keeps that work first, as its own numbered change, and types the entry after it, with the full check.
+The first run found a real fault in ours: 3 of 21 got past it, all three where somebody had worked at the old computer. It is repaired in the commits `c989046` and `6e946a3`. The practice copy now looks at the old computer's files right before its first key. When something changed since its last entry, it keeps that work first, as its own numbered change, and types the entry after it, with the full check.
 
 ### The rule for the second run
 

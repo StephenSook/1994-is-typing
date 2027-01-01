@@ -6,6 +6,7 @@ import type { Note } from './driver';
 import { FAULTS, JOBS, TUNING } from './jobs';
 import { differences, outcome, readBook, strangeFiles, withoutEmptyMarks, type Row } from './judge';
 import { plainKeys } from './plain';
+import { table, withSecond } from './report';
 import { parting } from './trace';
 
 const TODAY = '20261231';
@@ -140,6 +141,20 @@ const result = (name: string) => readFileSync(new URL(`../../docs/results/${name
 test('the first run stays as it was, also the three that got past ours', () => {
   expect(createHash('sha256').update(result('twin.json')).digest('hex')).toBe('a28d294cb3ae83a8f7ae352734bb9874e3f051e51c20252a9d91c8b1f951f56e');
   expect(result('twin.md')).toContain('**Ours failed here:** record changed at the desk, 3 of 3.');
+});
+
+test('the second run is written under its rule, and nothing before it moves', () => {
+  const page = result('twin.md');
+  const rule = page.slice(0, page.indexOf('<!-- second run'));
+  expect(rule).toContain('### The rule for the second run');
+  const kept = JSON.parse(result('twin.json'));
+  const text = table({ ...kept, about: { ...kept.about, commit: '0123456789' } }, 'Results of the second run', 'twin-2.json');
+  const now = withSecond(page, text)!;
+  expect(now.startsWith(rule)).toBe(true);
+  expect(now).toContain('## Results of the second run');
+  expect(now).toContain('Commit 0123456.');
+  expect(now).not.toContain('Not run yet.');
+  expect(withSecond('no rule here', text)).toBeUndefined();
 });
 
 test.each(['twin.json'])('the kept result %s belongs to these jobs, and its controls went red', (name) => {
