@@ -321,7 +321,9 @@ class Copy:
             for _ in range(1 if given else 2):
                 try:
                     self._send(may, "letter", byte=self.s.byte(ch))
-                except Unproven:
+                except Unproven as no:
+                    if isinstance(no, Differs):
+                        self.tried["took"] = max(0, len(took) - 1)  # the box changed our last letter, so it did not take it
                     # A program that still draws moves the cursor away for a moment. Only a person's own text waits for it to come back.
                     looks += 1
                     if not given or start is None or looks > 3:

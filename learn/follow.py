@@ -136,8 +136,10 @@ class Typist(Copy):
         before = None
         if value:
             f = self.f
-            got = self.type(b["at"], value, ours=b["key"] not in self.s.secret, skip=loose)
-            self.sent[b["key"]] = self.tried
+            try:
+                got = self.type(b["at"], value, ours=b["key"] not in self.s.secret, skip=loose)
+            finally:
+                self.sent[b["key"]] = self.tried  # also when the box stopped the text: that is the proof of a refusal
             if got["typed"] == len(value) and not got["silent"]:
                 # A full box moves on with its last letter, so nobody sees that letter in it. All the others were there.
                 cut = 2 * (r * 80 + c), 2 * (r * 80 + c + n)

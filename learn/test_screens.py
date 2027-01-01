@@ -429,19 +429,48 @@ class NotTaken(Case):
         c.type(BOX, "AB")
         self.assertEqual(self.stuck(c, lambda: c.clear(BOX)), 1)
 
-    def test_a_run_with_such_a_key_is_no_refusal(self):
-        p = Program([(9, 5, "Name")], [BOX], BOX[:2])
-        p.put = lambda code, same: "left"
+    def record(self, p):
+        """One record with the value ABC for the only box, as the learner types it."""
         InProcess.program = p
         box = dict(Letters.MAP["boxes"][0], key="name", at=BOX)
         real = follow.Typist.open_form
         follow.Typist.open_form = lambda c, check=False: (c.still(0), setattr(c, "opened", [c.f]), setattr(c, "form", c.f))
         try:
-            made = follow.type_record(setup(home=self.top.name, folder=self.top.name), dict(Letters.MAP, boxes=[box]), dict(name="ABC"), self.out())
+            return follow.type_record(setup(home=self.top.name, folder=self.top.name), dict(Letters.MAP, boxes=[box]), dict(name="ABC"), self.out())
         finally:
             follow.Typist.open_form = real
-        self.assertEqual((made["told_no"], made["sent"]), (False, {}))
+
+    def refused(self, made):
+        brain = one.Brain()
+        self.addCleanup(brain.close)
+        typed = {k: made["sent"].get("name", {}).get(k, 0) for k in ("sent", "took", "of")}
+        return brain("refusal", bad=dict(typed, stopped=dict(here=made["at_box"] == "name", byBox=made["told_no"]), rows=0, wrong=False, unread=False))
+
+    def test_a_run_with_such_a_key_is_no_refusal(self):
+        p = Program([(9, 5, "Name")], [BOX], BOX[:2])
+        p.put = lambda code, same: "left"
+        made = self.record(p)
         self.assertIn("did not take the key", made["stop"])
+        self.assertEqual((made["told_no"], self.refused(made)["refused"]), (False, False))
+
+    def test_a_box_that_changes_our_letters_says_no_and_the_proof_stays(self):
+        def react(p, key):
+            p.write(key)
+            if key == "B":
+                p.put_words(*BOX[:2], "??")
+
+        made = self.record(Program([(9, 5, "Name")], [BOX], BOX[:2], react))
+        self.assertEqual(self.refused(made), dict(self.refused(made), refused=True, how="its box did not take letter 2 of 3"))
+
+    def test_a_change_somewhere_else_is_no_answer_of_the_box(self):
+        def react(p, key):
+            p.write(key)
+            if key == "B":
+                p.put_words(20, 5, "Something else")
+
+        made = self.record(Program([(9, 5, "Name")], [BOX], BOX[:2], react))
+        self.assertTrue(made["stop"])
+        self.assertFalse(self.refused(made)["refused"])
 
 
 class Forms(Case):
