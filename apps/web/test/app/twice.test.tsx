@@ -156,7 +156,7 @@ it('"Keep mine" on a change that was kept already shows that one, and writes not
   const change = mine({ address: '2 Way' }, { kind: 'edit', shopId: opened[0]!, taken: true, row: { key: '923', rowVersion: 1, seenHash: row.hash }, was: row.values });
   tab.session.remember(change);
   const kept = await tab.line.keepMine(change);
-  const saved = { ...waitingJob({ id: kept, kind: 'edit' }), state: 'saved' as const, stateVersion: 4, queuePosition: undefined, receipt: { ...receiptFor(kept, { address: '2 WAY' }), kind: 'edit' as const, place: 'cloud' as const } };
+  const saved = { ...waitingJob({ id: kept, kind: 'edit' }), state: 'saved' as const, stateVersion: 4, queuePosition: undefined, receipt: { ...receiptFor(kept, { address: '2 WAY' }), kind: 'edit' as const, place: 'cloud' as const, rowsAfter: 22 } };
   database.read_job = async () => JSON.parse(JSON.stringify(saved));
   tab.now.set({ answers: new Map([[kept, saved]]) });
   expect(await tab.line.keepMine(change)).toBe(kept);

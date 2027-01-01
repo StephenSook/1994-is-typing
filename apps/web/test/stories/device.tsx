@@ -12,20 +12,18 @@ import type { Said } from '../../src/words/use';
 
 const LATER = '2099-01-01T00:00:00Z';
 export type Hears = { answer: string; code?: string; status?: number; job?: JobInSnapshot };
-/** The receipt of another job or kind. It is the one thing in these files that the contract refuses. */
-export const foreign = ({ id, kind, receipt }: JobInSnapshot) => !!receipt && (receipt.jobId !== id || receipt.kind !== kind);
 type Answer = { data: unknown; error: { code?: string } | null; status?: number };
-interface Asked { name: string; id: string; done: (answer: Answer) => void }
+interface Asked { name: string; id: string; shopId: unknown; done: (answer: Answer) => void }
 interface Tab { dead: boolean; session: Session; now: NowStore; line: Line; phone: PhoneModel; root: Root; socket?: Wire }
 interface Wire { onmessage: WebSocket['onmessage']; onclose: WebSocket['onclose']; onerror: WebSocket['onerror']; open: boolean; send(text: string): void; close(): void }
 
-function answerOf({ answer, code, status, job }: Hears): Answer {
+function answerOf({ answer, code, status, job }: Hears, shopId: unknown): Answer {
   switch (answer) {
     case 'none': return { data: null, error: { code: '' }, status: 0 };
     case 'unclear': return { data: {}, error: null };
     case 'refused': return { data: null, error: { code }, status };
     case 'null': return { data: null, error: null };
-    case 'job': return { data: job, error: null };
+    case 'job': return { data: { shopId, ...job }, error: null };
     default: throw Error(`An answer that this runner does not know: ${answer}`);
   }
 }
@@ -57,9 +55,9 @@ export function device(words: Said) {
       if (name === 'add_job') {
         const { id, values } = args.job as { id: string; values: Vals };
         sent.push({ id, values });
-        waits.push({ name, id, done: give });
+        waits.push({ name, id, shopId: args.shop_id, done: give });
       } else if (name === 'read_job') {
-        if (standing) { answered++; give(answerOf(standing)); } else waits.push({ name, id: args.job_id as string, done: give });
+        if (standing) { answered++; give(answerOf(standing, args.shop_id)); } else waits.push({ name, id: args.job_id as string, shopId: args.shop_id, done: give });
       } else throw Error(`Not in these stories: ${name}`);
     });
     const request = async (url: string, init: RequestInit) => {
@@ -115,22 +113,23 @@ export function device(words: Said) {
       await until('the client sends', () => waits.some((w) => w.name === 'add_job'));
       standing = undefined;
       const [one] = waits.splice(waits.findIndex((w) => w.name === 'add_job'), 1);
-      await does(() => one!.done(answerOf(hears)));
+      await does(() => one!.done(answerOf(hears, one!.shopId)));
     },
     async read(hears: Hears) {
       const before = answered;
       standing = hears;
       await until('the client asks about the number', () => {
-        for (const w of waits.splice(0)) if (w.name === 'read_job') { answered++; w.done(answerOf(hears)); } else waits.push(w);
+        for (const w of waits.splice(0)) if (w.name === 'read_job') { answered++; w.done(answerOf(hears, w.shopId)); } else waits.push(w);
         return answered > before;
       });
       await quiet();
     },
-    async machine(event: object, other: boolean) {
+    async machine(event: object, other: boolean) { await this.noise(JSON.stringify({ ...event, shopId: other ? crypto.randomUUID() : tab.now.get().shopId, fence: 2 })); },
+    /** Whatever the machine sends. The contract can refuse it, and the page gets it all the same. */
+    async noise(data: string) {
       standing = undefined;
       await until('the live line is open', () => !!tab.socket?.open && !!tab.socket.onmessage);
-      const shopId = other ? crypto.randomUUID() : tab.now.get().shopId;
-      await does(() => tab.socket!.onmessage!.call(tab.socket as unknown as WebSocket, new MessageEvent('message', { data: JSON.stringify({ ...event, shopId, fence: 2 }) })));
+      await does(() => tab.socket!.onmessage!.call(tab.socket as unknown as WebSocket, new MessageEvent('message', { data })));
     },
     async end() {
       over.add(tab.now.get().shopId!);

@@ -9,10 +9,9 @@ import { copiesOf } from '../../src/look/desktop/copies';
 import { initial } from '../../src/phone/page';
 import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
-import { foreign } from './device';
 
 /** A file with fewer cases than it had is not a file that we agree with. */
-const CASES = 71;
+const CASES = 116;
 const KEYS = ['name', 'sent', 'job', 'headRev', 'saved', 'why'];
 const words = await loadWords('en');
 
@@ -24,10 +23,11 @@ it('no case is lost, and none says something that this runner does not know', ()
 });
 
 it.each(file)('$name', ({ sent, job: said, headRev, saved, why }) => {
+  // The contract refuses the receipt of another job or kind. The page does not say Saved over it either.
   const job = said as unknown as JobInSnapshot;
-  // No message can bring a foreign receipt here. The page does not say Saved over it either.
-  expect(JobInSnapshot.safeParse(said).success).toBe(!foreign(job));
-  const entry = { id: job.id, ...sent, send: sent.values, formId: 'customer', formVersion: 1, shopId: 's', taken: true, tried: true } as unknown as Mine;
+  expect(JobInSnapshot.safeParse(said).success).toBe(!job.receipt || (job.receipt.jobId === job.id && job.receipt.kind === job.kind));
+  const undo = 'undo' in sent && sent.undo ? { of: sent.undo.targetJobId, goneRow: sent.undo.goneRowKey } : {};
+  const entry = { id: job.id, ...sent, ...undo, send: sent.values, formId: 'customer', formVersion: 1, shopId: 's', taken: true, tried: true } as unknown as Mine;
   const now = openNow({
     ...atRest(true, [entry], 0), link: 'open', shop: true, shopId: 's', phone: { mode: 'cloud', machine: 'aws' },
     page: { ...initial('s'), headRev, needSnapshot: false, power: 'on', jobs: new Map([[job.id, job]]) },

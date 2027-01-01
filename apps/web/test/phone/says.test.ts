@@ -67,7 +67,9 @@ it.each(JobKind.options)('receipt line for %s comes from this job', kind => {
 it('Saved needs a receipt that agrees with it', () => {
   const row = saved.jobs.get(add.id)!;
   const whole = row.receipt!;
-  const [name, ...rest] = whole.fields;
+  const name = whole.fields.find((f) => f.key === 'name');
+  const rest = whole.fields.filter((f) => f !== name);
+  const number = rest.filter((f) => f.key === 'code');
   const said = (change: Partial<typeof whole>, kind = row.kind, place = whole.place) => {
     const receipt = { ...whole, kind, place, ...change };
     const page = receive(base, { ...snapshot, seq: 2, headRev: receipt.rev, jobs: [{ ...row, kind, receipt }] }, 1);
@@ -78,7 +80,7 @@ it('Saved needs a receipt that agrees with it', () => {
   expect(said({ rowsAfter: whole.rowsBefore }, 'edit')).toBe('saved');
   expect(said({ fields: [{ ...name!, shown: undefined, notSeenOnScreen: true }, ...rest] })).toBe('saved');
   // A role that may not see a field still learns that its entry is in the file.
-  expect(said({ hidden: true, fields: [] })).toBe('saved');
+  expect(said({ hidden: true, fields: number })).toBe('saved');
   for (const [what, change, kind] of [
     ['no new row', { rowsAfter: whole.rowsBefore }],
     ['two new rows', { rowsAfter: whole.rowsBefore! + 2 }],
@@ -87,7 +89,8 @@ it('Saved needs a receipt that agrees with it', () => {
     ['nothing in the file', { fields: [{ ...name!, found: undefined }, ...rest] }],
     ['other letters on the screen', { fields: [{ ...name!, shown: 'MARIO EXAMPLE' }, ...rest] }],
     ['no field at all', { fields: [] }],
-    ['other letters in the file, also when some are hidden', { hidden: true, fields: [{ ...name!, found: 'MARIA EXAMPL' }] }],
+    ['no number of the new record, also when some are hidden', { hidden: true, fields: [] }],
+    ['other letters in the file, also when some are hidden', { hidden: true, fields: [{ ...name!, found: 'MARIA EXAMPL' }, ...number] }],
   ] as [string, Partial<typeof whole>, 'edit'?][]) {
     for (const place of ['cloud', 'practice', 'old_pc'] as const) expect(said(change, kind, place), `${what}, ${place}`).toBe('unsure');
   }

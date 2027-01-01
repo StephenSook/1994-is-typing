@@ -105,6 +105,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     const text = (key: string) => args[key] as string;
     if (name === 'open_guest_shop') return newShop().ticket;
     if (!shop) throw no('NO_SHOP');
+    if (args.shop_id !== shop.id) throw Error(`${name} without its shop`);
     switch (name) {
       case 'add_job': return shop.add(args.job as Typed);
       case 'read_job': return shop.read(text('job_id'));

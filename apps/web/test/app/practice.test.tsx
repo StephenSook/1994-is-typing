@@ -7,6 +7,7 @@ import { LiveEvent, type ReceiptView } from '@1994/contract';
 import type { Now } from '../../src/app/now';
 import { openPracticeLine } from '../../src/app/practiceLine';
 import { customer } from '../../src/app/programs/sccv';
+import { fieldsFor } from '../../src/app/reader';
 import type { Practise } from '../../src/app/useLine';
 import { offersPractice } from '../../src/desk/whatNow';
 import { screen, snapshot } from '../../src/draft-assets/recorded';
@@ -52,8 +53,9 @@ function standIn() {
     } as unknown as Practice;
   });
   const receipt = (id: string, values: Record<string, string>): ReceiptView => ({
-    jobId: id, place: 'practice', kind: 'add', rev: 2, device: 'This browser', file: 'CVBCLIEN.DBF', rowsBefore: 22, rowsAfter: 23, ms: 1, hidden: false,
-    fields: Object.entries(values).map(([key, asked]) => ({ key, asked, shown: asked, found: asked })),
+    jobId: id, place: 'practice', kind: 'add', rev: 2, device: 'This browser', file: 'CVBCLIEN.DBF', changedRowKey: '23', rowsBefore: 22, rowsAfter: 23, ms: 1, hidden: false,
+    // The program picks the number, and the copy puts the group in.
+    fields: [{ key: 'code', shown: '23', found: '23' }, ...Object.entries({ ...values, group: 'N' }).map(([key, asked]) => ({ key, asked, shown: asked, found: asked }))],
   });
   return {
     open, saved, kept, calls, book,
@@ -151,7 +153,7 @@ describe('the page while the copy runs', () => {
     await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
-    expect(engine.saved[0]!.values).toEqual({ name: 'ANN', postcode: '13010000', state: 'SP', group: 'N' });
+    expect(engine.saved[0]!.values).toEqual({ name: 'ANN', address: '', city: '', postcode: '13010000', state: 'SP', phone: '', rg: '', cic: '', birthday: '' });
     expect(foot()).toRead('Waiting');
     await engine.say('typing');
     expect(foot()).toRead('1994 is typing');
@@ -446,6 +448,6 @@ describe('the form of the copy', () => {
     const state = used.fields.find((f) => f.key === 'state')!;
     expect(check(state, used.text, 'sp').send).toBe('SP');
     expect(check(state, used.text, 'AL').problems).toEqual([{ code: 'choice' }]);
-    for (const key of ['code', 'group']) expect(used.fields.find((f) => f.key === key)!.hiddenFor).toContain('guest');
+    expect(used.fields.map((f) => f.key).filter((key) => !fieldsFor(used, 'guest').some((f) => f.key === key))).toEqual(['code', 'group']);
   });
 });

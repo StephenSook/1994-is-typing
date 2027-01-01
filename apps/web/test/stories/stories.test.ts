@@ -1,5 +1,5 @@
 // The shared stories: what this page says after the same things happened. The phones answer the same file. See packages/contract/stories/README.md.
-import { JobInSnapshot, type Vals } from '@1994/contract';
+import type { JobInSnapshot, Vals } from '@1994/contract';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import file from '../../../../packages/contract/stories/stories.json';
@@ -7,18 +7,18 @@ import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';
 import { loadWords } from '../../src/words';
-import { device, foreign, type Hears } from './device';
+import { device, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 38;
-interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals }
+const STORIES = 45;
+interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
   asks?: boolean; sends?: number; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
 }
 const stories = file as unknown as Story[];
 const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'form', 'leftOut', 'notWithout'];
-const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'jobs', 'job', 'shop', 'words'];
+const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'jobs', 'job', 'shop', 'words', 'text'];
 /** What a story can need that not every client has. This page has all of it. */
 const HAS = new Set(['old_shops']);
 /** The states of the page in the words of the file. */
@@ -57,13 +57,9 @@ it.each(stories)('$name', async (story) => {
   await own.quiet();
   let id = '';
   const phone = () => own.tab.phone;
-  /** The number of the entry in the place of its name. Such a job has to fit the contract. Only a foreign receipt does not, and the page throws that message away by itself. */
+  /** The number of the entry in the place of its name. What does not fit the contract goes to the page all the same. */
   const real = <T,>(value: T): T => JSON.parse(JSON.stringify(value).replaceAll('id:J', id)) as T;
-  const jobOf = (value: unknown) => {
-    const job = real(value) as JobInSnapshot;
-    expect(JobInSnapshot.safeParse(job).error?.issues.map((i) => i.message)).toEqual(foreign(job) ? ['receipt belongs to another job or kind'] : undefined);
-    return job;
-  };
+  const jobOf = (value: unknown) => real(value) as JobInSnapshot;
   const type = async (values: Vals) => { for (const [key, value] of Object.entries(values)) await own.does(() => phone().change(key, value)); };
   const take = () => own.does(() => (phone().ended ? phone().intoNewShop() : phone().changeIt()));
   const heard = ({ hears }: Step) => ({ ...hears!, ...(hears!.job && { job: jobOf(hears!.job) }) });
@@ -84,6 +80,7 @@ it.each(stories)('$name', async (story) => {
         if (step.shop && step.shop !== 'other') throw Error(`A shop that this runner does not know: ${step.shop}`);
         return own.machine({ t: 'job', seq: step.seq, headRev: step.headRev, ...jobOf(step.job) }, !!step.shop);
       }
+      case 'noise': return own.noise(real(step.text!));
       case 'shop_ends': return own.end();
       case 'join': return own.join();
       case 'close': return own.close();
