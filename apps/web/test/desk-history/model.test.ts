@@ -38,7 +38,7 @@ const show: Show = (now, line) => {
       const rev = copiesOf(now()).find((c) => c.jobId === at)?.rev;
       // A copy that is not in the list has no button.
       const own = q = kind === 'restore' && rev === undefined ? undefined : open(now(), kind, kind === 'cut' ? 'now' : kind === 'restore' ? String(rev) : '', kind === 'cut' ? undefined : at);
-      if (own && kind === 'undo') quiet(line().previewUndo(at, undefined, own.shopId).then((p) => { if (q === own && p.expectedHead === own.head) { preview = p; own.target = p.gone[0]!.key; } }));
+      if (own && kind === 'undo') quiet(line().previewUndo(at, undefined, own.shopId).then((p) => { if (q === own && p.expectedHead === own.head) { preview = p; own.target = p.gone[0]!.key; own.file = p.gone[0]!.file; } }));
     },
     changed() { if (q && stands(q, now()) === 'no') q = undefined; },
     ready: () => !!q && stands(q, now()) === 'yes' && (q.kind !== 'undo' || !!preview),

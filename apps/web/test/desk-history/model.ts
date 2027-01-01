@@ -80,7 +80,7 @@ class Shop {
       const key = names.get(was.id)!.changedRowKey!;
       if (was.state !== 'saved' || book.get(key)?.rev !== was.receipt!.rev) return this.to(job, 'refused');
       book.delete(key);
-      named = { targetJobId: was.id, goneRowKey: key };
+      named = { targetJobId: was.id, goneRowKey: key, file: 'CVBCLIEN.DBF' };
     } else {
       if (job.head !== this.head) return this.to(job, 'conflict');
       // 3 = a shop that says saved and did not put it back.

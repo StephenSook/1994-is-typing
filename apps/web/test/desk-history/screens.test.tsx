@@ -123,7 +123,7 @@ describe('an undo', () => {
     expect(document.getElementById(keep.getAttribute('aria-describedby')!)).toRead('SAMPLE, MARIA');
     expect(line.undo).not.toHaveBeenCalled();
     await press(group, 'Undo');
-    expect(line.undo).toHaveBeenCalledExactlyOnceWith(asked, expect.objectContaining({ kind: 'undo', jobId: ID, target: '24', head: 3 }));
+    expect(line.undo).toHaveBeenCalledExactlyOnceWith(asked, expect.objectContaining({ kind: 'undo', jobId: ID, target: '24', file: 'CVBCLIEN.DBF', head: 3 }));
   });
   it('can be left at once, and an answer or a failure that comes later changes nothing', async () => {
     const { come, signal, previewUndo } = slow();
@@ -191,7 +191,7 @@ describe('an undo', () => {
 });
 
 describe('what was asked', () => {
-  const q: Question = { kind: 'undo', shopId: '', mode: 'cloud', epoch: 0, fence: 1, head: 3, jobId: ID, target: '24' };
+  const q: Question = { kind: 'undo', shopId: '', mode: 'cloud', epoch: 0, fence: 1, head: 3, jobId: ID, target: '24', file: 'CVBCLIEN.DBF' };
   const asks = (said: Ask['said'], more: Partial<Question> = {}): Ask[] => [{ id: WISH, said, q: { ...q, ...more } }];
   it('has a title that says only that, and the state after it', async () => {
     const { store, hear, line } = await twoSaved();
@@ -205,7 +205,7 @@ describe('what was asked', () => {
     expect(all).toRead('Could not tell');
     await press(all, 'Look again');
     expect(line.lookAgain).toHaveBeenCalledExactlyOnceWith(WISH);
-    await act(async () => store.set({ page: { ...store.get().page!, jobs: new Map(jobs({ targetJobId: ID, goneRowKey: '24' }).map((j) => [j.id, j])) } }));
+    await act(async () => store.set({ page: { ...store.get().page!, jobs: new Map(jobs({ targetJobId: ID, goneRowKey: '24', file: 'CVBCLIEN.DBF' }).map((j) => [j.id, j])) } }));
     expect(all).toRead('Entry undone.');
   });
 });

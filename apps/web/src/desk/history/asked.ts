@@ -18,6 +18,8 @@ export interface Question {
   device?: string;
   /** The number of the copy, the record that goes, or the moment of the cut. */
   target: string;
+  /** The file of the record that goes. */
+  file?: string;
 }
 /** One thing that this tab asked, under its own number. `said` = the answer to the request itself. */
 export interface Ask {
@@ -31,7 +33,7 @@ export interface Ask {
 export type State = Ask['said'];
 export type When = CutRequest['when'];
 /** What the contract calls the proof of an undo, and the record of an entry. */
-export type Named = ReceiptView & { changedRowKey?: string; targetJobId?: string; goneRowKey?: string };
+export type Named = ReceiptView & { file?: string; changedRowKey?: string; targetJobId?: string; goneRowKey?: string };
 
 const typed = (kind: JobKind) => kind === 'add' || kind === 'edit';
 /** The entry in the computer, or the next one in the line. */
@@ -76,10 +78,10 @@ export function told(now: NowStore, id: string, change: Partial<Pick<Ask, 'said'
   return true;
 }
 
-/** An undo is done when the receipt names the entry and the record of the yes, and one row is gone. A copy is back when every newer entry is undone. */
+/** An undo is done when the receipt names the entry, the file and the record of the yes, and one row is gone. A copy is back when every newer entry is undone. */
 function proves({ q, id }: Ask, receipt: Named | undefined, { page, phone }: Now): boolean {
   if (!page || receipt?.jobId !== id || receipt.kind !== q.kind || receipt.place !== phone.mode || receipt.rev <= q.head || receipt.rev > page.headRev) return false;
-  if (q.kind === 'undo') return receipt.targetJobId === q.jobId && receipt.goneRowKey === q.target && receipt.rowsBefore !== undefined && receipt.rowsAfter === receipt.rowsBefore - 1;
+  if (q.kind === 'undo') return receipt.targetJobId === q.jobId && q.file !== undefined && receipt.file === q.file && receipt.goneRowKey === q.target && receipt.rowsBefore !== undefined && receipt.rowsAfter === receipt.rowsBefore - 1;
   const undone = new Set([...page.jobs.values()].filter((j) => j.state === 'undone').map((j) => j.receipt?.rev));
   for (let rev = Number(q.target) + 1; rev <= q.head; rev++) if (!undone.has(rev)) return false;
   return true;

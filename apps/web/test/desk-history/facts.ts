@@ -19,7 +19,7 @@ export const receipt = (rev: number, { kind = 'add', found = typed(kind) ? { nam
     ...jobSaved.value.receipt, jobId: id(rev), rev, kind, device, hidden, rowsBefore: rows[0], rowsAfter: rows[1],
     fields: Object.entries(found).map(([k, value]) => ({ key: k, asked: value, shown: value, found: value })),
   }),
-  ...(key !== null && typed(kind) && { changedRowKey: key }), ...(key !== null && kind === 'undo' && { goneRowKey: key }), ...(target && { targetJobId: target }),
+  ...(key !== null && typed(kind) && { changedRowKey: key }), ...(key !== null && kind === 'undo' && { goneRowKey: key, file: 'CVBCLIEN.DBF' }), ...(target && { targetJobId: target }),
 });
 export const done = (rev: number, event: Event = {}): JobInSnapshot => ({ id: id(rev), kind: event.kind ?? 'add', state: event.state ?? 'saved', stateVersion: 4, receipt: receipt(rev, event) }) as JobInSnapshot;
 export const sent = (rev: number, more: Partial<Mine> = {}): Mine => ({ id: id(rev), shopId: SHOP, kind: 'add', formId: 'customer', formVersion: 1, values: {}, send: {}, taken: true, tried: true, ...more });

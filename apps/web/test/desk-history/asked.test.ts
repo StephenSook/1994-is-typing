@@ -32,10 +32,10 @@ describe('a question', () => {
 });
 
 describe('an undo is done', () => {
-  const q = question({ kind: 'undo', jobId: id(2), target: 'k2' });
+  const q = question({ kind: 'undo', jobId: id(2), target: 'k2', file: 'CVBCLIEN.DBF' });
   const state = (more: object, change: Partial<Now> = {}, said: Ask['said'] = 'accepted') => stateOf(ask(4, q, said), at({ page: page([done(2), done(3), { ...done(4, { kind: 'undo' }), receipt: { ...receipt(4, { kind: 'undo', key: 'k2', target: id(2) }), ...more } } as never], { headRev: 4 }), ...change }));
   it('with the receipt that names the entry, the record, and one row less', () => { expect(state({})).toBe('proven'); });
-  it.each([[{ targetJobId: id(3) }], [{ targetJobId: undefined }], [{ goneRowKey: 'k3' }], [{ goneRowKey: undefined }], [{ rowsAfter: 23 }], [{ jobId: id(5) }], [{ kind: 'add' }], [{ place: 'practice' }], [{ rev: 3 }], [{ rev: 5 }]])('and with %j nobody can tell', (more) => { expect(state(more)).toBe('unknown'); });
+  it.each([[{ targetJobId: id(3) }], [{ targetJobId: undefined }], [{ goneRowKey: 'k3' }], [{ file: 'OTHER.DBF' }], [{ file: undefined }], [{ goneRowKey: undefined }], [{ rowsAfter: 23 }], [{ jobId: id(5) }], [{ kind: 'add' }], [{ place: 'practice' }], [{ rev: 3 }], [{ rev: 5 }]])('and with %j nobody can tell', (more) => { expect(state(more)).toBe('unknown'); });
   it('an entry that is missing from a picture proves nothing', () => { expect(stateOf(ask(4, q), at({ page: page([done(3)]) }))).toBe('unknown'); });
   it('before the next picture nothing is called done', () => {
     expect(stateOf(ask(4, q), at({ page: page([done(2), done(4, { kind: 'undo', key: 'k2', target: id(2) })], { needSnapshot: true }) }))).toBe('accepted');

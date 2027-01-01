@@ -13,7 +13,7 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
   const { t } = useWords();
   const { q, waits, over, ask, leave } = useQuestion(now);
   /** What the shop answered to this one question: what would go, and the record that the receipt has to name. */
-  const [answer, setAnswer] = useState<{ to: Question; preview: UndoPreview; key: string }>();
+  const [answer, setAnswer] = useState<{ to: Question; preview: UndoPreview; key: string; file: string }>();
   const [none, setNone] = useState(false);
   const self = useRef<HTMLDivElement>(null);
   /** The keyboard goes on to the next step only when it was still in this one. */
@@ -37,13 +37,13 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
       if (end.signal.aborted) return;
       const file = (form as { file?: string }).file ?? preview?.gone[0]?.file;
       const key = preview?.gone.find((row) => row.file === file)?.key;
-      const good = preview?.targetJobId === target && preview.expectedHead === next.head && key !== undefined;
-      go(() => { if (good) setAnswer({ to: next, preview, key }); else { leave(); setNone(true); } });
+      const good = preview?.targetJobId === target && preview.expectedHead === next.head && key !== undefined && file !== undefined;
+      go(() => { if (good) setAnswer({ to: next, preview, key, file }); else { leave(); setNone(true); } });
     });
   };
   const details = `goes-${target}`;
   if (q && answer?.to === q) {
-    const { preview, key } = answer;
+    const { preview, key, file } = answer;
     return (
       <div className="hist-undo" role="group" aria-label={t('undoAsk')} ref={self}>
         <div id={details}>
@@ -53,7 +53,7 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
         </div>
         <div className="hist-pair">
           <button type="button" data-first aria-describedby={details} onClick={keep}>{t('buttonKeep')}</button>
-          <button type="button" aria-disabled={waits} onClick={() => { if (!waits) { keep(); void undo(preview, { ...q, target: key }); } }}>{t('buttonUndo')}</button>
+          <button type="button" aria-disabled={waits} onClick={() => { if (!waits) { keep(); void undo(preview, { ...q, target: key, file }); } }}>{t('buttonUndo')}</button>
         </div>
       </div>
     );
