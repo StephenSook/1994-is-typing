@@ -15,6 +15,7 @@ function bench(over: Partial<Machines> = {}) {
   const payloads: Record<string, unknown>[] = [];
   const dead = new Set<string>();
   const stopped: string[] = [];
+  const deaf = { to: '', times: 0 };
   let seconds = 0;
   let endsAt: string | undefined;
   let keep = true;
@@ -23,9 +24,10 @@ function bench(over: Partial<Machines> = {}) {
     alive: async (id) => !dead.has(id), stop: async (id) => { stopped.push(id); }, key: async () => 'a key', look: async () => undefined, ...over,
   };
   const tools: Helpers = {
-    machines, key: async () => 'ours', now: () => now, house: { backend: 'b', publishableKey: 'p', gate: 'g', checker: 'c' },
+    machines, key: async () => 'ours', now: () => now, house: { backend: 'b', publishableKey: 'p', gate: 'g', checker: 'c' }, pause: async () => undefined,
     async call(name, args) {
       said.push(name);
+      if (name === deaf.to && deaf.times-- > 0) throw Error('no answer');
       if (name === 'reserve_machine') {
         const mustStart = ['none', 'stopped'].includes(shops.state);
         if (mustStart) Object.assign(shops, { fence: shops.fence + 1, state: 'reserved', reservationId: `r${shops.fence + 1}`, hash: args.secret_hash, machineId: undefined, url: undefined });
@@ -36,7 +38,7 @@ function bench(over: Partial<Machines> = {}) {
       throw Error(name);
     },
   };
-  return { shops, said, payloads, dead, stopped, tools, until: (at?: string) => { endsAt = at; }, late: () => { keep = false; }, seconds: () => seconds };
+  return { deaf, shops, said, payloads, dead, stopped, tools, until: (at?: string) => { endsAt = at; }, late: () => { keep = false; }, seconds: () => seconds };
 }
 
 test('two callers, one machine', async () => {
@@ -75,6 +77,27 @@ test('failed reservation can be retaken', async () => {
   fail = null;
   expect(await oneMachine(shop, b.tools)).toEqual({ state: 'starting' });
   expect(b.shops).toMatchObject({ fence: 3, state: 'starting' });
+});
+
+test('a lost answer of AWS is asked for again with the same number and the same payload', async () => {
+  const asked: string[] = [];
+  const b = bench({ run: async (...all) => { asked.push(JSON.stringify(all)); if (asked.length < 3) throw Error('no answer'); return { id: 'vm', url: 'machine.example' }; } });
+  expect(await oneMachine(shop, b.tools)).toEqual({ state: 'starting' });
+  expect(asked.length).toBe(3);
+  expect(new Set(asked).size).toBe(1);
+  expect(b.said).not.toContain('machine_lost');
+});
+
+test('a machine that the database never hears of is stopped', async () => {
+  const b = bench();
+  Object.assign(b.deaf, { to: 'machine_started', times: 2 });
+  expect(await oneMachine(shop, b.tools)).toEqual({ state: 'starting' });
+  expect(b.stopped).toEqual([]);
+  const c = bench();
+  Object.assign(c.deaf, { to: 'machine_started', times: 3 });
+  await expect(oneMachine(shop, c.tools)).rejects.toThrow('no answer');
+  expect(c.stopped).toEqual(['vm-r1']);
+  expect(c.shops.state).toBe('stopped');
 });
 
 test('a machine that came too late is stopped', async () => {
