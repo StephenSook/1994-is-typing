@@ -27,7 +27,7 @@ function valueOf({ from, set = {}, drop = [] }: Case) {
   return value;
 }
 
-it('walks all of them', () => expect(cases.length).toBeGreaterThanOrEqual(419));
+it('walks all of them', () => expect(cases.length).toBeGreaterThanOrEqual(427));
 it.each(cases)('$name', (c) => {
   const answer = SCHEMAS[c.schema].safeParse(valueOf(c));
   expect(answer.success, JSON.stringify(answer.error?.issues)).toBe(c.good);

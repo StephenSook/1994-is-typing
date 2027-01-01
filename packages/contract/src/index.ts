@@ -350,10 +350,10 @@ export function receiptProblems(r: TypedPart): Issue[] {
   }
   for (const k of r.notSeenOnScreen) if (!Object.hasOwn(r.asked, k)) out.push({ message: 'a field nobody asked for', path: ['notSeenOnScreen'] });
   for (const k of keys) {
-    if (r.screenReadback[k] !== undefined && r.screenReadback[k] !== r.asked[k]) out.push({ message: 'the screen shows something else', path: ['screenReadback', k] });
+    if (Object.hasOwn(r.screenReadback, k) && r.screenReadback[k] !== r.asked[k]) out.push({ message: 'the screen shows something else', path: ['screenReadback', k] });
     if (r.asked[k] !== '' && r.askedBytes[k] === '') out.push({ message: 'a value without its bytes', path: ['askedBytes', k] });
-    if (r.found[k] !== undefined && r.found[k] !== r.asked[k]) out.push({ message: 'the file holds something else', path: ['found', k] });
-    if (r.foundBytes[k] !== undefined && r.foundBytes[k] !== r.askedBytes[k]) out.push({ message: 'the bytes are not the same', path: ['foundBytes', k] });
+    if (Object.hasOwn(r.found, k) && r.found[k] !== r.asked[k]) out.push({ message: 'the file holds something else', path: ['found', k] });
+    if (Object.hasOwn(r.foundBytes, k) && r.foundBytes[k] !== r.askedBytes[k]) out.push({ message: 'the bytes are not the same', path: ['foundBytes', k] });
   }
   const more = r.kind === 'add' ? 1 : 0;
   if (r.rowsAfter !== r.rowsBefore + more) out.push({ message: `expected ${r.rowsBefore + more} rows after`, path: ['rowsAfter'] });
