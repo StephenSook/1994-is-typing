@@ -128,6 +128,8 @@ it('who may not see the screen is not asked to look at it, and reads no words of
   await hear(job(ID, 'unsure'));
   expect(page.getByText('Please look at the screen. Is it there?')).toBeTruthy();
   act(() => store.set({ sees: false }));
+  // The page let go of everything that it was told, and the shop says it again for this person.
+  await hear({ ...job(ID, 'unsure'), stateVersion: 39 } as never);
   const foot = document.querySelector<HTMLElement>('.ph-foot')!;
   expect(foot.textContent).toContain('Someone who sees the screen has to look.');
   expect(foot.textContent).not.toContain('Is it there?');
