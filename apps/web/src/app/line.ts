@@ -135,18 +135,24 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const words = (id: string) => (now.get().page?.forAll ?? 0) + (now.get().page?.words.get(id) ?? 0) + (answers.get(id) ?? 0);
   /** A good answer that was on its way while the book changed can be out of date, and so can one that was asked for before the last doubt. Then the database is asked again. */
   const fresh = async (id: string, ask: () => Promise<JobAnswer>) => await once(id, ask) ?? read(id);
-  /** One question about each entry is on its way, and never two. What comes up meanwhile starts one more after it, for all who wait. */
-  const asking = new Map<string, { at: number; job: Promise<JobAnswer>; next?: Promise<JobAnswer> }>();
+  /** One question about each entry is on its way, and never two. Whoever needs a newer answer than that one gets shares the one that goes out after it. */
+  const asking = new Map<string, { at: number; heard: number; question: Promise<JobAnswer | undefined>; answer: Promise<JobAnswer>; next?: Promise<JobAnswer> }>();
   function read(id: string, shopId?: string): Promise<JobAnswer> {
-    const at = epoch();
-    const going = asking.get(id);
-    const again = () => { if (at !== epoch()) throw new LetGo(); return read(id, shopId); };
-    if (going?.at === at) return going.next ??= going.job.then(again, again);
-    const own = { at, job: (async () => { for (;;) { const job = await once(id, () => api.readJob(id, shopId)); if (job) return job; } })() };
-    asking.set(id, own);
-    const over = () => { if (asking.get(id) === own) asking.delete(id); };
-    own.job.then(over, over);
-    return own.job;
+    const here = shop?.shopId;
+    const mine = () => { const going = asking.get(id); return going?.at === epoch() ? going : undefined; };
+    // This runs when the question before is over. So one that is on its way then is new enough for everybody here.
+    const again = () => { if (here !== shop?.shopId) throw new LetGo(); return mine()?.answer ?? read(id, shopId); };
+    const going = mine();
+    // Nobody said anything since that one went out, so its answer is as good as a new one.
+    if (going?.heard === words(id)) return going.answer;
+    if (going) return going.next ??= going.question.then(again, again);
+    const heard = words(id);
+    const question = once(id, () => api.readJob(id, shopId));
+    const over = () => { if (asking.get(id)?.question === question) asking.delete(id); };
+    question.then(over, over);
+    const answer = question.then((job) => job ?? again());
+    asking.set(id, { at: epoch(), heard, question, answer });
+    return answer;
   }
   /** It is no proof. But when it holds something new, the shop named this number, so it has the entry. */
   function lateAnswer(id: string, job: JobAnswer) {

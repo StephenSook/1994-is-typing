@@ -584,15 +584,22 @@ it('only one question about an entry is on its way, and what comes up meanwhile 
   await page.picture([J]);
   const { waits, asked } = await reads(page);
   await asked(1);
-  const more = [1, 2, 3].map(() => page.line.read(J.id).then(() => 'answered'));
+  const three = () => [1, 2, 3].map(() => page.line.read(J.id).then(() => 'answered'));
+  // After two pictures each of them needs a newer answer than the one on its way.
+  await page.picture([J]);
+  const more = three();
+  await page.picture([J]);
+  more.push(...three());
   await new Promise((done) => setTimeout(done, 20));
   expect(waits).toHaveLength(1);
-  waits[0]!(null);
+  waits[0]!({ ...J, rightsVersion: 1 });
   await vi.waitFor(() => expect(waits).toHaveLength(2));
-  expect(page.key()).toBe('unsure');
-  waits[1]!({ ...J, rightsVersion: 1 });
-  expect(await Promise.all(more)).toEqual(['answered', 'answered', 'answered']);
-  expect(page.key()).toBe('saved');
+  // Nobody said anything since the second one went out, so its answer is enough for these too.
+  more.push(...three());
+  waits[1]!({ ...U5, rightsVersion: 1 });
+  expect(await Promise.all(more)).toEqual(Array(9).fill('answered'));
+  expect(page.key()).toBe('undone');
+  await new Promise((done) => setTimeout(done, 20));
   expect(waits).toHaveLength(2);
   page.line.close();
 });
@@ -601,6 +608,7 @@ it('a question without an answer ends after a while, and then the next one goes 
   await page.picture([J]);
   const { waits, asked } = await reads(page);
   await asked(1);
+  await page.picture([J]);
   const next = page.line.read(J.id);
   await page.after(25000);
   await vi.waitFor(() => expect(waits).toHaveLength(2));
@@ -644,6 +652,27 @@ it.each([['a message', 'hear'], ['an answer of the database', 'read'], ['a pictu
     expect(page.key()).toBe(key);
     page.line.close();
   }
+});
+it.each([['undo', undoOf(J.id)], ['restore', RESTORE]])('the %s is heard from the database, and the older message "saved" of the entry comes after it: nobody says Saved', async (_, word) => {
+  const page = await open();
+  await page.picture([], { head: 7 });
+  page.database.read_job = async (id) => (id === S ? { ...word, rightsVersion: 1 } : new Promise(() => undefined)) as never;
+  await page.line.read(S);
+  await page.hear({ t: 'job', headRev: 8, ...bareJ, ...J } as never);
+  expect(page.key()).toBe('refreshing');
+  await page.picture([J], { head: 8 });
+  expect(page.key()).toBe('refreshing');
+  page.line.close();
+});
+it('a saved restore, and one answer about the entry is enough for Saved', async () => {
+  const page = await open();
+  await page.picture([J], { head: 8 });
+  await page.hear({ t: 'job', headRev: 9, ...RESTORE } as never);
+  expect(page.key()).toBe('refreshing');
+  page.database.read_job = async () => ({ ...J, rightsVersion: 1 });
+  await page.line.read(J.id);
+  expect(page.key()).toBe('saved');
+  page.line.close();
 });
 it('a saved restore in an answer of the database takes every Saved away until the next picture, and only the first time', async () => {
   const page = await open();

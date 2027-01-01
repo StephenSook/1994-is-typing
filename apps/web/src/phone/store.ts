@@ -60,9 +60,10 @@ function touches(before: Proofs, { id, kind, receipt }: JobInSnapshot, state?: J
 function touch(before: Proofs, job: JobInSnapshot, page: Page, state: JobInSnapshot['state'] | undefined = job.state): Page {
   const other = touches(before, job, state);
   if (!other) return page;
-  if (other === ALL) return { ...page, toldRev: NaN, forAll: page.forAll + 1, needSnapshot: true, away: undefined };
-  const shown = page.jobs.get(other);
-  return { ...page, toldRev: NaN, words: more(page, other), ...(shown?.state === 'saved' && { jobs: new Map(page.jobs).set(other, { ...shown, receipt: undefined }) }) };
+  // What was made from an older book than this one is from before it.
+  const next = { ...page, toldRev: NaN, headRev: Math.max(page.headRev, job.receipt?.rev ?? 0) };
+  const jobs = new Map([...page.jobs].map(([id, shown]) => [id, id !== job.id && (other === ALL || id === other) && shown.state === 'saved' ? { ...shown, receipt: undefined } : shown]));
+  return other === ALL ? { ...next, jobs, forAll: page.forAll + 1 } : { ...next, jobs, words: more(page, other) };
 }
 
 /**
