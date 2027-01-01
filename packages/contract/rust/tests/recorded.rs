@@ -183,3 +183,29 @@ fn odd_cases_get_the_same_answer_as_on_every_other_side() {
     assert!(ran >= 250, "walked only {ran}");
     assert!(wrong.is_empty(), "{} of {ran}:\n{}", wrong.len(), wrong.join("\n"));
 }
+
+/// What the checker gave back for real saves of five programs. The same file runs in TypeScript.
+#[test]
+fn the_drafts_of_the_checker_come_back_the_same() {
+    let file: Value = serde_json::from_str(include_str!("../../recorded/drafts.json")).unwrap();
+    let cases = file["cases"].as_array().unwrap();
+    assert_eq!(cases.len(), 15);
+    for case in cases {
+        let back = round::<ReceiptDraft>(&case["value"]);
+        assert_eq!(back.as_ref(), Ok(&case["value"]), "{}", case["name"]);
+    }
+    let sccv = &cases.iter().find(|c| c["name"] == "S.C.C.V., add").unwrap()["value"];
+    for key in ["changedRowKey", "fileRowKey", "screenRowKey"] {
+        assert_eq!(sccv[key], "23");
+    }
+    for list in ["asked", "screenReadback", "found", "askedBytes", "foundBytes"] {
+        assert!(sccv[list].get("code").is_none(), "{list}");
+        // A key that only one of the lists has is no proof.
+        let mut wrong = sccv.clone();
+        wrong[list]["code"] = "23".into();
+        assert!(round::<ReceiptDraft>(&wrong).is_err(), "{list}");
+    }
+    let mut wrong = sccv.clone();
+    wrong["screenRowKey"] = "24".into();
+    assert!(round::<ReceiptDraft>(&wrong).is_err());
+}
