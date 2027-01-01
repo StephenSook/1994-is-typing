@@ -11,7 +11,7 @@ import { NoSuchJob, UnclearAnswer } from '../phone/answer';
 import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';
-import { after, type Happened } from './job';
+import { after, type Happened, NEW } from './job';
 import { markOf } from './mark';
 import { inEpoch, jobOf, letGo, LetGo, settled, versionOf, type Line, type Now, type NowStore } from './now';
 import { previews, waitForPreview } from './preview';
@@ -382,7 +382,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const id = before && !over && before.preview === from?.preview ? before.id : crypto.randomUUID();
     if (!job) {
       may();
-      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here, tried: true, taken: undefined, gone: undefined, since: undefined, asked: undefined, sample: undefined, noted: undefined, refused: undefined };
+      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, ...NEW, id, kind, of, shopId: here, tried: true };
       inThisShop(here);
       if (!session.remember(entry)) throw noRoom();
       mine();

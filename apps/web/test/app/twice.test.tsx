@@ -65,6 +65,18 @@ it.each([
   expect(sent(line)[0]!.id).not.toBe(ID);
 });
 
+it('the same words under a new number: what was known of the old number is not known of the new one', async () => {
+  const { line, session } = await openPage({ now: { shopId: A }, line: { read: vi.fn(async () => true) }, entries: [mine(maria, { shopId: A, tried: true, taken: true, gone: true, since: 4, asked: 2, noted: 'missing' })] });
+  await openOld();
+  await user.click(button('Try again'));
+  await user.click(await page.findByRole('button', { name: 'Save it again' }));
+  const [next] = sent(line);
+  expect(next!.id).not.toBe(ID);
+  for (const word of ['tried', 'taken', 'gone', 'since', 'asked', 'noted'] as const) expect(next![word], word).toBeUndefined();
+  expect(session.mine().find((e) => e.id === ID)).toMatchObject({ gone: true, since: 4 });
+  expect(session.toGo(A)).toBe(1);
+});
+
 it('a question that stands does not hold for the next form', async () => {
   const { line } = await openPage({ now: { shopId: B }, entries: [mine({ name: maria.name, postcode: maria.postcode, state: 'SP' }, { shopId: A, tried: true })] });
   await openOld();

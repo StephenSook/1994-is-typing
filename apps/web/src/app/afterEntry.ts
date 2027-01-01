@@ -4,6 +4,7 @@ import type { jobNumbers } from '../phone/jobs';
 import type { Mine, Session } from '../session';
 import { draftOf, originOf } from './again';
 import { isEmpty, type Draft } from './entry';
+import { NEW } from './job';
 import type { NoPreview } from './preview';
 import { jobOf, practising, type Line, type Now, type NowStore } from './now';
 import { mayBeIn } from './twice';
@@ -61,7 +62,7 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
       if (!entry || twice !== entry.id) return;
       setTwice(undefined);
       const origin = originOf(entry);
-      post({ ...entry, ...origin, id: numbers.another(), of: undefined, taken: undefined, proven: undefined, tried: undefined, refused: undefined, noted: undefined, sample: undefined }, mayBeIn(store.get(), session, origin));
+      post({ ...entry, ...origin, ...NEW, id: numbers.another(), of: undefined }, mayBeIn(store.get(), session, origin));
     },
     /** Asks what became of it. The number stays, so it can never go in twice. */
     askAgain: () => entry && void run((l) => l.ask(entry.id)),

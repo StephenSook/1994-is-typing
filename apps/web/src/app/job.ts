@@ -13,6 +13,9 @@ export type Happened =
   /** Somebody asks what became of it, and it may go out once more under the same number. */
   | { it: 'retry'; known: number };
 
+/** Nobody knows anything of a new number, also when its words were sent before under another one. */
+export const NEW: Partial<Mine> = { taken: undefined, tried: undefined, gone: undefined, since: undefined, proven: undefined, asked: undefined, refused: undefined, noted: undefined, sample: undefined };
+
 /** The shop had it once, as far as this phone was told. */
 const hadIt = (e: Mine, known = 0) => known > 0 || !!e.taken || !!e.gone || e.since !== undefined;
 
