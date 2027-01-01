@@ -417,3 +417,15 @@ it('a picture with more entries than a shop can have is one that nobody can read
   expect(hear(many(61), page)).toHaveProperty('event');
   expect(hear(many(62), page)).toEqual({ lost: true });
 });
+
+it('an entry that the shop did not find is asked about again when a new picture has it', async () => {
+  const page = await open();
+  await page.picture([J]);
+  await page.answer(null);
+  expect(page.key()).toBe('unsure');
+  page.database.read_job = async () => ({ ...J, rightsVersion: 1 });
+  await page.newSocket();
+  await page.picture([J]);
+  await vi.waitFor(() => expect(page.key()).toBe('saved'));
+  page.line.close();
+});

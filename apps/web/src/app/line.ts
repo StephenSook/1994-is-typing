@@ -159,12 +159,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // The shop has one that it said no to. An earlier send of it was only slow. So nobody says any longer that it is not there.
     let more = false;
     for (const { id, refused, gone, taken, since = 0 } of now.get().mine) {
+      // A new picture still has one that the database did not find. The page does not show it, because only the database can end that doubt. So it is asked again.
+      if (gone) { if (!page.needSnapshot && page.jobs.has(id) && (!before || before.needSnapshot)) void readNow(id).catch(onError); continue; }
       const job = jobOf(now.get(), id);
       if (!job) continue;
       if (refused) { if (!before?.jobs.has(id)) void ask(id).catch(onError); continue; }
       if (page.needSnapshot) continue;
-      // A new picture still has one that the database did not find. Only the database can end that doubt, so it is asked again.
-      if (gone) { if (!before || before.needSnapshot) void readNow(id).catch(onError); continue; }
       // The machine named it, so the shop has it. That stays known also when the next answer does not come.
       if (!taken && job.stateVersion > since) { learn(id, { it: 'answer' }); more = true; }
     }
@@ -328,7 +328,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     for (const entry of session.mine()) {
       if (outbox !== here) return;
       // The machine names one that the database did not find, and the question about it got no answer. So it is asked again.
-      if (entry.gone && now.get().page?.jobs.has(entry.id)) void readNow(entry.id).catch(onError);
+      if (entry.gone && socket?.page.jobs.has(entry.id)) void readNow(entry.id).catch(onError);
       if (entry.taken || entry.refused || entry.sample || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
       if (!entry.tried) await enqueue(entry).catch(onError);
       // Another tab can have asked for this one a moment ago. Then it is too early to say that the shop does not have it.
