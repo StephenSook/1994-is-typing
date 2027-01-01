@@ -1,0 +1,172 @@
+// What may say that this person still sees the shop's values: only the newest no of the shop counts, and only a line and a question that began
+// after it, in the same session. The same cases as apps/ios/Kit/Tests/KitTests/ConfirmTests.swift.
+package typing1994.logic
+
+import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import typing1994.contract.*
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ConfirmTest : TwoShops() {
+    private val full = Recorded.event("screen-full") as ScreenSaid
+
+    private fun TestScope.phone(at: Servers) = Phone(this, at).also { it.line.look(); runCurrent() }
+    /** The shop says no to a search. Then only what begins after that confirms anything. */
+    private fun TestScope.refuse(phone: Phone) {
+        phone.at.instead["find_records"] = { Reply(403, "{}") }
+        phone.does { phone.line.find("ann") }; runCurrent()
+    }
+    private fun TestScope.picture(phone: Phone, rights: Long, seq: Long = 1) {
+        phone.wires.last().say(Recorded.snapshot.copy(shopId = phone.now.shopId!!, seq = seq, headRev = 41, eventNo = 100 + seq, rightsVersion = rights, jobs = emptyList())); runCurrent()
+    }
+    private fun TestScope.screen(phone: Phone) { phone.wires.last().say(full.copy(shopId = phone.now.shopId!!, seq = 2)); runCurrent() }
+    private fun TestScope.nextLine(phone: Phone) { val lines = phone.wires.size; settle(2_000); assertEquals("the next line", lines + 1, phone.wires.size) }
+    private fun said(job: JobInSnapshot, rights: Long) = Reply(200, answerOf(job, shopA.shopId).with("rightsVersion", JsonPrimitive(rights)).toString())
+    private fun door(sees: String) = Reply(200, Contract.DOOR.write(Contract.DOOR.read(Recorded.value("requests/door-answer-aws")).copy(endsAt = far, sees = sees)).toString())
+
+    @Test fun `a picture with lower rights confirms nothing, and its line is given up`() = runTest {
+        val phone = phone(Servers())
+        picture(phone, rights = 2)
+        assertTrue(phone.now.mayShow)
+        refuse(phone)
+        assertFalse(phone.now.mayShow)
+        nextLine(phone)
+        picture(phone, rights = 1)
+        assertFalse(phone.now.mayShow)
+        assertTrue(phone.wires.last().closed > 0)
+        nextLine(phone)
+        picture(phone, rights = 2)
+        assertTrue(phone.now.mayShow)
+        phone.kill()
+    }
+
+    @Test fun `an answer from the session before says nothing in the same shop`() = runTest {
+        for (status in listOf(200, 403)) {
+            val phone = phone(Servers())
+            picture(phone, rights = 1)
+            val gate = CompletableDeferred<Unit>()
+            val id = UUID.randomUUID().toString()
+            phone.at.instead["read_job"] = { gate.await(); if (status == 200) phone.at.say(JobInSnapshot(id, JobKind.Add, JobState.Typing, 3)) else Reply(status, "{}") }
+            phone.at.instead["join_guest_shop"] = { Reply(200, Contract.GUEST.write(shopA.copy(guestCredential = "c".repeat(shopA.guestCredential.length))).toString()) }
+            phone.does { phone.line.question(id) }; runCurrent()
+            assertTrue("the control: it is on its way", "read_job" in phone.at.asked)
+            phone.line.join(token, sendLoose = false); runCurrent()
+            assertFalse("nobody confirmed anything for the person who is here now", phone.now.mayShow)
+            // The one who is here now asks too. Its question must not get the number, and so the answer, of the one before.
+            val second = CompletableDeferred<Unit>()
+            phone.at.instead["read_job"] = { second.await(); throw OFFLINE }
+            phone.does { phone.line.question(UUID.randomUUID().toString()) }; runCurrent()
+            assertEquals("the control: both are on their way", 2, phone.at.asked.count { it == "read_job" })
+            if (status == 403) picture(phone, rights = 1)
+            val lines = phone.wires.size
+            gate.complete(Unit); runCurrent()
+            assertEquals(status == 403, phone.now.mayShow)
+            assertNull(phone.now.job(id))
+            assertEquals(lines to 0, phone.wires.size to phone.wires.last().closed)
+            phone.kill()
+        }
+    }
+
+    @Test fun `a line whose door was asked before the no is not opened`() = runTest {
+        val at = Servers()
+        val gate = CompletableDeferred<Unit>()
+        at.instead["door"] = { gate.await(); door("everything") }
+        val phone = phone(at)
+        assertTrue("the control: the door is asked", "door" in at.asked && phone.wires.isEmpty())
+        refuse(phone)
+        at.instead -= "door"
+        gate.complete(Unit); runCurrent()
+        assertTrue(phone.wires.isEmpty() && !phone.now.mayShow)
+        nextLine(phone)
+        picture(phone, rights = 1)
+        assertTrue(phone.now.mayShow)
+        phone.kill()
+    }
+
+    /** A line that still runs can bring the screen again after the right to see it was over. */
+    @Test fun `the old screen is there only while the right is confirmed`() = runTest {
+        val phone = phone(Servers())
+        picture(phone, rights = 1)
+        screen(phone)
+        val old = phone.now.screen
+        assertNotNull(old)
+        refuse(phone)
+        assertNull(phone.now.screen)
+        // The page itself may hold one by now. Nobody gets it as long as the right is not there.
+        assertNull(phone.now.copy(page = phone.now.page!!.copy(screen = old)).screen)
+        assertNotNull("the control", phone.now.copy(page = phone.now.page!!.copy(screen = old), mayShow = true).screen)
+        phone.kill()
+    }
+
+    /** The door says that this person sees something else now. No picture said so yet, and the next one can come before its screen. */
+    @Test fun `what the door changes takes the old screen away for good`() = runTest {
+        for ((first, then) in listOf("everything" to "no_screen", "no_screen" to "everything")) {
+            val at = Servers()
+            var sees = first
+            at.instead["door"] = { door(sees) }
+            val phone = phone(at)
+            picture(phone, rights = 1)
+            screen(phone)
+            assertEquals("the control, $first", first == "everything", phone.now.screen != null)
+            sees = then
+            phone.wires.last().ears.gone(); runCurrent()
+            nextLine(phone)
+            picture(phone, rights = 1, seq = 2)
+            assertTrue(phone.now.mayShow)
+            assertNull("the picture confirms the right of now, and the screen is from before it", phone.now.screen)
+            assertNull(phone.now.copy(sees = true).screen)
+            phone.kill()
+        }
+    }
+
+    /** The first number that anybody names can come from an answer. A picture that is older than that is as old as every other one. */
+    @Test fun `the first number of the rights holds for the line too`() = runTest {
+        for (call in listOf("add_job", "read_job")) {
+            val at = Servers()
+            val one = entry()
+            at.instead[call] = { said(JobInSnapshot(one.id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0), rights = 5) }
+            if (call == "add_job") at.instead["read_job"] = { throw OFFLINE }
+            val phone = phone(at)
+            if (call == "read_job") phone.line.question(one.id) else phone.line.post(one)
+            runCurrent()
+            assertEquals(5L to 5L, phone.now.rights to phone.now.page?.rights)
+            val line = phone.wires.last()
+            assertEquals("it did not say anything yet, so nothing of it is old", 0, line.closed)
+            settle(7_000)
+            picture(phone, rights = 4)
+            assertTrue(phone.now.page!!.needSnapshot && line.closed > 0)
+            if (call == "add_job") assertFalse(phone.now.mayShow)
+            phone.kill()
+        }
+    }
+
+    /** The shop's own words about an entry are for the rights under which they were said. */
+    @Test fun `a reason that was said under lower rights is neither shown nor compared`() = runTest {
+        val at = Servers()
+        val one = entry()
+        var reason = "the line of an old screen"
+        fun refused(rights: Long) = said(JobInSnapshot(one.id, JobKind.Add, JobState.Refused, 3, reason = reason), rights)
+        at.instead["add_job"] = { refused(1) }
+        val gate = CompletableDeferred<Unit>()
+        at.instead["read_job"] = { gate.await(); refused(2) }
+        val phone = phone(at)
+        picture(phone, rights = 2)
+        phone.line.post(one); runCurrent()
+        assertEquals("the state counts, and the words do not", JobState.Refused to null, phone.now.state(one.id) to phone.now.reason(one.id))
+        reason = "another line of the new one"
+        gate.complete(Unit); runCurrent()
+        assertEquals("two different words under two different rights are no two contents", JobState.Refused to reason, phone.now.state(one.id) to phone.now.reason(one.id))
+        phone.kill()
+    }
+}
