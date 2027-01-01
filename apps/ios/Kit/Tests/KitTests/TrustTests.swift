@@ -45,6 +45,9 @@ private let invitation = "abcd-1234"
         return (id, shop)
       }
     }
+    /// The shop has the entry, and the app has taken in what the shop said about it. The list on the disk is empty a moment earlier, and a
+    /// picture that comes in between finds no answer to ask about again.
+    func taken(_ id: String) async { await until { self.station.unanswered == 0 && self.station.answers[id] != nil } }
     func said(_ id: String) -> Status.Name { station.said(id).status.name }
     /// Runs the timer that waits to send again.
     func again() async {
@@ -63,7 +66,7 @@ private let invitation = "abcd-1234"
 
   @Test func after_a_save_the_form_cannot_put_other_words_under_the_same_number() async throws {
     let two = try Two(), (form, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     form.change(form.fields.first { $0.key == "name" }!, to: "Jose")
     await form.save()
     #expect(two.station.mine.first { $0.id == id }?.send["name"] == "MARIA")
@@ -107,7 +110,7 @@ private let invitation = "abcd-1234"
   }
   @Test func an_entry_that_the_shop_had_taken_is_not_called_not_typed_in_when_the_shop_ends() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     two.world.server.answer = { _ in (Data(), 404) }
     two.world.sockets.last!.onClose?()
     await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
@@ -136,7 +139,7 @@ private let invitation = "abcd-1234"
 
   @Test func a_late_answer_about_an_entry_that_the_snapshot_no_longer_lists_brings_no_old_state_back() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let old = two.good(id), gate = Gate()
     two.world.say(.job(.init(headRev: 41, job: old)), 2)
     two.instead["read_job"] = { _ in await gate.wait(); return (json(old), 200) }
@@ -152,7 +155,7 @@ private let invitation = "abcd-1234"
   }
   @Test func an_answer_that_was_asked_before_the_book_changed_is_asked_again() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let old = two.good(id), gate = Gate()
     var undone = old, times = 0
     (undone.state, undone.stateVersion, undone.receipt) = (.undone, 5, nil)
@@ -171,7 +174,7 @@ private let invitation = "abcd-1234"
   }
   @Test func the_version_in_an_answer_stays_known_when_the_second_question_gets_lost() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let saved = two.good(id), gate = Gate()
     var times = 0
     two.instead["read_job"] = { _ in
@@ -222,7 +225,7 @@ private let invitation = "abcd-1234"
   }
   @Test func an_answer_from_before_the_book_changed_is_asked_again_also_when_nothing_was_known() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     // The picture leaves the entry out, so the app asks, and the shop does not know the number yet. Now nothing is known.
     var asked = false
     two.instead["read_job"] = { _ in asked = true; return (Data("null".utf8), 200) }
@@ -247,7 +250,7 @@ private let invitation = "abcd-1234"
   }
   @Test func the_entry_on_the_screen_is_read_again_when_the_book_changes() async throws {
     let two = try Two(), (form, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     two.world.jobs[id] = two.good(id)
     try await two.station.read(id)
     #expect(two.said(id) == .saved && form.shown == id)
@@ -277,7 +280,7 @@ private let invitation = "abcd-1234"
 
   @Test func saved_is_shown_only_when_the_receipt_holds_the_words_of_this_entry() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let good = two.good(id), name = good.receipt!.fields.firstIndex { $0.key == "name" }!
     let wrong: [(String, (inout ReceiptView) -> Void)] = [
       ("the file holds something else", { $0.fields[name].found = "MARTA" }),
@@ -371,7 +374,7 @@ private let invitation = "abcd-1234"
 
   @Test func taking_back_an_entry_is_never_tried_again_as_an_entry() async throws {
     let two = try Two(), (form, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     two.instead["request_undo"] = { call in
       guard case .object(let body) = call.body, case .text(let number)? = body["request_id"] else { return (Data(), 400) }
       return (json(JobInSnapshot(id: number, kind: .undo, state: .set_aside, stateVersion: 1, queuePosition: nil, reason: nil, receipt: nil)), 200)
@@ -388,7 +391,7 @@ private let invitation = "abcd-1234"
   }
   @Test func a_second_tap_on_undo_or_keep_mine_after_a_lost_answer_uses_the_same_number() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     var numbers: [String] = []
     let lost: @MainActor (FakeServer.Call) async throws -> (Data, Int) = { call in
       if case .object(let body) = call.body, case .text(let number)? = body["request_id"] { numbers.append(number) }
@@ -496,7 +499,7 @@ private let invitation = "abcd-1234"
   }
   @Test func an_entry_that_is_saved_is_not_said_to_wait_while_another_one_waits() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     two.world.snapshot(2, [two.good(id)])
     #expect(two.said(id) == .saved)
     await until { (try? await two.station.storage.mine().first?.last?.state) == .saved }
@@ -521,7 +524,7 @@ private let invitation = "abcd-1234"
   }
   @Test func try_again_after_could_not_tell_asks_with_the_same_number() async throws {
     let two = try Two(), (form, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let good = two.good(id)
     var bad = good
     bad.receipt!.fields[0].found = "SOMETHING ELSE"
@@ -534,7 +537,7 @@ private let invitation = "abcd-1234"
   }
   @Test func a_clear_no_to_an_undo_leaves_nothing_behind() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     two.instead["request_undo"] = { _ in (Data("{\"code\":\"P0001\"}".utf8), 409) }
     let preview = UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
     await #expect(throws: ServerError.self) { try await two.station.undo(preview, of: two.station.mine[0]) }
