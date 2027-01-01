@@ -131,8 +131,10 @@ test.describe('room', () => {
     await expect(saver).toHaveCount(0);
     await page.clock.fastForward(46000);
     await expect(saver).toHaveCount(0);
+    // The answer changes at once, but the page hears of it with the next picture. Time may only go on after that, or nobody waits for the saver yet.
+    await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => { document.body.dataset.heard = 'yes'; }));
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await expect.poll(() => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
+    await expect(page.locator('body')).toHaveAttribute('data-heard', 'yes');
     await page.clock.fastForward(46000);
     await expect(saver).toBeVisible();
   });
