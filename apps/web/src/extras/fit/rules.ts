@@ -58,7 +58,6 @@ export const RULES: readonly Rule[] = [
   { point: 'known', when: 'same', mark: 'looked', why: 'wSame', from: from(TYPING, 'The text came out right in four programs') },
   { point: 'known', when: 'changed', mark: 'open', why: 'wChanged', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'known', when: 'lacks', mark: 'open', why: 'wLacks', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
-  { point: 'known', when: 'unchecked', mark: 'open', why: 'wUnchecked', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
 
   { point: 'files', when: 'opened', mark: 'looked', why: 'wOpened', from: from('docs/spikes/2d.md', 'all four are dBase programs with text screens') },
   { point: 'files', when: 'twice', mark: 'open', why: 'wTwice', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
@@ -71,6 +70,7 @@ export const RULES: readonly Rule[] = [
   { point: 'files', when: 'cut', mark: 'open', why: 'wCut', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'unread', mark: 'open', why: 'wUnread', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'unchecked', mark: 'open', why: 'wUnchecked', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
+  { point: 'files', when: 'rest', mark: 'open', why: 'wRest', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'other', mark: 'looked', why: 'wLayout', from: from(LEARNER, 'It does not make up the layout of a file that is not dBase.') },
 
   { point: 'keys', when: 'some', mark: 'looked', why: 'wKeys', from: from('docs/spikes/2d.md', 'read the keys and answers from the screen') },

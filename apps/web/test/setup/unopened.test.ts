@@ -20,13 +20,12 @@ beforeAll(async () => { await readers(); });
 const shut = (files: Files, name: string) => change(files, name, () => UNOPENED);
 
 describe('a file that the browser cannot open', () => {
-  it('a data file is named, and the others are still read', async () => {
+  it('a data file is named, what the program tells by itself stays, and about the rest we say that it was not checked', async () => {
     const got = await judge(shut(real('sccv'), 'CVBCLIEN.DBF'));
-    expect(got.files).toContain('unread CVBCLIEN.DBF');
-    expect(got.files.find((f) => f.startsWith('opened'))).toContain('CVBFORNE.DBF');
+    expect(got.files).toEqual(['unread CVBCLIEN.DBF', 'rest']);
     expect(got.system).toEqual(['dos SCCV.EXE']);
     // It is there, so it is not missing. Nobody saw what is in it, so it is not another one, and the folder is not the same as ours either.
-    expect(got.all.filter((f) => f.point === 'known')).toEqual([{ point: 'known', when: 'unchecked', values: { what: 'CVBCLIEN.DBF' } }]);
+    expect(got.all.filter((f) => f.point === 'known')).toEqual([]);
   });
   it('the program itself gets the first line and is named once, and nothing else is said about it', async () => {
     const got = await judge(shut(real('fluxo'), 'FCAIXA.EXE'));
@@ -92,5 +91,9 @@ describe('a table that makes our fast reader break down', () => {
   it('alone in its folder, it is not called a table of another kind', async () => {
     const got = about(await examine([['S/A.EXE', exe()], ['S/CRASH.DBF', crash()]], steadyRules(await wasm()), checker, KNOWN));
     expect(got.filter((f) => f.point === 'files').map((f) => f.when)).toEqual(['unread']);
+  });
+  it('with a second file of its name, it is still one that could not be read', async () => {
+    const got = about(await examine([['S/A.EXE', exe()], ['S/X/CRASH.DBF', crash()], ['S/x/CRASH.DBF', crash()]], steadyRules(await wasm()), checker, KNOWN));
+    expect(got.filter((f) => f.point === 'files').map((f) => f.when)).toEqual(['twice', 'unread']);
   });
 });

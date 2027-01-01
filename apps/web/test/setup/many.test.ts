@@ -51,12 +51,14 @@ describe('a file that is cut', () => {
   }, 60_000);
 });
 
-it.each(['BAD.EXE', 'BAD.DBF', 'BAD.NTX', 'BAD.OVL', 'BAD.BAT', 'BAD.TXT'])('a file that our reader falls over is named, and the rest goes on: %s', async (name) => {
+it.each(['BAD.EXE', 'BAD.DBF', 'BAD.NTX', 'BAD.OVL', 'BAD.BAT', 'BAD.TXT'])('a file that our reader falls over is named, and the program is still judged: %s', async (name) => {
   const bad = Object.defineProperty(new Uint8Array(900), 'length', { get: () => { throw new RangeError('outside'); } });
   const got = await judge([...camera, [`CAMERA3/${name}`, bad]], 'CAM3.EXE');
   expect(got.files).toContain(`unread ${name}`);
   expect(got.system).toEqual(['dos CAM3.EXE', 'tail CAM3.EXE']);
-  expect(got.files.some((f) => f.startsWith('opened'))).toBe(true);
+  // What is in it can change what the others mean together, so about them nothing is said.
+  expect(got.files.at(-1)).toBe('rest');
+  expect(got.files).toHaveLength(2);
 });
 
 it('a memo file or a table that our reader falls over is there, so nobody is told that it is missing', async () => {
@@ -64,9 +66,8 @@ it('a memo file or a table that our reader falls over is there, so nobody is tol
   const shop = real('sccv');
   const [table, memo] = [fileOf(shop, 'CVBFORNE.DBF'), fileOf(shop, 'CVBFORNE.DBT')];
   const go: Files[number] = ['SHOP/GO.EXE', exe()];
-  // Without its memo file nobody can read all of this table either.
-  expect((await judge([go, ['SHOP/A.DBF', table], ['SHOP/A.DBT', bad]])).files).toEqual(['unchecked A.DBF', 'unread A.DBF, A.DBT']);
-  expect((await judge([go, ['SHOP/A.DBF', bad], ['SHOP/A.DBT', memo]])).files).toEqual(['unchecked A.DBT', 'unread A.DBF']);
+  expect((await judge([go, ['SHOP/A.DBF', table], ['SHOP/A.DBT', bad]])).files).toEqual(['unread A.DBT', 'rest']);
+  expect((await judge([go, ['SHOP/A.DBF', bad], ['SHOP/A.DBT', memo]])).files).toEqual(['unread A.DBF', 'rest']);
 });
 
 it('a memo file beside what may be left of its table does not lack one', async () => {

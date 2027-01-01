@@ -48,32 +48,33 @@ const flat = (what: string) => what.replace(/(\S+\/) \(([^)]*)\)/g, (_, folder: 
 const each = (found: Finding[]): Said[] => found.flatMap(({ point, when, values }) =>
   flat(String(values?.what ?? values?.name ?? '')).split(', ').map((what) => ({ point, when, what, file: /\(([^)]*)\)$/.exec(what)?.[1] ?? what })));
 const key = ({ point, when, what }: Said) => `${point} ${when} ${what}`;
-/** Sentences that say that something is wrong, not there, or as it should be. */
-const RESTS = ['damaged', 'maybe', 'cut', 'noMemo', 'noTable', 'some', 'other', 'broken', 'none', 'lacks', 'changed', 'same'];
-/** These need the other file too: where two stand, or what stands beside a rest of a table. */
-const BOTH = ['twins', 'twice', 'maybe'];
+/** The tables of these folders in which the reader itself finds a broken place. No other file can change that. */
+const PROVED: Record<string, string[]> = { fluxo: ['IMPRESS.DBF'], 'a folder with every trouble': ['TORN.DBF'] };
 
-/** What is wrong with this answer, next to the one for the whole folder. */
-function faults(whole: Finding[], part: Finding[], not: ReadonlyMap<string, How>): string[] {
-  // Only these two tell that BAD.TRP was a table once. With one away and the other not even on the list, nobody can know it.
-  const noClue = not.has('MESS/GOOD.TRP') && not.get('MESS/BAD.DBT') === 'cut' ? 'BAD.TRP' : '';
+/** What is wrong with this answer about a folder that is not whole, next to the one for the whole folder. */
+function faults(whole: Finding[], part: Finding[], not: ReadonlyMap<string, How>, proved: string[]): string[] {
   const all = new Set(each(whole).map(key));
   const here = each(part);
   const has = new Set(here.map(key));
-  const open = new Set(here.filter((s) => s.when === 'unchecked').map((s) => s.what));
   const gone = new Set([...not.keys()].map((path) => path.split('/').slice(1).join('/')));
+  const program = (s: Said) => !['files', 'known'].includes(s.point);
   return [
-    ...here.filter((s) => RESTS.includes(s.when) && !all.has(key(s))).map((s) => `made up: ${key(s)}`),
-    // It stays, or it is named as not checked.
-    ...each(whole).filter((s) => s.file && !['same', 'pick', 'none'].includes(s.when) && !BOTH.includes(s.when) && !gone.has(s.file) && s.file !== noClue && !has.has(key(s)) && !open.has(s.what)).map((s) => `lost: ${key(s)}`),
+    ...here.filter((s) => s.point === 'known' || (s.point === 'files' && !['damaged', 'unread', 'rest'].includes(s.when))).map((s) => `too much: ${key(s)}`),
+    ...here.filter((s) => (program(s) || s.when === 'damaged') && s.when !== 'unread' && !all.has(key(s))).map((s) => `made up: ${key(s)}`),
+    ...proved.filter((file) => !gone.has(file) && !has.has(`files damaged ${file}`)).map((file) => `lost: damaged ${file}`),
+    // What the program that is started tells about itself stays.
+    ...each(whole).filter((s) => program(s) && s.point === 'system' && s.when !== 'broken' && !gone.has(s.file) && !has.has(key(s))).map((s) => `lost: ${key(s)}`),
+    ...(part.filter((f) => f.when === 'rest').length === 1 ? [] : ['nobody says that the rest was not checked']),
     ...part.filter((f) => f.when === 'unread' && !f.values?.what).map(() => 'unread without a name'),
   ];
 }
 
-describe.each(FOLDERS)('%s', (_, make, start) => {
+describe.each(FOLDERS)('%s', (folderName, make, start) => {
+  const proved = PROVED[folderName] ?? [];
   it('one file is locked, late or not on the list', async () => {
     const files = make();
     const whole = await say(some(files, new Map()), start);
+    for (const file of proved) expect(each(whole).map(key)).toContain(`files damaged ${file}`);
     const wrong: string[] = [];
     let n = 0;
     for (const [path] of files) for (const how of ['unread', 'late', 'cut'] as const) {
@@ -81,7 +82,7 @@ describe.each(FOLDERS)('%s', (_, make, start) => {
       if (path.endsWith(`/${start}`) && how === 'cut') continue;
       const part = await say(some(files, not), start);
       n++;
-      wrong.push(...faults(whole, part, not).map((w) => `${path} ${how}: ${w}`));
+      wrong.push(...faults(whole, part, not, proved).map((w) => `${path} ${how}: ${w}`));
       const name = how === 'cut' ? `${path.split('/').slice(0, -1).join('/')}/`.split('/').slice(1).join('/') || `${path.split('/')[0]}/` : path.split('/').slice(1).join('/');
       if (!each(part).some((s) => s.when === 'unread' && s.what === name)) wrong.push(`${path} ${how}: nobody says that ${name} was not read`);
     }
@@ -107,7 +108,7 @@ describe.each(FOLDERS)('%s', (_, make, start) => {
         if (!all.programs.some((p) => p.path === pick)) continue;
         sheets++;
         const part = about(all, pick);
-        wrong.push(...faults(full, part, not).map((w) => `${a} ${x}, ${b} ${y}, ${pick}: ${w}`));
+        wrong.push(...faults(full, part, not, proved).map((w) => `${a} ${x}, ${b} ${y}, ${pick}: ${w}`));
         if (full.some((f) => lineOf(f).rule.mark === 'stops') && weigh({}, part).verdict !== 'stops') wrong.push(`${a} ${b}: the stop is lost`);
       }
     }
@@ -125,8 +126,7 @@ it('the folder with every trouble gives every one of these sentences, so each of
 it('H2: a healthy table whose memo file is locked is not damaged, and not opened either', async () => {
   const pair: Files = [['S/WORDS.DBF', table('ANNA', '1')], ['S/WORDS.DBT', memo()]];
   expect(each(await say(some(pair, new Map()))).map(key)).toContain('files opened WORDS.DBF');
-  const shut = each(await say(some(pair, new Map([['S/WORDS.DBT', 'unread' as const]])))).filter((s) => s.point === 'files').map(key);
-  expect(shut).toEqual(['files unchecked WORDS.DBF', 'files unread WORDS.DBT']);
+  expect(each(await say(some(pair, new Map([['S/WORDS.DBT', 'unread' as const]])))).map(key)).toEqual(['files unread WORDS.DBT', 'files rest ']);
 });
 it('H2: no reader of ours gets a memo file that was not read, as if it were an empty one', async () => {
   const sizes: number[] = [];
@@ -146,35 +146,63 @@ it('a long text in a form that the checker cannot judge is no damage', async () 
   for (const pair of [[['S/WORDS.DBF', table('ANNA', '1')], ['S/WORDS.DBT', other]], [['S/WORDS.DBF', plain], ['S/WORDS.DBT', memo()]]] satisfies Files[])
     expect(each(await say(some(pair, new Map()))).filter((s) => s.point === 'files').map(key)).toEqual(['files some WORDS.DBF', 'files other ']);
 });
-describe('what a sentence rests on', () => {
-  const files = async (list: Files, ...cut: string[]) => each(about(await examine(await readAll([...some(list, new Map()), ...cut.map((path) => ({ path, cut: true as const }))], 100), rules, checker, KNOWN))).map(key);
-  const deep: Files = [['S/SHOP.EXE', exe()], ['S/OLD/DEEP/A.DBF', table()]];
-  it.each(['S', 'S/OLD', 'S/OLD/DEEP'])('a folder that stands under one that broke off is not whole either: %s', async (cut) => {
-    expect(await files(deep)).toContain('files noMemo OLD/DEEP/A.DBF');
-    const got = await files(deep, cut);
-    expect(got).toContain('files unchecked OLD/DEEP/A.DBF');
-    expect(got.join()).not.toContain('noMemo');
+describe('the reader tells what is proved, and no detector of ours beside it', () => {
+  const files = async (list: Files, not: [string, How][] = []) => each(await say(some(list, new Map(not)))).filter((s) => s.point === 'files').map(key);
+  const changed = (b: Uint8Array, at: number, to: number) => { const out = b.slice(); out[at] = to; return out; };
+  const words = (t: Uint8Array, m = memo()): Files => [['S/WORDS.DBF', t], ['S/WORDS.DBT', m]];
+  it.each([['month', 2, 13], ['day', 3, 32]])('a date that our own detector does not know, in the %s: the locked memo file is no damage', async (_, at, to) => {
+    const list = words(changed(table('ANNA', '1'), at, to));
+    expect(await files(list)).toContain('files opened WORDS.DBF');
+    for (const how of ['unread', 'cut'] as const) expect((await files(list, [['S/WORDS.DBT', how]])).join()).not.toMatch(/damaged|unchecked|noMemo/);
   });
-  it('a rest of a table: the one with the same last part can stand in any folder', async () => {
-    const rest: Files = [['S/SHOP.EXE', exe()], ['S/A/REST.OLD', bytes('a table, once')], ['S/A/REST.DBT', memo()]];
-    expect(await files(rest)).toContain('files maybe A/REST.OLD');
-    expect(await files(rest, 'S/B')).toContain('files unchecked A/REST.OLD');
+  it.each([['the mark of a deleted row', 98, 33], ['the end of its list of fields', 96, 7], ['the size of a row', 10, 20]])('damage in the table itself stays, whatever is locked beside it: %s', async (_, at, to) => {
+    const list = words(changed(table('ANNA', '1'), at, to));
+    expect(await files(list)).toContain('files damaged WORDS.DBF');
+    for (const how of ['unread', 'cut'] as const) expect(await files(list, [['S/WORDS.DBT', how]])).toContain('files damaged WORDS.DBF');
   });
-  it('a rest of a table of which both signs are locked is named as not checked', async () => {
-    const got = each(await say(some(mess(), new Map([['MESS/GOOD.TRP', 'unread'], ['MESS/BAD.DBT', 'unread']])))).map(key);
-    expect(got).toContain('files unchecked BAD.TRP');
+  it('damage that the reader finds in the memo file is not said of the table while something else is locked', async () => {
+    const list: Files = [...words(table('ANNA', '1'), new Uint8Array(0)), ['S/NOTE.TXT', bytes('x')]];
+    expect(await files(list)).toContain('files damaged WORDS.DBF');
+    expect(await files(list, [['S/NOTE.TXT', 'unread']])).toEqual(['files unread NOTE.TXT', 'files rest ']);
   });
-  it('the same as ours needs the whole list, for there can be a second file with one of these names', async () => {
-    expect(await files(real('sccv'))).toContain('known same S.C.C.V.');
-    const got = await files(real('sccv'), 'SCCV');
-    expect(got).toContain('known unchecked S.C.C.V.');
-    expect(got.join()).not.toContain('known same');
+  it.each([['A.DBT', 'a.dbt'], ['a.dbt', 'A.DBT']])('two memo files with one name for DOS: both are named, and the table is not judged (%s empty)', async (empty, good) => {
+    const list: Files = [['S/A.DBF', table('ANNA', '1')], [`S/${empty}`, new Uint8Array(0)], [`S/${good}`, memo()]];
+    const got = await files(list);
+    expect(got).toEqual(expect.arrayContaining(['files twice A.DBT', 'files twice a.dbt', 'files unchecked A.DBF']));
+    expect(got.join()).not.toMatch(/files (damaged|opened|other)/);
+    for (const name of [empty, good]) expect(await files(list, [[`S/${name}`, 'unread']])).toEqual([`files unread ${name}`, 'files rest ']);
+  });
+  it('two tables with one name for DOS are not judged, and damage in a table stays beside two memo files of one name', async () => {
+    expect(await files([['S/A.DBF', table()], ['S/a.dbf', table()], ['S/A.DBT', memo()]])).toEqual(expect.arrayContaining(['files unchecked A.DBF', 'files unchecked a.dbf']));
+    const got = await files([['S/A.DBF', changed(table('ANNA', '1'), 98, 33)], ['S/A.DBT', memo()], ['S/a.dbt', memo()]]);
+    expect(got).toContain('files damaged A.DBF');
+    expect(got.join()).not.toContain('unchecked');
+  });
+  it('a file that only its name calls a table is not called damaged when something is locked', async () => {
+    const locked: Files[number] = ['S/NOTE.TXT', bytes('x')];
+    // The first byte of this one is no kind of table. And nothing but the other .TRP says that the second one was ever a table.
+    for (const list of [[['S/A.DBF', bytes('x'.repeat(900))]], [['S/GOOD.TRP', table()], ['S/GOOD.DBT', memo()], ['S/BAD.TRP', Uint8Array.of(3, 1)]]] satisfies Files[]) {
+      expect((await files(list)).join()).toContain('files damaged');
+      expect(await files([...list, locked], [['S/NOTE.TXT', 'unread']])).toEqual(['files unread NOTE.TXT', 'files rest ']);
+    }
+  });
+  it('a part of a program that holds nothing is named also when there is no program', async () => {
+    expect(each(await say(some([['S/A.OVL', new Uint8Array(600)], ['S/B.DBF', table()]], new Map()))).map(key)).toContain('system broken A.OVL');
+  });
+  it('a last part of a name that was learned in another folder decides nothing when something is locked', async () => {
+    const list: Files = [['S/GO.EXE', exe()], ['S/A.OVL', new Uint8Array(600)], ['S/A.DBT', memo()], ['S/B/X.OVL', table()]];
+    expect(await files(list)).toContain('files damaged A.OVL');
+    for (const how of ['unread', 'cut'] as const) {
+      const got = each(await say(some(list, new Map([['S/B/X.OVL', how]])))).map(key);
+      expect(got.join()).not.toMatch(/broken|noTable|damaged|maybe/);
+      expect(got).toContain('system dos GO.EXE');
+    }
   });
 });
 it('a folder of which nothing could be opened keeps its names', async () => {
   const files: Files = [['S/SHOP.EXE', exe()], ['S/A.DBF', table()]];
   const got = await say(some(files, new Map([['S/SHOP.EXE', 'unread'], ['S/A.DBF', 'late']])));
-  expect(each(got).map(key)).toEqual(['files unread A.DBF', 'files unread SHOP.EXE', 'system unread SHOP.EXE']);
+  expect(each(got).map(key)).toEqual(['files unread A.DBF', 'files unread SHOP.EXE', 'files rest ', 'system unread SHOP.EXE']);
 });
 
 describe('H1: on the way in', () => {
@@ -205,11 +233,13 @@ describe('H1: on the way in', () => {
 });
 
 describe('H3: a list that breaks off', () => {
-  const entry = (fullPath: string, b: Uint8Array) => ({ isFile: true, isDirectory: false, fullPath, file: (done: (f: File) => void) => { done({ size: b.length, arrayBuffer: () => Promise.resolve(b.buffer as ArrayBuffer) } as unknown as File); } }) as unknown as FileSystemEntry;
+  /** A browser never answers at once, but after the call is over. */
+  const later = (then: () => void) => { setTimeout(then); };
+  const entry = (fullPath: string, b: Uint8Array) => ({ isFile: true, isDirectory: false, fullPath, file: (done: (f: File) => void) => { later(() => { done({ size: b.length, arrayBuffer: () => Promise.resolve(b.buffer as ArrayBuffer) } as unknown as File); }); } }) as unknown as FileSystemEntry;
   /** Gives these groups, and then an end, a fault, or nothing for ever. */
   const folder = (fullPath: string, groups: FileSystemEntry[][], then: 'end' | 'fault' | 'stuck') => ({ isFile: false, isDirectory: true, fullPath, createReader: () => {
     const left = [...groups];
-    return { readEntries: (done: (e: FileSystemEntry[]) => void, fail: (e: Error) => void) => { const more = left.shift(); if (more) done(more); else if (then === 'end') done([]); else if (then === 'fault') fail(new Error('the disk is gone')); } };
+    return { readEntries: (done: (e: FileSystemEntry[]) => void, fail: (e: Error) => void) => { later(() => { const more = left.shift(); if (more) done(more); else if (then === 'end') done([]); else if (then === 'fault') fail(new Error('the disk is gone')); }); } };
   } }) as unknown as FileSystemEntry;
   const fluxo = () => real('fluxo').map(([path, b]) => entry(`/${path}`, b));
   const without = () => fluxo().filter((e) => !e.fullPath.endsWith('HISTORIC.DBF'));
@@ -220,8 +250,8 @@ describe('H3: a list that breaks off', () => {
   };
   it.each(['fault', 'stuck'] as const)('%s: what is not on it is not missing, and what was read stays', async (then) => {
     const got = await read(folder('/FLUXO', [without()], then));
-    expect(got.filter((s) => /lacks|same/.test(s))).toEqual([]);
-    expect(got).toContain('known unchecked HISTORIC.DBF');
+    expect(got.filter((s) => s.startsWith('known'))).toEqual([]);
+    expect(got).toContain('files rest ');
     expect(got).toContain('files unread FLUXO/');
     expect(got).toContain('files damaged IMPRESS.DBF');
     expect(got).toContain('system dos FCAIXA.EXE');
@@ -230,8 +260,15 @@ describe('H3: a list that breaks off', () => {
   });
   it('a stuck folder inside takes nothing from the one around it', async () => {
     const got = await read(folder('/FLUXO', [[folder('/FLUXO/OLD', [], 'stuck'), ...fluxo()]], 'end'));
-    expect(got).toContain('known same Fluxo de Caixa');
+    expect(got).toContain('files damaged IMPRESS.DBF');
+    expect(got).toContain('system dos FCAIXA.EXE');
     expect(got).toContain('files unread OLD/');
+  });
+  it('H1: a program for Windows in the first part of a list that never ends still stops it', async () => {
+    const got = await walk([folder('/S', [[entry('/S/WIN.EXE', exe({ next: 'PE\0\0' })), entry('/S/A.DBF', table())]], 'stuck')], () => false, 60);
+    if (typeof got === 'string') throw new Error(got);
+    expect(got.filter((p) => p.file).map((p) => p.path)).toEqual(['/S/WIN.EXE', '/S/A.DBF']);
+    expect(weigh({}, await say(got)).verdict).toBe('stops');
   });
   it('a file that the disk never hands over is named, and the rest is read', async () => {
     const shut = { isFile: true, isDirectory: false, fullPath: '/FLUXO/HISTORIC.DBF', file: () => { /* nothing for ever */ } } as unknown as FileSystemEntry;
