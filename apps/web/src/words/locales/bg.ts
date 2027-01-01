@@ -137,6 +137,7 @@ export default {
     windowProof: "Доказателство",
     howKnow: "Откъде знаете?",
     windowLimits: "Не работи, ако",
+    fitAsk: "Ще работи ли в моя магазин?",
     windowTrash: "Кошче",
     windowRecent: "Последно действие",
     windows: "Прозорци",
