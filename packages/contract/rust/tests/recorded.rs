@@ -6,26 +6,18 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{collections::BTreeSet, fs, path::PathBuf};
 
-/// Only the web and the Gatekeeper use these. They live in TypeScript alone.
-const WEB_ONLY: [&str; 10] = [
-    "DoorRequest",
-    "DoorAnswer",
-    "CutRequest",
-    "CutAnswer",
-    "CutStatus",
-    "WakeRequest",
-    "WakeAnswer",
-    "GuestShop",
-    "UndoPreview",
-    "PreviewAnswer",
-];
+/// Only the web page cuts the power, so these live in TypeScript alone.
+const WEB_ONLY: [&str; 3] = ["CutRequest", "CutAnswer", "CutStatus"];
 
-fn round<T: DeserializeOwned + Serialize + Checked>(v: &Value) -> Result<Value, String> {
-    let t: T = contract::read(&v.to_string())?;
-    serde_json::to_value(t).map_err(|e| e.to_string())
+fn round<T: DeserializeOwned + Serialize + Checked>(text: &str) -> Result<Value, String> {
+    serde_json::to_value(contract::read::<T>(text)?).map_err(|e| e.to_string())
 }
 
 fn go(schema: &str, v: &Value) -> Option<Result<Value, String>> {
+    go_text(schema, &v.to_string())
+}
+
+fn go_text(schema: &str, v: &str) -> Option<Result<Value, String>> {
     Some(match schema {
         "LetterMap" => round::<LetterMap>(v),
         "TextRule" => round::<TextRule>(v),
@@ -68,6 +60,13 @@ fn go(schema: &str, v: &Value) -> Option<Result<Value, String>> {
         "BadLetter" => round::<BadLetter>(v),
         "Phase" => round::<Phase>(v),
         "ScreenEvidence" => round::<ScreenEvidence>(v),
+        "DoorRequest" => round::<DoorRequest>(v),
+        "DoorAnswer" => round::<DoorAnswer>(v),
+        "WakeRequest" => round::<WakeRequest>(v),
+        "WakeAnswer" => round::<WakeAnswer>(v),
+        "GuestShop" => round::<GuestShop>(v),
+        "UndoPreview" => round::<UndoPreview>(v),
+        "PreviewAnswer" => round::<PreviewAnswer>(v),
         s if WEB_ONLY.contains(&s) => return None,
         s => panic!("no Rust type for {s}"),
     })
@@ -99,7 +98,7 @@ fn good_examples_come_back_the_same() {
         n += 1;
     }
     assert!(n >= 70, "walked only {n} examples");
-    assert_eq!(seen.len(), 41, "every Rust type has an example");
+    assert_eq!(seen.len(), 48, "every Rust type has an example");
 }
 
 #[test]
@@ -201,7 +200,7 @@ fn the_drafts_of_the_checker_come_back_the_same() {
     let cases = file["cases"].as_array().unwrap();
     assert_eq!(cases.len(), 15);
     for case in cases {
-        let back = round::<ReceiptDraft>(&case["value"]);
+        let back = round::<ReceiptDraft>(&case["value"].to_string());
         assert_eq!(back.as_ref(), Ok(&case["value"]), "{}", case["name"]);
     }
     let sccv = &cases.iter().find(|c| c["name"] == "S.C.C.V., add").unwrap()["value"];
@@ -213,9 +212,58 @@ fn the_drafts_of_the_checker_come_back_the_same() {
         // A key that only one of the lists has is no proof.
         let mut wrong = sccv.clone();
         wrong[list]["code"] = "23".into();
-        assert!(round::<ReceiptDraft>(&wrong).is_err(), "{list}");
+        assert!(round::<ReceiptDraft>(&wrong.to_string()).is_err(), "{list}");
     }
     let mut wrong = sccv.clone();
     wrong["screenRowKey"] = "24".into();
-    assert!(round::<ReceiptDraft>(&wrong).is_err());
+    assert!(round::<ReceiptDraft>(&wrong.to_string()).is_err());
+}
+
+/// The text of a message after its changes, the same as in `test/random.test.ts`. A change that finds no place any more does nothing.
+fn changed(mut value: Value, changes: &[(&str, &str)]) -> String {
+    for (n, (path, text)) in changes.iter().enumerate() {
+        let (front, last) = path.rsplit_once('.').map_or((None, *path), |(front, last)| (Some(front), last));
+        let holder = front.into_iter().flat_map(|f| f.split('.')).try_fold(&mut value, |v, step| match v {
+            Value::Object(all) => all.get_mut(step),
+            Value::Array(all) => all.get_mut(step.parse::<usize>().ok()?),
+            _ => None,
+        });
+        let mark = Value::from(format!("@{n}@"));
+        match holder {
+            Some(Value::Object(all)) if text.is_empty() => drop(all.remove(last)),
+            Some(Value::Object(all)) => drop(all.insert(last.to_owned(), mark)),
+            Some(Value::Array(all)) => match last.parse::<usize>() {
+                Ok(at) if at < all.len() && text.is_empty() => drop(all.remove(at)),
+                Ok(at) if at < all.len() => all[at] = mark,
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    changes.iter().enumerate().fold(value.to_string(), |out, (n, (_, text))| {
+        let long = text.strip_prefix('~').and_then(|rest| rest.split_once(':'));
+        let text = long.map_or_else(|| (*text).to_owned(), |(times, x)| format!("\"{}\"", x.repeat(times.parse().unwrap())));
+        out.replacen(&format!("\"@{n}@\""), &text, 1)
+    })
+}
+
+/// `recorded/random.json` holds what TypeScript says of 5,000 messages that a small change made odd.
+#[test]
+fn rust_says_yes_and_no_to_the_same_messages_as_typescript() {
+    let all: Vec<Vec<Value>> = serde_json::from_str(include_str!("../../recorded/random.json")).unwrap();
+    assert_eq!(all.len(), 5000);
+    let good: std::collections::BTreeMap<_, _> =
+        ["events", "requests", "shapes"].into_iter().flat_map(examples).map(|(name, schema, value)| (name, (schema, value))).collect();
+    let (mut wrong, mut yes) = (vec![], 0);
+    for case in &all {
+        let (schema, value) = &good[case[0].as_str().unwrap()];
+        let changes: Vec<_> = case[2..].iter().map(|c| (c[0].as_str().unwrap(), c[1].as_str().unwrap())).collect();
+        let said = go_text(schema, &changed(value.clone(), &changes)).unwrap();
+        yes += usize::from(said.is_ok());
+        if said.is_ok() != (case[1] == 1) {
+            wrong.push(format!("TypeScript {}, Rust {:?}: {}", case[1], said.err(), serde_json::to_string(case).unwrap()));
+        }
+    }
+    assert!(wrong.is_empty(), "{} of {} differ:\n{}", wrong.len(), all.len(), wrong.join("\n"));
+    assert!(yes > 500 && yes < 4500, "{yes} yes");
 }
