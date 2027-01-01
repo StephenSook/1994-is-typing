@@ -21,7 +21,8 @@ pub fn changed(list: &[BookFile], before: &View, after: &View) -> Vec<String> {
 pub fn check(i: &Input, list: &[BookFile], before: &View, after: &View, real: bool) -> Result<(), Reason> {
     for f in list.iter().filter(|f| unread(f)) {
         let (was, now) = (before.data(&f.file), after.data(&f.file));
-        if f.later && was != now {
+        // A file without a byte is there, and a missing one is not.
+        if f.later && before.folder.files.get(&f.file) != after.folder.files.get(&f.file) {
             return Err(reason("side", &f.file, A_SALE));
         }
         if f.frame.is_none() || was == now {
@@ -46,7 +47,8 @@ fn parts(i: &Input, f: &BookFile, before: &View, after: &View, real: bool) -> Re
         };
         if let Some(more) = &r.rounds {
             runs(i, f, (r, more), was, now)?;
-        } else if old != new && r.holds != Holds::WithCount && !may(i, &words(i, r, before, old)?, r, old, new) {
+        } else if (old != new || r.holds == Holds::Count) && r.holds != Holds::WithCount && !may(i, &words(i, r, before, old)?, r, old, new)
+        {
             return Err(reason("side", &f.file, WRONG));
         }
         old.copy_from_slice(new);
@@ -66,7 +68,7 @@ fn page(i: &Input, f: &BookFile, before: &View, after: &View) -> Result<(), Reas
         let (old, new) = (if same { &was[r.at..r.at + r.len] } else { &[] }, &now[r.at..r.at + r.len]);
         let right = match r.holds {
             Holds::Sum | Holds::Number => prints(f, r, after, new)?,
-            _ => same && old == new || may(i, &words(i, r, before, old)?, r, old, new),
+            _ => same && old == new && r.holds != Holds::Count || may(i, &words(i, r, before, old)?, r, old, new),
         };
         if !right {
             return Err(reason("side", &f.file, WRONG));
@@ -102,18 +104,15 @@ fn starts(r: &Range, more: &Rounds, d: &[u8]) -> Result<u64, &'static str> {
     if small > u64::from(more.last) || all % (u64::from(more.whole_last) + 1) != whole { Err(TWO_COUNTS) } else { Ok(all) }
 }
 
-/// An add makes one step, and the undo takes it back. In a visit the program can start more than once, and each sale counts too.
+/// An add and an edit make one step, and the undo takes it back. A number that stood still says that the program never ran on
+/// this book. In a visit the program can start more than once, each sale counts too, and a visit can end without a start.
 fn runs(i: &Input, f: &BookFile, (r, more): (&Range, &Rounds), was: &[u8], now: &[u8]) -> Result<(), Reason> {
-    let places = [(r.at, r.len), (more.at, 1), (more.whole, r.len)];
-    if places.iter().all(|(at, len)| was.get(*at..at + len) == now.get(*at..at + len)) {
-        return Ok(());
-    }
     let bad = |why| reason("side", &f.file, why);
     let old = starts(r, more, was).map_err(bad)?;
     let new = starts(r, more, now).map_err(|why| bad(if why == TWO_COUNTS { WRONG } else { why }))?;
     let right = match i.job.kind() {
         JobKind::Undo => new + 1 == old,
-        JobKind::Desk => new > old,
+        JobKind::Desk => new >= old,
         _ => old + 1 == new,
     };
     if right { Ok(()) } else { Err(bad(WRONG)) }
@@ -129,23 +128,35 @@ fn prints(f: &BookFile, r: &Range, after: &View, new: &[u8]) -> Result<bool, Rea
 }
 
 /// Whether this job can have changed the old bytes into the new ones.
-fn may(i: &Input, words: &[Vec<u8>], r: &Range, old: &[u8], new: &[u8]) -> bool {
+fn may(i: &Input, words: &[Line], r: &Range, old: &[u8], new: &[u8]) -> bool {
     match (r.holds, i.job.kind()) {
         (Holds::Any, _) => true,
-        // The undo takes back the one step of its add. In a visit the program can start more than once.
+        // The undo takes back the one step of its add. In a visit the program can start more than once, or not at all.
         (Holds::Count, JobKind::Undo) => number(new) + 1 == number(old),
-        (Holds::Count, JobKind::Desk) => number(new) > number(old),
+        (Holds::Count, JobKind::Desk) => number(new) >= number(old),
         (Holds::Count, _) => number(old) + 1 == number(new),
         (Holds::Day, kind) => own::printed_day(i.machine_days.as_ref(), new, kind),
-        (Holds::Words, _) => words.iter().any(|w| like(w, new)),
+        (Holds::Words, _) => words.iter().any(|w| w.like(new)),
         // The caller asks `runs` and `prints`.
         (Holds::WithCount | Holds::Sum | Holds::Number, _) => false,
     }
 }
 
-/// A 9 stands for any digit.
-fn like(w: &[u8], d: &[u8]) -> bool {
-    w.len() == d.len() && w.iter().zip(d).all(|(w, b)| if *w == b'9' { b.is_ascii_digit() } else { w == b })
+/// What the program can write at one place.
+struct Line {
+    text: Vec<u8>,
+    /// Where the name of the shop stands in it.
+    name: std::ops::Range<usize>,
+}
+
+impl Line {
+    /// A 9 of the list stands for any digit. A 9 in the name of the shop is a 9.
+    fn like(&self, d: &[u8]) -> bool {
+        let same = |(at, (w, b)): (usize, (&u8, &u8))| {
+            if *w == b'9' && !self.name.contains(&at) { b.is_ascii_digit() } else { w == b }
+        };
+        self.text.len() == d.len() && self.text.iter().zip(d).enumerate().all(same)
+    }
 }
 
 const NO_NAME: &str = "cannot say: the name of the shop is empty or longer than its place here";
@@ -153,8 +164,8 @@ const TWO_NAMES: &str = "cannot say: the book had two names of the shop before t
 
 /// All that the program can write here. The name of the shop comes from the book before the job, where no job may change it, and
 /// it has to be the one that stood here, if one stood here.
-fn words(i: &Input, r: &Range, before: &View, old: &[u8]) -> Result<Vec<Vec<u8>>, Reason> {
-    let as_they_are = || r.words.iter().map(|w| w.as_bytes().to_vec()).collect();
+fn words(i: &Input, r: &Range, before: &View, old: &[u8]) -> Result<Vec<Line>, Reason> {
+    let as_they_are = || r.words.iter().map(|w| Line { text: w.as_bytes().to_vec(), name: 0..0 }).collect();
     let Some(n) = &r.name else { return Ok(as_they_are()) };
     let no = |why| Err(reason("side", &n.file, why));
     let name = before.data(&n.file).get(n.at..n.at.saturating_add(n.len)).unwrap_or_default().trim_ascii_end();
@@ -165,7 +176,7 @@ fn words(i: &Input, r: &Range, before: &View, old: &[u8]) -> Result<Vec<Vec<u8>>
     for w in &r.words {
         let mut w = w.as_bytes().to_vec();
         let Some(from) = w.iter().position(|b| *b == b'~') else {
-            all.push(w);
+            all.push(Line { text: w, name: 0..0 });
             continue;
         };
         let to = from + w[from..].iter().take_while(|b| **b == b'~').count();
@@ -177,7 +188,7 @@ fn words(i: &Input, r: &Range, before: &View, old: &[u8]) -> Result<Vec<Vec<u8>>
         if other && old != w && i.job.kind() != JobKind::Undo {
             return no(TWO_NAMES);
         }
-        all.push(w);
+        all.push(Line { text: w, name: from..to });
     }
     Ok(all)
 }

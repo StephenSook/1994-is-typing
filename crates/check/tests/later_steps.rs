@@ -155,6 +155,87 @@ fn our_save_makes_one_run() {
     assert_eq!(code(&desk("dhpos", &(before, two), &[])), Ok(()));
 }
 
+/// A book whose register did not count is a mix of two books: the program never ran on it, or this file did not come back.
+#[test]
+fn a_save_without_a_run_is_refused() {
+    let (add, before, good) = replay("dhpos");
+    let still = |from: &BookSource, to: &BookSource| {
+        let mut to = to.clone();
+        to.files.insert(TOTALS.into(), from.files[TOTALS].clone());
+        to
+    };
+    let refused = Err(format!("side {TOTALS}: a part of this file holds something that this program does not write there"));
+    assert_eq!(code(&ask(&add, &before, &still(&before, &good), None)), refused, "add");
+    let undo = undo_of(&add, &before, &good);
+    assert_eq!(code(&ask(&undo, &good, &before, Some(&good.files))), Ok(()));
+    assert_eq!(code(&ask(&undo, &good, &still(&good, &before), Some(&good.files))), refused, "undo");
+    let name = before.files["KEYSHOP.TBL"].len();
+    assert_eq!(name, good.files["KEYSHOP.TBL"].len());
+    let words = String::from_utf8(good.files["KEYSHOP.TBL"][977 * 120..][..24].to_vec()).expect("letters");
+    let (edit, from, to) = saves::edit_of("dhpos", "description", words.trim_end(), &"SAMPLE WOOD BOARD"[..words.trim_end().len().min(17)]);
+    assert_eq!(code(&ask(&edit, &from, &to, None)), Ok(()));
+    assert_eq!(code(&ask(&edit, &from, &still(&from, &to), None)), refused, "edit");
+    // A visit can end without a start. But also then the places have to agree.
+    assert_eq!(code(&desk("dhpos", &(before.clone(), before.clone()), &[])), Ok(()));
+    let mut two = before.clone();
+    write(&mut two, TOTALS, 0, "07");
+    assert!(code(&desk("dhpos", &(two.clone(), two), &[])).expect_err("two numbers").contains("cannot say: this file counts"));
+}
+
+/// The same for a learned program that counts in one place only.
+#[test]
+fn a_plain_count_has_to_count_too() {
+    let (mut add, mut before, mut after) = replay("sccv");
+    for (book, n) in [(&mut before, 7), (&mut after, 8)] {
+        book.files.insert("RUNS.DAT".into(), vec![1, 2, n, 0]);
+    }
+    add.map.side_changes.push(contract::SideChange {
+        file: "RUNS.DAT".into(),
+        kind: contract::SideKind::Counter,
+        column: None,
+        note: "runs".into(),
+    });
+    saves::as_another(&mut add, &[&before, &after]);
+    let runs = add.files.iter_mut().find(|f| f.file == "RUNS.DAT").expect("listed");
+    runs.ranges = serde_json::from_value(json!([{"at": 2, "len": 2, "holds": "count", "what": "runs"}])).expect("range");
+    assert_eq!(code(&ask(&add, &before, &after, None)), Ok(()));
+    after.files.insert("RUNS.DAT".into(), before.files["RUNS.DAT"].clone());
+    assert!(ask(&add, &before, &after, None).is_err());
+    assert_eq!(code(&ask(&job_on_the_book("desk", &add, &before, &before, &[]), &before, &before, None)), Ok(()));
+}
+
+/// The files of a sale are there or not. One without a byte is there.
+#[test]
+fn an_empty_file_of_a_sale_is_a_change() {
+    let (add, before, good) = replay("dhpos");
+    for name in ["KEYSHOP.HR", "FORKED/AKLJHN.FGH"] {
+        let with = |book: &BookSource| {
+            let mut book = book.clone();
+            book.files.insert(name.into(), Vec::new());
+            book
+        };
+        assert_eq!(code(&ask(&add, &with(&before), &with(&good), None)), Ok(()), "{name}");
+        for (was, now) in [(before.clone(), with(&good)), (with(&before), good.clone())] {
+            assert!(code(&ask(&add, &was, &now, None)).expect_err(name).contains("with a sale at the desk"), "{name}");
+        }
+    }
+}
+
+/// A shop that renamed the first of two at its desk, long before it had a phone.
+#[test]
+fn an_import_brings_a_record_that_nobody_finds_by_name() {
+    let (i, clean, _) = replay("camera3");
+    let (_, renamed) = step("camera3-same-name-edit");
+    let job = job_on_the_book("import", &i, &clean, &renamed, &["23", "24"]);
+    let nobody: Value = serde_json::from_str(NOBODY).expect("note");
+    assert_eq!(told(ask(&job, &clean, &renamed, None)), (nobody, json!([["23", "24"], [], []])));
+    // At the desk it stays as strict as it was, and so does a member who had a key in the book of before.
+    assert!(ask(&job_on_the_book("desk", &i, &clean, &renamed, &["23", "24"]), &clean, &renamed, None).is_err());
+    let (_, whole) = step("camera3-same-name-edit-organize");
+    let job = job_on_the_book("import", &i, &whole, &renamed, &[]);
+    assert!(code(&ask(&job, &whole, &renamed, None)).expect_err("had a key").contains("let go of an older record"));
+}
+
 /// Nobody knows which of the two numbers is right. The program itself never makes such a book.
 #[test]
 fn a_book_with_two_numbers_of_runs_is_not_judged() {
@@ -294,8 +375,6 @@ fn nobody_else_stays_without_a_key() {
     assert_eq!(code(&desk("camera3", &(broken, whole), &["23"])), Ok(()), "made anew");
     // 24 is new here, and the index has only the 23 others.
     let one = replay("camera3-eac-pair-6").1;
-    for kind in ["desk", "import"] {
-        let job = job_on_the_book(kind, &replay("camera3").0, &one, &renamed, &["24", "23"]);
-        assert!(ask(&job, &one, &renamed, None).is_err(), "{kind}");
-    }
+    let job = job_on_the_book("desk", &replay("camera3").0, &one, &renamed, &["24", "23"]);
+    assert!(ask(&job, &one, &renamed, None).is_err());
 }

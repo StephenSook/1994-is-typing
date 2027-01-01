@@ -270,7 +270,9 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         rows::fit(&row_changes, &after)?;
     }
     let after = after.whole()?;
-    for f in list.iter().filter(|_| kind != JobKind::Restore) {
+    // A shop can bring a book in which the first of two people with one name got another name long ago. That is how its program
+    // works, so the answer names the record and does not refuse the book. An older record that had a key is looked at below.
+    for f in list.iter().filter(|_| !matches!(kind, JobKind::Restore | JobKind::Import)) {
         after.lost(f, &before)?;
     }
     // A book from outside carries the days of another computer, and a restore gives back days that were accepted once.

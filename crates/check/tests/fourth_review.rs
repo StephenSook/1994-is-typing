@@ -53,6 +53,16 @@ fn a_shop_with_another_name_can_save() {
     }
 }
 
+/// Only a 9 of our own list stands for any digit. One in the name of the shop is a 9.
+#[test]
+fn a_digit_in_the_name_of_the_shop_is_that_digit() {
+    let (i, before, good) = shop("SHOP 9");
+    assert_eq!(code(ask(&i, &before, &good, None)), Ok(()));
+    let mut other = good.clone();
+    file(&mut other, SIGN)[39] = b'0';
+    assert_eq!(code(ask(&i, &before, &other, None)), Err("side"));
+}
+
 /// The sign showed one name and the totals say another one. Nobody can say which of the two is right.
 #[test]
 fn a_book_with_two_names_of_the_shop_is_not_judged() {

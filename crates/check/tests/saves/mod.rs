@@ -199,6 +199,11 @@ pub fn edit_of(id: &str, field: &str, old: &str, new: &str) -> (Input, BookSourc
     let (was, now) = (stored(old), stored(new));
     let at = data.windows(was.len()).rposition(|w| w == was).expect("address");
     data[at..at + now.len()].copy_from_slice(&now);
+    // No save of ours shows an edit in the register. The program starts for it too, so it counts one more run.
+    if let Some(totals) = after.files.get_mut("KEYSHOP.POS") {
+        [0, 627].into_iter().for_each(|at| totals[at] += 1);
+    }
+    let others: Vec<_> = after.files.iter().filter(|(n, b)| **n != add.map.file && parent.files[*n] != **b).map(|(n, _)| n).collect();
     let mut i = serde_json::to_value(&add).expect("input");
     let bytes = text::raw_hex(&now);
     i["fields"] = form["fields"].clone();
@@ -214,7 +219,7 @@ pub fn edit_of(id: &str, field: &str, old: &str, new: &str) -> (Input, BookSourc
         ("otherRowsSame", true.into()),
         ("sha", book_sha(&after.files).into()),
         ("rowsBefore", d["rowsAfter"].clone()),
-        ("otherFilesChanged", serde_json::json!([])),
+        ("otherFilesChanged", serde_json::json!(others)),
     ] {
         d.insert(k.into(), v);
     }
