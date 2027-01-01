@@ -358,7 +358,7 @@ fn a_dangerous_word_belongs_to_its_own_key() {
         ("Save<F2> Delete<Enter>", "Enter", "F2"),
         ("Ctrl-End=Delete  End=Last", "CtrlEnd", "End"),
         ("To delete press Enter", "Enter", "F2"),
-        ("Enter confirms this and later deletes the record", "Enter", "F2"),
+        ("Enter takes this line and later deletes the record", "Enter", "F2"),
         ("\u{2191} Delete", "Up", "Down"),
         ("\u{2190} Delete", "Backspace", "Up"),
         ("(F2/Enter) Delete", "Enter", "F3"),
