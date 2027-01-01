@@ -7,41 +7,67 @@ export type Screen = { lines: string[]; old: boolean } | { problem: 'notText' | 
 /** PNG, GIF, JPEG, BMP, PDF, a zip, a program. */
 const OTHER = [[0x89, 0x50, 0x4e, 0x47], [0x47, 0x49, 0x46, 0x38], [0xff, 0xd8, 0xff], [0x42, 0x4d], [0x25, 0x50, 0x44, 0x46], [0x50, 0x4b, 3, 4], [0x4d, 0x5a]];
 const starts = (b: Uint8Array, ...head: number[]) => head.every((n, i) => b[i] === n);
-/** A letter of an old computer as one sign. Which letter it is does not matter here: only plain ones are read. */
+/** Each letter of an old computer as one sign. Which letter it is does not matter here: only plain ones are read. */
 const plain = (b: Uint8Array) => Array.from(b, (n) => String.fromCharCode(n)).join('');
 
-/** Letter, colour, letter, colour. With a line of 80 this is how the old computer itself holds its screen. */
-function memory(b: Uint8Array): Uint8Array | undefined {
+/** Letter, colour, letter, colour. With a line of 80 this is how the old computer itself holds its screen. All 256 signs are pictures there:
+    sign 26 is an arrow and no end, and sign 10 is no new line. */
+function memory(b: Uint8Array, letters: boolean): string[] | undefined {
   // BASIC's BSAVE puts 7 bytes in front.
   const cells = b[0] === 0xfd && b.length >= 4007 ? b.subarray(7, 4007) : b.length === 4000 || b.length === 4096 ? b.subarray(0, 4000) : undefined;
   if (!cells) return;
-  const colours = new Set(cells.filter((_, i) => i % 2 === 1));
-  // A real screen has a few colours. A text of the same length has many different signs in these places.
-  return colours.size <= 16 ? cells.filter((_, i) => i % 2 === 0) : undefined;
+  const colours = new Map<number, number>();
+  for (let i = 1; i < cells.length; i += 2) colours.set(cells[i]!, (colours.get(cells[i]!) ?? 0) + 1);
+  // A real screen has a few colours. A file of another kind has many different signs in these places. When all of it can also be letters,
+  // it is more likely a long text, so then one colour must hold half of the screen.
+  if (colours.size > 16 || (letters && Math.max(...colours.values()) < 1000)) return;
+  const signs = plain(cells.filter((_, i) => i % 2 === 0)).replace(/[\0-\x1f]/g, ' '); // eslint-disable-line no-control-regex
+  return Array.from({ length: 25 }, (_, r) => signs.slice(r * 80, r * 80 + 80));
 }
 
-/** A tab goes to the next column of eight, as on the old screen. */
-function tabs(line: string): string {
-  const [first, ...more] = line.split('\t');
-  return more.reduce((out, part) => out + ' '.repeat(8 - [...out].length % 8) + part, first!);
+/** Without the blanks at its end. Not trimEnd: sign 160 is a letter on an old computer. */
+function bare(text: string): string {
+  let n = text.length;
+  while (n && ' \t\r\n'.includes(text[n - 1]!)) n--;
+  return text.slice(0, n);
+}
+
+/** A tab goes to the next column of eight, as on the old screen. Stops as soon as the line is too long. */
+function line(text: string): string | undefined {
+  let [out, col] = ['', 0];
+  for (const c of bare(text.normalize())) {
+    const n = c === '\t' ? 8 - (col % 8) : 1;
+    col += n;
+    if (col > MOST.cols) return;
+    out += c === '\t' ? ' '.repeat(n) : c;
+  }
+  return out;
+}
+
+function asText(b: Uint8Array): Screen {
+  let text: string;
+  let old = false;
+  if (starts(b, 0xff, 0xfe)) text = new TextDecoder('utf-16le').decode(b);
+  else try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { text = plain(b); old = true; }
+  // An old text file ends with sign 26, and a page with sign 12.
+  const end = text.indexOf('\x1a');
+  text = (end < 0 ? text : text.slice(0, end)).replaceAll('\f', '');
+  const odd = text.match(/[\0-\x08\x0e-\x1f]/g)?.length ?? 0; // eslint-disable-line no-control-regex
+  if (odd > text.length / 50) return { problem: 'notText' };
+  return sized(bare(text).split(/\r\n|\r|\n/), old);
+}
+function sized(all: string[], old: boolean): Screen {
+  if (all.length > MOST.rows) return { problem: 'noScreen' };
+  const lines = all.map(line);
+  while (lines.length && lines.at(-1) === '') lines.pop();
+  if (lines.includes(undefined) || !/\p{L}/u.test(lines.join(''))) return { problem: 'noScreen' };
+  return { lines: lines as string[], old };
 }
 
 export function readScreen(b: Uint8Array): Screen {
   if (b.length > MOST.bytes || (OTHER.some((head) => starts(b, ...head)) && b.some((n) => n < 9))) return { problem: 'notText' };
-  const cells = memory(b);
-  let text: string;
-  let old = true;
-  if (cells) text = Array.from({ length: 25 }, (_, r) => plain(cells.subarray(r * 80, r * 80 + 80)).replace(/\0/g, ' ')).join('\n');
-  else if (starts(b, 0xff, 0xfe)) { text = new TextDecoder('utf-16le').decode(b); old = false; }
-  else {
-    try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); old = false; } catch { text = plain(b); }
-  }
-  // An old text file ends with sign 26, and a page with sign 12.
-  text = text.replace(/\x1a[\s\S]*$/, '').replace(/\f/g, ''); // eslint-disable-line no-control-regex
-  const odd = cells ? 0 : text.match(/[\0-\x08\x0e-\x1f]/g)?.length ?? 0; // eslint-disable-line no-control-regex
-  if (odd > text.length / 50) return { problem: 'notText' };
-  const lines = text.split(/\r\n|\r|\n/).map((l) => tabs(l.normalize()).replace(/\s+$/, ''));
-  while (lines.length && !lines.at(-1)) lines.pop();
-  if (!/\p{L}/u.test(lines.join('')) || lines.length > MOST.rows || lines.some((l) => [...l].length > MOST.cols)) return { problem: 'noScreen' };
-  return { lines, old };
+  // Text first. Only what is no text can be the bytes of the screen itself.
+  const text = asText(b);
+  const cells = 'problem' in text ? memory(b, text.problem === 'noScreen') : undefined;
+  return cells ? sized(cells, true) : text;
 }
