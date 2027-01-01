@@ -276,6 +276,8 @@ pub enum WhyStopped {
     /// The old program shows every value, but on a screen that we do not know.
     /// The record may already be there. Look for it before anybody types it again.
     MayAlreadyBeThere,
+    /// The keyboard could not send a key, see `key_failed`.
+    KeyNotSent,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -288,7 +290,7 @@ pub struct FieldShown {
 /// There is no word for a file here, because a phone in front of an old computer cannot look into one.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum Action {
-    /// Send this, then call `start_again` on the reader.
+    /// Send this, then call `start_again` on the reader. If it did not go out in full, call `key_failed` on the session.
     Send {
         press: Press,
     },
@@ -345,6 +347,7 @@ fn action(inner: driver::Action) -> Result<Action, CoreError> {
                 W::CannotRead => WhyStopped::CannotRead,
                 W::NotThere => WhyStopped::NotThere,
                 W::MayAlreadyBeThere => WhyStopped::MayAlreadyBeThere,
+                W::KeyNotSent => WhyStopped::KeyNotSent,
             },
             field: stop.field,
             says: stop.says,
@@ -413,6 +416,11 @@ impl Session {
             })?;
             Ok(Self { inside: Mutex::new(Typing { driver, last_key: None, last_taken: None }) })
         })
+    }
+
+    /// The keyboard did not send the last key, or only a part of it. This session is over and types nothing more.
+    pub fn key_failed(&self) -> Result<Action, CoreError> {
+        guard(|| action(self.inside.lock().map_err(|_| CoreError::Broken)?.driver.key_failed()))
     }
 
     /// Give every answer of the reader, also the ones that are not sure.

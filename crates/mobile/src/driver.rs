@@ -35,6 +35,8 @@ pub enum Why {
     /// The old program shows every value, but on a screen that we do not know.
     /// The record may already be there. Look for it before anybody types it again.
     MayAlreadyBeThere,
+    /// The keyboard could not send the key that this session asked for.
+    KeyNotSent,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -234,6 +236,14 @@ impl Session {
             }
         }
         self.stop(Why::UnknownScreen, None, None)
+    }
+
+    /// The last key did not go out, or not in full. The screen cannot always show that, so nothing more is typed.
+    pub fn key_failed(&mut self) -> Action {
+        match &self.phase {
+            Phase::Over(end) => end.clone().into(),
+            _ => self.stop(Why::KeyNotSent, None, None),
+        }
     }
 
     fn wait(&mut self, why: Why, field: Option<String>) -> Action {

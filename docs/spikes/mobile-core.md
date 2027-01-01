@@ -20,7 +20,10 @@ It needs the Rust targets of both phones, `cargo-ndk` 4.1.2, NDK 28.2.13676358 a
 2. Give it each picture with a time that goes up. It answers with a screen, or with the cells it is not sure of.
 3. Give each answer to the `Session`, also the unsure ones.
 4. On `Send`, send that one key. Then call `start_again` on the reader.
-5. `NeedsPerson` and `ReadBack` are ends. Nothing is typed after them, and nothing starts a second try by itself.
+5. If the key did not go out, or only a part of it, call `key_failed` on the session. That session is over. Never go on with it after a broken connection, also not after a person looked. A lost Enter cannot always be seen, and the next value would go into the same box.
+6. `NeedsPerson` and `ReadBack` are ends. Nothing is typed after them, and nothing starts a second try by itself.
+
+No app joins the keyboard and the session yet. Rule 5 is a rule for the one who builds that.
 
 **The camera.** Until the first `start_again` a person may still aim the phone: the reader says `Moved` once and finds the screen again. After that its position is fixed. If the camera moves after a key, the session stops with `CameraMoved`. A new reader counts as a moved camera too. If it moves after `start_again` but before the first key, make a new reader and keep the same camera clock.
 

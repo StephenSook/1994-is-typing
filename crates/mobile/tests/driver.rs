@@ -688,6 +688,22 @@ fn a_reopened_record_that_is_drawn_slowly_is_read_back() {
     assert!(matches!(settled(&mut s, &old.screen()), Action::ReadBack { .. }));
 }
 
+/// Nobody can see an Enter that got lost after a box. Without this the next value would go into the same box.
+#[test]
+fn a_key_that_did_not_go_out_ends_the_session() {
+    let mut s = session();
+    let mut old = Program::new();
+    until(&mut s, &mut old, |p| p.at == At::Fill(2));
+    let end = s.key_failed();
+    assert!(matches!(end, Action::NeedsPerson(Stop { why: Why::KeyNotSent, save_was_pressed: false, .. })), "{end:?}");
+    assert!((0..3 * QUIET).all(|_| s.see(Look::Clear(&old.screen())) == end));
+    // An end that was told before stays the same end.
+    let mut s = session();
+    let (_, end) = run(&mut s, &mut Program::new());
+    assert!(matches!(end, Action::ReadBack { .. }));
+    assert_eq!(s.key_failed(), end);
+}
+
 #[test]
 fn recorded_reopened_commands_are_allowed_only_in_the_help_area() {
     let (cells, _) = program::recorded(15_217);
