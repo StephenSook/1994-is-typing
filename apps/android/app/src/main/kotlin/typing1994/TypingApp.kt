@@ -55,7 +55,7 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
 
     private val road = net?.invoke(scope) ?: Net(scope).let { it to it }
     val line = Line(
-        addresses, Session(db, safe, System::currentTimeMillis, db::store, ::newId), form, program, scope, road.first, road.second, System::currentTimeMillis, ::newId,
+        addresses, Session(db, safe, System::currentTimeMillis, db::store, ::newId, form), form, program, scope, road.first, road.second, System::currentTimeMillis, ::newId,
         seen = { open || following }, letters = letters,
         // The name of the mistake is enough. Its message could hold words of the shop.
         onError = { Log.w("typing1994", it.javaClass.simpleName) },

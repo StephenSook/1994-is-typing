@@ -135,7 +135,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         file.written = { fuse.wrote() }
         room()
         fun newId(): String = UUID.nameUUIDFromBytes("$seed ${++ids}".encodeToByteArray()).toString()
-        session = Session(file, keys, { now }, file::store, ::newId)
+        session = Session(file, keys, { now }, file::store, ::newId, CUSTOMER)
         line = Line(
             Addresses("https://db.example.org", "k", "https://gate.example.org"), session, CUSTOMER, SCCV, scope,
             { _, url, _, body -> called(url.substringAfterLast('/'), Contract.json.parseToJsonElement(body ?: "null"), fuse) },

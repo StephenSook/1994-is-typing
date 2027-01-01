@@ -456,7 +456,7 @@ class TrustTest : TwoShops() {
         val stored = listOf("shop", "waiting", "mine", "joined", "device", "held").flatMap { name -> broken.map { mapOf("shop" to far, name to it) } } +
             times.map { mapOf("shop" to far.replace(shopA.endsAt, it)) } + listOf(emptyMap(), mapOf("shop" to far))
         for (all in stored) for (end in listOf(Reply(200, "null"), Reply(404, "{}"), Reply(410, "{}"), Reply(401, "{}"))) {
-            val phone = Phone(this, Servers().apply { instead["end_guest_session"] = { end } }, Stop(all, emptyMap(), emptyList()))
+            val phone = Phone(this, Servers().apply { instead["end_guest_session"] = { end } }, Stop(all, emptyMap(), emptyList(), true))
             var gone = false
             phone.line.deleteAccount { gone = true }
             assertTrue("$all", gone && phone.keep.all.isEmpty())
@@ -467,7 +467,7 @@ class TrustTest : TwoShops() {
     @Test fun `with a stored time that nobody can read the shop is over, and Save still keeps the entry`() = runTest {
         for (time in listOf("2027-01-08T20:15Z", "2027-01-08T20:15:00.0000000000Z", "never")) {
             val stored = Contract.json.encodeToString(GuestShop.serializer(), shopA.copy(guestCredential = checkNotNull(safe.seal(shopA.guestCredential)), endsAt = time))
-            val phone = Phone(this, Servers(), Stop(mapOf("shop" to stored), emptyMap(), emptyList()))
+            val phone = Phone(this, Servers(), Stop(mapOf("shop" to stored), emptyMap(), emptyList(), true))
             assertNull(phone.session.shop())
             assertTrue(phone.line.post(entry()))
             assertEquals(1, phone.session.waiting().size)

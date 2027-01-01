@@ -40,7 +40,7 @@ class SameTest {
     private fun TestScope.line(): Line {
         val now = { start + currentTime }
         return Line(
-            Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, now, keep::store) { Recorded.add.deviceId }, form, SCCV, backgroundScope,
+            Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, now, keep::store, { Recorded.add.deviceId }, form), form, SCCV, backgroundScope,
             { _, url, _, body -> url.substringAfterLast('/').let { asked += it; answers[it]?.invoke(body.orEmpty()) ?: throw OFFLINE } },
             { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, now, { java.util.UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler),
         )

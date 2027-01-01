@@ -122,7 +122,7 @@ class WayTest {
     @Test fun `an entry of an older app without such a box comes back into the form on Try again`() {
         open()
         val old = typing1994.logic.Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a09", typing1994.contract.JobKind.Add, "customer", 1, mapOf("name" to WHO), mapOf("name" to "ZEBULON QUARTERMAIN"), shopId = now.shopId)
-        typing1994.logic.Session(parts.db, shop.safe, System::currentTimeMillis, parts.db::store) { "x" }.remember(old)
+        typing1994.logic.Session(parts.db, shop.safe, System::currentTimeMillis, parts.db::store, { "x" }, parts.form).remember(old)
         rule.runOnUiThread { parts.line.look(); parts.phone.show(old.id); parts.phone.tryAgain(old) }
         rule.until("the shop does not know it, ${parts.phone.trouble} ${shop.asked()}") { parts.phone.ask.key != null }
         assertNull(parts.phone.shown)

@@ -55,7 +55,7 @@ class LineTest {
         at, session(), form, SCCV, backgroundScope, { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body; if (it == held) hold?.await(); if (it == slow) delay(50); answers[it]?.invoke(body) ?: throw OFFLINE } },
         { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler), onError = { errors += it },
     )
-    private fun TestScope.session() = Session(keep, safe, { start + currentTime + skip }, keep::store) { ids.removeFirstOrNull() ?: Recorded.add.deviceId }
+    private fun TestScope.session() = Session(keep, safe, { start + currentTime + skip }, keep::store, { ids.removeFirstOrNull() ?: Recorded.add.deviceId }, form)
     private fun entry(id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to "Maria"), mapOf("name" to "MARIA"))
     private fun server(opens: GuestShop = guest) {
         answers["open_guest_shop"] = { Reply(200, Contract.GUEST.write(opens).toString()) }

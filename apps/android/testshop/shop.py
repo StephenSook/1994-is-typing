@@ -19,6 +19,7 @@ START = {
     "mode": "saved",     # how a job ends: saved refused conflict unsure set_aside dropped, or where it stays: waiting typing checking power
     "speed": 0.03,       # seconds for one letter
     "ahead": 2,          # how many are before a job that stays waiting
+    "sees": "everything",  # everything no_screen: what this person may see
     "door": "aws",       # aws practice off old_app starting ended
     "net": "good",       # good down refuse (no job is taken, and it says so) unclear (it is done, but the answer is lost) garbled (done, but nobody can read the answer) slow
     "slow": 2.0,         # seconds that every answer takes when net is slow
@@ -216,7 +217,7 @@ def door(s):
     if kind == "starting": return 202, {"source": "starting", "retryAfterSeconds": 2, "waitingFor": "machine"}
     lines[s.id] = s
     # The contract allows only an encrypted address. The debug build of the app opens this one without encryption, and only to this computer.
-    return 200, {"source": "aws", "url": f"wss://{HOST}:{PORT}/live/{s.id}", "token": "test", "port": 8080, "endsAt": now_iso(3600), "sees": "everything"}
+    return 200, {"source": "aws", "url": f"wss://{HOST}:{PORT}/live/{s.id}", "token": "test", "port": 8080, "endsAt": now_iso(3600), "sees": control["sees"]}
 
 
 async def live(reader, writer, shop, headers):

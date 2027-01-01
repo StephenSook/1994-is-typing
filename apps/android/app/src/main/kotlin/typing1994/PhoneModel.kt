@@ -240,7 +240,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
      * The words of an entry that is surely not in the book go back into the form. A change stays a change of the same record as the person saw
      * it, so the old program can still tell when somebody else changed it in the meantime. The refused one makes room when the new one is kept.
      */
-    fun changeIt(entry: Mine) {
+    fun changeIt(tapped: Mine) {
+        val entry = asKept(tapped)
         if (!entry.mayChange) return
         val now = line.news.value
         // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
@@ -264,10 +265,11 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice. */
     fun tryAgain(entry: Mine) {
         if (!entry.mayChange || !retrying.add(entry.id)) return
+        val turn = line.news.value.turn
         about { l ->
             // The shop may not know this number, while the same words went out under another one too. Or the machine had this one in
             // its hands before, and then "no such number" is not the whole truth.
-            if (!l.isThere(entry.id)) { if (!entry.mayBeTyped && l.news.value.mayBeIn(originOf(entry)).all { it == entry.id }) again(entry) else if (shown == entry.id) mayDouble = true }
+            if (!l.isThere(entry.id)) { if (!entry.mayBeTyped && l.news.value.mayBeIn(originOf(entry)).all { it == entry.id }) l.since(turn) { again(entry) } else if (shown == entry.id) mayDouble = true }
             // The answer can have settled it. Then there is nothing to try again.
             else if (shown == entry.id && isOpen(entry.id)) mayDouble = true
         }.invokeOnCompletion { retrying -= entry.id }
@@ -279,7 +281,10 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         again(entry)
     }
     private fun isOpen(id: String) = line.news.value.said(id).status.say.let { it == Say.Unsure || it == Say.SetAside }
-    private fun again(entry: Mine) {
+    /** The entry as this phone keeps it now. The one that a screen or a question held since before can still have what had to go. */
+    private fun asKept(entry: Mine) = line.news.value.mine.find { it.id == entry.id } ?: entry.letGo()
+    private fun again(before: Mine) {
+        val entry = asKept(before)
         if (shown != entry.id) return
         // Written by an older app that did not ask for a box that 1994 needs. So the words go into the form, with that box asking.
         missing(entry, form, program)?.let { key ->
@@ -331,8 +336,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     fun keepMine(entry: Mine, seen: RecordRow) {
         if (seen != theirs || shown != entry.id) return
         theirs = null
-        val here = opened
-        about { l -> val id = l.keepMine(entry, seen); if (here == opened) shown = id }
+        val (here, turn) = opened to line.news.value.turn
+        about { l -> val id = l.keepMine(entry, seen, turn); if (here == opened) shown = id }
     }
     /** Both answers, box by box: what this person wrote, and every box that the other one changed. */
     fun compared(entry: Mine, theirs: RecordRow): List<Compared> {
@@ -374,13 +379,13 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     fun undo(preview: UndoPreview) {
         val id = preview.targetJobId
         if (preview != this.preview || id != shown) return
-        val here = opened
+        val (here, turn) = opened to line.news.value.turn
         this.preview = null
         trouble = null
         approved += id
         scope.launch {
             try {
-                val wish = line.undo(preview)
+                val wish = line.undo(preview, turn)
                 if (here == opened) show(wish)
             } catch (e: CancellationException) { throw e } catch (_: OldPreview) {
                 // The book moved, or the time of the preview is over. So the person sees what would go now, and is asked again.

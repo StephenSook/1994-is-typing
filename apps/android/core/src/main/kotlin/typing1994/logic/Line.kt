@@ -223,7 +223,16 @@ class Line(
         stopUndo()
         state.update { it.copy(turn = it.turn + 1, page = it.page?.emptied(it.answers), answers = emptyMap(), typed = null, mine = it.mine.map(Mine::letGo)) }
         onLetGo()
-        session.last()?.let { at -> try { session.letGo(at.shopId, form) } catch (e: NoRoom) { onError(e) } }
+        // A full phone owes the erase. Until it is done no read shows those boxes, and every refresh tries again.
+        try { session.letGo() } catch (e: NoRoom) { onError(e) }
+    }
+    /**
+     * The one way to write something that was read before a wait. In between this person may have lost the right to see it, or the phone went
+     * into another shop, or the shop is over. Then nothing of it is written.
+     */
+    fun <T> since(turn: Int, write: () -> T): T {
+        if (turn != state.value.turn || state.value.link == Link.Ended) throw CancellationException("Another right to see, or the shop is over")
+        return write()
     }
     /** Another right to see in the same shop. Everything is asked for again, and the entries on their way keep their numbers. */
     private fun otherRights() {
@@ -240,14 +249,13 @@ class Line(
     private fun refresh() {
         try {
             val last = session.last()
+            try { session.erase() } catch (_: NoRoom) { } // Said once, when it was asked for.
             for ((id, said) in unwritten.toMap()) try { session.keeps(said.first, said.second); unwritten -= id } catch (_: NoRoom) { break }
             val (line, failed) = last?.let { stores(it.shopId) }.let { it?.steps().orEmpty() to it?.failed().orEmpty() }
             val waiting = session.waiting()
             val beside = waiting.count { !it.held && it.id !in line }
             val goes = beside + line.count { !it.value.wentOut }
             val mine = session.mine().map { m -> unwritten[m.id]?.let { m.keeps(it.first, it.second) } ?: m }
-                // The file can have no room to write that it has to go.
-                .map { if (state.value.link == Link.Ended) it.letGo() else it }
             state.update {
                 it.copy(
                     shopId = last?.shopId, shopName = session.shopName(), joined = session.joined(), mine = mine, line = line, beside = waiting.map { w -> w.id }.toSet(),
@@ -671,8 +679,7 @@ class Line(
         val (asked, turn) = life to state.value.turn
         val here = checkNotNull(shop).shopId
         val rows = api!!.findRecords(form.id, query).ifStill(asked)
-        if (turn != state.value.turn) throw CancellationException("Another right to see, or the shop is over")
-        return rows.map { Found(it, here, turn) }
+        return since(turn) { rows.map { Found(it, here, turn) } }
     }
 
     /** The preview of an undo that is not there yet. */
@@ -723,11 +730,12 @@ class Line(
         if (first.known) return first.id.takeIf { first.last?.state?.isNotIn != true }
         return first.id.takeIf { isThere(it) }
     }
-    private suspend fun wish(entry: Mine, run: suspend (Backend) -> JobInSnapshot): String {
-        val (asked, turn) = life to state.value.turn
+    /** turn = when the person said it, before the shop was asked anything. */
+    private suspend fun wish(entry: Mine, turn: Int, run: suspend (Backend) -> JobInSnapshot): String {
+        val asked = life
         val before = state.value.mine.any { it.id == entry.id }
         // Written down first: when the answer gets lost, the shop may have taken it, and the phone still knows its number.
-        session.remember(entry)
+        since(turn) { session.remember(entry) }
         refresh()
         try {
             val answer = run(checkNotNull(api)).ifStill(asked)
@@ -745,14 +753,14 @@ class Line(
     /** Is it still about the book of now, and is there something to see in it? */
     private fun isOfNow(preview: UndoPreview) = preview.showsARow && preview.expectedHead == state.value.page?.headRev && Instant.parse(preview.endsAt).toEpochMilli() > now()
     /** The person said yes to exactly this preview. When it does not stand any more it throws OldPreview, and nothing went out. */
-    suspend fun undo(preview: UndoPreview): String = once("undo ${preview.targetJobId}") {
+    suspend fun undo(preview: UndoPreview, turn: Int = state.value.turn): String = once("undo ${preview.targetJobId}") {
         askedBefore(JobKind.Undo, preview.targetJobId)?.let { return@once it }
         // Asked last, because the book can move while the shop answers.
         val here = state.value
         val of = here.mine.find { it.id == preview.targetJobId }?.shopId
         if (here.link == Link.Ended || of == null || of != shop?.shopId || here.page?.needSnapshot != false || !isOfNow(preview)) throw OldPreview()
         val entry = Mine(numberFor("undo", preview.previewId), JobKind.Undo, form.id, form.version, shopId = checkNotNull(shop).shopId, over = preview.targetJobId)
-        try { wish(entry) { it.requestUndo(entry.id, preview.previewId) } } catch (e: Refusal) {
+        try { wish(entry, turn) { it.requestUndo(entry.id, preview.previewId) } } catch (e: Refusal) {
             // The shop says why. Either a new preview can stand, or nothing can take this entry back.
             throw when (e.word?.isFinal) { null -> e; true -> UndoCannot(); false -> OldPreview() }
         }
@@ -771,12 +779,12 @@ class Line(
      * The person saw the other change and still wants their own. What goes out is the version that stood on the screen, never a newer one. When there
      * is a newer one the shop says that, and the person is asked again.
      */
-    suspend fun keepMine(entry: Mine, there: RecordRow): String = once("keep ${entry.id}") {
+    suspend fun keepMine(entry: Mine, there: RecordRow, turn: Int = state.value.turn): String = once("keep ${entry.id}") {
         check(entry.shopId != null && entry.shopId == shop?.shopId && entry.row?.key == there.key) { "The record is another one" }
         askedBefore(JobKind.Edit, entry.id)?.let { return@once it }
         val id = numberFor("keep", entry.id, "${there.rowVersion}", there.hash)
         val next = entry.copy(id = id, kind = JobKind.Edit, noted = null, taken = false, last = null, lastAt = null, replaces = null, over = entry.id, kin = null, heirs = null, record = there, row = EditsRow(there.key, there.rowVersion, there.hash))
-        wish(next) { it.keepMine(id, entry.id, there.rowVersion, there.hash) }
+        wish(next, turn) { it.keepMine(id, entry.id, there.rowVersion, there.hash) }
     }
 
     /** Starts again after "busy" or "closed". After the end of a shop only openAnother or join goes on. */

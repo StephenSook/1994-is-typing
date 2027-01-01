@@ -60,7 +60,7 @@ abstract class TwoShops {
         fun shopsOf(id: String) = given.filter { it.second.id == id }.map { it.first }.distinct()
     }
 
-    protected class Stop(val keep: Map<String, String>, val lines: Map<String, MemoryLines>, val given: List<Pair<String, Job>>)
+    protected class Stop(val keep: Map<String, String>, val lines: Map<String, MemoryLines>, val given: List<Pair<String, Job>>, val mayShow: Boolean)
 
     /** One phone with its file. */
     protected inner class Phone(private val scope: TestScope, val at: Servers, from: Stop? = null, val shift: Long = 0) {
@@ -74,10 +74,12 @@ abstract class TwoShops {
         /** Somebody looks at the app. */
         var looks = true
         init {
-            from?.let { f -> keep.all += f.keep; f.lines.forEach { (id, l) -> lines[id] = l.copy(keep) } }
+            from?.let { f -> keep.all += f.keep; keep.mayShow = f.mayShow; f.lines.forEach { (id, l) -> lines[id] = l.copy(keep) } }
         }
-        private fun stopped() { if (!dead) stops += Stop(keep.all.toMap(), lines.mapValues { it.value.copy() }, at.given.toList()) }
-        val session get() = Session(keep, safe, { start + scope.currentTime + shift }, keep::store) { Recorded.add.deviceId }
+        /** The file as it stands at this moment. */
+        fun stop() = Stop(keep.all.toMap(), lines.mapValues { it.value.copy() }, at.given.toList(), keep.mayShow)
+        private fun stopped() { if (!dead) stops += Stop(keep.all.toMap(), lines.mapValues { it.value.copy() }, at.given.toList(), keep.mayShow) }
+        val session get() = Session(keep, safe, { start + scope.currentTime + shift }, keep::store, { Recorded.add.deviceId }, form)
         val line = Line(
             Addresses("https://db.example.org", "k", "https://gate.example.org"), session, form, SCCV, life,
             { _, url, _, body -> if (dead) throw OFFLINE else at.answer(url.substringAfterLast('/'), body ?: "null") },

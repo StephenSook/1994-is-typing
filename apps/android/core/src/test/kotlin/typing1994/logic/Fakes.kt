@@ -56,6 +56,9 @@ class MemoryKeep(private val written: () -> Unit = {}) : Keep {
         if (depth == 0) written()
         return out
     }
+    /** As on the phone: no write, so it needs no room. */
+    override var mayShow = false
+    override fun show(may: Boolean) { if (!may || !full) mayShow = may }
     override fun get(name: String) = all[name]
     override fun set(name: String, value: String) = write(mapOf(name to value))
     override fun remove(name: String) = step { all.remove(name); Unit }

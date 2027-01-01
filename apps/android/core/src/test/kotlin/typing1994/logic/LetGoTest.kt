@@ -138,6 +138,77 @@ class LetGoTest : TwoShops() {
         phone.kill()
     }
 
+    /** The entry with its record in the line, and a draft of the same record. */
+    private fun TestScope.holdsTheBook(at: Servers): Phone {
+        val phone = Phone(this, at)
+        phone.line.look(); runCurrent()
+        phone.line.post(change); runCurrent()
+        phone.snapshot(1, 41, listOf(JobInSnapshot(change.id, JobKind.Edit, JobState.Waiting, 1, queuePosition = 0))); runCurrent()
+        assertTrue(phone.line.hold(Held(DraftEntry(ann.values + ("name" to "Anna"), ann, shopId = shopA.shopId), change.id)))
+        return phone
+    }
+    private fun Phone.showsTheBook() = listOf(now.mine, line.held()).any { "RECIFE" in "$it" }
+
+    /** What could not be erased is never shown again, whatever becomes of the line or of the app, and it goes as soon as there is room. */
+    @Test fun `an erase that found no room is still owed after the next start`() = runTest {
+        for (how in listOf("less", "over")) {
+            val at = Servers()
+            val phone = holdsTheBook(at)
+            assertTrue("the control", phone.showsTheBook())
+            phone.keep.full = true
+            if (how == "less") at.seesLess() else at.isOver()
+            again(phone)
+            assertFalse(how, phone.showsTheBook())
+            // The line comes back, and the phone is still full.
+            at.instead -= "door"
+            again(phone)
+            assertFalse("$how, the line is back", phone.showsTheBook())
+            val next = Phone(this, at, phone.stop())
+            next.keep.full = true
+            next.line.look(); runCurrent()
+            assertFalse("$how, the app started again", next.showsTheBook())
+            assertEquals("the person's own words stay", mapOf("name" to "Anna"), next.line.held()?.draft?.values)
+            assertEquals(mapOf("city" to "Olinda"), next.now.mine.first { it.id == change.id }.values)
+            next.keep.full = false
+            again(next); next.line.setOnline(true); runCurrent()
+            assertFalse("$how, there is room: ${next.keep.all}", next.keep.all.values.any { "RECIFE" in it })
+            phone.kill(); next.kill()
+        }
+    }
+
+    /** There is room again, and the next thing that is written is another record. What had to go does not come back with it. */
+    @Test fun `a new record does not open what is owed`() = runTest {
+        val phone = holdsTheBook(Servers())
+        phone.keep.full = true
+        assertTrue(runCatching { phone.session.letGo() }.exceptionOrNull() is NoRoom)
+        phone.keep.full = false
+        val other = ann.copy(key = "24", values = mapOf("city" to "NATAL"))
+        assertTrue(phone.session.hold(Held(DraftEntry(other.values, other, shopId = shopA.shopId))))
+        assertEquals(other, phone.session.held()?.draft?.row)
+        assertFalse(phone.keep.all.values.any { "RECIFE" in it } || "RECIFE" in "${phone.session.mine()}")
+        phone.kill()
+    }
+
+    /** The shop is asked about the first try, and while it answers this person may see less. */
+    @Test fun `a record that was read before a wait is not written after the right is gone`() = runTest {
+        val at = Servers()
+        val phone = Phone(this, at)
+        phone.line.look(); runCurrent()
+        phone.line.post(change); runCurrent()
+        phone.snapshot(1, 41, listOf(JobInSnapshot(change.id, JobKind.Edit, JobState.Conflict, 3))); runCurrent()
+        val seen = ann.copy(rowVersion = 4, hash = "b".repeat(64), values = ann.values + ("city" to "NATAL"))
+        at.instead["keep_mine"] = { throw OFFLINE }
+        assertTrue(runCatching { phone.line.keepMine(change, seen) }.isFailure)
+        assertTrue("the control", phone.keep.all.values.any { "NATAL" in it })
+        val gate = CompletableDeferred<Unit>()
+        at.instead["read_job"] = { gate.await(); Reply(200, "null") }
+        phone.does { phone.line.keepMine(change, seen) }; runCurrent()
+        at.seesLess(); again(phone)
+        gate.complete(Unit); runCurrent()
+        for (word in listOf("NATAL", "RECIFE")) assertFalse(word, word in "${phone.now.mine}" || phone.keep.all.values.any { word in it })
+        phone.kill()
+    }
+
     @Test fun `a receipt that shows less counts for the same version`() {
         val full = saved(entry())
         val less = full.copy(receipt = full.receipt!!.copy(hidden = true, fields = emptyList()))

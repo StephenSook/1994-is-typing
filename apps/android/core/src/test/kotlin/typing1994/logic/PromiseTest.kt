@@ -43,7 +43,7 @@ class PromiseTest {
     private var skip = 0L
 
     private fun TestScope.line() = Line(
-        Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, { start + currentTime + skip }, keep::store) { Recorded.add.deviceId }, form, SCCV, backgroundScope,
+        Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, { start + currentTime + skip }, keep::store, { Recorded.add.deviceId }, form), form, SCCV, backgroundScope,
         { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body.orEmpty(); answers[it]?.invoke(body.orEmpty()) ?: throw OFFLINE } },
         { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler),
     )
@@ -404,7 +404,7 @@ class PromiseTest {
     }
 
     @Test fun `a wish that the shop never got makes room in the same write as the next one`() {
-        val session = Session(keep, safe, { start }, keep::store) { "x" }
+        val session = Session(keep, safe, { start }, keep::store, { "x" }, form)
         fun wish(id: String) = entry(id = id).copy(kind = JobKind.Undo, over = "o")
         session.remember(wish("1")); session.remember(wish("2"))
         assertEquals(listOf("2"), session.mine().map { it.id })

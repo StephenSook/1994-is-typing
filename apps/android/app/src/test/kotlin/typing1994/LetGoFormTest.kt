@@ -71,6 +71,26 @@ class LetGoFormTest {
         assertNull("a row from before opens nothing", phone.draft.row)
     }
 
+    /** A screen can hold an entry for a moment longer than this person may see it. */
+    @Test fun `an entry from a moment before does not bring the record back`() {
+        saved(); tap(R.string.buttonAnother)
+        val row = found()
+        rule.runOnUiThread { phone.open(row) }
+        rule.waitForIdle()
+        shop.set("""{"mode":"refused"}""")
+        write("name", "Marta")
+        tap(R.string.buttonSave)
+        says(Say.Refused)
+        val before = line.news.value.mine.first { it.id == phone.shown }
+        assertTrue("the control", before.record!!.values.isNotEmpty())
+        shop.set("""{"sees":"no_screen"}""")
+        rule.runOnUiThread { line.again() }
+        rule.until("less to see") { !line.news.value.sees }
+        says(Say.Refused)
+        rule.runOnUiThread { phone.changeIt(before) }
+        assertEquals(mapOf("name" to "Marta") to emptyMap<String, String>(), phone.draft.values to phone.draft.row?.values)
+    }
+
     @Test fun `a preview goes with the shop, and Saved stays with its time`() {
         saved()
         tap(R.string.buttonUndo)

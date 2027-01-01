@@ -64,7 +64,7 @@ class StoryPhone(private val context: Context) {
         val newId = { UUID.randomUUID().toString() }
         socket = null
         line = Line(
-            Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(db, keys, time, db::store, newId), CUSTOMER, SCCV, scope,
+            Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(db, keys, time, db::store, newId, CUSTOMER), CUSTOMER, SCCV, scope,
             { _, url, _, body -> called(url.substringAfterLast('/'), Contract.json.parseToJsonElement(body ?: "null") as? JsonObject ?: JsonObject(emptyMap())) },
             { _, _, ears -> Socket(ears).also { socket = it } }, time, newId, disk = hands,
         )

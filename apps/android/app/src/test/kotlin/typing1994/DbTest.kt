@@ -107,6 +107,20 @@ class DbTest {
         assertEquals(listOf(null, "3"), listOf("a", "b").map(db::get))
     }
 
+    /** Taking the right away needs no room, and it holds after the next start. */
+    @Test fun `a full phone can still be told to show nothing of a book`() {
+        assertFalse("nobody said yes yet", db.mayShow)
+        db.show(true)
+        restart()
+        assertTrue("the control", db.mayShow)
+        db.writableDatabase.rawQuery("PRAGMA query_only = ON", null).use { it.moveToFirst() }
+        assertFalse("the control: it is full", db.write(mapOf("a" to "1")))
+        db.show(false)
+        assertFalse(db.mayShow)
+        restart()
+        assertFalse(db.mayShow)
+    }
+
     @Test fun `what went out once is known after a restart`() {
         val line = db.store("A")
         line.add("one", "d", "one"); line.add("two", "d", "two")

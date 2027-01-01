@@ -22,6 +22,12 @@ interface Keep {
     fun write(values: Map<String, String?>): Boolean
     /** All that this work writes, here and in the lines, stands on the disk after it, or nothing of it. NoRoom when it cannot be written. */
     fun <T> step(work: () -> T): T
+    /**
+     * May this phone show what it keeps of a book? It stands in a small file of its own. To take the right away that file is deleted, and
+     * that needs no room, so it also works on a full phone. Without the file the answer is no.
+     */
+    val mayShow: Boolean
+    fun show(may: Boolean)
 }
 
 private const val LAST_JOBS = 12
@@ -50,7 +56,7 @@ class WouldLose(val stake: Stake) : Exception("More would go than the person was
 /** What the person is doing: the words that nobody saved yet, and the entry on the screen. */
 @Serializable data class Held(val draft: DraftEntry = DraftEntry(), val shown: String? = null)
 
-class Session(private val keep: Keep, private val safe: Safe, private val now: () -> Long, private val stores: (shopId: String) -> LineStore, private val newId: () -> String) {
+class Session(private val keep: Keep, private val safe: Safe, private val now: () -> Long, private val stores: (shopId: String) -> LineStore, private val newId: () -> String, private val form: Form) {
     private fun <T> read(name: String, type: KSerializer<T>): T? = keep.get(name)?.let { runCatching { Contract.json.decodeFromString(type, it) }.getOrNull() }
     private fun <T> json(type: KSerializer<T>, value: T) = Contract.json.encodeToString(type, value)
     private fun put(values: Map<String, String?>) { if (!keep.write(values)) throw NoRoom() }
@@ -123,16 +129,22 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     /** One small real write, so that a phone without room is found before somebody types. The word means nothing. */
     fun keeps(): Boolean = keep.write(mapOf("room" to "1"))
 
-    fun held(): Held? = read("held", Held.serializer())
+    fun held(): Held? = read("held", Held.serializer())?.let { if (keep.mayShow) it else it.letGo() }
+    private fun Held.letGo() = copy(draft = draft.letGo(form))
     /** Null = nobody is doing anything. False = the phone is full, and the person has to know. */
-    fun hold(held: Held?): Boolean = keep.write(mapOf("held" to held?.let { json(Held.serializer(), it) }))
+    fun hold(held: Held?): Boolean {
+        try { ofBook(held?.draft?.row) } catch (_: NoRoom) { return false }
+        return keep.write(mapOf("held" to held?.let { json(Held.serializer(), it) }))
+    }
 
     // ---------- the entries ----------
 
     /** Entries that are in no line yet, the oldest first. */
-    fun waiting(): List<Mine> = read("waiting", mines).orEmpty()
+    fun waiting(): List<Mine> = entries("waiting").seen()
     /** The last jobs of this phone in its present shop, the newest first. */
-    fun mine(): List<Mine> = read("mine", mines).orEmpty()
+    fun mine(): List<Mine> = entries("mine").seen()
+    private fun entries(name: String) = read(name, mines).orEmpty()
+    private fun List<Mine>.seen() = if (keep.mayShow) this else map(Mine::letGo)
     private fun lists(waiting: List<Mine>, mine: List<Mine>) = put(mapOf("waiting" to json(mines, waiting), "mine" to json(mines, mine)))
     /** An entry of which nobody knows whether the shop has it is never pushed out by newer ones: its words can be nowhere else. */
     private fun List<Mine>.with(entry: Mine) = (listOf(entry) + filter { it.id != entry.id }).filterIndexed { i, e -> i < LAST_JOBS || !e.known }
@@ -142,7 +154,8 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
      * entry. The refused one whose words these were makes room, but never one that can have reached the shop. Every entry with these words
      * learns the new number in this step too, so before that number goes out.
      */
-    fun keep(entry: Mine) = keep.step {
+    fun keep(entry: Mine) { ofBook(entry.record); keep.step { keepNow(entry) } }
+    private fun keepNow(entry: Mine) {
         var (waiting, mine) = waiting() to mine()
         val store = last()?.let { stores(it.shopId) }
         entry.replaces?.let { old ->
@@ -187,16 +200,29 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     /** The person threw it away, or the shop said a clear no to a wish that was only remembered. */
     fun drop(id: String) = lists(waiting().filter { it.id != id }, mine().filter { it.id != id })
     /** A wish that goes out now. The same wish from before, that the shop never got, makes room for it. */
-    fun remember(entry: Mine) = put(mapOf("mine" to json(mines, mine().filterNot { it.id != entry.id && it.kind == entry.kind && it.over != null && it.over == entry.over && !it.known }.with(entry))))
+    fun remember(entry: Mine) { ofBook(entry.record); put(mapOf("mine" to json(mines, mine().filterNot { it.id != entry.id && it.kind == entry.kind && it.over != null && it.over == entry.over && !it.known }.with(entry)))) }
     /** Since when the form could say Saved. Null = it cannot any more. */
     fun prove(id: String, at: Long?) = put(mapOf("mine" to json(mines, mine().map { if (it.id == id) it.copy(proven = at) else it })))
-    /** This person may not see the book of this shop any more, so nothing that came out of it stays on the phone. */
-    fun letGo(shopId: String, form: Form) = keep.step {
-        fun List<Mine>.gone() = map { if (it.shopId == shopId) it.letGo() else it }
-        val held = held()
-        lists(waiting().gone(), mine().gone())
-        if (held != null && held.draft.row != null && held.draft.shopId == shopId) put(mapOf("held" to json(Held.serializer(), held.copy(draft = held.draft.letGo(form)))))
+
+    // ---------- what came out of a book ----------
+
+    /**
+     * This person may not see the book any more, so nothing that came out of it stays. First the right goes, and that always works: from here on
+     * every read leaves those boxes out. Then they are erased. When the phone is full that is owed, and every refresh and every start tries again.
+     */
+    fun letGo() { keep.show(false); erase() }
+    /** Erases what was not erased yet. NoRoom when it still cannot. The person's own words stay: of a change the boxes that they wrote in. */
+    fun erase() {
+        if (keep.mayShow) return
+        val (waiting, mine, held) = Triple(entries("waiting"), entries("mine"), read("held", Held.serializer()))
+        if (waiting == waiting() && mine == mine() && held == held()) return
+        keep.step {
+            lists(waiting(), mine())
+            if (held != null) put(mapOf("held" to json(Held.serializer(), held.letGo())))
+        }
     }
+    /** Before something of a book is written. What had to go is erased first, or it could be seen again together with the new one. */
+    private fun ofBook(record: RecordRow?) { if (record?.values?.isNotEmpty() == true && !keep.mayShow) { erase(); keep.show(true) } }
     fun note(id: String, noted: String) = put(mapOf("mine" to json(mines, mine().map { if (it.id == id) it.copy(noted = noted) else it })))
 
     /**
@@ -215,5 +241,5 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     fun finish(shopId: String, n: Long, job: JobInSnapshot, at: Long) = keep.step { hear(job, at); stores(shopId).done(n) }
 
     /** Everything goes, also the number of this phone. The key goes last: without the file it opens nothing. */
-    fun clear() { keep.step { keep.clear() }; opened = null; safe.forget() }
+    fun clear() { keep.step { keep.clear() }; keep.show(false); opened = null; safe.forget() }
 }

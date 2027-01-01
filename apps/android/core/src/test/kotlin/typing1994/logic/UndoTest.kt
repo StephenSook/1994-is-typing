@@ -84,7 +84,7 @@ class UndoTest {
         val keep = MemoryKeep()
         val safe = object : Safe { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed; override fun forget() = Unit }
         hands = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob())
-        line = Line(Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, { start + currentTime + slept }, keep::store) { Recorded.add.deviceId }, Recorded.form, SCCV, backgroundScope,
+        line = Line(Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, { start + currentTime + slept }, keep::store, { Recorded.add.deviceId }, Recorded.form), Recorded.form, SCCV, backgroundScope,
             { _, url, _, body -> called(url, body) }, { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + slept }, { UUID.randomUUID().toString() }, seen = { inSight }, disk = StandardTestDispatcher(testScheduler))
         line.look()
         runCurrent()

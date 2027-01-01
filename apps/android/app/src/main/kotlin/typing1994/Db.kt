@@ -6,6 +6,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
+import java.io.File
+import java.io.FileOutputStream
 import org.json.JSONObject
 import typing1994.logic.Added
 import typing1994.logic.Failed
@@ -17,6 +19,15 @@ import typing1994.logic.Step
 
 class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context, name, null, VERSION), Keep {
     private val path = context.getDatabasePath(name)
+    /** While it stands and is not empty, what came out of a book may be shown. */
+    private val mark = File(path.path + ".shows")
+    /** Set when the mark could be neither deleted nor emptied. Then only this run of the app knows it. */
+    private var hidden = false
+    override val mayShow get() = !hidden && mark.length() > 0
+    override fun show(may: Boolean) {
+        if (may) hidden = runCatching { mark.writeText("1") }.isFailure
+        else if (!mark.delete() && mark.exists()) hidden = runCatching { FileOutputStream(mark).close() }.isFailure
+    }
     init { setWriteAheadLoggingEnabled(false) }
 
     override fun onConfigure(db: SQLiteDatabase) {
