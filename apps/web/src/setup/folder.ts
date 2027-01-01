@@ -14,24 +14,29 @@ export type Taken = Picked[] | 'tooBig' | 'twoFolders' | 'cannotRead' | 'noSampl
 
 export const sizeOf = (files: Picked[]) => files.reduce((n, { file }) => n + (file?.size ?? 0), 0);
 
-/** Does the work for each one, 50 at a time: whoever is done takes the next one. So a slow one costs no other one. What `add` brings on the way is
-    begun at once, also when the one that brought it is not done yet. After `ms`, or when `enough` says so, nobody starts another one, and what is not
-    done by then is not waited for. */
-export function each<T>(first: T[], work: (one: T, add: (more: T[]) => void) => Promise<unknown>, ms: number, enough: () => boolean = () => false): Promise<void> {
+/** What tells most comes first: a program for Windows is an answer by itself. A folder can still hold one. */
+const PROGRAM = 0, FOLDER = 1, OTHER = 2;
+type Line = typeof PROGRAM | typeof FOLDER | typeof OTHER;
+const lineOf = (path: string): Line => (/\.(EXE|COM)$/i.test(path) ? PROGRAM : OTHER);
+
+/** Does the work for each one. `line`: each of the three lines has 50 places of its own, and whoever is done takes the next one of its line. So a slow
+    one costs no other one, and a program never waits behind files that do not come. What `add` brings on the way is begun at once, also when the one
+    that brought it is not done yet. After `ms`, or when `enough` says so, nobody starts another one, and what is not done by then is not waited for. */
+export function each<T>(first: T[], line: (one: T) => Line, work: (one: T, add: (more: T[]) => void) => Promise<unknown>, ms: number, enough: () => boolean = () => false): Promise<void> {
   return new Promise((done) => {
-    const todo = [...first];
-    let [busy, over] = [0, false];
+    const lines = [PROGRAM, FOLDER, OTHER].map(() => ({ todo: [] as T[], busy: 0 }));
+    let over = false;
     const end = () => { over = true; clearTimeout(timer); done(); };
     const timer = setTimeout(end, ms);
-    const add = (more: T[]) => { todo.push(...more); next(); };
+    const add = (more: T[]) => { for (const one of more) lines[line(one)]!.todo.push(one); next(); };
     const next = () => {
-      while (!over && !enough() && busy < 50 && todo.length) {
-        busy++;
-        void work(todo.shift()!, add).catch(() => undefined).then(() => { busy--; next(); });
+      for (const mine of lines) while (!over && !enough() && mine.busy < 50 && mine.todo.length) {
+        mine.busy++;
+        void work(mine.todo.shift()!, add).catch(() => undefined).then(() => { mine.busy--; next(); });
       }
-      if (!over && (enough() || !busy)) end();
+      if (!over && (enough() || lines.every(({ busy }) => !busy))) end();
     };
-    next();
+    add(first);
   });
 }
 
@@ -40,7 +45,7 @@ export function each<T>(first: T[], work: (one: T, add: (more: T[]) => void) => 
 export async function readAll(picked: Picked[], ms = 30_000): Promise<Files> {
   const out = picked.map(({ path, cut }): Files[number] => [path, cut ? UNLISTED : UNOPENED]);
   const there = picked.flatMap(({ file }, i) => (file ? [{ file, i }] : []));
-  await each(there, async ({ file, i }) => { out[i] = [out[i]![0], new Uint8Array(await file.arrayBuffer())]; }, ms);
+  await each(there, ({ i }) => lineOf(picked[i]!.path), async ({ file, i }) => { out[i] = [out[i]![0], new Uint8Array(await file.arrayBuffer())]; }, ms);
   // One that comes later must not change the list any more.
   return [...out];
 }
@@ -97,7 +102,7 @@ export async function walk(entries: FileSystemEntry[], gone: Gone = () => false,
     };
     more();
   });
-  await each(heard(entries), open, ms, () => gone() || tooBig());
+  await each(heard(entries), (e) => (e.isFile ? lineOf(e.fullPath) : FOLDER), open, ms, () => gone() || tooBig());
   if (gone()) throw new Error('nobody waits for this folder');
   return tooBig() ? 'tooBig' : [...out.values()];
 }
