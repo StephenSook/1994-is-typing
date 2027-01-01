@@ -106,16 +106,19 @@ function apart(parts: { from: number; size: number }[], from: number, end: numbe
   return from <= end;
 }
 
+/** What the makers of Windows programs let the DOS part say. The word Windows alone can stand in any program. */
+const REFUSES = /This program (cannot be run in DOS mode|requires Microsoft Windows|must be run under (Microsoft Windows|Win32|Win64))/i;
+
 /** A new kind of program has a second head. Its two letters alone can stand anywhere.
     We say Windows only when the second head agrees with itself and with the file in every place that we read, and when the DOS part in front of it is
-    small and says that it is for Windows. Some makers of DOS programs used the same second head, and some programs are for both. */
+    small and refuses to run in words that we know. Some makers of DOS programs used the same second head, and some programs are for both. */
 function secondHead(v: DataView, text: string, at: number): 'windows' | 'above' | 'unsure' | undefined {
   const end = v.byteLength;
   if (at + 64 > end) return;
   const word = (n: number) => v.getUint16(at + n, true);
   const long = (n: number) => v.getUint32(at + n, true);
   const sure = (yes: boolean, kind: 'windows' | 'above') => (yes ? kind : 'unsure');
-  const only = at <= 2048 && /DOS mode|Windows|Win32/.test(text.slice(0, at));
+  const only = at <= 2048 && REFUSES.test(text.slice(0, at));
   if (text.startsWith('PE\0\0', at)) {
     const [parts, list] = [word(6), 24 + word(20)];
     if (!between(parts, 1, 96) || list < 120 || ![0x10b, 0x20b].includes(word(24)) || at + list + 40 * parts > end) return 'unsure';

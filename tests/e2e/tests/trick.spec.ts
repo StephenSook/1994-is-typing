@@ -17,6 +17,8 @@ const kept = (page: Page) => page.evaluate(() => new Promise<Files>((done, fail)
 const listen = (page: Page) => page.evaluate(() => {
   const all: string[] = [];
   Object.assign(window, { heard: all });
+  // It begins with the press. Before that the line for a screen reader can still change, and the answer of the entry before is right.
+  document.addEventListener('click', () => { all.length = 0; }, { capture: true, once: true });
   new MutationObserver(() => {
     const [title, told] = ['.answer-say', '.trick-told'].map((s) => document.querySelector<HTMLElement>(s)?.innerText.replace(/\s+/g, ' ').trim() ?? '');
     const line = `${title} | ${told}`;
