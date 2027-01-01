@@ -10,6 +10,7 @@ import { useTimes } from './heard';
 import { compare, momentsOf, type Moment } from './moments';
 import { boxesFor, may, ROLE } from './rights';
 import { UndoEntry } from './UndoEntry';
+import { useAsked } from './useAsked';
 import { useSay } from './useSay';
 import './history.css';
 
@@ -21,7 +22,6 @@ export default function History({ state, onClose }: { state: DeskState; onClose:
   const self = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<number>();
   const [against, setAgainst] = useState<number>();
-  const [asking, setAsking] = useState<number>();
   /** What this browser had asked for before the history was opened. */
   const [earlier] = useState(() => new Set(state.now.mine.map((m) => m.id)));
   // The button that opened it can be a new one by then. Its window is still there.
@@ -30,6 +30,7 @@ export default function History({ state, onClose }: { state: DeskState; onClose:
   useEffect(() => { if (document.activeElement === document.body) self.current?.focus(); });
 
   const { now, form, act } = state;
+  const { asked, over, ask, leave } = useAsked(now);
   // After an undo or a power cut the page waits for a new picture of the shop. Until then the last list stays, and nothing jumps.
   const [known, setKnown] = useState(now);
   if (known !== now && now.page && !now.page.needSnapshot) setKnown(now);
@@ -91,14 +92,15 @@ export default function History({ state, onClose }: { state: DeskState; onClose:
                 </>
               )}
               {wish && job && <p className="hist-job" role="status">{say(wish.kind)}: {job.state === 'saved' ? t(wish.kind) : t(job.state)}</p>}
+              {over && <p className="hist-job" role="status">{say('moved')}</p>}
               <div className="hist-acts">
                 {canUndo(now, one.jobId) && <UndoEntry key={one.jobId} state={state} target={one.jobId} say={say} />}
-                {act.restore && may(ROLE, 'restore') && one.rev !== head && <button type="button" onClick={() => setAsking(one.rev)}>{t('buttonRestore')}</button>}
+                {act.restore && may(ROLE, 'restore') && one.rev !== head && <button type="button" onClick={() => ask(one.rev)}>{t('buttonRestore')}</button>}
               </div>
             </section>
           )}
         </div>
-        {asking !== undefined && <Question title={t('restoreAsk')} line={<>{copy(asking)}. {t('restoreHint')}</>} no={t('buttonKeep')} yes={t('buttonRestore')} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.restore?.(asking); }} />}
+        {asked && <Question title={t('restoreAsk')} line={<>{copy(asked.rev)}. {t('restoreHint')}</>} no={t('buttonKeep')} yes={t('buttonRestore')} onNo={leave} onYes={() => { leave(); act.restore?.(asked.rev, asked.head, asked.shopId); }} />}
       </div>
     </div>,
     document.querySelector('.desk') ?? document.body,

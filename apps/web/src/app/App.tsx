@@ -79,7 +79,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
     forget: { run: () => void phone.forget(), unsent },
     ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) handOver(...found); }) }),
     ...((ready || (runs && now.practice === 'open')) && { cut: (when, jobId) => void run((l) => l.cut(when, jobId)) }),
-    ...(ready && { restore: (rev: number) => void run((l) => l.restore(rev)), previewUndo: phone.previewUndo, undo: phone.undo }),
+    ...(ready && { restore: (rev: number, head: number, shopId: string) => void run((l) => l.restore(rev, head, shopId)), previewUndo: phone.previewUndo, undo: phone.undo }),
     ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),
     ...(mine && { give: () => void run(async (l) => l.giveKeyboard()), press: (key) => void run(async (l) => l.press(key)) }),
   };

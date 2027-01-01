@@ -388,7 +388,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       inThisShop(entryOf(preview.targetJobId)?.shopId);
       await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId));
     },
-    async restore(rev) { inThisShop(shop?.shopId); await asked('restore', String(rev), (id) => api.restoreCopy(id, rev, head())); },
+    async restore(rev, seen, shopId) { inThisShop(shopId); await asked('restore', String(rev), (id) => api.restoreCopy(id, rev, seen)); },
     async keepMine(entry) {
       inThisShop(entry.shopId);
       if (!entry.row) throw Error('Only a change of a record can be kept over another one');

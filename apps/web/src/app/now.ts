@@ -63,7 +63,8 @@ export interface Line {
   find(formId: string, query: string): Promise<RecordRow[]>;
   previewUndo(jobId: string): Promise<UndoPreview>;
   undo(preview: UndoPreview): Promise<void>;
-  restore(rev: number): Promise<void>;
+  /** `head` and `shopId`: the shop as the person saw it when saying yes. */
+  restore(rev: number, head: number, shopId: string): Promise<void>;
   keepMine(entry: Mine): Promise<string>;
   /** Asks for the present state again. */
   look(): void;

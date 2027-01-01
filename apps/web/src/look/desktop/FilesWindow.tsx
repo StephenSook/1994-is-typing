@@ -2,6 +2,7 @@ import type { ReceiptView } from '@1994/contract';
 import { lazy, Suspense, useState } from 'react';
 import { Guard } from '../../app/Guard';
 import { Download } from '../../desk/files/Download';
+import { useAsked } from '../../desk/history/useAsked';
 import { Question } from '../../desk/Question';
 import { practising } from '../../app/now';
 import type { DeskState } from '../../desk/types';
@@ -15,8 +16,7 @@ const OpenHistory = lazy(() => import('../../desk/history/OpenHistory'));
 export function FilesWindow({ state }: { state: DeskState }) {
   const { t, number } = useWords();
   const [picked, setPicked] = useState<number>();
-  /** The copy that the question is about, also when a newer one comes while it is open. */
-  const [asking, setAsking] = useState<number>();
+  const { asked, over, ask, leave } = useAsked(state.now);
   const [open, setOpen] = useState(false);
   const local = practising(state.now);
   // The practice copy keeps its newest book and no older one.
@@ -48,13 +48,14 @@ export function FilesWindow({ state }: { state: DeskState }) {
       </div>
       <div className="win-buttons">
         {/* With one copy there is nothing to go back to. A button that is only quiet keeps the keyboard, a disabled one loses it. */}
-        {restore && copies.length > 1 && <button type="button" aria-disabled={rev === head} onClick={() => { if (rev !== head) setAsking(rev); }}>{t('buttonRestore')}</button>}
+        {restore && copies.length > 1 && <button type="button" aria-disabled={rev === head} onClick={() => { if (rev !== head) ask(rev); }}>{t('buttonRestore')}</button>}
         <Guard instead={null}><Suspense><OpenHistory onOpen={() => setOpen(true)} /></Suspense></Guard>
         <Download file={local ? copies[0]?.file : undefined} give={download} />
       </div>
+      {over && <p className="win-note" role="status">{t('conflict')}</p>}
       {local && <p className="win-note">{t('practiceBook')}</p>}
       {history}
-      {asking !== undefined && <Question title={t('restoreAsk')} line={t('restoreHint')} no={t('buttonKeep')} yes={t('buttonRestore')} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); restore?.(asking); }} />}
+      {asked && <Question title={t('restoreAsk')} line={t('restoreHint')} no={t('buttonKeep')} yes={t('buttonRestore')} onNo={leave} onYes={() => { leave(); restore?.(asked.rev, asked.head, asked.shopId); }} />}
     </>
   );
 }
