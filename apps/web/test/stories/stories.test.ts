@@ -8,6 +8,7 @@ import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';
 import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
+import { twoWords } from '../desk-word';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
 const STORIES = 168;
@@ -120,7 +121,10 @@ it.each(stories)('$name', async (story) => {
       default: throw Error(`A step that this runner does not know: ${step.do}`);
     }
   }
-  for (const [n, step] of story.steps.entries()) await play(step).catch((error: unknown) => { throw Error(`Step ${n + 1}, ${step.do}: ${String(error)}`, { cause: error }); });
+  for (const [n, step] of story.steps.entries()) {
+    await play(step).catch((error: unknown) => { throw Error(`Step ${n + 1}, ${step.do}: ${String(error)}`, { cause: error }); });
+    expect(twoWords(own.tab.now.get(), words), `step ${n + 1}, ${step.do}`).toEqual([]);
+  }
 
   const { now, session } = own.tab;
   if (story.say) {

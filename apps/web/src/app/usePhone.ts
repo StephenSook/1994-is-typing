@@ -276,9 +276,9 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 const asNew = (was: Draft): Draft => ({ ...was, row: undefined, bare: undefined, clash: undefined, newer: undefined });
 export type PhoneModel = ReturnType<typeof usePhone>;
 
-/** What the phone says about one entry. Only the store and the database's own answers decide it. */
+/** The one word about an entry. The phone, its lists and the desk all ask here, so they can never say two things. Only the store and the database's own answers decide it. */
 export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed): Omit<ReturnType<Said['status']>, 'key'> & {
-  key: ReturnType<Said['status']>['key'] | 'unknown' | 'dropped' | /** It was, when this phone heard of it last. */ 'saved_at'; /** Saved or undone, and its receipt can no longer be shown. */ marked?: boolean;
+  key: ReturnType<Said['status']>['key'] | 'unknown' | 'dropped' | /** It was, when this phone heard of it last. */ 'saved_at' | 'undone_at'; /** When that was proven. */ at?: number; /** Saved or undone, and its receipt can no longer be shown. */ marked?: boolean;
   /** What is wrong with the connection, next to a result that it changes nothing about. */ link?: string;
 } {
   const { t, status } = words;
@@ -309,10 +309,12 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
     const date = words.date(when, { dateStyle: 'medium' });
     const time = words.date(when, { timeStyle: 'short' });
     const gone = ended || !link ? { marked: true, more: t('noDetails') } : { marked: !savedBy(now, job), more: job && said.more };
-    if (back !== undefined) return { ...said, ...gone, key: 'undone' as const, title: t('undone'), link, more: [`${date}, ${time}`, gone.more].filter(Boolean).join('. ') };
+    if (back !== undefined) return { ...said, ...gone, at: proven, key: 'undone_at' as const, title: t('undone'), link, more: [`${date}, ${time}`, gone.more].filter(Boolean).join('. ') };
     if (!silent && !link) return { ...said, ...gone, more: `${date}, ${time}. ${gone.more}` };
-    return { ...said, ...gone, key: 'saved_at' as const, title: when.toDateString() === new Date().toDateString() ? t('saved_at', { time }) : t('saved_on', { date, time }), link };
+    return { ...said, ...gone, at: proven, key: 'saved_at' as const, title: when.toDateString() === new Date().toDateString() ? t('saved_at', { time }) : t('saved_on', { date, time }), link };
   }
+  // A person at the keyboard runs in the same line too.
+  if (job?.kind === 'desk' && from.key === 'typing') return { ...said, title: t(entry ? 'keyboardMine' : 'keyboard_taken'), more: undefined };
   if (entry?.gone && !job && !ended) return { ...said, key: 'unsure' as const, title: t('unsure'), more: unsureHint };
   if (!settled(job) && (why !== undefined || ended)) {
     const more = ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined;

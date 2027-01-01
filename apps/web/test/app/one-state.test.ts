@@ -138,6 +138,6 @@ it('an entry that was proven undone stays undone when its shop has ended, and so
   database.read_job = async () => { throw { status: 410, code: 'SHOP_ENDED' }; };
   await expect(page.line.read(ID)).rejects.toThrow();
   expect(page.now.get().link).toBe('ended');
-  expect([key(page), key(page, undo)]).toEqual(['undone', 'undone']);
+  expect([key(page), key(page, undo)]).toEqual(['undone_at', 'undone_at']);
   page.line.close();
 });

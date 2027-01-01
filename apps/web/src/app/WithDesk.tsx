@@ -13,7 +13,6 @@ import { boxNow, practising, settled, type NowStore } from './now';
 import { sccv } from './programs/sccv';
 import type { PhoneModel } from './usePhone';
 import { useSounds } from './useSounds';
-import { wordOf } from './word';
 
 interface Props {
   store: NowStore; phone: PhoneModel; root: RefObject<HTMLDivElement | null>; layout: Layout; width: number; height: number; under: HTMLElement | null;
@@ -29,7 +28,7 @@ export default function WithDesk({ store, phone, ...rest }: Props) {
   const runs = now.link === 'open' && machineOf(now) === 'on';
   const ready = !practising(now) && runs;
   // As the phone says it: another entry only when nothing of the last one is open. After a refusal the words are still needed.
-  const done = phone.job && (phone.sample ? settled(phone.job) : ['saved', 'undone'].includes(wordOf(phone.job, now)));
+  const done = phone.job && (phone.sample ? settled(phone.job) : ['saved', 'saved_at', 'undone', 'undone_at'].includes(phone.status!.key));
   const act: DeskActs = {
     practise: phone.practise,
     forget: { run: () => void phone.forget(), unsent: unsentWords(phone.unsent(), t) },

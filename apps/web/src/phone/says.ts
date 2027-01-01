@@ -54,7 +54,8 @@ export function resultOf(job: JobInSnapshot, page: Page, phone: Phone): Result {
   const sent = behind?.(id);
   // The contract: this is the word of the database and it needs no receipt. But something else went out under this number, so it is no word about that.
   if (state === 'undone') return !sent || sent.kind === kind ? 'undone' : 'unsure';
-  if (state !== 'saved') return state;
+  // A copy that goes back runs in the same line, but there the driver types nothing.
+  if (state !== 'saved') return state === 'typing' && kind === 'restore' ? 'checking' : state;
   const proof = proofOf(job, { ...phone, page, mode });
   if (!proof) return 'refreshing';
   // It was proven before, and only the receipt went away with the right to see it.
