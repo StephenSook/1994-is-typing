@@ -146,3 +146,22 @@ it('a late "no such number" is no answer: it is asked again at once, and the ent
   expect(w.says(id).key).toBe('saved');
   expect(w.tab.session.mine()[0]!.gone).toBeFalsy();
 });
+
+it.each([10, 60])('a question fails after %i minutes away, just before the page hears that somebody looks again: its wait is a wait of rule 10', async (minutes) => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  w.plan.push({ name: 'read_job', status: 503, ms: 3000 });
+  await w.does(() => { void w.tab.line.read(id).catch(() => undefined); });
+  await w.pass(100);
+  await w.looks(false);
+  vi.setSystemTime(Date.now() + minutes * 60000);
+  // The timers of a device that slept run first, and its events come after them.
+  await w.pass(3500);
+  const from = w.log.length;
+  expect(w.log.some((l) => l.t === 'no' && l.name === 'read_job')).toBe(true);
+  await w.looks(true);
+  await w.pass(2000);
+  expect(calls(w, 'read_job', from)).toBeGreaterThan(0);
+  expect(w.says(id).key).toBe('saved');
+});

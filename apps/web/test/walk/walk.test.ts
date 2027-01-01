@@ -16,6 +16,7 @@ it.each(seeds)('walk %i', async (seed) => {
   const steps: string[] = [];
   const found = new Map<string, string>();
   const names: string[] = [];
+  let forgot = false;
   /** Each fault once, with the steps before it. */
   const note = (what: string) => { const k = what.replace(/[0-9a-f-]{36}/g, 'ID'); if (!found.has(k)) found.set(k, steps.slice(-6).join(' | ')); };
   w.latency = () => (r() < 0.06 ? 3000 + r() * 30000 : 30 + r() * 500);
@@ -43,7 +44,8 @@ it.each(seeds)('walk %i', async (seed) => {
     if (old) {
       const all = [...now.page?.jobs.values() ?? []];
       if (all.some((j) => j.receipt)) note('a receipt without the right');
-      if (all.some((j) => !now.mine.some((m) => m.id === j.id))) note('an entry of others without the right');
+      // An own entry that is surely saved can have left the list a moment ago. Nothing of it stands there but its state.
+      if (all.some((j) => !own.has(j.id) && !now.mine.some((m) => m.id === j.id))) note('an entry of others without the right');
       const { draft } = w.tab.phone;
       if (draft.newer || Object.keys(draft.row?.values ?? {}).length) note('a record without the right');
     }
@@ -74,6 +76,18 @@ it.each(seeds)('walk %i', async (seed) => {
       if (r() < 0.5) await w.pass(400, undefined, 50);
       await w.looks(true); look();
     }],
+    [2, 'the shop forgets an entry', async () => {
+      const all = [...w.shop?.jobs.values() ?? []].filter((j) => j.kind !== 'restore' && w.tab.now.get().mine.some((m) => m.id === j.id));
+      if (!all.length) return;
+      const j = all[Math.floor(r() * all.length)]!;
+      const { shop } = w; shop.jobs.delete(j.id); forgot = true;
+      await w.does(() => w.tab.phone.show(j.id)); await w.pass(r() * 4000, look, 250);
+      const said = w.says(j.id).key === 'unsure' && w.tab.now.get().mine.find((m) => m.id === j.id)?.gone && !shop.jobs.has(j.id);
+      await w.does(() => w.tab.phone.another()); await w.does(() => w.tab.phone.show(j.id)); await w.pass(1500, look, 250);
+      if (said && shop.jobs.has(j.id)) note('a forgotten entry went again without a yes');
+      if (r() < 0.5) return;
+      await w.does(() => w.tab.phone.note('missing')); await w.does(() => w.tab.phone.tryAgain()); await w.pass(1500, look, 250);
+    }],
     [2, 'the door says no, and late', async () => {
       w.plan.push({ name: 'door', status: 403, ms: 1000 + r() * 6000 });
       await w.breaks(); await w.pass(1000, look);
@@ -98,6 +112,8 @@ it.each(seeds)('walk %i', async (seed) => {
   steps.push('calm');
   w.latency = () => 50; w.plan.length = 0; w.disk.full = false; await w.online(true); await w.looks(true);
   if (w.tab.now.get().link === 'ended') await w.does(() => w.tab.phone.again());
+  // A shop that forgets says nothing of it. The next picture does not name the entry, and then the page asks.
+  if (forgot) await w.breaks();
   for (let n = 0; n < 8; n++) { await w.pass(20000, look, 1000); for (const j of [...w.shop?.jobs.values() ?? []]) for (let k = 0; k < 3; k++) await w.does(() => w.step(w.shop, j)); }
   await w.does(() => w.tab.phone.another()); await w.does(() => w.tab.phone.showAll());
   await w.pass(70000, look, 1000);
@@ -106,7 +122,7 @@ it.each(seeds)('walk %i', async (seed) => {
     if (m.shopId !== w.shop?.id || m.kind !== 'add' || now.link === 'ended') continue;
     const truth = w.shop.jobs.get(m.id)?.state ?? 'nowhere';
     const { key } = w.says(m.id);
-    if (key !== truth && !(truth === 'nowhere' && ['dropped', 'refused'].includes(key))) note(`at the end it says ${key} and the truth is ${truth}`);
+    if (key !== truth && !(truth === 'nowhere' && ['dropped', 'refused', 'unsure'].includes(key))) note(`at the end it says ${key} and the truth is ${truth}`);
   }
   w.close();
   expect([...found].map(([what, when]) => `${what} after ${when}`)).toEqual([]);
