@@ -12,7 +12,6 @@ export default {
   chooseScreen: "टेक्स्ट फ़ाइल चुनें",
   reading: "पढ़ रहे हैं...",
   read: "{name}: {n} फ़ाइलें, {size}",
-  remove: "हटाएँ",
   removeFolder: "फ़ोल्डर हटाएँ",
   removeScreen: "स्क्रीन हटाएँ",
   again: "फिर से शुरू करें",

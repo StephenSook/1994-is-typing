@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Szövegfájl választása",
   reading: "Olvasás...",
   read: "{name}: {n} fájl, {size}",
-  remove: "Kivétel",
   removeFolder: "A mappa kivétele",
   removeScreen: "A képernyő kivétele",
   again: "Újrakezdés",

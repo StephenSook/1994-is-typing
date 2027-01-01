@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Вибрати текстовий файл",
   reading: "Читання...",
   read: "{name}: файлів {n}, {size}",
-  remove: "Прибрати",
   removeFolder: "Прибрати теку",
   removeScreen: "Прибрати екран",
   again: "Почати знову",

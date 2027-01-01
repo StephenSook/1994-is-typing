@@ -46,29 +46,50 @@ function useRead() {
 const checkFolder = (files: Picked[]): Problem | undefined => (files.length ? undefined : 'noFiles');
 const checkScreen = (files: Picked[]): Problem | undefined => (files.length !== 1 ? 'noScreen' : files[0]!.file.size > MOST.bytes ? 'notText' : undefined);
 const alone = (list: FileList): Picked[] => (list.length === 1 ? [{ path: list[0]!.name, file: list[0]! }] : []);
+/** What the form below the sheet asks for. It is gone when the program is to be left alone. */
+const OWNERS: Key[] = ['maker', 'country', 'zone', 'drive'];
+const nobody = (): Owner => ({ maker: '', country: '', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, drive: '' });
+
 export function Page({ words, draftWord }: { words: Words; draftWord?: string }) {
   const { t, size } = words;
   const [answers, setAnswers] = useState<Answers>({});
-  const [owner, setOwner] = useState<Owner>(() => ({ maker: '', country: '', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, drive: '' }));
+  const [owner, setOwner] = useState<Owner>(nobody);
+  const title = useRef<HTMLHeadingElement>(null);
+  /** A folder was read since the page was last empty, also one that was taken out again. So what stands here is about that shop. */
+  const known = useRef(false);
   const folder = useRead();
   const screen = useRead();
   const found = ({ read }: typeof folder) => (read.state === 'read' ? read.found : undefined);
   const sheet = weigh(answers, found(folder), found(screen));
-  const step = uploadStep(answers, owner, folder.read.state === 'read', sheet);
+  const reading = folder.read.state === 'reading' || screen.read.state === 'reading';
+  const step = uploadStep(answers, owner, folder.read.state === 'read', sheet, reading);
+
+  const note = () => { if (folder.read.state === 'read' || folder.read.state === 'reading') known.current = true; };
+  const empty = () => { known.current = false; folder.clear(); screen.clear(); setAnswers({}); setOwner(nobody()); };
+  const again = () => { empty(); title.current?.focus(); };
+  const dirty = folder.read.state !== 'none' || screen.read.state !== 'none' || Object.keys(answers).length > 0 || owner.maker !== '' || owner.country !== '' || owner.drive !== '' || owner.zone !== nobody().zone;
+  /** Another folder can be another shop, so nothing that was said about the first one may stay. */
+  const startFolder = (get: () => Promise<Taken>) => {
+    note();
+    if (known.current) empty();
+    void folder.start(get, checkFolder, (all) => ({ folder: all }));
+  };
+  const startScreen = (files: Picked[]) => { void screen.start(() => Promise.resolve(files), checkScreen, ([one]) => ({ screen: one!.file })); };
 
   const answer = (next: Partial<Answers>) => { setAnswers((a) => ({ ...a, ...next })); };
-  const tell = ({ read, clear }: typeof folder) => {
+  const tell = ({ read, clear }: typeof folder, remove: Key) => {
     if (read.state === 'none') return null;
     if (read.state === 'reading') return <p>{t('reading')}</p>;
     if (read.state === 'problem') return <p className="problem">{t(read.problem, { limit: size(LIMIT), rows: MOST.rows, cols: MOST.cols })}</p>;
-    return <><p>{read.n === 1 ? <bdi>{read.name}</bdi> : t('read', { name: read.name, n: read.n, size: size(read.bytes) })}</p><button type="button" onClick={clear}>{t('remove')}</button></>;
+    return <><p>{read.n === 1 ? <bdi>{read.name}</bdi> : t('read', { name: read.name, n: read.n, size: size(read.bytes) })}</p><button type="button" onClick={() => { note(); clear(); }}>{t(remove)}</button></>;
   };
   const needs: Record<Need, string> = { folder: t('folder'), maker: t('maker'), own: t('pOwn'), letters: t('pLetters'), country: t('country'), zone: t('zone'), drive: t('drive'), pcs: t('pPcs') };
   const facts = ([
-    ['folder', folder.read.state === 'read' ? folder.read.name : ''], ['maker', owner.maker.trim()], ['country', owner.country && words.country(owner.country)],
+    ['folder', folder.read.state === 'read' ? folder.read.name : ''],
+    ['pOwn', answers.own && t(answers.own)], ['pLetters', answers.letters && (answers.letters === 'other' ? t('other') : words.language(answers.letters))], ['maker', owner.maker.trim()], ['country', owner.country && words.country(owner.country)],
     // The browser filled in the zone. It says something only when the person went on.
     ['zone', owner.country && owner.zone.replaceAll('_', ' ')], ['drive', owner.drive && `${owner.drive}:`],
-  ] as [Key, string][]).filter(([, value]) => value).map(([key, value]): [string, string] => [t(key), value]);
+  ] as [Key, string][]).filter(([key, value]) => value && (step.state !== 'stopped' || !OWNERS.includes(key))).map(([key, value]): [string, string] => [t(key), value]);
 
   return (
     <>
@@ -78,21 +99,21 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
       </header>
       <main>
         <div className="intro">
-          <h1>{t('title')}</h1>
+          <h1 ref={title} tabIndex={-1}>{t('title')}</h1>
           <p>{t('lead')}</p>
         </div>
         <div className="ask">
           <div className="drops">
             <Drop title={t('folder')} note={t('folderNote', { limit: size(LIMIT) })} choose={t('chooseFolder')} folder
-              onFiles={(list) => { const files = picked(list); void folder.start(() => Promise.resolve(files), checkFolder, (all) => ({ folder: all })); }}
-              onDrop={(data) => { void folder.start(dropped(data), checkFolder, (all) => ({ folder: all })); }}>{tell(folder)}</Drop>
+              onFiles={(list) => { const files = picked(list); startFolder(() => Promise.resolve(files)); }}
+              onDrop={(data) => { startFolder(dropped(data)); }}>{tell(folder, 'removeFolder')}</Drop>
             <Drop title={t('screen')} note={t('screenNote')} choose={t('chooseScreen')}
-              onFiles={(list) => { const files = alone(list); void screen.start(() => Promise.resolve(files), checkScreen, ([one]) => ({ screen: one!.file })); }}
-              onDrop={(data) => { const files = alone(data.files); void screen.start(() => Promise.resolve(files), checkScreen, ([one]) => ({ screen: one!.file })); }}>{tell(screen)}</Drop>
+              onFiles={(list) => { startScreen(alone(list)); }}
+              onDrop={(data) => { startScreen(alone(data.files)); }}>{tell(screen, 'removeScreen')}</Drop>
           </div>
           <Questions words={words} answers={{ ...answers, screen: answers.screen ?? (found(screen) ? 'letters' : undefined) }} onAnswer={answer} />
         </div>
-        <div className="desk"><Sheet sheet={sheet} words={words} facts={step.state === 'stopped' ? facts.slice(0, 1) : facts} reading={false} /></div>
+        <div className="desk"><Sheet sheet={sheet} words={words} facts={facts} reading={reading} onAgain={dirty ? again : undefined} /></div>
         <OwnerForm words={words} owner={owner} step={step} needs={needs} onChange={(next) => { setOwner((o) => ({ ...o, ...next })); }} />
       </main>
     </>

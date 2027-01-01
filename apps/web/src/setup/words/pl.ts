@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Wybierz plik tekstowy",
   reading: "Czytanie...",
   read: "{name}: pliki {n}, {size}",
-  remove: "Usuń stąd",
   removeFolder: "Usuń stąd folder",
   removeScreen: "Usuń stąd ekran",
   again: "Zacznij od nowa",

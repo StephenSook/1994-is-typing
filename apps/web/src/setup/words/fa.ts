@@ -12,7 +12,6 @@ export default {
   chooseScreen: "انتخاب پرونده متنی",
   reading: "در حال خواندن...",
   read: "{name}: {n} پرونده، {size}",
-  remove: "برداشتن",
   removeFolder: "برداشتن پوشه",
   removeScreen: "برداشتن صفحه",
   again: "شروع دوباره",

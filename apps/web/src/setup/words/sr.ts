@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Изабери текстуалну датотеку",
   reading: "Читање...",
   read: "{name}: датотека {n}, {size}",
-  remove: "Уклони",
   removeFolder: "Уклони фасциклу",
   removeScreen: "Уклони екран",
   again: "Почни испочетка",

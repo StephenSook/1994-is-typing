@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Vybrat textový soubor",
   reading: "Čtení...",
   read: "{name}: souborů {n}, {size}",
-  remove: "Odebrat",
   removeFolder: "Odebrat složku",
   removeScreen: "Odebrat obrazovku",
   again: "Začít znovu",

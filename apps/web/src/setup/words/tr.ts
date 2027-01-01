@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Metin dosyası seç",
   reading: "Okunuyor...",
   read: "{name}: {n} dosya, {size}",
-  remove: "Çıkar",
   removeFolder: "Klasörü çıkar",
   removeScreen: "Ekranı çıkar",
   again: "Baştan başla",

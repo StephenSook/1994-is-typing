@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Επιλογή αρχείου κειμένου",
   reading: "Ανάγνωση...",
   read: "{name}: {n} αρχεία, {size}",
-  remove: "Αφαίρεση",
   removeFolder: "Αφαίρεση του φακέλου",
   removeScreen: "Αφαίρεση της οθόνης",
   again: "Ξανά από την αρχή",

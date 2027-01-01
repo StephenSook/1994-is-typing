@@ -11,7 +11,6 @@ export const en = {
   chooseScreen: "Choose text file",
   reading: "Reading...",
   read: "{name}: {n} files, {size}",
-  remove: "Take out",
   removeFolder: "Take out the folder",
   removeScreen: "Take out the screen",
   again: "Start again",

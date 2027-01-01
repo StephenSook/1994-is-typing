@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Escolher arquivo de texto",
   reading: "Lendo...",
   read: "{name}: {n} arquivos, {size}",
-  remove: "Retirar",
   removeFolder: "Retirar a pasta",
   removeScreen: "Retirar a tela",
   again: "Começar de novo",

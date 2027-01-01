@@ -12,7 +12,6 @@ export default {
   chooseScreen: "בחירת קובץ טקסט",
   reading: "קורא...",
   read: "{name}: {n} קבצים, {size}",
-  remove: "הוצאה",
   removeFolder: "הוצאת התיקייה",
   removeScreen: "הוצאת המסך",
   again: "להתחיל מחדש",

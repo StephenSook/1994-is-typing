@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Tekstbestand kiezen",
   reading: "Bezig met lezen...",
   read: "{name}: {n} bestanden, {size}",
-  remove: "Weghalen",
   removeFolder: "Map weghalen",
   removeScreen: "Scherm weghalen",
   again: "Opnieuw beginnen",

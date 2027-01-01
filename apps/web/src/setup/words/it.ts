@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Scegli file di testo",
   reading: "Lettura...",
   read: "{name}: {n} file, {size}",
-  remove: "Togli",
   removeFolder: "Togli la cartella",
   removeScreen: "Togli la schermata",
   again: "Ricomincia",

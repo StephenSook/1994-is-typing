@@ -12,7 +12,6 @@ export default {
   chooseScreen: "Textdatei wählen",
   reading: "Wird gelesen...",
   read: "{name}: {n} Dateien, {size}",
-  remove: "Entfernen",
   removeFolder: "Ordner entfernen",
   removeScreen: "Bildschirm entfernen",
   again: "Neu anfangen",

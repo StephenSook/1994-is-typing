@@ -12,7 +12,6 @@ export default {
   chooseScreen: "اختيار ملف نصي",
   reading: "جارٍ القراءة...",
   read: "{name}: عدد الملفات {n}، {size}",
-  remove: "إزالة",
   removeFolder: "إزالة المجلد",
   removeScreen: "إزالة الشاشة",
   again: "البدء من جديد",
