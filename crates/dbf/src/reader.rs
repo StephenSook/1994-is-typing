@@ -1,4 +1,4 @@
-use crate::{Book, BookSource, BookTable, FileError, FileProblem, Folder, Reader, Table, error, field, read_tables};
+use crate::{Book, BookSource, BookTable, FileError, FileProblem, Folder, Reader, Room, Table, error, field, read_tables};
 use contract::{Column, Vals};
 use std::collections::BTreeSet;
 
@@ -59,7 +59,7 @@ fn columns(file: &str, header: &[u8], letters: &text::Table) -> Result<Vec<Colum
     Ok(columns)
 }
 
-pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: &text::Table) -> Result<Table, FileError> {
+pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: &text::Table, room: &mut Room) -> Result<Table, FileError> {
     let file = &spec.file;
     if spec.reader != Reader::Dbf {
         return Err(error(file, FileProblem::NoLayout, None, "expected a DBF table"));
@@ -90,6 +90,7 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     if !matches!(&data[end..], [] | [26]) {
         return Err(bad(file, 4, "the file has extra bytes after the stated row count"));
     }
+    room.take(file, u64::from(count), columns.len())?;
     let mut left = SHARED + source.files.values().map(Vec::len).sum::<usize>();
     let mut rows = Vec::new();
     for (index, record) in data[start..end].chunks_exact(width).enumerate() {
