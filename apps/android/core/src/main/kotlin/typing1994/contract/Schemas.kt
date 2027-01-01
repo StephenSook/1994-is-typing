@@ -176,17 +176,23 @@ private val receiptViewRule = shape(
     "fields" to list(shape("key" to id, "asked" to maybe(any), "shown" to maybe(any), "found" to maybe(any), "notSeenOnScreen" to maybe(yesNo))),
     "hidden" to yesNo,
 )
-private val recordRowRule = shape("rev" to fromOne, "formId" to id, "key" to some, "rowVersion" to fromOne, "hash" to sha, "values" to vals, "copy" to sha)
+private val recordRowRule = shape("rev" to count, "formId" to id, "key" to some, "rowVersion" to fromOne, "hash" to sha, "values" to vals, "copy" to sha)
 
 // ---------- the socket ----------
 
 private val power = one("on", "stop_asked", "stopped", "starting")
 private val cursor = row(whole(0, 49), whole(0, 79))
+/** A receipt is about the job that carries it. */
+private fun ownReceipt(j: JsonObject, wrong: (String, String) -> Unit) {
+    val r = j["receipt"]?.jsonObject ?: return
+    if (r.say("jobId") != j.say("id") || r.say("kind") != j.say("kind")) wrong("receipt", "the receipt of another job or kind")
+}
 internal val JOB_IN_SNAPSHOT = shape(
     "id" to uuid, "kind" to jobKind, "state" to jobState, "stateVersion" to fromOne, "queuePosition" to maybe(count), "reason" to maybe(any), "receipt" to maybe(receiptViewRule),
 ).and { j, wrong ->
     if (j.say("state") == "saved" && "receipt" !in j) wrong("receipt", "saved needs its receipt")
     if (j.say("state") == "waiting" && "queuePosition" !in j) wrong("queuePosition", "waiting needs its place in line")
+    ownReceipt(j, wrong)
 }
 
 private fun event(t: String, vararg more: Pair<String, Any>) = shape("shopId" to uuid, "fence" to fromOne, "seq" to fromOne, "t" to one(t), *more)
@@ -226,6 +232,7 @@ private val liveEventRule = pick(
 ).and { e, wrong ->
     val receipts = if (e.say("t") == "snapshot") e.all("jobs").mapNotNull { it.jsonObject["receipt"] } else listOfNotNull(e["receipt"])
     if ("headRev" in e) for (r in receipts) if (r.jsonObject.num("rev") > e.num("headRev")) wrong("headRev", "a receipt from after the head")
+    if (e.say("t") == "job") ownReceipt(e, wrong)
     if (e.say("t") == "screen") screenProblems(e, wrong)
 }
 
@@ -285,6 +292,12 @@ val SCHEMAS: Map<String, Rule> = mapOf(
         "side" to list(shape("file" to any, "kind" to sideKind, "column" to maybe(any), "at" to count, "len" to count)),
         "refused" to list(shape("file" to any, "why" to any)), "rowsBefore" to count, "rowsAfter" to count,
     ),
+    // What a visitor asks of the database, before the credential is added. Without shop_id it is about the only shop.
+    "TakeKeyboard" to shape("shop_id" to maybe(uuid), "request_id" to uuid),
+    "RestoreCopy" to shape("shop_id" to maybe(uuid), "request_id" to uuid, "rev" to count, "expected_head" to count),
+    "PreviewUndo" to shape("shop_id" to maybe(uuid), "target_job_id" to uuid, "expected_head" to count),
+    "PauseLine" to shape("shop_id" to maybe(uuid), "reason" to any),
+    "ResumeLine" to shape("shop_id" to maybe(uuid)),
     "UndoPreview" to shape("previewId" to uuid, "targetJobId" to uuid, "expectedHead" to fromOne, "gone" to list(rowChange), "laterJobs" to count, "endsAt" to moment),
     "ScreenError" to pick(
         "code",

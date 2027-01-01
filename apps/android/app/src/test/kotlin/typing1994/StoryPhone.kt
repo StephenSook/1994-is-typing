@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import typing1994.contract.*
@@ -138,8 +139,12 @@ class StoryPhone(private val context: Context) {
         until("the live line is open") { socket?.open == true }
         val shop = if (other) UUID.randomUUID().toString() else now.shopId!!
         val message = JsonObject(event + mapOf("shopId" to JsonPrimitive(shop), "fence" to JsonPrimitive(2)))
-        // A message that the contract does not allow would be dropped without a word, and the story would prove nothing.
-        Contract.json.decodeFromJsonElement<JsonObject>(message).let(Contract::liveEvent)
+        // A message that the contract does not allow would be dropped without a word, and the story would prove nothing. One thing in the
+        // stories is such a message, and it has to be dropped: the receipt of another job or kind.
+        val foreign = (event["jobs"]?.jsonArray?.map { it.jsonObject } ?: listOf(message)).any { job ->
+            job["receipt"]?.jsonObject?.let { it["jobId"] != job["id"] || it["kind"] != job["kind"] } ?: false
+        }
+        if (foreign) check(Contract.liveEventOrNull(message.toString()) == null) { "the contract takes the receipt of another job" } else Contract.liveEvent(message)
         socket!!.ears.message(message.toString())
         quiet()
     }

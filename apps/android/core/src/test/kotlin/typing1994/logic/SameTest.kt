@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import typing1994.contract.*
@@ -62,7 +63,15 @@ class SameTest {
     private fun JobInSnapshot.with(change: ReceiptView.() -> ReceiptView) = copy(receipt = receipt!!.change())
     private val undone = JobInSnapshot(entry().id, JobKind.Add, JobState.Undone, 5)
     private fun picture(seq: Long, head: Long, vararg jobs: JobInSnapshot) = wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = head, eventNo = 100 + seq, jobs = jobs.toList()))
-    private fun news(seq: Long, job: JobInSnapshot) = wires.last().say(JobSaid(shop.shopId, Recorded.snapshot.fence, seq, "job", job.id, job.kind, job.state, job.stateVersion, headRev = 41, receipt = job.receipt))
+    private fun said(seq: Long, job: JobInSnapshot) = JobSaid(shop.shopId, Recorded.snapshot.fence, seq, "job", job.id, job.kind, job.state, job.stateVersion, headRev = 41, receipt = job.receipt)
+    private fun news(seq: Long, job: JobInSnapshot) = wires.last().say(said(seq, job))
+    /** A message that the contract refuses. The phone throws it away, and finds out at the next one that a number is missing. */
+    private fun refused(seq: Long, job: JobInSnapshot) {
+        val text = Contract.json.encodeToString(JobSaid.serializer(), said(seq, job))
+        assertNull(Contract.liveEventOrNull(text))
+        wires.last().ears.message(text)
+        wires.last().say(HereSaid(shop.shopId, Recorded.snapshot.fence, seq + 1, "here"))
+    }
     private fun Line.says(id: String = entry().id) = news.value.said(id).status.say
     private fun TestScope.settle(ms: Long = 1) { advanceTimeBy(ms); runCurrent() }
     private fun TestScope.ends(line: Line) { answers["door"] = { Reply(404, "") }; line.again(); settle(); assertEquals("the control", Link.Ended, line.news.value.link) }
@@ -137,9 +146,9 @@ class SameTest {
             val line = line()
             line.post(entry()); settle()
             picture(1, 41)
-            // The contract lets no event with a receipt from after the head through, and the client no such answer about another entry.
+            // The contract lets no event with the receipt of another entry or from after the head through, and the client no such answer.
             // So what can come, comes over both ways.
-            if (why != "after the head") news(2, job)
+            when (why) { "another entry", "another kind" -> refused(2, job); "after the head" -> Unit; else -> news(2, job) }
             answers["read_job"] = { say(job) }
             try { line.read(entry().id) } catch (_: Exception) { }
             settle()

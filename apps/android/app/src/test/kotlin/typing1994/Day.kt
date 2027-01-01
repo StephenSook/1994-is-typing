@@ -168,6 +168,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
 
     /** The shop said no to these or took them back, and the phone heard it, also when it could not write that down before it died. */
     private val heardNo = mutableSetOf<String>()
+    /** The contract refuses the receipt of another job. The phone cannot read a message with one, so it has heard nothing of it. */
+    private fun unreadable(job: JobInSnapshot) = job.receipt != null && job.receipt?.jobId != job.id
     private fun hear(job: JobInSnapshot) {
         val newest = job.stateVersion >= (told[job.id] ?: 0)
         if (job.stateVersion == here?.work?.get(job.id)?.job?.stateVersion) stale -= job.id
@@ -183,18 +185,19 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         // The machine says nothing on a new connection before its picture.
         val early = type != Snapshot.serializer() && to?.pictured != true
         if (to == null || shop == null || early || to.closed || shop.over || offline || fuse.dead) { missed = true; return }
-        for (job in jobs) { hear(job); out[job.id] = true }
+        if (jobs.any(::unreadable)) missed = true else for (job in jobs) { hear(job); out[job.id] = true }
         to.ears.message(Contract.json.encodeToString(type, event(shop.shop.shopId, ++to.seq)))
         rest()
     }
     fun snapshot(shot: ModelShop.Shot) {
         val to = socket?.takeIf { !it.closed && here?.over == false && !offline && !fuse.dead } ?: return
         if (news.mine.any { entry -> told[entry.id] != null && shot.jobs.none { it.id == entry.id } }) saw("picture without a known job")
-        to.pictured = true
+        val clear = shot.jobs.none(::unreadable)
+        if (clear) to.pictured = true
         missed = shot.eventNo != here!!.shot.eventNo
         picture(shot)
         // With a picture everything that was heard is written down, when there is room.
-        if (!full && !fuse.dead) soft.clear()
+        if (clear && !full && !fuse.dead) soft.clear()
     }
     private fun picture(shot: ModelShop.Shot) = tell(Snapshot.serializer(), shot.jobs) { shop, seq -> Snapshot(shop, fence, seq, "snapshot", shot.headRev, shot.eventNo, Power.On, false, shot.jobs) }
     fun news(job: JobInSnapshot) = tell(JobSaid.serializer(), listOf(job)) { shop, seq ->
