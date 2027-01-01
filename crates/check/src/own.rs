@@ -1,5 +1,5 @@
 //! What the old program writes by itself: the day of its own computer, and counters.
-use crate::{Input, Reason, reason, rows, values};
+use crate::{Input, Reason, reason, rows, unread, values};
 use contract::{Diff, Folder, JobKind, RowChange, SideKind};
 use serde::{Deserialize, Serialize};
 
@@ -29,16 +29,22 @@ pub fn days(i: &Input, before: &Folder, after: &Folder, diff: &Diff, changed: &[
         return Err(reason("day", "machineDays", "expected two days that exist, as YYYYMMDD, the first one first"));
     }
     let known = || days.ok_or_else(|| reason("day", "machineDays", "the program writes the day of its computer, and nobody said which"));
+    let mut heads = Vec::new();
     for old in &before.tables {
         let head = |folder: &Folder| {
             let table = rows::raw(folder, &old.file)?;
             Ok::<_, Reason>(table.dbf.then(|| table.head_day()).flatten())
         };
         let (was, now) = (head(before)?, head(after)?);
-        if let Some(day) = now.filter(|_| was != now)
-            && !in_head(known()?, day, visit)
-        {
-            return Err(reason("day", &old.file, "the day in the head of the file is not the day of the computer"));
+        heads.extend(now.filter(|_| was != now).map(|day| (&old.file, day)));
+    }
+    let described = |name: &String| before.tables.iter().any(|t| t.file == *name);
+    for name in before.files.keys().filter(|name| !described(name)) {
+        heads.extend(unread::new_day(name, &before.files, &after.files).map(|day| (name, day)));
+    }
+    for (file, day) in heads {
+        if !in_head(known()?, day, visit) {
+            return Err(reason("day", file, "the day in the head of the file is not the day of the computer"));
         }
     }
     // At the desk a person types dates and numbers as well, and the file does not say who wrote them.

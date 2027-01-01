@@ -6,6 +6,7 @@ mod records;
 mod rows;
 mod typed;
 mod undo;
+mod unread;
 mod values;
 pub use own::MachineDays;
 pub use records::{FormRecord, Record, Records, records};
@@ -191,6 +192,10 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
             own::days(i, &before, &after, &diff, &row_changes.changed)?;
         }
         own::counters(i, &diff, &row_changes.changed)?;
+    }
+    // At the desk a person may change any table of the program, and a book from outside is a new book.
+    if matches!(job.kind(), JobKind::Add | JobKind::Edit | JobKind::Undo) {
+        unread::check(job.kind(), parent, new)?;
     }
     let names: BTreeSet<_> = parent.files.keys().chain(new.files.keys()).collect();
     let other_files_changed = names.into_iter().filter(|s| **s != map.file && parent.files.get(*s) != new.files.get(*s)).cloned().collect();

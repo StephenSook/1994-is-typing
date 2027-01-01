@@ -101,6 +101,19 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
         if before != after && (!rule || after.len() < before.len()) {
             return Err(format!("{name} changed"));
         }
+        if before != after && name.ends_with(".DBF") {
+            // The old lines of another table, the fields before them and the mark after them. Only whole lines are new.
+            let (start, width, rows) = (number(&before[8..10]), number(&before[10..12]), number(&before[4..8]));
+            let old_lines = start + rows * width;
+            let more = after.len() - before.len();
+            let same = before[0] == after[0] && before[8..old_lines] == after[8..old_lines] && before.last() == after.last();
+            if !same || !more.is_multiple_of(width) || number(&after[4..8]) != rows + more / width {
+                return Err(format!("{name}: an old line"));
+            }
+            if before[1..4] != after[1..4] && ![[26, 12, 31], [126, 12, 31]].contains(&[after[1], after[2], after[3]]) {
+                return Err(format!("{name}: the day"));
+            }
+        }
     }
     let table = old.tables.iter().find(|t| t.file == map.file).expect("table");
     let (a, b) = (&old.files[&map.file], &new.files[&map.file]);
