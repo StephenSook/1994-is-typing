@@ -1,6 +1,6 @@
 // Is this the receipt of these words? Letters and signs count. Only what the form declares for a box may differ.
 import type { Field, JobInSnapshot, JobKind, Mode, ReceiptView, Vals } from '@1994/contract';
-import { customer } from '../app/programs/sccv';
+import { customer, sccv } from '../app/programs/sccv';
 import type { Page } from './store';
 
 type Boxes = readonly Field[];
@@ -15,8 +15,13 @@ function bare(key: string, text: string, boxes: Boxes): string {
   return box?.number ? value.replace(/^(-?)0+(?=\d)/, '$1') : value;
 }
 
-export const shownRight = ({ key, asked, shown }: Box, boxes: Boxes = customer.fields) => asked !== undefined && shown !== undefined && bare(key, shown, boxes) === bare(key, asked, boxes);
-export const foundRight = ({ asked, found }: Box) => asked !== undefined && found === asked;
+/** What has to stand in a box. Nobody asks for the number that the machine finds, so there the file says which one it is, and it may not be empty. */
+const wanted = ({ key, asked, found }: Box) => asked ?? (sccv.byMachine.has(key) && found ? found : undefined);
+export const shownRight = (f: Box, boxes: Boxes = customer.fields) => {
+  const word = wanted(f);
+  return word !== undefined && f.shown !== undefined && bare(f.key, f.shown, boxes) === bare(f.key, word, boxes);
+};
+export const foundRight = (f: Box) => wanted(f) !== undefined && f.found === wanted(f);
 /** The whole evidence for one box: the file, and the screen where the program shows it. */
 const proves = (f: Box, boxes?: Boxes) => foundRight(f) && (f.notSeenOnScreen || shownRight(f, boxes));
 /** Undefined when nobody counted. */

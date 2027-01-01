@@ -1,6 +1,8 @@
 // Saved is said over a receipt of these exact words. The form says which marks a box adds, and nothing else may differ.
 import type { ReceiptView, Vals } from '@1994/contract';
 import { expect, it } from 'vitest';
+import map from '../../../../programs/sccv/map.json';
+import { sccv } from '../../src/app/programs/sccv';
 import { agrees, isFor } from '../../src/phone/match';
 
 const ID = '5fa9664a-42b8-4e89-b572-3596e1c9cede';
@@ -68,6 +70,21 @@ it('a new record with words that nobody wrote is not this one', () => {
   expect(isFor(receipt({ ...words, code: '77' }), words)).toBe(true);
   // A change names only its own boxes. The rest of the record is what it was.
   expect(isFor(receipt({ ...words, city: 'RECIFE' }, { kind: 'edit' }), words)).toBe(true);
+});
+
+it('the number that the machine found stands there without being asked for, and nothing else does', () => {
+  const said = (...more: ReceiptView['fields']) => { const r = receipt(words); return { ...r, fields: [...r.fields, ...more] }; };
+  const good = (r: ReceiptView) => agrees(r) && isFor(r, words);
+  expect(good(said({ key: 'code', shown: '23', found: '23' }))).toBe(true);
+  for (const box of [{ shown: '24', found: '23' }, { shown: '23' }, { found: '23' }, { shown: '', found: '' }, {}]) expect(good(said({ key: 'code', ...box })), JSON.stringify(box)).toBe(false);
+  for (const key of ['group', 'city', 'discount']) expect(good(said({ key, shown: 'N', found: 'N' })), key).toBe(false);
+  // A phone that did send a number needs the whole evidence for it.
+  expect(isFor(said({ key: 'code', shown: '23', found: '23' }), { ...words, code: '23' })).toBe(false);
+  expect(isFor(said({ key: 'code', asked: '23', shown: '23', found: '23' }), { ...words, code: '23' })).toBe(true);
+});
+
+it('the box of the machine is the key of the map', () => {
+  expect([...sccv.byMachine]).toEqual(map.boxes.filter((b) => b.column === map.keyColumn).map((b) => b.key));
 });
 
 it('one box said twice must say the same twice', () => {

@@ -10,7 +10,9 @@ import { country, id, name, year, yearProof } from '../../../../../programs/sccv
  */
 const NOT_ASKED = new Set(['code', 'group']);
 const fixed: Vals = { group: 'N' };
+/** The key column of the map. No phone sends it, so a receipt shows what the machine found and nothing that was asked. */
+const byMachine: ReadonlySet<string> = new Set(['code']);
 
 const form = learned as unknown as Form;
 export const customer: Form = { ...form, fields: form.fields.map((f) => (NOT_ASKED.has(f.key) ? { ...f, hiddenFor: ['owner', 'staff', 'guest'] } : f)) };
-export const sccv = { id, name, country, year, yearProof, fixed };
+export const sccv = { id, name, country, year, yearProof, fixed, byMachine };
