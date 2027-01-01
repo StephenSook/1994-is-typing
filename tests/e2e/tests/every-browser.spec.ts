@@ -54,7 +54,7 @@ test('the real old program runs in this browser, and says so', async ({ page, sh
 /** Acts in the same moment in which the page says "is typing". On a slow computer a look from outside can miss the whole entry. */
 const whileTyping = (page: Page, act: 'cut' | 'reload') => page.evaluate((what) => new Promise<void>((done) => {
   const press = (words: string) => {
-    const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === words && !b.disabled);
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === words && !b.disabled && b.ariaDisabled !== 'true');
     button?.click();
     return !!button;
   };

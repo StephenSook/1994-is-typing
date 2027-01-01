@@ -223,6 +223,8 @@ const tests = {
         const start = Date.now();
         assert.equal(await page.evaluate(() => window.begin(0).then(() => 'opened', window.whyNot)), 'broken', how);
         assert.ok(Date.now() - start < 45000, how);
+        // Firefox tells of the end of a worker a moment later.
+        for (let i = 0; i < 40 && page.workers().length; i++) await page.waitForTimeout(50);
         assert.equal(page.workers().length, 0, `${how}: no old computer is left`);
         assert.deepEqual(await page.evaluate(() => navigator.locks.query().then((l) => l.held.map((x) => x.name))), [], how);
         engine = undefined;
