@@ -10,7 +10,6 @@ import { readAll, type Picked } from './folder';
 import { KNOWN } from './known-lists';
 import { steadyRules } from './readers';
 import { screen } from './screens';
-import { UNOPENED } from './shapes';
 
 export type DoctorAsk = { folder: Picked[] } | { screen: File };
 export type DoctorAnswer = { examined: Examined } | { found: Finding[] } | { problem: 'notText' | 'noScreen' | 'cannotRead' | 'noReader' };
@@ -38,10 +37,7 @@ async function answer(ask: DoctorAsk, rules: Rules): Promise<DoctorAnswer> {
     const got = readScreen(await read(ask.screen));
     return 'problem' in got ? got : { found: screen(got, rules) };
   }
-  const files = await readAll(ask.folder);
-  // Not one of them could be opened. Then there is nothing to say about this folder.
-  if (files.every(([, bytes]) => bytes === UNOPENED)) return { problem: 'cannotRead' };
-  return { examined: await examine(files, rules, { read_book, decode }, KNOWN) };
+  return { examined: await examine(await readAll(ask.folder), rules, { read_book, decode }, KNOWN) };
 }
 
 async function tell(ask: DoctorAsk): Promise<DoctorAnswer> {

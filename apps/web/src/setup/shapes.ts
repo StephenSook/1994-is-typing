@@ -4,6 +4,8 @@
 const latin = new TextDecoder('latin1');
 /** Stands for the bytes of a file that the browser could not open. Only this one thing, for an empty file is a file too. */
 export const UNOPENED = new Uint8Array(0);
+/** Stands for a folder that the browser did not list to its end. Some of what is in it we never heard of. */
+export const UNLISTED = new Uint8Array(0);
 const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 export const base = (path: string) => path.split('/').at(-1)!;
 /** A name as DOS compares it. Only a to z: JavaScript would make MASS out of Maß too. A letter with an accent stays as it is, so at worst a file

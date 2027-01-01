@@ -113,6 +113,7 @@ export default {
   wDamaged: "Uszkodzona tabela: {what}. Spróbuj z nową kopią.",
   wCut: "Niepełny plik: {what}. Spróbuj z nową kopią.",
   wUnread: "Nie udało się przeczytać: {what}. Spróbuj z nową kopią.",
+  wUnchecked: "Nie sprawdzono, bo nie wszystko dało się przeczytać: {what}.",
   wLayout: "Brak tabeli, którą możemy otworzyć.",
   wKeys: "Umiemy przeczytać {what}.",
   wNoKeys: "Nie udało się nam rozpoznać klawiszy na tym ekranie.",

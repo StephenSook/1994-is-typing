@@ -1,11 +1,7 @@
-declare module '*/watch.js?spare' {
+/** A new reader each time. See build.ts. */
+declare module 'virtual:fresh-reader' {
   type Reader = typeof import('../learn/rules/watch.js');
-  export const ask: Reader['ask'];
-  export const forget: Reader['forget'];
-  export const keep: Reader['keep'];
-  export const initSync: Reader['initSync'];
-  const init: Reader['default'];
-  export default init;
+  export default function fresh(wasm: WebAssembly.Module): Pick<Reader, 'ask' | 'keep' | 'forget'>;
 }
 declare module 'virtual:samples' {
   const samples: import('./build').Sample[];

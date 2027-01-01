@@ -116,6 +116,7 @@ export const en = {
   wDamaged: "Damaged table: {what}. Please try a fresh copy.",
   wCut: "Not a whole file: {what}. Please try a fresh copy.",
   wUnread: "We could not read: {what}. Please try a fresh copy.",
+  wUnchecked: "Not checked, because not everything could be read: {what}.",
   wLayout: "No table that we can open.",
   wKeys: "We can read {what}.",
   wNoKeys: "We could not identify the keys on this screen.",

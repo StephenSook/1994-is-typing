@@ -2,8 +2,9 @@
 // says only what it saw. Which tables a program uses, and if all of its files are there, it cannot know, so it does not say so.
 import type { Finding } from '../extras/fit/verdict';
 import type { Files, Rules } from '../learn/rules';
+import { grounded, paths, surely, type Ground, type Sure } from './ground';
 import { compare, which, type Compared, type Known } from './known';
-import { base, dosName, isBlank, isShort, isWhole, KINDS, program, shapeOf, tableName, UNOPENED, wantsMemo, type Program, type Shape } from './shapes';
+import { base, dosName, isBlank, isShort, isWhole, KINDS, program, shapeOf, tableName, UNLISTED, UNOPENED, wantsMemo, type Program, type Shape } from './shapes';
 
 /** What the old computer has for programs: 640 KB without our own printer helper. */
 export const TOP = 640 * 1024 - 16_880;
@@ -38,6 +39,7 @@ interface Traces { key?: string; serial?: string; crt: boolean; prints: boolean 
     so a table and its memo file have the same one. Both are made once for each file. `unread`: our own reader fell over it. */
 interface One { path: string; dos: string; stem: string; name: string; bytes: Uint8Array; shape: Shape | 'unread'; head?: Program; traces?: Traces }
 
+const ending = (f: One) => /[^.]*$/.exec(base(f.dos))![0];
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
 /** The files under their answer to one question. So a large folder is gone through once for each question, not once for each file in it. */
 function by(files: readonly One[], of: (f: One) => string): Map<string, One[]> {
@@ -46,7 +48,6 @@ function by(files: readonly One[], of: (f: One) => string): Map<string, One[]> {
   return out;
 }
 const stems = (files: One[]) => new Set(files.map((f) => f.stem));
-const paths = (files: One[]) => files.map((f) => f.path).join(', ');
 
 /** The same, with the name of a folder only once for all that is in it. */
 function inFolders(files: One[]): string {
@@ -60,15 +61,19 @@ function inFolders(files: One[]): string {
 function bytesOf(b: Uint8Array): Uint8Array { if (b === UNOPENED) throw new Error('not opened'); return b; }
 
 /** Every path without the folder that was dropped, which is the same for all. In the order of their names, so that it does not matter how
-    the browser hands them over. */
-function inside(files: Files): Files {
-  const parts = files.map(([path]) => path.split('/').filter(Boolean));
-  const root = parts.length > 0 && parts.every((p) => p.length > 1 && p[0] === parts[0]![0]) ? 1 : 0;
-  return files.map(([, bytes], i): Files[number] => [parts[i]!.slice(root).join('/'), bytes]).sort(([a], [b]) => (a < b ? -1 : 1));
+    the browser hands them over. `cut`: the folders that were not listed to their end. */
+function inside(given: Files): { files: Files; cut: { path: string; name: string }[] } {
+  const parts = given.map(([path]) => path.split('/').filter(Boolean));
+  // The dropped folder itself can be the one that was cut.
+  const root = parts.length > 0 && parts.every((p, i) => (p.length > 1 || given[i]![1] === UNLISTED) && p[0] === parts[0]![0]) ? 1 : 0;
+  const all = given.map(([, bytes], i) => ({ path: parts[i]!.slice(root).join('/'), name: `${parts[i]!.slice(root).join('/') || parts[i]![0]!}/`, bytes })).sort((a, b) => (a.path < b.path ? -1 : 1));
+  return { files: all.filter((f) => f.bytes !== UNLISTED).map(({ path, bytes }) => [path, bytes]), cut: all.filter((f) => f.bytes === UNLISTED) };
 }
 
-/** What one table is: opened, damaged, or of a kind that we do not know. */
-type State = 'opened' | 'some' | 'damaged' | 'unread';
+/** What one table is: opened, damaged, or of a kind that we do not know. `torn`: its own head says that it is no whole table, whatever stands beside it. */
+type State = 'opened' | 'some' | 'damaged' | 'torn' | 'unread';
+/** `memos`: its memo files, when it has words in one. */
+interface Table { state: State; memos?: One[] }
 
 /** What is asked of the files in one folder. The sheet names the program itself when it is one of them, and else the first file that is. */
 const ASKS = {
@@ -92,7 +97,8 @@ function folder(files: One[], broken: ReadonlySet<One>): Folder {
 }
 
 export async function examine(given: Files, rules: Rules, checker: Book, known: readonly Known[]): Promise<Examined> {
-  const files = inside(given);
+  const { files, cut } = inside(given);
+  const sure = surely(cut.map((c) => dosName(c.path)));
   // A file that our reader falls over is named as that, and takes nothing away from the others.
   const unread = new Set<string>();
   const look = <T, E>(path: string, at: () => T, or: E): T | E => { try { return at(); } catch { unread.add(path); return or; } };
@@ -115,23 +121,29 @@ export async function examine(given: Files, rules: Rules, checker: Book, known: 
   }
   // Of two memo files with one name for DOS, a program would get one.
   const memos = by([...by(all.filter((f) => /\.(DBT|FPT)$/.test(f.dos)), (f) => f.dos).values()].map(([f]) => f!), (f) => f.stem);
-  const states = new Map(all.filter((f) => f.shape === 'table').map((f) => [f, look(f.path, () => stateOf(f, (memos.get(f.stem) ?? []).filter((m) => m !== f), rules, checker), 'unread')]));
+  const states = new Map(all.filter((f) => f.shape === 'table').map((f): [One, Table] => {
+    const own = (memos.get(f.stem) ?? []).filter((m) => m !== f);
+    const state = look(f.path, () => stateOf(f, own.filter((m) => m.bytes !== UNOPENED), rules, checker), 'unread');
+    return [f, { state, memos: state !== 'torn' && look(f.path, () => wantsMemo(f.bytes), false) ? own : undefined }];
+  }));
 
-  const book = bookOf(all, states, look);
-  const lost: Finding[] = unread.size ? [{ point: 'files', when: 'unread', values: { what: paths(all.filter((f) => unread.has(f.path))) } }] : [];
+  const book = bookOf(all, states, look, sure, cut);
+  const shut = [...cut.map((c) => ({ path: c.name })), ...all.filter((f) => unread.has(f.path))];
+  const lost: Finding[] = shut.length ? [{ point: 'files', when: 'unread', values: { what: paths(shut) } }] : [];
   const twice = book.some((f) => f.when === 'twice');
   const folders = new Map([...by(all, (f) => folderOf(f.dos))].map(([name, list]) => [name, folder(list, broken)]));
   const found = async (me: One): Promise<Finding[]> => {
     const near = folders.get(folderOf(me.dos))!;
     const ours = await which(me.bytes, known);
     // When it is the only one, its own line says it already.
-    const others = unread.size === 1 && unread.has(me.path) ? [] : lost;
-    return [...(ours ? knownOf(await compare(ours, near.names), twice) : []), ...book, ...others, ...startOf(me, near)];
+    const others = shut.length === 1 && unread.has(me.path) ? [] : lost;
+    return [...(ours ? knownOf(await compare(ours, near.names), twice, folderOf(me.dos), sure) : []), ...book, ...others, ...startOf(me, near)];
   };
   return {
-    n: files.length,
+    n: given.length,
     programs: await Promise.all(programs.map(async (f) => ({ path: f.path, kind: f.head!.kind, found: await found(f) }))),
-    rest: [...book, ...lost, { point: 'system', when: programs.length ? 'pick' : 'none', values: { n: programs.length } }],
+    // "We found none" rests on every folder.
+    rest: [...book, ...lost, ...(programs.length ? [] : folder(all, broken).broken), ...(programs.length || sure({ folders: cut.map((c) => dosName(c.path)) }) ? [{ point: 'system' as const, when: programs.length ? 'pick' : 'none', values: { n: programs.length } }] : [])],
   };
 }
 /** A program that could not be opened, or that our reader fell over. Nobody knows what it is. */
@@ -143,44 +155,56 @@ export function about({ programs, rest }: Pick<Examined, 'programs' | 'rest'>, p
 }
 
 /** `twice`: two files have one name for DOS. Then nobody knows which of them the program would get. */
-function knownOf({ name, lacks, changed, unread }: Compared, twice: boolean): Finding[] {
-  const out: Finding[] = [];
-  if (lacks.length) out.push({ point: 'known', when: 'lacks', values: { name, what: lacks.join(', ') } });
-  if (changed.length) out.push({ point: 'known', when: 'changed', values: { name, what: changed.join(', ') } });
-  return out.length || twice || unread ? out : [{ point: 'known', when: 'same', values: { name } }];
+function knownOf({ name, lacks, here }: Compared, twice: boolean, folder: string, sure: Sure): Finding[] {
+  const { say, all } = grounded('known', sure);
+  const changed = here.filter((f) => !f.same);
+  say('lacks', lacks.map((path) => ({ path })), () => ({ folders: [folder] }), (list) => ({ name, what: paths(list) }));
+  say('changed', changed, (f) => ({ files: [f] }), (list) => ({ name, what: paths(list) }));
+  if (!lacks.length && !changed.length && !twice) say('same', [{ path: name }], () => ({ files: here, folders: [folder] }), () => ({ name }));
+  return all();
 }
 
 /** Every table in the folder by its state, and the files that belong to one. Each list is whole, so a name that is not in it is not meant. */
-function bookOf(all: One[], states: Map<One, State>, look: (path: string, at: () => boolean, or: boolean) => boolean): Finding[] {
-  const out: Finding[] = [];
-  const say = (when: string, files: One[]) => { if (files.length) out.push({ point: 'files', when, values: { what: paths(files) } }); };
+function bookOf(all: One[], states: Map<One, Table>, look: (path: string, at: () => boolean, or: boolean) => boolean, sure: Sure, cut: { path: string }[]): Finding[] {
+  const { say, add, all: said } = grounded('files', sure);
   const tables = [...states.keys()];
-  const at = (state: State) => tables.filter((f) => states.get(f) === state);
+  const at = (state: State) => tables.filter((f) => states.get(f)!.state === state);
   const memos = all.filter((f) => f.shape === 'memo');
   const [ofTable, ofMemo, ofHelper] = [stems(tables), stems(memos), stems([...memos, ...all.filter((f) => f.shape === 'index' && /\.CDX$/i.test(f.name))])];
-  // It is there, so it is not missing. What is in it, we do not know.
-  const ofUnread = stems(all.filter((f) => f.shape === 'unread'));
+  // It is there, and what is in it we do not know. So it can be the table or the memo file that another file with its name looks for.
+  const unopened = all.filter((f) => f.shape === 'unread' || f.bytes === UNOPENED).map((f) => ({ ...f, bytes: UNOPENED }));
+  const [ofUnread, sameEnding] = [by(unopened, (f) => f.stem), by(unopened, ending)];
+  const everywhere = cut.map((c) => dosName(c.path));
+  /** That a file belongs to no other one here. */
+  const none = (f: One): Ground => ({ files: ofUnread.get(f.stem), folders: [folderOf(f.dos)] });
+  /** What one table tells rests on its memo file too, if it has words in one. */
+  const whole = (f: One): Ground => { const { memos: own } = states.get(f)!; return { files: [f, ...own ?? []], folders: own && [folderOf(f.dos)] }; };
   const inTables = new Set(tables.map((f) => folderOf(f.dos)));
   // The cash register calls a file of its own .IDX. Without any dBase table beside it, that is no index of ours to judge.
   const more = all.filter((f) => (f.shape === 'index' || f.shape === 'memo') && inTables.has(folderOf(f.dos)));
   // So little can be left of a table that nothing in it says what it was. Then only the files that belong to it tell.
-  const maybe = all.filter((f) => f.shape === 'other' && ofHelper.has(f.stem) && !ofTable.has(f.stem));
+  const helps = (f: One) => ofHelper.has(f.stem) || !!ofUnread.get(f.stem)?.some((u) => /\.(DBT|FPT|CDX)$/.test(u.dos));
+  const maybe = all.filter((f) => f.shape === 'other' && helps(f) && !ofTable.has(f.stem));
   const ofMaybe = stems(maybe);
   const sameName = by(all, (f) => f.dos);
   const placesOf = new Map([...by(tables, (f) => base(f.dos))].map(([name, list]) => [name, new Set(list.map((f) => f.dos))]));
 
-  say('damaged', at('damaged'));
-  say('maybe', maybe);
-  say('cut', more.filter((f) => look(f.path, () => !isWhole(f.shape as 'index' | 'memo', f.name, f.bytes), false)));
-  say('noMemo', tables.filter((f) => !ofMemo.has(f.stem) && !ofUnread.has(f.stem) && look(f.path, () => wantsMemo(f.bytes), false)));
-  say('noTable', memos.filter((f) => !ofTable.has(f.stem) && !ofMaybe.has(f.stem) && !ofUnread.has(f.stem)));
-  say('twice', all.filter((f) => sameName.get(f.dos)!.length > 1));
-  say('twins', tables.filter((f) => placesOf.get(base(f.dos))!.size > 1));
-  say('some', at('some'));
+  const damaged = tables.filter((f) => /damaged|torn/.test(states.get(f)!.state));
+  say('damaged', damaged, whole);
+  // Another file with the same last part of its name could have told that it is a table.
+  say('maybe', maybe, (f) => ({ files: [...none(f).files ?? [], ...sameEnding.get(ending(f)) ?? []], folders: [folderOf(f.dos), ...everywhere] }));
+  say('cut', more.filter((f) => look(f.path, () => !isWhole(f.shape as 'index' | 'memo', f.name, f.bytes), false)), (f) => ({ files: [f] }));
+  say('noMemo', tables.filter((f) => !ofMemo.has(f.stem) && look(f.path, () => wantsMemo(f.bytes), false)), none);
+  say('noTable', memos.filter((f) => !ofTable.has(f.stem) && !ofMaybe.has(f.stem)), none);
+  // That two are there, everybody can see.
+  say('twice', all.filter((f) => sameName.get(f.dos)!.length > 1), () => ({}));
+  say('twins', tables.filter((f) => placesOf.get(base(f.dos))!.size > 1), () => ({}));
+  say('some', at('some'), whole);
   const opened = at('opened');
-  if (opened.length) out.push({ point: 'files', when: 'opened', values: { what: inFolders(opened) } });
-  else if (!at('damaged').length) out.push({ point: 'files', when: 'other' });
-  return out;
+  say('opened', opened, (f) => ({ files: whole(f).files }), (list) => ({ what: inFolders(list) }));
+  // No name stands in this one, so without its ground there is nothing to say.
+  if (!opened.length && !damaged.length && !at('unread').length && sure({ files: unopened, folders: everywhere })) add('other');
+  return said();
 }
 
 /** What is known to stop a program at its start. `near`: its folder, for it may start or read what stands beside it. */
@@ -215,7 +239,7 @@ function startOf(me: One, near: Folder): Finding[] {
 function stateOf(table: One, memos: One[], rules: Rules, book: Book): State {
   const b = table.bytes;
   // First of all, for a cut table of a strange kind is a cut table.
-  if (!KINDS.includes(b[0]!) || b.length < 65 || isShort(b)) return 'damaged';
+  if (!KINDS.includes(b[0]!) || b.length < 65 || isShort(b)) return 'torn';
   const one = [table, ...memos].map((f): Files[number] => [f.name, f.bytes]);
   try {
     rules.keep('one', PAGE, one);

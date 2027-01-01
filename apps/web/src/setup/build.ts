@@ -1,12 +1,13 @@
 // Puts /setup into the build, with our samples. vite.config.ts wraps its settings in `withSetup`.
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Plugin, UserConfig } from 'vite';
 
-/** One program of ours that a visitor can try. `url`: one pack with all its files. `bytes`: how much comes over the line. */
-export interface Sample { id: string; name: string; maker: string; source: string; url: string; bytes: number }
+/** One program of ours that a visitor can try. `licence`: its short name, if it has one. `download`: the maker's own file. `url`: one pack with all its
+    files. `bytes`: how much comes over the line. */
+export interface Sample { id: string; name: string; maker: string; licence?: string; source: string; download?: string; url: string; bytes: number }
 
 const repo = resolve(import.meta.dirname, '../../../..');
 /** The practice copy serves this one already, as the same pack. */
@@ -14,22 +15,40 @@ const SERVED: Record<string, string> = { sccv: 'apps/web/src/local/sccv/sccv.pac
 /** One that opens whole, one with a damaged table, and one that our reader knows no table of. */
 const SAMPLES = ['sccv', 'fluxo', 'dhpos'];
 
-interface Manifest { name: string; maker: string; source: string; mayShare: boolean; mayHost: boolean }
+interface Manifest { name: string; maker: string; licence: string; source: string; mayShare: boolean; mayHost: boolean }
 export const manifest = (id: string) => JSON.parse(readFileSync(resolve(repo, 'programs', id, 'manifest.json'), 'utf8')) as Manifest;
 /** A program that we may not give away stops the build. */
-export function readSample(id: string, { name, maker, source, mayShare, mayHost } = manifest(id)): Omit<Sample, 'url' | 'bytes'> {
+export function readSample(id: string, { name, maker, licence, source, mayShare, mayHost } = manifest(id)): Omit<Sample, 'url' | 'bytes'> {
   if (!mayShare || !mayHost) throw new Error(`programs/${id}/manifest.json does not let us serve it`);
-  // A maker's own page is a better place than a file to download.
-  return { id, name, maker, source: source.endsWith('.zip') ? new URL(source).origin : source };
+  const file = source.endsWith('.zip');
+  // Its maker asked for a link to his page, and for one to his own download beside our copy.
+  return { id, name, maker, ...(/^[\w.+-]+$/.test(licence) && { licence }), source: file ? new URL(source).origin : source, ...(file && { download: source }) };
 }
-/** The form of src/local/sccv/sccv.pack: one line that names the files, then their bytes. */
-export function packSample(id: string): Uint8Array {
+
+type Named = [name: string, bytes: Uint8Array];
+/** Every file that the list of this program names, and no other one, each with the right hash. Else the build stops. */
+function check(id: string, from: string, files: Named[]): Named[] {
+  const sha = new Map(readFileSync(resolve(from, id, 'FILES.sha256'), 'utf8').split('\n').flatMap((line) => { const [, hash, name] = /^(\w{64}) {2}(?:files|book)\/(.+)$/.exec(line) ?? []; return hash && name ? [[name, hash] as const] : []; }));
+  const wrong = files.filter(([name, bytes]) => sha.get(name) !== createHash('sha256').update(bytes).digest('hex')).map(([name]) => name);
+  const missing = [...sha.keys()].filter((name) => !files.some(([here]) => here === name));
+  if (!sha.size || wrong.length || missing.length || files.length !== sha.size) throw new Error(`programs/${id}/FILES.sha256: wrong ${wrong.join(', ')}; missing ${missing.join(', ')}`);
+  return files;
+}
+/** What is in a pack: one line that names the files, then their bytes. */
+function unpack(pack: Uint8Array): Named[] {
+  const all = gunzipSync(pack);
+  let at = all.indexOf(10) + 1;
+  const { files } = JSON.parse(all.subarray(0, at).toString()) as { files: [name: string, length: number][] };
+  return files.map(([name, length]) => [name, all.subarray(at, at += length)]);
+}
+/** The form of src/local/sccv/sccv.pack. `from`: where the programs stand. */
+export function packSample(id: string, from = resolve(repo, 'programs')): Uint8Array {
   const served = SERVED[id];
-  if (served) return readFileSync(resolve(repo, served));
-  const files = ['files', 'book'].flatMap((part) => {
-    const from = resolve(repo, 'programs', id, part);
-    return existsSync(from) ? readdirSync(from).sort().map((name) => [name, readFileSync(resolve(from, name))] as const) : [];
-  });
+  if (served) { const pack = readFileSync(resolve(repo, served)); check(id, from, unpack(pack)); return pack; }
+  const files = check(id, from, ['files', 'book'].flatMap((part) => {
+    const folder = resolve(from, id, part);
+    return readdirSync(folder).sort().map((name): Named => [name, readFileSync(resolve(folder, name))]);
+  }));
   const head = JSON.stringify({ program: id, files: files.map(([name, bytes]) => [name, bytes.length]) });
   return gzipSync(Buffer.concat([Buffer.from(`${head}\n`), ...files.map(([, bytes]) => bytes)]), { level: 9 });
 }
@@ -61,8 +80,28 @@ function samples(): Plugin {
   };
 }
 
+const READER = 'virtual:fresh-reader';
+/** wasm-bindgen writes a module that can hold one reader for ever. The same lines inside a function give a new one each time. */
+export function freshReader(): Plugin {
+  return {
+    name: 'setup-fresh-reader',
+    resolveId: (id) => (id === READER ? `\0${READER}` : undefined),
+    load(id) {
+      if (id !== `\0${READER}`) return;
+      const file = resolve(import.meta.dirname, '../learn/rules/watch.js');
+      this.addWatchFile(file);
+      // Behind this line stands only the way that fetches the reader, and we bring it along.
+      const [lines, rest] = readFileSync(file, 'utf8').split('\nlet __wbg_init_promise;');
+      const parts = ['ask', 'keep', 'forget'];
+      if (!rest || !lines!.includes('\nfunction initSync(') || parts.some((name) => !lines!.includes(`\nexport function ${name}(`))) throw new Error('watch.js has another form now');
+      return `export default function fresh(module) {\n${lines!.replace(/^export function/gm, 'function')}\ninitSync({ module });\nreturn { ${parts.join(', ')} };\n}`;
+    },
+  };
+}
+
 export const withSetup = <T extends UserConfig>(config: T): T => {
   const rolldownOptions = config.build?.rolldownOptions;
   const input = { ...(rolldownOptions?.input as Record<string, string>), setup: 'setup/index.html' };
-  return { ...config, plugins: [...(config.plugins ?? []), samples()], build: { ...config.build, rolldownOptions: { ...rolldownOptions, input } } };
+  const inWorkers = config.worker?.plugins;
+  return { ...config, plugins: [...(config.plugins ?? []), samples(), freshReader()], worker: { ...config.worker, plugins: () => [...(inWorkers?.() ?? []), freshReader()] }, build: { ...config.build, rolldownOptions: { ...rolldownOptions, input } } };
 };
