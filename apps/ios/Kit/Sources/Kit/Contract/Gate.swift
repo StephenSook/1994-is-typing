@@ -166,6 +166,41 @@ public struct UndoPreview: Contracted, Equatable {
   }
 }
 
+// MARK: What a visitor asks of the database, before the credential is added. Without shop_id it is about the only shop.
+
+public struct TakeKeyboard: Contracted, Equatable {
+  public var request_id: String, shop_id: String?
+  public func check() throws {
+    try Rule.shop(shop_id)
+    try Rule.uuid(request_id, "request_id")
+  }
+}
+public struct RestoreCopy: Contracted, Equatable {
+  public var request_id: String, rev: Int, expected_head: Int, shop_id: String?
+  public func check() throws {
+    try Rule.shop(shop_id)
+    try Rule.uuid(request_id, "request_id")
+    try Rule.count(rev, "rev")
+    try Rule.count(expected_head, "expected_head")
+  }
+}
+public struct PreviewUndo: Contracted, Equatable {
+  public var target_job_id: String, expected_head: Int, shop_id: String?
+  public func check() throws {
+    try Rule.shop(shop_id)
+    try Rule.uuid(target_job_id, "target_job_id")
+    try Rule.count(expected_head, "expected_head")
+  }
+}
+public struct PauseLine: Contracted, Equatable {
+  public var reason: String, shop_id: String?
+  public func check() throws { try Rule.shop(shop_id) }
+}
+public struct ResumeLine: Contracted, Equatable {
+  public var shop_id: String?
+  public func check() throws { try Rule.shop(shop_id) }
+}
+
 public struct ScreenError: Contracted, Equatable {
   public enum Code: String, Codable, Sendable { case odd_size, unknown_mode, too_short, unknown_letter }
   public var code: Code, rows: Int?, cols: Int?, mode: Int?, want: Int?, got: Int?, row: Int?, col: Int?, byte: Int?
@@ -233,6 +268,7 @@ public enum Schemas {
     "LiveEvent": pass(LiveEvent.self), "ClientMessage": pass(ClientMessage.self), "DoorRequest": pass(DoorRequest.self), "DoorAnswer": pass(DoorAnswer.self),
     "CutRequest": pass(CutRequest.self), "CutAnswer": pass(CutAnswer.self), "CutStatus": pass(CutStatus.self), "WakeRequest": pass(WakeRequest.self),
     "WakeAnswer": pass(WakeAnswer.self), "GuestShop": pass(GuestShop.self), "Diff": pass(Diff.self), "UndoPreview": pass(UndoPreview.self),
+    "TakeKeyboard": pass(TakeKeyboard.self), "RestoreCopy": pass(RestoreCopy.self), "PreviewUndo": pass(PreviewUndo.self), "PauseLine": pass(PauseLine.self), "ResumeLine": pass(ResumeLine.self),
     "ScreenError": pass(ScreenError.self), "FileError": pass(FileError.self), "BadByte": pass(BadByte.self), "BadLetter": pass(BadLetter.self),
     "Phase": pass(Phase.self), "ScreenEvidence": pass(ScreenEvidence.self),
   ]

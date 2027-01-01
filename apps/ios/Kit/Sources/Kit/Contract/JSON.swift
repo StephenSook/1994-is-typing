@@ -115,6 +115,7 @@ enum Rule {
     let versioned = shaped && "12345678".contains(parts[2].first!) && "89abAB".contains(parts[3].first!)
     try need(shaped && (versioned || zero || full), "\(name) is not a uuid")
   }
+  static func shop(_ v: String?) throws { if let v { try uuid(v, "shop_id") } }
   static func sha(_ v: String, _ name: String) throws { try need(v.utf8.count == 64 && v.utf8.allSatisfy { isHex($0) }, "\(name) is not a sha-256 in lower-case hex") }
   static func hex(_ v: String, _ name: String) throws { try need(v.utf8.count % 2 == 0 && v.utf8.allSatisfy { isHex($0) }, "\(name) is not lower-case hex") }
   static func hexes(_ v: [String: String], _ name: String) throws { for (k, x) in v { try hex(x, "\(name).\(k)") } }

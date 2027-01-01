@@ -12,6 +12,7 @@ public struct JobInSnapshot: Contracted, Equatable {
     try Rule.positive(stateVersion, "stateVersion")
     try Rule.count(queuePosition, "queuePosition")
     try receipt?.check()
+    try need(receipt.map { $0.jobId == id && $0.kind == kind } ?? true, "the receipt of another job or kind")
     try need(state != .saved || receipt != nil, "saved needs its receipt")
     try need(state != .waiting || queuePosition != nil, "waiting needs its place in line")
   }

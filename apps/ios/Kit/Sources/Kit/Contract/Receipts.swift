@@ -170,7 +170,7 @@ public struct RecordRow: Contracted, Equatable, Hashable, Identifiable {
   public var rev: Int, formId: String, key: String, rowVersion: Int, hash: String, values: Vals, copy: String
   public var id: String { key }
   public func check() throws {
-    try Rule.positive(rev, "rev")
+    try Rule.count(rev, "rev")
     try Rule.id(formId, "formId")
     try Rule.text(key, "key")
     try Rule.positive(rowVersion, "rowVersion")

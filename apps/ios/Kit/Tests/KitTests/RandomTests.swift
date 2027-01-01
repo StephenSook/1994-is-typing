@@ -249,6 +249,8 @@ import Testing
 
   /// The shop said no to these or took them back, and the phone heard it, also when it could not write that down before it died.
   private var heardNo: Set<String> = []
+  /// The contract refuses the receipt of another job. The phone cannot read a message with one, so it has heard nothing of it.
+  private func unreadable(_ job: JobInSnapshot) -> Bool { job.receipt.map { $0.jobId != job.id } ?? false }
   private func hear(_ job: JobInSnapshot) {
     if [.refused, .undone].contains(job.state) { heardNo.insert(job.id) }
     let newest = job.stateVersion >= told[job.id] ?? 0
@@ -268,6 +270,8 @@ import Testing
     guard let socket, socket.closed == 0, let shop = here, !shop.over, !offline, !fuse.dead else { missed = true; return }
     seq += 1
     switch body {
+    case .snapshot(let shot) where shot.jobs.contains(where: unreadable): missed = true
+    case .job(let event) where unreadable(event.job): missed = true
     case .snapshot(let shot):
       for job in shot.jobs { hear(job) }
       if station.mine.contains(where: { entry in told[entry.id] != nil && !shot.jobs.contains { $0.id == entry.id } }) { saw("picture without a known job") }

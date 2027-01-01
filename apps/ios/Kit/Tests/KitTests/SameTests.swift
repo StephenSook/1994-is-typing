@@ -103,9 +103,10 @@ import Testing
     case "a practice copy": job.receipt!.place = .practice
     default: job.receipt!.rev = 99
     }
-    // The contract lets no event with a receipt from after the head through, and the client no such answer about another entry.
-    // So what can come, comes over both ways.
-    if how != "after the head" { two.world.say(.job(.init(headRev: 41, job: job)), 2) }
+    // The contract lets no event with the receipt of another entry or from after the head through, and the client no such answer.
+    // So what can come, comes over both ways. The phone throws the first one away, and finds out at the next one that a number is missing.
+    #expect(((try? job.check()) == nil) == ["another entry", "another kind"].contains(how))
+    if how != "after the head" { two.world.say(.job(.init(headRev: 41, job: job)), 2); two.world.say(.here, 3) }
     two.world.jobs[id] = job
     _ = try? await two.station.read(id)
     // Only one of them speaks about these words. The others say nothing about them, so nobody is sent to look, and the shop is asked again.

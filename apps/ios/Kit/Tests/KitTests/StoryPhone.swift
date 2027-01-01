@@ -4,6 +4,12 @@ import Foundation
 import Testing
 @testable import Kit
 
+private extension [String: JSON] {
+  /// The jobs of a snapshot, or the job that the event itself is.
+  var jobs: [[String: JSON]] { if case .list(let all)? = self["jobs"] { all.compactMap { if case .object(let job) = $0 { job } else { nil } } } else { [self] } }
+  var hasForeignReceipt: Bool { if case .object(let receipt)? = self["receipt"] { receipt["jobId"] != self["id"] || receipt["kind"] != self["kind"] } else { false } }
+}
+
 struct StoryError: Error, CustomStringConvertible {
   let description: String
   init(_ text: String) { description = text }
@@ -181,8 +187,9 @@ extension JSON {
     standing = nil
     try await until("the live line is open") { socket?.closed == 0 }
     let message = JSON.object(event.merging(["shopId": .text(other ? newNumber() : station.shop!.shopId), "fence": .number(2)]) { $1 })
-    // A message that the contract does not allow would be dropped without a word, and the story would prove nothing.
-    _ = try Contract.read(LiveEvent.self, from: message)
+    // A message that the contract does not allow would be dropped without a word, and the story would prove nothing. One thing in the
+    // stories is such a message, and it has to be dropped: the receipt of another job or kind.
+    if event.jobs.contains(where: \.hasForeignReceipt) { #expect(throws: ContractError.self) { try Contract.read(LiveEvent.self, from: message) } } else { _ = try Contract.read(LiveEvent.self, from: message) }
     socket!.onMessage?(String(decoding: try Contract.write(message), as: UTF8.self))
     await quiet()
   }
