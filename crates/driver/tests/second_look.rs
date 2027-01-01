@@ -175,3 +175,17 @@ fn what_the_map_types_at_reopening_is_not_left_over() {
     let form = drawn_empty("alankar").put(1, 60, "SELECT MODE").put(6, 18, "MISC").at(8, 14);
     assert_eq!(w.until(&form), Action::Key(text("SAMPLE, MARIA MAPLE")));
 }
+
+/// Recorded pages, and a map with a key that leaves the form once more. The menu does not react to it.
+#[test]
+fn a_step_is_no_end_when_the_last_key_changed_nothing() {
+    let mut extra = map("sccv");
+    let esc = Key::Key(NamedKey::Esc);
+    extra.leave_keys.push(contract::KeyStep { press: esc.clone(), wait_for: Some("Clientes".into()), line: None });
+    let mut w = Watch::sccv_with(extra, &vals(SCCV));
+    w.walk(&to_the_save_question());
+    w.walk(&to_the_file_check()[..3]);
+    w.walk(&[(13416, Action::Key(esc)), (13416, Action::CheckFiles), (13416, Action::Reopen), (0, Action::Key(ENTER))]);
+    w.walk(&[(14545, Action::Key(text("23"))), (15158, Action::Key(ENTER))]);
+    assert!(matches!(w.until(&recorded(15217)), Action::ScreenVerified(_)));
+}

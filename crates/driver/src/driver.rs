@@ -112,11 +112,15 @@ impl Driver {
     /// The last key changed nothing. It is never pressed again: the program can still take it.
     fn nothing_happened(&mut self, screen: &Screen) -> Action {
         let last = Phase { tries: PATIENCE, ..self.phase };
-        let end = match decide(&self.plan, &self.memory, screen, last).0 {
-            Action::Key(_) | Action::Wait => Action::Unsure("the old program did not react to the last key".into()),
-            end => end,
-        };
-        self.over(end)
+        match decide(&self.plan, &self.memory, screen, last).0 {
+            // A screen that did not change proves nothing either.
+            Action::Key(_) | Action::Wait | Action::ScreenVerified(_) => {
+                self.over(Action::Unsure("the old program did not react to the last key".into()))
+            }
+            // These are steps and no ends. The program was at its menu already, so nothing had to change.
+            Action::StartChecking | Action::CheckFiles | Action::Reopen => self.decide(screen),
+            end => self.over(end),
+        }
     }
 
     fn over(&mut self, end: Action) -> Action {
