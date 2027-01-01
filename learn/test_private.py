@@ -2,7 +2,7 @@
 
 It needs no old program and no container: the two other sides are played by small stand-ins.
 """
-import ast, concurrent.futures, contextlib, io, json, os, pathlib, pty, re, subprocess, sys, tempfile, types, unittest
+import ast, concurrent.futures, contextlib, io, json, os, pathlib, pty, re, subprocess, sys, tempfile, types, unittest, unittest.mock as mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ask, cloud, learn, one, out, ready, texts
@@ -656,6 +656,18 @@ class Map(unittest.TestCase):
             box, _ = took(dict(S=same, N=same))
             self.assertEqual((sorted(box["choices"]), box.get("further")), (["N", "S"], None))
 
+    def test_the_first_record_is_looked_for_with_its_own_values(self):
+        """Red before: S went out of the values after the record with S was saved, and then no screen showed that record."""
+        k = learn.Learner.__new__(learn.Learner)
+        k.menu_steps, k.path, k.split, k.a = learn.steps_of(["Enter"]), 1, 0, types.SimpleNamespace(show=[])
+        k.boxes, k.columns, k.base, k.say = [dict(key="group", column="G")], dict(key="G"), dict(group="N"), lambda *_: None
+        k.pair, k.s, k.form_opened = (dict(after="folder", values=dict(group="S")), None), types.SimpleNamespace(given_row=0), None
+        k.build, k.setup, k.new, seen = lambda way: dict(map="m"), lambda **_: None, lambda part: part, []
+        k.proof = lambda m, values, *_: seen.append(values) or dict(state="saved", openedAgain=True)
+        with mock.patch.object(learn, "open_again", lambda setup, m, values, *_: seen.append(values) or dict(typed=True, stop=None)):
+            k.reopen()
+        self.assertEqual(seen, [dict(group="S")] * 2)
+
     def test_the_value_of_a_box_does_not_belong_in_the_keys_back(self):
         k = learn.Learner.__new__(learn.Learner)
         k.boxes, k.columns = [dict(key="name", column="NAME"), dict(key="code", column="CODE")], dict(key="NAME")
@@ -741,8 +753,8 @@ class Letters(unittest.TestCase):
             """The box shows another letter for ^ and the text stops there."""
             bad = v["a"].find("^")
             if bad < 0:
-                return dict(after="x", stop=None, at_box=None, sent={}, shown={(3, 3, 30): v["a"]}, row=dict(A=v["a"]))
-            return dict(after="x", stop="s", at_box="a", sent=dict(a="^"), shown={(3, 3, 30): v["a"][:bad] + "?"}, row={})
+                return dict(after="x", stop=None, at_box=None, sent={}, values=v, shown={(3, 3, 30): v["a"]}, row=dict(A=v["a"]))
+            return dict(after="x", stop="s", at_box="a", sent=dict(a="^"), values=v, shown={(3, 3, 30): v["a"][:bad] + "?"}, row={})
 
         k.pair, k.with_values, k.my_row = [run(k.base)], lambda vs: [run(v) for v in vs], lambda g: g["row"]
         k.prove_letters()
