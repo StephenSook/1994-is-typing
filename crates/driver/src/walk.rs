@@ -1,6 +1,6 @@
 //! One look, one answer. This file holds the order of the steps and every rule for a key.
 use crate::page::{Memory, Page, Question, Trouble};
-use crate::plan::Plan;
+use crate::plan::{Plan, says_no};
 use crate::{Action, words};
 use contract::{Key, KeyStep, NamedKey, Phase, Step};
 use screen::Screen;
@@ -218,6 +218,11 @@ fn answer(page: &Page, step: Step, at: At) -> Option<Next> {
         let Some(question) = page.find(&a.when_shown, a.line.as_ref()) else { continue };
         if let Some(stop) = dangerous(page, &question) {
             return Some(stop);
+        }
+        // The map may know only a part of the words. A line without a frame can hold the words of something else.
+        if question.framed && words::about_printing(&question.words) && !a.press.iter().all(says_no) {
+            let why = format!("the map would not say no to the printer: {}", page.told(&question.words));
+            return Some(Soon(Action::NeedsPerson(why)));
         }
         if let Err(trouble) = if form_is_open { page.check(question.area.as_ref()) } else { Ok(()) } {
             return Some(tell(page, trouble, None));

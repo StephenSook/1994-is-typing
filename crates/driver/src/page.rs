@@ -27,6 +27,8 @@ pub(crate) struct Question {
     /// None when its words stand on the form all the time, like a title.
     pub area: Option<Area>,
     pub words: String,
+    /// It stands in its own line or in a window, so all these words belong to it.
+    pub framed: bool,
 }
 
 /// What is wrong with the form while it is filled.
@@ -220,23 +222,24 @@ impl<'a> Page<'a> {
             let there = !words.starts_with(' ') && squeezed(&words) == line.text;
             let (row, col) = (usize::from(line.row), usize::from(line.col));
             let area = Area { rows: row..row + 1, cols: col..col + usize::from(line.width) };
-            return there.then(|| Question { area: Some(area), words: squeezed(&words) });
+            return there.then(|| Question { area: Some(area), words: squeezed(&words), framed: true });
         }
         let (row, text, words) = self.lines.iter().enumerate().find_map(|(r, l)| {
             let text: Vec<char> = l.chars().collect();
             locate(&text, cue).map(|at| (r, text, at))
         })?;
         if self.on_the_form(cue, Some(row)) {
-            return Some(Question { area: None, words: squeezed(&self.lines[row]) });
+            return Some(Question { area: None, words: squeezed(&self.lines[row]), framed: false });
         }
         let in_a_box = |c: usize| self.plan.map.boxes.iter().any(|b| inside(b.at, row as u8, c as u8));
         let area = self.since_good().and_then(|cells| window::around(&cells, row, &words));
+        let framed = area.is_some();
         let area = area.unwrap_or_else(|| window::line(&text, row, &words, in_a_box));
         // Without the lines of its frame.
         let word = |c: char| if ('\u{2500}'..='\u{259f}').contains(&c) { ' ' } else { c };
         let part = |l: &String| l.chars().map(word).skip(area.cols.start).take(area.cols.len()).collect::<String>();
         let words = self.lines.iter().skip(area.rows.start).take(area.rows.len()).map(part).collect::<Vec<_>>().join(" ");
-        Some(Question { words: squeezed(&words), area: Some(area) })
+        Some(Question { words: squeezed(&words), area: Some(area), framed })
     }
 
     /// Do these words stand on the form all the time, in this row or in any?

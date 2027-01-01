@@ -1,6 +1,6 @@
 //! What a map and a job ask for, checked once before the first key.
 use crate::{Action, words};
-use contract::{Checked, FormMap, Job, Key, KeyStep, NamedKey, OpenBy, Place, QuestionLine, ReadBack, Rows};
+use contract::{Checked, FormMap, Job, Key, NamedKey, OpenBy, Place, QuestionLine, ReadBack, Rows};
 use std::collections::BTreeSet;
 
 pub(crate) struct Plan {
@@ -133,15 +133,19 @@ fn check_keys(map: &FormMap) -> Result<(), Action> {
     if chains.iter().any(|c| c.first().is_some_and(|s| s.wait_for.as_ref().is_none_or(|w| w.trim().is_empty()))) {
         return person("a key of the map would go in without looking at the screen first");
     }
-    let steps = chains.into_iter().flatten().map(|s: &KeyStep| (s.wait_for.as_deref(), s.line.as_ref(), std::slice::from_ref(&s.press)));
-    let answers = map.after_save_answers.iter().map(|a| (Some(a.when_shown.as_str()), a.line.as_ref(), a.press.as_slice()));
-    for (cue, line, press) in steps.chain(answers) {
-        check_question(map, cue, line, press)?;
+    for s in chains.into_iter().flatten() {
+        let cue = s.wait_for.as_deref();
+        // "F2-print" in a menu line is no question.
+        let asks = s.line.is_some() || cue.is_some_and(|c| c.contains('?'));
+        check_question(map, cue, s.line.as_ref(), std::slice::from_ref(&s.press), asks)?;
+    }
+    for a in &map.after_save_answers {
+        check_question(map, Some(&a.when_shown), a.line.as_ref(), &a.press, true)?;
     }
     Ok(())
 }
 
-fn check_question(map: &FormMap, cue: Option<&str>, line: Option<&QuestionLine>, press: &[Key]) -> Result<(), Action> {
+fn check_question(map: &FormMap, cue: Option<&str>, line: Option<&QuestionLine>, press: &[Key], asks: bool) -> Result<(), Action> {
     if let Some(danger) = map.danger_keys.iter().find(|d| press.contains(&d.press)) {
         return person(format!("the map presses the key that the program calls '{}'", danger.label));
     }
@@ -149,15 +153,13 @@ fn check_question(map: &FormMap, cue: Option<&str>, line: Option<&QuestionLine>,
     if words::dangerous(words) {
         return person(format!("the map answers a question that nobody but a person may answer: {words}"));
     }
-    // Only a question can be answered with no. "F2-print" in a menu line is none.
-    let asks = line.is_some() || words.contains('?');
     if asks && words::about_printing(words) && !press.iter().all(says_no) {
         return person(format!("the map would not say no to the printer: {words}"));
     }
     Ok(())
 }
 
-fn says_no(key: &Key) -> bool {
+pub(crate) fn says_no(key: &Key) -> bool {
     match key {
         Key::Key(key) => *key == NamedKey::Esc,
         Key::Text(text) => text.eq_ignore_ascii_case("n"),

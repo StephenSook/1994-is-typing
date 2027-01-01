@@ -347,3 +347,39 @@ fn a_number_that_exists_is_not_taken() {
     let (mut w, form) = typed();
     unsure(&w.until(&form.put(11, 35, "  7").at(14, 45)), "does not take the value in the box 'number'");
 }
+
+/// Maps with one more answer. No screen: such a map is refused before the first key.
+#[test]
+fn a_map_never_says_yes_to_writing_over_or_printing() {
+    let start = |words: &str, press: Key| {
+        let mut bad = map("sccv");
+        bad.after_save_answers.push(contract::Answer { when_shown: words.to_owned(), press: vec![press], line: None });
+        driver::Driver::new(&bad, &job(&bad, &vals(SCCV)), Some("23")).err()
+    };
+    for words in [
+        "Overwrite the old record (Y/N)?",
+        "Replace it (Y/N)?",
+        "Substituir (S/N)?",
+        "Sobrescrever",
+        "Void this sale",
+        "Encerrar o dia",
+        "Datensatz überschreiben",
+        "End of day",
+        "Écraser la fiche",
+        "Anular la venta",
+        "Print the receipt (Y/N)",
+        "Imprimir recibo",
+    ] {
+        assert!(matches!(start(words, text("Y")), Some(Action::NeedsPerson(_))), "{words}");
+    }
+    assert_eq!(start("Print the receipt (Y/N)", text("N")), None);
+    assert_eq!(start("Cancel the trip or go on", text("N")), None);
+}
+
+/// The real form of Alankar with a DRAWN window. The map knows a part of its words, and the window is about the printer.
+#[test]
+fn a_window_about_the_printer_is_answered_no() {
+    let (mut w, full) = drawn_form("alankar", &sample("alankar"));
+    let end = w.until(&window(&full, (9, 18), 44, "- Notice", &["Receipt is not found", "Print a new one ?", "", ""]));
+    assert!(matches!(&end, Action::NeedsPerson(why) if why.contains("printer")), "{end:?}");
+}
