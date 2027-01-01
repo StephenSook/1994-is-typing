@@ -1,6 +1,8 @@
 // What does each text box of our five programs make of small letters? Each letter is typed into the box of the unchanged program, read from
 // its screen and wiped again. Then a few small letters stay there, the record is saved, and the file is read.
 //   pnpm exec node spikes/eac/boxes.mjs [id ...]     into spikes/eac/boxes.json
+// And does the name index of Alankar and fluxo-caixa change a byte? Two names with signs, digits and accents, and how they stand in the index:
+//   pnpm exec node spikes/eac/boxes.mjs keys         into spikes/eac/keys.json
 /* eslint-disable no-console */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -24,6 +26,9 @@ const OTHER = {
   dhpos: { stock: '900099', tax: '0', price: '4.50', sale: '3.95' },
   fluxo: { number: '1001', agency: '101', opening: '1234,56', now: '987,65', since: '05/06/2027' },
 };
+const NAMES = { alankar: ['name', 'ADDRESS.CDX'], fluxo: ['account', 'BANCONT.NTX'] };
+/** Letters that both code pages have. */
+const SIGNS = [" Z.Y-X'W,V, U/T&S(R)Q[P]  O", '01234567890 \u00e1\u00e0\u00e2\u00e9\u00ea\u00ed\u00f3\u00f4\u00fa\u00fc\u00e7\u00f1\u00c9\u00dc\u00c7\u00d1'];
 const hex = (b) => Buffer.from(b).toString('hex');
 function table(d) {
   const [start, size] = [d.readUInt16LE(8), d.readUInt16LE(10)];
@@ -34,7 +39,7 @@ function table(d) {
 /** Without the empty cells around it. The cash register fills an empty box with the sign 16 hex. */
 const trimmed = (b) => { const s = [...b]; while (s.length && [0, 22, 32].includes(s.at(-1))) s.pop(); while ([22, 32].includes(s[0])) s.shift(); return s; };
 
-async function one(id) {
+async function one(id, name) {
   const here = join(root, 'programs', id);
   const [map, form, manifest] = ['map', 'form', 'manifest'].map((n) => json(join(here, `${n}.json`)));
   const high = HIGH[map.text.input.table];
@@ -80,7 +85,10 @@ async function one(id) {
       todo.shift();
       const size = Math.min(box.at[2], box.maxBytes);
       let typed = OTHER[id][box.key] ?? '';
-      if (plain.includes(box.key)) {
+      const named = name && box.key === NAMES[id][0];
+      if (named) typed = name;
+      else if (name && plain.includes(box.key)) typed ||= 'X';
+      if (!name && plain.includes(box.key)) {
         const letters = {};
         for (const c of AZ + [...ACCENTS].filter((a) => high.includes(a)).join('')) {
           const before = String(cells(s, box.at));
@@ -99,7 +107,8 @@ async function one(id) {
       await pc.type(typed);
       s = await pc.still();
       if (inside(s, box.at)) { await pc.key('Enter'); s = await pc.still(); }
-      if (found[box.key]) found[box.key].shown = hex(trimmed(cells(s, box.at)));
+      if (named) found.name = { typed: hex([...name].map(toByte)), shown: hex(cells(s, box.at)).replace(/(20)+$/, '') };
+      if (!name) if (found[box.key]) found[box.key].shown = hex(trimmed(cells(s, box.at)));
     }
     await steps(map.endKeys);
     for (let i = 0; i < 4 && await ask(); i++); // eslint-disable-line no-empty
@@ -107,6 +116,14 @@ async function one(id) {
     await pc.still(600);
     const disk = await pc.files();
     const [old, now] = [book, disk].map((list) => list.find(([n]) => n === map.file)[1]);
+    if (name) {
+      const index = NAMES[id][1];
+      const [was, is] = [book, disk].map((list) => list.find(([n]) => n === index)[1]);
+      const row = [old, now].map(table);
+      const key = Buffer.from(found.name.shown, 'hex');
+      assert.equal(row[1].length, row[0].length + 1, id);
+      return { ...found.name, file: hex(row[1].at(-1)[map.boxes.find((b) => b.key === NAMES[id][0]).column]).replace(/(20)+$/, ''), index, inTheIndex: is.includes(key) && !was.includes(key) };
+    }
     for (const [key, box] of Object.entries(found)) {
       if (id === 'dhpos') {
         // Its table is no dBase file. The new bytes are looked for, and they were not there before.
@@ -126,12 +143,16 @@ async function one(id) {
   } finally { await pc.close(); }
 }
 
-const ids = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(OTHER);
-const path = join(root, 'spikes/eac/boxes.json');
+const keys = process.argv[2] === 'keys';
+const ids = keys ? Object.keys(NAMES) : process.argv.length > 2 ? process.argv.slice(2) : Object.keys(OTHER);
+const path = join(root, keys ? 'spikes/eac/keys.json' : 'spikes/eac/boxes.json');
 let bad = 0;
 let told = {};
 try { told = json(path); } catch { /* the first run */ }
-for (const id of ids) try { told[id] = await one(id); } catch (error) { bad++; console.log('STOPPED', id, error.message); }
+for (const id of ids) try {
+  if (!keys) told[id] = await one(id);
+  else { told[id] = []; for (const name of SIGNS) { told[id].push(await one(id, name)); console.log(id, told[id].at(-1)); } }
+} catch (error) { bad++; console.log('STOPPED', id, error.message); }
 writeFileSync(path, `${JSON.stringify(told, null, 1)}\n`);
 await end();
 process.exit(bad ? 1 : 0);

@@ -48,6 +48,33 @@ add('pair-6', 'SAMPLE, JOSE ABACATE', { on: 'camera3-eac-pair-1', cpf: '11122240
 // What somebody writes as Maria and as José comes from our form in capitals. Each screen is kept too, for the test of the phone's gate.
 add('maria', 'SAMPLE, MARIA', { film: true });
 add('jose', 'SAMPLE, JOSÉ', { film: true });
+// Signs and digits, each at two different places at least, and the letters around them differ so that each byte of the key has its place.
+add('sign-1', 'A.B-C,D, E/F&G(H)I[J]K{L}M  N O');
+add('sign-2', '{Z}Y  X[W]V(U)&T/S, R,Q-P.O N');
+add('sign-3', '0A1B2C3D4E5F6G7H8I9J SAMPLE');
+add('sign-4', 'SAMPLE 9 K8L7M6N5O4P3Q2R1S0T');
+add('sign-5', '!A"B#C$D%E*F+G:H;I=J?K@L\\M_N|O<P>');
+add('sign-6', '>Z<Y|X_W\\V@U?T=S;R:Q+P*O%N$M#L"K!');
+add('sign-7', undefined, { typed: ' SAMPLE, ANA' });
+add('sign-8', undefined, { typed: '  .SAMPLE, ANA' });
+add('sign-9', 'JOSE A. SILVA');
+add('sign-10', 'ANA-MARIA SILVA');
+add('sign-11', 'VIDEO 2000');
+add('sign-12', undefined, { typed: "D'AVILA, SAMPLE" });
+// Can the box hold an apostrophe at all? Before a space, before letters that take no accent, twice, before a sign and a digit.
+add('sign-13', undefined, { typed: "SAMPLE ' X 'B''C '.'-'1'2 Y" });
+add('sign-14', undefined, { typed: "'S'T ''  ',SAMPLE' " });
+// The other three that wait, twice and before a space, as the apostrophe came out of two.
+add('sign-15', undefined, { typed: 'SAMPLE ``A ^^B ~~C ` D ^ E ~ F' });
+add('sign-16', undefined, { typed: '~~X ^^Y ``Z ~. ^- `5 SAMPLE' });
+// Names that differ only in a sign, one after the other in one book.
+const SECOND = '11122240090';
+add('sign-pair-1', 'A. SILVA');
+add('sign-pair-2', 'A SILVA', { on: 'camera3-eac-sign-pair-1', cpf: SECOND });
+add('sign-pair-3', 'A SILVA');
+add('sign-pair-4', 'A. SILVA', { on: 'camera3-eac-sign-pair-3', cpf: SECOND });
+add('sign-pair-5', 'ANA MARIA SILVA', { on: 'camera3-eac-sign-10', cpf: SECOND });
+add('sign-pair-6', 'JOSE A.  SILVA', { on: 'camera3-eac-sign-9', cpf: SECOND });
 // The four signs that wait for the next letter. `typed` is what is pressed, and the name is what the box shows after it.
 add('dead-1', undefined, { typed: "SAMPLE 'a'e'i'o'u'c'A'E'I'O'U'C X" });
 add('dead-2', undefined, { typed: 'SAMPLE `a`A^a^e^o^A^E^O~a~o~A~O X' });
@@ -158,6 +185,7 @@ async function one({ id, values, typed, on, film }, done) {
     await recorded?.begin();
     await steps(pc, map.pathKeys);
     let s = await pc.shows(map.expectTitle.text);
+    let stands = ''; // the name with the spaces in front of it
     let steady; // the cursor and the letters after each press of the name
     for (const box of map.boxes) {
       const want = values[box.key];
@@ -167,6 +195,7 @@ async function one({ id, values, typed, on, film }, done) {
         steady = [];
         for (const c of typed ?? want) { await pc.type(c); const now = await pc.still(); steady.push([c, toByte(c).toString(16), trimmed(cellsOf(now, box.at)).map(toLetter).join('')]); }
         values.name = trimmed(cellsOf(await pc.still(), box.at)).map(toLetter).join('');
+        stands = cellsOf(await pc.still(), box.at).map(toLetter).join('').trimEnd();
         if (!typed && values.name !== want) console.log(`${id}: the box shows ${values.name}, typed was ${want}`);
       } else if (want) await pc.type(want);
       s = await pc.still();
@@ -182,7 +211,10 @@ async function one({ id, values, typed, on, film }, done) {
     await steps(pc, map.openRow.keys);
     s = await pc.still();
     const again = Object.fromEntries(map.boxes.map((b) => [b.key, shownIn(s, b)]));
+    // A space in front belongs to the name.
+    if (/^ /.test(typed ?? values.name)) again.name = cellsOf(s, map.boxes[0].at).map(toLetter).join('').trimEnd();
     if (film) writeFileSync(join(root, 'crates/mobile/tests/recorded', `${id.replace('-eac', '')}.json`), `${JSON.stringify({ values, screens: recorded.told() })}\n`);
+    if (/^ /.test(typed ?? values.name)) values.name = stands;
     const ms = Math.round(performance.now() - began);
     const disk = await pc.files();
     for (const [name, bytes] of fixed) assert(disk.find(([n]) => n === name)[1].equals(bytes), `${name} is changed`);
@@ -215,7 +247,7 @@ try {
     if (save.sha !== kept.sha) { bad++; console.log(JSON.stringify([save.changes, kept.changes])); }
   } else if (what === 'write') {
     const done = new Map();
-    const told = only.length ? json(join(saves, 'camera3-eac.json')) : { made: 'spikes/eac/run.mjs', saves: {} };
+    const told = { made: 'spikes/eac/run.mjs', saves: {} };
     for (const job of jobs.filter((j) => !only.length || only.includes(j.id.replace('camera3-eac-', '')))) {
       try {
         const { save, steady, extra } = await one(job, done);
@@ -224,6 +256,8 @@ try {
         console.log('kept', job.id, save.run.values.name, '|', extra.name, '|', extra.key ?? 'NO KEY', extra.keys, 'keys of', extra.rows, 'rows');
       } catch (error) { bad++; told.saves[job.id] = { stopped: error.message.split('\n')[0] }; console.log('STOPPED', job.id, error.message); }
     }
+    // Read only now: two runs side by side each put their own saves in.
+    if (only.length) told.saves = { ...json(join(saves, 'camera3-eac.json')).saves, ...told.saves };
     writeFileSync(join(saves, 'camera3-eac.json'), `${JSON.stringify(told, null, 1)}\n`);
   } else { bad++; console.log('control or write'); }
 } finally { await end(); }
