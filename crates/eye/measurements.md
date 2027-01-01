@@ -1,5 +1,8 @@
 ## Drawn phone pictures
 
+**No app uses this reader.** In a picture that is not in this set it gives a wrong letter and is sure of it.
+See "The picture that it reads wrong" in `docs/spikes/eye.md`.
+
 **No picture is from a real camera.** Keep old PC typing off until the hardware tests pass.
 
 The seven new tests scored 423,900 cells right, 96,180 unsure and zero sure but wrong.
