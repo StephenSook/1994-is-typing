@@ -1,0 +1,160 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 1994 Is Typing. The store of the books, the Gatekeeper, the checker and the hourly sweep. Deployed by functions/deploy.sh.
+
+Parameters:
+  BackendUrl: { Type: String, AllowedPattern: 'https://.+' }
+  BackendKey: { Type: String, Description: The publishable key of the backend. It is public and stands in every page. }
+  BranchArn: { Type: String, AllowedPattern: 'arn:aws:amplifygen3:.+/branch/.+' }
+  MachineImage: { Type: String, AllowedPattern: 'arn:aws:lambda:.+:microvm-image:[^:]+' }
+  Pages: { Type: CommaDelimitedList, Description: The addresses that the page is opened from. No star. }
+  GatekeeperKeyName: { Type: String, Default: 1994-is-typing/gatekeeper }
+  CheckerKeyName: { Type: String, Default: 1994-is-typing/checker }
+
+Resources:
+  # ---------- the books ----------
+  Books:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+  BooksPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Books
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Sid: OnlyHttps, Effect: Deny, Principal: '*', Action: 's3:*', Resource: [!GetAtt Books.Arn, !Sub '${Books.Arn}/*'], Condition: { Bool: { 'aws:SecureTransport': 'false' } } }
+          # A copy is never written over, whoever asks and whatever our code does.
+          - { Sid: OnlyNewCopies, Effect: Deny, Principal: '*', Action: 's3:PutObject', Resource: !Sub '${Books.Arn}/shops/*', Condition: { 'Null': { 's3:if-none-match': 'true' } } }
+
+  # ---------- the checker: reads every book, writes none ----------
+  CheckerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: { Version: '2012-10-17', Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: 'sts:AssumeRole' }] }
+      Policies:
+        - PolicyName: checker
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - { Effect: Allow, Action: ['s3:GetObject', 's3:GetObjectVersion'], Resource: [!Sub '${Books.Arn}/shops/*', !Sub '${Books.Arn}/programs/*'] }
+              # Without this a missing file looks like a forbidden one, and the runner would not send it again.
+              - { Effect: Allow, Action: 's3:ListBucket', Resource: !GetAtt Books.Arn }
+              - { Effect: Allow, Action: 'amplifygen3:Connect', Resource: !Ref BranchArn }
+              - { Effect: Allow, Action: 'ssm:GetParameter', Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${CheckerKeyName}' }
+              - { Effect: Allow, Action: ['logs:CreateLogStream', 'logs:PutLogEvents'], Resource: !GetAtt CheckerLog.Arn }
+  CheckerLog: { Type: AWS::Logs::LogGroup, Properties: { RetentionInDays: 14 } }
+  Checker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      Handler: index.handler
+      Code: checker/dist
+      Role: !GetAtt CheckerRole.Arn
+      # A book of 17 MB took 1.06 GB, and `copy.ts` takes up to 32 MB. This is the most that a new account gets.
+      MemorySize: 3008
+      Timeout: 60
+      LoggingConfig: { LogGroup: !Ref CheckerLog }
+      Environment: { Variables: { BOOKS: !Ref Books, BACKEND_URL: !Ref BackendUrl, CHECKER_KEY: !Sub '/${CheckerKeyName}' } }
+  # A machine has no key of AWS, so AWS lets everybody in here. The database then asks for the secret of the machine.
+  CheckerUrl: { Type: AWS::Lambda::Url, Properties: { TargetFunctionArn: !Ref Checker, AuthType: NONE } }
+  CheckerOpen: { Type: AWS::Lambda::Permission, Properties: { FunctionName: !Ref Checker, Action: 'lambda:InvokeFunctionUrl', Principal: '*', FunctionUrlAuthType: NONE } }
+  CheckerOpenToo: { Type: AWS::Lambda::Permission, Properties: { FunctionName: !Ref Checker, Action: 'lambda:InvokeFunction', Principal: '*', InvokedViaFunctionUrl: true } }
+
+  # ---------- the Gatekeeper ----------
+  Machines:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Start, look at and stop the machines of our one image.
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Action: ['lambda:RunMicrovm', 'lambda:GetMicrovm', 'lambda:TerminateMicrovm', 'lambda:CreateMicrovmAuthToken'], Resource: !Ref MachineImage }
+          # AWS has no narrower form of this one.
+          - { Effect: Allow, Action: 'lambda:PassNetworkConnector', Resource: '*' }
+          - { Effect: Allow, Action: 'amplifygen3:Connect', Resource: !Ref BranchArn }
+          - { Effect: Allow, Action: 'ssm:GetParameter', Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${GatekeeperKeyName}' }
+  GatekeeperRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: { Version: '2012-10-17', Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: 'sts:AssumeRole' }] }
+      ManagedPolicyArns: [!Ref Machines]
+      Policies:
+        - PolicyName: gatekeeper
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # The addresses it signs can do what it may do, and no more.
+              - { Effect: Allow, Action: ['s3:GetObject', 's3:GetObjectVersion'], Resource: [!Sub '${Books.Arn}/shops/*', !Sub '${Books.Arn}/programs/*'] }
+              - { Effect: Allow, Action: 's3:PutObject', Resource: !Sub '${Books.Arn}/shops/*' }
+              - { Effect: Allow, Action: ['logs:CreateLogStream', 'logs:PutLogEvents'], Resource: !GetAtt GatekeeperLog.Arn }
+  GatekeeperLog: { Type: AWS::Logs::LogGroup, Properties: { RetentionInDays: 14 } }
+  Gatekeeper:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      Handler: index.handler
+      Code: gatekeeper/dist
+      Role: !GetAtt GatekeeperRole.Arn
+      MemorySize: 512
+      Timeout: 30
+      LoggingConfig: { LogGroup: !Ref GatekeeperLog }
+      Environment:
+        Variables:
+          BACKEND_URL: !Ref BackendUrl
+          BACKEND_KEY: !Ref BackendKey
+          CHECKER_URL: !GetAtt CheckerUrl.FunctionUrl
+          GATEKEEPER_KEY: !Sub '/${GatekeeperKeyName}'
+          MACHINE_IMAGE: !Ref MachineImage
+          BOOKS: !Ref Books
+  GatekeeperUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !Ref Gatekeeper
+      AuthType: NONE
+      Cors: { AllowOrigins: !Ref Pages, AllowMethods: [GET, POST], AllowHeaders: [content-type, authorization, x-guest-credential, x-sign-in], AllowCredentials: true, MaxAge: 3600 }
+  GatekeeperOpen: { Type: AWS::Lambda::Permission, Properties: { FunctionName: !Ref Gatekeeper, Action: 'lambda:InvokeFunctionUrl', Principal: '*', FunctionUrlAuthType: NONE } }
+  GatekeeperOpenToo: { Type: AWS::Lambda::Permission, Properties: { FunctionName: !Ref Gatekeeper, Action: 'lambda:InvokeFunction', Principal: '*', InvokedViaFunctionUrl: true } }
+
+  # ---------- the hourly sweep ----------
+  SweepRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: { Version: '2012-10-17', Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: 'sts:AssumeRole' }] }
+      ManagedPolicyArns: [!Ref Machines]
+      Policies:
+        - PolicyName: sweep
+          PolicyDocument: { Version: '2012-10-17', Statement: [{ Effect: Allow, Action: ['logs:CreateLogStream', 'logs:PutLogEvents'], Resource: !GetAtt SweepLog.Arn }] }
+  SweepLog: { Type: AWS::Logs::LogGroup, Properties: { RetentionInDays: 14 } }
+  Sweep:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      Handler: index.handler
+      Code: sweep/dist
+      Role: !GetAtt SweepRole.Arn
+      MemorySize: 512
+      Timeout: 300
+      LoggingConfig: { LogGroup: !Ref SweepLog }
+      Environment:
+        Variables:
+          BACKEND_URL: !Ref BackendUrl
+          BACKEND_KEY: !Ref BackendKey
+          CHECKER_URL: !GetAtt CheckerUrl.FunctionUrl
+          GATE_URL: !GetAtt GatekeeperUrl.FunctionUrl
+          GATEKEEPER_KEY: !Sub '/${GatekeeperKeyName}'
+          MACHINE_IMAGE: !Ref MachineImage
+  EveryHour: { Type: AWS::Events::Rule, Properties: { ScheduleExpression: rate(1 hour), Targets: [{ Id: sweep, Arn: !GetAtt Sweep.Arn }] } }
+  EveryHourMay: { Type: AWS::Lambda::Permission, Properties: { FunctionName: !Ref Sweep, Action: 'lambda:InvokeFunction', Principal: events.amazonaws.com, SourceArn: !GetAtt EveryHour.Arn } }
+
+Outputs:
+  Gate: { Value: !GetAtt GatekeeperUrl.FunctionUrl, Description: VITE_GATE_URL of the page }
+  Checker: { Value: !GetAtt CheckerUrl.FunctionUrl }
+  Books: { Value: !Ref Books }

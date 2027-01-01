@@ -140,6 +140,12 @@ if o.kind <> 'edit' or o.state <> 'conflict' then => if o.state <> 'conflict' th
 and o.at > now() - interval '1 hour') >= t.opens_an_hour => and o.at > now() - interval '1 hour') >= 1000
 if j.kind = 'desk' then -- A person typed, and nobody can type that again. => if false then
 any (array_remove(here, null)) then => any (here) then
+# copies and sweep
+from private.copies c where c.shop_id = s.id union all => from private.copies c union all
+if object is not null or new_sha !~ '^[0-9a-f]{64}$' then => if false then
+and (j.state in ('typing', 'checking') or (j.state = 'waiting' and t.paused_reason is null)) => and j.state in ('typing', 'checking', 'waiting')
+and (j.state in ('typing', 'checking') or (j.state = 'waiting' and t.paused_reason is null)) => and j.state = 'waiting' and t.paused_reason is null
+order by t.id for update skip locked loop perform private.is_over(s); => order by t.id for update skip locked loop
 # Jan 1: one runner, rights, boxes, answers and phones
 and (m.runner = as_machine.runner or (m.runner < as_machine.runner and 'reserved' = any (in_states)))) then => ) then
 (m.runner < as_machine.runner and 'reserved' = any (in_states)) => m.runner < as_machine.runner
@@ -157,3 +163,5 @@ and t.used_at is null and t.ends_at > clock_timestamp() and s.kind = 'guest' and
 where g.id = who.session_id and g.first) then => where g.id = who.session_id) then
 where z.bytes <= private.most_bytes() - octet_length(v_open::text); => ;
 if v_asked is distinct from v_wanted then => if false then
+v_sign_in text := private.sign_in(); => v_sign_in text := coalesce(auth.jwt() ->> 'sid', '');
+->> 'x-sign-in' from '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$') => ->> 'x-sign-in' from '^.*$')
