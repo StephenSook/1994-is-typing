@@ -260,10 +260,15 @@
    "oldLabel": "Participa de Consorcio"
   }
  ],
+ "file": "CVBCLIEN.DBF",
  "id": "sccv-new-record",
  "name": "Manutencao    de    Clientes",
  "oldLanguage": "pt",
  "programId": "sccv",
+ "rowKey": {
+  "box": "codigo",
+  "picked": false
+ },
  "text": {
   "input": {
    "evidenceId": "learner-sccv-new-record",
