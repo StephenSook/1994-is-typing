@@ -134,12 +134,12 @@
     <string name="read_back">Lido de volta na tela</string>
     <string name="receipt">Comprovante</string>
     <string name="refreshing">Conferindo de novo</string>
-    <string name="refused">O programa antigo recusou (⁨The old program said no⁩)</string>
+    <string name="refused">O programa antigo recusou ⁨(The old program said no)⁩</string>
     <string name="required">Preencha %1$s.</string>
     <string name="restore">Cópia restaurada.</string>
     <string name="reviewPaste">Confira cada campo.</string>
     <string name="safe">Seu registro está seguro.</string>
-    <string name="saved">Salvo (⁨Saved⁩)</string>
+    <string name="saved">Salvo ⁨(Saved)⁩</string>
     <string name="scan">Ler um código</string>
     <string name="scanInvitation">Isto é um convite, não um valor para este campo.</string>
     <string name="scanNoInvitation">Isto não é um convite.</string>
@@ -174,7 +174,7 @@
     <string name="undoSlow">Ainda não está pronto. Nada foi alterado.</string>
     <string name="undone">Registro desfeito</string>
     <string name="unsupported">Formato incompatível.</string>
-    <string name="unsure">Não deu para confirmar (⁨Could not tell⁩)</string>
+    <string name="unsure">Não deu para confirmar ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Olhe para a tela. Está lá?</string>
     <string name="unused">Texto não usado</string>
     <string name="waiting">Aguardando</string>

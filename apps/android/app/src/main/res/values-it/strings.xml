@@ -134,12 +134,12 @@
     <string name="read_back">Riletto sullo schermo</string>
     <string name="receipt">Ricevuta</string>
     <string name="refreshing">Nuovo controllo</string>
-    <string name="refused">Il vecchio programma ha detto di no (⁨The old program said no⁩)</string>
+    <string name="refused">Il vecchio programma ha detto di no ⁨(The old program said no)⁩</string>
     <string name="required">Compila %1$s.</string>
     <string name="restore">Copia ripristinata.</string>
     <string name="reviewPaste">Controlla ogni campo.</string>
     <string name="safe">La tua voce è al sicuro.</string>
-    <string name="saved">Salvato (⁨Saved⁩)</string>
+    <string name="saved">Salvato ⁨(Saved)⁩</string>
     <string name="scan">Scansiona un codice</string>
     <string name="scanInvitation">Questo è un invito, non un valore per questa casella.</string>
     <string name="scanNoInvitation">Questo non è un invito.</string>
@@ -174,7 +174,7 @@
     <string name="undoSlow">Non è ancora pronto. Non è cambiato nulla.</string>
     <string name="undone">Voce annullata</string>
     <string name="unsupported">Formato non supportato.</string>
-    <string name="unsure">Impossibile confermare (⁨Could not tell⁩)</string>
+    <string name="unsure">Impossibile confermare ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Guarda lo schermo. C\'è?</string>
     <string name="unused">Testo inutilizzato</string>
     <string name="waiting">In attesa</string>

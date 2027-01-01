@@ -134,12 +134,12 @@
     <string name="read_back">Relu à l\'écran</string>
     <string name="receipt">Reçu</string>
     <string name="refreshing">Nouvelle vérification</string>
-    <string name="refused">L\'ancien logiciel a refusé (⁨The old program said no⁩)</string>
+    <string name="refused">L\'ancien logiciel a refusé ⁨(The old program said no)⁩</string>
     <string name="required">Remplissez %1$s.</string>
     <string name="restore">Copie restaurée.</string>
     <string name="reviewPaste">Vérifiez chaque champ.</string>
     <string name="safe">Votre saisie est en sécurité.</string>
-    <string name="saved">Enregistré (⁨Saved⁩)</string>
+    <string name="saved">Enregistré ⁨(Saved)⁩</string>
     <string name="scan">Scanner un code</string>
     <string name="scanInvitation">C\'est une invitation, pas une valeur pour cette case.</string>
     <string name="scanNoInvitation">Ce n\'est pas une invitation.</string>
@@ -174,7 +174,7 @@
     <string name="undoSlow">Pas encore prêt. Rien n\'a été modifié.</string>
     <string name="undone">Saisie annulée</string>
     <string name="unsupported">Format non pris en charge.</string>
-    <string name="unsure">On ne sait pas (⁨Could not tell⁩)</string>
+    <string name="unsure">On ne sait pas ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Regardez l\'écran. Est-ce affiché ?</string>
     <string name="unused">Texte inutilisé</string>
     <string name="waiting">En attente</string>

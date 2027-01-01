@@ -132,12 +132,12 @@
     <string name="read_back">Διαβάστηκε ξανά στην οθόνη</string>
     <string name="receipt">Απόδειξη</string>
     <string name="refreshing">Νέος έλεγχος</string>
-    <string name="refused">Το παλιό πρόγραμμα αρνήθηκε (⁨The old program said no⁩)</string>
+    <string name="refused">Το παλιό πρόγραμμα αρνήθηκε ⁨(The old program said no)⁩</string>
     <string name="required">Συμπληρώστε το πεδίο %1$s.</string>
     <string name="restore">Το αντίγραφο επανήλθε.</string>
     <string name="reviewPaste">Ελέγξτε κάθε πεδίο.</string>
     <string name="safe">Η εγγραφή σας είναι ασφαλής.</string>
-    <string name="saved">Αποθηκεύτηκε (⁨Saved⁩)</string>
+    <string name="saved">Αποθηκεύτηκε ⁨(Saved)⁩</string>
     <string name="scan">Σάρωση κωδικού</string>
     <string name="scanInvitation">Αυτό είναι πρόσκληση, όχι τιμή για αυτό το πεδίο.</string>
     <string name="scanNoInvitation">Αυτό δεν είναι πρόσκληση.</string>
@@ -170,7 +170,7 @@
     <string name="undoSlow">Δεν είναι έτοιμο ακόμη. Δεν άλλαξε τίποτα.</string>
     <string name="undone">Η εγγραφή αναιρέθηκε</string>
     <string name="unsupported">Η μορφή δεν υποστηρίζεται.</string>
-    <string name="unsure">Δεν μπορέσαμε να διαπιστώσουμε τι έγινε (⁨Could not tell⁩)</string>
+    <string name="unsure">Δεν μπορέσαμε να διαπιστώσουμε τι έγινε ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Κοιτάξτε την οθόνη. Είναι εκεί;</string>
     <string name="unused">Αχρησιμοποίητο κείμενο</string>
     <string name="waiting">Σε αναμονή</string>

@@ -31328,31 +31328,31 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "رفض البرنامج القديم الإدخال (⁨The old program said no⁩)"
+      "value": "رفض البرنامج القديم الإدخال ⁨(The old program said no)⁩"
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Старата програма отказа (⁨The old program said no⁩)"
+      "value": "Старата програма отказа ⁨(The old program said no)⁩"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Starý program záznam odmítl (⁨The old program said no⁩)"
+      "value": "Starý program záznam odmítl ⁨(The old program said no)⁩"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Das alte Programm hat abgelehnt (⁨The old program said no⁩)"
+      "value": "Das alte Programm hat abgelehnt ⁨(The old program said no)⁩"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Το παλιό πρόγραμμα αρνήθηκε (⁨The old program said no⁩)"
+      "value": "Το παλιό πρόγραμμα αρνήθηκε ⁨(The old program said no)⁩"
      }
     },
     "en": {
@@ -31364,85 +31364,85 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "El programa antiguo lo rechazó (⁨The old program said no⁩)"
+      "value": "El programa antiguo lo rechazó ⁨(The old program said no)⁩"
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "برنامه قدیمی نپذیرفت (⁨The old program said no⁩)"
+      "value": "برنامه قدیمی نپذیرفت ⁨(The old program said no)⁩"
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "L'ancien logiciel a refusé (⁨The old program said no⁩)"
+      "value": "L'ancien logiciel a refusé ⁨(The old program said no)⁩"
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "התוכנה הישנה סירבה (⁨The old program said no⁩)"
+      "value": "התוכנה הישנה סירבה ⁨(The old program said no)⁩"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "पुराने प्रोग्राम ने मना कर दिया (⁨The old program said no⁩)"
+      "value": "पुराने प्रोग्राम ने मना कर दिया ⁨(The old program said no)⁩"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A régi program elutasította (⁨The old program said no⁩)"
+      "value": "A régi program elutasította ⁨(The old program said no)⁩"
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Il vecchio programma ha detto di no (⁨The old program said no⁩)"
+      "value": "Il vecchio programma ha detto di no ⁨(The old program said no)⁩"
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Het oude programma weigerde (⁨The old program said no⁩)"
+      "value": "Het oude programma weigerde ⁨(The old program said no)⁩"
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Stary program odmówił (⁨The old program said no⁩)"
+      "value": "Stary program odmówił ⁨(The old program said no)⁩"
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "O programa antigo recusou (⁨The old program said no⁩)"
+      "value": "O programa antigo recusou ⁨(The old program said no)⁩"
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Старая программа отказала (⁨The old program said no⁩)"
+      "value": "Старая программа отказала ⁨(The old program said no)⁩"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Стари програм је одбио унос (⁨The old program said no⁩)"
+      "value": "Стари програм је одбио унос ⁨(The old program said no)⁩"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Eski program reddetti (⁨The old program said no⁩)"
+      "value": "Eski program reddetti ⁨(The old program said no)⁩"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Стара програма відмовила (⁨The old program said no⁩)"
+      "value": "Стара програма відмовила ⁨(The old program said no)⁩"
      }
     }
    }
@@ -32328,31 +32328,31 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تم الحفظ (⁨Saved⁩)"
+      "value": "تم الحفظ ⁨(Saved)⁩"
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Записано (⁨Saved⁩)"
+      "value": "Записано ⁨(Saved)⁩"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Uloženo (⁨Saved⁩)"
+      "value": "Uloženo ⁨(Saved)⁩"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Gespeichert (⁨Saved⁩)"
+      "value": "Gespeichert ⁨(Saved)⁩"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αποθηκεύτηκε (⁨Saved⁩)"
+      "value": "Αποθηκεύτηκε ⁨(Saved)⁩"
      }
     },
     "en": {
@@ -32364,85 +32364,85 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Guardado (⁨Saved⁩)"
+      "value": "Guardado ⁨(Saved)⁩"
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "ذخیره شد (⁨Saved⁩)"
+      "value": "ذخیره شد ⁨(Saved)⁩"
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Enregistré (⁨Saved⁩)"
+      "value": "Enregistré ⁨(Saved)⁩"
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "נשמר (⁨Saved⁩)"
+      "value": "נשמר ⁨(Saved)⁩"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "सहेजा गया (⁨Saved⁩)"
+      "value": "सहेजा गया ⁨(Saved)⁩"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Mentve (⁨Saved⁩)"
+      "value": "Mentve ⁨(Saved)⁩"
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Salvato (⁨Saved⁩)"
+      "value": "Salvato ⁨(Saved)⁩"
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Opgeslagen (⁨Saved⁩)"
+      "value": "Opgeslagen ⁨(Saved)⁩"
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zapisano (⁨Saved⁩)"
+      "value": "Zapisano ⁨(Saved)⁩"
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Salvo (⁨Saved⁩)"
+      "value": "Salvo ⁨(Saved)⁩"
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Сохранено (⁨Saved⁩)"
+      "value": "Сохранено ⁨(Saved)⁩"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Сачувано (⁨Saved⁩)"
+      "value": "Сачувано ⁨(Saved)⁩"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Kaydedildi (⁨Saved⁩)"
+      "value": "Kaydedildi ⁨(Saved)⁩"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Збережено (⁨Saved⁩)"
+      "value": "Збережено ⁨(Saved)⁩"
      }
     }
    }
@@ -39774,31 +39774,31 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تعذر التأكد (⁨Could not tell⁩)"
+      "value": "تعذر التأكد ⁨(Could not tell)⁩"
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Няма потвърждение (⁨Could not tell⁩)"
+      "value": "Няма потвърждение ⁨(Could not tell)⁩"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nelze potvrdit (⁨Could not tell⁩)"
+      "value": "Nelze potvrdit ⁨(Could not tell)⁩"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Keine Bestätigung möglich (⁨Could not tell⁩)"
+      "value": "Keine Bestätigung möglich ⁨(Could not tell)⁩"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Δεν μπορέσαμε να διαπιστώσουμε τι έγινε (⁨Could not tell⁩)"
+      "value": "Δεν μπορέσαμε να διαπιστώσουμε τι έγινε ⁨(Could not tell)⁩"
      }
     },
     "en": {
@@ -39810,85 +39810,85 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "No se pudo confirmar (⁨Could not tell⁩)"
+      "value": "No se pudo confirmar ⁨(Could not tell)⁩"
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "مشخص نشد (⁨Could not tell⁩)"
+      "value": "مشخص نشد ⁨(Could not tell)⁩"
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "On ne sait pas (⁨Could not tell⁩)"
+      "value": "On ne sait pas ⁨(Could not tell)⁩"
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "לא ניתן לדעת (⁨Could not tell⁩)"
+      "value": "לא ניתן לדעת ⁨(Could not tell)⁩"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "पुष्टि नहीं हो सकी (⁨Could not tell⁩)"
+      "value": "पुष्टि नहीं हो सकी ⁨(Could not tell)⁩"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nem sikerült megállapítani (⁨Could not tell⁩)"
+      "value": "Nem sikerült megállapítani ⁨(Could not tell)⁩"
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Impossibile confermare (⁨Could not tell⁩)"
+      "value": "Impossibile confermare ⁨(Could not tell)⁩"
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Niet te bevestigen (⁨Could not tell⁩)"
+      "value": "Niet te bevestigen ⁨(Could not tell)⁩"
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nie udało się potwierdzić (⁨Could not tell⁩)"
+      "value": "Nie udało się potwierdzić ⁨(Could not tell)⁩"
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Não deu para confirmar (⁨Could not tell⁩)"
+      "value": "Não deu para confirmar ⁨(Could not tell)⁩"
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Не удалось подтвердить (⁨Could not tell⁩)"
+      "value": "Не удалось подтвердить ⁨(Could not tell)⁩"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Није могуће потврдити (⁨Could not tell⁩)"
+      "value": "Није могуће потврдити ⁨(Could not tell)⁩"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Doğrulanamadı (⁨Could not tell⁩)"
+      "value": "Doğrulanamadı ⁨(Could not tell)⁩"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Не вдалося підтвердити (⁨Could not tell⁩)"
+      "value": "Не вдалося підтвердити ⁨(Could not tell)⁩"
      }
     }
    }

@@ -132,12 +132,12 @@
     <string name="read_back">Прочетено от екрана</string>
     <string name="receipt">Разписка</string>
     <string name="refreshing">Повторна проверка</string>
-    <string name="refused">Старата програма отказа (⁨The old program said no⁩)</string>
+    <string name="refused">Старата програма отказа ⁨(The old program said no)⁩</string>
     <string name="required">Попълнете поле %1$s.</string>
     <string name="restore">Копието е възстановено.</string>
     <string name="reviewPaste">Проверете всяко поле.</string>
     <string name="safe">Вашият запис е в безопасност.</string>
-    <string name="saved">Записано (⁨Saved⁩)</string>
+    <string name="saved">Записано ⁨(Saved)⁩</string>
     <string name="scan">Сканиране на код</string>
     <string name="scanInvitation">Това е покана, а не стойност за това поле.</string>
     <string name="scanNoInvitation">Това не е покана.</string>
@@ -170,7 +170,7 @@
     <string name="undoSlow">Още не е готово. Нищо не е променено.</string>
     <string name="undone">Записът е отменен</string>
     <string name="unsupported">Форматът не се поддържа.</string>
-    <string name="unsure">Няма потвърждение (⁨Could not tell⁩)</string>
+    <string name="unsure">Няма потвърждение ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Погледнете екрана. Там ли е?</string>
     <string name="unused">Неизползван текст</string>
     <string name="waiting">Изчакване</string>

@@ -134,12 +134,12 @@
     <string name="read_back">נקרא שוב מהמסך</string>
     <string name="receipt">אישור</string>
     <string name="refreshing">בדיקה חוזרת</string>
-    <string name="refused">התוכנה הישנה סירבה (⁨The old program said no⁩)</string>
+    <string name="refused">התוכנה הישנה סירבה ⁨(The old program said no)⁩</string>
     <string name="required">נא למלא את השדה %1$s.</string>
     <string name="restore">העותק שוחזר.</string>
     <string name="reviewPaste">נא לבדוק כל שדה.</string>
     <string name="safe">הרישום שלך בטוח.</string>
-    <string name="saved">נשמר (⁨Saved⁩)</string>
+    <string name="saved">נשמר ⁨(Saved)⁩</string>
     <string name="scan">סריקת קוד</string>
     <string name="scanInvitation">זו הזמנה, לא ערך לשדה הזה.</string>
     <string name="scanNoInvitation">זו לא הזמנה.</string>
@@ -174,7 +174,7 @@
     <string name="undoSlow">עדיין לא מוכן. שום דבר לא השתנה.</string>
     <string name="undone">הרישום הזה בוטל</string>
     <string name="unsupported">התבנית אינה נתמכת.</string>
-    <string name="unsure">לא ניתן לדעת (⁨Could not tell⁩)</string>
+    <string name="unsure">לא ניתן לדעת ⁨(Could not tell)⁩</string>
     <string name="unsureHint">נא להסתכל על המסך. זה שם?</string>
     <string name="unused">טקסט שלא נעשה בו שימוש</string>
     <string name="waiting">בהמתנה</string>

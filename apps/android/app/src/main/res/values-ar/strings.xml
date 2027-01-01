@@ -140,12 +140,12 @@
     <string name="read_back">تمت القراءة من الشاشة</string>
     <string name="receipt">إيصال</string>
     <string name="refreshing">فحص من جديد</string>
-    <string name="refused">رفض البرنامج القديم الإدخال (⁨The old program said no⁩)</string>
+    <string name="refused">رفض البرنامج القديم الإدخال ⁨(The old program said no)⁩</string>
     <string name="required">يرجى ملء %1$s.</string>
     <string name="restore">تمت استعادة النسخة.</string>
     <string name="reviewPaste">راجع كل خانة.</string>
     <string name="safe">إدخالك في أمان.</string>
-    <string name="saved">تم الحفظ (⁨Saved⁩)</string>
+    <string name="saved">تم الحفظ ⁨(Saved)⁩</string>
     <string name="scan">مسح رمز</string>
     <string name="scanInvitation">هذه دعوة، وليست قيمة لهذه الخانة.</string>
     <string name="scanNoInvitation">هذه ليست دعوة.</string>
@@ -186,7 +186,7 @@
     <string name="undoSlow">ليس جاهزًا بعد. لم يتغير شيء.</string>
     <string name="undone">تم التراجع عن الإدخال</string>
     <string name="unsupported">هذه الصيغة غير مدعومة.</string>
-    <string name="unsure">تعذر التأكد (⁨Could not tell⁩)</string>
+    <string name="unsure">تعذر التأكد ⁨(Could not tell)⁩</string>
     <string name="unsureHint">انظر إلى الشاشة من فضلك. هل هو هناك؟</string>
     <string name="unused">نص غير مستخدم</string>
     <string name="waiting">في الانتظار</string>

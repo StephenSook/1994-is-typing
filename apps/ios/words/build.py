@@ -95,7 +95,8 @@ def main():
                 continue
             draft = not checked or key in extra["en"] and lang != "en"
             if draft and key in DOUBLE:
-                value = f"{value} (\u2068{text}\u2069)"
+                # The brackets belong to the English words, so they keep their places also when the line ends between them.
+                value = f"{value} \u2068({text})\u2069"
             local[lang] = unit(value, order, draft)
         strings[name] = {"extractionState": "manual", "localizations": local}
         note = text["other"] if isinstance(text, dict) else text

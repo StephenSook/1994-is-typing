@@ -74,7 +74,8 @@ def main(args):
             order, value = slots(english[key]), both[key]
             if isinstance(value, str):
                 if lang != 'en' and key in WITH_ENGLISH:
-                    value += ' (\u2068%s\u2069)' % english[key]
+                    # The brackets belong to the English words, so they keep their places also when the line ends between them.
+                    value += ' \u2068(%s)\u2069' % english[key]
                 lines.append(f'    <string name="{key}">{android(value, order)}</string>\n')
             else:
                 items = ''.join(f'        <item quantity="{q}">{android(v, order)}</item>\n' for q, v in value.items())

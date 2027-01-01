@@ -132,12 +132,12 @@
     <string name="read_back">Ekrandan geri okundu</string>
     <string name="receipt">Makbuz</string>
     <string name="refreshing">Tekrar kontrol ediliyor</string>
-    <string name="refused">Eski program reddetti (⁨The old program said no⁩)</string>
+    <string name="refused">Eski program reddetti ⁨(The old program said no)⁩</string>
     <string name="required">%1$s alanını doldurun.</string>
     <string name="restore">Kopya geri yüklendi.</string>
     <string name="reviewPaste">Her alanı kontrol edin.</string>
     <string name="safe">Kaydınız güvende.</string>
-    <string name="saved">Kaydedildi (⁨Saved⁩)</string>
+    <string name="saved">Kaydedildi ⁨(Saved)⁩</string>
     <string name="scan">Kod tara</string>
     <string name="scanInvitation">Bu bir davet, bu kutu için bir değer değil.</string>
     <string name="scanNoInvitation">Bu bir davet değil.</string>
@@ -170,7 +170,7 @@
     <string name="undoSlow">Henüz hazır değil. Hiçbir şey değişmedi.</string>
     <string name="undone">Kayıt geri alındı</string>
     <string name="unsupported">Bu biçim desteklenmiyor.</string>
-    <string name="unsure">Doğrulanamadı (⁨Could not tell⁩)</string>
+    <string name="unsure">Doğrulanamadı ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Lütfen ekrana bakın. Orada mı?</string>
     <string name="unused">Artan metin</string>
     <string name="waiting">Bekliyor</string>

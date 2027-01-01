@@ -136,12 +136,12 @@
     <string name="read_back">Прочитано с экрана</string>
     <string name="receipt">Квитанция</string>
     <string name="refreshing">Проверяем ещё раз</string>
-    <string name="refused">Старая программа отказала (⁨The old program said no⁩)</string>
+    <string name="refused">Старая программа отказала ⁨(The old program said no)⁩</string>
     <string name="required">Заполните поле %1$s.</string>
     <string name="restore">Копия восстановлена.</string>
     <string name="reviewPaste">Проверьте каждое поле.</string>
     <string name="safe">Ваша запись в безопасности.</string>
-    <string name="saved">Сохранено (⁨Saved⁩)</string>
+    <string name="saved">Сохранено ⁨(Saved)⁩</string>
     <string name="scan">Сканировать код</string>
     <string name="scanInvitation">Это приглашение, а не значение для этого поля.</string>
     <string name="scanNoInvitation">Это не приглашение.</string>
@@ -178,7 +178,7 @@
     <string name="undoSlow">Ещё не готово. Ничего не изменено.</string>
     <string name="undone">Запись отменена</string>
     <string name="unsupported">Формат не поддерживается.</string>
-    <string name="unsure">Не удалось подтвердить (⁨Could not tell⁩)</string>
+    <string name="unsure">Не удалось подтвердить ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Посмотрите на экран. Запись там?</string>
     <string name="unused">Остаток текста</string>
     <string name="waiting">В очереди</string>

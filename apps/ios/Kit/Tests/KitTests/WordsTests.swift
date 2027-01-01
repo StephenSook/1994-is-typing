@@ -32,7 +32,7 @@ import Testing
   /// Nobody checked these languages yet. So the word that matters most also stands there in English.
   @Test func a_draft_never_says_saved_alone() {
     for name in ["saved", "refused", "unsure"] {
-      for (lang, unit) in Self.catalog[name]! where lang != "en" { #expect(Self.texts(unit)[0].contains("(\u{2068}"), "\(lang) \(name)") }
+      for (lang, unit) in Self.catalog[name]! where lang != "en" { #expect(Self.texts(unit)[0].contains(" \u{2068}("), "\(lang) \(name)") }
     }
   }
   @Test func a_battery_is_low_from_15_percent_down_while_nobody_charges_it() {

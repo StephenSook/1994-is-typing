@@ -132,12 +132,12 @@
     <string name="read_back">Teruggelezen op het scherm</string>
     <string name="receipt">Bon</string>
     <string name="refreshing">Opnieuw controleren</string>
-    <string name="refused">Het oude programma weigerde (⁨The old program said no⁩)</string>
+    <string name="refused">Het oude programma weigerde ⁨(The old program said no)⁩</string>
     <string name="required">Vul %1$s in.</string>
     <string name="restore">Kopie hersteld.</string>
     <string name="reviewPaste">Controleer elk veld.</string>
     <string name="safe">Je invoerregel is veilig.</string>
-    <string name="saved">Opgeslagen (⁨Saved⁩)</string>
+    <string name="saved">Opgeslagen ⁨(Saved)⁩</string>
     <string name="scan">Code scannen</string>
     <string name="scanInvitation">Dit is een uitnodiging, geen waarde voor dit vak.</string>
     <string name="scanNoInvitation">Dit is geen uitnodiging.</string>
@@ -170,7 +170,7 @@
     <string name="undoSlow">Nog niet klaar. Er is niets veranderd.</string>
     <string name="undone">Invoerregel ongedaan gemaakt</string>
     <string name="unsupported">Deze indeling wordt niet ondersteund.</string>
-    <string name="unsure">Niet te bevestigen (⁨Could not tell⁩)</string>
+    <string name="unsure">Niet te bevestigen ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Kijk op het scherm. Staat het er?</string>
     <string name="unused">Ongebruikte tekst</string>
     <string name="waiting">Wachten</string>

@@ -136,12 +136,12 @@
     <string name="read_back">Odczytano z ekranu</string>
     <string name="receipt">Potwierdzenie</string>
     <string name="refreshing">Ponowne sprawdzanie</string>
-    <string name="refused">Stary program odmówił (⁨The old program said no⁩)</string>
+    <string name="refused">Stary program odmówił ⁨(The old program said no)⁩</string>
     <string name="required">Wypełnij pole %1$s.</string>
     <string name="restore">Przywrócono kopię.</string>
     <string name="reviewPaste">Sprawdź każde pole.</string>
     <string name="safe">Twój wpis jest bezpieczny.</string>
-    <string name="saved">Zapisano (⁨Saved⁩)</string>
+    <string name="saved">Zapisano ⁨(Saved)⁩</string>
     <string name="scan">Zeskanuj kod</string>
     <string name="scanInvitation">To jest zaproszenie, a nie wartość do tego pola.</string>
     <string name="scanNoInvitation">To nie jest zaproszenie.</string>
@@ -178,7 +178,7 @@
     <string name="undoSlow">Jeszcze niegotowe. Nic nie zmieniono.</string>
     <string name="undone">Cofnięto wpis</string>
     <string name="unsupported">Nieobsługiwany format.</string>
-    <string name="unsure">Nie udało się potwierdzić (⁨Could not tell⁩)</string>
+    <string name="unsure">Nie udało się potwierdzić ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Spójrz na ekran. Czy to tam jest?</string>
     <string name="unused">Nieużyty tekst</string>
     <string name="waiting">W kolejce</string>

@@ -132,12 +132,12 @@
     <string name="read_back">A képernyőről visszaolvasva</string>
     <string name="receipt">Bizonylat</string>
     <string name="refreshing">Újabb ellenőrzés</string>
-    <string name="refused">A régi program elutasította (⁨The old program said no⁩)</string>
+    <string name="refused">A régi program elutasította ⁨(The old program said no)⁩</string>
     <string name="required">Töltse ki ezt a mezőt: %1$s.</string>
     <string name="restore">Másolat visszaállítva.</string>
     <string name="reviewPaste">Nézze át a mezőket.</string>
     <string name="safe">A bejegyzése biztonságban van.</string>
-    <string name="saved">Mentve (⁨Saved⁩)</string>
+    <string name="saved">Mentve ⁨(Saved)⁩</string>
     <string name="scan">Kód beolvasása</string>
     <string name="scanInvitation">Ez egy meghívó, nem ennek a mezőnek az értéke.</string>
     <string name="scanNoInvitation">Ez nem meghívó.</string>
@@ -170,7 +170,7 @@
     <string name="undoSlow">Még nincs kész. Semmi sem változott.</string>
     <string name="undone">Bejegyzés visszavonva</string>
     <string name="unsupported">Nem támogatott formátum.</string>
-    <string name="unsure">Nem sikerült megállapítani (⁨Could not tell⁩)</string>
+    <string name="unsure">Nem sikerült megállapítani ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Nézze meg a képernyőt. Ott van?</string>
     <string name="unused">Kimaradt szöveg</string>
     <string name="waiting">Várakozás</string>

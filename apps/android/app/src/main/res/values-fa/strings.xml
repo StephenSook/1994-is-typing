@@ -132,12 +132,12 @@
     <string name="read_back">از روی صفحه خوانده شد</string>
     <string name="receipt">رسید</string>
     <string name="refreshing">بررسی دوباره</string>
-    <string name="refused">برنامه قدیمی نپذیرفت (⁨The old program said no⁩)</string>
+    <string name="refused">برنامه قدیمی نپذیرفت ⁨(The old program said no)⁩</string>
     <string name="required">%1$s را پر کنید.</string>
     <string name="restore">نسخه بازیابی شد.</string>
     <string name="reviewPaste">هر خانه را بررسی کنید.</string>
     <string name="safe">ثبت شما امن است.</string>
-    <string name="saved">ذخیره شد (⁨Saved⁩)</string>
+    <string name="saved">ذخیره شد ⁨(Saved)⁩</string>
     <string name="scan">اسکن کد</string>
     <string name="scanInvitation">این یک دعوت است، نه مقداری برای این خانه.</string>
     <string name="scanNoInvitation">این دعوت نیست.</string>
@@ -170,7 +170,7 @@
     <string name="undoSlow">هنوز آماده نیست. چیزی تغییر نکرد.</string>
     <string name="undone">این ثبت واگرد شد</string>
     <string name="unsupported">این قالب پشتیبانی نمی‌شود.</string>
-    <string name="unsure">مشخص نشد (⁨Could not tell⁩)</string>
+    <string name="unsure">مشخص نشد ⁨(Could not tell)⁩</string>
     <string name="unsureHint">لطفاً به صفحه نگاه کنید. آنجاست؟</string>
     <string name="unused">متن استفاده نشده</string>
     <string name="waiting">در انتظار</string>
