@@ -39,6 +39,14 @@ it('a browser that gives such a tap the later time: the button was not drawn rea
   blocked(1300); tap(b);
   expect(said).not.toHaveBeenCalled();
 });
+it('a press that began on a quiet button does not count, also when the button is ready before its click', () => {
+  const { b, said, to } = page(); pass(1100); to('q2');
+  blocked(1300); down(b);
+  pass(1000); pass(40);
+  expect(b.getAttribute('aria-disabled')).toBe('false');
+  up(b); click(b);
+  expect(said).not.toHaveBeenCalled();
+});
 it('the page was busy, and its timer comes before the tap that waited: the button is not ready at once', () => {
   const { b, said, to } = page(); pass(1100); to('q2');
   blocked(1300); pass(1000); // the timer of this second runs now, more than a second late
