@@ -76,7 +76,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
         }
         heard = words(id);
         const going = Promise.resolve(ask(...args));
-        if (name === 'readJob') return new Promise((yes, no) => { const stop = clock.later(ANSWER_IN, async () => no(Error('No answer in time'))); void going.then(yes, no).finally(stop); });
+        if (name === 'readJob') {
+          const at = epoch();
+          return new Promise((yes, no) => {
+            let over = false;
+            const stop = clock.later(ANSWER_IN, async () => { over = true; no(Error('No answer in time')); });
+            // What comes in after that is a late word.
+            void going.then((job) => { if (over && !closed && at === epoch()) lateAnswer(id, job as JobAnswer); yes(job); }, no).finally(stop);
+          });
+        }
         if (!SENDS.has(name)) return going;
         onItsWay.set(id, going);
         return going.finally(() => { if (onItsWay.get(id) === going) onItsWay.delete(id); });
@@ -140,6 +148,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     own.job.then(over, over);
     return own.job;
   }
+  /** It is no proof. But when it holds something new, the shop named this number, so it has the entry. */
+  function lateAnswer(id: string, job: JobAnswer) {
+    const { page } = now.get();
+    if (!page || (job.rightsVersion >= page.rights && saysNew(page, job, job.state))) { learn(id, { it: 'answer' }); mine(); }
+    weigh(job, true);
+  }
   /** One question or one send. Nothing: what came back is no proof, and somebody has to ask again. */
   async function once(id: string, ask: () => Promise<JobAnswer>): Promise<JobAnswer | undefined> {
     const before = head();
@@ -148,9 +162,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // answer: that one is thrown, and it counts.
     if (heardAt.get(job) !== words(id)) {
       if (job instanceof NoSuchJob) return undefined;
-      // It is no proof, but the shop named this number, so it has the entry.
-      if (!now.get().page || (job.rightsVersion >= now.get().page!.rights && saysNew(now.get().page!, job, job.state))) { learn(id, { it: 'answer' }); mine(); }
-      weigh(job, true);
+      lateAnswer(id, job);
       return undefined;
     }
     if (job instanceof NoSuchJob) {

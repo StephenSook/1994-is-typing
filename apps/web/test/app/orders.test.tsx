@@ -448,3 +448,25 @@ it('a record that is found again after that is shown', async () => {
   await settle();
   expect(page.box('Address')).toHold('1 WAY');
 });
+
+it.each([['it sleeps and says nothing', () => new Promise(() => undefined)], ['each call fails at once', async () => { throw Error('no network'); }]])('twenty entries and a database that is dead for ten minutes, %s: it is asked with growing waits, and never by all of them at once', async (_, dead) => {
+  for (const name of ['warn', 'error'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
+  const all = browser();
+  const page = await all.open();
+  // Half of them were named by the shop once, and of the other half this phone knows only that they went out.
+  for (let n = 0; n < 20; n++) page.session.remember({ ...mine(undefined, { shopId: all.opened[0], tried: true, ...(n % 2 && { taken: true }) }), id: crypto.randomUUID() });
+  act(() => page.store.set({ mine: page.session.mine() }));
+  let [open, most, asked] = [0, 0, 0];
+  // The page gives a question up after 25 seconds, so one that hangs counts for so long.
+  page.database.read_job = async () => { asked++; most = Math.max(most, ++open); try { return await Promise.race([dead(), new Promise((_, no) => { setTimeout(() => no(Error('given up')), 25000); })]) as never; } finally { open--; } };
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  await page.again();
+  await page.hear(table([], 2));
+  await act(async () => page.view.container.querySelector<HTMLElement>('.last button')!.click());
+  await settle();
+  for (let n = 0; n < 600; n++) { await act(async () => { vi.advanceTimersByTime(1000); }); await settle(); }
+  expect(asked).toBeGreaterThan(5);
+  // The line of sends and the open entry each wait longer and longer, and ask one question at a time.
+  expect(asked).toBeLessThanOrEqual(60);
+  expect(most).toBeLessThanOrEqual(3);
+}, 60000);

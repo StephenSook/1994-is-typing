@@ -134,8 +134,9 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     let left = false;
+    let failures = 0;
     // A question that got no answer is asked again, or the page would say for ever that it is checking.
-    const read = () => void line().then((l) => l.read(lost!)).catch((error: unknown) => { console.warn(error); if (!left) timer = setTimeout(read, 9000); });
+    const read = () => void line().then((l) => l.read(lost!)).catch((error: unknown) => { console.warn(error); if (!left) timer = setTimeout(read, Math.min(30000, 1000 * 2 ** failures++)); });
     if (lost) read();
     return () => { left = true; clearTimeout(timer); };
   }, [lost, line, epoch]);

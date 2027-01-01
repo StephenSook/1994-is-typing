@@ -15,11 +15,20 @@ it('a question that got no answer is asked again after a while, until there is o
   const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   await act(async () => { fireEvent.click(page.getAllByRole('button', { name: /Sample, Maria/ })[0]!); });
   expect(read).toHaveBeenCalledTimes(1);
-  await pass(9000);
+  await pass(1000);
   expect(read).toHaveBeenCalledTimes(2);
+  // Each wait is twice as long as the one before.
+  await pass(1900);
+  expect(read).toHaveBeenCalledTimes(2);
+  await pass(100);
+  expect(read).toHaveBeenCalledTimes(3);
+  // At most half a minute, also after a long time.
+  await pass(600000);
+  const many = read.mock.calls.length;
+  expect(many).toBeLessThanOrEqual(3 + 4 + 20);
   read.mockImplementation(async () => true);
-  await pass(9000);
-  expect(read).toHaveBeenCalledTimes(3);
+  await pass(30000);
+  expect(read).toHaveBeenCalledTimes(many + 1);
   await pass(60000);
-  expect(read).toHaveBeenCalledTimes(3);
+  expect(read).toHaveBeenCalledTimes(many + 1);
 });

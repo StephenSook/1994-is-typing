@@ -106,7 +106,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   const shops = new Map<string, Shop>();
   const kept = new Map<string, string>();
   const tabs: Tab[] = [];
-  const late: { tab: Tab; run: () => void }[] = [];
+  const late: { tab: Tab; name: string; run: () => void }[] = [];
   /** Each request that carried an entry out, and each clear word that a shop does not have it. */
   const out = new Map<string, 'went' | 'not there' | 'no, but it went before'>();
   const sends = new Map<string, number>();
@@ -255,10 +255,11 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
-        // The page gave this question up, so it hears nothing of it.
-        if (name === 'read_job' && Date.now() - went >= 25000) { happened.add('an answer after its time'); return done(BROKEN); }
+        // The page gave this question up, so the answer is late.
+        const over = name === 'read_job' && Date.now() - went >= 25000;
+        if (over) happened.add('an answer after its time');
         // It was asked for before the newest word came in. So it proves nothing and ends no doubt, and the page has to ask again.
-        if (id && !answer.error && name !== 'preview_undo' && before !== words()) { happened.add(now.get().page?.forAll ? 'an answer from before a newer word' : 'an old answer and no picture'); const late = answer.data as JobAnswer | null; if (late) tab.hinted.set(id, Math.max(late.stateVersion, tab.hinted.get(id) ?? 0)); return done(answer); }
+        if (id && !answer.error && name !== 'preview_undo' && (over || before !== words())) { happened.add(now.get().page?.forAll ? 'an answer from before a newer word' : 'an old answer and no picture'); const late = answer.data as JobAnswer | null; if (late) tab.hinted.set(id, Math.max(late.stateVersion, tab.hinted.get(id) ?? 0)); return done(answer); }
         const own = answer.data as JobAnswer | null;
         if (id && !answer.error && name !== 'preview_undo' && !(own && own.rightsVersion < (now.get().page?.rights ?? 0)) && !(own?.state === 'saved' && head !== (now.get().page?.headRev ?? 0))) tab.counted.set(id, (tab.counted.get(id) ?? 0) + 1);
         if (name === 'preview_undo' && answer.data) { const { previewId, expectedHead } = answer.data as { previewId: string; expectedHead: number }; heads.set(previewId, expectedHead); }
@@ -295,10 +296,10 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       }
       if (how === 'no') return give({ data: null, error: { code: 'P0001' }, status: 400 });
       // The request itself is slow, or the shop answered at once and that answer is slow.
-      if (how === 'held') return void late.push({ tab, run: () => { const answer = run(); give(answer); } });
+      if (how === 'held') return void late.push({ tab, name, run: () => { const answer = run(); give(answer); } });
       const answer = run();
       const moment = own?.moment;
-      if (how === 'late') return void late.push({ tab, run: () => give(answer, moment) });
+      if (how === 'late') return void late.push({ tab, name, run: () => give(answer, moment) });
       give(answer, moment);
     });
 

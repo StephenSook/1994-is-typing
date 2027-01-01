@@ -356,7 +356,13 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
       case 'machine': for (let n = 1 + by.below(6); n; n--) shop?.work(true); return undefined;
       case 'hear': return does(() => b.hear(tab, 1 + by.below(6)));
       case 'time': return does(() => { time(1000 * (1 + by.below(70))); });
-      case 'late': return does(() => { if (b.late.length) b.late.splice(by.below(b.late.length), 1)[0]!.run(); });
+      case 'late': {
+        if (!b.late.length) return undefined;
+        const [one] = b.late.splice(by.below(b.late.length), 1);
+        // Half of the questions about an entry get their answer only after the page gave them up.
+        if (one!.name === 'read_job' && ++slowReads % 2) { await does(() => { time(30000); }); await quiet(); }
+        return does(() => one!.run());
+      }
       case 'reload': b.die(tab); return open();
       case 'slow': return slow(tab);
       case 'gap': return gap(tab);
@@ -482,6 +488,7 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
     if (!lasting && b.out.size) throw Error('D: a browser that keeps nothing sent something');
   }
 
+  let slowReads = 0;
   const clock = (run: (ms: number) => void) => { time = run; };
   async function run() {
     try {

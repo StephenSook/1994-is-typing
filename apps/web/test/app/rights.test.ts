@@ -28,7 +28,10 @@ const sent: Mine = { id: J.id, kind: 'add', formId: 'customer', formVersion: 1, 
 const withReceipt = (change: Partial<ReceiptView>, more: object = {}) => ({ ...J, ...more, receipt: { ...J.receipt, ...change } }) as JobInSnapshot;
 const less = (key: string, hidden: string[] = []) => withReceipt({ hidden, fields: J.receipt.fields.filter((f) => f.key !== key) });
 const formWith = (key: string, change: object | null): Form => ({ ...customer, fields: customer.fields.flatMap((f) => (f.key !== key ? [f] : change ? [{ ...f, ...change }] : [])) });
-const UNDO = { id: S, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { ...ReceiptView.parse(undone.value), jobId: S, rev: 9 } };
+/** Somebody took an entry back, and somebody put an old copy of the book back. */
+const undoOf = (targetJobId: string) => ({ id: S, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { ...ReceiptView.parse(undone.value), jobId: S, rev: 9, targetJobId } }) as JobInSnapshot;
+const { targetJobId: _, goneRowKey: __, laterJobsSame: ___, ...rest } = ReceiptView.parse(undone.value);
+const RESTORE = { id: S, kind: 'restore', state: 'saved', stateVersion: 4, receipt: { ...rest, kind: 'restore', jobId: S, rev: 9, sameAsRev: 7 } } as JobInSnapshot;
 const rowOf = (rowVersion: number, more: object = {}) => ({ rev: 8, formId: 'customer', key: '23', rowVersion, hash: String(rowVersion).repeat(64), copy: 'c'.repeat(64), values: { name: 'ANN SAMPLE' }, ...more });
 const quiet = () => undefined;
 
@@ -601,23 +604,57 @@ it('a question without an answer ends after a while, and then the next one goes 
   const next = page.line.read(J.id);
   await page.after(25000);
   await vi.waitFor(() => expect(waits).toHaveLength(2));
+  // The first answer comes after all. It is late: no proof, and its version is known from then on.
   waits[0]!({ ...U5, rightsVersion: 1 });
+  await vi.waitFor(() => expect(page.key()).toBe('refreshing'));
+  expect(page.now.get().page!.book.get(J.id)!.version).toBe(5);
   waits[1]!({ ...J, rightsVersion: 1 });
+  await vi.waitFor(() => expect(waits).toHaveLength(3));
+  expect(page.key()).toBe('refreshing');
+  waits[2]!({ ...U5, rightsVersion: 1 });
   await next;
-  expect(page.key()).toBe('saved');
+  expect(page.key()).toBe('undone');
   page.line.close();
 });
 it.each([
-  ['a saved undo', async (page: Awaited<ReturnType<typeof open>>) => page.hear({ t: 'job', headRev: 9, ...UNDO } as never)],
+  ['a saved restore', async (page: Awaited<ReturnType<typeof open>>) => page.hear({ t: 'job', headRev: 9, ...RESTORE } as never)],
+  ['a saved undo of this entry', async (page: Awaited<ReturnType<typeof open>>) => page.hear({ t: 'job', headRev: 9, ...undoOf(J.id) } as never)],
+  ['a saved undo that nobody can read', async (page: Awaited<ReturnType<typeof open>>) => page.hear({ t: 'job', headRev: 9, ...undoOf(J.id), receipt: { ms: 'x' } } as never)],
   ['a new line', async (page: Awaited<ReturnType<typeof open>>) => page.newSocket()],
-] as const)('%s is a word about every entry, so an answer on its way is late', async (_, happens) => {
+] as const)('%s can be about this entry, so an answer on its way is late, and nobody says Saved', async (_, happens) => {
   const page = await open();
   await page.picture([J]);
   const { waits, asked } = await reads(page);
   await asked(1);
   await happens(page);
+  if (_ !== 'a new line') expect(page.key()).toBe('refreshing');
   waits[0]!({ ...J, rightsVersion: 1 });
   await vi.waitFor(() => expect(waits).toHaveLength(2));
+  page.line.close();
+});
+it.each([['a message', 'hear'], ['an answer of the database', 'read'], ['a picture of the same book', 'picture']])('%s tells of a saved undo: its own entry is asked about, and a neighbour stays Saved', async (_, way) => {
+  for (const [target, key] of [[crypto.randomUUID(), 'saved'], [J.id, 'refreshing']] as const) {
+    const page = await open();
+    await page.picture([J], { head: 9 });
+    expect(page.key()).toBe('saved');
+    page.database.read_job = async (id) => (id === S ? { ...undoOf(target), rightsVersion: 1 } : new Promise(() => undefined)) as never;
+    if (way === 'hear') await page.hear({ t: 'job', headRev: 9, ...undoOf(target) } as never);
+    else if (way === 'read') await page.line.read(S);
+    else await page.picture([undoOf(target)], { head: 9 });
+    expect(page.key()).toBe(key);
+    page.line.close();
+  }
+});
+it('a saved restore in an answer of the database takes every Saved away until the next picture, and only the first time', async () => {
+  const page = await open();
+  await page.picture([J], { head: 9 });
+  page.database.read_job = async () => ({ ...RESTORE, rightsVersion: 1 });
+  await page.line.read(S);
+  expect(page.key()).toBe('refreshing');
+  await page.picture([J], { head: 9 });
+  expect(page.key()).toBe('saved');
+  await page.line.read(S);
+  expect(page.key()).toBe('saved');
   page.line.close();
 });
 it('the receipt of a late answer is compared before it goes: another one under the same version is a contradiction', async () => {
