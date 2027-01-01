@@ -345,3 +345,58 @@ it('18. the same digits in another order of day and month are another day, and g
   await page.tap('Save');
   expect(sent(all.calls).at(-1)!.job).toMatchObject({ values: { city: 'NATAL', birthday: '03/04/90' } });
 });
+
+it('the search goes when this person may see more or less: no row that was found before, and no answer that was asked for before', async () => {
+  const all = browser();
+  all.others.find_records = async () => [ann(1)];
+  const page = await all.open();
+  const search = async () => { await page.tap('More'); await page.tap('Find a record'); await user.keyboard('ann{Enter}'); await settle(); };
+  const found = () => page.page.queryAllByRole('button', { name: /SAMPLE, ANN/ }).length;
+  await search();
+  expect(found()).toBe(1);
+  all.gate.door = door('no_screen');
+  await page.again();
+  await page.hear(table([], 1, 2));
+  expect(found()).toBe(0);
+  // Now the answer is slow, and the change comes first.
+  let give!: () => void;
+  all.others.find_records = () => new Promise((done) => { give = () => done([ann(1)]); });
+  await user.keyboard('ann{Enter}');
+  if (!give) await search();
+  expect(give).toBeTruthy();
+  all.gate.door = door('everything');
+  await page.again();
+  await page.hear(table([], 1, 3));
+  await act(async () => give());
+  await settle();
+  expect(found()).toBe(0);
+});
+
+it('the open record and the open entry are asked for again when this person may see more, also when the book is the same', async () => {
+  const all = browser();
+  const asked = vi.fn(async () => [ann(1)]);
+  all.others.find_records = asked;
+  all.gate.door = door('no_screen');
+  const record = await all.open();
+  await find(record);
+  await settle();
+  const before = asked.mock.calls.length;
+  all.gate.door = door('everything');
+  asked.mockResolvedValue([ann(1, { id_card: '1112223334' })]);
+  await record.again();
+  await record.hear(table([], 1, 2));
+  await waitFor(() => expect(asked.mock.calls.length).toBeGreaterThan(before));
+  await waitFor(() => expect(record.box('Address')).toHold('1 WAY'));
+
+  const one = browser();
+  one.gate.door = door('no_screen');
+  const entry = await proven(one);
+  const read = vi.fn(async () => ({ ...saved(), shopId: one.opened[0] }));
+  one.database.read_job = read as never;
+  one.gate.door = door('everything');
+  await entry.again();
+  // The machine lists only the last jobs, and this one is not among them. The book is the same.
+  await entry.hear(table([], 8, 20));
+  await waitFor(() => expect(read).toHaveBeenCalled());
+  await waitFor(() => expect(entry.answer()).toBe('saved'));
+});
