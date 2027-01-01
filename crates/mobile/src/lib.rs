@@ -7,6 +7,7 @@
 pub mod driver;
 pub mod form;
 mod gate;
+mod pictures;
 mod prompt;
 pub mod reader;
 
@@ -21,6 +22,8 @@ use std::sync::{Arc, Mutex, Once};
 uniffi::setup_scaffolding!("OldScreen");
 
 const LONGEST_TEXT: usize = 256 * 1024;
+/// Some ten pictures of 4,000 small numbers each.
+const LONGEST_PICTURES: usize = 2 << 20;
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Error)]
 pub enum CoreError {
@@ -28,6 +31,8 @@ pub enum CoreError {
     BadPicture,
     /// This picture was looked at before.
     OldPicture,
+    /// The time of a key does not fit: no key was asked for, or the picture that asked for it is newer.
+    KeyTime,
     UnknownTable,
     /// The letters or the chart cannot be used with this table.
     BadLetters,
@@ -55,6 +60,7 @@ impl std::fmt::Display for CoreError {
         match self {
             Self::BadPicture => f.write_str("this picture has a wrong size"),
             Self::OldPicture => f.write_str("this picture was looked at before"),
+            Self::KeyTime => f.write_str("no key was sent at this time"),
             Self::UnknownTable => f.write_str("this letter table is not known, or its hash is different"),
             Self::BadLetters => f.write_str("these letters cannot be used with this table"),
             Self::BadColours => f.write_str("two colours are too close, or there are too many"),
@@ -151,8 +157,17 @@ pub enum Doubt {
 
 #[derive(uniffi::Enum)]
 pub enum Seen {
-    Clear { screen: Arc<OldScreen> },
-    NotSure { doubt: Doubt, cells: Vec<Place> },
+    Clear {
+        screen: Arc<OldScreen>,
+    },
+    /// It says where it comes from too, because a newer doubt cancels an older clear screen.
+    NotSure {
+        doubt: Doubt,
+        cells: Vec<Place>,
+        reader: u64,
+        run: u64,
+        taken: u64,
+    },
 }
 
 /// A screen that was read the same way three times. Only the reader makes one.
@@ -160,6 +175,8 @@ pub enum Seen {
 pub struct OldScreen {
     screen: screen::Screen,
     table: &'static str,
+    /// The time of the oldest of the equal pictures, and of the newest.
+    since: u64,
     taken: u64,
     reader: u64,
     run: u64,
@@ -176,6 +193,8 @@ impl OldScreen {
 struct Watching {
     eye: Eye,
     run: u64,
+    /// The times of the last pictures, the newest last.
+    times: [u64; eye::EQUAL as usize],
 }
 
 /// Reads one old screen, and keeps what it saw before.
@@ -210,7 +229,10 @@ impl ScreenReader {
                 _ => CoreError::BadLetters,
             })?;
             static NEXT: AtomicU64 = AtomicU64::new(0);
-            Ok(Self { id: NEXT.fetch_add(1, Ordering::Relaxed), inside: Mutex::new(Watching { eye, run: 0 }) })
+            Ok(Self {
+                id: NEXT.fetch_add(1, Ordering::Relaxed),
+                inside: Mutex::new(Watching { eye, run: 0, times: [0; eye::EQUAL as usize] }),
+            })
         })
     }
 
@@ -220,8 +242,14 @@ impl ScreenReader {
             let photo = picture.checked()?;
             let mut inside = self.inside.lock().map_err(|_| CoreError::Broken)?;
             let (table, run) = (inside.eye.table.name(), inside.run);
-            Ok(match inside.eye.look(&photo, taken)? {
-                Ok(screen) => Seen::Clear { screen: Arc::new(OldScreen { screen, table, run, taken, reader: self.id }) },
+            let read = inside.eye.look(&photo, taken)?;
+            inside.times.rotate_left(1);
+            if let Some(last) = inside.times.last_mut() {
+                *last = taken;
+            }
+            let (reader, since) = (self.id, inside.times[0]);
+            Ok(match read {
+                Ok(screen) => Seen::Clear { screen: Arc::new(OldScreen { screen, table, run, since, taken, reader }) },
                 Err(doubt) => Seen::NotSure {
                     doubt: match doubt.reason {
                         eye::Reason::Waiting => Doubt::Counting,
@@ -230,6 +258,9 @@ impl ScreenReader {
                         eye::Reason::Uncertain | eye::Reason::Font | eye::Reason::Palette => Doubt::Cells,
                     },
                     cells: doubt.cells.into_iter().map(|(row, col)| Place { row, col }).collect(),
+                    reader,
+                    run,
+                    taken,
                 },
             })
         })
@@ -238,9 +269,20 @@ impl ScreenReader {
     /// Forget the pictures before, but keep the position of the camera. Call it after every key and after a break.
     /// The session does not take an older screen.
     pub fn start_again(&self) -> Result<(), CoreError> {
+        self.next_run(Eye::forget)
+    }
+
+    /// Only the count starts again, after a break of a preview that types nothing. The camera may still move.
+    pub fn count_again(&self) -> Result<(), CoreError> {
+        self.next_run(Eye::recount)
+    }
+}
+
+impl ScreenReader {
+    fn next_run(&self, change: fn(&mut Eye)) -> Result<(), CoreError> {
         guard(|| {
             let mut inside = self.inside.lock().map_err(|_| CoreError::Broken)?;
-            inside.eye.forget();
+            change(&mut inside.eye);
             inside.run = inside.run.checked_add(1).ok_or(CoreError::Broken)?;
             Ok(())
         })
@@ -271,9 +313,9 @@ pub enum WhyStopped {
     NothingHappened,
     CameraMoved,
     CannotRead,
-    /// The program does not show the record again.
+    /// The old program itself says that it has no record with this number.
     NotThere,
-    /// The old program shows every value, but on a screen that we do not know.
+    /// Something was not as expected after the save key, whatever it was.
     /// The record may already be there. Look for it before anybody types it again.
     MayAlreadyBeThere,
     /// The keyboard could not send a key, see `key_failed`.
@@ -290,7 +332,8 @@ pub struct FieldShown {
 /// There is no word for a file here, because a phone in front of an old computer cannot look into one.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum Action {
-    /// Send this, then call `start_again` on the reader. If it did not go out in full, call `key_failed` on the session.
+    /// Send this. Then tell the session the time with `key_sent`, and call `start_again` on the reader.
+    /// If it did not go out in full, call `key_failed` on the session.
     Send {
         press: Press,
     },
@@ -373,11 +416,39 @@ pub struct WalkRules {
     pub pass_after: Vec<String>,
 }
 
+/// Where one answer of the reader comes from, and when its pictures were taken.
+#[derive(Clone, Copy)]
+struct Mark {
+    reader: u64,
+    run: u64,
+    since: u64,
+    taken: u64,
+}
+
+impl From<&Seen> for Mark {
+    fn from(seen: &Seen) -> Self {
+        match seen {
+            Seen::Clear { screen: s } => Self { reader: s.reader, run: s.run, since: s.since, taken: s.taken },
+            Seen::NotSure { reader, run, taken, .. } => Self { reader: *reader, run: *run, since: *taken, taken: *taken },
+        }
+    }
+}
+
+enum LastKey {
+    None,
+    /// The session asked for a key. Nobody said yet that it went out.
+    Asked,
+    /// The caller said when it went out. Only pictures after that count.
+    Sent(u64),
+}
+
 struct Typing {
     driver: driver::Session,
-    /// The reader and its run at the last key. A screen of that run or an older one shows the time before the key.
-    last_key: Option<(u64, u64)>,
-    last_taken: Option<u64>,
+    /// The newest answer that counted. An older one changes nothing any more.
+    last: Option<Mark>,
+    key: LastKey,
+    /// The run of the reader at the last key. Only a later one counts.
+    key_run: Option<u64>,
 }
 
 /// One job on one old computer. It remembers where it is.
@@ -387,8 +458,8 @@ pub struct Session {
 }
 
 /// Read JSON from outside. The reasons of serde can quote a value, so only the place of the mistake is kept.
-fn json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
-    if text.len() > LONGEST_TEXT {
+fn json<T: serde::de::DeserializeOwned>(text: &str, longest: usize) -> Result<T, String> {
+    if text.len() > longest {
         return Err("it is too long".into());
     }
     serde_json::from_str(text).map_err(|e| format!("it cannot be read, line {} column {}", e.line(), e.column()))
@@ -397,24 +468,28 @@ fn json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
 #[uniffi::export]
 impl Session {
     /// The map and the job are JSON of the contract.
+    /// `pictures` are the exact screens of this program, recorded before: a list of `at`, `cells` and `colours`.
+    /// The session holds every screen against them, so without the whole set it does not start.
     #[uniffi::constructor]
-    pub fn start(map: &str, job: &str, mode: WriteMode, walk: WalkRules) -> Result<Self, CoreError> {
+    pub fn start(map: &str, job: &str, mode: WriteMode, walk: WalkRules, pictures: &str) -> Result<Self, CoreError> {
         guard(|| {
             let mode = match mode {
                 WriteMode::Cloud => Mode::Cloud,
                 WriteMode::OldPc => Mode::OldPc,
                 WriteMode::Practice => Mode::Practice,
             };
-            let map: FormMap = json(map).map_err(|why| CoreError::BadMap { why })?;
-            let job: OldPcJob = json(job).map_err(|why| CoreError::BadJob { why })?;
+            let map: FormMap = json(map, LONGEST_TEXT).map_err(|why| CoreError::BadMap { why })?;
+            let job: OldPcJob = json(job, LONGEST_TEXT).map_err(|why| CoreError::BadJob { why })?;
+            let pictures: Vec<driver::Picture> =
+                json(pictures, LONGEST_PICTURES).map_err(|why| CoreError::BadMap { why: format!("the pictures: {why}") })?;
             let walk = Walk { full_box_moves_on: walk.full_box_moves_on, pass_after: walk.pass_after };
-            let driver = driver::Session::start(map, job, mode, walk).map_err(|e| match e {
+            let driver = driver::Session::start(map, job, mode, walk, &pictures).map_err(|e| match e {
                 form::Refused::NotForAnOldPc => CoreError::NotForAnOldPc,
                 form::Refused::Map(why) => CoreError::BadMap { why },
                 form::Refused::Job(why) => CoreError::BadJob { why },
                 form::Refused::Letters(fields) => CoreError::LettersNotProven { fields },
             })?;
-            Ok(Self { inside: Mutex::new(Typing { driver, last_key: None, last_taken: None }) })
+            Ok(Self { inside: Mutex::new(Typing { driver, last: None, key: LastKey::None, key_run: None }) })
         })
     }
 
@@ -423,33 +498,59 @@ impl Session {
         guard(|| action(self.inside.lock().map_err(|_| CoreError::Broken)?.driver.key_failed()))
     }
 
-    /// Give every answer of the reader, also the ones that are not sure.
+    /// The last key went out in full at this time, by the same clock as the pictures. Take the time after the keyboard
+    /// said that the key is up again. Before this call no screen counts.
+    pub fn key_sent(&self, at: u64) -> Result<(), CoreError> {
+        guard(|| {
+            let mut inside = self.inside.lock().map_err(|_| CoreError::Broken)?;
+            if !matches!(inside.key, LastKey::Asked) || inside.last.is_some_and(|last| at < last.taken) {
+                return Err(CoreError::KeyTime);
+            }
+            inside.key = LastKey::Sent(at);
+            Ok(())
+        })
+    }
+
+    /// Give every answer of the reader, also the ones that are not sure, in the order of the pictures.
+    /// `OldPicture` means that this one came too late. It changed nothing: go on with the next one.
     pub fn see(&self, seen: Seen) -> Result<Action, CoreError> {
         guard(|| {
             let mut inside = self.inside.lock().map_err(|_| CoreError::Broken)?;
+            let inside = &mut *inside;
+            let mark = Mark::from(&seen);
+            if matches!(&seen, Seen::Clear { screen } if screen.table != inside.driver.table()) {
+                return Err(CoreError::OtherTable);
+            }
+            if let Some(last) = inside.last {
+                let other_reader = mark.reader != last.reader;
+                // Another reader can have another position. In the middle of the job nobody can compare the two.
+                if other_reader && inside.key_run.is_some() {
+                    return action(inside.driver.see(Look::Moved));
+                }
+                if mark.taken <= last.taken || (!other_reader && mark.run < last.run) {
+                    return Err(CoreError::OldPicture);
+                }
+                if other_reader || mark.run != last.run {
+                    inside.driver.restart_count();
+                }
+            }
+            inside.last = Some(mark);
+            let too_early = match inside.key {
+                LastKey::None => false,
+                LastKey::Asked => true,
+                LastKey::Sent(at) => mark.since <= at,
+            };
             let answer = match &seen {
-                Seen::Clear { screen } if screen.table != inside.driver.table() => return Err(CoreError::OtherTable),
-                Seen::Clear { screen } if inside.last_key.is_some_and(|(reader, _)| screen.reader != reader) => {
-                    inside.driver.see(Look::Moved)
-                }
-                Seen::Clear { screen } => {
-                    if inside.last_taken.is_some_and(|last| screen.taken <= last) {
-                        return Err(CoreError::OldPicture);
-                    }
-                    inside.last_taken = Some(screen.taken);
-                    if inside.last_key.is_some_and(|(_, run)| screen.run <= run) {
-                        return action(inside.driver.see(Look::Counting));
-                    }
-                    let answer = inside.driver.see(Look::Clear(&screen.screen));
-                    if matches!(answer, driver::Action::Press(_)) {
-                        inside.last_key = Some((screen.reader, screen.run));
-                    }
-                    answer
-                }
+                // It can show the time before the key.
+                _ if too_early || inside.key_run.is_some_and(|run| mark.run <= run) => inside.driver.see(Look::Counting),
+                Seen::Clear { screen } => inside.driver.see(Look::Clear(&screen.screen)),
                 Seen::NotSure { doubt: Doubt::Counting, .. } => inside.driver.see(Look::Counting),
                 Seen::NotSure { doubt: Doubt::Moved, .. } => inside.driver.see(Look::Moved),
                 Seen::NotSure { .. } => inside.driver.see(Look::NotSure),
             };
+            if matches!(answer, driver::Action::Press(_)) {
+                (inside.key, inside.key_run) = (LastKey::Asked, Some(mark.run));
+            }
             action(answer)
         })
     }
@@ -460,6 +561,23 @@ impl Session {
 pub fn table_hash(name: &str) -> Option<String> {
     guard(|| Ok(text::Table::by_name(name).map(|t| t.sha_hex()))).unwrap_or(None)
 }
+
+/// An app that uses this core must show these words before the camera starts. The reader sees a second screen in the
+/// picture only when it is lit and stands apart, so the person has to keep it out.
+#[uniffi::export]
+pub fn setup_words() -> String {
+    "Put the whole screen in the picture, with a dark edge on all sides. Only one screen may be in the picture. \
+     Turn other screens and lamps away. Then do not move the phone."
+        .into()
+}
+
+/// The helpers of the tests name this crate from outside.
+#[cfg(test)]
+extern crate self as oldscreen;
+
+#[cfg(test)]
+#[path = "../tests/random/mod.rs"]
+mod random;
 
 #[cfg(test)]
 mod tests {

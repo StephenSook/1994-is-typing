@@ -2,13 +2,13 @@
 mod program;
 
 use contract::{Key, KeyStep, Mode, NamedKey, Rows, Vals};
-use oldscreen::driver::{Action, Look, PATIENCE, QUIET, READ_BACK, Session, Stop, Walk, Why};
+use oldscreen::driver::{Action, Look, Moment, PATIENCE, QUIET, READ_BACK, Session, Stop, Walk, Why};
 use oldscreen::form::Refused;
-use program::{At, Fault, Program, job, map, values, walk};
+use program::{At, Fault, Program, job, map, pictures, pictures_with, values, walk, with_words};
 use screen::Screen;
 
 fn session() -> Session {
-    Session::start(map(), job(&values()), Mode::OldPc, walk()).unwrap()
+    Session::start(map(), job(&values()), Mode::OldPc, walk(), &pictures()).unwrap()
 }
 
 /// The key of an answer, if it is one.
@@ -59,6 +59,14 @@ fn fails(fault: Fault) -> (Program, Stop) {
     (old, stop)
 }
 
+/// The end, after all the looks that a screen gets to become right.
+fn patient(s: &mut Session, screen: &Screen) -> Stop {
+    let ends: Vec<_> = (0..PATIENCE + QUIET).map(|_| s.see(Look::Clear(screen))).collect();
+    assert!(ends.iter().all(|a| matches!(a, Action::Wait | Action::NeedsPerson(_))), "{:?}", ends.last());
+    let Some(Action::NeedsPerson(stop)) = ends.into_iter().last() else { panic!("it waits for ever") };
+    stop
+}
+
 /// The answer after the screen stood still.
 fn settled(s: &mut Session, screen: &Screen) -> Action {
     for _ in 1..QUIET {
@@ -93,7 +101,7 @@ fn an_empty_box_is_passed_and_checked() {
         some.insert(key.into(), String::new());
     }
     let mut old = Program::new();
-    let mut s = Session::start(map(), job(&some), Mode::OldPc, walk()).unwrap();
+    let mut s = Session::start(map(), job(&some), Mode::OldPc, walk(), &pictures()).unwrap();
     let (_, end) = run(&mut s, &mut old);
     assert!(matches!(end, Action::ReadBack { .. }), "{end:?}");
     assert_eq!((old.book.len(), old.book[0][2].as_str()), (1, ""));
@@ -104,7 +112,7 @@ fn an_empty_box_is_passed_and_checked() {
 fn same_screen_before_and_after_save_gives_different_keys() {
     let mut m = map();
     m.open_row.keys = vec![KeyStep { press: Key::Key(NamedKey::Down), wait_for: Some("Clientes".into()), line: None }];
-    let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
+    let mut s = Session::start(m, job(&values()), Mode::OldPc, walk(), &pictures()).unwrap();
     let mut old = Program::new();
     let menu = old.screen();
     let before = settled(&mut s, &menu);
@@ -135,11 +143,11 @@ fn old_pc_mode_never_asks_for_files() {
     assert!(keys > 15);
     assert!(matches!(end, Action::ReadBack { .. }));
     for mode in [Mode::Cloud, Mode::Practice] {
-        assert_eq!(Session::start(map(), job(&values()), mode, walk()).err(), Some(Refused::NotForAnOldPc));
+        assert_eq!(Session::start(map(), job(&values()), mode, walk(), &pictures()).err(), Some(Refused::NotForAnOldPc));
     }
     for place in ["cloud", "practice"] {
         let other = serde_json::from_str(&program::job_json(place, &values())).unwrap();
-        assert_eq!(Session::start(map(), other, Mode::OldPc, walk()).err(), Some(Refused::NotForAnOldPc));
+        assert_eq!(Session::start(map(), other, Mode::OldPc, walk(), &pictures()).err(), Some(Refused::NotForAnOldPc));
     }
 }
 
@@ -211,7 +219,7 @@ fn a_wrong_walk_stops_before_the_save() {
         [Walk::default(), Walk { full_box_moves_on: false, ..walk() }, Walk { full_box_moves_on: true, pass_after: vec!["name".into()] }]
     {
         let mut old = Program::new();
-        let mut s = Session::start(map(), job(&values()), Mode::OldPc, wrong.clone()).unwrap();
+        let mut s = Session::start(map(), job(&values()), Mode::OldPc, wrong.clone(), &pictures()).unwrap();
         let (_, end) = run(&mut s, &mut old);
         assert!(matches!(&end, Action::NeedsPerson(stop) if !stop.save_was_pressed), "{wrong:?} {end:?}");
         assert!(old.book.is_empty());
@@ -257,7 +265,7 @@ fn a_row_that_is_not_in_the_book_is_no_read_back() {
 #[test]
 fn another_value_in_the_book_is_no_read_back() {
     let (_, stop) = fails(Fault::ChangesTheName);
-    assert_eq!((stop.why, stop.field.as_deref(), stop.save_was_pressed), (Why::NotThere, Some("name"), true));
+    assert_eq!((stop.why, stop.field.as_deref(), stop.save_was_pressed), (Why::MayAlreadyBeThere, Some("name"), true));
 }
 
 /// After the save the old form can still stand there, full of what this phone typed. That proves nothing.
@@ -272,7 +280,7 @@ fn form_stays(hidden: bool) {
     let mut m = map();
     m.open_row =
         serde_json::from_value(serde_json::json!({"by": "last", "keys": [{"press": {"key": "F5"}, "waitFor": "Clientes"}]})).unwrap();
-    let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
+    let mut s = Session::start(m, job(&values()), Mode::OldPc, walk(), &pictures()).unwrap();
     let mut old = Program::new();
     until(&mut s, &mut old, |old| !old.book.is_empty());
     // The question is answered and goes. The form stays, and a window can even hide its title.
@@ -311,7 +319,7 @@ fn a_person_at_the_keyboard_stops_it() {
 fn refused(change: impl Fn(&mut Vals)) -> Refused {
     let mut v = values();
     change(&mut v);
-    Session::start(map(), job(&v), Mode::OldPc, walk()).err().unwrap()
+    Session::start(map(), job(&v), Mode::OldPc, walk(), &pictures()).err().unwrap()
 }
 
 #[test]
@@ -337,7 +345,7 @@ fn a_job_that_cannot_be_typed_does_not_start() {
 
 #[test]
 fn a_map_with_a_blind_or_dangerous_key_does_not_start() {
-    let start = |m| Session::start(m, job(&values()), Mode::OldPc, walk()).err();
+    let start = |m| Session::start(m, job(&values()), Mode::OldPc, walk(), &pictures()).err();
     let mut blind = map();
     blind.end_keys[0].wait_for = None;
     let mut danger = map();
@@ -352,18 +360,31 @@ fn a_map_with_a_blind_or_dangerous_key_does_not_start() {
 /// Any step that ends, leaves or opens names the words it waits for, not only the first. No text holds a danger key.
 #[test]
 fn every_step_after_the_form_waits_for_words() {
-    let start = |m| Session::start(m, job(&values()), Mode::OldPc, walk()).err();
+    let start = |m| Session::start(m, job(&values()), Mode::OldPc, walk(), &pictures()).err();
     let step = |press: Key, words: Option<&str>| KeyStep {
         press,
         wait_for: words.map(str::to_owned),
         line: words.filter(|w| !w.trim().is_empty()).map(|w| contract::QuestionLine { row: 23, col: 14, width: 66, text: w.into() }),
     };
+    // The picture of each step has the words too, and something else, so that no two are the same.
+    let screen = |on: &Screen, n: usize| with_words(&with_words(on, 23, 14, &format!("{:<66}", "Gravando")), 2, 1, ["eins", "zwei"][n]);
+    let mut old = Program::new();
+    until(&mut session(), &mut old, |old| old.at == At::IsRight);
+    let asks = old.screen();
+    let menu = Program::new().screen();
     for part in 0..3 {
-        for words in [None, Some("  "), Some("Clientes")] {
+        for words in [None, Some("  "), Some("Gravando")] {
             let mut m = map();
             let steps = [&mut m.end_keys, &mut m.leave_keys, &mut m.open_row.keys].into_iter().nth(part).unwrap();
-            *steps = vec![step(enter(), Some("Clientes")), step(enter(), words)];
-            assert_eq!(start(m).is_none(), words == Some("Clientes"), "{part} {words:?}");
+            *steps = vec![step(enter(), Some("Gravando")), step(enter(), words)];
+            let mut all = pictures();
+            for n in 0..2 {
+                let at = [Moment::End(n), Moment::Leave(n), Moment::Open(n)][part].clone();
+                all.retain(|p| p.at != at);
+                all.extend(pictures_with(at, &screen(if part == 0 { &asks } else { &menu }, n)).pop());
+            }
+            let refused = Session::start(m, job(&values()), Mode::OldPc, walk(), &all).err();
+            assert_eq!(refused.is_none(), words == Some("Gravando"), "{part} {words:?} {refused:?}");
         }
     }
     for text in ["E", "e", "SE", "1e2"] {
@@ -373,22 +394,17 @@ fn every_step_after_the_form_waits_for_words() {
     }
 }
 
-/// The screen with other words on it.
-fn with_words(screen: &Screen, row: u8, col: u8, words: &str) -> Screen {
-    let table = program::table();
-    let mut pairs: Vec<u8> =
-        (0..25u8).flat_map(|r| (0..80u8).flat_map(move |c| [(r, c)])).flat_map(|(r, c)| [screen.byte_at(r, c).unwrap(), 7]).collect();
-    for (i, c) in words.chars().enumerate() {
-        pairs[2 * (usize::from(row) * 80 + usize::from(col) + i)] = table.byte(c).unwrap();
-    }
-    Screen::from_vram(&pairs, Rows::R25, &table).unwrap()
-}
-
 #[path = "driver/questions.rs"]
 mod questions;
 
 #[path = "driver/last_box.rs"]
 mod last_box;
+
+#[path = "driver/narrow.rs"]
+mod narrow;
+
+#[path = "driver/pictures.rs"]
+mod exact_pictures;
 
 /// A second key of the same step. It gets the same checks as the first.
 #[test]
@@ -396,7 +412,7 @@ fn a_queued_key_is_checked_like_the_first() {
     let mut some = values();
     some.insert("birthday".into(), String::new());
     for words in ["Apagar tudo (S/N)?", "Deseja continuar (S/N)?", "Disco cheio", "<E>xclui"] {
-        let mut s = Session::start(map(), job(&some), Mode::OldPc, walk()).unwrap();
+        let mut s = Session::start(map(), job(&some), Mode::OldPc, walk(), &pictures()).unwrap();
         let mut old = Program::new();
         until(&mut s, &mut old, |old| old.at == At::Date);
         let sent = old.keys.len();
@@ -412,8 +428,9 @@ fn a_menu_step_looks_for_a_question() {
     for words in ["", "Apagar tudo (S/N)?", "Deseja continuar (S/N)?", "Os dados estao corretos"] {
         let mut m = map();
         m.path_keys.push(m.path_keys[0].clone());
-        let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
         let menu = Program::new().screen();
+        let second = pictures_with(Moment::Way(1), &with_words(&menu, 23, 2, "Aguarde"));
+        let mut s = Session::start(m, job(&values()), Mode::OldPc, walk(), &second).unwrap();
         assert_eq!(key(&settled(&mut s, &menu)), Some(enter()));
         let action = settled(&mut s, &with_words(&menu, 23, 2, if words.is_empty() { "Aguarde" } else { words }));
         match action {
@@ -457,12 +474,12 @@ fn after_an_answer_the_form_is_proven_again() {
     assert_eq!(key(&settled(&mut s, &old.screen())), Some(Key::Text(values()["name"].clone())));
 }
 
-/// A full box asks at once, without Enter. After the answer the help line comes back that stood there before the question.
+/// A full box asks at once, without Enter. After the answer only the line of the recording may stand under the form.
 #[test]
-fn the_line_under_a_question_may_come_back() {
+fn another_line_after_a_question_gets_no_key() {
     let mut some = values();
     some.insert("code".into(), "12345".into());
-    let mut s = Session::start(map(), job(&some), Mode::OldPc, walk()).unwrap();
+    let mut s = Session::start(map(), job(&some), Mode::OldPc, walk(), &pictures()).unwrap();
     let mut old = Program::new();
     until(&mut s, &mut old, |old| old.at == At::Code);
     let help: String = old.screen().text().split('\n').nth(23).unwrap().to_owned();
@@ -471,7 +488,7 @@ fn the_line_under_a_question_may_come_back() {
     old.press(&enter()); // the program does this by itself
     until(&mut s, &mut old, |old| old.at == At::Fill(1));
     let screen = with_words(&old.screen(), 23, 0, &help);
-    assert_eq!(key(&settled(&mut s, &screen)), Some(Key::Text(values()["name"].clone())));
+    assert!(matches!(settled(&mut s, &screen), Action::NeedsPerson(Stop { why: Why::WrongPlace, save_was_pressed: false, .. })));
 }
 
 /// Right after an answer the program may draw its patterns. One key later the form is the known one again, and an empty
@@ -505,7 +522,7 @@ fn after_the_save_every_key_needs_a_screen_we_know() {
         let mut old = Program::new();
         until(&mut s, &mut old, |old| old.at == at && !old.book.is_empty());
         let end = (0..=PATIENCE).map(|_| s.see(Look::Clear(&strange))).last().unwrap();
-        assert!(matches!(end, Action::NeedsPerson(Stop { why: Why::UnknownScreen, save_was_pressed: true, .. })), "{end:?}");
+        assert!(matches!(end, Action::NeedsPerson(Stop { why: Why::MayAlreadyBeThere, save_was_pressed: true, .. })), "{end:?}");
     }
 }
 
@@ -528,7 +545,7 @@ fn no_key_leaves_while_something_is_wrong() {
                 some.insert(k.into(), String::new());
             }
         }
-        let mut s = Session::start(map(), job(&some), Mode::OldPc, walk()).unwrap();
+        let mut s = Session::start(map(), job(&some), Mode::OldPc, walk(), &pictures()).unwrap();
         let mut old = Program::new();
         for _ in 0..next(27) {
             let sent = old.keys.len();
@@ -593,7 +610,7 @@ fn a_danger_word_in_a_box_stops_too() {
     let mut some = values();
     some.insert("name".into(), "EXCLUI LTDA".into());
     let mut old = Program::new();
-    let (_, end) = run(&mut Session::start(map(), job(&some), Mode::OldPc, walk()).unwrap(), &mut old);
+    let (_, end) = run(&mut Session::start(map(), job(&some), Mode::OldPc, walk(), &pictures()).unwrap(), &mut old);
     let Action::NeedsPerson(stop) = end else { panic!("{end:?}") };
     assert_eq!((stop.why, stop.save_was_pressed, old.book.len()), (Why::DangerKey, false, 0));
     // The words of the stop come from the program, not from the person.
@@ -603,26 +620,30 @@ fn a_danger_word_in_a_box_stops_too() {
 /// Between two keys of the ending the form must still be there, with its title and every box.
 #[test]
 fn the_ending_needs_the_form() {
-    for (damage, why) in [(None, None), (Some((6, 27)), Some(Why::NotTheForm)), (Some((9, 23)), Some(Why::WrongPlace))] {
+    for damage in [None, Some((6, 27)), Some((9, 23))] {
         let mut m = map();
         m.end_keys.push(KeyStep {
             press: enter(),
             wait_for: Some("Gravando".into()),
             line: Some(contract::QuestionLine { row: 23, col: 13, width: 67, text: "Gravando".into() }),
         });
-        let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
         let mut old = Program::new();
-        until(&mut s, &mut old, |old| old.at == At::IsRight);
+        until(&mut session(), &mut old, |old| old.at == At::IsRight);
         let asks = old.screen();
+        let second = pictures_with(Moment::End(1), &with_words(&asks, 23, 13, &format!("{:<67}", "Gravando")));
+        let mut s = Session::start(m, job(&values()), Mode::OldPc, walk(), &second).unwrap();
+        until(&mut s, &mut Program::new(), |old| old.at == At::IsRight);
         assert_eq!(key(&settled(&mut s, &asks)), Some(Key::Text("S".into())));
-        let mut screen = with_words(&asks, 23, 13, &format!("{:<60}", "Gravando"));
+        let mut screen = with_words(&asks, 23, 13, &format!("{:<67}", "Gravando"));
         if let Some((row, col)) = damage {
             screen = with_words(&screen, row, col, "#");
         }
-        match (settled_end(&mut s, &screen), why) {
-            (Action::Press(key), None) => assert_eq!(key.key(), &enter()),
-            (Action::NeedsPerson(stop), Some(why)) => assert_eq!((stop.why, stop.save_was_pressed), (why, true)),
-            other => panic!("{other:?}"),
+        if damage.is_none() {
+            assert_eq!(key(&settled(&mut s, &screen)), Some(enter()));
+        } else {
+            // The first key of the ending can be the one that saves.
+            let stop = patient(&mut s, &screen);
+            assert_eq!((stop.why, stop.save_was_pressed), (Why::MayAlreadyBeThere, true));
         }
     }
 }
@@ -631,7 +652,7 @@ fn the_ending_needs_the_form() {
 fn a_record_that_opens_without_a_key_does_not_start() {
     let mut m = map();
     m.open_row.keys.clear();
-    assert!(matches!(Session::start(m, job(&values()), Mode::OldPc, walk()).err(), Some(Refused::Map(_))));
+    assert!(matches!(Session::start(m, job(&values()), Mode::OldPc, walk(), &pictures()).err(), Some(Refused::Map(_))));
 }
 
 #[test]
@@ -640,12 +661,13 @@ fn regression_blind_path() {
     let down = Key::Key(NamedKey::Down);
     m.path_keys[0].press = down.clone();
     m.path_keys.push(KeyStep { press: down.clone(), wait_for: None, line: None });
-    match Session::start(m.clone(), job(&values()), Mode::OldPc, walk()) {
+    match Session::start(m.clone(), job(&values()), Mode::OldPc, walk(), &pictures()) {
         Err(Refused::Map(why)) => assert!(why.contains("pathKeys[1]"), "{why}"),
         _ => panic!("blind path must be refused by name"),
     }
     m.path_keys[1].wait_for = m.path_keys[0].wait_for.clone();
-    let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
+    let second = pictures_with(Moment::Way(1), &with_words(&Program::new().screen(), 1, 1, "MENU 2"));
+    let mut s = Session::start(m, job(&values()), Mode::OldPc, walk(), &second).unwrap();
     assert_eq!(key(&settled(&mut s, &Program::new().screen())), Some(down));
     let other = Screen::from_parts(&[32; 2000], &[7; 2000], Rows::R25, (0, 0), &program::table()).unwrap();
     assert_eq!(settled(&mut s, &with_words(&other, 1, 1, "OTHER MENU")), Action::Wait);
@@ -657,7 +679,8 @@ fn regression_missing_record_question() {
     let mut old = Program::new();
     until(&mut s, &mut old, |p| p.at == At::Known);
     let screen = with_words(&old.screen(), 23, 13, &format!("{:<66}", " Codigo novo! Deseja cadastrar (S/N)?"));
-    assert!(matches!(settled(&mut s, &screen), Action::NeedsPerson(Stop { why: Why::NotThere, .. })));
+    // The boxes still show the record, so this is not the answer of the program for a number that it does not have.
+    assert_eq!(patient(&mut s, &screen).why, Why::MayAlreadyBeThere);
 }
 
 #[test]
@@ -729,6 +752,6 @@ fn identifies_the_first_unmarked_address_book_step() {
     for b in &m.boxes {
         values.insert(b.key.clone(), b.choices.as_ref().map_or_else(|| "1".to_owned(), |choices| choices[0].clone()));
     }
-    let refusal = Session::start(m, j, Mode::OldPc, walk()).err();
+    let refusal = Session::start(m, j, Mode::OldPc, walk(), &pictures()).err();
     assert!(matches!(&refusal, Some(Refused::Map(why)) if why.contains("alankar") && why.contains("pathKeys[1]")), "{refusal:?}");
 }

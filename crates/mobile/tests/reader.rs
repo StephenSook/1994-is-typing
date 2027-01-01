@@ -11,8 +11,8 @@ mod program;
 use camera::{Camera, face};
 use contract::{GrayImage, Rows};
 use oldscreen::*;
-use pages::{Page, alphabet, page};
-use program::{Program, file, job_json, values};
+use pages::{Page, alphabet, apart, page};
+use program::{Program, file, job_json, pictures_json, values};
 use text::Table;
 
 const INKS: [(u8, u8, u8); 7] =
@@ -48,6 +48,7 @@ fn sccv() -> Session {
         &job_json("old_pc", &values()),
         WriteMode::OldPc,
         WalkRules { full_box_moves_on: true, pass_after: vec!["birthday".into()] },
+        &pictures_json(),
     )
     .unwrap()
 }
@@ -79,6 +80,7 @@ fn one_job_with_only_pictures_in_between() {
             Action::Send { press } => {
                 keys += 1;
                 old.press(&key(press));
+                session.key_sent(taken).unwrap();
                 eye.start_again().unwrap();
                 shots = (0..3).map(|seed| photo(&old, seed)).collect();
             }
@@ -101,8 +103,10 @@ fn a_screen_from_before_the_key_is_not_used() {
     let mut taken = 1_000;
     while old.keys.len() < 6 {
         taken += 1;
+        assert!(taken < 2_000, "it never came there");
         if let Action::Send { press } = session.see(eye.look(grey(&photo(&old, taken as u32 % 3)), taken).unwrap()).unwrap() {
             old.press(&key(press));
+            session.key_sent(taken).unwrap();
             if old.keys.len() < 6 {
                 eye.start_again().unwrap();
             }
@@ -129,7 +133,7 @@ fn a_screen_from_before_the_key_is_not_used() {
 fn chart(table: Table) -> (Page, Vec<u8>) {
     let mut p = page(table, Rows::R25, 91);
     p.attrs.fill(7);
-    let all = letters(table);
+    let all: Vec<u8> = letters(table).into_iter().filter(|b| apart(table).contains(b)).collect();
     for (i, b) in p.bytes.iter_mut().enumerate() {
         *b = all[i % all.len()];
     }
@@ -171,25 +175,32 @@ fn eye_uses_the_shop_table() {
     assert_eq!(wrong.err(), Some(CoreError::UnknownTable));
 }
 
-/// This shop's machine draws O and 0 with the same dots. Both cells come back as not sure, and nothing is typed.
+/// This shop's machine draws O and 0 with the same dots. Its chart is refused, so nothing is typed there.
+#[test]
+fn a_chart_with_look_alikes_is_refused() {
+    let old = program::table();
+    let (known, bytes) = chart(old);
+    let mut font = face(&known);
+    font[usize::from(b'0')] = font[usize::from(b'O')];
+    let photo = grey(&Camera { seed: 1, noise: 1., ..Default::default() }.draw(&known, &font));
+    let setup = ShopLetters::Chart { photo, bytes, ink: inks()[0] };
+    assert_eq!(ScreenReader::new("cp860", &old.sha_hex(), 25, setup, inks()[..1].to_vec()).err(), Some(CoreError::BadLetters));
+}
+
+/// In our drawn letters a Russian and a Latin A have the same dots. Both cells come back as not sure, and no key goes out.
 #[test]
 fn look_alikes_are_listed_and_give_no_key() {
-    let old = program::table();
-    let mut p = page(old, Rows::R25, 5);
-    let mut font = face(&p);
-    font[usize::from(b'0')] = font[usize::from(b'O')];
-    let (known, bytes) = chart(old);
-    let shoot = |p: &Page, seed| Camera { seed, noise: 1., ..Default::default() }.draw(p, &font);
-    let setup = ShopLetters::Chart { photo: grey(&shoot(&known, 1)), bytes, ink: inks()[0] };
-    let eye = ScreenReader::new("cp860", &old.sha_hex(), 25, setup, inks()[..1].to_vec()).unwrap();
+    let table = Table::by_name("cp866").unwrap();
+    let eye = ScreenReader::new("cp866", &table.sha_hex(), 25, ShopLetters::Drawn { bytes: letters(table) }, inks()[..1].to_vec()).unwrap();
+    let mut p = page(table, Rows::R25, 5);
     p.attrs.fill(7);
-    p.bytes.fill(b'A');
-    p.bytes[81] = b'O';
-    p.bytes[162] = b'0';
+    p.bytes.fill(b'F');
+    (p.bytes[81], p.bytes[162]) = (b'A', table.byte('\u{410}').unwrap());
     let session = sccv();
     for seed in 0..8 {
-        let seen = eye.look(grey(&shoot(&p, seed)), u64::from(seed)).unwrap();
-        let Seen::NotSure { doubt, cells } = &seen else { panic!("a look-alike was read") };
+        let shot = Camera { seed, noise: 1., ..Default::default() }.shoot(&p);
+        let seen = eye.look(grey(&shot), u64::from(seed)).unwrap();
+        let Seen::NotSure { doubt, cells, .. } = &seen else { panic!("a look-alike was read") };
         assert_eq!((*doubt, cells.as_slice()), (Doubt::Cells, [Place { row: 1, col: 1 }, Place { row: 2, col: 2 }].as_slice()));
         assert_eq!(session.see(seen), Ok(Action::Unsure));
     }
@@ -216,7 +227,7 @@ fn glare_gives_no_key() {
     let p = Page { name: String::new(), rows: Rows::R25, table: program::table(), bytes, attrs };
     for taken in 0..8 {
         let seen = eye.look(grey(&Camera { glare: Some(255), ..Default::default() }.shoot(&p)), taken).unwrap();
-        let Seen::NotSure { doubt: Doubt::Cells, cells } = &seen else { panic!("glare was read") };
+        let Seen::NotSure { doubt: Doubt::Cells, cells, .. } = &seen else { panic!("glare was read") };
         assert!(cells.contains(&Place { row: 12, col: 41 }) && cells.len() < 200);
         assert_eq!(session.see(seen), Ok(Action::Unsure));
     }
@@ -248,6 +259,7 @@ fn regression_movement_after_key() {
         action = session.see(eye.look(grey(&shot), taken).unwrap()).unwrap();
     }
     assert!(matches!(action, Action::Send { .. }));
+    session.key_sent(7).unwrap();
     eye.start_again().unwrap();
     let moved = Camera { shift: 8, ..Default::default() }.shoot(&p);
     let seen = eye.look(grey(&moved), 8).unwrap();

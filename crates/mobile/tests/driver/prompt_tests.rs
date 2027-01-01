@@ -1,7 +1,7 @@
-//! Test the gate alone, without starting a session or claiming that the whole key path works.
+//! The words of a question against the line that the map names. A picture that fails here starts no session.
 #![allow(clippy::unwrap_used)]
 use super::*;
-use crate::gate::{Known, Others, Rules, check};
+use crate::prompt::Prompt;
 
 fn plan(json: &str) -> Plan {
     Plan { map: contract::read(json).unwrap(), boxes: vec![], open_by: None, holes: vec![] }
@@ -20,26 +20,14 @@ fn page(plan: &Plan, row: u8, col: u8, message: &str) -> Screen {
     Screen::from_parts(&cells, &[7; 2000], Rows::R25, (0, 0), &table).unwrap()
 }
 
-fn rules(plan: &Plan, cue: Option<String>) -> Rules {
-    Rules {
-        line: cue.as_ref().and_then(|cue| {
-            plan.map
-                .end_keys
-                .iter()
-                .find(|s| s.wait_for.as_ref() == Some(cue))
-                .and_then(|s| s.line.clone())
-                .or_else(|| plan.map.after_save_answers.iter().find(|a| a.when_shown == *cue).and_then(|a| a.line.clone()))
-        }),
-        own: cue,
-        known: Known::Form(page(plan, 0, 0, ""), Others::Same),
-        form: Some(0..0),
-        gone: Default::default(),
-    }
-}
-
 fn verify_line(plan: &Plan, cue: &str, row: u8, col: u8, words: &str) {
-    let rules = rules(plan, Some(cue.into()));
-    assert!(check(plan, &page(plan, row, col, words), &rules).is_ok(), "{words}");
+    let ends = plan.map.end_keys.iter().find(|s| s.wait_for.as_deref() == Some(cue)).and_then(|s| s.line.as_ref());
+    let line = ends.or_else(|| plan.map.after_save_answers.iter().find(|a| a.when_shown == cue).and_then(|a| a.line.as_ref())).unwrap();
+    let fits = |r: u8, c: u8, words: &str| {
+        let screen = page(plan, r, c, words);
+        (0..25).any(|at| Prompt::fits(plan, line, at, &screen.row_text(at).unwrap()))
+    };
+    assert!(fits(row, col, words), "{words}");
     for (r, c, line) in [
         (row - 1, col, words.into()),
         (row, col + 1, words.into()),
@@ -47,7 +35,7 @@ fn verify_line(plan: &Plan, cue: &str, row: u8, col: u8, words: &str) {
         (row, col, format!("{words} Esc?")),
         (row, col, words.chars().take(words.chars().count() - 1).collect()),
     ] {
-        assert!(check(plan, &page(plan, r, c, &line), &rules).is_err(), "{line}");
+        assert!(!fits(r, c, &line), "{line}");
     }
 }
 
@@ -73,26 +61,4 @@ fn the_two_recorded_choices_must_match_in_full() {
     verify_line(&book, "[Save]", 14, 22, "[Change it]    [Save]    [Cancel]");
     let stock = plan(include_str!("../../../../programs/dhpos/map.json"));
     verify_line(&stock, "APRINT6.EXE is running", 12, 19, "1. APRINT6.EXE is running, continue.");
-}
-
-#[test]
-fn the_stock_heading_is_fixed_even_when_it_is_the_save_cue() {
-    let stock = plan(include_str!("../../../../programs/dhpos/map.json"));
-    let title = page(&stock, 0, 0, "");
-    for cue in [None, stock.map.end_keys[0].wait_for.clone()] {
-        let rules = rules(&stock, cue);
-        assert!(check(&stock, &title, &rules).is_ok());
-        assert!(check(&stock, &page(&stock, 1, 35, "change"), &rules).is_err());
-    }
-}
-
-#[test]
-fn a_line_on_a_heading_does_not_make_it_a_clearable_message() {
-    let mut stock = plan(include_str!("../../../../programs/dhpos/map.json"));
-    let title = &stock.map.expect_title;
-    stock.map.end_keys[0].line = Some(contract::QuestionLine { row: title.row, col: title.col, width: 79, text: title.text.clone() });
-    let screen = page(&stock, 0, 0, "");
-    let save = rules(&stock, Some(title.text.clone()));
-    assert!(matches!(check(&stock, &screen, &save), Ok(None)));
-    assert!(check(&stock, &screen, &rules(&stock, None)).is_ok());
 }

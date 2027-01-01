@@ -53,14 +53,15 @@ fn random_changes_to_the_question_line() {
         let changed = if valid {
             let gap = " ".repeat(1 + next(5));
             let spaced = line[14..].split_whitespace().collect::<Vec<_>>().join(&gap);
-            with_words(&screen, 23, 14, &format!("{spaced:<66}"))
+            // Every fourth of these is the line as it was recorded. The others have the right words with other gaps.
+            if i % 16 == 0 { screen.clone() } else { with_words(&screen, 23, 14, &format!("{spaced:<66}")) }
         } else if i % 4 == 1 {
             with_words(&screen, [22, 24][next(2)], next(40) as u8, "Deseja continuar (S/N)?")
         } else {
             with_words(&screen, 23, next(80) as u8, "#")
         };
         let action = settled(&mut s, &changed);
-        assert_eq!(key(&action), valid.then(|| Key::Text(expected.into())), "round {i} at {at:?}: {action:?}");
+        assert_eq!(key(&action), (changed == screen).then(|| Key::Text(expected.into())), "round {i} at {at:?}: {action:?}");
     }
 }
 
@@ -82,7 +83,7 @@ fn only_a_mapped_clock_may_change_beside_the_prompt() {
         old.press(&enter());
         let cells = m.boxes.iter().map(|b| b.at).chain(m.masked_cells.iter().copied()).collect::<Vec<_>>();
         m.screen_print = text::raw_hex(&old.screen().print(&cells));
-        let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
+        let mut s = Session::start(m, job(&values()), Mode::OldPc, walk(), &pictures()).unwrap();
         let mut old = Program::new();
         until(&mut s, &mut old, |p| p.at == At::IsRight);
         let screen = with_words(&old.screen(), 23, col, "7");
@@ -99,7 +100,7 @@ fn missing_question_lines_refuse_the_session_before_any_key() {
         let words = value[part][index][cue].as_str().unwrap();
         // An older map is still readable, but the phone must not start typing it.
         let old = contract::read(&value.to_string()).unwrap();
-        let reason = Session::start(old, job(&values()), Mode::OldPc, walk()).err();
+        let reason = Session::start(old, job(&values()), Mode::OldPc, walk(), &pictures()).err();
         assert!(matches!(&reason, Some(Refused::Map(why)) if why.contains("line") && why.contains(words)), "{reason:?}");
     }
 }
@@ -113,8 +114,17 @@ fn a_new_program_brings_its_own_question() {
         "line": {"row": 23, "col": 14, "width": 66, "text": "Keep entry (Y/N)?"}
     });
     let learned: contract::FormMap = contract::read(&value.to_string()).unwrap();
-    for (body, allowed) in [("Keep   entry (Y/N)?", true), ("Keep entry (N/Y)?", false), ("Keep entry (Y/N)? X", false)] {
-        let mut s = Session::start(learned.clone(), job(&values()), Mode::OldPc, walk()).unwrap();
+    let mut old = Program::new();
+    until(&mut session(), &mut old, |p| p.at == At::IsRight);
+    let asks = |words: &str| pictures_with(Moment::End(0), &with_words(&old.screen(), 23, 14, &format!("{words:<66}")));
+    // A picture that shows another question than the map does not start.
+    let other = Session::start(learned.clone(), job(&values()), Mode::OldPc, walk(), &asks("Keep entry (N/Y)?")).err();
+    assert!(matches!(other, Some(Refused::Map(_))), "{other:?}");
+    let recorded = asks("Keep entry (Y/N)?");
+    for (body, allowed) in
+        [("Keep entry (Y/N)?", true), ("Keep   entry (Y/N)?", false), ("Keep entry (N/Y)?", false), ("Keep entry (Y/N)? X", false)]
+    {
+        let mut s = Session::start(learned.clone(), job(&values()), Mode::OldPc, walk(), &recorded).unwrap();
         let mut old = Program::new();
         until(&mut s, &mut old, |p| p.at == At::IsRight);
         let screen = with_words(&old.screen(), 23, 14, &format!("{body:<66}"));
@@ -131,12 +141,14 @@ fn a_new_program_brings_its_own_question() {
 fn navigation_questions_also_need_a_line() {
     let mut m = map();
     m.path_keys[0].wait_for = Some("Open?".into());
-    let reason = Session::start(m.clone(), job(&values()), Mode::OldPc, walk()).err();
+    let reason = Session::start(m.clone(), job(&values()), Mode::OldPc, walk(), &pictures()).err();
     assert!(matches!(reason, Some(Refused::Map(why)) if why.contains("line") && why.contains("Open?")));
     m.path_keys[0].line = Some(contract::QuestionLine { row: 20, col: 0, width: 80, text: "Open? Y/N".into() });
     for (label, allowed) in [("Open? Y/N", true), ("Open? N/Y", false)] {
-        let mut s = Session::start(m.clone(), job(&values()), Mode::OldPc, walk()).unwrap();
-        let menu = with_words(&Program::new().screen(), 20, 0, &format!("{label:<80}"));
+        let on_menu = |label: &str| with_words(&Program::new().screen(), 20, 0, &format!("{label:<80}"));
+        let recorded = pictures_with(Moment::Way(0), &on_menu("Open? Y/N"));
+        let mut s = Session::start(m.clone(), job(&values()), Mode::OldPc, walk(), &recorded).unwrap();
+        let menu = on_menu(label);
         assert_eq!(key(&settled(&mut s, &menu)), allowed.then(enter));
     }
 }

@@ -86,7 +86,35 @@ impl Target {
         self.asked.chars().count() == room
     }
 
-    fn cells(&self, screen: &Screen) -> Option<Vec<char>> {
+    pub fn places(&self) -> impl Iterator<Item = (u8, u8)> {
+        let (row, col, len) = self.at;
+        (col..col + len).map(move |c| (row, c))
+    }
+
+    /// How the program draws our value. A number moves to the right when its box is left.
+    pub fn drawn(&self, left: bool) -> Option<Vec<char>> {
+        let long = usize::from(self.at.2);
+        let text: Vec<char> = self.asked.chars().collect();
+        let mut out = match &self.mask {
+            Some(mask) => {
+                let mut rest = text.into_iter();
+                mask.iter().map(|&m| if is_slot(m) { rest.next().unwrap_or(' ') } else { m }).collect()
+            }
+            None if left && self.number => {
+                let mut out = vec![' '; long.checked_sub(text.len())?];
+                out.extend(text);
+                out
+            }
+            None => text,
+        };
+        if out.len() > long {
+            return None;
+        }
+        out.resize(long, ' ');
+        Some(out)
+    }
+
+    pub fn cells(&self, screen: &Screen) -> Option<Vec<char>> {
         let (row, col, len) = self.at;
         (col..col + len).map(|c| screen.letter_at(row, c)).collect()
     }
@@ -234,9 +262,9 @@ impl Plan {
     }
 
     /// Cells that differ, without the clocks. A menu can move by its colour alone.
-    pub fn changed(&self, old: &Screen, new: &Screen, colours: bool) -> Vec<(u8, u8)> {
+    pub fn changed(&self, old: &Screen, new: &Screen) -> Vec<(u8, u8)> {
         let mut cells = old.changed_cells(new);
-        cells.retain(|&(r, c)| !self.is_masked(r, c) && (colours || old.letter_at(r, c) != new.letter_at(r, c)));
+        cells.retain(|&(r, c)| !self.is_masked(r, c));
         cells
     }
 
@@ -249,10 +277,6 @@ impl Plan {
     /// The whole empty form, every fixed word of it.
     pub fn is_form(&self, screen: &Screen) -> bool {
         self.has_title(screen) && text::raw_hex(&screen.print(&self.holes)) == self.map.screen_print
-    }
-
-    pub fn all_there(&self, screen: &Screen) -> bool {
-        self.boxes.iter().all(|b| b.holds(screen))
     }
 }
 

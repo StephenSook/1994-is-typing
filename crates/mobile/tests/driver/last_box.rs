@@ -12,7 +12,10 @@ fn automatic() -> contract::FormMap {
 fn at_last(m: contract::FormMap, value: &str) -> (Session, Program) {
     let mut asked = values();
     asked.insert("group".into(), value.into());
-    let mut s = Session::start(m, job(&asked), Mode::OldPc, walk()).unwrap();
+    // Without a question after the save there is no picture of it.
+    let mut all = pictures();
+    all.retain(|p| !matches!(p.at, Moment::AfterSave { answer } if answer >= m.after_save_answers.len()));
+    let mut s = Session::start(m, job(&asked), Mode::OldPc, walk(), &all).unwrap();
     let mut old = Program::new();
     until(&mut s, &mut old, |p| p.at == At::Fill(10));
     (s, old)
@@ -21,7 +24,9 @@ fn at_last(m: contract::FormMap, value: &str) -> (Session, Program) {
 #[test]
 fn empty_or_full_saves_once_even_if_the_form_disappears() {
     for (value, press) in [("", enter()), ("N", Key::Text("N".into()))] {
-        let (mut s, old) = at_last(automatic(), value);
+        let mut m = automatic();
+        m.after_save_answers.pop();
+        let (mut s, old) = at_last(m, value);
         assert_eq!(key(&settled(&mut s, &old.screen())), Some(press));
         for _ in 0..QUIET * 2 {
             assert_eq!(s.see(Look::Clear(&old.screen())), Action::Wait);
@@ -90,7 +95,7 @@ fn lookup(name: &str) -> contract::FormMap {
 
 #[test]
 fn the_named_box_replaces_the_implicit_lookup() {
-    let mut s = Session::start(lookup("code"), job(&values()), Mode::OldPc, walk()).unwrap();
+    let mut s = Session::start(lookup("code"), job(&values()), Mode::OldPc, walk(), &pictures()).unwrap();
     let mut old = Program::new();
     let (_, end) = run(&mut s, &mut old);
     assert!(matches!(end, Action::ReadBack { .. }), "{end:?}");
@@ -101,7 +106,7 @@ fn the_named_box_replaces_the_implicit_lookup() {
 fn a_full_named_lookup_does_not_put_enter_into_the_reopened_record() {
     let mut asked = values();
     asked.insert("code".into(), "12345".into());
-    let mut s = Session::start(lookup("code"), job(&asked), Mode::OldPc, walk()).unwrap();
+    let mut s = Session::start(lookup("code"), job(&asked), Mode::OldPc, walk(), &pictures()).unwrap();
     let mut old = Program::new();
     let mut sent = Vec::new();
     // This stand-in normally waits for Enter on a number. Supply the auto-advance here.
@@ -124,6 +129,6 @@ fn a_full_named_lookup_does_not_put_enter_into_the_reopened_record() {
 #[test]
 fn a_missing_or_private_value_cannot_be_typed_as_a_name() {
     for name in ["missing", "show-1", "start-2", "menu-3", "code}X{code"] {
-        assert!(Session::start(lookup(name), job(&values()), Mode::OldPc, walk()).is_err());
+        assert!(Session::start(lookup(name), job(&values()), Mode::OldPc, walk(), &pictures()).is_err());
     }
 }

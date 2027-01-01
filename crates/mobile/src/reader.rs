@@ -84,6 +84,11 @@ impl Eye {
 
     pub fn forget(&mut self) {
         self.fixed = true;
+        self.recount();
+    }
+
+    /// Only the count starts again. A person may still aim the phone.
+    pub fn recount(&mut self) {
         self.reader.restart_count();
     }
 }

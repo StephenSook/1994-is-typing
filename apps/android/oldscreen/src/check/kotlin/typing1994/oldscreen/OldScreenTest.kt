@@ -25,7 +25,7 @@ class OldScreenTest {
     }
     private fun reader() = ScreenReader(text("table"), text("tableSha"), 25u, letters, inks)
     private fun session(job: String = text("job"), mode: WriteMode = WriteMode.OLD_PC) =
-        Session.start(text("map"), job, mode, WalkRules(true, script.getValue("passAfter").jsonArray.map { it.jsonPrimitive.content }))
+        Session.start(text("map"), job, mode, WalkRules(true, script.getValue("passAfter").jsonArray.map { it.jsonPrimitive.content }), text("pictures"))
     private inline fun <reified T : Throwable> throws(crossinline call: () -> Unit) { assertThrows(T::class.java) { call() } }
 
     @Test fun one_job_from_pictures_to_read_back() {
@@ -58,6 +58,7 @@ class OldScreenTest {
                 }
                 else -> fail("${step["picture"]} gave $end")
             }
+            if (press != null) session.keySent(taken)
             eye.startAgain()
         }
     }

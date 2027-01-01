@@ -1,7 +1,6 @@
-//! The cue finds a candidate. The mapped area and every word decide whether to answer.
+//! The cue finds a candidate. The mapped area and every word decide whether a picture is the right one.
 use crate::form::Plan;
 use contract::QuestionLine;
-use std::ops::Range;
 
 fn words(line: &str) -> impl Iterator<Item = &str> {
     line.split(' ').filter(|word| !word.is_empty())
@@ -13,23 +12,13 @@ pub fn mentions(line: &str, cue: &str) -> bool {
         || cue.split_once(' ').is_some_and(|(first, _)| line.contains(first) && words(line).collect::<Vec<_>>().join(" ").contains(cue))
 }
 
-/// Only these cells of a verified prompt may replace the previous help text.
-#[derive(Clone)]
-pub struct Prompt {
-    pub row: u8,
-    columns: Range<u8>,
-}
+/// The words of a question in the area that the map names. The pictures of a program are checked with it once.
+pub struct Prompt;
 
 impl Prompt {
-    pub fn covers(&self, row: u8, col: u8) -> bool {
-        self.row == row && self.columns.contains(&col)
-    }
-
-    pub fn read(plan: &Plan, expected: &QuestionLine, row: u8, line: &str) -> Option<Self> {
-        if row != expected.row {
-            return None;
-        }
-        let columns = expected.col..expected.col.checked_add(expected.width)?;
+    pub fn fits(plan: &Plan, expected: &QuestionLine, row: u8, line: &str) -> bool {
+        let Some(end) = expected.col.checked_add(expected.width).filter(|_| row == expected.row) else { return false };
+        let columns = expected.col..end;
         // A dialog can cover a whole row of changing stock. Read the dialog in full.
         let covered = columns.clone().all(|col| plan.is_masked(row, col));
         let body: String = (0u8..)
@@ -39,9 +28,6 @@ impl Prompt {
             .map(|(col, c)| if !covered && plan.is_masked(row, col) { ' ' } else { c })
             .collect();
         // Gaps between words can vary. The first letter must stay in its own column.
-        if body.starts_with(' ') || !words(&body).eq(words(&expected.text)) {
-            return None;
-        }
-        Some(Self { row, columns })
+        !body.starts_with(' ') && words(&body).eq(words(&expected.text))
     }
 }
