@@ -242,8 +242,10 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       if (done) unwritten.delete(id);
       return done;
     },
-    /** Another tab works from here on, and what it writes down counts. */
-    quiet: () => unwritten.clear(),
+    /** Another tab works from here on, and what it writes down counts. Only a doubt stays: that tab cannot know of it, and one more question ends it. */
+    quiet() {
+      for (const [id, { gone, tried, since }] of unwritten) if (gone) unwritten.set(id, { gone, tried, since, proven: undefined }); else unwritten.delete(id);
+    },
     /** The same for what is known already, whether there is room or not. What the store does not take, this page remembers until it is closed. */
     know(id: string, more: Partial<Mine>) { if (!this.mark(id, more) && mayWrite()) unwritten.set(id, { ...unwritten.get(id), ...more }); },
     /** The shops before this one are over. Of the entries before only what they never took stays in the list, to be used again. */

@@ -55,6 +55,20 @@ it('what a tab could not write down is over as soon as another one works', () =>
   expect(s.mine()[0]!.taken).toBeUndefined();
 });
 
+it('a doubt that had no room stays until the shop answers, also when another tab worked in between', () => {
+  let full = false;
+  const all = new Map<string, string>();
+  const s = openSession(() => storeOn(all, { setItem(n, v) { if (full) throw new DOMException('no room', 'QuotaExceededError'); all.set(n, v); } }));
+  s.remember(entry('1', { shopId: 'now', taken: true, proven: 5 }));
+  full = true;
+  s.know('1', { gone: true, tried: true, proven: undefined, since: 4 });
+  s.quiet();
+  expect(s.mine()[0]).toMatchObject({ gone: true, since: 4 });
+  expect(s.mine()[0]!.proven).toBeUndefined();
+  s.know('1', { taken: true, gone: undefined, since: undefined });
+  expect(s.mine()[0]!.gone).toBeUndefined();
+});
+
 it('two tabs that are the first ones in the same moment are one phone', () => {
   const all = new Map<string, string>();
   let b!: ReturnType<typeof openSession>;
