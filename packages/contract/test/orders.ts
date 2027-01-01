@@ -278,7 +278,7 @@ export function model(size: Size, rules: Rules) {
       if (left.hints) for (const job of operations) if (!followed.includes(job)) for (let t = 1; t <= w.t; t++) if (JOBS[job]! in script[t - 1]! && state(job, at(job, t)) === 'saved') can(`arrives: an answer about ${NAME[JOBS[job]!]} itself, from moment ${t}`, spend(after(tell(w, touches(job, t), t, 0), operation(me, job, at(job, t)), at(job, t) > me.heard[job - 2]! ? touches(job, t) : []), 'hints'));
       if (left.refusals) for (let t = 1; t <= w.t; t++) if ('J' in script[t - 1]! && state(0, at(0, t)) === 'undone') can(`arrives: a 409 not_saved about the entry, from moment ${t}`, spend(after(tell(w, [0], t, 0), rules.notSaved ? { me: state(0, me.e[0]!.v) === 'saved' ? back(me, [0]) : me, late: [0] } : { me, late: [] }, [0]), 'refusals'));
       if (left.breaks && w.open) can('the line breaks', spend(breaks(w), 'breaks'));
-      if (left.restarts) can('the app is closed and opened', { ...spend(breaks(w), 'restarts'), calls: [], send: undefined, seen: none, me: { ...timed(me), need: 2, gap: false, heard: [0, 0, 0], e: timed(me).e.map((e) => ({ ...e, shown: 0, print: 0 })) } });
+      if (left.restarts) can('the app is closed and opened', { ...spend(breaks(w), 'restarts'), calls: [], send: undefined, seen: none, me: { ...timed(me), need: 2, gap: false, e: timed(me).e.map((e) => ({ ...e, shown: 0, print: 0 })) } });
       if (left.ends) {
         const now = timed(me);
         const own: Entry = { ...now.e[0]!, shown: 0, print: 0 };

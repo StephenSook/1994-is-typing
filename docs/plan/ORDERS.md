@@ -71,23 +71,25 @@ The program looks at each different situation once and counts the ways that lead
 
 ## The second model, with clocks
 
-`packages/contract/test/clocks.ts` is a smaller client with every time of `clocks.json`, one or two entries, and a shop that says 403 or 503, falls silent, or changes the rights. Its time goes on in steps of 5 seconds. After each step it also asks: if nothing disturbs from here on, does the client come to the truth, and do the values come back? These 11 run with every check.
+`packages/contract/test/clocks.ts` is a smaller client with every time of `clocks.json`, one or two entries, and a shop that says 403 or 503, falls silent, or changes the rights. Its time goes on in steps of 5 seconds. After each step it also asks: if nothing disturbs from here on, does the client come to the truth, and do the values come back? These 13 run with every check.
 
 | This run | Different situations |
 |---|---:|
 | 35 seconds go by | 90,141 |
 | the line falls silent, and 30 seconds go by | 9,124 |
 | the shop says 503 twice, and a line breaks | 14,232 |
-| the app is closed and opened, and a line breaks | 14,666 |
+| the app is closed and opened, and a line breaks | 15,065 |
 | a 403, and a line breaks | 27,269 |
 | a 403, other rights, and a list of records | 45,616 |
 | the same with no entry on the screen | 9,178 |
-| an entry that nobody sees for a while, a line breaks, and a word is lost | 10,393 |
+| an entry that nobody sees for a while, a line breaks, and a word is lost | 10,381 |
 | two entries, a restore, and a line breaks | 33,579 |
 | no line comes any more, and two entries are waiting | 1,915 |
 | the answer to add_job never comes, and a line breaks | 36,818 |
+| the rights change after a save, and 35 seconds | 130,135 |
+| one entry is not in the shop, and a line breaks | 2,399 |
 
-These 4 are run by hand, like the large ones above. The last time was Jan 1, 2027, and every promise held.
+These 5 are run by hand, like the large ones above. The last time was Jan 1, 2027, and every promise held.
 
 | This run | Different situations |
 |---|---:|
@@ -95,6 +97,7 @@ These 4 are run by hand, like the large ones above. The last time was Jan 1, 202
 | the rights change, and 35 seconds | 281,414 |
 | the line falls silent, another one breaks, and 30 seconds | 162,771 |
 | no line comes any more, two entries, and 30 seconds | 78,734 |
+| one entry is not in the shop, the rights change without a line, and 40 seconds, in steps of 10 | 363,876 |
 
 Ten minutes, second by second, in one way only:
 
@@ -138,9 +141,19 @@ The test also takes the rules away, one at a time, and the program has to find a
 | without a line the client asks about what is waiting | (b) |
 | `add_job` has a time limit | (b) |
 | the right is asked about with an entry that need not wait | (b) |
+| and with one that the shop has | (b) |
+| a `null` does not confirm the right | (c) |
 | a silent line is given up | (w) |
 
 **Two changes of the rules that no run shows.** Plain Saved that stays while a picture brings higher rights breaks nothing here, because every picture takes it anyway. And if a second picture took "Saved at 10:32" away, nothing would be wrong either. The rules leave it there, because that is shorter.
+
+**What the second model does not guard.** These changes of its client break nothing in the 13 runs. All but the last one have a story.
+
+- The line stays after a 403. What it says confirms nothing all the same.
+- A picture, or a higher `rightsVersion`, takes "Saved at 10:32" away.
+- The values stay over a restart.
+- An answer that itself brings other rights proves, or one that comes after its time.
+- The heard versions of undos and restores are forgotten at a restart. Then an old restore takes "Saved at 10:32" away once more, and the next answer brings it back.
 
 ## What this does not cover
 

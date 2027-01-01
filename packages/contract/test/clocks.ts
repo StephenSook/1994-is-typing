@@ -15,8 +15,10 @@ export type Rules = {
   open: boolean;
   /** add_job has the time limit of read_job. */
   addLimit: boolean;
-  /** The right is asked about with an entry that need not wait. Or always with the first one. */
-  right: 'who can' | 'the first';
+  /** The right is asked about with an entry that the shop has and that need not wait. Or always with the first one, or also with one that the shop does not have. */
+  right: 'who can' | 'the first' | 'also what the shop does not have';
+  /** The answer that the shop has no such entry confirms the right. */
+  nulls: boolean;
   /** Values go when nobody confirmed the right in time. */
   hides: boolean;
   /** A line on which nothing comes is given up. */
@@ -29,7 +31,7 @@ export type Script = readonly Partial<Record<Job, string>>[];
 /** How often each thing may happen. ticks: how often the time may go on by one step. */
 type Budget = { ticks: number; breaks: number; silent: number; lost: number; rights: number; refused: number; busy: number; away: number; restarts: number; lists: number; looks: number; quiet: number };
 /** start: the moment that the client knows at the beginning. adds: J is not in the shop yet, and add_job goes out. noLine: after the first line no other one opens. out: a picture may leave out what is settled. */
-export type Size = Budget & { script: Script; start: number; entries: number; adds: boolean; noLine: boolean; out: boolean; step: number };
+export type Size = Budget & { script: Script; start: number; entries: number; adds: boolean; noLine: boolean; out: boolean; step: number; /** The first entry is not in the shop and never comes. The client does not know that yet. */ missing: boolean };
 export type Broken = 'a' | 'b' | 'c' | 'w';
 
 type Word = { k: 'job' | 'picture' | 'beat'; job: Job; t: number; r: number; out: boolean };
@@ -58,6 +60,7 @@ export function model(size: Size, rules: Rules) {
   const version = (job: Job, t: number) => script.slice(0, t).filter((tx) => job in tx).length;
   const state = (job: Job, v: number) => script.flatMap((tx) => tx[job] ?? [])[v - 1] ?? 'none';
   const all = ENTRIES.slice(0, size.entries).map((_, n) => n);
+  const missing = (n: number) => size.missing && !n;
   const V = (n: number, t: number) => version(ENTRIES[n]!, t);
   const S = (n: number, v: number) => state(ENTRIES[n]!, v);
   const final = (n: number, e: Entry) => FINAL.includes(S(n, e.v));
@@ -84,7 +87,7 @@ export function model(size: Size, rules: Rules) {
     const v = version(job, t);
     if (ENTRIES.includes(job) || state(job, v) !== 'saved' || v <= w.c.heard[job]) return;
     w.c.heard[job] = v;
-    (job === 'U' ? [0] : all).forEach((n) => takes(w, n));
+    (job === 'U' ? [0] : all).forEach((n) => { takes(w, n); w.told[n] = Math.max(w.told[n]!, V(n, t)); });
   }
   function confirms(w: World, age: number, born: number, how: 'answer' | 'first picture' | 'message') {
     if (born >= w.c.refusals && how !== 'message') w.sure = true;
@@ -108,8 +111,8 @@ export function model(size: Size, rules: Rules) {
       if (free(n) && (e.must || open || (final(n, e) && (!e.word || (e.word === 'timed' && c.line === 'on'))))) goes(n);
     }
     if (c.right < rules.ask || running().length || (!c.dark && c.right === LONG && c.line === 'wait')) return;
-    const seen = all.filter((n) => c.e[n]!.seen && c.e[n]!.v);
-    const who = rules.right === 'who can' ? seen.find(free) : seen.slice(0, 1).find(free);
+    const seen = all.filter((n) => c.e[n]!.seen && (c.e[n]!.v || rules.right === 'also what the shop does not have'));
+    const who = rules.right === 'the first' ? seen.slice(0, 1).find(free) : seen.find(free);
     if (who !== undefined) goes(who);
   }
   function answer(w: World, i: number) {
@@ -120,6 +123,9 @@ export function model(size: Size, rules: Rules) {
     const v = V(n, q.t);
     w.told[n] = Math.max(w.told[n]!, v);
     if (!v) {
+      const inTime = !q.late && !q.add && q.age < CLOCK.questionLimit;
+      if (rules.nulls && inTime) confirms(w, q.age, q.born, 'answer');
+      if (missing(n)) { Object.assign(e, inTime ? { must: false, wait: 0, fails: 0, since: 0 } : { must: true }); return; }
       // The shop never had it, so the same number goes out again.
       if (!q.late && q.age < CLOCK.questionLimit && !e.v) { e.must = false; e.fails = 0; w.calls.push({ ...q, t: -1, age: 0, add: true, born: w.c.refusals }); } else e.must = true;
       return;
@@ -194,7 +200,7 @@ export function model(size: Size, rules: Rules) {
     const w: World = {
       t: size.start, r: 1, no: false, up: true, mute: false, line: [{ k: 'picture', job: 'J', t: size.start, r: 1, out: false }], calls: [], find: undefined, hole: -1, past: 0, told: all.map((n) => V(n, size.start)), toldR: 1, sure: true, since: -1, last: 0, asked: 0,
       left: { ticks: size.ticks, breaks: size.breaks, silent: size.silent, lost: size.lost, rights: size.rights, refused: size.refused, busy: size.busy, away: size.away, restarts: size.restarts, lists: size.lists, looks: size.looks, quiet: size.quiet },
-      c: { r: 1, line: 'wait', lineBorn: 0, waits: 0, needs: false, gap: false, quiet: 0, said: 0, right: LONG, dark: false, refusals: 0, heard: { J: 0, K: 0, U: 0, R: 0 }, list: 0, listBorn: 0, e: all.map((n) => ({ v: V(n, size.start), word: '', shown: 0, must: false, wait: 0, fails: 0, since: 0, seen: true })) },
+      c: { r: 1, line: 'wait', lineBorn: 0, waits: 0, needs: false, gap: false, quiet: 0, said: 0, right: LONG, dark: false, refusals: 0, heard: { J: 0, K: 0, U: 0, R: 0 }, list: 0, listBorn: 0, e: all.map((n) => ({ v: V(n, size.start), word: '', shown: 0, must: !!missing(n), wait: 0, fails: 0, since: 0, seen: true })) },
     };
     if (size.adds) w.calls.push({ job: 0, t: -1, r: 0, age: 0, late: false, no: false, born: 0, add: true });
     ask(w);
@@ -235,7 +241,7 @@ export function model(size: Size, rules: Rules) {
     can('the app is closed and opened', (w) => {
       lineEnds(w);
       Object.assign(w, { calls: [], find: undefined });
-      Object.assign(w.c, { list: 0, right: LONG, heard: { J: 0, K: 0, U: 0, R: 0 } });
+      Object.assign(w.c, { list: 0, right: LONG });
       for (const e of w.c.e) Object.assign(e, { shown: 0, wait: 0, fails: 0 })
     }, 'restarts');
     if (!from.find) can('client: looks for a record', (w) => { w.find = { t: -1, r: 0, asked: w.c.r, born: w.c.refusals }; }, 'lists');
@@ -290,7 +296,7 @@ export function model(size: Size, rules: Rules) {
     for (const n of all) {
       const e = w.c.e[n]!;
       // The shop said when this one may be asked again, and that is later.
-      if (e.wait) continue;
+      if (e.wait || missing(n)) continue;
       if (e.v !== V(n, w.t) || !e.v) return `${ENTRIES[n]!} stays at version ${e.v}`;
       if (final(n, e) && e.word !== (w.c.line === 'on' ? 'plain' : 'timed')) return `${ENTRIES[n]!} has no proof`;
     }
@@ -305,8 +311,8 @@ export function model(size: Size, rules: Rules) {
   return { begin, next, broken, rests, key, ask, tick, hears, answer, replies, opens, shows };
 }
 
-/** Goes every way from the beginning, the short ones first, and gives the shortest order to each promise that breaks. */
-export function everyWay(size: Size, rules: Rules, room = 400_000): { situations: number; reds: Partial<Record<Broken, { why: string; steps: string[] }>> } {
+/** Goes every way from the beginning, the short ones first, and gives the shortest order to each promise that breaks. With `until` it stops when that one broke. */
+export function everyWay(size: Size, rules: Rules, until?: Broken, room = 400_000): { situations: number; reds: Partial<Record<Broken, { why: string; steps: string[] }>> } {
   const { begin, next, broken, rests, key } = model(size, rules);
   const first = begin();
   const came = new Map<string, { before: string; say: string } | undefined>([[key(first), undefined]]);
@@ -327,6 +333,7 @@ export function everyWay(size: Size, rules: Rules, room = 400_000): { situations
       const steps = [say];
       for (let at = came.get(id); at; at = came.get(at.before)) steps.unshift(at.say);
       reds[red] = { why: stays ?? '', steps };
+      if (red === until) return { situations: came.size, reds };
     }
     now = then;
   }
@@ -335,7 +342,7 @@ export function everyWay(size: Size, rules: Rules, room = 400_000): { situations
 
 /** One way only, second by second: every answer of the database and of the machine takes `slow` seconds. Says for how many seconds the values were hidden after they first stood there, and how many questions went out. */
 export function steady(slow: number, line: boolean, rules: Rules, seconds = 600): { hidden: number; questions: number } {
-  const size: Size = { script: [{ J: 'saved' }], start: 1, entries: 1, adds: false, noLine: !line, out: false, step: 1, ticks: 0, breaks: 0, silent: 0, lost: 0, rights: 0, refused: 0, busy: 0, away: 0, restarts: 0, lists: 0, looks: 0, quiet: 0 };
+  const size: Size = { script: [{ J: 'saved' }], start: 1, entries: 1, adds: false, noLine: !line, out: false, missing: false, step: 1, ticks: 0, breaks: 0, silent: 0, lost: 0, rights: 0, refused: 0, busy: 0, away: 0, restarts: 0, lists: 0, looks: 0, quiet: 0 };
   const m = model(size, rules);
   const w = m.begin();
   if (!line) { w.line = []; w.up = false; w.c.line = 'none'; m.ask(w); }
