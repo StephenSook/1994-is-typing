@@ -114,10 +114,8 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
     if b.len() != a.len() + more * width || dbf && (number(&b[4..8]) != rows + more || b.last() != a.last()) {
         return no("size");
     }
-    if dbf && a[1..4] != b[1..4] {
-        if ![[26, 12, 31], [126, 12, 31]].contains(&[b[1], b[2], b[3]]) {
-            return no("the day of the header");
-        }
+    if dbf && a[1..4] != b[1..4] && ![[26, 12, 31], [126, 12, 31]].contains(&[b[1], b[2], b[3]]) {
+        return no("the day of the header");
     }
     let row = |d: &[u8], n: usize| d[start + n * width..start + (n + 1) * width].to_vec();
     let differs: Vec<usize> = (0..rows).filter(|&n| row(a, n) != row(b, n)).collect();
