@@ -5,7 +5,8 @@ const chrome = devices['Desktop Chrome'];
 const ALL_BROWSERS = /every-browser/;
 /** Whole runs of the learner. Each takes minutes on a hosted runner, so each browser has a job of its own there. */
 const LEARN = /learn\.spec/;
-const serve = (port: number, dist: string) => ({ command: 'pnpm run serve', url: `https://localhost:${port}`, ignoreHTTPSErrors: true, reuseExistingServer: !process.env.CI, env: { PORT: String(port), DIST: dist } });
+/** A port that is taken stops the run. The server behind it can belong to another copy of this repo, and then its page would be tested. */
+const serve = (port: number, dist: string) => ({ command: 'pnpm run serve', url: `https://localhost:${port}`, ignoreHTTPSErrors: true, reuseExistingServer: false, env: { PORT: String(port), DIST: dist } });
 
 export default defineConfig({
   testDir: 'tests',
