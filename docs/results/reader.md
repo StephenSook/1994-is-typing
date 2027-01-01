@@ -1,38 +1,49 @@
 # The page, heard with a screen reader
 
-**One of five walks came to its end.** The first run with a real VoiceOver was on January 1, 2027 (UTC), [run 53059175253](https://github.com/StephenSook/1994-is-typing/actions/runs/53059175253), macOS 26, WebKit 27.2.
+**VoiceOver said "Saved", and only after the file was checked.** Three of five walks are good. The other two each found a fault of the page. This is the run of January 1, 2027 (UTC), [run 53071898063](https://github.com/StephenSook/1994-is-typing/actions/runs/53071898063), macOS 26, WebKit 27.2.
 
-| Walk | First run |
+| Walk | Result |
 |---|---|
+| One save | Good. All four boxes said their names, each state that stood for 1.5 seconds or longer was spoken once, and nobody said "Saved" while the check was held back |
+| Every box | Good. All nine boxes said their names |
 | The page of the proof | Good. Each heading was spoken in its place, with its level |
-| One save | Not reached |
-| Every box | Not reached, but the boxes that were passed said their names |
-| Save with nothing in it | Not reached |
-| The old program says no | Not reached |
+| Save with nothing in it | Fault: the keyboard goes to Name, but "Fill in Name" is not spoken. VoiceOver only offers a menu with more content |
+| The old program says no | Fault: "The old program said no" is spoken, but not the reason |
 
-So nobody has heard "Saved" yet. The four walks looked for the button "Your turn", and it was no longer there. The example goes away by itself six seconds after it is saved, and VoiceOver, driven by Guidepup, needed 8 to 12 seconds to come into the page. A person may be faster, but the keys of VoiceOver did not stop that clock. The walk now waits for the empty form. That has not run on GitHub yet.
+Two more things are not right:
 
-One thing in the spoken words is not right: a box that must be filled in is called "invalid data" before anybody typed in it.
+- A box that must be filled in is called "invalid data" before anybody typed in it.
+- After Save the keyboard goes to the foot of the form, and VoiceOver sums up what is in it: "1994 is typing and 1 more item section footer". In one earlier run, [53070377708](https://github.com/StephenSook/1994-is-typing/actions/runs/53070377708), the words "1994 is typing" were missing from that sum.
 
-### What was spoken on the way to the form
+### What was spoken from the last Enter to the end
 
-These are the words of the walk "Save with nothing in it", with the second of each.
+The walk "One save", with the second of each.
 
-| Second | VoiceOver |
-|---:|---|
-| 18.6 | banner |
-| 19.7 | heading level 1 1994 Is Typing |
-| 20.7 | heading level 2 New customer |
-| 21.7 | Use an example button |
-| 22.7 | Name required invalid data edit text |
-| 24.1 | Address edit text |
-| 25.2 | Postcode required invalid data edit text |
-| 26.4 | State required invalid data edit text |
-| 27.5 | More collapsed button |
-| 28.4 | Save button |
-| 29.5 | Shop cat button |
+| Second | Who | Words |
+|---:|---|---|
+| 55.5 | person | Enter, which saves |
+| 55.7 | page | 1 waiting on this phone |
+| 55.7 | page | Sent, no answer yet |
+| 55.8 | page | Waiting |
+| 55.9 | page | 1994 is typing |
+| 56.5 | VoiceOver | 1994 is typing and 1 more item section footer |
+| 56.6 | VoiceOver | You are currently on a heading level 1. |
+| 63.2 | page | Checking the file |
+| 63.5 | VoiceOver | Checking the file |
+| 64.1 | VoiceOver | Relató Manutencao de Clientes. CIC: - Participa de Consorcio: N |
+| 69.7 | page | Saved |
+| 70.1 | VoiceOver | Saved Found in the shop's file. 1 new row. 23 old rows the same. |
+| 70.6 | VoiceOver | Relatório. Mensagens: |
+
+### What the first runs taught the walk
+
+- The letters that were typed did not come to the page at first. That was the walk, not the page. After a command such as "describe the item with the keyboard focus" VoiceOver kept all typed keys for itself, also six seconds later. Bringing the keyboard back to the box (VO-Command-F4) ends that.
+- VoiceOver sometimes says "Last form element" or "Last heading" in the middle of a page and stays. The next try goes on.
+- The first page took the example away after six seconds, while VoiceOver needs 8 to 12 seconds to come into the page. The walk works with that page, and also with one where the example stays until "Your turn" is pressed. The second way has only run with the stand-in, not with VoiceOver.
 
 ### What was spoken on the page of the proof
+
+From the first run, [53059175253](https://github.com/StephenSook/1994-is-typing/actions/runs/53059175253).
 
 | Second | VoiceOver |
 |---:|---|

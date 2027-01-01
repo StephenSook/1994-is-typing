@@ -33,6 +33,8 @@ class Visit {
   since = (at: number) => this.heard.filter((one) => one.at >= at);
   async rules(set: object) { return (await this.page.context().request.post('/control', { data: { set } })).json() as Promise<{ jobs: { state: string }[] }>; }
 
+  /** What was spoken in the last step. */
+  last: string[] = [];
   /** One step of the person, and everything that is spoken until it is quiet again. */
   async step(what: string, does: () => Promise<void>): Promise<string[]> {
     const from = this.heard.length;
@@ -41,20 +43,25 @@ class Visit {
     const end = Date.now() + PATIENCE;
     while (this.heard.length === from && Date.now() < end) await pause(50);
     await this.quiet(SETTLE);
-    return this.heard.slice(from).map(({ words }) => words);
+    return this.last = this.heard.slice(from).map(({ words }) => words);
   }
   /** Waits until nothing new was spoken for this long. */
   async quiet(ms: number) {
     for (let count = -1; count !== this.heard.length;) { count = this.heard.length; await pause(ms); }
   }
+  /**
+   * Goes on until the words are spoken, over this many places at most. VoiceOver sometimes says "Last form element" or "Last heading" in the middle and
+   * stays where it is, and the next try goes on. That is no new place, so it is not counted, but it may not happen more often than there are places.
+   */
   async until(words: string, how: 'nextHeading' | 'nextControl', most: number) {
     const spoken: string[] = [];
-    for (let i = 0; i < most; i++) {
+    for (let places = 0, stays = 0; places < most && stays <= most;) {
       const now = await this.step(how === 'nextHeading' ? 'next heading' : 'next control', this.reader[how]);
       if (now.some((one) => holds(one, words))) return;
       spoken.push(...now);
+      if (now.some((one) => plain(one).startsWith('Last '))) stays++; else places++;
     }
-    throw Error(`"${words}" was not spoken in ${most} steps, but: ${spoken.join(' / ') || 'nothing'}`);
+    throw Error(`"${words}" was not spoken in ${most} places, but: ${spoken.join(' / ') || 'nothing'}`);
   }
   /**
    * Opens the page and comes to the empty form. The example stays as long as somebody may be listening to it, and then "Your turn" ends it.
@@ -75,24 +82,34 @@ class Visit {
     }
     await expect(this.page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   }
-  /** Comes to the first box by the voice alone. */
+  /**
+   * A box that did not say its name when the keyboard came gets a second chance: the person asks for it. After such a question VoiceOver keeps the
+   * keys that are typed for itself, and no letter comes to the page, until the keyboard is brought back to the box.
+   */
+  async named(label: string, spoken: string[]): Promise<string[]> {
+    if (nameless(label, spoken).length) {
+      spoken.push(...await this.step('asks where the keyboard is', this.reader.where));
+      await this.step('brings the keyboard back', this.reader.keyboardHere);
+    }
+    return nameless(label, spoken);
+  }
+  /** Comes to the first box by the voice alone. A button that was pressed before can also leave the keys with VoiceOver. */
   async firstBox() {
     await this.until('Name', 'nextControl', 4);
-    const box = this.page.locator('[name=name]');
-    if (!(await box.evaluate((el) => el === document.activeElement))) await this.step('brings the keyboard here', this.reader.keyboardHere);
-    await expect(box).toBeFocused();
+    const spoken = this.last;
+    await this.step('brings the keyboard here', this.reader.keyboardHere);
+    this.last = spoken;
+    await expect(this.page.locator('[name=name]')).toBeFocused();
   }
   /** Fills in the short form with real keys, and says what each box is called. The last Enter saves. */
   async fill(name: string, last: () => Promise<unknown>) {
     const words = { name, address: '1 Way', postcode: '50010000', state: 'PE' };
     const keys = Object.keys(words) as (keyof typeof words)[];
-    let spoken: string[] = [];
+    let spoken = this.last;
     for (const key of keys) {
       const box = this.page.locator(`[name=${key}]`);
       await expect(box).toBeFocused();
-      spoken.push(...await this.step('asks where the keyboard is', this.reader.where));
-      const label = plain((await this.page.locator(`[data-field=${key}] .row-label`).textContent())!);
-      this.faults.push(...nameless(label, spoken));
+      this.faults.push(...await this.named(plain((await this.page.locator(`[data-field=${key}] .row-label`).textContent())!), spoken));
       await this.step(`types "${words[key]}"`, () => this.reader.type(words[key]));
       await expect(box).toHaveValue(words[key]);
       if (key === keys.at(-1)) break;
@@ -162,10 +179,20 @@ plainTest('a walk that stops says what was heard instead, and its log does not c
   const heard: Heard[] = [];
   const reader = { voice: 'stand-in', heard, beats: () => 0, stop: () => undefined, nextControl: async () => { heard.push({ at: Date.now(), words: heard.length ? 'Name edit text' : 'Use an example button' }); } } as unknown as Reader;
   const walk = visiting(page, reader, 'a walk that stops', (visit) => visit.until('Your turn', 'nextControl', 2));
-  await expect(walk).rejects.toThrow('"Your turn" was not spoken in 2 steps, but: Use an example button / Name edit text');
+  await expect(walk).rejects.toThrow('"Your turn" was not spoken in 2 places, but: Use an example button / Name edit text');
   const log = readFileSync(join(import.meta.dirname, 'out', 'rehearsal-a-walk-that-stops.md'), 'utf8');
-  expect(log).toContain('It stopped before its end: "Your turn" was not spoken in 2 steps');
+  expect(log).toContain('It stopped before its end: "Your turn" was not spoken in 2 places');
   expect(log).not.toContain('No fault found');
+});
+
+plainTest('a voice that stays where it is takes no place away, and is not asked for ever', async ({ page }) => {
+  const walk = (says: string[]) => {
+    const heard: Heard[] = [];
+    const reader = { voice: 'stand-in', heard, beats: () => 0, stop: () => undefined, nextControl: async () => { heard.push({ at: Date.now(), words: says[heard.length % says.length]! }); } } as unknown as Reader;
+    return new Visit(page, reader).until('Save', 'nextControl', 2).then(() => heard.length, (error: Error) => `${heard.length} ${error.message.split(",")[0]}`);
+  };
+  expect(await walk(['More button', 'Last form element More button', 'Save button'])).toBe(3);
+  expect(await walk(['Last form element More button'])).toBe('3 "Save" was not spoken in 2 places');
 });
 
 test('one save', async ({ visit }) => {
@@ -199,8 +226,7 @@ test('every box has a name', async ({ visit }) => {
   let spoken = await visit.step('goes to the first box', () => visit.page.locator('.ph-rows input').first().focus());
   for (const [i, { key, choice, label }] of boxes.entries()) {
     expect(await visit.page.evaluate(() => document.activeElement?.getAttribute('name'))).toBe(key);
-    spoken.push(...await visit.step('asks where the keyboard is', visit.reader.where));
-    visit.faults.push(...nameless(plain(choice ?? label), spoken));
+    visit.faults.push(...await visit.named(plain(choice ?? label), spoken));
     // A choice such as "Yes" says nothing without the question.
     if (choice !== undefined && !spoken.some((words) => holds(words, label))) visit.faults.push(`${plain(choice)}: spoken without its question "${plain(label)}"`);
     if (i < boxes.length - 1) spoken = await visit.step('Enter', visit.reader.enter);
@@ -239,8 +265,8 @@ test('the page of the proof', async ({ visit }) => {
   await visit.step('goes into the page', visit.reader.begin);
   const wanted = await visit.page.locator('h1, h2, h3').evaluateAll((all) => all.filter((el) => el.checkVisibility()).map((el) => ({ level: Number(el.tagName[1]), words: el.textContent! })));
   expect(wanted.length).toBeGreaterThan(5);
-  // The voice may already stand on the first one, so there is one step more than there are headings.
-  for (let i = 0; i <= wanted.length; i++) await visit.step('next heading', visit.reader.nextHeading);
+  // The voice may already stand on the first one, so there is one place more than there are headings.
+  await visit.until(wanted.at(-1)!.words, 'nextHeading', wanted.length + 1);
   visit.faults.push(...headings(wanted.map(({ level, words }) => ({ level, words: plain(words) })), visit.heard));
   expect(visit.faults).toEqual([]);
 });
