@@ -40,6 +40,8 @@ import Observation
   public private(set) var preparing = false
   /// What would go. The person still has to say yes.
   public private(set) var preview: UndoPreview?
+  /// The record of a conflict as it is now. It stands beside the person's own words, and only this version goes out with "Keep mine".
+  public private(set) var theirs: RecordRow?
   /// Goes up with every tap that starts or stops an undo, so that an answer to an older one is thrown away.
   @ObservationIgnored private var undos = 0
   /// Entries whose undo the person said yes to, as long as the shop has not answered. Nobody can say "keep it" any more.
@@ -65,7 +67,18 @@ import Observation
     (self.station, self.form, self.program, self.reader, self.site, self.now) = (station, form, program, reader, site, now)
     self.numbers = numbers ?? JobNumbers()
     fields = form.fields(for: .guest)
+    station.onLetGo.append { [weak self] in self?.letGo() }
   }
+  /// What came out of the book goes, at the moment when this person may not see it any more. Their own words stay.
+  private func letGo() {
+    keepIt()
+    guard let old = row, !old.values.isEmpty else { return }
+    values = values.filter { key, text in fields.contains { $0.key == key && differs(text, $0, of: old, form, reader) } }
+    row?.values = [:]
+    if held { Task { await hold() } }
+  }
+  /// A change whose record nobody may show any more. Only the boxes are there that the person wrote in.
+  public var bare: Bool { row?.values.isEmpty == true }
 
   /// What is in the form at this moment: nothing, the words of a new entry, or a change of a record. A record never goes into another shop.
   public enum Writing: Sendable, Equatable { case nothing, words, change }
@@ -89,7 +102,7 @@ import Observation
   public var isEmpty: Bool { row == nil && values.values.allSatisfy(\.isEmpty) }
 
   /// The boxes this entry sends. Of an old record only the changed ones go, so nothing else in it can be touched.
-  private var sends: [Field] { fields.filter { row == nil || !same(values[$0.key] ?? "", row?.values[$0.key] ?? "") } }
+  private var sends: [Field] { fields.filter { field in row.map { $0.values.isEmpty ? values[field.key] != nil : differs(values[field.key] ?? "", field, of: $0, form, reader) } ?? true } }
   public func checked(_ field: Field) -> Checked? {
     sends.contains { $0.key == field.key } ? check(field, form.text, values[field.key] ?? "", reader) : nil
   }
@@ -201,17 +214,18 @@ import Observation
   }
   /// The words from before the app was closed, in the shop where they were written.
   public func restore() async {
+    if !(await station.keeps()) { trouble = .full }
     guard let draft = await station.draft(), isEmpty, shown == nil else { return }
-    (values, row, wordsShop, replaces, origin, held) = (turned(draft.values, from: draft.order, over: draft.record), draft.record, draft.shopId, draft.replaces, draft.origin, true)
+    (values, row, wordsShop, replaces, origin, held) = (turned(draft.values, from: draft.order), draft.record, draft.shopId, draft.replaces, draft.origin, true)
   }
 
   /// The words of an entry as its person wrote them, with the dates in the order of now.
   public func words(of entry: Entry) -> Vals { turned(entry.values, from: entry.order) }
-  /// Dates from before, in the order of the language of now. What still stands as it was in the record is not the person's own writing.
-  private func turned(_ words: Vals, from order: DateRule.Order?, over record: RecordRow? = nil) -> Vals {
+  /// Dates from before, in the order of the language of now.
+  private func turned(_ words: Vals, from order: DateRule.Order?) -> Vals {
     var words = words
     for field in fields where field.kind == .date {
-      if let text = words[field.key], record.map({ !same(text, $0.values[field.key] ?? "") }) ?? true { words[field.key] = dateTurned(text, from: order, to: reader.order) }
+      if let text = words[field.key] { words[field.key] = dateTurned(text, from: order, to: reader.order) }
     }
     return words
   }
@@ -229,7 +243,7 @@ import Observation
     // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
     let unknown = station.link == .ended && entry.kind == .add && station.said(entry.id).status.name == .unsure
     guard unknown || station.isSurelyOver(entry.id) else { return }
-    fresh((entry.record?.values ?? [:]).merging(words(of: entry)) { $1 }, row: entry.record, of: entry.kind == .edit ? entry.shopId : nil)
+    fresh((entry.record.map { asRead($0, form, for: reader.order) } ?? [:]).merging(words(of: entry)) { $1 }, row: entry.record, of: entry.kind == .edit ? entry.shopId : nil)
     if unknown { origin = Origin(kin: entry.origin.kin, heirs: station.mayBeIn(entry.origin)); return }
     replaces = entry.id
     // This one is surely not in, and it goes off the list when the next one is kept.
@@ -238,8 +252,8 @@ import Observation
   }
   /// Not into another shop than the one where it was found.
   public func open(_ found: Found) {
-    guard found.shopId == station.shop?.shopId else { trouble = .elsewhere; return }
-    fresh(found.row.values, row: found.row, of: found.shopId)
+    guard found.shopId == station.shop?.shopId, station.link != .ended, found.epoch.map({ $0 == station.turn }) ?? true else { trouble = .elsewhere; return }
+    fresh(asRead(found.row, form, for: reader.order), row: found.row, of: found.shopId)
   }
   /// The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice.
   public func tryAgain() async {
@@ -266,9 +280,9 @@ import Observation
   /// The other numbers under which the words of this entry may be in.
   private func others(_ entry: Entry) -> [String] { station.mayBeIn(entry.origin).filter { $0 != entry.id } }
   private func again(_ entry: Entry) async {
-    guard shown == entry.id else { return }
+    // As this phone keeps it now. What a question held since before can still have what had to go.
+    guard shown == entry.id, var entry = self.entry else { return }
     let kin = entry.origin.kin, rest = station.mayBeIn(entry.origin)
-    var entry = entry
     numbers.start()
     (entry.id, entry.noted, entry.last, entry.lastAt, entry.at, entry.replaces, entry.over) = (numbers.save(), nil, nil, nil, now(), nil, nil)
     (entry.kin, entry.heirs) = (kin, rest + [entry.id])
@@ -286,20 +300,57 @@ import Observation
     guard let entry else { return }
     await about { try await self.station.ask(entry.id) }
   }
-  public func keepMine() async {
-    guard let entry else { return }
-    let here = opened
+  /// First what stands there now. Nothing goes out before the person has seen it beside their own words.
+  public func askMine() async {
+    guard let entry, entry.kind == .edit, station.said(entry.id).status.name == .conflict, theirs == nil else { return }
+    let (here, turn) = (opened, station.turn)
     await about {
-      let id = try await self.station.keepMine(entry)
+      let now = try await self.station.theirs(entry)
+      if here == self.opened, turn == self.station.turn { self.theirs = now }
+    }
+  }
+  /// The person saw both. Only the version that stood on the screen goes out.
+  public func keepMine(over theirs: RecordRow) async {
+    guard let entry, theirs == self.theirs else { return }
+    let here = opened
+    self.theirs = nil
+    await about {
+      let id = try await self.station.keepMine(entry, over: theirs)
       if here == self.opened { self.shown = id }
     }
+  }
+  /// Both answers, box by box: what this person wrote, and every box that the other one changed.
+  public func compared(_ theirs: RecordRow) -> [Compared] {
+    guard let entry else { return [] }
+    let now = asRead(theirs, form, for: reader.order), before = entry.record.map { asRead($0, form, for: reader.order) } ?? [:], mine = words(of: entry)
+    return fields.compactMap { field in
+      let there = now[field.key] ?? ""
+      guard mine[field.key] != nil || !same(there, before[field.key] ?? "") else { return nil }
+      return Compared(field: field, theirs: there, mine: mine[field.key])
+    }
+  }
+  public struct Compared: Identifiable, Equatable {
+    public let field: Field, theirs: String
+    /// nil = this person did not touch that box, so what the other one wrote stays.
+    public let mine: String?
+    public var id: String { field.key }
+  }
+  /// A receipt without the boxes that this person is not asked for. Those are not theirs to see.
+  public func seen(_ receipt: ReceiptView) -> ReceiptView {
+    var receipt = receipt
+    receipt.fields = receipt.fields.filter { box in fields.contains { $0.key == box.key } }
+    return receipt
   }
   public func note(_ noted: Entry.Noted) async {
     guard let entry else { return }
     await about { try await self.station.note(noted, on: entry.id) }
   }
   /// Only an entry that was added can be taken back. A change has an old record under it.
-  public var mayUndo: Bool { entry.map { $0.kind == .add && station.said($0.id).status.name == .saved } ?? false }
+  public var mayUndo: Bool { 
+    guard let entry, entry.kind == .add else { return false }
+    let said = station.said(entry.id)
+    return said.status.name == .saved && said.known == nil && !said.status.offline
+  }
   /// First what would go. A second tap while it waits changes nothing.
   public func askUndo() async {
     guard mayUndo, let id = shown, !preparing, preview == nil, !takingBack else { return }
@@ -326,7 +377,7 @@ import Observation
   public func keepIt() {
     undos += 1
     if preparing { station.stopUndo() }
-    (preparing, preview) = (false, nil)
+    (preparing, preview, theirs) = (false, nil, nil)
   }
   public func undo(_ preview: UndoPreview) async {
     guard let entry, preview == self.preview else { return }
@@ -341,6 +392,8 @@ import Observation
       // The book moved, or the time of the preview is over. So the person sees what would go now, and is asked again.
       approved.remove(entry.id)
       if here == opened { await prepare(entry.id) }
+    } catch UndoTrouble.cannot {
+      if here == opened { trouble = .undoCannot }
     } catch {
       station.onError(error)
       guard here == opened else { return }

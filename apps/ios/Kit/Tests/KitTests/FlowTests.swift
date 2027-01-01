@@ -32,7 +32,8 @@ import Testing
       guard case .object(let body) = call.body, case .text(let id)? = body["request_id"] else { return (Data(), 400) }
       return (json(JobInSnapshot(id: id, kind: .edit, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), 200)
     }
-    await form.keepMine()
+    await form.askMine()
+    if let theirs = form.theirs { await form.keepMine(over: theirs) }
     return (two, form)
   }
   @Test func keep_mine_goes_over_the_same_customer_as_it_is_now() async throws {
@@ -115,6 +116,22 @@ import Testing
     await here.show(id)
     here.changeIt()
     #expect(here.values["birthday"] == "04/03/1990" && here.values["name"] == "Maria")
+  }
+
+  /// A record has its dates in the order of the old program. The person reads and writes them in their own, and the same letters can be another day.
+  @Test func a_date_of_a_record_is_another_one_when_the_day_is_another_one() async throws {
+    let world = try World()
+    try await world.station.openGuestShop()
+    let form = FormModel(world.station, reader: Reader(order: .mdy))
+    let row = RecordRow(rev: 1, formId: "customer", key: "7", rowVersion: 1, hash: String(repeating: "a", count: 64), values: ["name": "MARIA", "city": "RECIFE", "birthday": "04/03/90"], copy: String(repeating: "b", count: 64))
+    form.open(Found(row: row, shopId: try #require(world.station.shop?.shopId)))
+    let birthday = box(form, "birthday")
+    #expect(form.values["birthday"] == "03/04/90" && form.checked(birthday) == nil)
+    form.change(birthday, to: "3/4/1990")
+    #expect(form.checked(birthday) == nil, "the same day, written shorter")
+    form.change(birthday, to: "")
+    form.change(birthday, to: "04/03/1990")
+    #expect(form.checked(birthday)?.send == "03/04/90", "the third of April")
   }
 
   // MARK: Out of sight

@@ -25,6 +25,8 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   /// The last thing the shop said about it, and when. Shown with that time, never as the present state.
   public var last: JobInSnapshot?
   public var lastAt: Date?
+  /// Since when the form could say Saved, with a good receipt beside a picture of the book. Any newer word takes it away.
+  public var proven: Date?
   public var shopId: String?
   /// The refused entry whose words the person took up again in this one. It makes room for this one in the same step.
   public var replaces: String?
@@ -41,9 +43,23 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
 
   /// Keeps the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late.
   mutating func hear(_ job: JobInSnapshot, at now: Date) {
-    let job = job.believed(for: self), newest = Page.latest(last, job)
+    // The receipt holds what stands in the book. What stays on this phone is only the word about the entry, and when it was said.
+    var job = job.believed(for: self)
+    job.receipt = nil
+    keep(job, at: now)
+  }
+  /// The same for a word that was weighed already. Its receipt is gone, so weighing it once more would take Saved away.
+  mutating func keep(_ job: JobInSnapshot, at now: Date) {
+    let newest = Page.latest(last, job)
     if newest == job { lastAt = now }
     last = newest
+    if newest.state != .saved { proven = nil }
+  }
+
+  /// The right to see the book is gone, and with it what the record held. The person's own words stay.
+  mutating func letGo() {
+    record?.values = [:]
+    last?.receipt = nil
   }
 
   /// Did this phone send that box? The machine fills some by itself, for example the number of a new customer.
@@ -98,6 +114,13 @@ public struct KeptPlace: Sendable, Equatable {
 }
 /// The words that nobody saved yet, with the shop where they were written.
 public struct Draft: Codable, Sendable, Equatable {
+  /// Of a change only the boxes stay that the person wrote in.
+  mutating func letGo() {
+    guard let old = record, !old.values.isEmpty else { return }
+    let there = asRead(old, .sccvCustomer, for: order)
+    values = values.filter { !same($1, there[$0] ?? "") }
+    record?.values = [:]
+  }
   public var values: Vals, record: RecordRow?, replaces: String?
   /// The column beside it is the one that counts, because a change of shop writes only there.
   public var shopId: String?
@@ -125,6 +148,8 @@ public actor Storage {
     deinit { sqlite3_close(db) }
   }
   private let handle: Handle
+  /// May what came out of a book be shown?
+  public nonisolated let sight: Sight
   private var db: OpaquePointer { handle.db }
   private static let keep = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
   private static let lastEntries = 40
@@ -151,7 +176,7 @@ public actor Storage {
   public init(_ file: URL?) throws { try self.init(file, isStandIn: false) }
   /// A phone that is full, or a folder that takes nothing more: what it kept can still be read, and every new write says that there is no room.
   public init(reading file: URL) throws {
-    isStandIn = false
+    (isStandIn, sight) = (false, Sight(file))
     // With the small file beside it SQLite may need to write before it can read. Without one the file itself has everything.
     let beside = (try? file.deletingLastPathComponent().appending(path: file.lastPathComponent + "-wal").resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
     for option in beside == 0 ? ["", "?immutable=1"] : [""] {
@@ -166,7 +191,7 @@ public actor Storage {
     throw StorageError(code: SQLITE_CANTOPEN)
   }
   private init(_ file: URL?, isStandIn: Bool) throws {
-    self.isStandIn = isStandIn
+    (self.isStandIn, sight) = (isStandIn, Sight(file))
     if let file { try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true) }
     var handle: OpaquePointer?
     var flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
@@ -271,7 +296,7 @@ public actor Storage {
   // MARK: Entries
 
   /// Entries that are in no line yet, the oldest first. The shop they were written for stands in each, or nil when there was none.
-  public func unsent() throws -> [Entry] { try rows("SELECT entry, shop FROM unsent ORDER BY place", []).compactMap(Self.entry) }
+  public func unsent() throws -> [Entry] { try rows("SELECT entry, shop FROM unsent ORDER BY place", []).compactMap(Self.entry).map(shown) }
   /// What would go away if the phone left this shop now. It throws when it cannot count, and then nothing may be deleted.
   public func atStake(shop: String) throws -> Stake {
     func count(_ sql: String) throws -> Int {
@@ -298,6 +323,7 @@ public actor Storage {
   private var reads = 0
   public func all(shop: String?) throws -> Kept {
     reads += 1
+    try? erase()
     var kept = Kept(mine: try mine(), unsent: try unsent())
     kept.moment = reads
     guard let shop else { return kept }
@@ -309,8 +335,10 @@ public actor Storage {
   /// Kept on this phone before anything goes out, in both lists in one step. The same entry again changes nothing, and other words under
   /// a number that is taken are refused. The draft with the same words goes away in the same step, or it would come back as a second entry.
   /// Every entry with these words learns the new number in this step too, so before that number goes out.
-  public func keep(_ entry: Entry, life: Int, turn: Int = 0) throws {
+  public func keep(_ entry: Entry, life: Int, turn: Int = 0, seen: Int? = nil) throws {
     try mayWrite(entry, life)
+    var entry = entry
+    if try !mayKeep(entry.record, seen) { entry.letGo() }
     try inOneStep {
       try run("DELETE FROM draft", [])
       if let known = try rows("SELECT entry, shop FROM mine WHERE id = ?", [.text(entry.id)]).first.flatMap(Self.entry) {
@@ -330,9 +358,11 @@ public actor Storage {
     draftTurn = max(draftTurn, turn)
   }
   /// This phone's last entries, the newest first.
-  public func mine() throws -> [Entry] { try rows("SELECT entry, shop FROM mine ORDER BY at DESC", []).compactMap(Self.entry) }
-  public func remember(_ entry: Entry, life: Int) throws {
+  public func mine() throws -> [Entry] { try rows("SELECT entry, shop FROM mine ORDER BY at DESC", []).compactMap(Self.entry).map(shown) }
+  public func remember(_ entry: Entry, life: Int, seen: Int? = nil) throws {
     try mayWrite(entry, life)
+    var entry = entry
+    if try !mayKeep(entry.record, seen) { entry.letGo() }
     let older = try mine().filter { $0.kind == entry.kind && $0.over != nil && $0.over == entry.over && $0.last == nil && $0.id != entry.id }
     try inOneStep { for one in older { try drop(one.id) }; try write(entry) }
   }
@@ -341,20 +371,61 @@ public actor Storage {
   /// The two things that change in an entry later. Each writes only its own part of what stands on the disk at that moment, so neither
   /// can take the other back. One that was taken away stays away.
   /// False = no entry of this phone.
-  @discardableResult public func hear(_ job: JobInSnapshot, at: Date) throws -> Bool {
+  @discardableResult public func hear(_ job: JobInSnapshot, at: Date, weighed: Bool = false) throws -> Bool {
     guard try !rows("SELECT 1 FROM mine WHERE id = ?", [.text(job.id)]).isEmpty else { return false }
-    try inOneStep { try write(news: job, at) }
+    try inOneStep { try write(news: job, at, weighed: weighed) }
     return true
   }
+  public func prove(_ id: String, _ at: Date?) throws { try inOneStep { try change(id) { $0.proven = at } } }
   public func note(_ noted: Entry.Noted, on id: String) throws { try inOneStep { try change(id) { $0.noted = noted } } }
+  /// Erases what came out of a book when this person may not see it any more. Until that is done no read shows it, and every read of the lists
+  /// tries again, also after the next start: a full phone owes it. The person's own words stay.
+  public func erase() throws {
+    guard !sight.may else { return }
+    var less: [(String, [Value])] = []
+    for table in ["mine", "unsent"] {
+      for row in try rows("SELECT entry, shop, id FROM \(table)", []) {
+        guard let entry = Self.entry(row) else { continue }
+        var next = entry
+        next.letGo()
+        if next != entry { less.append(("UPDATE \(table) SET entry = ? WHERE id = ?", [.data(try JSONEncoder().encode(next)), .text(row.text(2))])) }
+      }
+    }
+    if let draft = try kept() {
+      var next = draft
+      next.letGo()
+      if next != draft { less.append(("UPDATE draft SET words = ?", [.data(try JSONEncoder().encode(next))])) }
+    }
+    let turn = sight.turn
+    if less.isEmpty, swept == turn { return }
+    if !less.isEmpty { try inOneStep { for (sql, values) in less { try run(sql, values) } } }
+    // Else the old pages would stay in the other file until it is full. Also when a newer write had already taken the words away.
+    if let done = try? rows("PRAGMA wal_checkpoint(TRUNCATE)", []).first, done.int(0) == 0 { swept = turn }
+  }
+  /// The turn of the sight whose old pages are gone from the other file too.
+  private var swept: Int?
+  /// The one way in for something of a book. `seen` = the turn of the sight when it was read. True = it may be written as it is.
+  /// What had to go is erased first, or it could be seen again together with the new one.
+  private func mayKeep(_ record: RecordRow?, _ seen: Int?) throws -> Bool {
+    guard record?.values.isEmpty == false else { return true }
+    let seen = seen ?? sight.turn
+    guard seen == sight.turn else { return false }
+    if !sight.may { try erase(); sight.allow(seen) }
+    return sight.may
+  }
+  private func shown(_ entry: Entry) -> Entry {
+    var entry = entry
+    if !sight.may { entry.letGo() }
+    return entry
+  }
   private func change(_ id: String, _ change: (inout Entry) -> Void) throws {
     guard var entry = try rows("SELECT entry, shop FROM mine WHERE id = ?", [.text(id)]).first.flatMap(Self.entry) else { return }
     change(&entry)
     try run("UPDATE mine SET entry = ? WHERE id = ?", [.data(try JSONEncoder().encode(entry)), .text(id)])
   }
   /// The highest version stays, whatever comes late.
-  private func write(news job: JobInSnapshot, _ at: Date) throws {
-    try change(job.id) { $0.hear(job, at: at) }
+  private func write(news job: JobInSnapshot, _ at: Date, weighed: Bool = false) throws {
+    try change(job.id) { if weighed { $0.keep(job, at: at) } else { $0.hear(job, at: at) } }
     // Whatever the shop says about it: it has it. So it waits for nothing here, and an earlier refusal was not the last word.
     for table in ["line", "failed"] { try run("DELETE FROM \(table) WHERE \(Self.number) = ?", [.text(job.id)]) }
   }
@@ -417,13 +488,22 @@ public actor Storage {
   // MARK: The draft
 
   public func draft() throws -> Draft? {
+    var draft = try kept()
+    if !sight.may { draft?.letGo() }
+    return draft
+  }
+  private func kept() throws -> Draft? {
     guard let row = try rows("SELECT words, shop FROM draft", []).first, var draft = try? JSONDecoder().decode(Draft.self, from: row.data(0)) else { return nil }
     draft.shopId = row.optionalText(1)
     return draft
   }
+  /// One small real write, so that a phone without room is found before somebody types. The number means nothing.
+  public func probe() throws { try run("PRAGMA user_version = 1", []) }
   /// nil = nobody is writing anything.
-  public func hold(_ draft: Draft?, life: Int, turn: Int) throws {
+  public func hold(_ draft: Draft?, life: Int, turn: Int, seen: Int? = nil) throws {
     guard life == self.life, turn > draftTurn, draft?.shopId.map({ !left.contains($0) }) ?? true else { return }
+    var draft = draft
+    if try !mayKeep(draft?.record, seen) { draft?.letGo() }
     if let draft { try run("INSERT OR REPLACE INTO draft VALUES (1, ?, ?)", [draft.shopId.map(Value.text) ?? .null, .data(try JSONEncoder().encode(draft))]) } else { try run("DELETE FROM draft", []) }
     draftTurn = turn
   }
@@ -432,6 +512,7 @@ public actor Storage {
   public func forgetEverything(life: Int) throws {
     try inOneStep { for table in ["line", "ids", "failed", "unsent", "mine", "draft", "place"] { try run("DELETE FROM \(table)", []) } }
     self.life = life
+    sight.end()
     // The rows are overwritten already. This only makes the file small again, and it needs room that a full phone does not have.
     try? run("VACUUM", [])
     _ = try? rows("PRAGMA wal_checkpoint(TRUNCATE)", [])

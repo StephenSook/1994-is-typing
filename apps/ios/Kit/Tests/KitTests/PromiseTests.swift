@@ -114,6 +114,8 @@ import Testing
     let two = try Two()
     let station = Station(storage: .refusing(), backend: two.station.backend, keeper: Drawer(), device: Device(two.world.folder.appending(path: "device")), clock: two.world.timers.clock, connect: { FakeSocket($0) })
     let form = FormModel(station, reader: Reader(order: .dmy))
+    await form.restore()
+    #expect(form.trouble == .full, "said before the person types")
     for (key, value) in [("name", "Ann"), ("postcode", "13010-000"), ("state", "SP")] { form.change(form.fields.first { $0.key == key }!, to: value) }
     await form.save()
     #expect(form.trouble == .full && form.shown == nil && form.values["name"] == "Ann" && station.unanswered == 0)
@@ -486,13 +488,13 @@ import Testing
     two.instead["find_records"] = { _ in (json([row]), 200) }
     var change = entry
     (change.kind, change.record, change.row) = (.edit, row, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
-    let kept = try await two.station.keepMine(change)
+    let kept = try await two.keep(change)
     settle(two, kept, .saved, 2)
     row.rowVersion += 1
-    #expect(try await two.station.keepMine(change) == kept && numbers.count == 1, "it is in the book already")
+    #expect(try await two.keep(change) == kept && numbers.count == 1, "it is in the book already")
     // The shop said no to it, so this is a new wish.
     settle(two, kept, .conflict, 3, 6)
-    #expect(try await two.station.keepMine(change) != kept && numbers.count == 2)
+    #expect(try await two.keep(change) != kept && numbers.count == 2)
   }
   @Test func a_late_failure_of_the_door_does_not_open_a_shop_that_is_over() async throws {
     let two = try Two(), gate = Gate()
@@ -537,7 +539,7 @@ import Testing
     two.instead["keep_mine"] = { _ in throw URLError(.timedOut) }
     var change = entry
     (change.kind, change.record, change.row) = (.edit, row, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
-    _ = try? await two.station.keepMine(change)
+    _ = try? await two.keep(change)
     let kept = try #require(two.station.mine.first { $0.kind == .edit })
     #expect(two.said(kept.id) == .unsure && kept.values == change.values)
     let form = FormModel(two.station)
@@ -546,7 +548,7 @@ import Testing
     #expect(form.trouble == .failed && two.station.mine.contains { $0.id == kept.id }, "the shop does not know it, and the app says so")
     // The next try gets a clear no. The first change still stands there with its words, and the app says that it did not work.
     two.instead["keep_mine"] = { _ in (Data("{\"code\":\"22000\"}".utf8), 400) }
-    await form.run { _ = try await two.station.keepMine(change) }
+    await form.run { _ = try await two.keep(change) }
     #expect(form.trouble == .failed && two.station.mine.contains { $0.id == entry.id && $0.values == entry.values })
   }
 

@@ -4,8 +4,7 @@ import Testing
 @testable import Kit
 
 private let id = Recorded.add.job.id
-private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
-private let fresh = Page(shopId: Recorded.shopId).receive(Recorded.snapshot, at: t0)
+private let fresh = Page(shopId: Recorded.shopId).receive(Recorded.snapshot)
 private let saved = Recorded.event("job-saved"), undone = Recorded.event("job-undone")
 private let full = Recorded.event("screen-full"), part = Recorded.event("screen-part")
 private func newId() -> String { UUID().uuidString.lowercased() }
@@ -20,7 +19,7 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     let form = Form.sccvCustomer, table = try #require(OldType.letters?.table("cp860"))
     var page = Page(shopId: events[0].shopId), states: [JobState] = [], typed: [String: String] = [:], receipt: ReceiptView?
     for event in events {
-      page = page.receive(event, at: t0)
+      page = page.receive(event)
       #expect(!page.needSnapshot && !page.needFullScreen)
       if case .job(let news) = event.body { (states, receipt) = (states + [news.job.state], news.job.receipt) }
       if case .box(let box) = event.body, box.phase == .matched, let field = form.fields.first(where: { $0.key == box.key }), let screen = page.screen {
@@ -37,23 +36,23 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     #expect(proof.fields.allSatisfy { boxes.contains($0.key) })
   }
   @Test func seq_gap_asks_for_snapshot() {
-    let gap = fresh.receive(saved, at: t0)
+    let gap = fresh.receive(saved)
     #expect(saved.seq > 2 && gap.needSnapshot && gap.jobs[id]?.state == .waiting)
-    #expect(!gap.receive(Recorded.snapshot.at(saved.seq + 1), at: t0).needSnapshot)
+    #expect(!gap.receive(Recorded.snapshot.at(saved.seq + 1)).needSnapshot)
   }
   @Test func old_fence_is_ignored() {
-    #expect(fresh.receive(saved.at(2, fence: fresh.fence - 1), at: t0 + 9) == fresh)
-    #expect(fresh.receive(Recorded.snapshot.at(1, fence: fresh.fence + 1), at: t0).fence == fresh.fence + 1)
+    #expect(fresh.receive(saved.at(2, fence: fresh.fence - 1)) == fresh)
+    #expect(fresh.receive(Recorded.snapshot.at(1, fence: fresh.fence + 1)).fence == fresh.fence + 1)
     var other = saved
     other.shopId = newId()
-    #expect(fresh.receive(other, at: t0) == fresh)
+    #expect(fresh.receive(other) == fresh)
   }
   @Test func late_success_after_restore_is_not_shown_as_saved() {
-    let one = fresh.receive(saved.at(2), at: t0)
+    let one = fresh.receive(saved.at(2))
     #expect(one.jobs[id]?.state == .saved)
-    let two = one.receive(undone.at(3).withJob { $0.headRev = 9 }, at: t0)
-    #expect(two.receive(saved.at(4).withJob { $0.headRev = 9 }, at: t0).jobs[id]?.state == .undone)
-    let late = two.reconnected().receive(Recorded.snapshot.withShot { $0.headRev = 9; $0.jobs = [saved.job.job] }, at: t0)
+    let two = one.receive(undone.at(3).withJob { $0.headRev = 9 })
+    #expect(two.receive(saved.at(4).withJob { $0.headRev = 9 }).jobs[id]?.state == .undone)
+    let late = two.reconnected().receive(Recorded.snapshot.withShot { $0.headRev = 9; $0.jobs = [saved.job.job] })
     #expect(late.jobs[id]?.state == .undone && late.headRev == 9)
   }
   /// Every pair of states, in both orders: the higher version always stays.
@@ -66,26 +65,22 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     } }
   }
   @Test func repeated_seq_changes_nothing() {
-    let first = fresh.receive(saved.at(2), at: t0 + 10)
-    #expect(first.receive(undone.at(2), at: t0 + 20) == first)
+    let first = fresh.receive(saved.at(2))
+    #expect(first.receive(undone.at(2)) == first)
   }
   @Test func asks_for_a_snapshot_when_a_record_arrives_ahead_of_a_saved_job() {
-    let checking = fresh.receive(Recorded.event("job-checking").at(2), at: t0)
-    let ahead = checking.receive(Recorded.event("record-upsert").at(3).with { if case .record(var r) = $0 { r.rev = saved.job.headRev + 1; $0 = .record(r) } }, at: t0)
-    let late = ahead.receive(saved.at(4), at: t0)
+    let checking = fresh.receive(Recorded.event("job-checking").at(2))
+    let ahead = checking.receive(Recorded.event("record-upsert").at(3).with { if case .record(var r) = $0 { r.rev = saved.job.headRev + 1; $0 = .record(r) } })
+    let late = ahead.receive(saved.at(4))
     #expect(late.needSnapshot && late.headRev == ahead.headRev && late.jobs[id]?.state == .checking)
-    let now = late.receive(Recorded.snapshot.at(5).withShot { $0.headRev = ahead.headRev; $0.jobs = [saved.job.job] }, at: t0)
+    let now = late.receive(Recorded.snapshot.at(5).withShot { $0.headRev = ahead.headRev; $0.jobs = [saved.job.job] })
     #expect(!now.needSnapshot && now.jobs[id]?.state == .saved)
-  }
-  @Test func stale_screen_shows_its_age() {
-    #expect(Page(shopId: Recorded.shopId).signalAge(at: t0) == nil)
-    #expect(fresh.receive(full, at: t0).signalAge(at: t0 + 3) == 3)
   }
   @Test(arguments: [25, 43, 50]) func merges_text_and_colour_rows(_ rows: Int) throws {
     guard case .full(var f) = full.body, case .part(let p) = part.body else { return }
     let pad = Data(repeating: 32, count: rows * 80).base64EncodedString()
     (f.rows, f.cells, f.colours) = (rows, pad, pad)
-    let first = fresh.receive(full.with { $0 = .full(f) }, at: t0), second = first.receive(part, at: t0)
+    let first = fresh.receive(full.with { $0 = .full(f) }), second = first.receive(part)
     let row = try #require(p.changed.first), start = row.row * 80
     #expect(second.screen?.cells.count == rows * 80)
     #expect(second.screen.map { Data($0.cells[start..<start + 80]).base64EncodedString() } == row.cells)
@@ -94,33 +89,33 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     #expect([second.screen?.row, second.screen?.col] == p.cursor && second.screen?.frame == p.frame)
   }
   @Test func missed_change_asks_for_full_screen() {
-    let first = fresh.receive(full, at: t0)
-    let bad = first.receive(part.with { if case .part(var p) = $0 { (p.baseFrame, p.frame) = (8, 9); $0 = .part(p) } }, at: t0)
+    let first = fresh.receive(full)
+    let bad = first.receive(part.with { if case .part(var p) = $0 { (p.baseFrame, p.frame) = (8, 9); $0 = .part(p) } })
     #expect(bad.needFullScreen && bad.screen == first.screen)
-    #expect(!bad.receive(full.at(4).with { if case .full(var f) = $0 { f.frame = 10; $0 = .full(f) } }, at: t0).needFullScreen)
-    #expect(first.receive(part.with { if case .part(var p) = $0 { p.changed[0].row = 25; $0 = .part(p) } }, at: t0).needFullScreen)
+    #expect(!bad.receive(full.at(4).with { if case .full(var f) = $0 { f.frame = 10; $0 = .full(f) } }).needFullScreen)
+    #expect(first.receive(part.with { if case .part(var p) = $0 { p.changed[0].row = 25; $0 = .part(p) } }).needFullScreen)
   }
   @Test func tracks_boxes_keyboard_line_and_power() {
     let start = Recorded.event("box-started")
     guard case .box(let box) = start.body else { return }
-    let one = fresh.receive(full, at: t0).receive(part, at: t0).receive(start, at: t0)
+    let one = fresh.receive(full).receive(part).receive(start)
     #expect(one.latestBox[box.jobId] == box.key)
-    let two = one.receive(Recorded.event("box-matched"), at: t0)
-    let three = two.receive(start.at(6).with { $0 = .box(.init(jobId: "other", key: box.key, phase: .started)) }, at: t0)
+    let two = one.receive(Recorded.event("box-matched"))
+    let three = two.receive(start.at(6).with { $0 = .box(.init(jobId: "other", key: box.key, phase: .started)) })
     #expect(three.boxes[box.jobId]?[box.key] == .matched && three.boxes["other"]?[box.key] == .started)
-    let four = three.receive(Recorded.event("keyboard-mine").at(7), at: t0)
+    let four = three.receive(Recorded.event("keyboard-mine").at(7))
     #expect(four.keyboard?.mine == true)
-    let five = four.receive(Recorded.event("line-paused").at(8), at: t0)
+    let five = four.receive(Recorded.event("line-paused").at(8))
     #expect(five.paused && five.lineReason == "closed_for_today")
-    let stopped = five.receive(Recorded.event("power-stopped").at(9), at: t0)
+    let stopped = five.receive(Recorded.event("power-stopped").at(9))
     #expect(stopped.power == .stopped && stopped.needSnapshot)
   }
 }
 
 @Suite struct SaysTests {
   func job(_ state: JobState) -> LiveEvent { Recorded.event("job-" + state.rawValue.replacingOccurrences(of: "_", with: "-")) }
-  func page(_ state: JobState) -> Page { fresh.receive(job(state).at(2), at: t0) }
-  func shot(_ change: (inout LiveEvent.Snapshot) -> Void) -> Page { fresh.receive(Recorded.snapshot.at(2).withShot(change), at: t0) }
+  func page(_ state: JobState) -> Page { fresh.receive(job(state).at(2)) }
+  func shot(_ change: (inout LiveEvent.Snapshot) -> Void) -> Page { fresh.receive(Recorded.snapshot.at(2).withShot(change)) }
 
   @Test(arguments: JobState.allCases) func recorded(_ state: JobState) {
     let said = says(page(state), id)
@@ -139,9 +134,9 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     #expect(says(fresh, id, PhoneState(databaseAsleep: true)).name == .database_asleep)
     #expect(says(fresh, id, PhoneState(machine: .starting)).name == .machine_starting)
     #expect(says(fresh, id, PhoneState(machine: .wait)).name == .machine_wait)
-    #expect(says(fresh.receive(Recorded.event("power-stopped").at(2), at: t0), id).name == .power_cut)
-    #expect(says(fresh.receive(Recorded.event("line-paused").at(2), at: t0), id).name == .line_paused)
-    #expect(says(fresh.receive(Recorded.event("keyboard-other").at(2), at: t0), id).name == .keyboard_taken)
+    #expect(says(fresh.receive(Recorded.event("power-stopped").at(2)), id).name == .power_cut)
+    #expect(says(fresh.receive(Recorded.event("line-paused").at(2)), id).name == .line_paused)
+    #expect(says(fresh.receive(Recorded.event("keyboard-other").at(2)), id).name == .keyboard_taken)
   }
   @Test(arguments: [Place.cloud, .practice, .old_pc]) func only_a_matching_phone_uses_a_receipt(_ place: Place) {
     var row = page(.saved).jobs[id]!
@@ -167,13 +162,13 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     let now = page(.saved).receive(job(.saved).at(3).withJob { j in
       (j.headRev, j.job.id, j.job.kind) = (9, other, .restore)
       (j.job.receipt!.jobId, j.job.receipt!.kind, j.job.receipt!.rev) = (other, .restore, 9)
-    }, at: t0)
+    })
     #expect(says(now, id).name == .refreshing)
   }
   @Test func leaving_out_an_undone_job_cannot_bring_back_a_late_receipt() {
-    let gone = page(.saved).receive(undone.at(3).withJob { $0.headRev = 9 }, at: t0)
-    let omitted = gone.receive(Recorded.snapshot.at(4).withShot { $0.headRev = 9; $0.jobs = [] }, at: t0)
-    #expect(says(omitted.receive(job(.saved).at(5).withJob { $0.headRev = 9 }, at: t0), id).name != .saved)
+    let gone = page(.saved).receive(undone.at(3).withJob { $0.headRev = 9 })
+    let omitted = gone.receive(Recorded.snapshot.at(4).withShot { $0.headRev = 9; $0.jobs = [] })
+    #expect(says(omitted.receive(job(.saved).at(5).withJob { $0.headRev = 9 }), id).name != .saved)
   }
   @Test(arguments: [("aws", Status.Name.waiting), ("starting", .machine_starting), ("database", .database_asleep), ("wait", .machine_wait), ("practice", .waiting), ("old-app", .old_app)])
   func the_door_decides_the_words(_ answer: String, _ name: Status.Name) {

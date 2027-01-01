@@ -19,7 +19,9 @@ import Testing
       return { timer.cancelled = true }
     }
   }
-  var clock: Clock { Clock(now: { self.now }, later: later) }
+  /// How far somebody has put the clock on the wall forward. The time that goes by does not know it.
+  var moved: TimeInterval = 0
+  var clock: Clock { Clock(now: { self.now + self.moved }, steady: { self.now.timeIntervalSinceReferenceDate }, later: later) }
   /// Lets time go by. Everything that began at place `from` of the list or later and is due runs, in its order. `rest` = wait until nothing moves.
   func pass(_ seconds: TimeInterval, from: Int, rest: () async -> Void) async {
     let end = now + seconds

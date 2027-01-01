@@ -34,6 +34,8 @@ struct FindView: View {
       else if rows == nil, !broken { ContentUnavailableView(Words.findLabel, systemImage: "magnifyingglass") }
     }
     .navigationTitle(Words.find)
+    // The shop is over, or this person may see less now. So what was found is not theirs to see any more.
+    .onChange(of: station.turn) { rows = nil }
     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Words.findLabel)
     .autocorrectionDisabled()
     .task(id: query) {
@@ -62,8 +64,8 @@ struct EntriesView: View {
         HStack(spacing: 12) {
           VStack(alignment: .leading, spacing: 3) {
             Text(form.fields.lazy.compactMap { entry.values[$0.key] }.first { !$0.isEmpty } ?? (entry.kind == .undo ? Words.buttonUndo : Words.another)).font(.body.weight(.medium)).foregroundStyle(Paint.text)
-            Text(said.known.map { Words.title($0.state, form.program) + ", " + $0.at.formatted(date: .omitted, time: .shortened) } ?? saying.title)
-              .font(.subheadline).foregroundStyle(said.known != nil ? Paint.muted : said.status.name == .saved ? Paint.good : said.tone == .plain ? Paint.muted : said.tone.ink)
+            Text(said.known.map { Words.title($0, form.program) + ", " + $0.at.formatted(date: .omitted, time: .shortened) } ?? saying.title)
+              .font(.subheadline).foregroundStyle(said.known != nil && said.status.name != .saved ? Paint.muted : said.status.name == .saved ? Paint.good : said.tone == .plain ? Paint.muted : said.tone.ink)
           }
           Spacer(minLength: 8)
           Text(entry.at.formatted(date: Calendar.current.isDateInToday(entry.at) ? .omitted : .abbreviated, time: .shortened)).font(.footnote).foregroundStyle(Paint.muted)

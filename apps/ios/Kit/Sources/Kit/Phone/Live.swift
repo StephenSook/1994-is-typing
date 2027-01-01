@@ -25,7 +25,9 @@ import Foundation
   /// Hidden with no socket: wait until somebody looks.
   private var resting = false
   /// Since when nobody looks.
-  private var away: Date?
+  private var away: TimeInterval?
+  /// When the machine last said a word.
+  private var heardAt: TimeInterval = 0
   private var askedFullScreen = false
   private var failures = 0, generation = 0
   private var cancel: Cancel?, cancelConnect: Cancel?, cancelHere: Cancel?
@@ -89,8 +91,8 @@ import Foundation
   public func look(_ now: Bool) async {
     seen = now
     if closed { return }
-    guard now else { return away = away ?? clock.now() }
-    let slept = away.map { clock.now().timeIntervalSince($0) > Self.shortLook } ?? false
+    guard now else { return away = away ?? clock.steady() }
+    let slept = away.map { clock.steady() - $0 > Self.shortLook } ?? false
     away = nil
     if resting {
       failures = 0
@@ -129,8 +131,9 @@ import Foundation
       badMessages += 1
       return
     }
-    let next = page.receive(event, at: clock.now())
+    let next = page.receive(event)
     if next == page { return }
+    heardAt = clock.steady()
     update(next)
     guard socket === current else { return }
     // A machine that is going down cannot answer. Ask the door for the next one.
@@ -146,6 +149,9 @@ import Foundation
     if !next.needFullScreen { askedFullScreen = false } else if !askedFullScreen { askedFullScreen = send(.need_full_screen) }
   }
 
+  /// This person may see more or less than before, so what they were shown goes.
+  func letGo(_ answers: [String: JobInSnapshot]) { page = page.emptied(answers) }
+
   private func askSnapshot() {
     guard cancelAsk == nil, send(.need_snapshot) else { return }
     let id = generation
@@ -160,7 +166,7 @@ import Foundation
     let id = generation
     cancelHere = clock.later(Self.hereEvery) { [weak self] in
       guard let self, id == self.generation, !self.closed else { return }
-      if self.page.signalAge(at: self.clock.now()) ?? 0 > Self.lostAfter { return self.retry() }
+      if self.clock.steady() - self.heardAt > Self.lostAfter { return self.retry() }
       if !self.seen || self.send(.here) { self.sayHere() }
     }
   }

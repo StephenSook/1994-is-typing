@@ -197,6 +197,41 @@ final class MainPath: ShopCase {
     XCTAssertFalse(app.buttons["Undo"].exists, "a change cannot be taken back")
   }
 
+  func test_keep_mine_shows_both_first() {
+    func row(_ city: String, _ version: Int) -> [String: Any] {
+      ["formId": "customer", "key": "23", "rowVersion": version, "hash": String(repeating: "\(version)", count: 64), "copy": String(repeating: "b", count: 64), "rev": 8,
+       "values": ["name": "SAMPLE, MARIA", "city": city, "phone": "00815550103"]]
+    }
+    server.records = [row("RECIFE", 1)]
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    app.buttons["More"].firstMatch.tap()
+    app.buttons["Find a record"].firstMatch.tap()
+    let field = app.searchFields.firstMatch
+    XCTAssertTrue(field.comes(5))
+    field.tap()
+    field.typeText("maria")
+    let found = app.buttons.containing(NSPredicate(format: "label CONTAINS 'SAMPLE, MARIA'")).firstMatch
+    XCTAssertTrue(found.comes(5))
+    found.tap()
+    fill("address", "Rua Nova 1")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    server.records = [row("NATAL", 2)]
+    server.job("conflict", version: 3)
+    let mine = app.buttons["Keep mine"].firstMatch
+    XCTAssertTrue(mine.comes(8))
+    mine.tap()
+    XCTAssertTrue(see("both-city").label.contains("NATAL"))
+    XCTAssertFalse(server.calls.contains { $0.path == "keep_mine" }, "the first tap sends nothing")
+    shot("both")
+    XCTAssertGreaterThanOrEqual(mine.frame.height, 44)
+    mine.tap()
+    _ = see("answer-waiting")
+    XCTAssertEqual(server.calls.last { $0.path == "keep_mine" }?.body["seen_hash"] as? String, String(repeating: "2", count: 64))
+  }
+
   /// An entry that is saved, with its answer on the screen.
   private func saved() {
     launch(language: "en")

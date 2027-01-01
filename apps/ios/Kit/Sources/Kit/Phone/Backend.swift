@@ -19,9 +19,11 @@ public enum Unclear: Error, Equatable { case answer(String), noSuchJob }
 public struct ServerError: Error, Equatable {
   /// Why the shop does not take an entry back, in the `details` of its answer.
   public enum Word: String, Sendable {
-    case only_an_add, not_saved, changed_later, cannot_rebuild, book_moved
-    /// Another question brings no other answer.
-    var isFinal: Bool { self != .book_moved }
+    case only_an_add, not_saved, changed_later, cannot_rebuild, index, preview_too_large
+    /// The preview does not stand any more, and a new one can.
+    case book_moved, no_preview
+    /// Another question brings no other answer. A word that this app does not know is none of these: then it did not work, and nothing more is said.
+    var isFinal: Bool { self != .book_moved && self != .no_preview }
   }
   public var status: Int, code: String?, word: Word?
   public init(status: Int, code: String? = nil, word: Word? = nil) { (self.status, self.code, self.word) = (status, code, word) }
@@ -40,9 +42,15 @@ public typealias Later = @MainActor (_ seconds: TimeInterval, _ run: @escaping @
 public typealias Cancel = @MainActor () -> Void
 
 public struct Clock {
+  /// What the clock on the wall says. Anybody can set it, so it is only for times that a person or the server names.
   public var now: @MainActor () -> Date, later: Later
-  public init(now: @escaping @MainActor () -> Date, later: @escaping Later) { (self.now, self.later) = (now, later) }
-  @MainActor public static let real = Clock(now: { Date() }) { seconds, run in
+  /// Seconds that really went by, also while the phone slept. Nobody can set them back.
+  public var steady: @MainActor () -> TimeInterval
+  public init(now: @escaping @MainActor () -> Date, steady: (@MainActor () -> TimeInterval)? = nil, later: @escaping Later) {
+    (self.now, self.later) = (now, later)
+    self.steady = steady ?? { now().timeIntervalSinceReferenceDate }
+  }
+  @MainActor public static let real = Clock(now: { Date() }, steady: { TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 }) { seconds, run in
     let wait = Task { @MainActor in try? await Task.sleep(for: .seconds(seconds)) }
     // The work is not in the task that waits: putting the timer away stops the wait, never work that has begun, even when that work does it.
     Task { @MainActor in
@@ -208,7 +216,8 @@ public struct Clock {
   /// One question. nil = the shop has asked a machine for it, and there is none yet.
   public func previewUndo(_ target: String, head: Int) async throws -> UndoPreview? {
     let data = try await call("preview_undo", ["target_job_id": .text(target), "expected_head": .number(Double(head))])
-    if String(decoding: data, as: UTF8.self).trimmed == "null" { return nil }
+    // Nobody has made it yet. The shop says that in two ways.
+    if String(decoding: data, as: UTF8.self).trimmed == "null" || (try? JSONDecoder().decode([String: String].self, from: data)) == ["state": "pending"] { return nil }
     let answer = try Contract.read(UndoPreview.self, from: data)
     guard answer.expectedHead == head, answer.targetJobId == target else { throw Misuse.wrongAnswer }
     return answer

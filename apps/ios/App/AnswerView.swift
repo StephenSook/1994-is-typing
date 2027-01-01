@@ -17,7 +17,7 @@ struct AnswerView: View {
         }
       } else { fact(said, saying, tone, job) }
       if let trouble = form.trouble { Trouble(trouble: trouble) }
-      if let preview = form.preview { undo(preview) } else if form.preparing || form.takingBack { moment } else { steps(said, job) }
+      if let theirs = form.theirs { compare(theirs) } else if let preview = form.preview { undo(preview) } else if form.preparing || form.takingBack { moment } else { steps(said, job) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
@@ -43,9 +43,14 @@ struct AnswerView: View {
         Text(saying.title).font(.title2.bold()).foregroundStyle(tone.ink)
         if let more = saying.more { Text(more).font(.subheadline).foregroundStyle(tone == .plain ? Paint.muted : Paint.text) }
         if said.status.name == .waiting_on_phone { BatteryLine() }
-        // Nobody can be asked now. So this is what was known, with its time.
-        if let known = said.known {
-          Text("\(Words.title(known.state, form.program)), \(known.at.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(Paint.muted)
+        // Nobody can be asked now. So this is what was known, with its time. The line to the old computer speaks for itself.
+        if let known = said.known, [.saved, .undone].contains(said.status.name) {
+          Text(known.at.formatted(date: .omitted, time: .shortened)).font(.subheadline).foregroundStyle(Paint.text)
+          Text(station.phone.offline ? Words.offline : Words.why(station.link) ?? Words.refreshing).font(.subheadline).foregroundStyle(Paint.muted).accessibilityIdentifier("line")
+        } else if station.phone.offline, [.saved, .undone].contains(said.status.name) {
+          Text(Words.offline).font(.subheadline).foregroundStyle(Paint.muted).accessibilityIdentifier("line")
+        } else if let known = said.known {
+          Text("\(Words.title(known, form.program)), \(known.at.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(Paint.muted)
         }
       }
       .fixedSize(horizontal: false, vertical: true)
@@ -76,7 +81,7 @@ struct AnswerView: View {
       if entry.mayChange, entry.kind == .add || station.link != .ended { second(Words.buttonChange) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
     case .set_aside: if entry.mayChange { main(Words.buttonRetry) { Task { await form.tryAgain() } } } else { main(Words.buttonAnother) { form.another() } }
     case .conflict where entry.row == nil: main(Words.buttonAnother) { form.another() }
-    case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine() } }), mainLast: true)
+    case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.askMine() } }), mainLast: true)
     case .unsure where station.link == .ended:
       main(Words.openShop) { Task { await form.openShop() } }
       if entry.kind == .add { second(Words.buttonNewShop) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
@@ -99,6 +104,29 @@ struct AnswerView: View {
   @ViewBuilder private var moment: some View {
     Text(Words.moment).font(.headline).foregroundStyle(Paint.text).accessibilityIdentifier("moment")
     if form.preparing { second(Words.buttonKeep) { form.keepIt() } }
+  }
+
+  /// What the other person wrote beside what this one wrote. Only then can the person say that theirs counts.
+  @ViewBuilder private func compare(_ theirs: RecordRow) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      ForEach(form.compared(theirs)) { box in
+        VStack(alignment: .leading, spacing: 2) {
+          Text(Words.label(box.field)).font(.subheadline.weight(.semibold)).foregroundStyle(Paint.text)
+          side(Words.found, box.theirs)
+          if let mine = box.mine { side(Words.yours, mine) }
+        }
+        .accessibilityElement(children: .combine).accessibilityIdentifier("both-" + box.id)
+      }
+    }
+    pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine(over: theirs) } }), mainLast: true)
+  }
+  private func side(_ label: String, _ text: String) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Text(label).foregroundStyle(Paint.muted)
+      Spacer(minLength: 0)
+      Text(text.isEmpty ? "-" : text).foregroundStyle(Paint.text).multilineTextAlignment(.trailing)
+    }
+    .font(.subheadline).fixedSize(horizontal: false, vertical: true)
   }
 
   /// First what would go, from the shop's own answer. Then the question.
@@ -145,7 +173,7 @@ struct ProofView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.dynamicTypeSize) private var letters
   var body: some View {
-    let checks = ReceiptChecks(receipt, form.form)
+    let receipt = form.seen(receipt), checks = ReceiptChecks(receipt, form.form)
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
@@ -161,6 +189,8 @@ struct ProofView: View {
           }
           if let page = form.site?.proof { Link(Words.howKnow, destination: page).buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("how-know") }
         }
+        // A receipt without boxes is narrow. The paper still goes from side to side.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
       }
       .background(Paint.sheet)

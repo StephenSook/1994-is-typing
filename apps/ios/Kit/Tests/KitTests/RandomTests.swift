@@ -31,7 +31,7 @@ import Testing
     #expect(steps >= runs * 25)
     if runs >= 60 { for what in ["saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
                                   "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt",
-                                  "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
+                                  "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number", "saved with its time"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
   }
 }
 
@@ -318,10 +318,11 @@ import Testing
   // MARK: The promises
 
   /// nil = the book of the phone's shop holds exactly these words now, or the phone has no way to know that it does not any more.
-  private func wrongSaved(_ id: String, _ version: Int) -> String? {
+  /// then = it is said with its time, so it is about that time. The shop can be over since.
+  private func wrongSaved(_ id: String, _ version: Int, then: Bool = false) -> String? {
     guard let shop = shops.values.first(where: { $0.work[id] != nil }), let one = shop.work[id] else { return "a job that no shop knows" }
     if shop !== here { return "an entry of another shop" }
-    if shop.over, station.link != .open { return "a shop that is over" }
+    if !then, shop.over, station.link != .open { return "a shop that is over" }
     if one.job.state == .checking, told[id] ?? 0 >= one.job.stateVersion { return "the machine still checks it, and the phone had heard so" }
     if !one.right { return "other words are in the book" }
     if let wish = wishes[id], wish.kind == .add, one.send["name"] != wish.name { return "other words were sent" }
@@ -337,11 +338,13 @@ import Testing
       let said = station.said(entry.id)
       if said.status.name == .saved {
         saw("saved")
-        if let why = wrongSaved(entry.id, station.job(entry.id)?.stateVersion ?? 0) { fail("B saved, but " + why) }
-        if station.page?.needSnapshot != false { fail("A saved while a new snapshot is needed") }
-        if !missed, !stale.contains(entry.id), station.link == .open, here?.holds(entry.id) == false { fail("A saved, and the shop took it back before the picture that the phone has") }
+        if let why = wrongSaved(entry.id, station.job(entry.id)?.stateVersion ?? entry.last?.stateVersion ?? 0, then: said.known != nil) { fail("B saved, but " + why) }
+        // With its time it says what was proven, while only the line is new. Without its time it is the present.
+        if said.known != nil { saw("saved with its time") }
+        if said.known == nil ? station.page?.needSnapshot != false : entry.proven == nil || station.page?.doubt == true && station.link != .ended { fail("A saved while a new snapshot is needed") }
+        if said.known == nil, !missed, !stale.contains(entry.id), station.link == .open, here?.holds(entry.id) == false { fail("A saved, and the shop took it back before the picture that the phone has") }
       }
-      if said.status.name == .saved, station.job(entry.id)?.state != .saved { fail("A the form and the lock screen say different things") }
+      if said.status.name == .saved, said.known == nil, station.job(entry.id)?.state != .saved { fail("A the form and the lock screen say different things") }
       if entry.last?.stateVersion ?? 0 < told[entry.id] ?? 0, await isLost(entry.id) { fail("A a version that was known is forgotten") }
       if said.status.name == .undone { saw("undone") }
       if said.status.name == .checking { saw("checking") }

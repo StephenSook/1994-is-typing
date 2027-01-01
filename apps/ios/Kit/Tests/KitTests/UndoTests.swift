@@ -5,7 +5,7 @@ import Testing
 @testable import Kit
 
 /// A phone with one saved entry on the screen, and a shop whose answers about the undo the test decides.
-@MainActor private final class Taking {
+@MainActor final class Taking {
   let world: World, form: FormModel, start: Date, first: Int
   var id = ""
   /// The answer to each question. It gets the number of the question, from 1 on, and the head that was asked with.
@@ -180,7 +180,7 @@ import Testing
     await one.ends(going)
     #expect(one.questions == [0, 2, 4] && one.form.preview != nil && one.form.trouble == nil)
   }
-  @Test(arguments: ["only_an_add", "not_saved", "changed_later", "cannot_rebuild"]) func a_refusal_ends_it_at_once(_ word: String) async throws {
+  @Test(arguments: ["only_an_add", "not_saved", "changed_later", "cannot_rebuild", "index", "preview_too_large"]) func a_refusal_ends_it_at_once(_ word: String) async throws {
     let one = try await Taking()
     one.preview = { n, _ in n == 1 ? (Data("null".utf8), 200) : Taking.no(word) }
     let going = await one.tap()
@@ -189,6 +189,14 @@ import Testing
     #expect(one.form.trouble == .undoCannot && one.form.preview == nil && !one.form.preparing)
     await one.pass(60)
     #expect(one.questions == [0, 2])
+  }
+  @Test func being_made_and_no_longer_there_are_asked_about_again() async throws {
+    let one = try await Taking()
+    one.preview = { n, head in n == 1 ? (Data(#"{"state":"pending"}"#.utf8), 200) : n == 2 ? Taking.no("no_preview") : one.ready(head) }
+    let going = await one.tap()
+    await one.pass(4)
+    await one.ends(going)
+    #expect(one.questions == [0, 2, 4] && one.form.preview != nil && one.form.trouble == nil)
   }
   @Test func another_error_is_the_same_as_before() async throws {
     let one = try await Taking()
@@ -318,12 +326,12 @@ import Testing
     #expect(one.form.trouble == .undoSlow)
   }
   /// The app slept, and another phone took the entry back meanwhile. The socket still looks well.
-  @Test func after_a_sleep_neither_saved_nor_undo_is_offered_before_the_new_picture() async throws {
+  @Test func after_a_sleep_saved_has_its_time_and_no_undo_is_offered_before_the_new_picture() async throws {
     let one = try await Taking(), station = one.world.station!, socket = one.world.sockets.last!
     await station.look(false)
     one.world.timers.now += 60
     await station.look(true)
-    #expect(station.said(one.id).status.name == .refreshing && !one.form.mayUndo && socket.sent.last == LiveTests.ask)
+    #expect(station.said(one.id).status.name == .saved && station.said(one.id).known != nil && !one.form.mayUndo && socket.sent.last == LiveTests.ask)
     await one.form.askUndo()
     #expect(one.questions.isEmpty && !one.form.preparing)
     var gone = one.world.saved(one.id)

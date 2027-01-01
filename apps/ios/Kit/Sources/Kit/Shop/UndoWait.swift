@@ -28,13 +28,13 @@ extension UndoPreview {
   private var asked = false
   private var again: Cancel?, stop: Cancel?
   /// Two minutes on the clock from the tap, also while the app is hidden. A timer of a sleeping app comes too late, so the clock is asked too.
-  private let until: Date
+  private let until: TimeInterval
   private var front = false
-  private var rung: Date?
+  private var rung: TimeInterval?
 
   /// `ask` = one question, nil = not yet. `ring` = wakes the machine. What comes of the ring changes nothing here.
   init(_ id: String, clock: Clock, ask: @escaping () async throws -> UndoPreview?, ring: @escaping () -> Void) {
-    (self.id, self.clock, self.ask, self.ring, until) = (id, clock, ask, ring, clock.now() + Self.longest)
+    (self.id, self.clock, self.ask, self.ring, until) = (id, clock, ask, ring, clock.steady() + Self.longest)
     stop = clock.later(Self.longest) { [weak self] in self?.end(.failure(UndoTrouble.slow)) }
   }
 
@@ -63,7 +63,7 @@ extension UndoPreview {
 
   /// True when the time is over, and then it has ended.
   private func isLate() -> Bool {
-    guard clock.now() >= until else { return false }
+    guard clock.steady() >= until else { return false }
     end(.failure(UndoTrouble.slow))
     return true
   }
@@ -80,12 +80,12 @@ extension UndoPreview {
       guard outcome == nil, !isLate(), front else { return }
       switch answer {
       case .success(.some): return end(answer)
-      case .success(nil): if rung.map({ clock.now().timeIntervalSince($0) >= Self.ring }) ?? true { rung = clock.now(); ring() }
+      case .success(nil): if rung.map({ clock.steady() - $0 >= Self.ring }) ?? true { rung = clock.steady(); ring() }
       case .failure(let error):
         guard let error = error as? ServerError else { return end(answer) }
         if error.word?.isFinal == true { return end(.failure(UndoTrouble.cannot)) }
         // The book has moved, or the question or its answer got lost. The next one can bring it.
-        guard error.word == .book_moved || error.status == 0 || error.status >= 500 else { return end(answer) }
+        guard error.word?.isFinal == false || error.status == 0 || error.status >= 500 else { return end(answer) }
       }
       askAgain()
     }

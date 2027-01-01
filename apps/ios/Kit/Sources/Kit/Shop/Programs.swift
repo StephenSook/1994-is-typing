@@ -113,6 +113,19 @@ public func dateTurned(_ text: String, from old: DateRule.Order?, to new: DateRu
   return new.rawValue.map { String(of[$0]!) }.joined(separator: "/")
 }
 
+/// The boxes of a record as this person reads them: every date in the order of their language, and not in the one of the old program.
+func asRead(_ record: RecordRow, _ form: Form, for order: DateRule.Order?) -> Vals {
+  var words = record.values
+  for field in form.fields where field.kind == .date { words[field.key] = words[field.key].map { dateTurned($0, from: field.box.date?.order, to: order) } }
+  return words
+}
+/// Is this another word than the one in the record? Two dates are the same when they are the same day, however they are written.
+func differs(_ typed: String, _ field: Field, of record: RecordRow, _ form: Form, _ reader: Reader) -> Bool {
+  if same(typed, asRead(record, form, for: reader.order)[field.key] ?? "") { return false }
+  guard field.kind == .date, let now = check(field, form.text, typed, reader).send, !now.isEmpty else { return true }
+  return check(field, form.text, record.values[field.key] ?? "", Reader(order: field.box.date?.order, locale: reader.locale)).send != now
+}
+
 /// Digits of any script as 0 to 9. A Persian or an Arabic keyboard has its own, and the old program does not know them.
 public func latinDigits(_ text: String) -> String {
   String(String.UnicodeScalarView(text.unicodeScalars.map { c in

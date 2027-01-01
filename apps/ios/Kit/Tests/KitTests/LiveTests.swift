@@ -192,6 +192,14 @@ import Testing
     await timers.all.last!.run()
     #expect(seen.sockets.count == 2)
   }
+  @Test func the_clock_on_the_wall_does_not_hide_a_lost_machine() async {
+    let live = await open()
+    seen.sockets[0].say(Self.snapshot)
+    timers.now += 46
+    timers.moved = -3600
+    await timers.last(20).run()
+    #expect(seen.sockets[0].closed == 1 && live.page.needSnapshot)
+  }
   @Test func a_hidden_app_says_nothing_does_not_wake_the_machine_and_comes_back_when_somebody_looks() async {
     let live = await open(), s = seen.sockets[0]
     s.say(Self.snapshot)

@@ -185,7 +185,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     await world.station.begin()
     #expect(world.server.paths.filter { $0 == "open_guest_shop" }.count == 1)
     let said = world.station.said(id)
-    #expect(said.status.name == .refreshing && said.known?.state == .saved)
+    #expect(said.status.name == .saved && said.known?.state == .saved && said.status.line == nil, "what was proven, with its time")
     world.snapshot(1, [world.saved(id, rev: 40)])
     #expect(world.station.said(id).status.name == .saved && world.station.said(id).known == nil)
   }

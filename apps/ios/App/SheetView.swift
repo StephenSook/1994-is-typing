@@ -85,6 +85,7 @@ struct SheetView: View {
   /// Four boxes first. The others when the person wants them, or when something is in them or wrong with them.
   private var seen: [Field] {
     let first = form.fields.first
+    if form.bare { return form.fields.filter { form.values[$0.key] != nil } }
     return more || form.row != nil ? form.fields : form.fields.filter { f in first.contains { $0.key == f.key } || form.values[f.key]?.isEmpty == false || form.ask == f.key }
   }
   @ViewBuilder private var open: some View {

@@ -226,8 +226,8 @@ final class ContractServer: @unchecked Sendable {
       let values = _jobs.first { $0["id"] as? String == said["target_job_id"] as? String }?["values"] as? [String: String] ?? [:]
       return (200, ["previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11", "targetJobId": said["target_job_id"]!, "expectedHead": said["expected_head"]!, "laterJobs": 0, "endsAt": later,
                     "gone": [["file": "CVBCLIEN.DBF", "rowNumber": 23, "key": "23", "before": NSNull(), "after": values, "beforeBytes": NSNull(), "afterBytes": values.mapValues { $0.utf8.map { String(format: "%02x", $0) }.joined() }]]])
-    case "request_undo":
-      _jobs.append(["id": said["request_id"]!, "kind": "undo", "state": "waiting", "stateVersion": 1, "queuePosition": 0])
+    case "request_undo", "keep_mine":
+      _jobs.append(["id": said["request_id"]!, "kind": path == "keep_mine" ? "edit" : "undo", "state": "waiting", "stateVersion": 1, "queuePosition": 0])
       return (200, Self.shown(_jobs.last!))
     case "end_guest_session": return (200, NSNull())
     default: return (404, ["code": "NO_FUNCTION"])

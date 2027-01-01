@@ -28,6 +28,8 @@ private let invitation = "abcd-1234"
       }
     }
     var station: Station { world.station }
+    /// What the person does: they look at the other change, and then say that theirs counts.
+    func keep(_ change: Entry) async throws -> String { try await station.keepMine(change, over: try await station.theirs(change)) }
     func open(_ name: String = "Maria") async throws -> (FormModel, String) {
       try await station.openGuestShop()
       world.snapshot()
@@ -460,7 +462,7 @@ private let invitation = "abcd-1234"
     two.instead["find_records"] = { _ in (json(rows), 200) }
     var change = entry
     (change.kind, change.record, change.row) = (.edit, row, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
-    for _ in 0..<2 { _ = try? await two.station.keepMine(change) }
+    for _ in 0..<2 { _ = try? await two.keep(change) }
     #expect(numbers.count == 2 && Set(numbers).count == 1)
   }
   @Test func a_change_of_a_record_never_goes_to_another_shop() async throws {

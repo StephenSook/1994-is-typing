@@ -205,6 +205,22 @@ import Testing
     #expect(try await kept() == 2)
   }
 
+  /// Its receipt is gone by then, and the word was weighed with it already. Weighed once more it would be "could not tell".
+  @Test func a_saved_that_a_full_phone_heard_is_written_down_as_saved() async throws {
+    let two = try Two(), (_, id) = try await two.open(), storage = two.station.storage
+    await two.taken(id)
+    await until { two.station.unanswered == 0 }
+    await storage.full(true)
+    two.world.snapshot(2, [two.good(id, version: 4)])
+    #expect(two.said(id) == .saved)
+    await until { two.world.errors.count > 0 }
+    #expect(try await storage.mine().first { $0.id == id }?.last?.state != .saved, "the control: there was no room")
+    await storage.full(false)
+    two.world.snapshot(3, [])
+    for _ in 0..<400 where try await storage.mine().first(where: { $0.id == id })?.last?.stateVersion != 4 { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(try await storage.mine().first { $0.id == id }?.last?.state == .saved)
+  }
+
   // MARK: Try again
 
   @Test func two_taps_on_try_again_are_one_new_entry() async throws {
@@ -281,7 +297,7 @@ import Testing
   @Test func a_saved_that_comes_with_an_older_book_leaves_its_version() {
     var page = Page(shopId: "s")
     let id = newNumber()
-    func hear(_ seq: Int, _ body: LiveEvent.Body) { page = page.receive(LiveEvent(shopId: "s", fence: 1, seq: seq, body: body), at: Date()) }
+    func hear(_ seq: Int, _ body: LiveEvent.Body) { page = page.receive(LiveEvent(shopId: "s", fence: 1, seq: seq, body: body)) }
     hear(1, .snapshot(.init(headRev: 50, eventNo: 1, power: .on, paused: false, jobs: [])))
     hear(2, .job(.init(headRev: 41, job: JobInSnapshot(id: id, kind: .add, state: .saved, stateVersion: 4))))
     #expect(page.needSnapshot && page.omitted[id] == 4)
@@ -352,16 +368,16 @@ import Testing
     (change.kind, change.record, change.row) = (.edit, row, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
     two.instead["find_records"] = { _ in (json(rows), 200) }
     two.instead["keep_mine"] = { _ in throw URLError(.timedOut) }
-    _ = try? await two.station.keepMine(change)
+    _ = try? await two.keep(change)
     let kept = try #require(two.station.mine.first { $0.kind == .edit })
     // The shop does not know the number yet, and says no to the second try. The first one can still be on its way.
     two.instead["keep_mine"] = { _ in (Data("{\"code\":\"22000\"}".utf8), 400) }
-    await #expect(throws: (any Error).self) { try await two.station.keepMine(change) }
+    await #expect(throws: (any Error).self) { try await two.keep(change) }
     #expect(two.station.mine.contains { $0.id == kept.id && $0.values == kept.values } && two.said(kept.id) == .unsure)
     // A change that never went out before goes away after a clear no.
     var other = change
     other.id = newNumber()
-    await #expect(throws: (any Error).self) { try await two.station.keepMine(other) }
+    await #expect(throws: (any Error).self) { try await two.keep(other) }
     #expect(two.station.mine.filter { $0.kind == .edit }.map(\.id) == [kept.id])
   }
 }

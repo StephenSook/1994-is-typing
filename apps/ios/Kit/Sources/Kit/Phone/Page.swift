@@ -24,10 +24,11 @@ public struct Page: Sendable, Equatable {
   public var power: Power?
   public var paused = false
   public var lineReason: String?
-  public var lastSignal: Date?
   public var screen: ScreenState?
   public var bytes: LiveEvent.Bytes?
   public var needSnapshot = true
+  /// A word was lost or could not be placed, so nobody knows what it said, until the next picture. A new connection alone is no such doubt.
+  public var doubt = false
   public var needFullScreen = false
 
   public init(shopId: String) { self.shopId = shopId }
@@ -40,21 +41,28 @@ public struct Page: Sendable, Equatable {
     return page
   }
 
-  public func signalAge(at now: Date) -> TimeInterval? { lastSignal.map { max(0, now.timeIntervalSince($0)) } }
+  /// Nothing that was shown stays, because another person may be there now or this one may see less. Only the versions do, so that an older
+  /// picture is not believed later.
+  public func emptied(_ answers: [String: JobInSnapshot] = [:]) -> Page {
+    var page = Page(shopId: shopId)
+    (page.fence, page.headRev, page.eventNo, page.omitted) = (fence, headRev, eventNo, omitted)
+    for job in [jobs, early, answers].flatMap(\.values) { page.omitted[job.id] = max(page.omitted[job.id] ?? 0, job.stateVersion) }
+    return page
+  }
 
   /// The page after one more event. An event from before, from another shop or from an old machine changes nothing.
-  public func receive(_ e: LiveEvent, at now: Date) -> Page {
+  public func receive(_ e: LiveEvent) -> Page {
     if e.shopId != shopId || e.fence < fence { return self }
     if e.fence == fence, e.seq <= seq { return self }
     let base = e.fence > fence ? reconnected() : self
     let gap = e.seq != base.seq + 1
     var next = base
-    (next.fence, next.seq, next.lastSignal) = (e.fence, e.seq, now)
+    (next.fence, next.seq) = (e.fence, e.seq)
     next.needFullScreen = base.needFullScreen || (gap && base.screen != nil)
 
     if case .snapshot(let s) = e.body {
       if s.eventNo < eventNo || s.headRev < headRev {
-        next.needSnapshot = true
+        (next.needSnapshot, next.doubt) = (true, true)
         return next
       }
       var omitted = self.omitted
@@ -66,11 +74,14 @@ public struct Page: Sendable, Equatable {
       }
       (next.headRev, next.eventNo, next.power, next.paused, next.lineReason) = (s.headRev, s.eventNo, s.power, s.paused, nil)
       (next.boxes, next.latestBox, next.jobs, next.omitted, next.early, next.needSnapshot) = ([:], [:], jobs, omitted, [:], false)
+      next.doubt = false
       return next
     }
 
     if base.needSnapshot || gap {
       next.needSnapshot = true
+      // The first word of a new connection comes before its picture. That is no loss.
+      if gap, base.seq > 0 { next.doubt = true }
       if base.screen != nil || e.isScreen { next.needFullScreen = true }
       // Nothing is said from it before the snapshot. But its version is known now, so an older snapshot cannot bring back what was before it.
       if case .job(let j) = e.body {
@@ -100,14 +111,14 @@ public struct Page: Sendable, Equatable {
       let job = Self.latest(old, j.job)
       if job == old || j.job.stateVersion <= omitted[j.job.id] ?? 0 { return next }
       if j.job.state == .saved, j.headRev < headRev {
-        next.needSnapshot = true
+        (next.needSnapshot, next.doubt) = (true, true)
         next.omitted[j.job.id] = max(omitted[j.job.id] ?? 0, j.job.stateVersion)
         return next
       }
       next.jobs[j.job.id] = job
       next.headRev = max(headRev, j.headRev)
       // A restore or undo can also change jobs we have not heard about yet.
-      next.needSnapshot = Self.changesOthers(j.job)
+      if Self.changesOthers(j.job) { (next.needSnapshot, next.doubt) = (true, true) }
     case .power(let power): (next.power, next.needSnapshot) = (power, power != .on)
     case .keyboard(let k): next.keyboard = k
     case .line(let line): (next.paused, next.lineReason) = (line.paused, line.reason)
@@ -138,6 +149,8 @@ public struct Page: Sendable, Equatable {
     guard let old, old.stateVersion >= next.stateVersion else { return next }
     // Other jobs moving can change the place in line without changing this job's state.
     if old.stateVersion == next.stateVersion, old.state == .waiting, next.state == .waiting { return next }
+    // The same word with a receipt that shows less. This person may not see the rest any more.
+    if old.stateVersion == next.stateVersion, old.receipt?.hidden == false, next.receipt?.hidden == true { return next }
     return old
   }
 
