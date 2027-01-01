@@ -66,7 +66,7 @@ describe('a table that our reader does not open', () => {
     expect(await when(impress)).toBe('damaged');
     // It starts like a table, so the shop has to hear that a part of it is gone.
     expect(await when(cut)).toBe('damaged');
-    expect(await tables([['A.DBF', whole], ['B.TRP', cut]])).toEqual([{ point: 'files', when: 'damaged', values: { what: 'B.TRP' } }, { point: 'files', when: 'opened', values: { what: 'A.DBF' } }]);
+    expect(await tables([['A.DBF', whole], ['B.DBF', cut]])).toEqual([{ point: 'files', when: 'damaged', values: { what: 'B.DBF' } }, { point: 'files', when: 'opened', values: { what: 'A.DBF' } }]);
     expect(await tables([['A.DBF', whole], ['B.DBF', impress], ['C.DBF', kind]])).toEqual([
       { point: 'files', when: 'damaged', values: { what: 'B.DBF' } }, { point: 'files', when: 'some', values: { what: 'C.DBF' } }, { point: 'files', when: 'opened', values: { what: 'A.DBF' } },
     ]);
@@ -116,7 +116,7 @@ describe('known troubles', () => {
     expect((await one(exe({ needs: RUN + 100 }))).memory).toMatchObject({ when: 'more' });
     expect((await one(exe({ needs: TOP + 100 }))).memory).toMatchObject({ when: 'tooMuch' });
     expect((await one(exe({ needs: TOP + 100 }), [['SHOP/B.EXE', exe()]])).memory).toMatchObject({ when: 'tooMuch' });
-    expect((await one(exe({ body: 'DOS/4GW Professional' }))).memory).toMatchObject({ when: 'above' });
+    expect((await one(exe({ body: 'DOS/4GW Professional' }))).memory).toMatchObject({ when: 'unchecked' });
     expect((await one(exe({ next: 'LE\0\0' }))).memory).toMatchObject({ when: 'above' });
   });
   it('a serial port', async () => {
@@ -139,22 +139,25 @@ describe('known troubles', () => {
     expect((await one(packed)).system).toMatchObject({ when: 'packed' });
     expect(await system(bytes('hello'), 'SHOP/README.TXT')).toEqual([{ point: 'system', when: 'none', values: { n: 0 } }]);
   });
-  it('a program file that is empty, cut short or lies is never called a DOS program', async () => {
+  it('a program file that is empty, cut short or not understood is never called a DOS program', async () => {
     const patch = (at: number, n: number) => { const b = exe(); new DataView(b.buffer).setUint16(at, n, true); return b; };
-    const wrong: Record<string, Uint8Array> = {
-      empty: new Uint8Array(0), text: bytes('hello'), 'two letters': bytes('MZ'), 'a part of the head': exe().slice(0, 27), 'cut short': exe().slice(0, 300), 'no length': patch(4, 0), 'longer than the file': patch(4, 9),
-      'a last page that is too full': patch(2, 512), 'no room for its head': patch(8, 1), 'a start behind its end': patch(20, 0x4000),
-    };
-    for (const [name, b] of Object.entries(wrong)) {
-      expect(await system(b), name).toEqual([{ point: 'system', when: 'broken', values: { what: 'A.EXE' } }]);
+    const wrong: [when: string, name: string, b: Uint8Array][] = [
+      ['broken', 'empty', new Uint8Array(0)], ['broken', 'a part of the head', exe().slice(0, 27)], ['broken', 'cut short', exe().slice(0, 300)], ['broken', 'longer than the file', patch(4, 9)],
+      ['unchecked', 'text', bytes('hello')], ['unchecked', 'two letters', bytes('MZ')], ['unchecked', 'no length', patch(4, 0)], ['unchecked', 'a last page that is too full', patch(2, 512)],
+      ['unchecked', 'no room for its head', patch(8, 1)], ['unchecked', 'a start behind its end', patch(20, 0x4000)],
+    ];
+    for (const [when, name, b] of wrong) {
+      expect(await system(b), name).toEqual([{ point: 'system', when, values: { what: 'A.EXE' } }]);
       // The whole one beside it does not hide it.
-      expect((await found([['SHOP/A.EXE', b], ['SHOP/B.EXE', exe()]], 'B.EXE')).filter((f) => f.point === 'system').map((f) => [f.when, f.values?.what]), name).toEqual([['dos', 'B.EXE'], ['broken', 'A.EXE']]);
+      expect((await found([['SHOP/A.EXE', b], ['SHOP/B.EXE', exe()]], 'B.EXE')).filter((f) => f.point === 'system').map((f) => [f.when, f.values?.what]), name).toEqual([['dos', 'B.EXE'], [when, 'A.EXE']]);
     }
   });
   it('a .COM has no head, and a text or an empty file is not one', async () => {
     expect((await one(exe(), [['SHOP/GO.COM', bytes('\xb4\x09\xcd\x21')]])).system).toMatchObject({ when: 'dos' });
     expect(await system(bytes('\xb4\x09\xcd\x21'), 'SHOP/GO.COM')).toMatchObject([{ when: 'com' }]);
-    for (const b of [new Uint8Array(0), bytes('hello\r\n'), new Uint8Array(0xff01).fill(0x90), new Uint8Array(256)]) expect(await system(b, 'SHOP/GO.COM')).toMatchObject([{ when: 'broken' }]);
+    for (const b of [new Uint8Array(0), new Uint8Array(256)]) expect(await system(b, 'SHOP/GO.COM')).toMatchObject([{ when: 'broken' }]);
+    // A program of 64 KB and more, which is one of another kind under this name, and one that is written in letters only.
+    for (const b of [bytes('hello\r\n'), new Uint8Array(0xff01).fill(0x90, 1)]) expect(await system(b, 'SHOP/GO.COM')).toMatchObject([{ when: 'unchecked' }]);
   });
   it('holds out against files that are cut short or lie', async () => {
     const table = fileOf(real('sccv'), 'CVBCLIEN.DBF');

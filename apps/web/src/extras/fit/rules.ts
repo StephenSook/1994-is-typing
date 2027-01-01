@@ -62,12 +62,10 @@ export const RULES: readonly Rule[] = [
   { point: 'files', when: 'opened', mark: 'looked', why: 'wOpened', from: from('docs/spikes/2d.md', 'all four are dBase programs with text screens') },
   { point: 'files', when: 'twice', mark: 'open', why: 'wTwice', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'twins', mark: 'open', why: 'wTwins', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
-  { point: 'files', when: 'maybe', mark: 'open', why: 'wMaybe', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'noMemo', mark: 'open', why: 'wNoMemo', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'noTable', mark: 'open', why: 'wNoTable', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'some', mark: 'open', why: 'wSome', from: from(COUNTRIES, 'Our checker reads tables with rows of one size only.') },
   { point: 'files', when: 'damaged', mark: 'open', why: 'wDamaged', from: from('programs/fluxo/SOURCE.md', '`IMPRESS.DBF` has a broken third row since we got it. Our reader refuses that file.') },
-  { point: 'files', when: 'cut', mark: 'open', why: 'wCut', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'unread', mark: 'open', why: 'wUnread', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'unchecked', mark: 'open', why: 'wUnchecked', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'rest', mark: 'open', why: 'wRest', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
@@ -86,6 +84,7 @@ export const RULES: readonly Rule[] = [
   { point: 'system', when: 'com', mark: 'open', why: 'wCom', from: from(LEARNER, 'How the program starts, and its letter table.') },
   { point: 'system', when: 'tail', mark: 'open', why: 'wTail', from: from(LEARNER, 'How the program starts, and its letter table.') },
   { point: 'system', when: 'broken', mark: 'open', why: 'wBroken', from: from(LEARNER, 'How the program starts, and its letter table.') },
+  { point: 'system', when: 'unchecked', mark: 'open', why: 'wUnchecked', from: from(LEARNER, 'How the program starts, and its letter table.') },
   { point: 'system', when: 'packed', mark: 'open', why: 'wPacked', from: WONT('A start-up doctor names known failures in plain words') },
 
   { point: 'error200', when: 'seen', mark: 'open', why: 'wError', from: from(MACHINE, 'cpu_cycles = 20000') },
@@ -94,6 +93,7 @@ export const RULES: readonly Rule[] = [
   { point: 'memory', when: 'more', mark: 'open', why: 'wMore', from: from('programs/dhpos/manifest.json', '"command": "POS.EXE"') },
   { point: 'memory', when: 'tooMuch', mark: 'stops', why: 'wTooMuch', from: from(PRINTING, 'It takes 16,880 bytes of DOS memory.') },
   { point: 'memory', when: 'above', mark: 'open', why: 'wAbove', from: from('docs/spikes/2d.md', 'all four are dBase programs with text screens') },
+  { point: 'memory', when: 'unchecked', mark: 'open', why: 'wUnchecked', from: from('docs/spikes/2d.md', 'all four are dBase programs with text screens') },
   { point: 'memory', when: 'said', mark: 'open', why: 'wMemorySaid', from: from(PRINTING, 'It takes 16,880 bytes of DOS memory.') },
 
   { point: 'serial', when: 'seen', mark: 'open', why: 'wSerial', from: from(MACHINE, 'serial1 = disabled') },

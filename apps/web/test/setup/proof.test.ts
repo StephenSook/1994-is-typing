@@ -121,10 +121,10 @@ const PROOFS: [string, (b: Uint8Array) => Uint8Array][] = [
   ['the head is not whole', (b) => b.slice(0, 70)],
   ['only its first 12 bytes are left', (b) => b.slice(0, 12)],
 ];
-it.each(PROOFS)('it is damaged when %s, under every name and whatever is beside it', async (_, harm) => {
+it.each(PROOFS)('it is damaged when %s, whatever is beside it, and under another name it is not checked', async (_, harm) => {
   const t = harm(two);
-  for (const name of ['A.DBF', 'a.dbf', 'A.BAK', 'A.TRP'])
-    for (const beside of [[], [['S/A.DBT', memo()]], [['S/A.DBT', new Uint8Array(0)]], [['S/A.DBT', memo()], ['S/a.dbt', memo()]]] satisfies Files[]) expect(await files([[`S/${name}`, t], ...beside]), name).toContain(`damaged ${name}`);
+  for (const [name, when] of [['A.DBF', 'damaged'], ['a.dbf', 'damaged'], ['A.BAK', 'unchecked'], ['A.TRP', 'unchecked']] as const)
+    for (const beside of [[], [['S/A.DBT', memo()]], [['S/A.DBT', new Uint8Array(0)]], [['S/A.DBT', memo()], ['S/a.dbt', memo()]]] satisfies Files[]) expect((await files([[`S/${name}`, t], ...beside])).find((f) => f.startsWith(`${when} `))?.split(/[ ,]+/), name).toContain(name);
 });
 it('each proof is one on a real table too, and the harm is what makes it', async () => {
   const b = fileOf(real('sccv'), 'CVBCLIEN.DBF');
@@ -169,7 +169,7 @@ it.each<[string, Files]>([
   ['a long text whose place is no number', [['S/A.DBF', table('ANNA', 'x')], ['S/A.DBT', memo()]]],
 ])('not checked, and not damaged: %s', async (_, list) => {
   const got = await files(list);
-  expect(got).toContain('unchecked A.DBF');
+  expect(got.find((f) => f.startsWith('unchecked A.DBF'))).toBeDefined();
   expect(got.join()).not.toContain('damaged');
 });
 it('an answer of the reader that we do not know yet is no damage', async () => {

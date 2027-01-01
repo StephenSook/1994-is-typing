@@ -17,13 +17,13 @@ beforeAll(async () => { rules = await readers(); });
 
 /** One folder with every trouble that a sentence of ours names. */
 const mess = (): Files => [
-  ['MESS/SHOP.EXE', exe()], ['MESS/SHOP.OVL', new Uint8Array(600)], ['MESS/WORDS.DBF', table('ANNA', '1')], ['MESS/WORDS.DBT', memo()],
+  ['MESS/SHOP.EXE', exe()], ['MESS/EMPTY.EXE', new Uint8Array(0)], ['MESS/SHOP.OVL', new Uint8Array(600)], ['MESS/WORDS.DBF', table('ANNA', '1')], ['MESS/WORDS.DBT', memo()],
   ['MESS/ALONE.DBF', table()], ['MESS/LEFT.DBT', memo()], ['MESS/TORN.DBF', table().slice(0, 100)], ['MESS/GOOD.TRP', table()], ['MESS/GOOD.DBT', memo()],
   ['MESS/BAD.TRP', bytes('nothing of a table is left')], ['MESS/BAD.DBT', memo()], ['MESS/REST.OLD', bytes('a table, once')], ['MESS/REST.DBT', memo()],
   ['MESS/SHORT.NTX', new Uint8Array(700)], ['MESS/TWO.DBF', table()], ['MESS/TWO.DBT', memo()], ['MESS/OLD/TWO.DBF', table()], ['MESS/OLD/TWO.DBT', memo()], ['MESS/OLD/ONE.DBF', table()],
 ];
 const FOLDERS: [name: string, files: () => Files, start?: string][] = [
-  ['sccv', () => real('sccv')], ['fluxo', () => real('fluxo')], ['alankar', () => real('alankar')], ['camera3', () => real('camera3')], ['dhpos', () => real('dhpos'), 'POS.EXE'], ['a folder with every trouble', mess],
+  ['sccv', () => real('sccv')], ['fluxo', () => real('fluxo')], ['alankar', () => real('alankar')], ['camera3', () => real('camera3')], ['dhpos', () => real('dhpos'), 'POS.EXE'], ['a folder with every trouble', mess, 'SHOP.EXE'],
 ];
 
 type How = 'unread' | 'late' | 'cut';
@@ -63,7 +63,7 @@ function faults(whole: Finding[], part: Finding[], not: ReadonlyMap<string, How>
     ...here.filter((s) => (program(s) || s.when === 'damaged') && s.when !== 'unread' && !all.has(key(s))).map((s) => `made up: ${key(s)}`),
     ...proved.filter((file) => !gone.has(file) && !has.has(`files damaged ${file}`)).map((file) => `lost: damaged ${file}`),
     // What the program that is started tells about itself stays.
-    ...each(whole).filter((s) => program(s) && s.point === 'system' && s.when !== 'broken' && !gone.has(s.file) && !has.has(key(s))).map((s) => `lost: ${key(s)}`),
+    ...each(whole).filter((s) => program(s) && s.point === 'system' && !['broken', 'unchecked'].includes(s.when) && !gone.has(s.file) && !has.has(key(s))).map((s) => `lost: ${key(s)}`),
     ...(part.filter((f) => f.when === 'rest').length === 1 ? [] : ['nobody says that the rest was not checked']),
     ...part.filter((f) => f.when === 'unread' && !f.values?.what).map(() => 'unread without a name'),
   ];
@@ -120,8 +120,8 @@ describe.each(FOLDERS)('%s', (folderName, make, start) => {
 });
 
 it('the folder with every trouble gives every one of these sentences, so each of them is tested', async () => {
-  const said = new Set(each(await say(some(mess(), new Map()))).map((s) => s.when));
-  for (const when of ['damaged', 'maybe', 'cut', 'noMemo', 'noTable', 'broken', 'twins', 'opened']) expect(said, when).toContain(when);
+  const said = new Set(each(await say(some(mess(), new Map()), 'SHOP.EXE')).map((s) => s.when));
+  for (const when of ['damaged', 'unchecked', 'noMemo', 'noTable', 'broken', 'twins', 'opened']) expect(said, when).toContain(when);
 });
 it('H2: a healthy table whose memo file is locked is not damaged, and not opened either', async () => {
   const pair: Files = [['S/WORDS.DBF', table('ANNA', '1')], ['S/WORDS.DBT', memo()]];
@@ -163,7 +163,7 @@ describe('only a broken place in the table itself is damage', () => {
   });
   it('a fault in the memo file is not said of the table', async () => {
     const list: Files = [...words(table('ANNA', '1'), new Uint8Array(0)), ['S/NOTE.TXT', bytes('x')]];
-    expect(await files(list)).toEqual(['files cut WORDS.DBT', 'files unchecked WORDS.DBF']);
+    expect(await files(list)).toEqual(['files unchecked WORDS.DBF', 'files unchecked WORDS.DBT']);
     expect(await files(list, [['S/NOTE.TXT', 'unread']])).toEqual(['files unread NOTE.TXT', 'files rest ']);
   });
   it.each([['A.DBT', 'a.dbt'], ['a.dbt', 'A.DBT']])('two memo files with one name for DOS: both are named, and the table is not judged (%s empty)', async (empty, good) => {
@@ -177,7 +177,7 @@ describe('only a broken place in the table itself is damage', () => {
     expect(await files([['S/A.DBF', table()], ['S/a.dbf', table()], ['S/A.DBT', memo()]])).toEqual(expect.arrayContaining(['files unchecked A.DBF', 'files unchecked a.dbf']));
     const got = await files([['S/A.DBF', changed(table('ANNA', '1'), 98, 33)], ['S/A.DBT', memo()], ['S/a.dbt', memo()]]);
     expect(got).toContain('files damaged A.DBF');
-    expect(got.join()).not.toContain('unchecked');
+    expect(got.join()).not.toMatch(/unchecked A\.DBF/);
   });
   it('a file that only its name calls a table is not called damaged', async () => {
     const locked: Files[number] = ['S/NOTE.TXT', bytes('x')];
@@ -188,14 +188,14 @@ describe('only a broken place in the table itself is damage', () => {
     }
   });
   it('a part of a program that holds nothing is named also when there is no program', async () => {
-    expect(each(await say(some([['S/A.OVL', new Uint8Array(600)], ['S/B.DBF', table()]], new Map()))).map(key)).toContain('system broken A.OVL');
+    expect(each(await say(some([['S/A.OVL', new Uint8Array(600)], ['S/B.DBF', table()]], new Map()))).map(key)).toContain('system unchecked A.OVL');
   });
   it('a last part of a name that was learned in another folder decides nothing when something is locked', async () => {
     const list: Files = [['S/GO.EXE', exe()], ['S/A.OVL', new Uint8Array(600)], ['S/A.DBT', memo()], ['S/B/X.OVL', table()]];
     expect(await files(list)).toContain('files unchecked A.OVL');
     for (const how of ['unread', 'cut'] as const) {
       const got = each(await say(some(list, new Map([['S/B/X.OVL', how]])))).map(key);
-      expect(got.join()).not.toMatch(/broken|noTable|damaged|maybe/);
+      expect(got.join()).not.toMatch(/broken|noTable|damaged|files unchecked/);
       expect(got).toContain('system dos GO.EXE');
     }
   });

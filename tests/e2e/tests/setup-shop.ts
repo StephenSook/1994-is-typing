@@ -29,10 +29,9 @@ export const worst = () => {
   crt.writeUInt16LE(2, 8);
   crt.write('\xf7\xd0\xf7\xd2\xb9\x37\x00\xf7\xf1', 64, 'latin1');
   writeFileSync(join(to, 'CRT.EXE'), crt);
-  for (const name of ['BROKEN1.EXE', 'BROKEN2.EXE', 'BROKEN3.EXE', 'BROKEN4.EXE']) writeFileSync(join(to, name), 'MZ');
-  // An index that is cut, a whole one, a table of another kind, and the book of another program.
-  cpSync(join(repo, 'programs/sccv/book/CVICLI1.NTX'), join(to, 'WHOLE.NTX'));
-  writeFileSync(join(to, 'CUT.NTX'), '');
+  for (const name of ['BROKEN1.EXE', 'BROKEN2.EXE', 'BROKEN3.EXE', 'BROKEN4.EXE']) writeFileSync(join(to, name), '');
+  // A memo file without its table, a table of another kind, and the book of another program.
+  cpSync(join(repo, 'programs/sccv/book/CVREPAR.DBT'), join(to, 'LEFT.DBT'));
   const other = readFileSync(join(to, 'IMPRESS.DBF'));
   other[0] = 0x30;
   writeFileSync(join(to, 'OTHER.DBF'), other);

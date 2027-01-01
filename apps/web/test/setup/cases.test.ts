@@ -56,15 +56,15 @@ describe('damage is named', () => {
   it('a program whose list of places to mend does not fit, or points outside', async () => {
     const shop = real('sccv');
     for (const [what, to] of Object.entries<[number, number][]>({ 'too many': [[6, 65535], [24, 65535]], 'behind the head': [[24, 30000]], 'one too many for the head': [[6, 6600]], 'a place outside': [[30, 0xffff], [32, 0xffff]] })) {
-      expect(await judge(change(shop, 'SCCV.EXE', (b) => patch(b, ...to))), what).toMatchObject({ verdict: only, system: ['broken SCCV.EXE'] });
+      expect(await judge(change(shop, 'SCCV.EXE', (b) => patch(b, ...to))), what).toMatchObject({ verdict: only, system: ['unchecked SCCV.EXE'] });
     }
-    expect((await judge(shop)).verdict).toBe(only);
+    expect((await judge(shop)).system).toEqual(['dos SCCV.EXE']);
   });
   it('a program for Windows that ends before its own sign', async () => {
     const table = fileOf(real('sccv'), 'CVBCLIEN.DBF');
     const win = exe({ next: 'PE\0\0' });
     new DataView(win.buffer).setUint32(60, 1024, true);
-    for (const b of [win, exe({ next: 'XX' })]) expect(await judge([['SHOP/A.EXE', b], ['SHOP/A.DBF', table]])).toMatchObject({ verdict: only, system: ['broken A.EXE'] });
+    for (const b of [win, exe({ next: 'XX' })]) expect(await judge([['SHOP/A.EXE', b], ['SHOP/A.DBF', table]])).toMatchObject({ verdict: only, system: ['unchecked A.EXE'] });
   });
   it('a second head that does not fit in the file', () => {
     const at = (sign: string, next: number, more: (v: DataView) => void = () => { /* nothing more */ }) => {
@@ -77,7 +77,7 @@ describe('damage is named', () => {
     };
     expect(at('LE\0\0', 128)).toBe('above');
     expect(at('LE\0\0', 1024 - 100)).toBe('unsure');
-    expect(at('LE\0\0', 1024 - 60)).toBe('broken');
+    expect(at('LE\0\0', 1024 - 60)).toBe('unchecked');
     expect(at('LE\0\0', 128, (v) => { v.setUint32(128 + 40, 7, true); })).toBe('unsure');
     expect(at('PE\0\0', 128)).toBe('windows');
     // Forty parts of 40 bytes each are more than the file holds.
@@ -125,26 +125,23 @@ describe('damage is named', () => {
     expect(got.verdict).toBe(only);
     expect(got.files[0]).toBe('damaged CVBCLIEN.DBF');
   });
-  it('an empty or cut index or memo file', async () => {
+  it('of an index nothing is said, and a memo file with little left is not checked', async () => {
     const [sccv, alankar] = [real('sccv'), real('alankar')];
-    for (const n of [0, 1, 512, 1024, 1500]) expect(await judge(change(sccv, 'CVICLI1.NTX', cut(n))), String(n)).toMatchObject({ verdict: only, files: expect.arrayContaining(['cut CVICLI1.NTX']) as string[] });
-    for (const n of [0, 1, 1024, 1536, 2560]) expect(await judge(change(alankar, 'CLIENT.CDX', cut(n))), String(n)).toMatchObject({ verdict: only, files: expect.arrayContaining(['cut CLIENT.CDX']) as string[] });
-    expect((await judge(change(sccv, 'CVBFORNE.DBT', cut(0)))).verdict).toBe(only);
-    expect((await judge(change(alankar, 'CLIENT.FPT', cut(100)))).verdict).toBe(only);
+    for (const [shop, name] of [[sccv, 'CVICLI1.NTX'], [alankar, 'CLIENT.CDX']] as const) for (const n of [0, 1, 512, 1024, 1536]) expect(JSON.stringify((await judge(change(shop, name, cut(n)), undefined, [])).all), String(n)).not.toContain(name);
+    for (const [shop, name] of [[sccv, 'CVBFORNE.DBT'], [alankar, 'CLIENT.FPT']] as const) for (const n of [0, 100]) expect((await judge(change(shop, name, cut(n)), undefined, [])).files.find((f) => f.startsWith('unchecked')), name).toContain(name);
   });
-  it('a whole index is not called a cut one', async () => {
-    for (const id of ['sccv', 'alankar', 'camera3', 'fluxo']) expect((await judge(real(id), undefined, [])).files.filter((f) => f.startsWith('cut')), id).toEqual([]);
-  });
-  it('a cut table of any name is named, however little is left', async () => {
-    for (const n of [0, 5, 12, 32, 40, 200, 6000]) {
+  it('a cut table of any name is named, however little is left. It is called damaged only when it is a .DBF', async () => {
+    for (const n of [0, 5, 12, 32, 40, 200, 400]) {
       const got = await judge(change(real('alankar'), 'ADDRESS.TRP', cut(n)));
       expect(got.verdict, String(n)).toBe(only);
-      // In the first 12 bytes stand its kind, its day and its size. With less than that nobody can tell that it was a table, so it is only named.
-      expect(got.files, String(n)).toContain(`${n < 12 ? 'unchecked' : 'damaged'} ADDRESS.TRP`);
+      expect(got.files.find((f) => f.startsWith('unchecked')), String(n)).toContain('ADDRESS.TRP');
+      // In the first 12 bytes stand its kind, its day and its size. With less than that nobody can tell that it was a table.
+      const named = await judge(change(real('sccv'), 'CVBCLIEN.DBF', cut(n)));
+      expect(named.files[0], String(n)).toBe(`${n < 12 ? 'unchecked' : 'damaged'} CVBCLIEN.DBF`);
     }
-    // Alone with its name, its first 12 bytes are enough: kind, day and length of the head.
+    // Under another name its first 12 bytes are enough to be looked at: kind, day and length of the head.
     const lone: Files = [...real('sccv'), ['SCCV/ADDRESS.XYZ', fileOf(real('alankar'), 'ADDRESS.TRP').slice(0, 32)]];
-    expect((await judge(lone)).files[0]).toBe('damaged ADDRESS.XYZ');
+    expect((await judge(lone)).files[0]).toBe('unchecked ADDRESS.XYZ');
   });
 });
 

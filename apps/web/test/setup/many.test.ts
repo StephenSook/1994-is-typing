@@ -3,7 +3,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Files } from '../../src/learn/rules';
 import { program } from '../../src/setup/shapes';
-import { bytes, exe, fileOf, found, judge, readers, real } from './kit';
+import { bytes, exe, fileOf, found, judge, memo, readers, real } from './kit';
 
 beforeAll(async () => { await readers(); });
 afterEach(() => { vi.restoreAllMocks(); });
@@ -70,9 +70,9 @@ it('a memo file or a table that our reader falls over is there, so nobody is tol
   expect((await judge([go, ['SHOP/A.DBF', bad], ['SHOP/A.DBT', memo]])).files).toEqual(['unread A.DBF', 'rest']);
 });
 
-it('a memo file beside what may be left of its table does not lack one', async () => {
+it('a memo file beside what may be left of its table does not lack one, and nobody checked it', async () => {
   const got = await judge([['SHOP/GO.EXE', exe()], ['SHOP/A.XYZ', bytes('left')], ['SHOP/A.DBT', fileOf(real('sccv'), 'CVBFORNE.DBT')]]);
-  expect(got.files).toEqual(['maybe A.XYZ', 'other']);
+  expect(got.files).toEqual(['unchecked A.DBT', 'other']);
 });
 
 it('a trouble in the program itself is named before the same one in a program beside it', async () => {
@@ -93,6 +93,7 @@ const FOLDERS: [what: string, files: () => Files][] = [
   ['programs that are not whole', () => [...camera, ...numbered((n) => `P${n}.EXE`, () => bytes('MZ'), N - camera.length)]],
   ['tables', () => [...camera, ...numbered((n) => `T${n}.DBF`, () => table.slice(0, 900), N - camera.length)]],
   ['indexes and memo files without a table', () => [...camera, ...numbered((n) => `T${n}.${Number(n) % 2 ? 'DBT' : 'CDX'}`, () => bytes('x'), N - camera.length)]],
+  ['whole memo files without a table', () => [...camera, ...numbered((n) => `M${n}.DBT`, () => memo(), N - camera.length)]],
   ['tables and memo files whose names differ only in large and small letters', () => [...camera, ...numbered((n) => `${cased(Number(n) >> 1)}.${Number(n) % 2 ? 'DBT' : 'DBF'}`, (n) => (n % 2 ? bytes('x') : table.slice(0, 900)), N - camera.length)]],
   ['one name in many folders', () => [...camera, ...numbered((n) => `F${n}/T.DBF`, () => table.slice(0, 900), N - camera.length)]],
 ];
