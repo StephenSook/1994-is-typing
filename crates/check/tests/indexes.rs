@@ -363,17 +363,20 @@ fn a_foxpro_index_leads_to_every_record() {
     }
 }
 
-/// `EAC()` is a function of the program. Its keys show that it leaves capitals alone, and nothing about an accent or a digit.
+/// `EAC()` is a function of the program. Its real keys show what it makes of each letter of Portuguese, and nothing about a digit,
+/// a sign or the sharp s. An X and a Y stay as they are.
 #[test]
 fn a_letter_that_no_real_key_has_shown_cannot_be_judged() {
     let (input, parent, mut after) = replay("camera3");
     let row = parent.files["SOCIOS.DBF"].len() - 1 + 6;
-    for (name, key) in [
-        (&b"SAMPLE, JOS\x90 ANDR\x90"[..], &b"SAMPLE, JOS\x90 ANDR\x90"[..]),
-        (b"SAMPLE, JOS\x90 ANDR\x90", b"SAMPLE, JOSE ANDRE"),
-        (b"SAMPLE, JOS\x90 ANDR\x90", b"SAMPLE, JOS! ANDR!"),
-        (b"SAMPLE, JOAO 2", b"SAMPLE, JOAO 2"),
-        (b"SAMPLE, MAX", b"SAMPLE, MAX"),
+    for (name, key, said) in [
+        (&b"SAMPLE, JOS\x90 ANDR\x90"[..], &b"SAMPLE, JOS\x90 ANDR\x90"[..], Err("side")),
+        (b"SAMPLE, JOS\x90 ANDR\x90", b"SAMPLE, JOSE ANDRE", Ok(())),
+        (b"SAMPLE, JOS\x90 ANDR\x90", b"SAMPLE, JOS! ANDR!", Err("side")),
+        (b"SAMPLE, JOAO 2", b"SAMPLE, JOAO 2", Err("index")),
+        (b"SAMPLE, JOAO (A)", b"SAMPLE, JOAO (A)", Err("index")),
+        (b"SAMPLE, STRA\xe1E", b"SAMPLE, STRA\xe1E", Err("index")),
+        (b"SAMPLE, MAX YARA", b"SAMPLE, MAX YARA", Ok(())),
     ] {
         let mut put = |name: &[u8], again: bool| {
             let cell = &mut file(&mut after, "SOCIOS.DBF")[row..row + 33];
@@ -385,7 +388,7 @@ fn a_letter_that_no_real_key_has_shown_cannot_be_judged() {
         };
         put(key, true);
         put(name, false);
-        assert_eq!(whole_book("desk", &input, &parent, &after, &[MEMBER]), Err("index"), "{name:?} {key:?}");
+        assert_eq!(whole_book("desk", &input, &parent, &after, &[MEMBER]), said, "{name:?} {key:?}");
     }
 }
 

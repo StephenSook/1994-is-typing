@@ -33,6 +33,12 @@ impl View {
         self.tables().find(|t| t.file == file)
     }
 
+    /// The living records that the program does not find through one of its indexes.
+    pub fn not_in_index(&self, list: &[BookFile]) -> Vec<indexes::NotInIndex> {
+        let of = |f: &BookFile| Some(indexes::left_out(f, self.data(&f.file), self.table(f.of.as_ref()?)?));
+        list.iter().filter(|f| f.role == Role::Index && !self.broken.contains(&f.file)).filter_map(of).flatten().collect()
+    }
+
     pub fn data(&self, file: &str) -> &[u8] {
         self.folder.files.get(file).map_or(&[], Vec::as_slice)
     }

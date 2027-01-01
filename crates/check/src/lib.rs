@@ -13,6 +13,7 @@ mod typed;
 mod undo;
 mod unread;
 mod values;
+pub use indexes::NotInIndex;
 pub use list::{BookFile, Role, Tag, files_of, has_list};
 pub use own::{DAY_UNKNOWN, HEAD_KEPT, MachineDays};
 pub use records::{FormRecord, Record, Records, records};
@@ -81,6 +82,10 @@ pub struct Answer {
     /// Files that this visit at the desk changed and that nobody has read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub changed_not_read: Vec<String>,
+    /// Records that this job left without a key of their own in an index. They are saved, but the program shows another one when
+    /// somebody looks there for them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_in_index: Vec<NotInIndex>,
     pub receipt: ReceiptDraft,
 }
 
@@ -255,6 +260,11 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     if receipt != *draft || !receipt.problems().is_empty() {
         return Err(reason("draft", &map.file, "the draft differs from the checked receipt"));
     }
+    let mut not_in_index = after.not_in_index(&list);
+    if kind != JobKind::Restore {
+        let known = before.not_in_index(&list);
+        not_in_index.retain(|n| !known.iter().any(|k| (&k.file, &k.key, &k.index) == (&n.file, &n.key, &n.index)));
+    }
     Ok(Answer {
         kind,
         shop_id: job.shop_id().into(),
@@ -270,6 +280,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         grew,
         repaired: if kind == JobKind::Desk { before.broken.clone() } else { Vec::new() },
         changed_not_read: if kind == JobKind::Desk { files::changed(&list, &before, &after) } else { Vec::new() },
+        not_in_index,
         receipt,
     })
 }

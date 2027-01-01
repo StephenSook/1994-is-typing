@@ -26,7 +26,7 @@ pub const DAY: &str = "20261231";
 /// `fluxo-3` is the third capture of the program `fluxo`. `marjan-1-plain` is the first one of Marjan without its accents: what
 /// that program makes of them nobody can say, and the checker does not either.
 pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
-    if let Some(real) = id.strip_suffix("-plain") {
+    if let Some(real) = id.strip_suffix("-plain").filter(|id| id.starts_with("marjan")) {
         return without_accents(replay(real));
     }
     let program = id.split_once('-').map_or(id, |(program, _)| program);
@@ -53,6 +53,12 @@ pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
                 (name, bytes)
             })
             .collect(),
+    };
+    // Four saves of Camera 3 were typed after another one. docs/spikes/eac.md names them.
+    let parent = match id {
+        "camera3-eac-pair-2" | "camera3-eac-pair-5" | "camera3-eac-pair-6" => replay("camera3-eac-pair-1").2,
+        "camera3-eac-pair-4" => replay("camera3-eac-pair-3").2,
+        _ => parent,
     };
     assert_eq!(book_sha(&parent.files), save.parent);
     let mut after = parent.clone();

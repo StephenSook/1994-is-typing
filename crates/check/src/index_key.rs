@@ -94,7 +94,7 @@ impl<'a> Part<'a> {
         match self.form {
             // A letter with an accent keeps it in some programs and loses it in others. No program of ours has shown us which.
             Form::Upper => stored.is_ascii().then(|| stored.to_ascii_uppercase()),
-            Form::Eac => stored.iter().all(|b| SEEN_IN_EAC.contains(b)).then_some(stored),
+            Form::Eac => stored.into_iter().map(eac).collect(),
             Form::Plain if matches!(self.column.kind.as_str(), "C" | "D") => Some(stored),
             Form::Str(width) => number.and_then(|_| right(width, b' ')),
             // Clipper writes a number below zero in a way of its own.
@@ -105,9 +105,51 @@ impl<'a> Part<'a> {
     }
 }
 
-/// The bytes that stand in a name and, unchanged, in its key in the real books of Camera 3. What `EAC()` makes of any other
-/// letter, for example one with an accent, nobody has seen.
-const SEEN_IN_EAC: &[u8] = b" ,ABCDEFGHIJKLMNOPQRSTUVWZ";
+/// What `EAC()` of Camera 3 makes of a letter with an accent: its byte in the name, the byte in the key, and the real save in
+/// crates/check/tests/saves that shows it at the first place of a name. Small letters stay small. docs/spikes/eac.md has more.
+const EAC: [(u8, u8, &str); 28] = [
+    (0xa0, b'a', "camera3-eac-01"),
+    (0x85, b'a', "camera3-eac-02"),
+    (0x83, b'a', "camera3-eac-03"),
+    (0x84, b'a', "camera3-eac-04"),
+    (0x82, b'e', "camera3-eac-05"),
+    (0x88, b'e', "camera3-eac-06"),
+    (0xa1, b'i', "camera3-eac-07"),
+    (0xa2, b'o', "camera3-eac-08"),
+    (0x93, b'o', "camera3-eac-09"),
+    (0x94, b'o', "camera3-eac-10"),
+    (0xa3, b'u', "camera3-eac-11"),
+    (0x81, b'u', "camera3-eac-12"),
+    (0x87, b'c', "camera3-eac-13"),
+    (0x86, b'A', "camera3-eac-14"),
+    (0x91, b'A', "camera3-eac-15"),
+    (0x8f, b'A', "camera3-eac-16"),
+    (0x8e, b'A', "camera3-eac-17"),
+    (0x90, b'E', "camera3-eac-18"),
+    (0x89, b'E', "camera3-eac-19"),
+    (0x8b, b'I', "camera3-eac-20"),
+    (0x9f, b'O', "camera3-eac-21"),
+    (0x8c, b'O', "camera3-eac-22"),
+    (0x99, b'O', "camera3-eac-23"),
+    (0x96, b'U', "camera3-eac-24"),
+    (0x9a, b'U', "camera3-eac-25"),
+    (0x80, b'C', "camera3-eac-26"),
+    (0xa4, b'n', "camera3-eac-others"),
+    (0xa5, b'N', "camera3-eac-others"),
+];
+
+/// The bytes that `EAC()` leaves as they are, each with the save that shows it.
+const SAME_IN_EAC: [(&[u8], &str); 3] = [
+    (b" ,ABCDEFGHIJKLMNOPQRSTUVWXYZ", "camera3-eac-plain, and the comma in camera3-eac-pair-1"),
+    (b"\"", "camera3-eac-dead-3"),
+    (b"\x8a\x8d\x95\x97\x92\x98\xa9\x9d\x9b\x9c\xa6\xa7\xa8\xab\xac\xad\xae\xaf", "camera3-eac-others"),
+];
+
+/// None for a byte that no real save has shown in a key, like a digit.
+fn eac(b: u8) -> Option<u8> {
+    let same = SAME_IN_EAC.iter().any(|(bytes, _)| bytes.contains(&b)).then_some(b);
+    same.or_else(|| EAC.iter().find(|(from, ..)| *from == b).map(|(_, to, _)| *to))
+}
 
 fn whole(s: &str) -> Option<f64> {
     let digits = s.strip_prefix(['-', '+']).unwrap_or(s);
@@ -124,4 +166,48 @@ fn double(n: f64) -> Vec<u8> {
 fn find<'a>(name: &str, table: &'a Table) -> Option<&'a Column> {
     let name = name.split_once("->").map_or(name, |(_, name)| name);
     table.columns.iter().find(|c| c.name.eq_ignore_ascii_case(name.trim()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    /// The name and the key of each real save, as docs/spikes/eac.md took them out of the files.
+    fn saves() -> BTreeMap<String, (Vec<u8>, Option<Vec<u8>>)> {
+        let list: serde_json::Value = serde_json::from_str(include_str!("../tests/saves/camera3-eac.json")).expect("list");
+        let bytes = |v: &serde_json::Value| -> Option<Vec<u8>> {
+            let hex = v.as_str()?;
+            (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()).collect()
+        };
+        let all = list["saves"].as_object().expect("saves");
+        all.iter().map(|(id, save)| (id.clone(), (bytes(&save["name"]).expect("name"), bytes(&save["key"])))).collect()
+    }
+
+    /// No byte stands in the table without a real save, and each save that is named shows its byte.
+    #[test]
+    fn every_byte_of_the_table_comes_from_a_real_save() {
+        let saves = saves();
+        assert_eq!(saves.len(), 37);
+        let shows = |id: &str, from: u8, to: u8| {
+            let (name, key) = &saves[id];
+            name.iter().zip(key.as_ref().expect("a key")).any(|pair| pair == (&from, &to))
+        };
+        for (from, to, id) in EAC {
+            assert!(shows(id, from, to), "{from:02x} {id}");
+        }
+        for (bytes, ids) in SAME_IN_EAC {
+            for b in bytes {
+                // The comma stands in another save than the letters.
+                let id = if *b == b',' { "camera3-eac-pair-1" } else { ids.split(',').next().expect("id") };
+                assert!(shows(id, *b, *b), "{b:02x} {id}");
+            }
+        }
+        for (id, (name, key)) in &saves {
+            let Some(key) = key else { continue };
+            let made: Vec<u8> = name.iter().map(|b| eac(*b).expect("seen")).collect();
+            assert_eq!(made.trim_ascii_end(), key.trim_ascii_end(), "{id}");
+        }
+        assert_eq!((0..=255).filter(|b| eac(*b).is_some()).count(), 28 + 28 + 1 + 18);
+    }
 }

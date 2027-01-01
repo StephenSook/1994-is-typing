@@ -7,6 +7,7 @@
 use crate::{BookFile, Reason, Tag, index_key::Key, reason};
 use book::{cdx, ntx};
 use contract::{FormMap, Row, Table};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -99,6 +100,39 @@ pub fn prove(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Result<
         }
     }
     Ok(())
+}
+
+/// A living record that has no key of its own in a list of different keys, because another one holds the same key. The record is
+/// saved, and the program does not find it through this index.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotInIndex {
+    /// The table and the key of the record.
+    pub file: String,
+    pub key: String,
+    pub index: String,
+    /// The key of the record that the program finds instead.
+    pub same_as: String,
+}
+
+/// `table` and the index of it are proven.
+pub fn left_out(f: &BookFile, data: &[u8], table: &Table) -> Vec<NotInIndex> {
+    let mut all = Vec::new();
+    for index in open(data, table).unwrap_or_default().iter().filter(|i| i.unique) {
+        let key = Key::parse(&index.rule, index.key_len, index.foxpro, table);
+        let named = named(&index.rule, table);
+        let same = |a: &Row, b: &Row| match key.as_ref().and_then(|k| k.of(a).zip(k.of(b))) {
+            Some((a, b)) => a == b,
+            None => named.iter().all(|name| a.bytes.get(*name) == b.bytes.get(*name)),
+        };
+        let there: BTreeSet<u32> = index.entries.iter().map(|(n, _)| *n).collect();
+        for row in table.live().filter(|r| !there.contains(&r.number)) {
+            let Some(holder) = table.live().find(|r| there.contains(&r.number) && same(r, row)) else { continue };
+            let (file, index, same_as) = (table.file.clone(), f.file.clone(), holder.key.clone());
+            all.push(NotInIndex { file, key: row.key.clone(), index, same_as });
+        }
+    }
+    all
 }
 
 enum Why {
