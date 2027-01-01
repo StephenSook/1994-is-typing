@@ -153,7 +153,8 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   };
   if (e.t === 'record' && e.op === 'too_large') next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
   if (e.t === 'snapshot') {
-    if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...lost(next), needSnapshot: true };
+    // It is older than the page, so it is no picture of now. What it says of each entry is compared all the same.
+    if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...e.jobs.reduce((all, job) => named(all, job, said(job)), lost(next)), needSnapshot: true };
     const there = new Set(e.jobs.map((j) => j.id));
     const now = renewed(next);
     // What the picture does not name is as it was, as far as anybody knows. In the line it is not any more, because the picture has all of those.

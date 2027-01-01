@@ -125,6 +125,19 @@ it('H4. two things under one version: nobody can tell, whatever the book does, a
   page.line.close();
 });
 
+it('a picture that is older than the page is no picture, and what it says of an entry is compared all the same', async () => {
+  const page = await open();
+  await page.picture([J], { head: 9 });
+  await page.answer(J);
+  expect(page.key()).toBe('saved');
+  // The database goes on saying Saved.
+  await page.hear(table([{ ...U5, stateVersion: 4 } as JobInSnapshot], 8, 1));
+  expect(page.key()).toBe('unsure');
+  await page.answer(J);
+  expect(page.key()).toBe('unsure');
+  page.line.close();
+});
+
 it('H4. the same entry twice in one picture with two names: no receipt in a picture is read, and the answer decides', async () => {
   const page = await open();
   await page.picture([J, withReceipt({ fields: J.receipt.fields.map((f) => (f.key === 'name' ? { ...f, found: 'BOB' } : f)) })]);
