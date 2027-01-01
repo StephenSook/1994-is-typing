@@ -700,11 +700,11 @@
       }
     },
     {
-      "text": "The file check looks at the records. It does not look inside the program's index.",
+      "text": "The file check reads the indexes of the five programs and refuses a save whose index does not lead to the record. In five of those indexes it does not read the keys. There it only looks that each record is listed as often as it should be. Camera 3 lists each name once. A second person with the same name is saved, and the check names the record that the list leaves out.",
       "source": {
-        "file": "docs/spikes/2c.md",
-        "line": 150,
-        "text": "**The checker does not look inside an index.**"
+        "file": "docs/plan/DATABASE.md",
+        "line": 100,
+        "text": "the keys of five indexes (the three by date of Fluxo de Caixa, and `FITAS01.CDX` and `FITAS03.CDX` of Camera 3), where it proves only that each record stands in them as often as it should"
       }
     },
     {
