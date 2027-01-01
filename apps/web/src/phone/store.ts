@@ -160,7 +160,8 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
     const there = new Set(e.jobs.map((j) => j.id));
     const now = renewed(next);
     // What the picture does not name is as it was, as far as anybody knows. In the line it is not any more, because the picture has all of those.
-    const jobs = new Map([...now.jobs].map(([id, job]) => [id, there.has(id) || settled(job) ? job : { ...bare(job), state: 'checking' as const, queuePosition: undefined }]));
+    // In the practice copy such an entry is not there: the storage did not take it, and nobody can be asked about it.
+    const jobs = new Map([...now.jobs].filter(([id, job]) => !now.local || there.has(id) || settled(job)).map(([id, job]) => [id, there.has(id) || settled(job) ? job : { ...bare(job), state: 'checking' as const, queuePosition: undefined }]));
     const seen: Page = {
       ...now, jobs, asks: new Set([...now.book.keys()].filter((id) => !there.has(id) && !now.local)), live: true, headRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
       lineReason: undefined, boxes: new Map(), needSnapshot: false,
