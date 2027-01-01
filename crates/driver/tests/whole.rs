@@ -158,8 +158,9 @@ fn register_without_a_save_question() {
     let (mut w, full) = drawn_form("dhpos", &values);
     assert_eq!(w.until(&full.clone().at(4, 60)), Action::Key(Key::Key(NamedKey::Esc)));
     let blank = Page::drawn("cp437");
-    assert_eq!(w.until(&blank), Action::StartChecking);
-    assert_eq!(w.until(&blank), Action::CheckFiles);
+    let main = menu("dhpos", "File Maintenance");
+    assert_eq!(w.until(&main), Action::StartChecking);
+    assert_eq!(w.until(&main), Action::CheckFiles);
     assert_eq!(w.until(&blank), Action::Reopen);
     assert_eq!(w.until(&blank.clone().put(9, 9, "APRINT6.EXE is running")), Action::Key(ENTER));
     // The rest is the same as for every other program.
@@ -179,7 +180,7 @@ fn cash_book_opens_the_account_again() {
     assert_eq!(w.until(&again), Action::Key(Key::Key(NamedKey::Esc)));
     let menu = Page::drawn("cp850").put(5, 5, "Fornecedores");
     assert_eq!(w.until(&menu), Action::Key(Key::Key(NamedKey::Esc)));
-    assert_eq!(w.until(&menu.at(1, 1)), Action::CheckFiles);
+    assert_eq!(w.until(&old::menu("fluxo", "Cadastro")), Action::CheckFiles);
     // The program shows its money in groups when it opens the account. The value has none.
     opens_again(&mut w, &map, &full.put(12, 35, "      1.234,56"), &values);
 }

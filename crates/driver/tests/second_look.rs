@@ -48,3 +48,40 @@ fn two_changes_are_not_one_window() {
     let (mut w, _) = drawn_form("alankar", &sample("alankar"));
     assert_eq!(w.until(&full.put(18, 30, "[Save]  [Cancel]")), Action::Key(RIGHT));
 }
+
+/// SCCV up to the key that leaves, for a customer who is in a group.
+fn saved_member() -> Watch {
+    let mut w = Watch::sccv_with(map("sccv"), &with(&[("group", "S")]));
+    let mut path = to_the_save_question();
+    path.pop();
+    w.walk(&path);
+    assert_eq!(w.until(&recorded(11961)), Action::Key(text("S")));
+    assert_eq!(w.until(&recorded(12423).put(16, 64, "S")), Action::Key(text("S")));
+    let more = recorded(13080).put(16, 64, "S");
+    assert_eq!(w.until(&more), Action::StartChecking);
+    assert_eq!(w.until(&more), Action::Key(text("N")));
+    w
+}
+
+/// Recorded menu, with the next form of SCCV DRAWN over it from its source (CVMTCON.PRG). The menu bar with "Clientes" stays on
+/// every screen of this program, so the word alone does not prove the menu.
+#[test]
+fn files_are_checked_only_at_a_screen_that_we_know() {
+    let mut next = recorded(13416).put(7, 27, "C o n s o r c i o s").put(10, 11, "Codigo do Cliente:").at(10, 30);
+    next = next.put(11, 11, "Nome.............:").put(23, 19, "<ESC>-Retorna ; <ENTER>-Tabela de codigos");
+    unsure(&saved_member().until(&next), "the form did not close");
+    unsure(&saved_member().until(&recorded(13416).put(12, 30, "Disco cheio")), "the form did not close");
+    assert_eq!(saved_member().until(&recorded(13416)), Action::CheckFiles);
+
+    // The cash register shows something after Esc, and it is not its menu. DRAWN.
+    let left = || {
+        let (mut w, full) = drawn_form("dhpos", &sample("dhpos"));
+        assert_eq!(w.until(&full.at(4, 60)), Action::Key(Key::Key(NamedKey::Esc)));
+        let gone = menu("dhpos", "Runtime error 61");
+        assert_eq!(w.until(&gone), Action::StartChecking);
+        (w, gone)
+    };
+    let (mut w, gone) = left();
+    unsure(&w.until(&gone), "the form did not close");
+    assert_eq!(left().0.until(&menu("dhpos", "File Maintenance").put(9, 9, "1. Sales")), Action::CheckFiles);
+}

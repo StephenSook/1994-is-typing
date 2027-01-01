@@ -139,7 +139,7 @@ fn picks_from_a_list() {
     assert_eq!(w.until(&again), Action::StartChecking);
     assert_eq!(w.until(&again), Action::Key(Key::Key(NamedKey::Esc)));
     assert_eq!(w.until(&menu), Action::Key(Key::Key(NamedKey::Esc)));
-    assert_eq!(w.until(&menu.put(6, 5, " ").at(1, 1)), Action::CheckFiles);
+    assert_eq!(w.until(&old::menu("fluxo", "Cadastro")), Action::CheckFiles);
 }
 
 /// Recorded pages, and one where the question is gone and the form is not.

@@ -18,6 +18,9 @@ pub(crate) struct Memory {
     pub form: Option<Screen>,
     /// The last screen on which the form was right, and how many boxes were read right on it.
     pub good: Option<(Screen, usize)>,
+    /// The screens on which the first start key and the first path key were pressed.
+    pub start: Option<Screen>,
+    pub menu: Option<Screen>,
 }
 
 pub(crate) struct Question {
@@ -267,9 +270,29 @@ impl<'a> Page<'a> {
         rows.map(|r| self.quote(r)).find(|q| !q.is_empty()).unwrap_or_default()
     }
 
-    /// The typed form is not there any more, not its title and not its values.
+    /// The typed form is not there any more, not its title and not its values, and the program stands where it began.
+    /// Any other screen can be its next form, or a message about the save.
     pub fn form_is_gone(&self) -> bool {
-        !self.has_title() && self.first_wrong().is_some()
+        let map = &self.plan.map;
+        let menu = self.is_back_at(map.path_keys.first(), self.memory.menu.as_ref());
+        !self.has_title() && self.first_wrong().is_some() && (menu || self.is_back_at(map.start_keys.first(), self.memory.start.as_ref()))
+    }
+
+    /// A menu is known by its words. When the form shows the same words, like the menu bar of S.C.C.V., they prove nothing,
+    /// and the whole menu must look as it did at the start.
+    fn is_back_at(&self, step: Option<&KeyStep>, before: Option<&Screen>) -> bool {
+        let Some((cue, line)) = step.and_then(|s| Some((s.wait_for.as_deref()?, s.line.as_ref()))) else { return false };
+        let Some(form) = self.form() else { return self.find(cue, line).is_some() };
+        let on_the_form = (0..form.rows().count() as u8).filter_map(|r| form.row_text(r)).any(|l| mentions(&l, cue));
+        self.find(cue, line).is_some() && (!on_the_form || before.is_some_and(|b| self.same_words(b)))
+    }
+
+    /// The same words and lines. Numbers, marks and clocks may differ: a menu can count its records.
+    fn same_words(&self, before: &Screen) -> bool {
+        let counts = |s: &Screen, r, c| s.letter_at(r, c).is_some_and(|l| l.is_alphabetic() || !l.is_ascii());
+        let clock = |r, c| self.plan.map.masked_cells.iter().any(|&m| is_clock(m) && inside(m, r, c));
+        let differs = |&(r, c): &(u8, u8)| before.letter_at(r, c) != self.now.letter_at(r, c) && !clock(r, c);
+        !before.changed_cells(self.now).iter().filter(|cell| differs(cell)).any(|&(r, c)| counts(before, r, c) || counts(self.now, r, c))
     }
 
     pub fn evidence(&self) -> ScreenEvidence {

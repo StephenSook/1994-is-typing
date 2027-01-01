@@ -92,6 +92,11 @@ impl Driver {
         match &action {
             Action::Key(_) => {
                 self.pressed = Some(screen.clone());
+                match (then.step, then.at) {
+                    (Step::Start, 1) => self.memory.start = self.pressed.clone(),
+                    (Step::Path, 1) => self.memory.menu = self.pressed.clone(),
+                    _ => {}
+                }
                 self.looks.clear();
             }
             Action::Reopen => {
