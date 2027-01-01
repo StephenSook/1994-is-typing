@@ -106,6 +106,8 @@ public enum Words {
   public static var buttonUndo: String { String(localized: "buttonUndo", table: "Words", bundle: .module) }
   /// Use {letter}
   public static func buttonUse(letter: String) -> String { String(localized: "buttonUse \(apart(letter))", table: "Words", bundle: .module) }
+  /// The old program lists this name only once, so look for it by its number.
+  public static var byNumber: String { String(localized: "byNumber", table: "Words", bundle: .module) }
   /// Changed in {file}
   public static func bytesChanged(file: String) -> String { String(localized: "bytesChanged \(apart(file))", table: "Words", bundle: .module) }
   /// The file has not changed.
@@ -238,8 +240,12 @@ public enum Words {
   public static var find: String { String(localized: "find", table: "Words", bundle: .module) }
   /// Name or number
   public static var findLabel: String { String(localized: "findLabel", table: "Words", bundle: .module) }
+  /// This record is too large to show here.
+  public static var findLarge: String { String(localized: "findLarge", table: "Words", bundle: .module) }
   /// Nothing found.
   public static var findNone: String { String(localized: "findNone", table: "Words", bundle: .module) }
+  /// Too many records match. Type more of the name.
+  public static var findWide: String { String(localized: "findWide", table: "Words", bundle: .module) }
   /// Will it work for my shop?
   public static var fitAsk: String { String(localized: "fitAsk", table: "Words", bundle: .module) }
   /// No box can hold this.
@@ -384,6 +390,8 @@ public enum Words {
   public static var noAnswer: String { String(localized: "noAnswer", table: "Words", bundle: .module) }
   /// Nothing is changed yet.
   public static var noChange: String { String(localized: "noChange", table: "Words", bundle: .module) }
+  /// Its details can no longer be shown here.
+  public static var noDetails: String { String(localized: "noDetails", table: "Words", bundle: .module) }
   /// This is not an invitation.
   public static var noInvitation: String { String(localized: "noInvitation", table: "Words", bundle: .module) }
   /// This is an invitation, not a value for this box.
@@ -416,8 +424,12 @@ public enum Words {
   public static var openShop: String { String(localized: "openShop", table: "Words", bundle: .module) }
   /// A real old computer, only for you. No sign-in.
   public static var openShopHint: String { String(localized: "openShopHint", table: "Words", bundle: .module) }
+  /// Open in another tab
+  public static var otherTab: String { String(localized: "otherTab", table: "Words", bundle: .module) }
   /// Our check. Not the program's bill.
   public static var ownCheck: String { String(localized: "ownCheck", table: "Words", bundle: .module) }
+  /// A part that you cannot see was changed.
+  public static var partHidden: String { String(localized: "partHidden", table: "Words", bundle: .module) }
   /// This part cuts the power. Nothing else.
   public static var partPower: String { String(localized: "partPower", table: "Words", bundle: .module) }
   /// This part reads the file. It cannot type.
@@ -490,7 +502,7 @@ public enum Words {
   public static var restore: String { String(localized: "restore", table: "Words", bundle: .module) }
   /// Put this copy back?
   public static var restoreAsk: String { String(localized: "restoreAsk", table: "Words", bundle: .module) }
-  /// Newer entries are taken out.
+  /// Every change after this copy is taken back.
   public static var restoreHint: String { String(localized: "restoreHint", table: "Words", bundle: .module) }
   /// Check each field.
   public static var reviewPaste: String { String(localized: "reviewPaste", table: "Words", bundle: .module) }
@@ -500,8 +512,12 @@ public enum Words {
   public static var safe: String { String(localized: "safe", table: "Words", bundle: .module) }
   /// Saved
   public static var saved: String { String(localized: "saved", table: "Words", bundle: .module) }
+  /// Saved at {time}
+  public static func saved_at(time: String) -> String { String(localized: "saved_at \(apart(time))", table: "Words", bundle: .module) }
   /// Saved in this browser
   public static var saved_in_browser: String { String(localized: "saved_in_browser", table: "Words", bundle: .module) }
+  /// Saved on {date} at {time}
+  public static func saved_on(date: String, time: String) -> String { String(localized: "saved_on \(apart(date)) \(apart(time))", table: "Words", bundle: .module) }
   /// Scan
   public static var scan: String { String(localized: "scan", table: "Words", bundle: .module) }
   /// Hold a barcode or a code in front of the camera.
@@ -522,6 +538,8 @@ public enum Words {
   public static var settings: String { String(localized: "settings", table: "Words", bundle: .module) }
   /// Shop
   public static var shopJoined: String { String(localized: "shopJoined", table: "Words", bundle: .module) }
+  /// The shop does not answer.
+  public static var shopSilent: String { String(localized: "shopSilent", table: "Words", bundle: .module) }
   /// Old screen shows
   public static var shown: String { String(localized: "shown", table: "Words", bundle: .module) }
   /// Could not sign in.
@@ -602,12 +620,16 @@ public enum Words {
   public static var unsupported: String { String(localized: "unsupported", table: "Words", bundle: .module) }
   /// Could not tell
   public static var unsure: String { String(localized: "unsure", table: "Words", bundle: .module) }
+  /// Someone who sees the screen has to look.
+  public static var unsureElse: String { String(localized: "unsureElse", table: "Words", bundle: .module) }
   /// Please look at the screen. Is it there?
   public static var unsureHint: String { String(localized: "unsureHint", table: "Words", bundle: .module) }
   /// Unused text
   public static var unused: String { String(localized: "unused", table: "Words", bundle: .module) }
   /// Please update this app.
   public static var updateApp: String { String(localized: "updateApp", table: "Words", bundle: .module) }
+  /// Use it here
+  public static var useHere: String { String(localized: "useHere", table: "Words", bundle: .module) }
   /// Waiting
   public static var waiting: String { String(localized: "waiting", table: "Words", bundle: .module) }
   /// {count} waiting on this phone

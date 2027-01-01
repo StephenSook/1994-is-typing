@@ -13,7 +13,9 @@ export function readerFor(lang: string, tag = navigator.language): Required<Pick
 }
 
 /** A number pad has no slash. So the page puts it in while the person types, and never when they take letters away. */
-export function dateTyped(before: string, now: string, order: Order): string {
+export function dateTyped(before: string, typed: string, order: Order): string {
+  // Somebody who types the slash too has one, and not two.
+  const now = typed.replace(/\/+/g, '/');
   if (now.length < before.length || /[^\d/]/.test(now)) return now;
   const digits = now.replace(/\D/g, '');
   const sizes = [...order].map((k) => (k === 'y' ? 4 : 2));
@@ -43,15 +45,6 @@ export function keysFor({ kind, box }: Field): 'text' | 'numeric' | 'tel' | 'dec
   if (kind === 'date') return 'numeric';
   if (!box.mask || /[AX]/.test(box.mask)) return 'text';
   return box.mask.startsWith('(') ? 'tel' : 'numeric';
-}
-
-const YES: Record<string, readonly [yes: string, no: string]> = { pt: ['S', 'N'], es: ['S', 'N'], it: ['S', 'N'], en: ['Y', 'N'], fr: ['O', 'N'], de: ['J', 'N'], nl: ['J', 'N'], pl: ['T', 'N'], cs: ['A', 'N'] };
-/** 'yes' or 'no' when the two choices of a box are those words in the old program's language. */
-export function yesOrNo(choice: string, field: Field, form: Pick<Form, 'oldLanguage'>): 'yes' | 'no' | undefined {
-  const pair = YES[form.oldLanguage.split('-')[0]!];
-  const { choices } = field.box;
-  if (!pair || choices?.length !== 2 || !pair.every((p) => choices.some((c) => c.toUpperCase()[0] === p))) return undefined;
-  return choice.toUpperCase()[0] === pair[0] ? 'yes' : 'no';
 }
 
 /** The boxes that are seen first: four, and every box that must be filled in. The others wait behind "More". */

@@ -9,11 +9,11 @@ import { loadWords } from '../../src/words';
 const shop: GuestShop = { shopId: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', guestCredential: 'x'.repeat(24), endsAt: '2099-01-05T18:00:00Z' };
 const TOKEN = 'an-invitation-of-somebody';
 
-async function open({ lasting = true, room = true, answer = async () => shop }: { lasting?: boolean; room?: boolean; answer?: () => Promise<GuestShop> } = {}) {
+async function open({ lasting = true, room = true, free = true, answer = async () => shop }: { lasting?: boolean; room?: boolean; free?: boolean; answer?: () => Promise<GuestShop> } = {}) {
   const ask = vi.fn(answer);
   const onIn = vi.fn();
   const session = { shop: () => null, unsent: () => ({ never: 0, unknown: 0, refused: 0 }), lasting, join: vi.fn(() => room) };
-  render(<Join words={await loadWords('en')} invitation={TOKEN} session={session} ask={ask} onIn={onIn} />);
+  render(<Join words={await loadWords('en')} invitation={TOKEN} session={session} begin={async () => free} ask={ask} onIn={onIn} />);
   return { ask, onIn, session };
 }
 const tap = () => userEvent.click(page.getByRole('button'));
@@ -51,6 +51,13 @@ it('goes on only when the browser really kept the shop', async () => {
   await tap();
   await waitFor(() => expect(title()).toBe('This phone has no room to keep it.'));
   expect(onIn).not.toHaveBeenCalled();
+});
+
+it('a browser without room for a shop does not use the invitation up', async () => {
+  const { ask, onIn } = await open({ free: false });
+  await tap();
+  await waitFor(() => expect(title()).toBe('This phone has no room to keep it.'));
+  expect([ask, onIn].map((f) => f.mock.calls.length)).toEqual([0, 0]);
 });
 
 it('a window that forgets everything does not use the invitation up', async () => {

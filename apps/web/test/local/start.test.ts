@@ -22,7 +22,7 @@ class FakeWorker {
   terminate() { this.ended = true; }
 }
 const fine = (ask: Ask, tell: (answer: Answer) => void) => { if (ask.op === 'cut') tell({ t: 'disk', files: [...program, ...book] }); else if (ask.op !== 'off') tell({ t: 'done', result: undefined }); };
-const engine = { engine: 'x.js', wasm: {} as WebAssembly.Module };
+const engine = { engine: 'x.js', wasm: new Uint8Array() };
 let n = 0;
 beforeEach(() => { vi.stubGlobal('Worker', FakeWorker); vi.spyOn(console, 'warn').mockReturnValue(undefined); made.length = 0; says = fine; });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });

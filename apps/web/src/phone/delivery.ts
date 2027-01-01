@@ -1,4 +1,4 @@
-import { CloudJob, type JobAnswer, type JobInSnapshot } from '@1994/contract';
+import { CloudJob, type JobAnswer } from '@1994/contract';
 import { ZodError } from 'zod';
 import { UNKNOWN } from '../session';
 import { cloudAnswer, draftOf, NoSuchJob, UnclearAnswer } from './answer';
@@ -15,7 +15,7 @@ export interface FailedJob {
   reason: string;
 }
 
-type Result = { answer: JobInSnapshot } | { failed: FailedJob } | { pendingRead: CloudJob; refused?: string } | { again: CloudJob } | { retry: unknown };
+type Result = { answer: JobAnswer } | { failed: FailedJob } | { pendingRead: CloudJob; refused?: string } | { again: CloudJob } | { retry: unknown };
 
 const temporary = new Set([
   'DB_UNAVAILABLE', 'DATABASE_UNAVAILABLE', 'DATABASE_CONNECTION_LIMIT', 'DB_ASLEEP',
@@ -28,8 +28,8 @@ export function permanentReason(error: unknown) {
   if (!error || typeof error !== 'object') return;
   const status = 'status' in error && typeof error.status === 'number' ? error.status : undefined;
   const code = 'code' in error && typeof error.code === 'string' ? error.code : '';
-  // 401: the sign-in ran out. The jobs wait on the phone until the person signs in again.
-  if (status === 0 || status === 401 || status === 408 || status === 429 || (status && status >= 500)) return;
+  // 401: the sign-in ran out. The jobs wait on the phone until the person signs in again. 410: the shop is over, and that says nothing about an entry.
+  if (status === 0 || status === 401 || status === 410 || status === 408 || status === 429 || (status && status >= 500)) return;
   if (temporary.has(code) || code.startsWith('08')) return;
   // Keep database codes, never raw error text that could contain private data.
   if (code) return code;
@@ -57,7 +57,8 @@ export async function deliverOne(entry: unknown, options: Delivery): Promise<Res
   if (job.shopId !== options.shopId) return { failed: { job, reason: 'Wrong shop' } };
   try {
     const reply = went ? await options.readJob(job.id, job.shopId) : await options.send(job);
-    return { answer: cloudAnswer(reply, { id: job.id, shopId: job.shopId, kind: job.kind, draftId: draftOf(job) }) };
+    cloudAnswer(reply, { id: job.id, shopId: job.shopId, kind: job.kind, draftId: draftOf(job) });
+    return { answer: reply };
   } catch (error) {
     // Only now is it known that the shop does not have it. The number stays the same.
     if (went && error instanceof NoSuchJob) return refused ? { failed: { job, reason: refused } } : { again: job };

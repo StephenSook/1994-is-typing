@@ -25,6 +25,12 @@ export function whyNone({ now }: Pick<DeskState, 'now'>, t: Said['t']): string {
   }
 }
 
+/** There was something to see, and nobody can say at the moment that this person may still see it. */
+export const unseen = ({ valuesShown, gone, mine }: DeskState['now']) => !valuesShown && (gone > 0 || mine.some((e) => e.taken));
+/** What a window says that shows nothing. "There is nothing" only when the shop said so, or when nothing was there before. */
+export const whyEmpty = ({ now }: Pick<DeskState, 'now'>, nothing: 'lineEmpty' | 'filesEmpty' | 'proofEmpty' | 'proofHidden', t: Said['t']): string =>
+  (!unseen(now) ? t(nothing) : now.link === 'open' || now.link === 'opening' || now.link === 'resting' ? t('refreshing') : whyNone({ now }, t));
+
 /** One plain sentence on what the old computer does now. */
 export function whatNow(state: DeskState, t: Said['t']): string {
   const { now, form, machine, boxKey } = state;
@@ -32,6 +38,7 @@ export function whatNow(state: DeskState, t: Said['t']): string {
   if (machine === 'none') return whyNone(state, t);
   if (machine === 'off') return t('power_cut');
   if (machine === 'starting') return t(practising(now) ? 'practiceStarting' : 'machine_starting');
+  if (machine === 'checking' || (now.page!.needSnapshot && !practising(now))) return t('refreshing');
   const { keyboard, jobs, paused } = now.page!;
   if (keyboard?.holder === 'person') return t(keyboard.mine ? 'keyboardMine' : 'keyboard_taken');
   const field = form.fields.find((f) => f.key === boxKey);

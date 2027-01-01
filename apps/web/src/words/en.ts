@@ -2,13 +2,15 @@ import type { JobKind } from '@1994/contract';
 import type { Status } from '../phone/says';
 import type { Checked } from '../phone/rules';
 
-type RequiredKey = Status['key'] | Checked['problems'][number]['code'] | JobKind;
+type RequiredKey = Exclude<Status['key'], 'undone_at'> | Checked['problems'][number]['code'] | JobKind;
 export const en = {
   idle: "Ready",
   waiting: "Waiting",
   typing: "The old program is typing",
   checking: "Checking the file",
   saved: "Saved",
+  saved_at: "Saved at {time}",
+  saved_on: "Saved on {date} at {time}",
   refused: "The old program said no",
   conflict: "Someone changed this",
   unsure: "Could not tell",
@@ -35,6 +37,10 @@ export const en = {
   phoneOnly: "Only on this phone.",
   offlineHint: "You can still fill in the form.",
   unsureHint: "Please look at the screen. Is it there?",
+  unsureElse: "Someone who sees the screen has to look.",
+  noDetails: "Its details can no longer be shown here.",
+  partHidden: "A part that you cannot see was changed.",
+  byNumber: "The old program lists this name only once, so look for it by its number.",
   practiceHint: "This copy stays in your browser.",
   practiceCopy: "Practice copy in your browser",
   practiceOffer: "The real old program can run in this browser too. No shop gets what you type.",
@@ -223,6 +229,8 @@ export const en = {
   find: "Find a record",
   findLabel: "Name or number",
   findNone: "Nothing found.",
+  findWide: "Too many records match. Type more of the name.",
+  findLarge: "This record is too large to show here.",
   editing: "Change a record",
   noChange: "Nothing is changed yet.",
   buttonUndo: "Undo",
@@ -232,7 +240,7 @@ export const en = {
   buttonKeep: "Keep it",
   buttonThrowAway: "Delete",
   restoreAsk: "Put this copy back?",
-  restoreHint: "Newer entries are taken out.",
+  restoreHint: "Every change after this copy is taken back.",
   pasteLabel: "One message with the details",
   forget: "Forget everything on this browser",
   forgetAsk: "Forget everything here?",
@@ -275,6 +283,7 @@ export const en = {
   },
   didNotWork: "That did not work. Please try again.",
   noAnswer: "The old computer does not answer.",
+  shopSilent: "The shop does not answer.",
   invitedAsk: "Join the shop that invited you?",
   joinLeaves: "This browser leaves the shop it is in now.",
   joinGoes: "New entries go to the other shop.",
@@ -289,6 +298,8 @@ export const en = {
   lostPage: "There is no page at this address.",
   entryLeft: "This browser has left that shop.",
   wordsElsewhere: "These words were not written for this shop.",
+  otherTab: "Open in another tab",
+  useHere: "Use it here",
   twiceAsk: "It may be in already. Save it again?",
   twiceHint: "Then there may be two.",
   buttonTwice: "Save it again",

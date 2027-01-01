@@ -1,17 +1,18 @@
-import type { ReceiptView } from '@1994/contract';
+import type { ReceiptView, Vals } from '@1994/contract';
 import { useId, useState } from 'react';
 import { useWords } from '../../words/use';
-import { boxesRight, foundRight, fourChecks, shownRight, type Told } from './checks';
+import { boxesRight, foundRight, fourChecks, screenRight, seenOf, type Told } from './checks';
 import { Cross, Tick } from './marks';
 
-/** What stands behind Saved: the checks, and each box three times. Closed until somebody wants to know. */
-export function Proof({ receipt, form }: { receipt: ReceiptView; form: Told }) {
+/** What stands behind Saved: the checks, and each box three times. Closed until somebody wants to know. `sent` = what this phone sent. The machine fills other boxes by itself. */
+export function Proof({ receipt, form, sent }: { receipt: ReceiptView; form: Told; sent: Vals }) {
   const { t } = useWords();
   const [open, setOpen] = useState(false);
   const id = useId();
   const checks = fourChecks(receipt, t, form);
   if (!checks.length) return null;
-  const cards = receipt.kind === 'add' || receipt.kind === 'edit' ? receipt.fields : [];
+  const seen = seenOf(receipt, form.fields);
+  const cards = receipt.kind === 'add' || receipt.kind === 'edit' ? seen.fields : [];
   return (
     <div className="checks">
       <button type="button" className="checks-open" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
@@ -22,14 +23,14 @@ export function Proof({ receipt, form }: { receipt: ReceiptView; form: Told }) {
         <ol>{checks.map((c) => <li key={c.key} data-ok={c.ok}>{c.ok ? <Tick size={20} /> : <Cross size={20} />}<span>{c.words}</span></li>)}</ol>
         {cards.length > 0 && (
           <>
-            <p className="cards-sum">{t('boxesMatch', { found: boxesRight(receipt, form), total: cards.length })}</p>
+            <p className="cards-sum">{t('boxesMatch', { found: boxesRight(seen, form), total: cards.length })}</p>
             <ul className="cards">
               {cards.map((f) => (
                 <li key={f.key}>
-                  <strong>{form.fields.find((x) => x.key === f.key)?.label ?? f.key}</strong>
+                  <strong>{form.fields.find((x) => x.key === f.key)!.label}</strong>
                   <dl>
-                    <div><dt>{t('sent')}</dt><dd><bdi>{f.asked}</bdi></dd></div>
-                    <div data-ok={f.notSeenOnScreen || shownRight(f, form)}><dt>{t('shown')}</dt><dd><bdi>{f.shown}</bdi></dd></div>
+                    {Object.hasOwn(sent, f.key) && <div><dt>{t('sent')}</dt><dd><bdi>{f.asked}</bdi></dd></div>}
+                    <div data-ok={screenRight(f, form)}><dt>{t('shown')}</dt><dd><bdi>{f.shown}</bdi></dd></div>
                     <div data-ok={foundRight(f, form)}><dt>{t('found')}</dt><dd><bdi>{f.found}</bdi></dd></div>
                   </dl>
                 </li>

@@ -1,5 +1,5 @@
 // The shared stories: what this page says after the same things happened. The phones answer the same file. See packages/contract/stories/README.md.
-import type { Form, JobInSnapshot, Role, Vals } from '@1994/contract';
+import type { Form, JobInSnapshot, Role, UndoPreview, Vals } from '@1994/contract';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import file from '../../../../packages/contract/stories/stories.json';
@@ -8,6 +8,9 @@ import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';
 import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
+import { mine } from '../app/open-page';
+import { goneRow, LATER, savedJob, table } from '../app/real-line';
+import { deskWord, twoWords } from '../desk-word';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
 const STORIES = 169;
@@ -79,7 +82,8 @@ it.each(stories)('$name', async (story) => {
       }
       case 'list': {
         await own.does(() => phone().another());
-        const rows = own.tab.now.get().mine.map((m) => m.id);
+        await own.does(() => phone().showAll());
+        const rows = phone().rows.map((m) => m.id);
         for (const entry of [id, ...more.values()]) expect(rows, 'the row can be seen').toContain(entry);
         return;
       }
@@ -120,13 +124,16 @@ it.each(stories)('$name', async (story) => {
       default: throw Error(`A step that this runner does not know: ${step.do}`);
     }
   }
-  for (const [n, step] of story.steps.entries()) await play(step).catch((error: unknown) => { throw Error(`Step ${n + 1}, ${step.do}: ${String(error)}`, { cause: error }); });
+  for (const [n, step] of story.steps.entries()) {
+    await play(step).catch((error: unknown) => { throw Error(`Step ${n + 1}, ${step.do}: ${String(error)}`, { cause: error }); });
+    expect(twoWords(own.tab.now.get(), words), `step ${n + 1}, ${step.do}`).toEqual([]);
+  }
 
   const { now, session } = own.tab;
   if (story.say) {
     expect(now.get().mine.map((m) => m.id), 'the entry is in the list').toContain(id);
     const { key, title } = statusOf(now.get(), id, words, sccv);
-    const say = title === words.t('sentNoAnswer') ? 'sent_no_answer' : SAY[key] ?? key;
+    const say = title === words.t('checkArrived') ? 'sent_no_answer' : SAY[key] ?? key;
     expect(say, story.about).toBe(story.say);
     if (phone().entry?.id === id) expect(phone().status?.title).toBe(title);
     // Nothing else on the page knows of a saved entry when the form does not.
@@ -139,13 +146,11 @@ it.each(stories)('$name', async (story) => {
   if (story.lines !== undefined) expect(own.lines, story.about).toBe(story.lines);
   if (story.questions !== undefined) expect(own.asked, story.about).toHaveLength(story.questions);
   if (story.atOnce !== undefined) expect(own.atOnce, story.about).toBe(story.atOnce);
-  // The page does not have these three yet. They are read by the names that it will give them, so they are red and not left out.
-  const has = now.get() as { valuesShown?: boolean };
-  const status = phone().status as { at?: number; shopSilent?: boolean } | undefined;
-  if (story.values !== undefined) expect(has.valuesShown, story.about).toBe(story.values);
+  const status = statusOf(now.get(), id, words, sccv);
+  if (story.values !== undefined) expect(now.get().valuesShown, story.about).toBe(story.values);
   if (story.records !== undefined) expect(own.found, story.about).toBe(story.records);
-  if (story.at !== undefined) expect(status?.at, story.about).toBe(own.asked[story.at - 1]);
-  if (story.tryAgain !== undefined) expect(!!status?.shopSilent, story.about).toBe(story.tryAgain);
+  if (story.at !== undefined) expect(status.at, story.about).toBe(own.asked[story.at - 1]);
+  if (story.tryAgain !== undefined) expect(!!status.shopSilent, story.about).toBe(story.tryAgain);
   if (story.form) expect(Object.fromEntries(Object.entries(phone().draft.values).filter(([, value]) => value)), story.about).toEqual(story.form);
   for (const { values } of own.sent) expect(values).toEqual(story.send);
   if (story.asks !== undefined) {
@@ -155,5 +160,25 @@ it.each(stories)('$name', async (story) => {
     // It asks, or it takes the entry. Anything else is no answer to this question.
     expect([phone().doubt, !!phone().entry], story.about).toEqual([story.asks, !story.asks]);
   }
+  own.close();
+});
+
+it('a yes to an undo gets its answer, and the phone and the desk have one word for both entries', async () => {
+  const own = device(words);
+  own.open();
+  await own.quiet();
+  await own.does(() => { for (const [key, value] of Object.entries(mine().send)) own.tab.phone.change(key, value); });
+  await own.does(() => own.tab.phone.save());
+  const { id, send } = own.tab.phone.entry!;
+  const job: JobInSnapshot = { ...savedJob({ id, send }) };
+  await own.send({ answer: 'job', job });
+  await own.machine({ ...table([job], 8), seq: 1 }, false);
+  const preview: UndoPreview = { previewId: crypto.randomUUID(), targetJobId: id, expectedHead: 8, gone: [goneRow], laterJobs: 0, endsAt: LATER };
+  await own.undo(id, { answer: 'records', records: preview as never });
+  await own.read({ answer: 'job', job });
+  const undo = await own.yes(preview, { answer: 'job', job: { id: 'id:asked', kind: 'undo', state: 'waiting', stateVersion: 1, queuePosition: 0 } });
+  const said = (one: string) => statusOf(own.tab.now.get(), one, words, sccv).key;
+  expect([said(id), said(undo)]).toEqual(['saved', 'waiting']);
+  expect([deskWord(own.tab.now.get(), id, words), deskWord(own.tab.now.get(), undo, words)]).toEqual([words.t('saved'), words.t('waiting')]);
   own.close();
 });

@@ -1,8 +1,7 @@
-// What the page may say of an entry that the machine calls saved. This part is in the first files. The rule that looks into the receipt is in
-// match.ts: it comes with store.ts, and no entry reaches the page without that one.
+// Does a receipt prove the entry that it came with? The rule that looks into the receipt is in match.ts: it comes with store.ts, and no entry reaches the
+// page without that one.
 import type { Form, JobInSnapshot, Mode, ReceiptView } from '@1994/contract';
 import type { Mine } from '../session';
-import type { Page } from './page';
 
 /** What the form says about a receipt: its boxes, the file that a save writes, and where the key of the record stands. */
 export type Told = Pick<Form, 'fields' | 'file' | 'rowKey'>;
@@ -14,18 +13,16 @@ export const judge: { fits?: (receipt: ReceiptView, sent?: Sent, form?: Told) =>
 /** Undefined when nobody counted. */
 export const newRows = ({ rowsBefore, rowsAfter }: ReceiptView) => (rowsBefore === undefined || rowsAfter === undefined ? undefined : rowsAfter - rowsBefore);
 
-/** Where a receipt is read, and the entry it has to be about. `sent` is only known for an entry of this phone. */
-export interface Reading { page: Page; mode?: Mode; sent?: Sent; form?: Told }
+/** What this phone wrote down about the entry with this number. Nothing: it is not from this phone. */
+export type Behind = (id: string) => Sent | undefined;
+/** Where a receipt is read, and the entry it has to be about. */
+export interface Reading { mode?: Mode; behind?: Behind; form?: Told }
 
-/**
- * What may be said of an entry that the machine calls saved. Everything on the page asks this one rule, so no part of it says more
- * than another: 'unsure' when the receipt speaks against it, and nothing while the receipt is not there, belongs to something else,
- * or the page waits for a new picture of the shop.
- */
-export function proofOf({ id, kind, receipt, stateVersion }: JobInSnapshot, { page, mode, sent, form }: Reading): ReceiptView | 'unsure' | undefined {
-  // An older word about this entry proves nothing any more.
-  if ((page.jobs.get(id)?.stateVersion ?? 0) > stateVersion) return undefined;
-  if (page.needSnapshot || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== mode || receipt.rev > page.headRev) return undefined;
-  // Without the rule nobody has looked at the receipt, so nothing may be said.
-  return judge.fits && (judge.fits(receipt, sent, form) ? receipt : 'unsure');
+/** Does this job bring the receipt that proves it? For one that was taken back the database needs none. A box that this person may not see is no doubt. */
+export function fits({ id, kind, state, receipt, receiptTooLarge }: JobInSnapshot, { mode = 'cloud', behind, form }: Reading): boolean {
+  const sent = behind?.(id);
+  // Something else went out under this number, so it is no word about that.
+  if (receiptTooLarge || (sent && sent.kind !== kind)) return false;
+  if (!receipt) return state === 'undone';
+  return receipt.jobId === id && receipt.kind === kind && receipt.place === mode && !!judge.fits?.(receipt as ReceiptView, sent, form);
 }

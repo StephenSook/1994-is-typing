@@ -18,7 +18,7 @@ async function start({ name = `opening ${n++}`, pcs, change = (k) => k, waiting 
   let practice!: Practice;
   const open = (async (options: object) => (practice = await runPractice({ keep: change(await openKeep(name)), checker, computers: pcs, program, book }, { dark: 0, ...options } as Parameters<typeof runPractice>[1]))) as never;
   const kept = new Map<string, string>();
-  const session = openSession(() => ({ lasting: true, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => void kept.delete(k) }), Date.now).practice();
+  const session = openSession(() => ({ lasting: true, get length() { return kept.size; }, key: (i: number) => [...kept.keys()][i] ?? null, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => void kept.delete(k) }), Date.now).practice();
   const ids = waiting.map((who) => {
     const values = { name: who, postcode: '13010000', state: 'SP', group: 'N' };
     const e = { id: crypto.randomUUID(), kind: 'add' as const, formId: 'customer', formVersion: 1, values, send: values };

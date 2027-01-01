@@ -1,11 +1,12 @@
 // Recorded messages of the old program, for the workshop page and the tests. The product never imports this file.
-import { LiveEvent, ReceiptView, type Form } from '@1994/contract';
+import { LiveEvent, ReceiptView, type Form, type JobInSnapshot } from '@1994/contract';
 import jobSaved from '@1994/contract/recorded/events/job-saved.json';
 import { withPage } from '../app/withPage';
-import type { NowStore } from '../app/now';
+import { told, type NowStore } from '../app/now';
 import { customer } from '../app/programs/sccv';
 import { typedSoFar } from '../desk/oldText';
-import { initial, receive } from '../phone/store';
+import { fits } from '../phone/match';
+import { initial, receive, type Page } from '../phone/store';
 import run from './sample-run.json';
 
 const SHOP = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
@@ -17,11 +18,12 @@ export const screenNames = [...frames.keys()];
 /** Speaks to a page as the machine does: each message gets the next number and goes through the contract and the store. */
 export function machine(store: NowStore) {
   let seq = 0;
-  let page = initial(SHOP);
+  // Nobody can be asked here, so what was recorded proves, as in the practice copy.
+  let page: Page = { ...initial(SHOP), local: (job: JobInSnapshot) => fits(job, told(store.get())) };
   return (...events: Bare[]) => {
     for (const event of events) {
       page = receive(page, LiveEvent.parse({ ...event, shopId: SHOP, fence: 2, seq: ++seq }), Date.now());
-      store.set(withPage(store.get(), page, customer));
+      store.set({ ...withPage(store.get(), page, customer), valuesShown: true });
     }
   };
 }

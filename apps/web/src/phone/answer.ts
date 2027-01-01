@@ -5,8 +5,21 @@ export class UnclearAnswer extends Error {}
 /** The database has no job with this number in this shop. */
 export class NoSuchJob extends UnclearAnswer {}
 
+/** It is about this entry, and its receipt is not: nobody can read it, or it is of another job or place. What `job` says counts, and it proves nothing. */
+export class WrongReceipt extends UnclearAnswer { constructor(readonly job: JobAnswer) { super('Wrong receipt'); } }
+/** A question wants all that can be read, also of such an answer. */
+export const readable = (error: unknown): JobAnswer => { if (error instanceof WrongReceipt) return error.job; throw error; };
+
 /** The entry that was asked about. draftId: only for one that was made from a draft. */
 export interface Asked { id: string; shopId: string; kind?: JobKind; draftId?: string }
+
+/** An answer whose receipt says nothing. Its version and its state count all the same: docs/plan/CONTRACT.md, rules 11 and 17. */
+function withoutReceipt(data: unknown): JobAnswer | undefined {
+  const { receipt: _, ...rest } = Object(data) as Partial<JobAnswer>;
+  // The contract knows one reason for a saved entry without a receipt, so with that one the rest of it can be read.
+  const read = JobAnswer.safeParse({ ...rest, receiptTooLarge: true }).data;
+  return read && Object(data).receipt ? read : undefined;
+}
 
 /**
  * What the shop says about this entry. The answer of another shop, kind or entry says nothing.
@@ -14,14 +27,15 @@ export interface Asked { id: string; shopId: string; kind?: JobKind; draftId?: s
  */
 export function cloudAnswer(data: unknown, { id, shopId, kind, draftId }: Asked): JobAnswer {
   if (data === null) throw new NoSuchJob('No such job');
-  const answer = JobAnswer.safeParse(data).data;
+  const whole = JobAnswer.safeParse(data).data;
+  const good = whole && whole.receipt?.place !== 'practice' && whole.receipt?.place !== 'old_pc' ? whole : undefined;
+  const answer = good ?? withoutReceipt(data);
   if (!answer) throw new UnclearAnswer('Wrong job answer');
   const draft = answer.draftId;
   const same = answer.id === id ? !draftId || !draft || draft === draftId : !!draftId && draft === draftId;
   if (!same || answer.shopId !== shopId || (kind && answer.kind !== kind)) throw new UnclearAnswer('Wrong job answer');
-  if (answer.receipt && answer.receipt.place !== 'cloud') throw new UnclearAnswer('Wrong receipt');
-  // The receipt did not fit into the answer, so nobody can tell what is in the file.
-  return answer.receiptTooLarge ? { ...answer, state: 'unsure' } : answer;
+  if (!good) throw new WrongReceipt(answer);
+  return answer;
 }
 
 const CANNOT = new Set(['only_an_add', 'not_saved', 'changed_later', 'cannot_rebuild', 'index', 'preview_too_large']);

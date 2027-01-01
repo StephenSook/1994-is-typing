@@ -12,9 +12,14 @@ import { story } from './story';
 
 const FIRST = Number(process.env.WHOLE_SEED ?? 1);
 const RUNS = Number(process.env.WHOLE_RUNS ?? 200);
+/** Stories that were wrong once. The plain run plays them too: a quiet page that came from the practice copy, a version that was forgotten there, an old "waiting" that took a proof away, a proof that came back with an older tab, and an old picture with another state. */
+const ONCE_WRONG = process.env.WHOLE_SEED ? [] : [1814, 1952, 50037, 51301, 101420, 101500, 105641, 105645, 105794, 200602, 204612, 206414, 208170, 306034, 402091, 402288, 501942, 506342, 509882, 606079, 438, 701785, 711299, 723736, 726604, 729331, 800082, 910226, 920659, 930883, 959294, 1020815, 1021166, 1030785, 1220131, 1332432, 1350597, 1360115, 2000998, 2002098, 2100748, 2200582, 2210611, 2300950, 2601711];
+/** Stories in which something happens that is rare. The plain run plays them too, so that it does not depend on luck. */
+const RARE = process.env.WHOLE_SEED ? [] : [950031, 950035, 950047, 951856, 952684, 2100020, 2102094];
 const words = await loadWords('en');
+const other = await loadWords('fr');
 /** What has to happen in some of the stories. */
-const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays', 'looked in the middle of an entry', 'typed old words again', 'thrown away', 'a no after an earlier send', 'an answer before the first picture', 'an old picture after a gap'];
+const OFTEN = ['status saved', 'status saved_at', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'an answer from before a newer word', 'a damaged entry with another state', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays', 'looked in the middle of an entry', 'typed old words again', 'thrown away', 'a no after an earlier send', 'an answer before the first picture', 'an old picture after a gap', 'an undo after a wait', 'a shop that did not find it', 'another language', 'saved in the practice copy', 'back from the practice copy', 'an old tab wrote', 'a number that is somebody else now', 'the same yes after a reload', 'opened again', 'without the screen'];
 let leave: () => void;
 
 beforeAll(() => {
@@ -30,20 +35,23 @@ it(`${RUNS} random stories, and after every step nothing is said that the shop d
   for (const name of ['error', 'warn'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
   const wrong: string[] = [];
   const seen = new Map<string, number>();
+  /** The first story in which it happened. */
+  const first = new Map<string, number>();
   try {
-    for (let seed = FIRST; seed < FIRST + RUNS; seed++) {
+    for (const seed of [...Array.from({ length: RUNS }, (_, i) => FIRST + i), ...ONCE_WRONG, ...RARE]) {
       // Numbers and the time of day are part of the story too, so that it can be played again.
       const numbers = chance(-seed);
       vi.spyOn(crypto, 'randomUUID').mockImplementation(() => numbers.uuid() as ReturnType<typeof crypto.randomUUID>);
       vi.setSystemTime(Date.UTC(2027, 0, 1));
-      const { run, clock, seen: here } = await story(seed, words);
+      const { run, clock, seen: here } = await story(seed, words, other);
       clock((ms) => { vi.advanceTimersByTime(ms); });
+      if (process.env.WHOLE_SAY) writeFileSync(process.env.WHOLE_SAY, `${seed}\n`, { flag: 'a' });
       await run().catch((error: Error) => { wrong.push(error.message); });
-      for (const what of here) seen.set(what, (seen.get(what) ?? 0) + 1);
+      for (const what of here) { seen.set(what, (seen.get(what) ?? 0) + 1); if (!first.has(what)) first.set(what, seed); }
       vi.clearAllTimers();
     }
   } finally { vi.useRealTimers(); }
-  if (process.env.WHOLE_LOG) writeFileSync(process.env.WHOLE_LOG, [...wrong, JSON.stringify([...seen].sort((a, b) => a[1] - b[1]))].join('\n\n'));
+  if (process.env.WHOLE_LOG) writeFileSync(process.env.WHOLE_LOG, [...wrong, JSON.stringify([...seen].sort((a, b) => a[1] - b[1]).map(([what, times]) => [what, times, first.get(what)]))].join('\n\n'));
   expect(wrong.length ? `${wrong.length} of ${RUNS}\n${wrong.slice(0, 5).join('\n\n')}` : '').toBe('');
   // A test whose stories go nowhere would be green too.
   if (RUNS >= 200) expect(OFTEN.filter((what) => !seen.has(what))).toEqual([]);

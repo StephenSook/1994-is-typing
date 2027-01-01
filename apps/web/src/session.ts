@@ -1,5 +1,7 @@
 // Who is visiting, and where the servers are. Everything that must outlive a reload of the page is kept here.
 import type { GuestShop, JobKind, Vals } from '@1994/contract';
+import { parts } from './app/parts';
+import type { Heard } from './phone/page';
 
 export interface Addresses { url: string; key: string; gate: string }
 
@@ -22,6 +24,17 @@ export interface Mine {
   taken?: boolean;
   /** It went out to that shop. Without an answer nobody can say that the shop does not have it. */
   tried?: boolean;
+  /** That shop had it, and said later that it has no such number. So nobody can say what became of it. */
+  gone?: boolean;
+  /** The shop had it before it went out once more, after a person asked for that. */
+  had?: boolean;
+  /** What the shop said of it last, and if an answer proved it: phone/page.ts. Nothing out of the book stands here. */
+  heard?: Heard;
+  /** The preview that a person said yes to, and until when its request can still arrive. */
+  preview?: string;
+  until?: number;
+  /** In which order the days in `values` are written, by the key of their box. */
+  orders?: Record<string, 'dmy' | 'mdy' | 'ymd'>;
   /** That shop said a clear no to it, so it is not there. */
   refused?: boolean;
   /** What a job without a form of its own is about: an entry to take back, a copy to put back. The same wish keeps the same number. */
@@ -45,30 +58,36 @@ export interface Mine {
   sample?: boolean;
   /** Set for a change of a record that was already there. */
   row?: { key: string; rowVersion: number; seenHash: string };
-  /** All of that record as it was opened, so that a refused change can go on where it was. */
-  was?: Vals;
   /** What the person saw on the old screen when the check could not tell. It is a note and changes nothing. */
   noted?: 'there' | 'missing';
 }
 
-export interface Store { getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void; lasting?: boolean }
+export interface Store { getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void; key(n: number): string | null; readonly length: number; lasting?: boolean }
+
+/** The shop of this browser. `joined` = it belongs to other people. */
+type KeptShop = GuestShop & { joined?: boolean };
 
 /** A private window can refuse to keep anything. Then the page remembers until it is closed. */
 function inMemory(): Store {
   const all = new Map<string, string>();
-  return { lasting: false, getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n) };
+  return { lasting: false, getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n), key: (n) => [...all.keys()][n] ?? null, get length() { return all.size; } };
 }
 
-function safe(open: () => Store): Store {
+/** `full` = this browser lets us read what it has, and keeps nothing more. */
+function safe(open: () => Store): { store: Store; full: boolean } {
+  let store: Store | undefined;
   try {
-    const store = open();
+    store = open();
     store.setItem('1994:try', '1');
-    if (store.getItem('1994:try') !== '1') return inMemory();
-    store.removeItem('1994:try');
-    return store;
-  } catch {
-    return inMemory();
-  }
+    if (store.getItem('1994:try') === '1') {
+      store.removeItem('1994:try');
+      return { store, full: false };
+    }
+  } catch { /* It may still be read. */ }
+  try {
+    for (let n = 0; store && n < store.length; n++) if (store.key(n)?.startsWith('1994:')) return { store, full: true };
+  } catch { /* Not even that. */ }
+  return { store: inMemory(), full: false };
 }
 
 /** Entries that no shop said yes to, apart: they never left this phone, they left it and nobody knows more, or the shop said no. */
@@ -77,12 +96,18 @@ export interface Unsent { never: number; unknown: number; refused: number }
 const LAST_JOBS = 12;
 /** Why an entry is out of the line when nobody could say what became of it. It may be in the shop, so it keeps its number and is only asked about. */
 export const UNKNOWN = 'unknown';
+/** The database that knows which tab shows the example. */
+export const SAMPLE = '1994:sample';
 /** The database with the entries that are on their way to one shop. */
 export const outboxOf = (shopId: string) => `1994:outbox:${shopId}`;
 
+/** One visit. `may` = this is the tab that works. Any other one writes nothing. */
+export interface VisitNow { over: boolean; may?: () => boolean }
+
 /** `name` keeps two of them apart in one browser: what was meant for a shop, and what was meant for the practice copy. */
-export function openSession(open: () => Store = () => localStorage, now: () => number = Date.now, newId: () => string = () => crypto.randomUUID(), name = '1994', visit = { over: false }) {
-  const store = safe(open);
+export function openSession(open: () => Store = () => localStorage, now: () => number = Date.now, newId: () => string = () => crypto.randomUUID(), name = '1994', visit: VisitNow = { over: false }) {
+  const { store, full } = safe(open);
+  const mayWrite = () => !visit.over && (visit.may?.() ?? true);
   function read<T>(part: string, none: T): T {
     try {
       return (JSON.parse(store.getItem(`${name}:${part}`) ?? 'null') as T | null) ?? none;
@@ -92,9 +117,11 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
   }
   /** False when the phone is full. The caller must then not promise that the entry is kept. */
   function write(part: string, value: unknown): boolean {
-    if (visit.over) return false;
+    if (!mayWrite()) return false;
     try {
       const text = JSON.stringify(value);
+      // What is there already needs no room.
+      if (store.getItem(`${name}:${part}`) === text) return true;
       store.setItem(`${name}:${part}`, text);
       // Some browsers say yes and keep nothing.
       return store.getItem(`${name}:${part}`) === text;
@@ -103,44 +130,73 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     }
   }
 
-  let deviceId = read('device', '');
-  if (!deviceId) write('device', (deviceId = newId()));
-  const waiting = () => read<Mine[]>('waiting', []);
-  const mine = () => read<Mine[]>('mine', []);
-  const outboxes = () => read<string[]>('outboxes', []);
+  /** A list under one name. Only the tab that works writes it, so nobody writes in between. */
+  function shelf<T>(part: string, idOf: (it: T) => string, newestFirst = false) {
+    const all = () => read<T[]>(part, []);
+    const without = (id: string) => all().filter((it) => idOf(it) !== id);
+    return {
+      all,
+      /** False: there is no room for it. Then the list is as it was. */
+      put: (it: T) => write(part, newestFirst ? [it, ...without(idOf(it))] : [...without(idOf(it)), it]),
+      /** False: it is still there. */
+      take: (id: string) => write(part, without(id)),
+      change: (next: (it: T) => T) => write(part, all().map(next)),
+    };
+  }
+
+  const firstId = read('device', '') || newId();
+  const waits = shelf<Mine>('waiting', (e) => e.id);
+  const last = shelf<Mine>('mine', (e) => e.id, true);
+  const lines = shelf<string>('outboxes', (id) => id);
+  const outboxes = lines.all;
   const written = (e: Mine) => !e.sample && (e.kind === 'add' || e.kind === 'edit');
-  const unsent = (e: Mine) => !e.taken && written(e);
+  const unsent = (e: Mine) => (!e.taken || !!e.gone) && written(e);
+  /** What became known of an entry and had no room in the store. This page acts on it all the same. */
+  const unwritten = new Map<string, Partial<Mine>>();
+  const keptShop = () => read<KeptShop | null>('shop', null);
+  const asKnown = (all: Mine[]) => all.map((e) => (unwritten.has(e.id) ? { ...e, ...unwritten.get(e.id) } : e));
+  const waiting = () => asKnown(waits.all());
+  const mine = () => asKnown(last.all());
   /** What a person wrote is only accepted where it outlives the page. The example, and a job without words of its own, may go with it. */
   const keeps = (e: Mine) => store.lasting !== false || !written(e);
 
   return {
-    deviceId,
+    name,
+    get deviceId() { const id = read('device', ''); if (!id) write('device', firstId); return id || firstId; },
     /** False when this browser keeps nothing after the page is closed. */
     lasting: store.lasting !== false,
+    /** Is there room for what comes with a new shop? Asked before something is used up that works once. */
+    room() { const free = write('room', ' '.repeat(9000)); if (mayWrite()) store.removeItem(`${name}:room`); return free; },
+    /** There was no room for one more word when this page began. What was kept before is here all the same. */
+    full,
     /** The same browser, for the practice copy. No entry goes from one to the other. */
     practice: () => openSession(open, now, newId, `${name}:practice`, visit),
     /** The visitor's own copy of the shop, while it still runs. */
     shop(): GuestShop | null {
-      const shop = read<GuestShop | null>('shop', null);
-      return shop && Date.parse(shop.endsAt) > now() ? shop : null;
+      const shop = keptShop();
+      return shop && Date.parse(shop.endsAt) > now() ? { shopId: shop.shopId, guestCredential: shop.guestCredential, endsAt: shop.endsAt } : null;
     },
-    keepShop: (shop: GuestShop) => write('shop', shop),
-    /** Only that one. Another tab may have gone to a different shop since then. */
-    forgetShop(shopId: string) { if (read<GuestShop | null>('shop', null)?.shopId === shopId) store.removeItem(`${name}:shop`); },
+    /** What is known of that same shop already stays with it. */
+    keepShop(shop: GuestShop) { const old = keptShop(); return write('shop', old?.shopId === shop.shopId ? { ...old, ...shop } : shop); },
+    forgetShop(shopId: string) { if (keptShop()?.shopId === shopId && mayWrite()) store.removeItem(`${name}:shop`); },
     /** The shop that this browser was invited to, while it is in it. It belongs to other people, so nothing goes there without a tap. */
     joined(): string | null {
-      const shop = this.shop();
-      return shop && shop.shopId === read('joined', '') ? shop.shopId : null;
+      const shop = this.shop() && keptShop();
+      return shop?.joined ? shop.shopId : null;
     },
-    /** To the shop of an invitation. What the shop before never took stays here, and goes nowhere by itself. False: this browser has no room. */
+    /**
+     * To the shop of an invitation. What the shop before never took stays here with a mark, and goes nowhere by itself. The marks come first. False: this
+     * browser has no room for all of it, and then everything is as it was.
+     */
     join(shop: GuestShop): boolean {
-      const before = read<GuestShop | null>('shop', null)?.shopId ?? 'none';
-      const leave = (e: Mine): Mine => (unsent(e) && e.shopId !== shop.shopId ? { ...e, shopId: e.shopId ?? before, left: true } : e);
-      const [waits, last] = [waiting(), mine()];
-      // The marks first: a shop of other people must never look like a copy of this visitor, and nothing written before may go there.
-      if (!write('joined', shop.shopId) || !write('waiting', waits.map(leave)) || !write('mine', last.map(leave)) || !write('shop', shop)) {
-        write('waiting', waits);
-        write('mine', last);
+      const old = keptShop();
+      // The page can be closed between two of these lines. An entry without a shop must not be one of an invited shop then.
+      const before = old?.joined ? 'none' : old?.shopId ?? 'none';
+      const marked = (e: Mine): Mine => (unsent(e) && !e.left && e.shopId !== shop.shopId ? { ...e, shopId: e.shopId ?? before, left: true } : e);
+      const was = [waits.all(), last.all()] as const;
+      if (!waits.change(marked) || !last.change(marked) || !write('shop', { ...shop, joined: true } satisfies KeptShop)) {
+        write('waiting', was[0]);
+        write('mine', was[1]);
         return false;
       }
       // Nobody asked for an example in the book of somebody else.
@@ -149,30 +205,28 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       return true;
     },
     /** The one example that goes in by itself. Kept, so that a reload does not send a second one. */
-    sample: () => read<string | null>('sample', null),
+    sample(): string | null { return read<string | null>('sample', null) ?? (this.joined() ? 'none' : null); },
     keepSample: (jobId: string) => write('sample', jobId),
     /** Entries that no shop has yet. */
     waiting,
-    wait: (entry: Mine) => keeps(entry) && write('waiting', [...waiting().filter((e) => e.id !== entry.id), entry]),
-    sent: (id: string) => write('waiting', waiting().filter((e) => e.id !== id)),
+    wait: (entry: Mine) => keeps(entry) && waits.put(entry),
+    sent: (id: string) => waits.take(id),
     /** The last jobs of this phone, the newest first. */
     mine,
-    /** What a page in this shop may show. When this browser went to another shop, the entries over there are for the page that is there. */
-    list(shopId?: string) {
-      const other = this.shop()?.shopId;
-      return mine().filter((e) => !shopId || !e.shopId || e.shopId === shopId || e.shopId !== other);
-    },
     /** The list is short, but one that no shop has yet never falls out of it. */
     remember(entry: Mine) {
-      return keeps(entry) && write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));
+      if (!keeps(entry) || !last.put(entry)) return false;
+      // It leaves the short list here, and nowhere else. A later part can look after it: app/parts.ts.
+      for (const e of mine().slice(LAST_JOBS)) if (!unsent(e) && (parts.fell?.(e) ?? true)) last.take(e.id);
+      return true;
     },
     /** Takes one out: it could not be kept, its words are kept again under another number, or a person throws it away. Nothing else takes an entry
      *  away that no shop has. False: it is still in the list. */
-    drop: (id: string) => write('waiting', waiting().filter((e) => e.id !== id)) && write('mine', mine().filter((e) => e.id !== id)),
+    drop: (id: string) => waits.take(id) && last.take(id) && (unwritten.delete(id), true),
     /** How many entries are only on this phone and still go to this shop, or to the first one there is. One that went out is not among them. */
     toGo(shopId?: string): number {
       const here = shopId ?? this.shop()?.shopId;
-      return mine().filter((e) => unsent(e) && !e.tried && !e.refused && (!e.shopId || e.shopId === here)).length;
+      return mine().filter((e) => unsent(e) && !e.tried && !e.refused && (e.shopId ? e.shopId === here : !this.joined())).length;
     },
     /** The entries of this visitor that no shop took, as far as this phone knows. */
     unsent(): Unsent {
@@ -183,25 +237,34 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     },
     /** Adds what became known about an entry later, wherever it is kept. False: this browser has no room. */
     mark(id: string, more: Partial<Mine>) {
-      const add = (e: Mine) => (e.id === id ? { ...e, ...more } : e);
-      return (!waiting().some((e) => e.id === id) || write('waiting', waiting().map(add))) && write('mine', mine().map(add));
+      const all = { ...unwritten.get(id), ...more };
+      const next = (e: Mine) => (e.id === id ? { ...e, ...all } : e);
+      const done = waits.change(next) && last.change(next);
+      if (done) unwritten.delete(id);
+      return done;
     },
+    /** Another tab works from here on, and what it writes down counts. Only a doubt stays: that tab cannot know of it, and one more question ends it. */
+    quiet() {
+      for (const [id, { gone, tried }] of unwritten) if (gone) unwritten.set(id, { gone, tried, heard: undefined }); else unwritten.delete(id);
+    },
+    /** The same for what is known already, whether there is room or not. What the store does not take, this page remembers until it is closed. */
+    know(id: string, more: Partial<Mine>) { if (!this.mark(id, more) && mayWrite()) unwritten.set(id, { ...unwritten.get(id), ...more }); },
     /** The shops before this one are over. Of the entries before only what they never took stays in the list, to be used again. */
-    leaveOldShops: (shopId: string) => void write('mine', mine().filter((e) => !e.shopId || e.shopId === shopId || unsent(e))),
+    leaveOldShops(shopId: string) { for (const e of mine()) if (e.shopId && e.shopId !== shopId && !unsent(e)) last.take(e.id); },
     /** The shops that have a database in this browser. Not every browser can list them. */
     outboxes,
-    keepOutbox: (shopId: string) => outboxes().includes(shopId) || write('outboxes', [...outboxes(), shopId]),
-    forgetOutbox: (shopId: string) => void write('outboxes', outboxes().filter((id) => id !== shopId)),
+    keepOutbox: (shopId: string) => outboxes().includes(shopId) || lines.put(shopId),
+    forgetOutbox: (shopId: string) => void lines.take(shopId),
     /** The book that these entries were typed into is thrown away. */
-    empty() { write('waiting', []); write('mine', []); },
+    empty() { for (const e of [...waiting(), ...mine()]) this.drop(e.id); },
     setting: (which: string) => store.getItem(`${name}:set:${which}`),
     /** The visitor is gone. Whatever still runs for this visit writes nothing any more. Gives the names of its databases. */
     end() {
       visit.over = true;
-      const shops = [...outboxes(), read<GuestShop | null>('shop', null)?.shopId, ...mine().map((e) => e.shopId)].filter((id) => id !== undefined);
-      return ['1994:practice', ...new Set(shops.map(outboxOf))];
+      const shops = [...outboxes(), keptShop()?.shopId, ...mine().map((e) => e.shopId)].filter((id) => id !== undefined);
+      return ['1994:practice', SAMPLE, ...new Set(shops.map(outboxOf))];
     },
-    keepSetting(which: string, value: string) { if (!visit.over) try { store.setItem(`${name}:set:${which}`, value); } catch { /* It still works for this visit. */ } },
+    keepSetting(which: string, value: string) { if (mayWrite()) try { store.setItem(`${name}:set:${which}`, value); } catch { /* It still works for this visit. */ } },
   };
 }
 export type Session = ReturnType<typeof openSession>;

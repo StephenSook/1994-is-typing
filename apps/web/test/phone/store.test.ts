@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { initial, receive, reconnect, signalAge } from '../../src/phone/store';
-import { event, snapshot, add } from './recorded';
+import { answered, event, snapshot, add } from './recorded';
 
 const fresh = receive(initial(add.shopId), snapshot, 0);
 const saved = event('job-saved', 'job');
@@ -11,8 +11,11 @@ const part = event('screen-part', 'screen');
 it('seq_gap_asks_for_snapshot', () => {
   const gap = receive(fresh, saved, 1);
   expect(gap.needSnapshot).toBe(true);
-  expect(gap.jobs.get(add.id)?.state).toBe('waiting');
-  expect(receive(gap, { ...snapshot, seq: saved.seq + 1 }, 2).needSnapshot).toBe(false);
+  // The word itself counts. But something was lost, so every answer that is on its way is late.
+  expect(gap.jobs.get(add.id)?.state).toBe('saved');
+  expect(gap.forAll).toBe(fresh.forAll + 1);
+  expect(gap.book.get(add.id)?.version).toBe(saved.stateVersion);
+  expect(receive(gap, { ...snapshot, seq: saved.seq + 1, headRev: saved.headRev }, 2).needSnapshot).toBe(false);
 });
 it('old_fence_is_ignored', () => {
   expect(receive(fresh, { ...saved, seq: 2, fence: fresh.fence - 1 }, 100)).toBe(fresh);
@@ -32,13 +35,12 @@ it('repeated seq cannot update the job or the clock', () => {
   const first = receive(fresh, { ...saved, seq: 2 }, 10);
   expect(receive(first, { ...undone, seq: 2 }, 20)).toBe(first);
 });
-it('asks for a snapshot when a record arrives ahead of a saved job', () => {
+it('a record can arrive ahead of its saved job', () => {
   const checking = receive(fresh, { ...event('job-checking', 'job'), seq: 2 }, 1);
   const ahead = receive(checking, { ...event('record-upsert', 'record'), seq: 3, rev: saved.headRev + 1 }, 2);
   const late = receive(ahead, { ...saved, seq: 4 }, 3);
-  expect(late.needSnapshot).toBe(true);
-  expect(late.headRev).toBe(ahead.headRev);
-  expect(late.jobs.get(add.id)?.state).toBe('checking');
+  // Nothing was lost, so nobody has to send a picture. The book is only as new as the newest word about it.
+  expect([late.needSnapshot, late.headRev]).toEqual([false, ahead.headRev]);
   const current = receive(late, { ...snapshot, seq: 5, headRev: ahead.headRev, jobs: [saved] }, 4);
   expect(current.needSnapshot).toBe(false);
   expect(current.jobs.get(add.id)?.state).toBe('saved');
@@ -99,25 +101,34 @@ it('the last changed bytes of the file stay on the page', () => {
   expect(reconnect(next).bytes).toBe(next.bytes);
 });
 it('the highest version of a job is never lost, neither in a gap nor when it comes too late', () => {
-  const known = receive(fresh, { ...saved, seq: 2 }, 1);
+  const known = answered(receive(fresh, { ...saved, seq: 2 }, 1), saved);
   const gap = receive(known, { ...undone, seq: 4, headRev: 9 }, 2);
-  expect([gap.needSnapshot, gap.omitted.get(add.id)]).toEqual([true, undone.stateVersion]);
-  const old = receive(gap, { ...snapshot, seq: 5, headRev: saved.headRev, jobs: [saved] }, 3);
-  expect(old.jobs.has(add.id)).toBe(false);
-  // Also through a second old picture, and through a word that is older than the book.
-  expect(receive(old, { ...snapshot, seq: 6, headRev: saved.headRev, jobs: [saved] }, 4).jobs.has(add.id)).toBe(false);
+  expect([gap.needSnapshot, gap.book.get(add.id)?.version]).toEqual([true, undone.stateVersion]);
+  // Also through two old pictures: what they say is older than the word.
+  let old = gap;
+  for (const seq of [5, 6]) {
+    old = receive(old, { ...snapshot, seq, headRev: saved.headRev, jobs: [saved] }, seq);
+    expect([old.jobs.get(add.id)?.state, old.proofs.get(add.id)]).toEqual(['undone', 'gone']);
+  }
   const late = receive({ ...fresh, headRev: 20 }, { ...saved, seq: 2 }, 1);
-  expect([late.needSnapshot, late.omitted.get(add.id)]).toEqual([true, saved.stateVersion]);
+  expect([late.headRev, late.book.get(add.id)?.version]).toEqual([20, saved.stateVersion]);
 });
-it('an undo or a record that is heard in a gap makes every older picture too old', () => {
-  const known = receive(fresh, { ...saved, seq: 2 }, 1);
+it('an undo or a record that is heard in a gap makes every older picture too old, and takes the proof away', () => {
+  const known = answered(receive(fresh, { ...saved, seq: 2 }, 1), saved);
+  expect(known.proofs.get(add.id)).toEqual({ at: 1, plain: true });
   const undo = { ...saved, id: crypto.randomUUID(), kind: 'undo' as const, receipt: undefined, seq: 4, headRev: 9 };
   const record = { t: 'record' as const, op: 'upsert' as const, shopId: saved.shopId, fence: saved.fence, seq: 4, rev: 9, formId: 'customer', key: '1', rowVersion: 2, hash: 'a'.repeat(64), values: {} };
   for (const word of [undo, record] as const) {
     const gap = receive(known, word as Parameters<typeof receive>[1], 2);
     // The undo names itself and not the entry that it took back. So that one must not come back as saved.
     const old = receive(gap, { ...snapshot, seq: 5, headRev: saved.headRev, jobs: [saved] }, 3);
-    expect([old.needSnapshot, old.headRev]).toEqual([true, 9]);
-    expect(receive(old, { ...snapshot, seq: 6, headRev: 9, eventNo: 99, jobs: [] }, 4).jobs.has(add.id)).toBe(false);
+    expect([old.needSnapshot, old.headRev, old.proofs.get(add.id)]).toEqual([true, 9, 'gone']);
+    expect(receive(old, { ...snapshot, seq: 6, headRev: 9, eventNo: 99, jobs: [] }, 4).asks.has(add.id)).toBe(true);
   }
+});
+it('what a picture leaves out stays as far as anybody knows, without its proof, and has to be asked', () => {
+  const known = answered(receive(fresh, { ...saved, seq: 2 }, 1), saved);
+  const picture = receive(known, { ...snapshot, seq: 3, headRev: saved.headRev, eventNo: 99, jobs: [] }, 3);
+  expect([picture.jobs.get(add.id)?.state, picture.jobs.get(add.id)?.receipt, picture.proofs.get(add.id), picture.asks.has(add.id)]).toEqual(['saved', undefined, 'gone', true]);
+  expect(answered(picture, saved).asks.has(add.id)).toBe(false);
 });

@@ -33,8 +33,9 @@ function setup(...answers: unknown[]) {
   const door = vi.fn(async () => DoorAnswer.parse(answers.shift() ?? aws));
   const onDoor = vi.fn();
   const now = vi.fn(() => end - 90000);
-  const client = live({ shopId: add.shopId, door, Socket, clock: { now, later }, onDoor, sight });
-  return { client, sockets, timers, door, onDoor, now, look, unwatch };
+  const steady = vi.fn(() => now());
+  const client = live({ shopId: add.shopId, door, Socket, clock: { now, steady, later }, onDoor, sight });
+  return { steady, client, sockets, timers, door, onDoor, now, look, unwatch };
 }
 
 it('validates every message and requests a full screen for a missing frame', async () => {
@@ -45,9 +46,9 @@ it('validates every message and requests a full screen for a missing frame', asy
   expect(socket.protocol).toEqual(['lambda-microvms', 'lambda-microvms.authentication.' + aws.token, 'lambda-microvms.port.8080']);
   expect(socket.url).not.toContain(aws.token);
   socket.message(snapshot);
-  // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
-  socket.message({ ...event('job-saved', 'job'), seq: 2, receipt: undefined });
-  expect(client.page.jobs.get(add.id)?.state).toBe('unsure');
+  // Nobody can read what it says about this entry. So nothing good is said of it any more, and at once, and the shop is asked about it.
+  socket.message({ ...event('job-saved', 'job'), seq: 2, state: 'eaten' });
+  expect([client.page.jobs.get(add.id)?.state, client.page.asks.has(add.id)]).toEqual(['checking', true]);
   expect(client.page.needSnapshot).toBe(false);
   socket.message(null);
   socket.onmessage?.call(socket as unknown as WebSocket, new MessageEvent('message', { data: '{' }));
@@ -57,7 +58,7 @@ it('validates every message and requests a full screen for a missing frame', asy
   expect(socket.send.mock.calls).toEqual([[JSON.stringify({ t: 'need_snapshot' })]]);
   // An older word about it than the one that nobody could read changes nothing. A newer one does.
   socket.message({ ...snapshot, seq: 5, headRev: 8 });
-  expect(client.page.jobs.get(add.id)?.state).toBe('unsure');
+  expect(client.page.jobs.get(add.id)?.state).toBe('checking');
   socket.message({ ...snapshot, seq: 6, headRev: 8, jobs: snapshot.jobs.map((job) => (job.id === add.id ? { ...job, stateVersion: 5 } : job)) });
   expect(client.page.jobs.get(add.id)?.state).toBe('waiting');
   socket.message({ ...event('screen-part', 'screen'), seq: 7 });
@@ -140,7 +141,7 @@ it('asks once for a snapshot after a gap and keeps the line', async () => {
   expect(socket.send.mock.calls).toEqual([[JSON.stringify({ t: 'need_snapshot' })]]);
   expect(socket.close).not.toHaveBeenCalled();
   const wait = timers.at(-1)!;
-  socket.message({ ...snapshot, seq: snapshot.seq + 7 });
+  socket.message({ ...snapshot, seq: snapshot.seq + 7, headRev: 8 });
   expect(client.page.needSnapshot).toBe(false);
   expect(wait.cancel).toHaveBeenCalled();
   client.close();
@@ -244,28 +245,28 @@ it('sends a key only with my own lease and numbers every press', async () => {
 
 const here = JSON.stringify({ t: 'here' });
 
-it('says every 20 seconds that somebody is looking, so AWS keeps the socket and the machine', async () => {
+it('says every 10 seconds that somebody is looking, so AWS keeps the socket and the machine', async () => {
   const { client, sockets, timers, now } = setup();
   await client.ready;
   const socket = sockets[0]!;
-  expect(timers.some((t) => t.ms === 20000)).toBe(false);
+  expect(timers.some((t) => t.ms === 10000)).toBe(false);
   socket.message(snapshot);
   socket.send.mockClear();
   for (let n = 1; n <= 3; n++) {
-    now.mockReturnValue(end - 90000 + n * 20000);
-    await timers.filter((t) => t.ms === 20000).at(-1)!.run();
+    now.mockReturnValue(end - 90000 + n * 10000);
+    await timers.filter((t) => t.ms === 10000).at(-1)!.run();
     expect(socket.send.mock.calls.filter(([m]) => m === here)).toHaveLength(n);
     socket.message({ ...event('here', 'here'), seq: 1 + n });
   }
   expect(sockets).toHaveLength(1);
   client.close();
 });
-it('treats 45 silent seconds as a lost machine', async () => {
+it('treats 25 silent seconds as a lost machine', async () => {
   const { client, sockets, timers, now } = setup();
   await client.ready;
   sockets[0]!.message(snapshot);
-  now.mockReturnValue(end - 90000 + 46000);
-  await timers.filter((t) => t.ms === 20000).at(-1)!.run();
+  now.mockReturnValue(end - 90000 + 26000);
+  await timers.filter((t) => t.ms === 10000).at(-1)!.run();
   expect(sockets[0]!.close).toHaveBeenCalled();
   expect(client.page.needSnapshot).toBe(true);
   await timers.at(-1)!.run();
@@ -279,7 +280,7 @@ it('a hidden page says nothing, does not wake the machine, and comes back when s
   socket.message(snapshot);
   look(false);
   socket.send.mockClear();
-  await timers.filter((t) => t.ms === 20000).at(-1)!.run();
+  await timers.filter((t) => t.ms === 10000).at(-1)!.run();
   expect(socket.send).not.toHaveBeenCalled();
   socket.drop(); // AWS cuts it after a minute
   await timers.at(-1)!.run();
@@ -290,6 +291,63 @@ it('a hidden page says nothing, does not wake the machine, and comes back when s
   expect(door).toHaveBeenCalledTimes(2);
   client.close();
   expect(unwatch).toHaveBeenCalledOnce();
+});
+it.each([[1, 0], [9, 0], [19, 0], [24, 0], [1, 3600000]])('a machine that says nothing more is lost after 25 seconds and not later: the last word came after %i, and somebody set the clock back by %i after it', async (last, back) => {
+  const { client, sockets, timers, now, steady } = setup();
+  const start = end - 900000;
+  now.mockReturnValue(start);
+  await client.ready;
+  const socket = sockets[0]!;
+  socket.message(snapshot);
+  let at = 0;
+  let spoke = false;
+  const to = (ms: number) => { steady.mockReturnValue(start + ms); now.mockReturnValue(start + ms - (spoke ? back : 0)); };
+  // The clock of the test: every timer runs at its own time, as in a browser.
+  const known = new Map<object, number>(timers.map((t) => [t, t.ms]));
+  while (sockets.length === 1 && at < 200000 && !socket.close.mock.calls.length) {
+    for (const t of timers) if (!known.has(t)) known.set(t, at + t.ms);
+    const [next, due] = [...known].filter(([t]) => !(t as { cancel: { mock: { calls: unknown[] } } }).cancel.mock.calls.length).sort((a, b) => a[1] - b[1])[0]!;
+    if (!spoke && due > last * 1000) { at = last * 1000; to(at); spoke = true; socket.message({ ...snapshot, t: 'here', seq: 2, rightsVersion: undefined, headRev: undefined, eventNo: undefined, power: undefined, paused: undefined, jobs: undefined }); continue; }
+    at = due;
+    to(at);
+    known.set(next, Infinity);
+    await (next as (typeof timers)[number]).run();
+  }
+  expect(client.badMessages).toBe(0);
+  expect(at).toBe(last * 1000 + 25000);
+  client.close();
+});
+it('a page that slept longer than a short look away believes nothing it knew before a new picture comes', async () => {
+  const { client, sockets, look, now } = setup();
+  await client.ready;
+  const socket = sockets[0]!;
+  socket.message(snapshot);
+  expect(client.page.needSnapshot).toBe(false);
+  look(false);
+  socket.send.mockClear();
+  now.mockReturnValue(end - 90000 + 20000);
+  look(true);
+  // The browser may have dropped what came meanwhile, and the socket still looks open.
+  expect(client.page.needSnapshot).toBe(true);
+  expect(socket.send).toHaveBeenCalledWith(JSON.stringify({ t: 'need_snapshot' }));
+  socket.message({ ...snapshot, seq: 2 });
+  expect(client.page.needSnapshot).toBe(false);
+  expect(sockets).toHaveLength(1);
+  client.close();
+});
+it('a page that slept longer than a line may be silent does not ask the old line any more: it opens a new one at once', async () => {
+  const { client, sockets, timers, look, now } = setup();
+  await client.ready;
+  sockets[0]!.message(snapshot);
+  look(false);
+  sockets[0]!.send.mockClear();
+  now.mockReturnValue(end - 90000 + 25000);
+  look(true);
+  expect(sockets[0]!.send).not.toHaveBeenCalled();
+  expect(sockets[0]!.close).toHaveBeenCalled();
+  await timers.at(-1)!.run();
+  expect(sockets).toHaveLength(2);
+  client.close();
 });
 it('a page opened in a hidden tab waits, and a short look away keeps its socket', async () => {
   const { client, sockets, look } = setup();

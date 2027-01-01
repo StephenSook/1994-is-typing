@@ -16,7 +16,7 @@ const name = form.fields.find((f) => f.key === 'name')!;
 async function says(values: Record<string, string>, shown = form) {
   const { t } = await loadWords('en');
   const now = { ...atRest(true, [], 0), link: 'open' as const };
-  const model = { now: { ...now, phone: { ...now.phone, offline: false }, waiting: 0 }, ask: {}, old: '1992', form: shown, draft: { values } };
+  const model = { now: { ...now, phone: { ...now.phone, offline: false }, waiting: 0 }, later: {}, old: '1992', form: shown, draft: { values } };
   const note = noteFor(model as unknown as PhoneModel, t);
   return note && plain(String(note.title));
 }

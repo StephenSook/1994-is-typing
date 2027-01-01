@@ -45,7 +45,7 @@ for (const path of ['/join', '/join/']) {
     await page.waitForTimeout(1500);
     const { opened, jobs } = await shop.see();
     expect([opened, jobs]).toEqual([0, []]);
-    expect(await page.evaluate(() => localStorage.getItem('1994:mine') ?? '[]')).toBe('[]');
+    expect(await page.evaluate(() => Object.entries(localStorage).filter(([name, list]) => name.startsWith('1994:mine') && list !== '[]'))).toEqual([]);
     // What is written here does go there.
     await shop.person();
     await shop.save.click();

@@ -1,5 +1,6 @@
 // What a page knows of one shop, before anybody said a word. The part that listens is in store.ts, and it comes with the line.
 import type { JobInSnapshot, LiveEvent, Power, Rows } from '@1994/contract';
+import { raise, type On, type Proofs } from './proofs';
 
 export type EventOf<T> = Extract<LiveEvent, { t: T }>;
 type Screen = {
@@ -12,6 +13,11 @@ type Screen = {
   table: string;
 };
 
+export const OVER: ReadonlySet<string> = new Set(['saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']);
+/** Was this record read before it grew too large to be told? Then that is not the present any more. */
+export const isOld = (page: Pick<Page, 'large'> | null, key: string, at = Infinity) => !!page && at < Math.max(page.large.get(key) ?? 0, page.large.get('') ?? 0);
+export const settled = (job: JobInSnapshot | undefined) => !!job && OVER.has(job.state);
+
 export interface Page {
   shopId: string;
   fence: number;
@@ -19,13 +25,27 @@ export interface Page {
   headRev: number;
   eventNo: number;
   jobs: ReadonlyMap<string, JobInSnapshot>;
-  omitted: ReadonlyMap<string, number>;
-  /** Entries whose last word nobody could read, as they stand in `jobs`. The next readable word of the same version counts again. */
-  unread: ReadonlyMap<string, JobInSnapshot>;
-  /** Entries of which two different things were said under one version. Nobody can tell until a higher version comes. */
-  torn: ReadonlyMap<string, number>;
-  /** The number of what this person may see and do. Nothing that was said under another one stands here. 0: no picture yet. */
+  /** What was heard of each entry, also of one that is in no list any more. Every word goes through it, whatever its way: proofs.ts. */
+  book: Proofs;
+  /** The number of what this person may see and do here. Nothing that was said under another one stands on the page. 0: nobody named it yet. */
   rights: number;
+  /** What stands behind each Saved and each Undone. */
+  proofs: ReadonlyMap<string, On>;
+  /** Entries that the last picture did not name, or of which a word could not be read. Only an answer can tell what became of them. */
+  asks: ReadonlySet<string>;
+  /** How often every entry was disturbed, and how often each one. An answer to a question from before that is late. */
+  forAll: number;
+  words: ReadonlyMap<string, number>;
+  /** This line has brought its first picture, and it has not ended. */
+  live: boolean;
+  /** Each undo and each restore that was heard as saved, with its version. It disturbs the others once for each version, also after a restart. */
+  ops: ReadonlyMap<string, number>;
+  /** The entries of this person. What is known of them is no value of the shop, so it stays when those go. */
+  own: (id: string) => boolean;
+  /** The book is in this browser, and the worker that keeps it is at the other end of the line. So its words prove, when this says that the receipt fits. Only practiceLine.ts gives it, and no message can. */
+  local?: (job: JobInSnapshot) => boolean;
+  /** Records that have grown too large to be told, by their number, and since which version of the book. '' is every record of the form. */
+  large: ReadonlyMap<string, number>;
   boxes: ReadonlyMap<string, ReadonlyMap<string, EventOf<'box'>['phase']>>;
   keyboard?: EventOf<'keyboard'>;
   power?: Power;
@@ -36,21 +56,46 @@ export interface Page {
   /** The last bytes that changed in the shop's file, with the place where they are. */
   bytes?: Pick<EventOf<'bytes'>, 'file' | 'at' | 'hex'>;
   needSnapshot: boolean;
+  /** What the door said that this person may see. The pictures and the bytes of the shop are only for those who see everything. */
+  sees?: 'everything' | 'no_screen';
   needFullScreen: boolean;
 }
 
 export function initial(shopId: string): Page {
   return {
-    shopId, fence: 0, seq: 0, headRev: 0, eventNo: 0, jobs: new Map(), boxes: new Map(),
-    omitted: new Map(), unread: new Map(), torn: new Map(), rights: 0, paused: false, needSnapshot: true, needFullScreen: false,
+    shopId, fence: 0, seq: 0, headRev: 0, eventNo: 0, jobs: new Map(), boxes: new Map(), book: new Map(), proofs: new Map(), asks: new Set(), ops: new Map(), live: false, own: () => false,
+    large: new Map(), rights: 0, forAll: 0, words: new Map(), paused: false, needSnapshot: true, needFullScreen: false,
   };
 }
 
-/** The boxes of a receipt by their keys, and its notes by file, key and index. In which order they came says nothing. */
-const sorted = <T>(all: readonly T[], by: (one: T) => string) => [...all].sort((a, b) => (by(a) < by(b) ? -1 : 1));
-const inOrder = (r: JobInSnapshot['receipt']) => r && { ...r, fields: sorted(r.fields, (f) => f.key), hidden: [...r.hidden].sort(), notInIndex: r.notInIndex && sorted(r.notInIndex, (n) => JSON.stringify([n.file, n.key, n.index])) };
-const contentOf = ({ state, reason, receipt }: JobInSnapshot) => JSON.stringify([state, reason, inOrder(receipt)]);
-/** One version of an entry has one content: its state, its reason and its receipt. Only the place of a waiting entry moves without a new version. */
-export const sameContent = (a: JobInSnapshot, b: JobInSnapshot) => contentOf(a) === contentOf(b);
-/** What is left of an entry when two words about one version speak against each other. */
-export const neither = ({ id, kind, stateVersion }: JobInSnapshot): JobInSnapshot => ({ id, kind, state: 'unsure', stateVersion });
+/** A job without what came out of the book. */
+export const bare = ({ receipt: _, receiptTooLarge: __, ...job }: JobInSnapshot): JobInSnapshot => job;
+
+/**
+ * The page of a shop without the values that it was told. What is known of the versions and the proofs stays, so an older word is not believed later, and
+ * so does what the shop said of the entries of this person. `now`: what this person may see from here on.
+ */
+export const emptied = (page: Page, now: Partial<Pick<Page, 'sees' | 'rights'>> = {}): Page => ({
+  ...page, ...now, boxes: new Map(), large: new Map(), keyboard: undefined, paused: false, lineReason: undefined, lastSignal: undefined, screen: undefined, bytes: undefined,
+  needSnapshot: true, needFullScreen: false, book: raise(page.book), jobs: new Map([...page.jobs].filter(([id]) => page.own(id)).map(([id, job]) => [id, bare(job)])),
+});
+
+/** What this phone wrote down about one of its entries: no value of the book is in it. */
+export interface Heard { version: number; state?: JobInSnapshot['state']; torn?: true; on?: On }
+export const heardOf = ({ book, proofs }: Page, id: string): Heard | undefined => {
+  const [known, on] = [book.get(id), proofs.get(id)];
+  return known && { version: known.version, ...(known.torn ? { torn: true } : { state: known.state }), ...(on && { on: typeof on === 'object' ? { at: on.at } : on }) };
+};
+/** Puts it back, after a restart or for an entry of a shop that is over. What the page knows that is newer counts. */
+export function seeded(page: Page, entries: readonly { id: string; kind: JobInSnapshot['kind']; heard?: Heard }[]): Page {
+  const [book, jobs, proofs] = [new Map(page.book), new Map(page.jobs), new Map(page.proofs)];
+  for (const { id, kind, heard } of entries) {
+    const known = book.get(id);
+    if (!heard || (known && (known.version > heard.version || (known.torn && known.version === heard.version)))) continue;
+    const { version, state, torn, on } = heard;
+    book.set(id, torn ? { version, torn } : { ...(known?.version === version && known), version, state });
+    jobs.set(id, { id, kind, state: torn ? 'unsure' : state ?? 'checking', stateVersion: version });
+    if (on) proofs.set(id, on); else proofs.delete(id);
+  }
+  return { ...page, book, jobs, proofs };
+}

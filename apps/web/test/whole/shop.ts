@@ -1,15 +1,21 @@
 // The truth of the random test: small shops that take entries as the database does and type them as the machine does.
 import type { CloudJob, JobAnswer, JobInSnapshot, JobState, ReceiptView, RecordRow, Vals } from '@1994/contract';
+import { createHash } from 'node:crypto';
+import { customer } from '../../src/app/programs/sccv';
 import type { Chance } from './chance';
 
 export const LATER = '2099-01-01T00:00:00Z';
-const HASH = 'a'.repeat(64);
+const COPY = 'a'.repeat(64);
+/** Nobody sends a change over other words than the ones that the record holds. */
+const hashOf = ({ key, values }: Pick<Row, 'key' | 'values'>) => createHash('sha256').update(JSON.stringify([key, Object.entries(values).sort()])).digest('hex');
 const FILE = 'CVBCLIEN.DBF';
+/** The boxes that a person can fill. */
+const REST = customer.fields.filter((f) => f.key !== customer.rowKey.box && f.fixed === undefined);
 
 interface Row { key: string; values: Vals; version: number; rev: number }
 interface Job {
   id: string; kind: 'add' | 'edit' | 'undo'; state: JobState; stateVersion: number;
-  send: Vals; row?: { key: string; version: number };
+  send: Vals; row?: { key: string; version: number; hash: string };
   /** The entry that this one takes back, or that it puts over another one. */
   of?: string;
   /** Another person made it. */
@@ -34,12 +40,15 @@ export class Shop {
   readonly jobs = new Map<string, Job>();
   readonly rows = new Map<string, Row>();
   readonly old: Word[] = [];
+  /** Whose record it was, for each number and version. */
+  readonly names = new Map<string, string>();
   /** What a browser needs to be in this shop. */
   get ticket() { return { shopId: this.id, guestCredential: this.id, endsAt: LATER }; }
   /** The machine lists only the last ones. Some lists are so short that an entry falls out at once. */
   private readonly listed: number;
   private keys = 900;
-  private readonly previews = new Map<string, string>();
+  private readonly previews = new Map<string, { of: string; head: number }>();
+  private readonly wished = new Set<string>();
   constructor(readonly id: string, private readonly by: Chance, private readonly tell: (shop: Shop, word: Word) => void) { this.listed = by.of([1, 2, 5]); }
 
   private seen({ id, kind, state, stateVersion, receipt, receiptTooLarge, reason }: Job): JobInSnapshot {
@@ -71,7 +80,7 @@ export class Shop {
       return this.said(here);
     }
     if (job.shopId !== this.id) throw no('OTHER_SHOP');
-    return this.put(job.id, job.kind, { send: job.values, ...(job.kind === 'edit' && { row: { key: job.editsRow.key, version: job.editsRow.rowVersion } }) });
+    return this.put(job.id, job.kind, { send: job.values, ...(job.kind === 'edit' && { row: { key: job.editsRow.key, version: job.editsRow.rowVersion, hash: job.editsRow.seenHash } }) });
   }
   read(id: string): JobAnswer | null {
     this.open();
@@ -81,32 +90,32 @@ export class Shop {
   find(query: string): RecordRow[] {
     this.open();
     return [...this.rows.values()].filter((r) => r.key === query || !/^\d+$/.test(query)).slice(-3)
-      .map(({ key, values, version, rev }) => ({ rev, formId: 'customer', key, rowVersion: version, hash: HASH, copy: HASH, values: { ...values } }));
-  }
-  keepMine(id: string, of: string, version: number): JobAnswer {
-    this.open();
-    const here = this.jobs.get(id);
-    const from = this.jobs.get(of);
-    if (here) return this.said(here);
-    if (from?.state !== 'conflict') throw no('NOT_A_CONFLICT');
-    return this.put(id, 'edit', { send: from.send, row: { key: from.row!.key, version }, of });
+      .map(({ key, values, version, rev }) => ({ rev, formId: 'customer', key, rowVersion: version, hash: hashOf({ key, values }), copy: COPY, values: { ...values } }));
   }
   preview(of: string, head: number) {
     this.open();
     const job = this.jobs.get(of);
     const row = [...this.rows.values()].find((r) => r.rev === job?.receipt?.rev);
-    if (job?.kind !== 'add' || job.state !== 'saved' || !row || head !== this.headRev) throw no('NOT_POSSIBLE');
+    const refuse = (details: string) => Object.assign(Error(details), { status: 409, code: 'PT409', details });
+    if (job?.kind !== 'add') throw refuse('only_an_add');
+    if (job.state !== 'saved') throw refuse('not_saved');
+    if (!row) throw refuse('changed_later');
+    if (head !== this.headRev) throw refuse('book_moved');
+    // A machine has to make it, so the first answer is always: not yet.
+    if (!this.wished.has(`${of} ${head}`)) { this.wished.add(`${of} ${head}`); return null; }
     const previewId = this.by.uuid();
-    this.previews.set(previewId, of);
-    return { previewId, targetJobId: of, expectedHead: head, gone: [{ file: FILE, rowNumber: 23, key: row.key, before: null, after: { ...row.values }, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
+    this.previews.set(previewId, { of, head });
+    return { previewId, targetJobId: of, expectedHead: head, gone: [{ file: FILE, rowNumber: 23, key: row.key, before: { code: row.key, ...row.values }, after: null, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
   }
   undo(id: string, previewId: string): JobAnswer {
     this.open();
     const here = this.jobs.get(id);
     if (here) return this.said(here);
-    const of = this.previews.get(previewId);
-    if (!of) throw no('NO_PREVIEW');
-    return this.put(id, 'undo', { send: {}, of });
+    const preview = this.previews.get(previewId);
+    if (!preview) throw no('NO_PREVIEW');
+    // As the database does it: the yes was to another version of the book.
+    if (preview.head !== this.headRev) { this.put(id, 'undo', { send: {}, of: preview.of }); this.set(this.jobs.get(id)!, 'conflict'); return this.said(this.jobs.get(id)!); }
+    return this.put(id, 'undo', { send: {}, of: preview.of });
   }
 
   /** What the machine tells a page that asks for everything. */
@@ -125,7 +134,7 @@ export class Shop {
     if (job.state === 'typing') return this.set(job, 'checking');
     if (job.kind === 'undo') return this.takeBack(job);
     const row = job.row && this.rows.get(job.row.key);
-    if (job.row && row?.version !== job.row.version) return this.set(job, 'conflict');
+    if (job.row && (row?.version !== job.row.version || hashOf(row) !== job.row.hash)) return this.set(job, 'conflict');
     const end = faults ? this.by.pick({ good: 60, wrong: 14, refused: 8, unsure: 10, set_aside: 8 }) : 'good';
     if (end === 'refused') return this.set(job, 'refused', { reason: 'NAO' });
     // Nobody could tell. The row can be there all the same.
@@ -137,6 +146,7 @@ export class Shop {
     const before = this.rows.get(key);
     const row = { key, values: { ...before?.values, ...words }, version: (before?.version ?? 0) + 1, rev: ++this.headRev };
     this.rows.set(key, row);
+    this.names.set(`${key} ${row.version}`, row.values.name ?? '');
     return row;
   }
   private save(job: Job, good: boolean) {
@@ -150,8 +160,11 @@ export class Shop {
     if (how === 'letter') words[name] = `${value}X`;
     const row = this.type(job, words);
     const said = Object.entries(words).filter(([key]) => (how !== 'silent' && how !== 'hidden') || key !== name);
-    const fields: ReceiptView['fields'] = said.map(([key, text]) => ({ key, asked: text, shown: text, found: text, ...(key === 'city' && how === 'extra' && { asked: undefined, shown: undefined, found: 'RECIFE' }), ...(key === name && how === 'unseen' && { shown: undefined }) }));
+    const fields: ReceiptView['fields'] = said.map(([key, text]) => ({ key, asked: text, shown: text, found: text, ...(key === name && how === 'unseen' && { shown: undefined }) }));
+    if (how === 'extra') fields.splice(fields.findIndex((f) => f.key === 'city') >>> 0, 1, { key: 'city', found: 'RECIFE' });
     if (how === 'double') fields.push({ key: name, asked: `${value}X`, shown: `${value}X`, found: `${value}X` });
+    // The receipt of a new record tells of every box of the form, also of one that the request did not have.
+    if (job.kind === 'add') for (const { key } of REST) if (!Object.hasOwn(words, key)) fields.push({ key, asked: '', shown: '', found: '' });
     // The program picked the number of a new customer, and the group comes from the form.
     if (job.kind === 'add') fields.unshift({ key: 'code', shown: row.key, found: row.key }, { key: 'group', asked: 'N', shown: 'N', found: 'N' });
     const receipt: ReceiptView = {
@@ -190,11 +203,25 @@ export class Shop {
     const rows = [...this.rows.values()];
     if (!rows.length) return;
     const row = this.by.of(rows);
-    const job: Job = { id: this.by.uuid(), kind: 'edit', state: 'checking', stateVersion: 3, send: { address: `RUA ${this.moment}` }, row: { key: row.key, version: row.version }, good: [] };
+    const job: Job = { id: this.by.uuid(), kind: 'edit', state: 'checking', stateVersion: 3, send: { address: `RUA ${this.moment}` }, row: { key: row.key, version: row.version, hash: hashOf(row) }, good: [] };
     this.jobs.set(job.id, job);
     this.save(job, true);
   }
 
+  /** Somebody deletes a record and makes another one, which gets the same number. */
+  remade(key: string) {
+    const row = this.rows.get(key);
+    if (!row) return;
+    const id = this.by.uuid();
+    const values = { name: `BOB ${this.moment}`, address: 'RUA OUTRA', postcode: '13010-000', state: 'SP' };
+    this.rows.set(key, { key, values, version: row.version + 1, rev: ++this.headRev });
+    this.names.set(`${key} ${row.version + 1}`, values.name);
+    this.jobs.set(id, { id, kind: 'add', state: 'checking', stateVersion: 3, send: {}, others: true, good: [] });
+    this.set(this.jobs.get(id)!, 'saved', { receipt: { jobId: id, place: 'cloud', kind: 'add', rev: this.headRev, device: 'phone', ms: 5, hidden: [], rowsBefore: this.rows.size - 1, rowsAfter: this.rows.size, changedRowKey: key, file: FILE, fields: [{ key: 'code', shown: key, found: key }] } });
+  }
+
+  /** Did the book ever hold them, and did a check say so? */
+  held(id: string) { return !!this.jobs.get(id)?.good.some(([, yes]) => yes); }
   /** Did the book hold exactly these words, and did a check say so, at that moment? */
   holds(id: string, moment: number) {
     return this.jobs.get(id)?.good.findLast(([from]) => from <= moment)?.[1] ?? false;

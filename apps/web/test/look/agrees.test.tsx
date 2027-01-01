@@ -2,11 +2,13 @@
 // and no other part of the page may say, ring, print or tick anything else.
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { atRest, openNow, phasesOf } from '../../src/app/now';
+import { atRest, openNow } from '../../src/app/now';
+import { phasesOf } from '../../src/app/phases';
 import { sccv } from '../../src/app/programs/sccv';
 import { hear } from '../../src/app/sounds';
 import { newReceipt, printed } from '../../src/desk/roomFacts';
 import { job, machine, receiptFor, snapshot } from '../../src/draft-assets/recorded';
+import { customer } from '../../src/app/programs/sccv';
 import { copiesOf, lastProof } from '../../src/look/desktop/copies';
 import { loadWords } from '../../src/words';
 import { ID, mine, openPage } from '../app/open-page';
@@ -47,7 +49,7 @@ describe('a receipt that does not agree', () => {
     expect(played).toEqual(['saved']);
     expect(phasesOf(now, ID).get('name')).toBe('matched');
     expect(copiesOf(now)).toHaveLength(1);
-    expect(lastProof(now)?.jobId).toBe(ID);
+    expect(lastProof(now, customer)?.jobId).toBe(ID);
   });
 
   // stories/receipts.json asks what the page says when one arrives all the same.
@@ -71,7 +73,7 @@ describe('a receipt that does not agree', () => {
   it.each(WRONG)('it is no copy of the shop files, and no proof: %s', (_, receipt) => {
     const { now } = shop(receipt);
     expect(copiesOf(now)).toEqual([]);
-    expect(lastProof(now)).toBeUndefined();
+    expect(lastProof(now, customer)).toBeUndefined();
   });
 
   it.each(WRONG)('the page says one thing in every place: %s', async (_, receipt) => {
