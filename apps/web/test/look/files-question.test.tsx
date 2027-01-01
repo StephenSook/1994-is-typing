@@ -14,7 +14,7 @@ import { WordsContext } from '../../src/words/use';
 const words = await loadWords('en');
 const [A, B] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02'];
 const { send } = mine();
-const shop = (shopId: string, revs: number[], headRev = 99): Now => ({
+const shop = (shopId: string, revs: number[], headRev = Math.max(...revs)): Now => ({
   ...atRest(true, [], 0), shopId, link: 'open',
   page: {
     ...initial(shopId), needSnapshot: false, headRev,
@@ -22,10 +22,11 @@ const shop = (shopId: string, revs: number[], headRev = 99): Now => ({
   },
 });
 
-it.each([['the browser goes to another shop', shop(B, [3, 4]), []], ['a newer copy comes', shop(A, [1, 2, 5], 100), []], ['the line was away and nothing changed', shop(A, [1, 2]), [[2, 99, A]]]] as const)('a question that is open when %s', async (_, next, restored) => {
+it.each([['the browser goes to another shop', shop(B, [3, 4]), []], ['a newer copy comes', shop(A, [1, 2, 3, 4]), []], ['the line was away and nothing changed', shop(A, [1, 2, 3]), [[2, 3, A]]]] as const)('a question that is open when %s', async (_, next, restored) => {
   const restore = vi.fn();
   const files = (now: Now) => <WordsContext value={words}><Inside id="files" state={{ now, act: { restore } } as unknown as DeskState} /></WordsContext>;
-  const view = render(files(shop(A, [1, 2])));
+  const view = render(files(shop(A, [1, 2, 3])));
+  fireEvent.click(page.getAllByRole('radio')[1]!);
   fireEvent.click(page.getByRole('button', { name: words.t('buttonRestore') }));
   view.rerender(files({ ...shop(next.shopId!, []), page: null }));
   view.rerender(files(next));

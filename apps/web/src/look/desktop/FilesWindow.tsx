@@ -16,14 +16,18 @@ const OpenHistory = lazy(() => import('../../desk/history/OpenHistory'));
 export function FilesWindow({ state }: { state: DeskState }) {
   const { t, number } = useWords();
   const [picked, setPicked] = useState<number>();
-  const { asked, over, ask, leave } = useAsked(state.now);
   const [open, setOpen] = useState(false);
   const local = practising(state.now);
   // The practice copy keeps its newest book and no older one.
   const copies = copiesOf(state.now).slice(0, local ? 1 : undefined);
-  const head = state.now.page?.headRev;
   const { restore, download } = state.act;
-  const rev = copies.find((c) => c.rev === picked)?.rev ?? copies[0]?.rev;
+  const one = copies.find((c) => c.rev === picked) ?? copies[0];
+  const rev = one?.rev;
+  /** The copy in words, as the person sees it in the list and in the question. */
+  const name = one && <>{t('copy')} {number(one.rev)}, <bdi>{one.device}</bdi></>;
+  const { asked, waits, over, head, ask, leave } = useAsked<string>(state.now, (jobId) => jobId === one?.jobId);
+  // Only from the newest book that this list shows.
+  const back = !!one && head === copies[0]!.rev && rev !== head;
   // The same one in both answers below, so it stays open while the list is empty for a moment.
   const history = open && <Guard key="history" instead={null} onBreak={() => setOpen(false)}><Suspense><History state={state} onClose={() => setOpen(false)} /></Suspense></Guard>;
   if (rev === undefined) return <><p className="win-empty">{t('filesEmpty')}</p>{history}</>;
@@ -48,14 +52,14 @@ export function FilesWindow({ state }: { state: DeskState }) {
       </div>
       <div className="win-buttons">
         {/* With one copy there is nothing to go back to. A button that is only quiet keeps the keyboard, a disabled one loses it. */}
-        {restore && copies.length > 1 && <button type="button" aria-disabled={rev === head} onClick={() => { if (rev !== head) ask(rev); }}>{t('buttonRestore')}</button>}
+        {restore && copies.length > 1 && <button type="button" aria-disabled={!back} onClick={() => { if (back) ask(one.jobId); }}>{t('buttonRestore')}</button>}
         <Guard instead={null}><Suspense><OpenHistory onOpen={() => setOpen(true)} /></Suspense></Guard>
         <Download file={local ? copies[0]?.file : undefined} give={download} />
       </div>
       {over && <p className="win-note" role="status">{t('conflict')}</p>}
       {local && <p className="win-note">{t('practiceBook')}</p>}
       {history}
-      {asked && <Question title={t('restoreAsk')} line={t('restoreHint')} no={t('buttonKeep')} yes={t('buttonRestore')} onNo={leave} onYes={() => { leave(); restore?.(asked.rev, asked.head, asked.shopId); }} />}
+      {asked && <Question title={t('restoreAsk')} line={<>{name}. {t('restoreHint')}</>} no={t('buttonKeep')} yes={t('buttonRestore')} waits={waits || !restore} onNo={leave} onYes={() => { leave(); restore?.(rev, asked.head, asked.shopId); }} />}
     </>
   );
 }

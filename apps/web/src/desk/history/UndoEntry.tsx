@@ -1,6 +1,6 @@
 import type { UndoPreview, Vals } from '@1994/contract';
 import { useEffect, useRef } from 'react';
-import { settled } from '../../app/now';
+import { settled, stateOf } from '../../app/now';
 import { useWords } from '../../words/use';
 import type { DeskState } from '../types';
 import { boxesFor } from './rights';
@@ -10,7 +10,7 @@ import { useUndo } from './useUndo';
 /** Takes one entry back: what would go, how much stays, and only then the button. */
 export function UndoEntry({ state, target, say }: { state: DeskState; target: string; say: ReturnType<typeof useSay> }) {
   const { t } = useWords();
-  const { undo, job, rest, ask, yes } = useUndo(state, target);
+  const { undo, job, waits: blind, rest, ask, yes } = useUndo(state, target);
   const open = undo.at === 'shown' || undo.at === 'sending';
   const button = useRef<HTMLButtonElement>(null);
   const was = useRef(open);
@@ -25,13 +25,13 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
         <h4>{say('goes')}</h4>
         {gone.map((row) => <GoneRow key={`${row.file} ${row.key}`} row={row} state={state} say={say} />)}
         <p>{say('stays', { n: laterJobs })}</p>
-        <Pair no={t('buttonKeep')} yes={t('buttonUndo')} busy={undo.at === 'sending'} onNo={rest} onYes={() => void yes()} />
+        <Pair no={t('buttonKeep')} yes={t('buttonUndo')} busy={undo.at === 'sending'} waits={blind} onNo={rest} onYes={() => void yes()} />
       </div>
     );
   }
   // After the yes: with an answer the job tells the rest. Without one it is not known, and without a job nothing went.
   const why = undo.at === 'over' ? say(undo.why) : undo.at === 'none' ? say('noAnswer') : undo.at === 'sent' ? (!wish ? say('refused') : !wish.taken ? say('noClear') : '') : '';
-  const waits = undo.at === 'asking' || (undo.at === 'sent' && !why && !settled(job));
+  const waits = undo.at === 'asking' || (undo.at === 'sent' && !why && (!settled(job) || stateOf(state.now, job!) === 'refreshing'));
   return (
     <div className="hist-undo" data-asking={undo.at === 'asking' || undefined}>
       <p role="status">{undo.at === 'asking' ? say('looking') : why}</p>
@@ -54,14 +54,14 @@ function GoneRow({ row, state: { form }, say }: { row: UndoPreview['gone'][numbe
   );
 }
 
-function Pair({ no, yes, busy, onNo, onYes }: { no: string; yes: string; busy: boolean; onNo: () => void; onYes: () => void }) {
+function Pair({ no, yes, busy, waits, onNo, onYes }: { no: string; yes: string; busy: boolean; waits: boolean; onNo: () => void; onYes: () => void }) {
   const first = useRef<HTMLButtonElement>(null);
   // The quiet answer has the keyboard first.
   useEffect(() => { first.current?.focus(); first.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
   return (
     <div className="hist-pair">
       <button type="button" ref={first} aria-disabled={busy} onClick={() => { if (!busy) onNo(); }}>{no}</button>
-      <button type="button" aria-disabled={busy} onClick={() => { if (!busy) onYes(); }}>{yes}</button>
+      <button type="button" aria-disabled={busy || waits} onClick={() => { if (!busy && !waits) onYes(); }}>{yes}</button>
     </div>
   );
 }

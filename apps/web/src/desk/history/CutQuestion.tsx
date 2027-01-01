@@ -7,7 +7,7 @@ import { useSay } from './useSay';
 import './history.css';
 
 /** Asks before the power is cut, and when. A moment in the life of an entry can only be chosen while there is such an entry. */
-export default function CutQuestion({ now, onNo, onYes }: { now: Now; onNo: () => void; onYes: (when: When, jobId?: string) => void }) {
+export default function CutQuestion({ now, waits, onNo, onYes }: { now: Now; /** The computer cannot be reached now. */ waits: boolean; onNo: () => void; onYes: (when: When, jobId?: string) => void }) {
   const { t } = useWords();
   const say = useSay();
   const self = useRef<HTMLDivElement>(null);
@@ -19,7 +19,7 @@ export default function CutQuestion({ now, onNo, onYes }: { now: Now; onNo: () =
   const counts = !wanted || entryFor(wanted.when, now) === wanted.jobId;
   if (!counts) setWanted(undefined);
   const chosen = counts ? wanted : undefined;
-  const cut = () => { if (chosen) onYes(chosen.when, chosen.jobId); else self.current?.querySelector<HTMLElement>('input:enabled')?.focus(); };
+  const cut = () => { if (waits) return; if (chosen) onYes(chosen.when, chosen.jobId); else self.current?.querySelector<HTMLElement>('input:enabled')?.focus(); };
   // A moment that had the keyboard can be over. The keyboard stays with the question.
   useEffect(() => { if (document.activeElement === document.body) first.current?.focus(); });
   const keys = (e: KeyboardEvent) => {
@@ -40,7 +40,7 @@ export default function CutQuestion({ now, onNo, onYes }: { now: Now; onNo: () =
         {MOMENTS.map((m) => <label key={m} data-off={!free(m) || undefined}><input type="radio" name="when" checked={m === chosen?.when} disabled={!free(m)} onChange={() => setWanted({ when: m, jobId: entryFor(m, now) })} />{say(WHENS[m])}</label>)}
         {MOMENTS.some((m) => !free(m)) && <small>{say('needsEntry')}</small>}
       </fieldset>
-      <div><button type="button" ref={first} onClick={onNo}>{t('buttonLeave')}</button><button type="button" aria-disabled={!chosen} onClick={cut}>{t('buttonCut')}</button></div>
+      <div><button type="button" ref={first} onClick={onNo}>{t('buttonLeave')}</button><button type="button" aria-disabled={!chosen || waits} onClick={cut}>{t('buttonCut')}</button></div>
     </div>
   );
 }

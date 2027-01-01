@@ -1,21 +1,23 @@
 import { useState } from 'react';
 import type { Now } from '../../app/now';
+import { placeOf, stands, type Asked } from './asked';
 
-const placeOf = ({ page, shopId }: Now) => ({ head: page?.headRev, shopId: shopId ?? page?.shopId });
-
-/** A question about putting a copy back. It is about the shop as the person saw it, so it ends when that shop is another one or has a newer book. */
-export function useAsked(now: Now) {
-  const [asked, setAsked] = useState<{ rev: number; head: number; shopId: string }>();
+/** One question of the page. It ends by itself when the shop, its book or what the person saw is not the same any more. */
+export function useAsked<W>(now: Now, same: (about: W) => boolean) {
+  const [asked, setAsked] = useState<Asked<W>>();
   const [over, setOver] = useState(false);
-  const { head, shopId } = placeOf(now);
-  // While the line is away nothing is known, so nothing is said. The shop itself compares the number of the book once more.
-  const counts = !asked || ((shopId ?? asked.shopId) === asked.shopId && (head ?? asked.head) === asked.head);
-  if (!counts) { setAsked(undefined); setOver(true); }
+  const at = asked && stands(asked, now, () => same(asked.about));
+  if (at === 'no') { setAsked(undefined); setOver(true); }
+  const place = placeOf(now);
   return {
-    asked: counts ? asked : undefined,
-    /** The last question ended because the shop changed. */
+    asked: at === 'no' ? undefined : asked,
+    /** A yes cannot go out now. */
+    waits: at === 'waits',
+    /** The last question ended because something changed. */
     over,
-    ask(rev: number) { if (head !== undefined && shopId) { setAsked({ rev, head, shopId }); setOver(false); } },
+    /** The newest copy, when the page knows it. */
+    head: place?.head,
+    ask(about: W) { if (place) { setAsked({ ...place, about }); setOver(false); } },
     leave: () => setAsked(undefined),
   };
 }

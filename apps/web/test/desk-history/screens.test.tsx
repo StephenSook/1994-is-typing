@@ -69,7 +69,7 @@ it('an undo shows what goes and how much stays, and only the yes sends it', asyn
   await user.click(within(all).getAllByRole('radio')[1]!);
   await user.click(within(all).getByRole('button', { name: 'Undo this entry' }));
   const group = await within(all).findByRole('group', { name: 'Undo this entry?' });
-  expect(line.previewUndo).toHaveBeenCalledWith(ID);
+  expect(line.previewUndo).toHaveBeenCalledWith(ID, expect.any(AbortSignal));
   expect(group).toRead('NameSAMPLE, MARIA');
   expect(group).toRead('The rest of the row goes too.');
   expect(group.textContent, 'a column that the form does not know is not shown').not.toContain('XYZZY');
