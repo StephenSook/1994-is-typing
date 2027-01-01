@@ -45,7 +45,7 @@ final class ContractServer: @unchecked Sendable {
   var calls: [(path: String, body: Object)] { queue.sync { _calls } }
   /// What came while the server was down. Nobody answered it.
   var lost: [(path: String, body: Object)] { queue.sync { _lost } }
-  /// A box that the machine filled by itself. It stands in every receipt.
+  /// A box that stands in every receipt as it is here: one that the machine filled by itself, or another answer about one that was sent.
   var extra: Object? { get { queue.sync { _extra } } set { queue.sync { _extra = newValue } } }
   /// The receipt says that it leaves out a box that this role may not see.
   var hides: Bool { get { queue.sync { _hides } } set { queue.sync { _hides = newValue } } }
@@ -128,7 +128,8 @@ final class ContractServer: @unchecked Sendable {
   private static func shown(_ job: Object) -> Object { job.filter { ["id", "kind", "state", "stateVersion", "queuePosition", "reason", "receipt"].contains($0.key) } }
   private func receipt(_ job: Object) -> Object {
     let values = job["values"] as? [String: String] ?? [:], adds = job["kind"] as? String == "add"
-    let fields = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } } + (values["group"].map { [["key": "group", "asked": $0, "shown": $0, "found": $0]] } ?? []) + (_extra.map { [$0] } ?? [])
+    let all: [Object] = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } } + (values["group"].map { [["key": "group", "asked": $0, "shown": $0, "found": $0]] } ?? [])
+    let fields = all.filter { $0["key"] as? String != _extra?["key"] as? String } + (_extra.map { [$0] } ?? [])
     return ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "rowsBefore": 22, "rowsAfter": adds ? 23 : 22, "ms": 7420, "fields": fields, "hidden": _hides, "place": "cloud"]
   }
   private func snapshot() {

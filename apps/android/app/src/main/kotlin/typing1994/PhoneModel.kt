@@ -344,7 +344,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         val (now, before, mine) = Triple(asRead(theirs, form, order), entry.record?.let { asRead(it, form, order) }.orEmpty(), words(entry))
         return fields.filter { it.key in mine || now[it.key].orEmpty() != before[it.key].orEmpty() }.map { Compared(it, now[it.key].orEmpty(), mine[it.key]) }
     }
-    /** A receipt without the boxes that this person is not asked for. Those are not theirs to see. */
+    /** A receipt without the boxes that this person is not asked for. Those are not theirs to see, and only the checks count them. */
     fun seen(receipt: ReceiptView) = receipt.copy(fields = receipt.fields.filter { box -> fields.any { it.key == box.key } })
     fun note(entry: Mine, noted: String) { about { it.note(entry, noted) } }
     /** Only an entry that was added can be taken back. A change has an old record under it. */

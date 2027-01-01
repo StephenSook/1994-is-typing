@@ -335,7 +335,7 @@ import Observation
     public let mine: String?
     public var id: String { field.key }
   }
-  /// A receipt without the boxes that this person is not asked for. Those are not theirs to see.
+  /// A receipt without the boxes that this person is not asked for. Those are not theirs to see, and only the checks count them.
   public func seen(_ receipt: ReceiptView) -> ReceiptView {
     var receipt = receipt
     receipt.fields = receipt.fields.filter { box in fields.contains { $0.key == box.key } }

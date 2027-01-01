@@ -32,7 +32,7 @@ class LetGoFormTest {
 
     private val phone get() = shop.parts.phone
     private val line get() = shop.parts.line
-    private fun word(id: Int) = rule.activity.getString(id)
+    private fun word(id: Int, vararg with: Any) = rule.activity.getString(id, *with)
     private fun count(id: Int) = rule.onAllNodesWithTextCount(word(id))
     private fun tap(id: Int) = rule.onNodeWithText(word(id)).performClick()
     private fun boxes(key: String) = rule.onAllNodes(hasTestTag("box-$key")).fetchSemanticsNodes().size
@@ -129,5 +129,10 @@ class LetGoFormTest {
         val receipt = line.news.value.job(phone.shown!!)!!.receipt!!
         assertTrue("the control", receipt.fields.any { box -> phone.fields.none { it.key == box.key } })
         assertEquals(emptyList<String>(), phone.seen(receipt).fields.map { it.key } - phone.fields.map { it.key }.toSet())
+        tap(R.string.receipt)
+        // The checks count them all, and only the person's boxes have a card.
+        val (all, mine) = receipt.fields.size to phone.seen(receipt).fields.size
+        rule.onNodeWithText(word(R.string.checkFile, all, all)).assertExists()
+        rule.onNodeWithText(word(R.string.boxesMatch, mine, mine)).assertExists()
     }
 }

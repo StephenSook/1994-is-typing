@@ -173,7 +173,7 @@ struct ProofView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.dynamicTypeSize) private var letters
   var body: some View {
-    let receipt = form.seen(receipt), checks = ReceiptChecks(receipt, form.form)
+    let checks = ReceiptChecks(receipt, form.form), seen = form.seen(receipt), cards = ReceiptChecks(seen, form.form)
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
@@ -183,9 +183,9 @@ struct ProofView: View {
             check(checks.fileRight, Words.checkFile(found: checks.found, total: checks.total))
           }
           if let right = checks.rowsRight { check(right, Words.checkRows) } else if checks.typed { Text(Words.uncounted).font(.subheadline).foregroundStyle(Paint.muted) }
-          if !receipt.hidden, checks.typed, checks.total > 0 {
-            Text(Words.boxesMatch(found: checks.right, total: checks.total)).font(.headline).foregroundStyle(Paint.text).padding(.top, 4)
-            ForEach(receipt.fields, id: \.key) { card($0) }
+          if !receipt.hidden, checks.typed, cards.total > 0 {
+            Text(Words.boxesMatch(found: cards.right, total: cards.total)).font(.headline).foregroundStyle(Paint.text).padding(.top, 4)
+            ForEach(seen.fields, id: \.key) { card($0) }
           }
           if let page = form.site?.proof { Link(Words.howKnow, destination: page).buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("how-know") }
         }

@@ -112,7 +112,7 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
             if (say == Say.Refused) job?.reason?.takeIf { !CODE.matches(it) }?.let { reason ->
                 Box(Modifier.background(Color.Black).padding(horizontal = 12.dp, vertical = 9.dp)) { PixelText(reason, Color.White, cell = if (reason.length > 22) 8 else 12) }
             }
-            if (say == Say.Saved) job?.receipt?.let { Proof(phone.seen(it), entry) }
+            if (say == Say.Saved) job?.receipt?.let { Proof(it, phone.seen(it), entry) }
             if (say == Say.Unsure && entry.noted != null) Say(words.t(R.string.noted), Type.label)
             phone.trouble?.let { Say(words.t(sayOf(it)), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop) }
             Next(now, entry, told, onGo)
@@ -377,7 +377,7 @@ fun NoteLine(now: Now, form: Form) {
 
 /** The checks that the receipt carries, its boxes, and the way to the page about the checks. Closed until somebody wants to know. */
 @Composable
-private fun Proof(r: ReceiptView, entry: Mine) {
+private fun Proof(r: ReceiptView, seen: ReceiptView, entry: Mine) {
     val look = LocalLook.current
     val words = LocalWords.current
     var open by rememberSaveable { mutableStateOf(false) }
@@ -398,7 +398,7 @@ private fun Proof(r: ReceiptView, entry: Mine) {
             Say(text, Type.label)
         }
     }
-    if (r.fields.isNotEmpty() && !r.hidden && (r.kind == JobKind.Add || r.kind == JobKind.Edit)) Boxes(r, entry)
+    if (seen.fields.isNotEmpty() && !r.hidden && (r.kind == JobKind.Add || r.kind == JobKind.Edit)) Boxes(seen, entry)
     LocalParts.current.site?.let { site ->
         val pages = LocalUriHandler.current
         // A phone without a browser cannot open it, and then nothing happens.
@@ -412,7 +412,6 @@ private fun Boxes(r: ReceiptView, entry: Mine) {
     val look = LocalLook.current
     val words = LocalWords.current
     val form = LocalParts.current.form
-    // Also the boxes that nobody was asked for.
     val fields = remember(words) { words.inWords(form).fields }
     Say(words.t(R.string.boxesMatch, r.fields.count { (it.notSeenOnScreen == true || shownRight(it)) && foundRight(it) }, r.fields.size), Type.button)
     for (b in r.fields) Column(Modifier.fillMaxWidth().background(look.paper, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(14.dp), Arrangement.spacedBy(8.dp)) {

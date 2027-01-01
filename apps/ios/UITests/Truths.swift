@@ -60,7 +60,7 @@ final class Truths: ShopCase {
   }
 
   /// Saves one entry, whose receipt also has the number that the old program gave by itself, and opens the receipt.
-  private func openReceipt(_ number: ContractServer.Object = ["key": "code", "asked": "23", "shown": "23", "found": "23"]) {
+  private func openReceipt(_ number: ContractServer.Object = ["key": "code", "asked": "23", "shown": "23", "found": "23"], of all: Int = 5) {
     server.extra = number
     openShop()
     save("Maria")
@@ -68,28 +68,31 @@ final class Truths: ShopCase {
     server.job("saved", version: 4)
     _ = see("answer-saved")
     see("checks").tap()
-    XCTAssertTrue(app.staticTexts["File matches (5/5)"].comes(4))
-    app.staticTexts["File matches (5/5)"].firstMatch.swipeUp()
+    XCTAssertTrue(app.staticTexts["File matches (\(all)/\(all))"].comes(4))
+    app.staticTexts["File matches (\(all)/\(all))"].firstMatch.swipeUp()
   }
   private func card(_ name: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'File holds'", name)).firstMatch }
 
-  func test_the_receipt_says_sent_only_of_a_box_that_was_sent() {
+  /// The number that the old program picked and the group that the app fills in count in the checks. Nobody was asked for them, so they have no card.
+  func test_the_receipt_shows_only_the_boxes_that_the_person_is_asked_for() {
     launch(language: "en")
     openReceipt()
     XCTAssertTrue(card("Name").comes(4))
     XCTAssertTrue(card("Name").label.contains("Phone sent"), card("Name").label)
-    for _ in 0..<6 where !card("Customer number").exists { app.swipeUp() }
-    XCTAssertTrue(card("Customer number").exists)
     shot("receipt-number")
-    XCTAssertFalse(card("Customer number").label.contains("Phone sent"), card("Customer number").label)
+    for _ in 0..<4 {
+      for name in ["Customer number", "Savings group"] { XCTAssertFalse(card(name).exists, name) }
+      app.swipeUp()
+    }
+    XCTAssertTrue(card("State").exists, "the control: this is the end of the list")
   }
   /// The old screen does not show it, so nobody can say how it stood there. The file still can.
   func test_a_box_that_the_old_screen_hides_says_so() {
     launch(language: "en")
-    openReceipt(["key": "code", "asked": "23", "found": "23", "notSeenOnScreen": true])
-    for _ in 0..<6 where !card("Customer number").exists { app.swipeUp() }
-    XCTAssertTrue(card("Customer number").label.contains("Hidden on screen (1)"), card("Customer number").label)
-    XCTAssertFalse(card("Customer number").label.contains("Old screen shows"), card("Customer number").label)
+    openReceipt(["key": "state", "asked": "PE", "found": "PE", "notSeenOnScreen": true], of: 4)
+    for _ in 0..<6 where !card("State").exists { app.swipeUp() }
+    XCTAssertTrue(card("State").label.contains("Hidden on screen (1)"), card("State").label)
+    XCTAssertFalse(card("State").label.contains("Old screen shows"), card("State").label)
     shot("receipt-hidden-box")
   }
   /// What was taken out of a receipt says nothing about whose entry it is. This one is the visitor's own.
@@ -109,7 +112,7 @@ final class Truths: ShopCase {
   func test_the_receipt_counts_the_boxes_that_match() {
     launch(language: "en")
     openReceipt()
-    XCTAssertTrue(app.staticTexts["5 of 5 boxes match"].comes(4))
+    XCTAssertTrue(app.staticTexts["3 of 3 boxes match"].comes(4))
     shot("receipt-count")
   }
   func test_the_receipt_leads_to_the_page_about_the_checks() {
@@ -128,7 +131,7 @@ final class Truths: ShopCase {
   func test_without_a_page_the_receipt_has_no_link() {
     launch(language: "en", more: ["TEST_SITE": ""])
     openReceipt()
-    for _ in 0..<6 where !card("Customer number").exists { app.swipeUp() }
+    for _ in 0..<6 where !card("State").exists { app.swipeUp() }
     app.swipeUp()
     XCTAssertFalse(app.descendants(matching: .any)["how-know"].firstMatch.exists)
     XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'How do you know?'")).firstMatch.exists)
