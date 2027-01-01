@@ -13,7 +13,7 @@ type Job = { id: string; kind: JobKind; shopId: string };
 export const waitingJob = (job: Pick<Job, 'id' | 'kind'>): JobInSnapshot => ({ id: job.id, kind: job.kind, state: 'waiting', stateVersion: 1, queuePosition: 0 });
 
 /** One browser with the real line. Every guest shop that it asks for is a new one, and the test can end a shop. `computer`: the door gives one, so the test can speak as the machine. */
-export function phone({ computer = false, clock }: { computer?: boolean; clock?: Pick<Timers, 'now' | 'later'> } = {}) {
+export function phone({ computer = false, clock, cut }: { computer?: boolean; clock?: Pick<Timers, 'now' | 'later'>; /** Answers what is asked about the power. */ cut?: (url: string) => Promise<Response> } = {}) {
   const all = new Map<string, string>();
   /** What this browser refuses to write. */
   const full = { of: (_name: string) => false };
@@ -45,6 +45,7 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
   /** Every ring at the gate, with the job that it was for. */
   const rings: (string | undefined)[] = [];
   const request = async (url: string, init: RequestInit) => {
+    if (cut && url.includes('/cut')) return cut(url);
     const { shopId, jobId } = JSON.parse(String(init.body)) as { shopId: string; jobId?: string };
     if (url.endsWith('/wake')) { rings.push(jobId); if (gate.wake) return gate.wake(); }
     if (gate.door && url.endsWith('/door')) return gate.door();

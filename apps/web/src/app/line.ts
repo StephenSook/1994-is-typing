@@ -51,6 +51,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** Counts the shops that begin and end here. What was still busy with one before finds out that it is over. */
   let turn = 0;
   const waits = previews();
+  /** Counts the power cuts. An answer about an older one, or about the shop before, is thrown away. */
+  let cuts = 0;
+  const noCut = () => { cuts++; return { cut: undefined, when: undefined }; };
   let cancelLook: (() => void) | undefined;
   let failures = 0;
   let cancel: (() => void) | undefined;
@@ -97,7 +100,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // The door knows of the computer, but it is the computer itself that has to speak. Only "it is starting" is a reason to wait longer.
     const quietFrom = answer.source === 'aws' ? now.get().quietFrom ?? clock.now() : answer.source === 'starting' ? clock.now() : undefined;
     const link = answer.source === 'practice' ? (answer.reason === 'full' ? 'busy' : 'closed') : answer.source === 'old_app' ? 'old' : 'opening';
-    now.set({ link, quietFrom, lostAt: undefined, phone: { ...said, offline: phone.offline }, sees: answer.source !== 'aws' || answer.sees === 'everything' });
+    // Only the door of a real computer says what this page may see. Until then it is what it was.
+    now.set({ link, quietFrom, lostAt: undefined, phone: { ...said, offline: phone.offline }, sees: answer.source === 'aws' ? answer.sees === 'everything' : now.get().sees });
     if (link === 'busy') later(20000, open);
   }
 
@@ -124,7 +128,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     waits.stop(Error('That shop has ended'));
     socket?.close();
     if (shop) session.forgetShop(shop.shopId);
-    now.set({ link: 'ended', shop: false, askedAt: undefined });
+    now.set({ link: 'ended', shop: false, askedAt: undefined, ...noCut() });
     outbox?.close();
     outbox = undefined;
     count();
@@ -159,7 +163,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       session.leaveOldShops(shop.shopId);
       api.enter(shop);
       // Nothing that was said about the shop before may stand beside this one.
-      if (now.get().shopId !== shop.shopId) { waits.stop(Error('That shop has ended')); now.set({ page: null, answers: new Map(), failed: new Map() }); }
+      if (now.get().shopId !== shop.shopId) { waits.stop(Error('That shop has ended')); now.set({ page: null, answers: new Map(), failed: new Map(), sees: true, ...noCut() }); }
       now.set({ shop: true, shopId: shop.shopId, mine: session.list(shop.shopId) });
       await openEntries(shop, over);
       if (over()) return;
@@ -359,18 +363,20 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       count();
     },
     async cut(when = 'now', jobId) {
+      const own = ++cuts;
       now.set({ cut: 'asked', when });
       try {
         const { cutId } = await api.cut(when, jobId);
         const look = async (): Promise<void> => {
+          if (closed || own !== cuts) return;
           const { state } = await api.cutStatus(cutId);
-          if (closed) return;
+          if (closed || own !== cuts) return;
           now.set({ cut: state });
           if (!CUT_ENDS.has(state)) clock.later(700, look);
         };
         await look();
       } catch (error) {
-        now.set({ cut: 'failed' });
+        if (own === cuts) now.set({ cut: 'failed' });
         onError(error);
       }
     },
