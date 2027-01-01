@@ -41,6 +41,9 @@
 
 /* The old program */
 .program-glass { display: grid; place-items: center; padding: 8px 0; background: #000; }
+@media (max-height: 619px) {
+  .win .program { max-height: var(--room); overflow-y: auto; }
+}
 .program-foot { display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 12px; border-top: 2px solid var(--ink); }
 .program-foot > p:first-child:not(.sr-only), .program-foot > .bytes { flex: 1 1 auto; }
 .program-foot > .win-button { flex: none; }
@@ -96,7 +99,7 @@
 }
 
 /* Proof. A long entry scrolls inside its window, and the three parts stay in view. */
-.win .proof { display: flex; flex-direction: column; max-height: max(230px, var(--room)); }
+.win .proof { display: flex; flex-direction: column; max-height: var(--room); overflow-y: auto; }
 .proof-boxes { overflow-y: auto; }
 .proof-boxes thead { position: sticky; top: 0; }
 .win .proof :is(.parts, .win-note) { flex: none; }
@@ -126,8 +129,9 @@
 .office[data-icons='edge'] .icons { inset-block: 42px auto; grid-template-columns: 106px; }
 .icons button { display: grid; justify-items: center; gap: 4px; width: 100%; min-height: 80px; padding: 6px 2px; border: 0; background: none; }
 .icons button { align-content: start; }
-.icons span { max-width: 100px; box-sizing: border-box; padding: 0 5px; background: var(--paper); line-height: 20px; text-wrap: balance; }
+.icons span { overflow-wrap: anywhere; max-width: 100px; box-sizing: border-box; padding: 0 5px; background: var(--paper); line-height: 20px; text-wrap: balance; }
 .icons button:active svg { transform: translateY(2px); }
+.icons button:focus-visible { position: relative; z-index: 8; }
 .icons button:focus-visible span { background: var(--ink); color: var(--paper); }
 @media (hover: hover) and (pointer: fine) { .icons button:hover span { background: var(--ink); color: var(--paper); } }
 

@@ -53,6 +53,9 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 .ph .row-more { grid-column: 1 / -1; padding: 0 0 12px; padding-inline-start: 6rem; font-size: 0.9375rem; line-height: 1.25rem; }
 .ph .row-pattern { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: -6px; padding-block: 0 13px; color: var(--muted); font-size: 0.875rem; line-height: 1rem; }
 .row-value:focus { position: relative; }
+@media (forced-colors: active) {
+  .row-value:focus { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 @container phone (width < 18rem) {
   .ph .row:focus-within .row-pattern { margin-top: 6px; padding-bottom: 1px; }
 }
@@ -183,7 +186,7 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 
 /* The answer and Save stay in view while the boxes scroll. Not with very large text: then they would cover the boxes. */
 @container phone (width >= 18rem) {
-  .ph-foot { position: sticky; bottom: 0; z-index: 2; background: #fff; }
+  .ph:not([data-release]) .ph-foot { position: sticky; bottom: 0; z-index: 2; background: #fff; }
   /* For the browser a box under the answer is in view. So a box that is being typed, or has the keyboard, asks for the height of the answer too. */
   .ph > :not(.ph-foot) :is(.row, input, select, button, a) { scroll-margin-block-end: 11.5rem; }
 }
@@ -212,7 +215,7 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
   .row-label { grid-column: 1 / -1; padding: 4px 0 0; }
   .row[data-open]:has(input:not([type='radio']), select)::after { inset-inline-start: 20px; }
   .ph .row-more { padding-inline-start: 0; }
-  .answer-pair { grid-template-columns: 1fr; }
+  .answer-pair, .cards dl > div { grid-template-columns: 1fr; }
   .answer-say { flex-wrap: wrap; }
 }
 

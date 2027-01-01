@@ -87,7 +87,7 @@ export function InputRow({ preview: Preview, field, form, value, checked, proble
       ) : other ? (
         <p className="row-more row-pattern" id={more}>
           {/* A date is shown with its month as a word, so nobody reads the day as the month. */}
-          {kind === 'date' ? <strong>{other}</strong> : <><span>{t('preview', { program: old })}</span> {Preview ? <Preview text={other} cell={8} /> : other}</>}
+          {kind === 'date' ? <strong>{other}</strong> : <><span>{t('preview', { program: old })}</span> {Preview ? <Preview text={other} cell={8} /> : <bdi dir="ltr">{other}</bdi>}</>}
         </p>
       ) : field.hint && <p className="row-more row-pattern" id={more}>{field.hint}</p>}
     </div>

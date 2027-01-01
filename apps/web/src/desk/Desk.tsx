@@ -134,23 +134,26 @@ function useVisibleField(root: RefObject<HTMLElement | null>) {
     if (!desk || !form || typeof ResizeObserver === 'undefined') return;
     const viewport = window.visualViewport;
     const show = () => {
-      const field = form.querySelector<HTMLElement>('input:focus, select:focus, textarea:focus');
-      if (!field) return;
       const box = form.getBoundingClientRect();
       if (!box.height) return;
-      const r = field.getBoundingClientRect();
       const footer = form.querySelector<HTMLElement>('.ph-foot');
+      // Leave room for a whole control, even before the first Tab.
+      const scale = form.offsetHeight / box.height;
+      const available = Math.min(box.height, viewport?.height ?? innerHeight) * scale;
+      const released = form.toggleAttribute('data-release', available < (footer?.offsetHeight ?? 0) + 48);
+      const field = form.querySelector<HTMLElement>(':is(input, select, textarea, button, a):focus');
+      if (!field) return;
+      const r = field.getBoundingClientRect();
       const top = viewport?.offsetTop ?? 0;
       // On short landscape phones the form grows with its content and
       // the document scrolls. Do not change the layout between press and click.
       const onPage = box.height > (viewport?.height ?? innerHeight) && form.clientHeight === form.scrollHeight;
       const start = onPage ? top : Math.max(top, box.top);
       const end = Math.min(box.bottom, top + (viewport?.height ?? innerHeight),
-        footer && getComputedStyle(footer).position === 'sticky' ? footer.getBoundingClientRect().top : Infinity);
+        footer && !footer.contains(field) && getComputedStyle(footer).position === 'sticky' ? footer.getBoundingClientRect().top : Infinity);
       // When both edges cannot fit, always choose the same edge. Rounding
       // once in form pixels avoids oscillation at fractional zoom levels.
-      const scale = form.offsetHeight / box.height;
-      const move = (end - start - r.height) * scale < 1 || r.top < start
+      const move = (released && !footer?.contains(field)) || (end - start - r.height) * scale < 1 || r.top < start
         ? Math.floor((r.top - start) * scale)
         : Math.max(0, Math.ceil((r.bottom - end) * scale));
       if (move && onPage) window.scrollBy(0, move);
@@ -161,6 +164,8 @@ function useVisibleField(root: RefObject<HTMLElement | null>) {
       desk.toggleAttribute('data-keyboard', !!small);
       if (small) {
         desk.style.setProperty('--visible', viewport.height + 'px');
+        // The short page used to scroll as a whole. Its old offset can now hide the entire form.
+        if (desk.dataset.layout === 'phone' && form.matches(':focus-within')) window.scrollTo(0, 0);
       } else desk.style.removeProperty('--visible');
       show();
     };
