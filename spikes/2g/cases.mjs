@@ -67,6 +67,22 @@ function bulk(sample, kind) {
   return c;
 }
 
+// An add that is taken out again. The book of that add is the head, and the new copy is the book before it.
+function undo(sample) {
+  const c = typed(sample, 'add', 'AL');
+  const added = {...c.draft, sha:hash(c.next)};
+  const {id, deviceId, shopId, place, placeVersion} = c.job;
+  c.target = c.next;
+  c.next = c.parent;
+  c.parent = structuredClone(c.target);
+  c.parentSha = hash(c.parent);
+  c.parentRev = c.targetRev = 8;
+  c.job = {...recorded('requests/undo'), deviceId, shopId, place, placeVersion, targetJobId:id, expectedHead:8};
+  c.undoes = {receipt:added, rowVersion:2};
+  c.draft = {kind:'undo', jobId:c.job.id, place, parentRev:8, ms:1, otherFilesChanged:[], goneRowKey:'24', laterJobsSame:true};
+  return c;
+}
+
 export function cases(sample) {
   const list = [];
   function push(label, c, code) {
@@ -74,11 +90,11 @@ export function cases(sample) {
     list.push({label, c, code});
   }
   function test(label, code, change, kind='add') {
-    const c = ['add','edit'].includes(kind) ? typed(sample,kind,'AL') : bulk(sample,kind);
+    const c = kind === 'undo' ? undo(sample) : ['add','edit'].includes(kind) ? typed(sample,kind,'AL') : bulk(sample,kind);
     change(c, c.next[file]);
     push(label,c,code);
   }
-  for (const kind of ['add','edit','desk','import','restore']) test(kind,null,()=>{},kind);
+  for (const kind of ['add','edit','desk','import','restore','undo']) test(kind,null,()=>{},kind);
   test('wrong customer','found',(_,b)=>b[174]=88);
   test('double add','rows',(_,b)=>{b[4]++; b.splice(-1,0,...letters('  25BO'.padEnd(20)));});
   test('duplicate key','key',(_,b)=>b[173]=51);
@@ -208,5 +224,22 @@ export function cases(sample) {
     c.draft.screenReadback.name='**';
     c.draft.askedBytes.name='ff';
   });
+  test('undo of a changed record','conflict',c=>c.undoes.rowVersion++,'undo');
+  test('undo without the add','undo',c=>delete c.undoes,'undo');
+  // The head of the file gets the day of the old computer.
+  const day = (c,start,end) => { c.next[file].splice(1,3,126,12,31); c.machineDays = {start,end}; };
+  test('day of the computer',null,c=>day(c,'20261230','20261231'));
+  test('another day','day',c=>day(c,'20270101','20270102'));
+  test('a day that nobody knows','day',c=>{ day(c); delete c.machineDays; });
+  // The memo column becomes a number that the program counts up by itself.
+  const counts = (c,to) => {
+    for (const data of [c.parent[file],c.next[file]]) data[107] = 78;
+    c.next[file].splice(160,10,...letters(String(to).padStart(10)));
+    c.parent[file].splice(160,10,...letters('1'.padStart(10)));
+    c.parentSha = hash(c.parent);
+    c.map.sideChanges.push({file,kind:'counter',column:'NOTE',note:'count'});
+  };
+  test('counter goes one step',null,c=>counts(c,2),'edit');
+  test('counter jumps','counter',c=>counts(c,3),'edit');
   return list;
 }

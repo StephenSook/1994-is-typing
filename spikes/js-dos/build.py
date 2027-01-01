@@ -38,7 +38,8 @@ def source_sha():
 
 def checker():
     out = ROOT / "crates/web/pkg/practice"
-    flags = f"--remap-path-prefix={ROOT}=. --remap-path-prefix={os.path.expanduser('~')}=home"
+    # Every visitor of the practice copy downloads this one, so it is built small. The check takes milliseconds either way.
+    flags = f"--remap-path-prefix={ROOT}=. --remap-path-prefix={os.path.expanduser('~')}=home -Copt-level=z"
     subprocess.run(["rustup", "run", "stable", "wasm-pack", "build", "crates/web", "--release", "--target", "web", "--out-dir", "pkg/practice", "--no-opt", "--", "--locked"],
                    cwd=ROOT, check=True, env={**os.environ, "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS": flags})
     raw = (out / "web_bg.wasm").read_bytes()
