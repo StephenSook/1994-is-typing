@@ -557,7 +557,7 @@ export const ClientMessage = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('give_keyboard'), jobId: Uuid, lease: Int.min(1) }),
   z.strictObject({ t: z.literal('press'), jobId: Uuid, lease: Int.min(1), n: Int.min(1), press: Key }), // n counts the presses of this lease, so a repeated message types once
   z.strictObject({ t: z.literal('learn'), programId: Id }),
-  z.strictObject({ t: z.literal('here') }), // every 20 s while the page is on the screen. AWS cuts a silent socket after 60 s
+  z.strictObject({ t: z.literal('here') }), // every 10 s while the page is on the screen. AWS cuts a silent socket after 60 s
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
@@ -565,10 +565,9 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
 
 export const DoorRequest = z.strictObject({ contract: Int.min(1), shopId: Uuid, guestCredential: letters(20, 200).optional() });
 export type DoorRequest = z.infer<typeof DoorRequest>;
-/** rightsVersion is the one of the person who asked. An open door with it confirms that this person may see the shop, and without it it confirms nothing.
- * 200 aws or old_pc, 202 starting or wait, 426 old_app, 503 practice. 410 a shop that ended, and the same for one that is not yours or not there. */
+/** 200 aws or old_pc, 202 starting or wait, 426 old_app, 503 practice. 410 a shop that ended, and the same for one that is not yours or not there. */
 export const DoorAnswer = z.discriminatedUnion('source', [
-  z.strictObject({ source: z.literal('aws'), url: z.string().regex(/^wss:\/\/[A-Za-z0-9][!-~]*$/, 'an address that begins with wss://'), token: z.string().min(1), port: z.literal(8080), sees: z.enum(['everything', 'no_screen']), endsAt: Moment, rightsVersion: Int.min(1).optional() }),
+  z.strictObject({ source: z.literal('aws'), url: z.string().regex(/^wss:\/\/[A-Za-z0-9][!-~]*$/, 'an address that begins with wss://'), token: z.string().min(1), port: z.literal(8080), sees: z.enum(['everything', 'no_screen']), endsAt: Moment }),
   z.strictObject({ source: z.literal('starting'), waitingFor: z.enum(['database', 'machine']), retryAfterSeconds: Int.min(1) }),
   z.strictObject({ source: z.literal('wait'), retryAfterSeconds: Int.min(1) }), // a real shop: its jobs stay in line
   z.strictObject({ source: z.literal('practice'), reason: z.enum(['full', 'off']) }), // guests only
