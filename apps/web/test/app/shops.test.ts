@@ -12,7 +12,8 @@ it('a new entry written before any shop goes to the first guest shop, once and w
   await first.save(entry);
   await first.is('busy');
   await vi.waitFor(() => expect(sentTo()).toEqual([{ id: entry.id, shopId: opened[0], kind: 'add' }]));
-  expect(first.session.waiting()).toEqual([]);
+  // It leaves this list only when the outbox has it for sure, and the outbox sends at once. So for a moment it is in both, under one number.
+  await vi.waitFor(() => expect(first.session.waiting()).toEqual([]));
   // From here on it belongs to that shop.
   expect(first.session.mine()[0]).toMatchObject({ id: entry.id, shopId: opened[0] });
   first.line.close();
