@@ -235,8 +235,8 @@ They never take time from 7a, 11a or 13.
 | H4 | Deem builds and tests in an AWS account of their own, with two-step sign-in. The code comes through this repo, and the public site is deployed from the project account | **Deem** | when 7a starts | ⬜ |
 | H5 | Two-step sign-in on GitHub and AWS, both of us | everyone | Thu Dec 31 | ⬜ |
 | H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ✅ |
-| H7 | An iPhone, and a Pixel or Samsung, on the desk for tests. The Pixel 10 is here, the iPhone is still missing | **Stephen** | Thu Dec 31 | 🟡 |
-| H8 | Apple push key, Google ID check, Firebase project. Done Jan 1: the Firebase project with the Android app in it, and Google asks for no further ID check. Open: the Apple key, it needs Stephen's own sign-in | **Stephen** | Sat Jan 2 | 🟡 |
+| H7 | An iPhone, and a Pixel or Samsung, on the desk for tests. The Pixel 10 and an iPhone 17 Pro are here | **Stephen** | Thu Dec 31 | ✅ |
+| H8 | Apple push key, Google ID check, Firebase project. Done Jan 1: the Firebase project with the Android app in it, and Google asks for no further ID check. The Apple app id with pushes and a push key that works for this app alone, for apps installed from a developer's Mac (an app from TestFlight or the store needs a second key). The Android signing key. Keys are in Stephen's Keychain only. The app record in the Play Console is a draft, nothing is published | **Stephen** | Sat Jan 2 | ✅ |
 | H9 | Not needed any more: the keyboard bridge is out of the product | n/a | n/a | n/a |
 | H10 | Read the phone's words in Portuguese, Spanish and German on a real phone, 20 minutes each | people Stephen finds | Fri Jan 8 | ⬜ |
 | H11 | Make the repo public | **Stephen** | Wed Dec 30 | ✅ |

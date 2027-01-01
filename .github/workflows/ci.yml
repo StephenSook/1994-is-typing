@@ -35,7 +35,7 @@ jobs:
       - run: pnpm types
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm exec vitest run programs/_tools/contract.test.ts
+      - run: pnpm exec vitest run programs/_tools/contract.test.ts bench/twin
   # The real page in real browsers, in parts side by side, so that each one stays under three minutes.
   # The box has the browsers and their libraries in it: twice Ubuntu's package server was so slow that the eight minutes were over before a test ran.
   # Its version is the one of @playwright/test in tests/e2e/package.json. With another one no browser starts.

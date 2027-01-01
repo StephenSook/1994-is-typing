@@ -15,6 +15,7 @@ import type { openPractice, Practice } from '../../src/local';
 import { approve, BOXES, forPractice, map } from '../../src/local/sccv';
 import { check } from '../../src/phone/rules';
 import { plain } from '../look/see';
+import { ripe } from './ripe';
 import { openPage } from './open-page';
 
 const user = userEvent.setup();
@@ -33,9 +34,9 @@ function standIn() {
   let tell: (event: Record<string, unknown>) => void = () => undefined;
   let seq = 0;
   let version = 0;
-  const calls = { cleared: 0, closed: 0, cut: 0, checked: 0 };
+  const calls = { cleared: 0, closed: 0, cut: 0, checked: 0, chosen: [] as [book: string, question: string][] };
   /** Another tab threw the book away. This one hears of it only when it looks. */
-  const book = { gone: false };
+  const book = { gone: false, question: undefined as ReturnType<Practice['question']> };
   let back: () => void = () => undefined;
   const open = vi.fn(async ({ onEvent, onGone }: Parameters<typeof openPractice>[0]) => {
     seq = 0;
@@ -43,7 +44,7 @@ function standIn() {
     tell(snapshot());
     tell(screen('main-menu'));
     return {
-      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), check: async () => { calls.checked++; if (book.gone) onGone?.(); }, cut: () => new Promise<void>((done) => { calls.cut++; back = done; }), records: () => [], clear: vi.fn(), close: () => { calls.closed++; },
+      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), check: async () => { calls.checked++; if (book.gone) onGone?.(); }, cut: () => new Promise<void>((done) => { calls.cut++; back = done; }), records: () => [], question: () => book.question, lost: () => new Map(), choose: async (...answer: [string, string]) => { calls.chosen.push(answer); }, clear: vi.fn(), close: () => { calls.closed++; },
       files: () => [['CVBCLIEN.DBF', new Uint8Array([3, 126])], ['CVICLI1.NTX', new Uint8Array([6])]],
       save: async (values: Record<string, string>, id: string) => {
         saved.push({ id, values });
@@ -120,7 +121,7 @@ describe('the offer', () => {
     await user.click(button(START));
     expect(await page.findByText(/Your practice book is damaged/)).toRead('Your old practice entries are thrown away.');
     expect(engine.calls.cleared).toBe(0);
-    await user.click(button('Start a new book'));
+    await user.click(await ripe('Start a new book'));
     expect(practise.mock.calls[1]![0].newBook).toBe(true);
     await started();
     expect(engine.calls.cleared).toBe(1);
@@ -197,7 +198,7 @@ describe('the page while the copy runs', () => {
     expect(foot()).toRead('This browser has no room to keep it.');
     expect(foot().textContent).not.toMatch(/We stopped trying|Saved/);
     expect(page.queryByRole('button', { name: 'Try again' })).toBeNull();
-    await user.click(button('Start a new book'));
+    await user.click(await ripe('Start a new book'));
     await waitFor(() => expect(engine.calls.cleared).toBe(1));
     expect(field('Name')).toHold('Ann');
     expect(document.querySelector('.last'), 'the old entries are gone with their book').toBeNull();
@@ -235,7 +236,7 @@ describe('the page while the copy runs', () => {
     const { session, started } = await openOff(engine);
     await user.click(button(START));
     expect(session.practice().setting('book')).toBeNull();
-    await user.click(await page.findByRole('button', { name: 'Start a new book' }));
+    await user.click(await ripe('Start a new book'));
     await started();
     expect(session.practice().setting('book')).toMatch(/^[0-9a-f-]{36}$/);
   });
@@ -249,10 +250,69 @@ describe('the page while the copy runs', () => {
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
     await engine.say('set_aside', { reason: 'storage_closed' });
-    await user.click(button('Try again'));
+    await user.click(await ripe('Try again'));
     await waitFor(() => expect(engine.saved).toHaveLength(2));
     expect(engine.saved[1]).toEqual(engine.saved[0]);
     expect(store.get().mine).toHaveLength(1);
+  });
+
+  it.each([['Keep it', 'found'], ['Put it back', 'last']] as const)('the copy found something that it did not type, and both books wait for a person: %s', async (answer, book) => {
+    const { engine, started } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    engine.book.question = { number: 'q1', id: engine.saved[0]!.id, files: [], usable: true };
+    await engine.say('unsure', { reason: 'somebody_else' });
+    expect(foot()).toRead('Could not tell');
+    for (const words of ['Put this copy back?', 'The files hold changes that we did not type. If you put the copy back, they are gone.']) expect(foot()).toRead(words);
+    expect(foot()).not.toRead('Is it there?');
+    expect(foot()).not.toRead('Saved in this browser');
+    // No other way out is offered here. "It is not there" would be a guess.
+    expect(within(foot()).getAllByRole('button').map((b) => plain(b.textContent!))).toEqual(['Keep it', 'Put it back']);
+    await user.click(await ripe(answer));
+    await waitFor(() => expect(engine.calls.chosen).toEqual([[book, 'q1', []]]));
+    expect(engine.saved).toHaveLength(1);
+    engine.book.question = undefined;
+    await engine.say('unsure', { reason: 'may_be_there' });
+    expect(foot()).toRead('Please look at the screen. Is it there?');
+  });
+
+  it('the entry that the copy asks with comes up by itself, but never over words that somebody writes', async () => {
+    const { engine, started } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('set_aside', { reason: 'storage_closed' });
+    await engine.say('waiting', { queuePosition: 0 });
+    await user.click(button('Add another'));
+    await user.type(field('Name'), 'Bea');
+    engine.book.question = { number: 'q1', id: engine.saved[0]!.id, files: [], usable: true };
+    await engine.say('unsure', { reason: 'somebody_else' });
+    expect(field('Name')).toHold('Bea');
+    expect(foot()).not.toRead('Could not tell');
+    await user.clear(field('Name'));
+    expect(foot()).toRead('Could not tell');
+  });
+
+  it.each([['the disk cannot be used', { files: [], usable: false }, 'Put it back'], ['nobody could look', { usable: false }, 'Try again']] as const)('%s: one button, and it goes back to the last good book', async (_, found, name) => {
+    const { engine, started } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    engine.book.question = { number: 'q1', id: engine.saved[0]!.id, ...found, files: 'files' in found ? [] : undefined };
+    await engine.say('unsure', { reason: 'computer_lost' });
+    expect(within(foot()).getAllByRole('button').map((b) => plain(b.textContent!))).toEqual([name]);
+    await user.click(await ripe(name));
+    await waitFor(() => expect(engine.calls.chosen).toEqual([['last', 'q1', []]]));
   });
 
   it('an entry that could not be written down at first goes in under its own number when it can', async () => {
@@ -271,7 +331,7 @@ describe('the page while the copy runs', () => {
     await user.click(button('Save'));
     await waitFor(() => expect(store.get().practice).toBe('closed'));
     shut = false;
-    await user.click(button('Try again'));
+    await user.click(await ripe('Try again'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
     expect(session.practice().waiting(), 'nothing is left that a reload would send once more').toEqual([]);
     expect(engine.saved[0]!.id).toBe(session.practice().mine()[0]!.id);
@@ -335,7 +395,7 @@ describe('the page while the copy runs', () => {
     await engine.say('typing');
     await user.click(button('Desk'));
     await user.click(page.getByRole('menuitem', { name: 'Power' }));
-    await user.click(button('Cut it'));
+    await user.click(await ripe('Cut it'));
     expect(engine.calls.cut).toBe(1);
     await engine.power('stopped');
     expect(foot()).toRead('Power is off');

@@ -7,6 +7,7 @@ import { carry, framed, wayAt } from '../../src/desk/way';
 import { job, machine, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
 import { languages, loadWords } from '../../src/words';
 import { ID, maria, mine, openPage } from './open-page';
+import { ripe } from './ripe';
 
 const { t } = await loadWords('en');
 const other = (n: number) => `5fa9664a-42b8-4e89-b572-3596e1c9ce${n}0`;
@@ -212,7 +213,7 @@ describe('the page with its room', () => {
     fireEvent.click(button('Power strip'));
     expect(page.getByRole('alertdialog')).toRead('Cut the power?');
     expect(line.cut).not.toHaveBeenCalled();
-    fireEvent.click(button('Cut it'));
+    fireEvent.click(await ripe('Cut it'));
     await vi.waitFor(() => expect(line.cut).toHaveBeenCalledTimes(1));
   });
 

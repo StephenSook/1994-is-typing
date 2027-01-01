@@ -35,9 +35,10 @@ const computers = (days: MachineDays): Computers => ({
       start: async (all) => { files = all; },
       type: async () => { files = after(files); },
       open: async (plan) => ({ code: plan.code, boxes: plan.boxes.map((b) => b.want) }),
-      files: async () => files, days: async () => days, rest: async () => undefined, end: () => undefined,
+      files: async () => files, last: async () => files, days: async () => days, rest: async () => undefined, end: () => undefined,
     };
   },
+  cut: async () => undefined,
   end: () => undefined,
 });
 

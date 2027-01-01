@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { PracticeOffer, type PracticeOfferProps } from '../../src/local/PracticeOffer';
 import { loadWords } from '../../src/words';
 import { WordsContext } from '../../src/words/use';
+import { ripe } from '../app/ripe';
 
 async function offer(props: Partial<PracticeOfferProps> = {}) {
   const onStart = vi.fn();
@@ -22,7 +23,7 @@ test('the button names the size, and only a tap starts it', async () => {
 
 test.each(['damaged', 'full'] as const)('%s: only its own button throws the old book away', async (problem) => {
   const onStart = await offer({ problem });
-  await userEvent.click(screen.getByRole('button', { name: 'Start a new book' }));
+  await userEvent.click(await ripe('Start a new book'));
   expect(onStart).toHaveBeenCalledExactlyOnceWith(true);
 });
 
