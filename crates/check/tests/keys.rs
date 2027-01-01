@@ -186,14 +186,14 @@ fn a_whole_book_brings_no_new_key_that_is_not_a_number() {
             keys.sort_unstable();
             assert_eq!(whole_book(kind, &input, &parent, &with(number), &[keys[0], keys[1], "22"]), Err("key"), "{kind} {key}");
         }
-        // One that was there before we came does not stop the work of today.
+        // One that was there before we came stops the work of today: nobody can say which key the program made of it.
         let (mut old, mut now) = (parent.clone(), with(b"*****"));
         old.files.get_mut(SOCIOS).expect("members")[last + 1..last + 6].copy_from_slice(b"*****");
         index_again(&mut old);
-        assert_eq!(whole_book(kind, &input, &old, &now, &["23"]), Ok(()), "{kind}");
+        assert_eq!(whole_book(kind, &input, &old, &now, &["23"]), Err("index"), "{kind}");
         now.files.get_mut(SOCIOS).expect("members")[last + 10] ^= 1;
         index_again(&mut now);
-        assert_eq!(whole_book(kind, &input, &old, &now, &["23", "*****"]), Ok(()), "{kind}");
+        assert_eq!(whole_book(kind, &input, &old, &now, &["23", "*****"]), Err("index"), "{kind}");
     }
 }
 

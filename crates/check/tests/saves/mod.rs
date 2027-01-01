@@ -23,14 +23,24 @@ struct Save {
 /// All captures were made on this day, and the old computer had the same day.
 pub const DAY: &str = "20261231";
 
-/// `fluxo-3` is the third capture of the program `fluxo`.
+/// `fluxo-3` is the third capture of the program `fluxo`. `marjan-1-plain` is the first one of Marjan without its accents: what
+/// that program makes of them nobody can say, and the checker does not either.
 pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
+    if let Some(real) = id.strip_suffix("-plain") {
+        return without_accents(replay(real));
+    }
     let program = id.split_once('-').map_or(id, |(program, _)| program);
     // A program that we may not share has no folder in programs/. Only its book of invented records is here.
     let dir =
         Some(Path::new("tests/books").join(program)).filter(|d| d.is_dir()).unwrap_or_else(|| Path::new("../../programs").join(program));
     let manifest: ProgramManifest = contract::read(&fs::read_to_string(dir.join("manifest.json")).expect("manifest")).expect("program");
     let map: contract::FormMap = contract::read(&fs::read_to_string(dir.join("map.json")).expect("map")).expect("form map");
+    // The checker has the lists of our own programs inside, and takes no other one for them.
+    let files: Value = if dir.starts_with("tests") {
+        serde_json::from_str(&fs::read_to_string(dir.join("files.json")).expect("files")).expect("list")
+    } else {
+        json!([])
+    };
     let save: Save = serde_json::from_slice(&fs::read(format!("tests/saves/{id}.json")).expect("capture")).expect("save");
     let parent = BookSource {
         tables: manifest.tables,
@@ -69,6 +79,7 @@ pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
     let input = serde_json::from_value(json!({
         "job": job, "map": map, "parentRev": 0, "parentSha": save.parent,
         "machineDays": { "start": DAY, "end": DAY },
+        "files": files,
         "draft": {
             "kind": "add", "place": job["place"], "jobId": job["id"], "parentRev": 0,
             "sha": save.sha, "ms": save.run["ms"], "file": map.file, "otherFilesChanged": others,
@@ -80,6 +91,70 @@ pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
     }))
     .expect("input");
     (input, parent, after)
+}
+
+/// Every letter outside ASCII in the new row becomes a Z, in the row and in its keys.
+fn without_accents((input, parent, mut after): (Input, BookSource, BookSource)) -> (Input, BookSource, BookSource) {
+    let mut i = serde_json::to_value(&input).expect("input");
+    let name = i["draft"]["askedBytes"]["name"].as_str().expect("name").to_owned();
+    let name: Vec<u8> = (0..name.len() / 2).map(|n| u8::from_str_radix(&name[2 * n..2 * n + 2], 16).expect("byte")).collect();
+    let plain: Vec<u8> = name.iter().map(|b| if b.is_ascii() { *b } else { b'Z' }).collect();
+    for data in after.files.values_mut() {
+        for (was, now) in [(&name, &plain), (&name.to_ascii_uppercase(), &plain.to_ascii_uppercase())] {
+            while let Some(at) = data.windows(was.len()).position(|w| w == was.as_slice()).filter(|_| was != now) {
+                data[at..at + now.len()].copy_from_slice(now);
+            }
+        }
+    }
+    let words = String::from_utf8(plain.clone()).expect("ASCII");
+    for place in ["/job/values", "/draft/asked", "/draft/found", "/draft/screenReadback"] {
+        i.pointer_mut(place).expect("place")["name"] = json!(words);
+    }
+    for place in ["/draft/askedBytes", "/draft/foundBytes"] {
+        i.pointer_mut(place).expect("place")["name"] = json!(text::raw_hex(&plain));
+    }
+    for key in ["changedRowKey", "fileRowKey", "screenRowKey"] {
+        i["draft"][key] = json!(words);
+    }
+    i["draft"]["sha"] = json!(book_sha(&after.files));
+    let proven = i["map"]["text"]["provenLetters"].as_str().expect("letters").to_owned();
+    i["map"]["text"]["provenLetters"] = json!(proven + "Z");
+    (serde_json::from_value(i).expect("plain"), parent, after)
+}
+
+/// A book that a test made by hand is one of another program, and the list of its files comes from the books themselves.
+#[allow(dead_code)]
+pub fn as_another(input: &mut Input, books: &[&BookSource]) {
+    input.files = check::files_of(books, &input.map).expect("list");
+    input.map.program_id = "another".into();
+}
+
+/// Writes the one page of Marjan's index of diskettes again, after a test changed the list by hand.
+#[allow(dead_code)]
+pub fn disks_again(book: &mut BookSource) {
+    let (list, two) = (&book.files["DISKNRS.DBF"], |d: &[u8], at: usize| usize::from(u16::from_le_bytes([d[at], d[at + 1]])));
+    let (head, width) = (two(list, 8), two(list, 10));
+    let mut keys: Vec<(Vec<u8>, u8)> = (0..list[4]).map(|n| (list[head + usize::from(n) * width + 1..][..5].to_vec(), n + 1)).collect();
+    keys.sort();
+    let index = book.files.get_mut("DISKNR.NTX").expect("index");
+    assert_eq!(index.len(), 2048);
+    index[1024] = keys.len() as u8;
+    for (n, (key, record)) in keys.iter().enumerate() {
+        let at = 1024 + two(index, 1026 + 2 * n);
+        index[at..at + 8].copy_from_slice(&[0, 0, 0, 0, *record, 0, 0, 0]);
+        index[at + 8..at + 13].copy_from_slice(key);
+    }
+}
+
+/// The book of this program gets the files of the sample book without the one with fixed places. Our own programs have their
+/// lists in the checker, so this is a program of its own, and it brings a list of both.
+#[allow(dead_code)]
+pub fn and_more(map: &mut contract::FormMap, more: &str) -> Vec<check::BookFile> {
+    let own = fs::read_to_string(format!("../../programs/{}/files.json", map.program_id)).expect("own list");
+    let mut files: Vec<check::BookFile> = serde_json::from_str(&own).expect("list");
+    files.extend(serde_json::from_str::<Vec<check::BookFile>>(more).expect("more").into_iter().filter(|f| f.file != "SAMPLE.DAT"));
+    map.program_id.push_str("-and-more");
+    files
 }
 
 /// One letter of the address in the saved record is corrected.

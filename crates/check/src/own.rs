@@ -1,6 +1,6 @@
 //! What the old program writes by itself: the day of its own computer, and counters.
-use crate::{Input, Reason, reason, rows, unread, values};
-use contract::{Diff, Folder, JobKind, RowChange, SideKind};
+use crate::{Input, Reason, View, reason, rows};
+use contract::{Diff, JobKind, Row, RowChange, SideKind};
 use serde::{Deserialize, Serialize};
 
 /// The day that the old computer had when the typing began and when it ended, as YYYYMMDD, the way a date column stores it.
@@ -24,36 +24,46 @@ pub const DAY_UNKNOWN: &str = "cannot say: the program writes the day of its com
 /// A known limit: a program that adds a row and leaves the old day in the head is refused. None of ours does that.
 pub const HEAD_KEPT: &str = "this program does not date its file: a row is new and the old day is still in the head";
 
+/// The day that the program wrote into the head of a table.
+pub struct Head {
+    pub file: String,
+    day: [u8; 3],
+    /// It is the day from before.
+    pub kept: bool,
+}
+
+/// Every table with another day in its head, and with `adds` also every one that has a new record. A new record stands where
+/// none lived before: at the end, or in the place of a deleted one.
+pub fn heads(before: &View, after: &View, adds: bool) -> Result<Vec<Head>, Reason> {
+    let mut heads = Vec::new();
+    for old in before.tables() {
+        let Some(new) = after.table(&old.file) else { continue };
+        let (a, b) = (rows::raw(old, before.data(&old.file))?, rows::raw(new, after.data(&old.file))?);
+        let Some((was, now)) = a.head_day().zip(b.head_day()).filter(|_| a.dbf) else { continue };
+        let is_new = |(at, (row, _)): (usize, &(&Row, &[u8]))| !row.deleted && a.places().get(at).is_none_or(|(old, _)| old.deleted);
+        if was != now || adds && b.places().iter().enumerate().any(is_new) {
+            heads.push(Head { file: old.file.clone(), day: now, kept: was == now });
+        }
+    }
+    Ok(heads)
+}
+
 /// Every day that the program wrote is one of `machineDays`.
-pub fn days(i: &Input, before: &Folder, after: &Folder, diff: &Diff, changed: &[RowChange]) -> Result<(), Reason> {
+pub fn days(i: &Input, before: &View, after: &View, diff: &Diff, changed: &[RowChange]) -> Result<(), Reason> {
     let visit = i.job.kind() == JobKind::Desk;
     // Every captured add wrote the number of rows and the day beside it. An undo can bring back a file from before the add.
     let adds = matches!(i.job.kind(), JobKind::Add | JobKind::Desk);
     let days = i.machine_days.as_ref();
     if let Some(d) = days
-        && !(values::is_day(&d.start) && values::is_day(&d.end) && d.start <= d.end)
+        && !(book::is_day(&d.start) && book::is_day(&d.end) && d.start <= d.end)
     {
         return Err(reason("day", "machineDays", "expected two days that exist, as YYYYMMDD, the first one first"));
     }
     let known = || days.ok_or_else(|| reason("day", "machineDays", DAY_UNKNOWN));
-    let mut heads = Vec::new();
-    for old in &before.tables {
-        let head = |folder: &Folder| {
-            let table = rows::raw(folder, &old.file)?;
-            Ok::<_, Reason>(table.dbf.then(|| table.head_day()).flatten().map(|day| (day, table.len())))
-        };
-        let (was, now) = (head(before)?, head(after)?);
-        let written = was.zip(now).filter(|(was, now)| was.0 != now.0 || adds && was.1 != now.1);
-        heads.extend(written.map(|(was, now)| (&old.file, now.0, was.0 == now.0)));
-    }
-    let described = |name: &String| before.tables.iter().any(|t| t.file == *name);
-    for name in before.files.keys().filter(|name| !described(name)) {
-        heads.extend(unread::new_day(name, &before.files, &after.files, adds).map(|(day, kept)| (name, day, kept)));
-    }
-    for (file, day, kept) in heads {
+    for Head { file, day, kept } in heads(before, after, adds)? {
         if !in_head(known()?, day, visit) {
             let why = if kept { HEAD_KEPT } else { "the day in the head of the file is not the day of the computer" };
-            return Err(reason("day", file, why));
+            return Err(reason("day", &file, why));
         }
     }
     // At the desk a person types dates and numbers as well, and the file does not say who wrote them.
@@ -127,7 +137,7 @@ fn in_head(days: &MachineDays, head: [u8; 3], visit: bool) -> bool {
         let year = if year < 100 { century * 100 + year } else { 1900 + year };
         format!("{year:04}{month:02}{day:02}")
     };
-    visit && [&days.start, &days.end].iter().any(|d| days.has(&written(d), true))
+    visit && [&days.start, &days.end].iter().map(|d| written(d)).any(|d| book::is_day(&d) && days.has(&d, true))
 }
 
 /// One more than before, or a mark that is set or taken away.

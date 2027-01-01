@@ -101,6 +101,9 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
         if before != after && (!rule || after.len() < before.len()) {
             return Err(format!("{name} changed"));
         }
+        if before.len() != after.len() && ["POLE.DAT", "KEYSHOP.POS"].contains(&name.as_str()) {
+            return Err(format!("{name} has one length"));
+        }
         if before != after && name.ends_with(".DBF") {
             // The old lines of another table, the fields before them and the mark after them. Only whole lines are new.
             let (start, width, rows) = (number(&before[8..10]), number(&before[10..12]), number(&before[4..8]));
@@ -224,9 +227,19 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
         .collect();
     for rule in map.side_changes.iter().filter(|s| s.kind == SideKind::Index) {
         let (before, after) = (&old.files[&rule.file], &new.files[&rule.file]);
-        // One is the program's list of diskettes, and the other has its own rule below.
-        let another = ["DISKNR.NTX", "KEYSHOP.IDX"].contains(&rule.file.as_str());
-        if !index::good(&rule.file, before, after, &all) || !edit && !another && before == after {
+        let good = match rule.file.as_str() {
+            // It has its own rule below.
+            "KEYSHOP.IDX" => true,
+            // The program's list of diskettes: the number is the first column.
+            "DISKNR.NTX" => {
+                let d = &new.files["DISKNRS.DBF"];
+                let (start, width) = (number(&d[8..10]), number(&d[10..12]));
+                let list: Vec<_> = (0..number(&d[4..8])).map(|n| move |_: &str| d[start + n * width + 1..][..5].to_vec()).collect();
+                index::good(&rule.file, before, after, &list)
+            }
+            _ => index::good(&rule.file, before, after, &all) && (edit || before != after),
+        };
+        if !good {
             return Err(format!("the index {}", rule.file));
         }
     }

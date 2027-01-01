@@ -4,6 +4,10 @@ use contract::{BookSource, BookTable, FixedColumn, FixedLayout, Reader, SideChan
 pub const DBF: &str = "SAMPLE.DBF";
 pub const FIXED: &str = "SAMPLE.DAT";
 
+/// The list of its files, as the checker wants it.
+#[allow(dead_code)]
+pub const FILES: &str = include_str!("sample-files.json");
+
 pub fn allow(file: &str, kind: SideKind) -> SideChange {
     SideChange { file: file.into(), kind, column: None, note: "sample".into() }
 }
@@ -22,6 +26,8 @@ pub fn mixed() -> BookSource {
     dbf[128] = 13;
     dbf.extend_from_slice(b"   1sample         1  23sample          \x1a");
     let mut memo = vec![0; 512];
+    // The next free block.
+    memo[0] = 2;
     memo.extend_from_slice(b"sample\x1a");
     let layout = FixedLayout {
         record_bytes: 10,

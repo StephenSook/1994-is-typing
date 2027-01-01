@@ -132,6 +132,7 @@ fn a_restore_may_bring_back_two_names_that_look_alike() {
     let cell = &mut old.files.get_mut("ADDRESS.TRP").expect("people")[at..at + 40];
     cell.fill(b' ');
     cell[..18].copy_from_slice(b"sample, anil mango");
+    saves::foxpro::index_again(&mut old);
     assert!(run(&restore(&input, &head, &old), &head, &old, Some(&old)).is_ok());
 }
 
@@ -188,6 +189,8 @@ fn a_changed_row_that_is_too_large_is_refused() {
         [&mut a, &mut b].into_iter().for_each(|x| x.tables.push(table.clone()));
         a.files.insert("NOTES.DAT".into(), vec![]);
         b.files.insert("NOTES.DAT".into(), row);
+        let mut input = input.clone();
+        input.files = saves::and_more(&mut input.map, r#"[{ "file": "NOTES.DAT", "role": "table" }]"#);
         run(&desk(&input, &a, &b, &["23", &"A".repeat(len as usize)]), &a, &b, None).map(drop)
     };
     assert_eq!((answer(64, 1), answer(1, 2000)), (Ok(()), Ok(())));

@@ -88,7 +88,6 @@ fn reads_pages_under_a_page() {
     let cdx = read(&d, |_| false).expect("index");
     let found: Vec<_> = cdx.tags[0].entries.iter().map(|(n, k)| (*n, &k[..])).collect();
     assert_eq!(found, [(2, &b"ANNA"[..]), (3, b"BERT"), (1, b"CARL"), (4, b"DORA")]);
-    assert_eq!(cdx.live.iter().copied().collect::<Vec<_>>(), (0..8).map(|n| n * 512).collect::<Vec<_>>());
 }
 
 #[test]

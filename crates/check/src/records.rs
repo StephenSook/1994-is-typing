@@ -1,7 +1,7 @@
 //! The rows of an answer in the words of the form, as a person reads them. For the server only: hidden fields are in here too.
 //!
 //! There is one rule for showing a stored value, `values::display`, and this is where it meets the database.
-use crate::{Reason, indexes, reason, rows, values};
+use crate::{BookFile, Reason, list, prove, reason, rows, values};
 use contract::{BookSource, Checked, Folder, FormMap, Row, RowChange, Table, Vals};
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -50,7 +50,7 @@ fn shown(map: &FormMap, row: &Vals) -> (Vals, Vec<String>) {
     for b in &map.boxes {
         match row.get(&b.column).map(|stored| values::display(b, stored)) {
             // A number has no zeros in front, so a postcode can be shorter than its mask. Its own rule has read it.
-            Some(Ok(value)) if b.number.is_some() || values::in_mask(b, &value) => drop(shown.insert(b.key.clone(), value)),
+            Some(Ok(value)) if values::in_mask(b, &value) || values::short_number(b, &value) => drop(shown.insert(b.key.clone(), value)),
             _ => unread.push(b.key.clone()),
         }
     }
@@ -129,7 +129,7 @@ pub fn boxes_fit(map: &FormMap, table: &Table) -> Result<(), Reason> {
 /// Every live row of the form's file, in the order of the file: the records that a shop starts with.
 /// A map that does not fit the book is an error with a name, because an empty list would look like an empty shop. So is a book
 /// with a broken index: the program itself would not find every record in it.
-pub fn records(book: &BookSource, map: &FormMap) -> Result<Vec<FormRecord>, Reason> {
+pub fn records(book: &BookSource, map: &FormMap, files: &[BookFile]) -> Result<Vec<FormRecord>, Reason> {
     if let Some(problem) = map.problems().first() {
         return Err(reason("map", &map.file, problem));
     }
@@ -139,13 +139,9 @@ pub fn records(book: &BookSource, map: &FormMap) -> Result<Vec<FormRecord>, Reas
     if book.storage_table != map.text.storage.table || !values::letters_known(&map.text) {
         return Err(reason("map", &map.file, "the book and the map name different letter tables"));
     }
-    let folder = rows::read(book)?;
+    let folder = prove::look(&list::of(map, files)?, map, book)?.whole()?.folder;
     let table = rows::table(&folder, &map.file)?;
     boxes_fit(map, table)?;
-    if let Some(r) = book::whole_book(None, &folder).first() {
-        return Err(reason("side", &r.file, &r.why));
-    }
-    indexes::alone(&folder, map)?;
     Ok(table
         .live()
         .map(|row| {

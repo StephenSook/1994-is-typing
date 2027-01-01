@@ -3,24 +3,9 @@ use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOr
 
 /// Year, month and day of a day that exists.
 fn day(s: &str) -> Option<(u32, u32, u32)> {
-    if s.len() != 8 || !s.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let year = s[..4].parse::<u32>().ok()?;
-    let month = s[4..6].parse::<u32>().ok()?;
-    let day = s[6..].parse::<u32>().ok()?;
-    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
-    let last = match month {
-        2 => 28 + u32::from(leap),
-        4 | 6 | 9 | 11 => 30,
-        1..=12 => 31,
-        _ => return None,
-    };
-    (year > 0 && day > 0 && day <= last).then_some((year, month, day))
-}
-
-pub fn is_day(s: &str) -> bool {
-    day(s).is_some()
+    let part = |from: usize, to: usize| s.get(from..to)?.parse().ok();
+    book::is_day(s).then_some(())?;
+    Some((part(0, 4)?, part(4, 6)?, part(6, 8)?))
 }
 
 fn date(rule: &DateRule, s: &str) -> Option<String> {
@@ -122,6 +107,12 @@ pub fn in_mask(b: &BoxRule, s: &str) -> bool {
         }
     }
     letters.next().is_none()
+}
+
+/// A number has no zeros in front, so a postcode can be shorter than its mask. Every other sign still has to fit it.
+pub fn short_number(b: &BoxRule, s: &str) -> bool {
+    let places = b.mask.as_ref().map_or(usize::MAX, |mask| mask.chars().filter(|m| matches!(m, '9' | 'X')).count());
+    b.number.is_some() && (b.mask.is_none() || s.len() <= places && s.bytes().all(|c| c.is_ascii_digit()))
 }
 
 pub fn read(b: &BoxRule, c: &Column, map: &FormMap, row: &Row, want: &str) -> Result<(String, String), Reason> {

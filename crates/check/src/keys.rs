@@ -54,28 +54,6 @@ pub fn capital(c: char) -> char {
     }
 }
 
-/// The letter under the accent, for the languages that we have programs in.
-pub fn without_accent(c: char) -> char {
-    const LETTERS: [(char, &str); 15] = [
-        ('A', "ÀÁÂÃÄÅ"),
-        ('C', "Ç"),
-        ('E', "ÈÉÊË"),
-        ('I', "ÌÍÎÏ"),
-        ('N', "Ñ"),
-        ('O', "ÒÓÔÕÖ"),
-        ('U', "ÙÚÛÜ"),
-        ('Y', "Ý"),
-        ('a', "àáâãäå"),
-        ('c', "ç"),
-        ('e', "èéêë"),
-        ('i', "ìíîï"),
-        ('n', "ñ"),
-        ('o', "òóôõö"),
-        ('u', "ùúûü"),
-    ];
-    LETTERS.iter().find(|(_, all)| all.contains(c)).map_or(c, |(plain, _)| *plain)
-}
-
 /// Compare additions with one another and with every old name, even a name removed in this visit.
 /// Two old names may already look alike. They do not stop an unrelated addition.
 pub fn distinct<'a>(before: &Table, c: &Column, mut added: impl Iterator<Item = &'a str>) -> Result<(), Reason> {
@@ -117,8 +95,9 @@ pub fn brought(c: &Column, map: &FormMap, at_desk: bool, change: &RowChange) -> 
         return Ok(());
     }
     let raw = change.after.as_ref().and_then(|v| v.get(&c.name)).map_or("", String::as_str);
-    if number(raw).is_none() {
-        return Err(reason("key", &change.file, "a new key is not a number"));
+    let places = raw.trim().split_once('.').map_or(0, |(_, part)| part.len());
+    if number(raw).is_none() || places > usize::from(c.places) {
+        return Err(reason("key", &change.file, "a new key is not a number of this column"));
     }
     if at_desk && !as_written(c, map, raw, bytes) {
         return Err(reason("key", &change.file, NOT_AS_WRITTEN));

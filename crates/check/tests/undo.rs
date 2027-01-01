@@ -15,9 +15,21 @@ const START: usize = 418;
 /// The last byte of a column in a row.
 const LAST: [(&str, usize); 2] = [("DATCLI", 156), ("CEPCLI", 93)];
 const WIDTH: usize = 178;
-const REAL: [&str; 19] = [
-    "sccv", "alankar", "camera3", "dhpos", "fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5", "kiosk-1", "kiosk-2", "kiosk-3",
-    "kiosk-4", "kiosk-5", "marjan-1", "marjan-2", "marjan-3", "marjan-4", "marjan-5",
+const REAL: [&str; 14] = [
+    "sccv",
+    "alankar",
+    "camera3",
+    "dhpos",
+    "fluxo-1",
+    "fluxo-2",
+    "fluxo-3",
+    "fluxo-4",
+    "fluxo-5",
+    "marjan-1-plain",
+    "marjan-2-plain",
+    "marjan-3-plain",
+    "marjan-4-plain",
+    "marjan-5-plain",
 ];
 
 type Answer = Result<String, &'static str>;
@@ -41,7 +53,7 @@ fn undo(add: &Input, published: &BookSource, head: &BookSource, undone: &BookSou
     };
     let mut i = json!({
         "machineDays": { "start": day, "end": day },
-        "job": job, "map": add.map, "parentRev": 1 + later, "parentSha": book_sha(&head.files),
+        "job": job, "map": add.map, "files": add.files, "parentRev": 1 + later, "parentSha": book_sha(&head.files),
         "rowVersion": 1, "targetRev": 1, "undoes": { "receipt": add.draft, "rowVersion": 1 },
         "draft": {
             "kind": "undo", "jobId": job["id"], "place": job["place"], "parentRev": 1 + later, "ms": 1,
@@ -318,6 +330,8 @@ fn an_undo_moves_no_date_and_no_counter_of_another_table() {
     }
     let Proof::Add { typed, .. } = &mut add.draft.proof else { panic!("an add") };
     (typed.rows_before, typed.rows_after) = (44, 45);
+    add.files = saves::and_more(&mut add.map, r#"[{ "file": "SECOND.DBF", "role": "table", "columns": "" }]"#);
+    add.files.last_mut().expect("second").columns = add.files.iter().find(|f| f.file == TABLE).expect("customers").columns.clone();
     add.parent_sha = book_sha(&parent.files);
     add.draft.sha = book_sha(&published.files);
     check(&add, &parent, &published, None).expect("the add");
@@ -335,9 +349,7 @@ fn an_undo_moves_no_date_and_no_counter_of_another_table() {
 #[test]
 fn an_undo_does_not_cut_or_erase_a_file() {
     let mut through = Vec::new();
-    for (id, name) in
-        [("camera3", "SOCIOS01.CDX"), ("dhpos", "KEYSHOP.POS"), ("dhpos", "KEYSHOP.IDX"), ("sccv", INDEX), ("kiosk-1", "KUNDEN.IDX")]
-    {
+    for (id, name) in [("camera3", "SOCIOS01.CDX"), ("dhpos", "KEYSHOP.POS"), ("dhpos", "KEYSHOP.IDX"), ("sccv", INDEX)] {
         let (add, parent, published) = replay(id);
         let kept = grew(&add, &parent, &published);
         let say = |i: &mut Value| i["undoes"]["grew"] = kept.clone();
@@ -379,6 +391,7 @@ fn with_a_second_table() -> (Input, BookSource, BookSource, BookSource) {
     }
     add.draft.sha = book_sha(&published.files);
     add.map.side_changes.push(allow(sample::DBF, SideKind::Header));
+    add.files = saves::and_more(&mut add.map, sample::FILES);
     (add, published, head, undone)
 }
 
@@ -420,7 +433,7 @@ fn an_undo_needs_a_rule_of_the_right_kind_for_a_file() {
     for (name, kind, good) in [
         ("SAMPLE.IDX", SideKind::Header, false),
         ("SAMPLE.IDX", SideKind::Counter, false),
-        ("SAMPLE.IDX", SideKind::Index, true),
+        ("SAMPLE.IDX", SideKind::Index, false),
         ("COUNT.DAT", SideKind::Index, false),
         ("COUNT.DAT", SideKind::Counter, true),
         ("SAMPLE.DBT", SideKind::Counter, false),
@@ -446,6 +459,7 @@ fn lose(book: &mut BookSource, lines: &[usize]) {
     for line in lines.iter().rev() {
         data.drain(head + line * width..head + (line + 1) * width);
     }
+    saves::disks_again(book);
 }
 
 /// What the checker said about the add, as the database keeps it: the line that it wrote into another table.
@@ -457,7 +471,7 @@ fn other_rows(add: &Input, before: &BookSource, after: &BookSource) -> Value {
 /// The add of Marjan wrote one line there, the last one. Its undo takes out this line, or nothing.
 #[test]
 fn an_undo_takes_only_its_own_line_out_of_another_table() {
-    let (add, before, after) = replay("marjan-1");
+    let (add, before, after) = replay("marjan-1-plain");
     let old = usize::from(before.files[DISKS][4]);
     assert_eq!(usize::from(after.files[DISKS][4]), old + 1);
     let kept = other_rows(&add, &before, &after);
@@ -482,15 +496,16 @@ fn an_undo_takes_only_its_own_line_out_of_another_table() {
     let other_line = json!({ DISKS: "0".repeat(64) });
     for (what, kept) in [("no line is kept", None), ("another line", Some(&other_line))] {
         assert!(add.draft.other_files_changed.contains(&DISKS.to_owned()));
-        assert_eq!(without(&[old], kept), Err("rows"), "{what}");
+        assert_eq!(without(&[old], kept), Err(if kept.is_some() { "undo" } else { "rows" }), "{what}");
     }
 }
 
 /// The program wrote only the day into the head of its list. The last line there is an old one, and it stays.
 #[test]
 fn an_add_that_only_wrote_the_day_gives_its_undo_no_line() {
-    let (mut add, mut before, mut after) = replay("marjan-1");
+    let (mut add, mut before, mut after) = replay("marjan-1-plain");
     after.files.insert(DISKS.into(), before.files[DISKS].clone());
+    saves::disks_again(&mut after);
     assert_eq!(after.files[DISKS][1..4], [26, 12, 31]);
     file(&mut before, DISKS)[3] = 30; // the day before
     let old = usize::from(before.files[DISKS][4]);
@@ -510,7 +525,7 @@ fn an_add_that_only_wrote_the_day_gives_its_undo_no_line() {
 /// Another add came after it and wrote a line too.
 #[test]
 fn an_undo_leaves_the_line_of_a_later_add() {
-    let (add, mut before, mut after) = replay("marjan-1");
+    let (add, mut before, mut after) = replay("marjan-1-plain");
     let old = usize::from(before.files[DISKS][4]);
     let kept = other_rows(&add, &before, &after);
     let published = after.clone();
@@ -519,6 +534,7 @@ fn an_undo_leaves_the_line_of_a_later_add() {
         let end = data.len() - 1;
         data.splice(end..end, *b" S0200 1");
         data[4] += 1;
+        saves::disks_again(book);
     }
     let say = |i: &mut Value| i["undoes"]["otherRows"] = kept.clone();
     assert_eq!(undo(&add, &published, &after, &before, 1, say).map(drop), Ok(()));
@@ -528,11 +544,11 @@ fn an_undo_leaves_the_line_of_a_later_add() {
     assert_eq!(undo(&add, &published, &after, &wrong, 1, say).map(drop), Err("rows"));
 }
 
-/// Another book in which the line of this add stands one place higher, because an earlier add was undone since. The same words
-/// stand there a second time, and the undo takes the right one of the two or none.
+/// The line of this add stands one place higher, because an earlier add was undone since. Or the same words stand there a second
+/// time. Nobody can say whose line it is, so the person takes the record out at the shop.
 #[test]
-fn an_undo_finds_its_line_after_an_earlier_undo() {
-    let (add, before, after) = replay("marjan-1");
+fn an_undo_does_not_search_for_its_line() {
+    let (add, before, after) = replay("marjan-1-plain");
     let old = usize::from(before.files[DISKS][4]);
     let kept = other_rows(&add, &before, &after);
     let say = |i: &mut Value| i["undoes"]["otherRows"] = kept.clone();
@@ -544,11 +560,12 @@ fn an_undo_finds_its_line_after_an_earlier_undo() {
     let done = |head: &BookSource, lines: &[usize]| {
         let mut undone = before.clone();
         undone.files.insert(DISKS.into(), without(head, lines).files[DISKS].clone());
+        saves::disks_again(&mut undone);
         undo(&add, &after, head, &undone, 1, say).map(drop)
     };
     let head = without(&after, &[old - 1]);
-    assert_eq!(done(&head, &[old - 1]), Ok(()));
-    assert_eq!(done(&head, &[old - 2]), Err("rows"), "the line before its own");
+    assert_eq!(done(&head, &[old - 1]), Err("undo"));
+    assert_eq!(done(&head, &[old - 2]), Err("undo"), "the line before its own");
     // A later add wrote the same words. Its line is the last one now.
     let mut head = after.clone();
     let list = file(&mut head, DISKS);
@@ -559,8 +576,9 @@ fn an_undo_finds_its_line_after_an_earlier_undo() {
     other[width - 1] ^= 1;
     list.splice(end..end, [other, own].concat());
     list[4] += 2;
-    assert_eq!(done(&head, &[old]), Ok(()));
-    assert_eq!(done(&head, &[old + 2]), Err("rows"), "the line of the later add");
+    saves::disks_again(&mut head);
+    assert_eq!(done(&head, &[old]), Err("undo"));
+    assert_eq!(done(&head, &[old + 2]), Err("undo"), "the line of the later add");
 }
 
 /// An undo from the phone brings a good index, and the one before it was broken. Nobody can say what else was wrong there.

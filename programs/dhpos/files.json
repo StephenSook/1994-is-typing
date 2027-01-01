@@ -1,0 +1,11 @@
+[
+  {"file": "KEYSHOP.DAT", "role": "kept", "why": "empty in the book of the maker. We have never seen anything in it"},
+  {"file": "KEYSHOP.IDX", "role": "index", "of": "KEYSHOP.TBL"},
+  {"file": "KEYSHOP.POS", "role": "counter", "size": 37200, "why": "the totals of the register, its clock and the name of the shop"},
+  {"file": "KEYSHOP.TBL", "role": "table"},
+  {"file": "NULL1", "role": "kept", "why": "an empty till slip that came with the program"},
+  {"file": "NULL2", "role": "kept", "why": "an empty till slip that came with the program"},
+  {"file": "POLE.DAT", "role": "words", "size": 80, "why": "the words for the price sign on the counter"},
+  {"file": "TIMING.DAT", "role": "kept", "why": "one number. Nobody has told us what the program does with it"},
+  {"file": "WLSDFKJN.DRY", "role": "words", "why": "the last thing that it printed"}
+]

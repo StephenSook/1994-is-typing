@@ -1,29 +1,7 @@
-use crate::{Reason, keys, reason};
-use contract::{BookSource, Column, Diff, Folder, FormMap, Job, Proof, Row, RowChange, Table};
+use crate::{Reason, reason, tables::is_dbf};
+use contract::{Column, Diff, Folder, FormMap, Job, Proof, Row, RowChange, Table};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
-
-pub fn read(source: &BookSource) -> Result<Folder, Reason> {
-    if let Some(file) = book::twin_key(source) {
-        return Err(reason("key", file, "a live key is missing, unreadable or repeated"));
-    }
-    let folder = book::read_book(source).map_err(|e| reason("file", &e.file, &e.detail))?;
-    let mut count = 0u32;
-    for (table, spec) in folder.tables.iter().zip(&source.tables) {
-        let key = keys::column(table, &spec.key_column)?;
-        let mut seen = BTreeSet::new();
-        for row in table.live() {
-            if row.key.trim().is_empty()
-                || !row.values.contains_key(&spec.key_column)
-                || !seen.insert(keys::identity(&table.file, key, &row.key))
-            {
-                return Err(reason("key", &table.file, "a live key is missing, unreadable or repeated"));
-            }
-            count = count.checked_add(1).ok_or_else(|| reason("file", &table.file, "too many rows"))?;
-        }
-    }
-    Ok(folder)
-}
 
 #[derive(Debug, Default, Serialize)]
 pub struct Changes {
@@ -87,11 +65,13 @@ impl<'a> Raw<'a> {
     }
 }
 
-pub fn raw<'a>(folder: &'a Folder, file: &str) -> Result<Raw<'a>, Reason> {
-    let t = table(folder, file)?;
+pub fn raw_in<'a>(folder: &'a Folder, file: &str) -> Result<Raw<'a>, Reason> {
+    raw(table(folder, file)?, folder.files.get(file).map_or(&[], Vec::as_slice))
+}
+
+pub fn raw<'a>(t: &'a Table, data: &'a [u8]) -> Result<Raw<'a>, Reason> {
     let bad = || reason("file", &t.file, "cannot locate the raw rows");
-    let data = folder.files.get(&t.file).ok_or_else(bad)?;
-    let dbf = t.columns.first().is_some_and(|c| matches!(c.kind.as_str(), "C" | "N" | "F" | "D" | "L" | "M"));
+    let dbf = is_dbf(t);
     let width = t.columns.iter().try_fold(usize::from(dbf), |n, c| n.checked_add(c.len as usize)).filter(|n| *n > 0).ok_or_else(bad)?;
     let size = width.checked_mul(t.rows.len()).ok_or_else(bad)?;
     let header = if dbf {
@@ -107,7 +87,7 @@ pub fn raw<'a>(folder: &'a Folder, file: &str) -> Result<Raw<'a>, Reason> {
 fn index(folder: &Folder) -> Result<Index<'_>, Reason> {
     let mut index = Index::new();
     for t in &folder.tables {
-        index.extend(raw(folder, &t.file)?.live().map(|(r, bytes)| ((t.file.as_str(), r.key.as_str()), (r, bytes))));
+        index.extend(raw_in(folder, &t.file)?.live().map(|(r, bytes)| ((t.file.as_str(), r.key.as_str()), (r, bytes))));
     }
     Ok(index)
 }

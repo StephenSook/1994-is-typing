@@ -6,7 +6,7 @@ mod saves;
 
 use check::{Input, book_sha, check};
 use contract::BookSource;
-use sample::{DBF, FIXED, mixed};
+use sample::{DBF, FILES, FIXED, mixed};
 use saves::{edit_of, edited, replay};
 use serde_json::{Value, json};
 
@@ -134,6 +134,7 @@ fn with_memo(key: &str, old: &str, new: &str) -> Books {
     let mut parent = mixed();
     parent.files.get_mut("SAMPLE.DBT").expect("memo").resize(1024, 0);
     parent.files.get_mut("SAMPLE.DBT").expect("memo").extend(b"sample\x1a");
+    parent.files.get_mut("SAMPLE.DBT").expect("memo")[0] = 3;
     let table = parent.files.get_mut(DBF).expect("table");
     table[4] = 3;
     table.splice(150..150, *b"   5sample         1");
@@ -156,6 +157,8 @@ fn with_memo(key: &str, old: &str, new: &str) -> Books {
     name(&mut i["map"]["boxes"][0]);
     (i["map"]["file"], i["map"]["keyColumn"], i["draft"]["file"]) = (json!(DBF), json!("ID"), json!(DBF));
     i["map"]["sideChanges"] = json!([{"file": DBF, "kind": "memo", "column": "NOTE", "note": "sample"}]);
+    i["map"]["programId"] = json!("sample");
+    i["files"] = serde_json::from_str(FILES).expect("list");
     i["job"]["values"] = json!({ "name": new });
     i["job"]["editsRow"]["key"] = json!(key);
     i["job"]["editsRow"]["seenHash"] = json!(check::seen_hash(&[("name".to_owned(), old.to_owned())].into()));
@@ -214,12 +217,13 @@ fn an_edit_may_move_a_counter_but_not_to_nonsense() {
 fn a_box_reads_only_the_type_it_was_made_for() {
     // The type or the decimal places of a column, by its place in the field list, in both books.
     let column = |id: &str, field: usize, byte: usize, new: u8| {
-        let mut save = value(replay(id));
-        let file = save.0["map"]["file"].as_str().expect("file").to_owned();
-        for book in [&mut save.1, &mut save.2] {
+        let (mut input, mut parent, mut after) = replay(id);
+        let file = input.map.file.clone();
+        for book in [&mut parent, &mut after] {
             book.files.get_mut(&file).expect("table")[32 + 32 * field + byte] = new;
         }
-        save
+        saves::as_another(&mut input, &[&parent, &after]);
+        value((input, parent, after))
     };
     let birthday = 8;
     assert_eq!(column("sccv", birthday, 11, b'D').1.files, replay("sccv").1.files, "the birthday is a date");

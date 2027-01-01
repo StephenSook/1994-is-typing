@@ -33,8 +33,6 @@ pub struct Cdx<'a> {
     /// The header of the list of names, without its first twelve bytes.
     pub shape: &'a [u8],
     pub tags: Vec<Tag<'a>>,
-    /// The start of every block of 512 bytes that is in use.
-    pub live: BTreeSet<u32>,
 }
 
 fn two(d: &[u8], at: usize) -> Option<usize> {
@@ -45,12 +43,12 @@ fn four(d: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(d.get(at..at + 4)?.try_into().ok()?))
 }
 
-/// `is_number` says whether an expression makes numbers. Their keys end in zeros and not in spaces.
+/// The whole file is proven: every block of 512 bytes is used once. `is_number` says whether an expression makes numbers. Their keys end in zeros and not in spaces.
 pub fn read<'a>(d: &'a [u8], is_number: impl Fn(&str) -> bool) -> Option<Cdx<'a>> {
     if !d.len().is_multiple_of(PAGE) {
         return None;
     }
-    let mut file = File { d, live: BTreeSet::new(), free: BTreeSet::new() };
+    let mut file = File { d, live: BTreeSet::new() };
     let names = file.tag(0, Vec::new(), &is_number)?;
     // The list of names is an index too, without a rule. Its records are the places of the other headers.
     if !names.expression.is_empty() {
@@ -60,13 +58,13 @@ pub fn read<'a>(d: &'a [u8], is_number: impl Fn(&str) -> bool) -> Option<Cdx<'a>
     for (at, name) in names.entries {
         tags.push(file.tag(at, name, &is_number)?);
     }
-    (!tags.is_empty() && file.free.is_disjoint(&file.live)).then_some(Cdx { shape: names.shape, tags, live: file.live })
+    // Every block of the file is in use. None of the real ones has a free block.
+    (!tags.is_empty() && file.live.len() * PAGE == d.len()).then_some(Cdx { shape: names.shape, tags })
 }
 
 struct File<'a> {
     d: &'a [u8],
     live: BTreeSet<u32>,
-    free: BTreeSet<u32>,
 }
 
 impl<'a> File<'a> {
@@ -93,12 +91,8 @@ impl<'a> File<'a> {
         }
         let words = head.get(PAGE..)?.get(two(head, 508)?..)?;
         let expression = std::str::from_utf8(words.split(|&b| b == 0).next()?).ok()?;
-        let spare = four(head, 4)?;
-        if spare != 0 && spare != NOTHING {
-            if !(spare as usize).is_multiple_of(PAGE) || spare as usize >= self.d.len() {
-                return None;
-            }
-            self.free.insert(spare);
+        if ![0, NOTHING].contains(&four(head, 4)?) {
+            return None;
         }
         let mut tree = Tree { key_len, fill: if is_number(expression) { 0 } else { b' ' }, entries: Vec::new(), leaves: Vec::new() };
         tree.walk(self, four(head, 0)?, true, DEEPEST)?;

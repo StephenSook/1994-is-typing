@@ -3,20 +3,24 @@ mod files;
 mod index_key;
 mod indexes;
 mod keys;
+mod list;
 mod own;
+mod prove;
 mod records;
 mod rows;
+mod tables;
 mod typed;
 mod undo;
 mod unread;
 mod values;
+pub use list::{BookFile, Role, Tag, files_of, has_list};
 pub use own::{DAY_UNKNOWN, HEAD_KEPT, MachineDays};
 pub use records::{FormRecord, Record, Records, records};
 pub use undo::Undoes;
-pub use unread::undated;
 pub use values::{display, fits};
 
 use contract::{BookSource, Checked, Diff, Field, FormMap, Job, JobKind, Place, Proof, ReceiptDraft, Vals};
+use prove::View;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,6 +40,9 @@ pub struct Input {
     pub map: FormMap,
     #[serde(default)]
     pub fields: Vec<Field>,
+    /// Which files the book has. Only for a program that we learned: our own ones have a list inside the checker.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<BookFile>,
     pub parent_rev: u32,
     pub parent_sha: String,
     pub row_version: Option<u32>,
@@ -68,6 +75,12 @@ pub struct Answer {
     pub other_rows: OtherRows,
     /// What this entry added to the length of each file that is no described table. Keep it with `otherRows`, as `undoes.grew`.
     pub grew: Grew,
+    /// Indexes that were broken before this visit at the desk and that are whole now.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub repaired: Vec<String>,
+    /// Files that this visit at the desk changed and that nobody has read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changed_not_read: Vec<String>,
     pub receipt: ReceiptDraft,
 }
 
@@ -108,10 +121,18 @@ pub fn check(input: &Input, parent: &BookSource, new: &BookSource, target: Optio
 }
 
 /// For the learner only, which tries a program out and does not hear which day its old computers have.
-/// Every rule but the one about days. An answer of this function is no reason to keep a book.
-pub fn check_but_the_days(input: &Input, parent: &BookSource, new: &BookSource) -> Result<(), Vec<Reason>> {
-    verify(input, parent, new, None, false).map(drop).map_err(|e| vec![e])
+/// Every rule but the one about days. An answer of this function is no reason to keep a book. It names the files that got a
+/// record and kept the day from before in the head: nobody can say that this save was dated.
+pub fn check_but_the_days(input: &Input, parent: &BookSource, new: &BookSource) -> Result<Vec<String>, Vec<Reason>> {
+    let undated = || {
+        verify(input, parent, new, None, false)?;
+        let list = list::of(&input.map, &input.files)?;
+        unread::undated(&prove::look(&list, &input.map, parent)?, &prove::look(&list, &input.map, new)?)
+    };
+    undated().map_err(|e| vec![e])
 }
+
+const WAS_BROKEN: &str = "the index was broken before this job, so nobody can say that the record is found";
 
 fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&Files>, days: bool) -> Result<Answer, Reason> {
     let Input { job, map, draft, .. } = i;
@@ -156,20 +177,40 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         }
         _ => return Err(reason("request", "kind", "unsupported job or wrong draft kind")),
     };
-    let before = rows::read(parent)?;
-    let after = rows::read(new)?;
-    records::boxes_fit(map, rows::table(&after, &map.file)?)?;
-    let (diff, row_changes) = if job.kind() == JobKind::Undo {
-        undo::changes(i, parent, &before, &after, target)?
+    let list = list::of(map, &i.files)?;
+    let kind = job.kind();
+    // Only the program at the desk can make a broken index again. A restore goes back to a book that is proven, from any one.
+    let before = match kind {
+        JobKind::Desk => prove::look(&list, map, parent)?,
+        JobKind::Restore => prove::rows_only(parent)?,
+        _ => {
+            prove::look(&list, map, parent)?.whole().map_err(|r| if r.code == "side" { reason("side", &r.about, WAS_BROKEN) } else { r })?
+        }
+    };
+    // What is wrong with an index of the new book is said after everything else, because a wrong row makes its index wrong too.
+    let after = prove::look(&list, map, new)?;
+    let published = match (kind, target) {
+        (JobKind::Undo, Some(files)) => Some(prove::look(&list, map, &BookSource { files: files.clone(), ..parent.clone() })?.whole()?),
+        _ => None,
+    };
+    records::boxes_fit(map, rows::table(&after.folder, &map.file)?)?;
+    let (diff, row_changes) = if kind == JobKind::Undo {
+        undo::changes(i, &before.folder, &after.folder, target.zip(published.as_ref()))?
     } else {
-        rows::changes(&before, &after, map, bulk)?
+        rows::changes(&before.folder, &after.folder, map, bulk)?
     };
-    // At the desk a person may change any table of the program, and a book from outside is a new book.
-    let other_rows = match job.kind() {
-        JobKind::Add | JobKind::Edit | JobKind::Undo => unread::check(i, parent, new, target)?,
-        _ => OtherRows::new(),
+    let other_rows = match kind {
+        JobKind::Add | JobKind::Edit | JobKind::Undo => {
+            files::check(i, &list, &before, &after, published.as_ref())?;
+            unread::check(i, &before, &after, published.as_ref())?
+        }
+        JobKind::Restore => OtherRows::new(),
+        _ => {
+            unread::whole_book(&before, &after)?;
+            OtherRows::new()
+        }
     };
-    let grew = if job.kind() == JobKind::Add { files::grew(parent, new) } else { Grew::new() };
+    let grew = if kind == JobKind::Add { files::grew(&list, &before, &after) } else { Grew::new() };
     // The receipt says that every other row stayed the same. So a date or a counter that the program moves
     // by itself is only allowed in the row of this entry, or in a table of its own.
     if !bulk {
@@ -178,31 +219,22 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
             return Err(reason("rows", &map.file, "another row changed"));
         }
     }
-    if job.kind() != JobKind::Restore {
-        files::check(i, parent, new)?;
-    }
     // A restore gives back bytes that were accepted once.
-    let by_program = matches!(job.kind(), JobKind::Desk | JobKind::Undo);
-    if bulk && job.kind() != JobKind::Restore {
-        if let Some(r) = book::whole_book(by_program.then_some(&before), &after).first() {
-            return Err(reason("side", &r.file, &r.why));
-        }
-        for (table, spec) in before.tables.iter().zip(&parent.tables) {
+    if matches!(kind, JobKind::Desk | JobKind::Import) {
+        for (table, spec) in before.folder.tables.iter().zip(&parent.tables) {
             let added = row_changes.added.iter().filter(|r| r.file == table.file).map(|r| r.key.as_str());
             let key = keys::column(table, &spec.key_column)?;
             keys::distinct(table, key, added)?;
             for change in row_changes.added.iter().chain(&row_changes.changed).filter(|r| r.file == table.file) {
-                keys::brought(key, map, by_program, change)?;
+                keys::brought(key, map, kind == JobKind::Desk, change)?;
             }
         }
     }
     let unchanged = diff.rows_before.saturating_sub((row_changes.changed.len() + row_changes.deleted.len()) as u32);
-    let proof = if bulk { row_changes.proof(job)? } else { typed::proof(i, &before, &after, &diff)? };
-    if job.kind() != JobKind::Restore {
-        indexes::check(&before, &after, map, matches!(job.kind(), JobKind::Desk | JobKind::Import))?;
-    }
+    let proof = if bulk { row_changes.proof(job)? } else { typed::proof(i, &before.folder, &after.folder, &diff)? };
+    let after = after.whole()?;
     // A book from outside carries the days of another computer, and a restore gives back days that were accepted once.
-    if !matches!(job.kind(), JobKind::Restore | JobKind::Import) {
+    if !matches!(kind, JobKind::Restore | JobKind::Import) {
         if days {
             own::days(i, &before, &after, &diff, &row_changes.changed)?;
         }
@@ -224,7 +256,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         return Err(reason("draft", &map.file, "the draft differs from the checked receipt"));
     }
     Ok(Answer {
-        kind: job.kind(),
+        kind,
         shop_id: job.shop_id().into(),
         map_version: map.version,
         parent_sha,
@@ -232,10 +264,12 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         table_sha: map.text.storage.table_sha.clone(),
         unchanged,
         diff,
-        records: records::of_changes(map, &row_changes, &before, &after),
+        records: records::of_changes(map, &row_changes, &before.folder, &after.folder),
         row_changes,
         other_rows,
         grew,
+        repaired: if kind == JobKind::Desk { before.broken.clone() } else { Vec::new() },
+        changed_not_read: if kind == JobKind::Desk { files::changed(&list, &before, &after) } else { Vec::new() },
         receipt,
     })
 }

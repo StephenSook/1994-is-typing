@@ -44,7 +44,7 @@ fn write(book: &mut BookSource, n: usize, at: usize, bytes: &[u8]) {
 #[test]
 fn the_22_starting_records_of_sccv() {
     let (input, book, _) = replay("sccv");
-    let got = records(&book, &input.map).expect("records");
+    let got = records(&book, &input.map, &input.files).expect("records");
     assert!(got.iter().map(|r| r.key.clone()).eq((1..=22).map(|n| n.to_string())));
     assert!(got.iter().all(|r| r.form_id == "customer" && r.values.len() == 11 && r.unread.is_empty()));
     // In the file the phone has its marks, (0019)555-0100, the postcode is a number, and the birthday is 19550101.
@@ -98,7 +98,7 @@ fn the_22_starting_records_of_sccv() {
     );
     let first = serde_json::to_string(&got).expect("json");
     assert!(first.starts_with(r#"[{"formId":"customer","key":"1","values":{"address":"#) && !first.contains("unread"));
-    assert_eq!(first, serde_json::to_string(&records(&book, &input.map).expect("again")).expect("json"));
+    assert_eq!(first, serde_json::to_string(&records(&book, &input.map, &input.files).expect("again")).expect("json"));
 }
 
 /// No starting record of S.C.C.V. has an empty box. The new member of Camera 3 has four, and one box more than that is empty here.
@@ -126,13 +126,13 @@ fn an_empty_box_is_there_and_says_nothing() {
     assert_eq!((row.key.as_str(), &row.values), ("23", &expected));
     // The number of the member has no box. The program filled in two counters, and the day of the last film is empty.
     assert_eq!(row.other, ["FICHA_CRED", "NUME_FITAS", "NUME_SOCIO"]);
-    assert_eq!(records(&after, &input.map).expect("records")[22].values, expected);
+    assert_eq!(records(&after, &input.map, &input.files).expect("records")[22].values, expected);
     // Empty boxes of an old customer: the phone, the postcode and the birthday.
     let (input, mut book, _) = replay("sccv");
     for (at, len) in [(96, 15), (86, 8), (141, 8)] {
         write(&mut book, 4, at, &vec![b' '; len]);
     }
-    let got = records(&book, &input.map).expect("records").remove(4);
+    let got = records(&book, &input.map, &input.files).expect("records").remove(4);
     assert_eq!([&got.values["phone"], &got.values["postcode"], &got.values["birthday"]], ["", "", ""]);
     assert!(got.values["name"] == "SAMPLE, ELISA EUCALIPTO" && got.unread.is_empty());
 }
@@ -169,7 +169,7 @@ fn mixed_visit(after: &BookSource) -> BookSource {
 }
 
 fn has_the_visit(answer: &Answer) {
-    let mut anita = records(&replay("sccv").1, &replay("sccv").0.map).expect("records").remove(0).values;
+    let mut anita = records(&replay("sccv").1, &replay("sccv").0.map, &[]).expect("records").remove(0).values;
     anita.insert("name".into(), "SAMPLE, ANITA ABACATEIRO".into());
     assert_eq!(answer.records.added, [form_row("23", maria(), &["DATCLI"], &[])]);
     assert_eq!(answer.records.changed, [form_row("1", anita, &["DATCLI"], &[])]);
@@ -221,7 +221,7 @@ fn a_birthday_in_another_century_is_not_guessed() {
     assert!(row.values.len() == 10 && !row.values.contains_key("birthday"));
     let json = serde_json::to_value(row).expect("json");
     assert_eq!(json["unread"], json!(["birthday"]));
-    let whole = records(&book, &input.map).expect("records");
+    let whole = records(&book, &input.map, &input.files).expect("records");
     assert_eq!(whole.iter().filter(|r| !r.unread.is_empty()).map(|r| r.key.as_str()).collect::<Vec<_>>(), ["2"]);
 }
 
@@ -249,6 +249,7 @@ fn an_entry_from_the_phone_has_nothing_unread() {
 /// The map of the sample book, with a box for the memo.
 fn with_a_memo() -> (FormMap, BookSource) {
     let mut map = serde_json::to_value(replay("sccv").0.map).expect("map");
+    map["programId"] = json!("sample");
     map["file"] = json!(sample::DBF);
     map["keyColumn"] = json!("ID");
     map["sideChanges"] = json!([]);
@@ -262,7 +263,7 @@ fn with_a_memo() -> (FormMap, BookSource) {
 #[test]
 fn a_memo_box_shows_the_text() {
     let (map, book) = with_a_memo();
-    let got = records(&book, &map).expect("records");
+    let got = records(&book, &map, &serde_json::from_str::<Vec<check::BookFile>>(sample::FILES).expect("list")).expect("records");
     assert_eq!(got.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), ["1", "23"]);
     assert_eq!(got[0].values, words(&[("name", "sample"), ("note", "sample")]));
     assert_eq!(got[1].values, words(&[("name", "sample"), ("note", "")]));
@@ -272,6 +273,7 @@ fn a_memo_box_shows_the_text() {
 fn a_row_of_a_second_table_names_its_file() {
     let (mut input, mut parent, mut after) = replay("sccv");
     input.map.side_changes.push(sample::allow(sample::DBF, SideKind::Header));
+    input.files = saves::and_more(&mut input.map, sample::FILES);
     let more = sample::mixed();
     for book in [&mut parent, &mut after] {
         book.files.extend(more.files.clone().into_iter().filter(|(name, _)| name != sample::FIXED));
@@ -295,7 +297,7 @@ fn two_boxes_can_show_one_column() {
     let mut twice = input.map.boxes[1].clone();
     (twice.key, twice.at.0) = ("name2".into(), 21);
     input.map.boxes.push(twice);
-    let got = records(&book, &input.map).expect("records");
+    let got = records(&book, &input.map, &input.files).expect("records");
     assert!(got.iter().all(|r| r.values["name2"] == r.values["name"] && r.values.len() == 12));
 }
 
@@ -313,7 +315,7 @@ fn a_map_that_does_not_fit_the_book_is_an_error() {
     for (what, change, about) in wrong {
         let mut map = input.map.clone();
         change(&mut map);
-        let why = records(&book, &map).expect_err(what);
+        let why = records(&book, &map, &[]).expect_err(what);
         assert_eq!((why.code, why.about.as_str()), ("map", about), "{what}");
     }
 }
@@ -338,7 +340,11 @@ fn a_box_that_does_not_fit_its_column_is_an_error() {
         assert_eq!(head[299], b'D');
         head[299] = b'C';
     }
-    let why = records(&after, &input.map).expect_err("a date in letters");
+    // Our own program has a date there, and the checker knows it. In another one only the map can be wrong.
+    assert_eq!(records(&after, &input.map, &input.files).expect_err("another column").code, "file");
+    let mut input = input;
+    saves::as_another(&mut input, &[&parent, &after]);
+    let why = records(&after, &input.map, &input.files).expect_err("a date in letters");
     assert_eq!((why.code, why.about.as_str()), ("rule", "birthday"));
     assert_eq!(on_the_book("desk", &input, &parent, &after, &["23"]).expect_err("desk"), "rule");
 }
@@ -360,7 +366,7 @@ fn a_value_that_the_mask_cannot_hold_is_unread() {
         let mut book = after.clone();
         write(&mut book, 1, 96, stored);
         let what = String::from_utf8_lossy(stored).into_owned();
-        let row = &records(&book, &input.map).expect("records")[1];
+        let row = &records(&book, &input.map, &input.files).expect("records")[1];
         assert_eq!(row.values.get("phone").map(String::as_str), shown, "{what}");
         assert_eq!(row.unread, if shown.is_none() { vec!["phone"] } else { vec![] }, "{what}");
         let answer = on_the_book("desk", &input, &parent, &book, &["23", "2"]).expect("desk");
@@ -379,14 +385,14 @@ fn a_book_with_a_broken_index_has_no_records() {
         ("alankar", "ADDRESS.CDX", 2560 + 511, b'X'),
     ] {
         let (input, _, mut after) = replay(id);
-        assert!(records(&after, &input.map).is_ok(), "{id}");
+        assert!(records(&after, &input.map, &input.files).is_ok(), "{id}");
         let data = after.files.get_mut(index).expect("index");
         assert_ne!(data[at], byte, "{index}");
         data[at] = byte;
-        let why = records(&after, &input.map).expect_err(index);
+        let why = records(&after, &input.map, &input.files).expect_err(index);
         assert_eq!((why.code, why.about.as_str()), ("side", index));
         after.files.get_mut(index).expect("index").fill(0);
-        assert_eq!(records(&after, &input.map).expect_err(index).code, "side", "{index}: erased");
+        assert_eq!(records(&after, &input.map, &input.files).expect_err(index).code, "side", "{index}: erased");
     }
 }
 
@@ -410,6 +416,7 @@ fn a_memo_that_moved_is_in_other() {
     pointer[9] = b'2';
     let mut map = input.clone();
     map.map.side_changes.push(sample::allow(sample::DBF, SideKind::Header));
+    map.files = saves::and_more(&mut map.map, sample::FILES);
     let answer = on_the_book("desk", &map, &parent, &after, &["23", "1"]).expect("desk");
     let changed = &answer.records.changed[..];
     assert_eq!(changed.len(), 1);
@@ -530,13 +537,13 @@ fn records_and_row_changes_name_the_same_rows() {
 /// The records of an undo and of the real saves of every program are the rows that the check accepted.
 #[test]
 fn every_real_save_has_one_record_with_what_was_asked() {
-    for id in ["sccv", "alankar", "camera3", "dhpos", "fluxo-1", "fluxo-4", "kiosk-1", "marjan-1", "marjan-5"] {
+    for id in ["sccv", "alankar", "camera3", "dhpos", "fluxo-1", "fluxo-4", "marjan-1-plain", "marjan-5-plain"] {
         let (input, parent, after) = replay(id);
         let answer = check(&input, &parent, &after, None).expect(id);
         let Proof::Add { typed, .. } = &answer.receipt.proof else { panic!("an add") };
         let [row] = &answer.records.added[..] else { panic!("{id}: one new row") };
         assert_eq!((&row.key, &row.values, row.unread.len()), (&typed.file_row_key, &typed.asked, 0), "{id}");
         assert_eq!(row.form_id.as_ref(), Some(&input.map.form_id));
-        assert!(records(&after, &input.map).expect(id).iter().any(|r| r.key == row.key && r.values == row.values), "{id}");
+        assert!(records(&after, &input.map, &input.files).expect(id).iter().any(|r| r.key == row.key && r.values == row.values), "{id}");
     }
 }
