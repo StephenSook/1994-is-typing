@@ -7,7 +7,7 @@ export type Rules = {
   proof: 'read_job' | 'every answer' | 'line too';
   /** A higher version of an entry makes the answers about it late. */
   news: boolean;
-  /** A moment in which the client may have missed a word makes every answer late and takes every proof: a gap, an unreadable frame, a line that ended or opened. */
+  /** A moment in which the client may have missed a word makes every answer late and takes every proof: a gap, an unreadable frame, a line that ended. */
   missed: boolean;
   /** A picture does the same, and what it does not name is not said any more. */
   picture: boolean;
@@ -21,6 +21,10 @@ export type Rules = {
   notSaved: boolean;
   /** Two different receipts of one version and one right mean "could not tell". The late one is compared too. */
   compares: 'late too' | 'on time' | 'no';
+  /** Two receipts of one version are forgotten only with a higher version. Or the next good answer ends the doubt. */
+  doubt: 'a higher version' | 'a good answer';
+  /** An entry that the last picture did not name is asked about, also when it stands at "could not tell". */
+  unnamed: boolean;
   /** Other rights take every value and every proof away, and make every answer late that began before. */
   rights: boolean;
   /** A 401 or a 410 ends the session: what the shop gave goes, and every answer of it is thrown away. */
@@ -40,7 +44,7 @@ export type Rules = {
 /** What happens in the database, one transaction after the other. Each one changes some jobs, and its messages go out in every order. J is the entry of this client, K another one on its screen, U the undo of J, R and Q two restores. */
 export type Job = 'J' | 'K' | 'U' | 'R' | 'Q';
 export type Script = readonly Partial<Record<Job, string>>[];
-type Budget = { reads: number; pictures: number; breaks: number; lost: number; slow: number; hints: number; unreadable: number; hurt: number; twisted: number; ends: number; refusals: number; ages: number };
+type Budget = { reads: number; pictures: number; breaks: number; lost: number; slow: number; hints: number; unreadable: number; hurt: number; twisted: number; ends: number; refusals: number; ages: number; restarts: number };
 /** rights: the highest number that comes. shared: another phone made the job of the same draft. blind: nobody can read the target of an undo. together: how many questions may be on their way at once. also: undos and restores that stand on the screen too. local: the practice copy, where the worker that keeps the book is at the other end of the line. */
 export type Size = Budget & { script: Script; rights: number; shared: boolean; blind: boolean; together: number; also: readonly Job[]; local: boolean };
 /** a: a final word never stands against a word that arrived, also not with its time. b: it ends with the truth. c: no value that the person may not see. e: a final word comes only from a read_job with nothing in between. w: a final word without a time never stands when the client may have missed something. */
@@ -59,8 +63,8 @@ type Word = { k: 'job' | 'picture'; job: number; t: number; r: number; out: numb
 type Call = { job: number; t: number; r: number; c: number; late: boolean; old: boolean; over: boolean; gone: boolean; dead: boolean };
 /** What stands on the screen: "checking again", the state with the time of its proof ("Saved at 10:32"), or the plain state. */
 const enum On { asks, timed, plain }
-/** cannot: 1 two receipts under this version, 2 one that nobody can read. shown: the rights under which its values came, 0 without values. print: rights and receipt of what the client compares with, 0 without one. */
-type Entry = { v: number; on: On; cannot: 0 | 1 | 2; shown: number; print: number };
+/** cannot: 1 two receipts under this version, 2 one that nobody can read. shown: the rights under which its values came, 0 without values. print: rights and receipt of what the client compares with, 0 without one. must: the last picture did not name it, and nobody has answered since. */
+type Entry = { v: number; on: On; cannot: 0 | 1 | 2; shown: number; print: number; must: boolean };
 /** need: 1 the client asked for a picture, 2 it waits for the first one of a line. out: nobody is signed in. */
 type Client = { e: Entry[]; heard: number[]; r: number; need: 0 | 1 | 2; gap: boolean; mine: boolean; out: boolean };
 type World = {
@@ -79,8 +83,8 @@ type World = {
   wrong: '' | 'e' | 'c';
 };
 
-const NOBODY: Entry = { v: 0, on: On.asks, cannot: 0, shown: 0, print: 0 };
-const NOTHING: Budget = { reads: 0, pictures: 0, breaks: 0, lost: 0, slow: 0, hints: 0, unreadable: 0, hurt: 0, twisted: 0, ends: 0, refusals: 0, ages: 0 };
+const NOBODY: Entry = { v: 0, on: On.asks, cannot: 0, shown: 0, print: 0, must: false };
+const NOTHING: Budget = { reads: 0, pictures: 0, breaks: 0, lost: 0, slow: 0, hints: 0, unreadable: 0, hurt: 0, twisted: 0, ends: 0, refusals: 0, ages: 0, restarts: 0 };
 
 export function model(size: Size, rules: Rules) {
   const { script } = size;
@@ -99,7 +103,8 @@ export function model(size: Size, rules: Rules) {
   /** A final word stands there, with its time or without. */
   const says = (me: Client, job: number) => { const e = me.e[job]!; return !e.cannot && e.on !== On.asks && isFinal(job, e.v); };
   const plain = (me: Client, job: number) => says(me, job) && me.e[job]!.on === On.plain;
-  const down = (w: World) => !w.open && !w.line.length && w.me.need === 2 && !w.me.gap;
+  /** A line counts only after its first picture. */
+  const down = (w: World) => w.me.need === 2;
 
   // The client. `late` are the entries whose answers on their way are late now.
   type Heard = { me: Client; late: number[] };
@@ -125,26 +130,28 @@ export function model(size: Size, rules: Rules) {
     return { me: back({ ...me, heard: me.heard.map((x, n) => (n === job - 2 ? Math.max(x, v) : x)) }, touched), late: touched };
   }
   const moment = (me: Client): Heard => (rules.missed ? { me: back(me, followed), late: followed } : { me, late: [] });
-  const newRights = (me: Client, r: number): Client => { const now = back(me, followed); return { ...now, r, e: now.e.map((e) => ({ ...e, shown: 0, print: 0 })) }; };
+  const newRights = (me: Client, r: number): Client => { const now = back(me, followed); return { ...now, r, e: now.e.map((e) => ({ ...e, shown: 0, print: 0, ...(e.cannot === 2 && { cannot: 0 as const, on: On.asks }) })) }; };
 
   function hears(before: Client, w: Word | 'beat' | 'unreadable'): Heard {
-    if (w === 'unreadable') return moment({ ...before, gap: false, need: 1 });
+    /** A client without a first picture still waits for that one. */
+    const wants = before.need === 2 ? 2 : 1;
+    if (w === 'unreadable') return moment({ ...before, gap: false, need: wants });
     if (w !== 'beat' && w.k === 'picture') {
-      const first = before.need === 2 && !before.gap;
       let me: Client = { ...(before.gap ? moment(before).me : before), gap: false, need: 0 };
       if (w.r > me.r) me = rules.rights ? newRights(me, w.r) : { ...me, r: w.r };
       for (const job of followed) {
         const out = w.out & (1 << job) || !at(job, w.t);
         if (!out) me = hint(me, job, at(job, w.t), true).me;
         if (size.local || !rules.picture) continue;
-        // After the first picture of a line a word with its time may stay for 2 seconds, while the client asks.
-        if (says(me, job)) { if (!first || me.e[job]!.on === On.plain) me = back(me, [job]); } else if (out && !me.e[job]!.cannot && (me.e[job]!.v || (!job && me.mine))) me = change(me, job, { on: On.asks });
+        if (out && rules.unnamed && me.e[job]!.v) me = change(me, job, { must: true });
+        // A word with its time stays. It says nothing about what came after it.
+        if (says(me, job)) { if (me.e[job]!.on === On.plain) me = back(me, [job]); } else if (out && !me.e[job]!.cannot && (me.e[job]!.v || (!job && me.mine))) me = change(me, job, { on: On.asks });
       }
       const late = new Set(rules.picture || before.gap ? followed : []);
       for (const job of operations) if (!(w.out & (1 << job)) && at(job, w.t)) { const now = operation(me, job, at(job, w.t)); me = now.me; now.late.forEach((n) => late.add(n)); }
       return { me, late: [...late] };
     }
-    const missed = before.gap ? moment({ ...before, gap: false, need: 1 }) : { me: before, late: [] };
+    const missed = before.gap ? moment({ ...before, gap: false, need: wants }) : { me: before, late: [] };
     if (w === 'beat') return missed;
     const now = followed.includes(w.job) ? hint(missed.me, w.job, at(w.job, w.t), true) : { me: missed.me, late: [] };
     const more = operation(now.me, w.job, at(w.job, w.t));
@@ -170,18 +177,18 @@ export function model(size: Size, rules: Rules) {
     const print = c.r + 4 * c.c;
     const other = v === e.v && proves && c.c < 2 && !dropped && e.print > 0 && e.print % 4 === c.r && e.print !== print;
     if (v > e.v) { all.add(job); me = change(me, job, { ...NOBODY, v }); }
-    if (other && (rules.compares === 'late too' || (rules.compares === 'on time' && !late))) { all.add(job); return told(change(me, job, { cannot: 1, shown: 0 })); }
+    if (other && (rules.compares === 'late too' || (rules.compares === 'on time' && !late))) { all.add(job); return told(change(me, job, { cannot: 1, shown: 0, ...(!late && { must: false }) })); }
     if (proves && c.c < 2 && !dropped && (rules.compares === 'late too' || !late)) me = change(me, job, { print });
     if (late) { if (rules.questions === 2) all.add(job); if (!rules.news) all.delete(job); return told(me); }
-    if (v === e.v && e.cannot === 1) return told(me);
-    if (c.c === 2 && state(job, v) === 'saved') return told(change(me, job, { on: On.plain, cannot: 2, shown: 0 }));
-    return told(change(me, job, { on: offline && isFinal(job, v) && rules.offline === 'with its time' ? On.timed : On.plain, cannot: 0, shown: c.c < 2 ? c.r : 0 }));
+    if (v === e.v && e.cannot === 1 && rules.doubt === 'a higher version') return told(change(me, job, { must: false }));
+    if (c.c === 2 && isFinal(job, v)) return told(change(me, job, { on: On.plain, cannot: 2, shown: 0, must: false }));
+    return told(change(me, job, { on: offline && isFinal(job, v) && rules.offline === 'with its time' ? On.timed : On.plain, cannot: 0, shown: c.c < 2 ? c.r : 0, must: false }));
   }
 
   /** The client asks by itself only about what it cannot say. */
   function asks(w: World, job: number): boolean {
     const e = w.me.e[job]!;
-    if (size.local || w.me.out || e.cannot || e.on === On.plain || (e.on === On.timed && w.me.need === 2) || !(e.v || (job === 0 && w.me.mine && !w.send))) return false;
+    if (size.local || w.me.out || (!e.must && (e.cannot || e.on === On.plain)) || (e.on === On.timed && w.me.need === 2) || !(e.v || (job === 0 && w.me.mine && !w.send))) return false;
     const all = w.calls.filter((c) => !c.over);
     const waits = all.filter((c) => c.job === job);
     return all.length < size.together && (rules.questions === 1 ? !waits.length : waits.length < 2 && waits.every((c) => c.late));
@@ -270,6 +277,7 @@ export function model(size: Size, rules: Rules) {
       if (left.hints) for (const job of operations) if (!followed.includes(job)) for (let t = 1; t <= w.t; t++) if (JOBS[job]! in script[t - 1]! && state(job, at(job, t)) === 'saved') can(`arrives: an answer about ${NAME[JOBS[job]!]} itself, from moment ${t}`, spend(after(tell(w, touches(job, t), t, 0), operation(me, job, at(job, t)), at(job, t) > me.heard[job - 2]! ? touches(job, t) : []), 'hints'));
       if (left.refusals) for (let t = 1; t <= w.t; t++) if ('J' in script[t - 1]! && state(0, at(0, t)) === 'undone') can(`arrives: a 409 not_saved about the entry, from moment ${t}`, spend(after(tell(w, [0], t, 0), rules.notSaved ? { me: state(0, me.e[0]!.v) === 'saved' ? back(me, [0]) : me, late: [0] } : { me, late: [] }, [0]), 'refusals'));
       if (left.breaks && w.open) can('the line breaks', spend(breaks(w), 'breaks'));
+      if (left.restarts) can('the app is closed and opened', { ...spend(breaks(w), 'restarts'), calls: [], send: undefined, seen: none, me: { ...timed(me), need: 2, gap: false, heard: [0, 0, 0], e: timed(me).e.map((e) => ({ ...e, shown: 0, print: 0 })) } });
       if (left.ends) {
         const now = timed(me);
         const own: Entry = { ...now.e[0]!, shown: 0, print: 0 };
@@ -289,7 +297,7 @@ export function model(size: Size, rules: Rules) {
     if (w.open && me.gap && !w.line.length) can('arrives: a beat', after({ ...tell(w, followed, Math.max(0, w.hole), 0), past: Math.max(w.past, w.hole), hole: -1 }, hears(me, 'beat'), followed));
     if (!w.open && !w.line.length) {
       if (!down(w)) can('client: the line has ended', breaks(w));
-      else for (const p of pictures(w)) can(`client: opens a new line, with ${p.say}`, mark({ ...w, open: true, line: [p.word] }, rules.missed ? followed : [], followed));
+      else for (const p of pictures(w)) can(`client: opens a new line, with ${p.say}`, mark({ ...w, open: true, line: [p.word] }, [], []));
     }
     w.calls.forEach((c, i) => {
       if (c.dead) return;
@@ -329,20 +337,21 @@ export function model(size: Size, rules: Rules) {
   function broken(w: World): Broken | undefined {
     const { me } = w;
     for (const job of followed) if (says(me, job) && !me.out && (w.told[job] !== me.e[job]!.v || w.twist[job] === me.e[job]!.v)) return 'a';
+    if (!size.local && down(w) && followed.some((job) => plain(me, job))) return 'w';
     if (w.wrong === 'c') return 'c';
     if (w.wrong && !size.local) return 'e';
-    for (const job of followed) if (plain(me, job) && (at(job, w.past) > me.e[job]!.v || (down(w) && at(job, w.t) !== me.e[job]!.v))) return 'w';
+    for (const job of followed) if (plain(me, job) && at(job, w.past) > me.e[job]!.v) return 'w';
     for (const job of followed) { const e = me.e[job]!; if (e.shown && (e.shown < w.toldR || me.out)) return 'c'; }
     if (me.out && followed.some((job) => job && me.e[job]!.v)) return 'c';
   }
   /** When nothing can happen any more, the screen has to show the truth, and no picture may be missing. An entry that the client never heard of is not on its screen. Without a session nobody can be asked. */
-  const atEnd = (w: World) => w.me.out || (!w.me.need && followed.every((job) => w.me.e[job]!.cannot || (!w.me.e[job]!.v && !(job === 0 && w.me.mine && at(0, w.t))) || (screen(w.me, job) === state(job, at(job, w.t)) && w.me.e[job]!.on === On.plain)));
+  const atEnd = (w: World) => w.me.out || (!w.me.need && followed.every((job) => (w.me.e[job]!.cannot && w.me.e[job]!.v === at(job, w.t)) || (!w.me.e[job]!.v && !(job === 0 && w.me.mine && at(0, w.t))) || (screen(w.me, job) === state(job, at(job, w.t)) && w.me.e[job]!.on === On.plain)));
 
   const none = JOBS.map(() => 0);
   /** A line has just opened, and its first picture is on its way. */
   const begin: World = {
     t: 0, r: 1, open: true, line: [{ k: 'picture', job: 0, t: 0, r: 1, out: 0 }], calls: [], send: undefined, calm: false, deaf: false, told: none, toldR: 1, past: 0, hole: -1, seen: none, twist: none, wrong: '',
-    left: { reads: size.reads, pictures: size.pictures, breaks: size.breaks, lost: size.lost, slow: size.slow, hints: size.hints, unreadable: size.unreadable, hurt: size.hurt, twisted: size.twisted, ends: size.ends, refusals: size.refusals, ages: size.ages },
+    left: { reads: size.reads, pictures: size.pictures, breaks: size.breaks, lost: size.lost, slow: size.slow, hints: size.hints, unreadable: size.unreadable, hurt: size.hurt, twisted: size.twisted, ends: size.ends, refusals: size.refusals, ages: size.ages, restarts: size.restarts },
     me: { e: JOBS.map(() => NOBODY), heard: [0, 0, 0], r: 1, need: 2, gap: false, mine: false, out: false },
   };
 
@@ -350,12 +359,12 @@ export function model(size: Size, rules: Rules) {
   const key = (w: World) => {
     const { me, left: l } = w;
     const call = (c: Call) => c.job + 8 * (c.t + 1 + 8 * (c.r + 4 * (c.c + 4 * (+c.late + 2 * (+c.old + 2 * (+c.over + 2 * (+c.gone + 2 * +c.dead)))))));
-    const entry = (e: Entry) => e.v + 8 * (e.on + 4 * (e.cannot + 4 * (e.shown + 4 * e.print)));
+    const entry = (e: Entry) => e.v + 8 * (e.on + 4 * (e.cannot + 4 * (e.shown + 4 * (+e.must + 2 * e.print))));
     const five = (list: number[]) => list.reduce((m, x) => m * 8 + x, 0);
     return String.fromCharCode(
       w.t + 8 * (w.r + 4 * (+w.open + 2 * (+w.calm + 2 * (+w.deaf + 2 * (w.toldR + 4 * (me.need + 4 * (+me.out + 2 * +me.gap))))))), (w.wrong ? (w.wrong === 'e' ? 1 : 2) : 0) + 4 * (w.past + 8 * (w.hole + 1 + 8 * (me.r + 4 * +me.mine))),
       five(w.told), five(w.twist), five(me.heard), ...followed.flatMap((job) => [entry(me.e[job]!), w.seen[job]!]),
-      l.reads + 4 * (l.pictures + 4 * (l.breaks + 4 * (l.lost + 4 * (l.slow + 4 * (l.hints + 4 * l.unreadable))))), l.hurt + 4 * (l.twisted + 4 * (l.ends + 4 * (l.refusals + 4 * l.ages))), ...(w.send ? [1, call(w.send)] : [0]), w.calls.length,
+      l.reads + 4 * (l.pictures + 4 * (l.breaks + 4 * (l.lost + 4 * (l.slow + 4 * (l.hints + 4 * l.unreadable))))), l.hurt + 4 * (l.twisted + 4 * (l.ends + 4 * (l.refusals + 4 * (l.ages + 4 * l.restarts)))), ...(w.send ? [1, call(w.send)] : [0]), w.calls.length,
       ...w.calls.map(call), ...w.line.map((x) => +(x.k === 'picture') + 2 * (x.job + 8 * (x.t + 8 * (x.r + 4 * x.out)))),
     );
   };
