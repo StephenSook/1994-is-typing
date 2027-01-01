@@ -80,6 +80,8 @@ It finds the name of a key and the words beside it: `F2=Delete`, `<F2> Delete`, 
 
 A question gets Yes only when its own words are harmless and nothing near it is dangerous. For words that we do not know, the learner presses nothing. A person must read the whole question.
 
+This part and the next two hold for the learner that runs on our computer. The page that learns in the browser is weaker: it asks the gate only before the first letter of a text, and it does not ask for the proof of the box. It works on a practice copy only.
+
 Text goes only into a proven box of the form. The lit line of a menu looks like a box, and one letter there can start "delete all". So the same gate asks for proof before each text:
 
 - The cursor stands in the place, and the learner saw the form open.
