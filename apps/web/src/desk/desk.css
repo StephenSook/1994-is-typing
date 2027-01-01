@@ -15,7 +15,7 @@
 .bar .bar-sound { display: grid; place-items: center; margin-inline-start: auto; }
 .bar .bar-stand + .bar-sound { margin-inline-start: 0; }
 [data-layout='phone'] .bar .bar-sound { margin-inline-start: 0; padding: 0; }
-[data-layout='phone'] .bar .menu > button { padding: 0 9px; }
+[data-layout='phone'] .bar .menu > button { padding: 0 8px; }
 /* The bar is 48 pixels with its line. A finger may also use the line. */
 [data-layout='phone'] .bar > button, [data-layout='phone'] .menu > button { min-height: 48px; margin-bottom: -2px; }
 [data-layout='phone'] .menu-list button { min-height: 48px; }

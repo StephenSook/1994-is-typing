@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { expect, test, type Shop } from './shop.ts';
 
 test.use({ viewport: { width: 360, height: 800 } });
@@ -113,6 +114,21 @@ test('both menus fit at 360 pixels with normal and double text', async ({ page, 
       expect.soft(box.y + box.height, `${name} ${size}`).toBeLessThanOrEqual(800);
       await page.keyboard.press('Escape');
     }
+  }
+});
+
+// Only larger letters may take a second line.
+test('the bar is one line at 360 pixels in every language', async ({ browser }) => {
+  const languages = ['en', ...readdirSync(new URL('../../../apps/web/src/words/locales', import.meta.url)).filter((file) => file.endsWith('.ts')).map((file) => file.slice(0, -3))];
+  expect(languages.length).toBeGreaterThan(10);
+  for (const locale of languages) {
+    const page = await browser.newPage({ locale });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    await expect(page.locator('.bar .menu')).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    expect.soft((await page.locator('.bar').boundingBox())!.height, locale).toBe(48);
+    await page.close();
   }
 });
 
