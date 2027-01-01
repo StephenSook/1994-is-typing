@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
 # Learns one form of an old program in closed copies: no internet, four at a time. Says exactly why when it cannot.
 #   ./scripts/learn programs/sccv --run "set CLIPPER=F40;SCCV.EXE" --letters 860 --menu Enter --out ~/shop/learned/sccv
-#   ./scripts/learn share <private folder> --to <folder>   lets a form go out, or names the fields that hold it back
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-if [ "${1:-}" = share ]; then
-  shift
-  exec python3 -B "$here/learn/share.py" "$@"
-fi
 (cd "$here" && rustup run stable cargo build --quiet --locked -p finder)
 exec python3 -B "$here/learn/learn.py" "$@"

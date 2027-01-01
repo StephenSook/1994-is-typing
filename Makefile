@@ -11,7 +11,6 @@ guards:
 	python3 -B spikes/js-dos/test_build.py
 	python3 -B learn/test_fetch.py
 	python3 -B learn/test_private.py
-	python3 -B learn/test_share.py
 	python3 -B learn/test_walk.py
 
 web:
