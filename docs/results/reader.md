@@ -4,7 +4,7 @@
 
 | Walk | Result |
 |---|---|
-| One save | Good. All four boxes said their names, each state was spoken once, and nobody said "Saved" while the check was held back |
+| One save | Good. All four boxes said their names, each state that stood for 1.5 seconds or longer was spoken once, and nobody said "Saved" while the check was held back |
 | Every box | Good. All nine boxes said their names |
 | The page of the proof | Good. Each heading was spoken in its place, with its level |
 | Save with nothing in it | Fault: the keyboard goes to Name, but "Fill in Name" is not spoken. VoiceOver only offers a menu with more content |
