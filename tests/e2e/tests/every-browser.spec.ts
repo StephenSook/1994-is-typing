@@ -160,6 +160,8 @@ test('an undo waits for its preview, and the keyboard alone is enough', async ({
   await expect(group.getByRole('button', { name: 'Keep it' })).toBeFocused();
   await expect(shop.answer).toContainText('Saved');
   await group.getByRole('button', { name: 'Undo' }).focus();
+  // The question has to stand there long enough to be read.
+  await expect(group.getByRole('button', { name: 'Undo' })).toHaveAttribute('aria-disabled', 'false');
   await page.keyboard.press('Enter');
   await expect(shop.answer).toContainText('This entry was undone');
 });
