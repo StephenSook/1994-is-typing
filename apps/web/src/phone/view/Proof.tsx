@@ -1,7 +1,7 @@
 import type { ReceiptView, Vals } from '@1994/contract';
 import { useId, useState } from 'react';
 import { useWords } from '../../words/use';
-import { boxesRight, foundRight, fourChecks, seenOf, shownRight, type Told } from './checks';
+import { boxesRight, foundRight, fourChecks, screenRight, seenOf, type Told } from './checks';
 import { Cross, Tick } from './marks';
 
 /** What stands behind Saved: the checks, and each box three times. Closed until somebody wants to know. `sent` = what this phone sent. The machine fills other boxes by itself. */
@@ -30,7 +30,7 @@ export function Proof({ receipt, form, sent }: { receipt: ReceiptView; form: Tol
                   <strong>{form.fields.find((x) => x.key === f.key)!.label}</strong>
                   <dl>
                     {Object.hasOwn(sent, f.key) && <div><dt>{t('sent')}</dt><dd><bdi>{f.asked}</bdi></dd></div>}
-                    <div data-ok={f.notSeenOnScreen || shownRight(f, form)}><dt>{t('shown')}</dt><dd><bdi>{f.shown}</bdi></dd></div>
+                    <div data-ok={screenRight(f, form)}><dt>{t('shown')}</dt><dd><bdi>{f.shown}</bdi></dd></div>
                     <div data-ok={foundRight(f, form)}><dt>{t('found')}</dt><dd><bdi>{f.found}</bdi></dd></div>
                   </dl>
                 </li>

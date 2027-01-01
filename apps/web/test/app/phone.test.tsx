@@ -1,13 +1,15 @@
-import { act, screen as page, waitFor, within } from '@testing-library/react';
+import { act, render, screen as page, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { statusOf } from '../../src/app/usePhone';
 import { customer, sccv } from '../../src/app/programs/sccv';
 import { box, job, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
-import { fourChecks } from '../../src/phone/view/checks';
+import { boxesRight, fourChecks } from '../../src/phone/view/checks';
 import { replaceAt, twinOf } from '../../src/phone/view/letters';
+import { Proof } from '../../src/phone/view/Proof';
 import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
+import { WordsContext } from '../../src/words/use';
 import { plain } from '../look/see';
 import { ID, maria, mine, openPage } from './open-page';
 
@@ -184,6 +186,12 @@ it('the checks come from the receipt, so a lost letter or a lost row shows', asy
   expect(fourChecks({ ...whole, kind: 'undo', rowsBefore: 23, rowsAfter: 22, fields: [] }, t)).toEqual([]);
   const hides = { ...whole, fields: whole.fields.map(({ shown, ...f }) => (f.key === 'name' ? { ...f, notSeenOnScreen: true } : { ...f, shown })) };
   expect(fourChecks(hides, t)[0]).toMatchObject({ ok: true, words: expect.stringContaining('10/10') as string });
+  // The mark excuses a picture that is missing, and never one that says something else.
+  const other = { ...whole, fields: whole.fields.map((f) => (f.key === 'name' ? { ...f, shown: 'BOB', notSeenOnScreen: true } : f)) };
+  expect(fourChecks(other, t)[0]).toMatchObject({ ok: false, words: expect.stringContaining('10/11') as string });
+  expect(boxesRight(other)).toBe(10);
+  const { container } = render(<WordsContext value={await loadWords('en')}><Proof receipt={other} form={customer} sent={mine().send} /></WordsContext>);
+  expect([...container.querySelectorAll('[data-ok=false] bdi')].map((e) => e.textContent)).toEqual(['BOB']);
 });
 
 it('old_refusal_stays_in_its_language', async () => {

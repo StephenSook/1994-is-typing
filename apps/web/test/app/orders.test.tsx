@@ -201,15 +201,23 @@ it.each(['the right to see it', 'the shop', 'the shop, and practice begins'])('6
   expect(JSON.stringify([page.session.mine(), [...all.all]])).not.toMatch(/SAMPLE, ANN|RECIFE/);
 });
 
-it('7. an open list of what an undo takes away goes with the right to see it', async () => {
+/** What tells the page that this person may see more or less: the door, or only a higher number in a picture while the door says the same as before. */
+const told = {
+  'the door': (all: ReturnType<typeof browser>, sees: 'everything' | 'no_screen') => { all.gate.door = door(sees); return 1; },
+  'a higher number': (() => { let rights = 1; return () => ++rights; })(),
+};
+const WAYS = Object.keys(told) as (keyof typeof told)[];
+const under = (rightsVersion: number, picture: Bare) => ({ ...picture, rightsVersion }) as Bare;
+
+it.each(WAYS)('7. by %s: an open list of what an undo takes away goes with the right to see it', async (way) => {
   const all = browser();
   const preview: UndoPreview = { previewId: '5fa9664a-42b8-4e89-b572-0000000000aa', targetJobId: ID, expectedHead: 8, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '901', before: { name: 'SECRET, BOB' }, after: null, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER } as never;
   all.others.preview_undo = async () => preview;
   const page = await proven(all);
   await page.tap('Undo');
   await waitFor(() => expect(page.view.container.textContent).toContain('SECRET, BOB'));
-  all.gate.door = door('no_screen');
-  await page.again();
+  const less = told[way](all, 'no_screen');
+  if (way === 'the door') await page.again(); else await page.hear(under(less, table([saved()], 8, 20)));
   expect(page.view.container.textContent).not.toContain('SECRET, BOB');
 });
 
@@ -345,14 +353,6 @@ it('18. the same digits in another order of day and month are another day, and g
   await page.tap('Save');
   expect(sent(all.calls).at(-1)!.job).toMatchObject({ values: { city: 'NATAL', birthday: '03/04/90' } });
 });
-
-/** What tells the page that this person may see more or less: the door, or only a higher number in a picture while the door says the same as before. */
-const told = {
-  'the door': (all: ReturnType<typeof browser>, sees: 'everything' | 'no_screen') => { all.gate.door = door(sees); return 1; },
-  'a higher number': (() => { let rights = 1; return () => ++rights; })(),
-};
-const WAYS = Object.keys(told) as (keyof typeof told)[];
-const under = (rightsVersion: number, picture: Bare) => ({ ...picture, rightsVersion }) as Bare;
 
 it.each(WAYS)('%s: the search goes when this person may see more or less: no row that was found before, and no answer that was asked for before', async (way) => {
   const all = browser();
