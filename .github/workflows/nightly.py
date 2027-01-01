@@ -37,7 +37,7 @@ KINDS = {
         ("RUNS", "FIRST"), r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)"),
     "web": Kind(
         ".", 4000, ["pnpm", "--filter", "web", "exec", "vitest", "run", "test/whole/whole.test.ts", "--reporter=verbose"],
-        ("WHOLE_RUNS", "WHOLE_SEED"), r"\u2713.*\b{runs} random stories()", r"\bseed (\d+), after"),
+        ("WHOLE_RUNS", "WHOLE_SEED"), r'\u2713.*\b{runs} random stories[\s\S]*\["status \w+",(\d+)\]', r"\bseed (\d+), after"),
     # One start number is one long walk here. A failure names the round, and the walk up to that round repeats it.
     "rust": Kind(
         ".", 400_000, ["rustup", "run", "stable", "cargo", "test", "--release", "--locked", "-p", "check", "--test", "random_saves", "--", "--nocapture"],
@@ -57,6 +57,12 @@ def spelled(kind, runs, first):
     return f"{inside}{kind.env[0]}={runs} {kind.env[1]}={first} {words}"
 
 
+def counted(kind, runs, said):
+    """What really happened in these days, as the test counted it: steps, states or saves. The number of days alone is only what we asked for."""
+    found = re.search(kind.played.format(runs=runs), said)
+    return int(found.group(1)) if found else 0
+
+
 def play(kind, runs, first, limit=None):
     """True when all days were good. The words of the test come back too. None: it did not end in time."""
     env = dict(os.environ, NO_COLOR="1", **{kind.env[0]: str(runs), kind.env[1]: str(first)})
@@ -65,13 +71,16 @@ def play(kind, runs, first, limit=None):
     report = folder / kind.report if kind.report else None
     before = report.stat().st_mtime_ns if report and report.exists() else 0
     print(f"\n$ {spelled(kind, runs, first)}", flush=True)
-    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out:
+    with tempfile.TemporaryDirectory() as box, tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out:
+        # The web test writes there what happened in its stories.
+        log = pathlib.Path(box, "log")
+        env["WHOLE_LOG"] = str(log)
         try:
             code = subprocess.run(kind.command, cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=limit).returncode
         except subprocess.TimeoutExpired:
             code = None
         out.seek(0)
-        said = out.read()
+        said = out.read() + (log.read_text(encoding="utf-8") if log.exists() else "")
     # Only a report of this run counts. One from before would say that all went well.
     if report and report.exists() and report.stat().st_mtime_ns != before:
         said += "\n" + report.read_text(encoding="utf-8", errors="replace")
@@ -112,8 +121,7 @@ def night(name, kind, runs, first):
     print(said[-20_000:])
     took = f"{time.monotonic() - start:.0f} s"
     what = f"{name}: {runs} from {first}"
-    played = re.search(kind.played.format(runs=runs), said)
-    if good and played:
+    if good and counted(kind, runs, said):
         tell(f"{what}, all good, {took}.")
         return 0
     if good:
@@ -149,7 +157,7 @@ def selftest():
         "hit=first<=bad<first+runs\n"
         "if how=='silent' and hit: sys.exit('it broke')\n"
         "if how=='dull': sys.exit('never happened: saved')\n"
-        "if how!='empty': print(f'RANDOM runs {runs} steps {runs*30}')\n"
+        "if how!='empty': print(f'RANDOM runs {runs} steps {0 if how==\"still\" else runs*30}')\n"
         "if hit: sys.exit(f'A promise: 1 runs, seeds [{bad}]')\n")
     made = []
 
@@ -164,6 +172,7 @@ def selftest():
             (537, "named", 1, ["Start number 537 repeats it: RUNS=1 FIRST=537", "failed again"]),
             (537, "silent", 1, ["Start number 537 repeats it"]),
             (0, "empty", 1, ["nothing shows"]),
+            (0, "still", 1, ["nothing shows"]),
             (0, "dull", 1, ["names no single number"]),
         ]:
             must(night("fake", fake(bad, how), 100, 500) == red and all(w in made[-1] for w in words), f"{how}: {made[-1:]}")
@@ -174,6 +183,11 @@ def selftest():
         ("android", "A the phone said saved: 3 runs, seeds [77, 91]", 77), ("iphone", 'recorded an issue: "E words went: 1 runs, seeds [1000123]"', 1000123),
         ("web", "2 of 200\nseed 1000007, after save cut\nexpected", 1000007), ("rust", "WRONG 2 sccv: a row twice: key (round 4711)", 4711)]:
         must(int(re.search(KINDS[name].bad, said).group(1)) == day, name)
+    # And when they are green. Each line must hold a count of what really happened, and a zero in it is no pass.
+    for name, said in [
+        ("android", "RANDOM runs 70 steps {} seen {{}}"), ("iphone", "RANDOM runs 70 steps {} seen "), ("rust", "70 saves, {} accepted, 9 good"),
+        ("web", ' \u2713 test/whole/whole.test.ts > 70 random stories, and after 2ms\n[["two tabs",3],["status saved",{}]]')]:
+        must(counted(KINDS[name], 70, said.format(41)) == 41 and not counted(KINDS[name], 70, said.format(0)) and not counted(KINDS[name], 71, said.format(41)), f"{name}: what counts as played")
     for name, kind in KINDS.items():
         parts = [(first_of(name, n, p, 4, kind.runs), kind.runs) for n in range(1, 4) for p in range(1, 5)]
         step = 1 if name == "rust" else kind.runs
