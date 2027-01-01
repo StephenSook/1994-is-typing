@@ -3,8 +3,7 @@ mod saves;
 
 use check::{Input, book_sha, check};
 use contract::{BookSource, Proof};
-use saves::{edit_of, edited, replay};
-use serde_json::json;
+use saves::{edit_of, edited, foxpro::index_again, replay, whole_book};
 
 /// A runner that believes what the file says: its hash, its list of files and its three keys all follow the file.
 #[track_caller]
@@ -33,6 +32,7 @@ fn member(number: &[u8; 5]) -> (Input, BookSource, BookSource) {
     let (input, parent, mut after) = replay("camera3");
     let at = parent.files[SOCIOS].len(); // the old end mark is the delete mark of the new row
     after.files.get_mut(SOCIOS).expect("members")[at..at + 5].copy_from_slice(number);
+    index_again(&mut after);
     (input, parent, after)
 }
 
@@ -73,6 +73,7 @@ fn two_old_rows_with_one_number_stop_the_book() {
     let last = parent.files[SOCIOS].len() - 1 - 300;
     for book in [&mut parent, &mut after] {
         book.files.get_mut(SOCIOS).expect("members")[last + 1..last + 6].copy_from_slice(b"00021");
+        index_again(book);
     }
     assert_eq!(answer(&input, &parent, &after, "23"), Err("key"));
 }
@@ -155,6 +156,7 @@ fn a_desk_visit_does_not_respell_a_number() {
         let last = parent.files[SOCIOS].len() - 1 - 300;
         assert_eq!(&data[last + 1..last + 6], b"   22");
         data[last + 1..last + 6].copy_from_slice(number);
+        index_again(&mut after);
         let keys: Vec<_> = [added, "23", gone].into_iter().filter(|k| !k.is_empty()).collect();
         whole_book("desk", &input, &parent, &after, &keys)
     };
@@ -163,6 +165,55 @@ fn a_desk_visit_does_not_respell_a_number() {
     assert_eq!(desk(b"  122", "22", "122"), Ok(()));
     assert_eq!(desk(b"00022", "22", "00022"), Err("key"));
     assert_eq!(desk(b" 22.0", "22", "22.0"), Err("key"));
+}
+
+/// Stars are what dBase leaves of a number that did not fit. The number is lost, so nobody can find the record again.
+#[test]
+fn a_whole_book_brings_no_new_key_that_is_not_a_number() {
+    let (input, parent, after) = replay("camera3");
+    let last = parent.files[SOCIOS].len() - 1 - 300;
+    let with = |number: &[u8; 5]| {
+        let mut book = after.clone();
+        book.files.get_mut(SOCIOS).expect("members")[last + 1..last + 6].copy_from_slice(number);
+        index_again(&mut book);
+        book
+    };
+    for kind in ["desk", "import"] {
+        assert_eq!(whole_book(kind, &input, &parent, &with(b"  122"), &["122", "23", "22"]), Ok(()), "{kind}");
+        for number in [b"*****", b"  1e3", b"  -  "] {
+            let key = String::from_utf8_lossy(number).trim().to_owned();
+            let mut keys = [key.as_str(), "23"];
+            keys.sort_unstable();
+            assert_eq!(whole_book(kind, &input, &parent, &with(number), &[keys[0], keys[1], "22"]), Err("key"), "{kind} {key}");
+        }
+        // One that was there before we came does not stop the work of today.
+        let (mut old, mut now) = (parent.clone(), with(b"*****"));
+        old.files.get_mut(SOCIOS).expect("members")[last + 1..last + 6].copy_from_slice(b"*****");
+        index_again(&mut old);
+        assert_eq!(whole_book(kind, &input, &old, &now, &["23"]), Ok(()), "{kind}");
+        now.files.get_mut(SOCIOS).expect("members")[last + 10] ^= 1;
+        index_again(&mut now);
+        assert_eq!(whole_book(kind, &input, &old, &now, &["23", "*****"]), Ok(()), "{kind}");
+    }
+}
+
+/// At the desk the program itself writes the number, so a new one has its shape. A book from outside may be older than that.
+#[test]
+fn a_desk_visit_writes_a_number_as_the_program_does() {
+    let (input, parent, after) = replay("camera3");
+    let last = parent.files[SOCIOS].len() - 1 - 300;
+    for (number, keys) in [
+        (b"00122", &["00122", "23", "22"][..]),
+        (b"122  ", &["122", "23", "22"]),
+        (b" +122", &["+122", "23", "22"]),
+        (b"22   ", &["23", "22"]),
+    ] {
+        let mut book = after.clone();
+        book.files.get_mut(SOCIOS).expect("members")[last + 1..last + 6].copy_from_slice(number);
+        index_again(&mut book);
+        assert_eq!(whole_book("desk", &input, &parent, &book, keys), Err("key"), "{keys:?}");
+        assert_eq!(whole_book("import", &input, &parent, &book, keys), Ok(()), "{keys:?}");
+    }
 }
 
 const STOCK: &str = "KEYSHOP.TBL";
@@ -230,6 +281,7 @@ fn set_name(book: &mut BookSource, at: usize, name: &str) {
     let cell = &mut book.files.get_mut("ADDRESS.TRP").expect("people")[at..at + 40];
     cell.fill(b' ');
     cell[..name.len()].copy_from_slice(name.as_bytes());
+    index_again(book);
 }
 
 #[test]
@@ -297,29 +349,6 @@ fn random_names_in_whole_books() {
     println!("{good} distinct names accepted, {} ambiguous names refused", rounds - good);
 }
 
-/// A job about the whole book, with the rows that changed: first the new ones, then the ones that are gone.
-fn whole_book(kind: &str, input: &Input, before: &BookSource, after: &BookSource, keys: &[&str]) -> Result<(), &'static str> {
-    let mut i = serde_json::to_value(input).expect("input");
-    let sha = book_sha(&after.files);
-    let others: Vec<_> = after.files.iter().filter(|(n, b)| **n != input.map.file && before.files[*n] != **b).map(|(n, _)| n).collect();
-    let job = i["job"].as_object_mut().expect("job");
-    job.retain(|k, _| ["id", "deviceId", "shopId", "place", "placeVersion"].contains(&k.as_str()));
-    let version = job["placeVersion"].as_u64().expect("version");
-    let more = if kind == "desk" { json!({"sessionId": "visit"}) } else { json!({"uploadSha": sha, "expectedHead": 0}) };
-    job.extend(more.as_object().expect("object").clone());
-    job.insert("kind".into(), kind.into());
-    let mut draft = json!({
-        "kind": kind, "jobId": job["id"], "place": job["place"], "parentRev": 0, "ms": 1,
-        "sha": sha, "otherFilesChanged": others, "changedRowKeys": keys
-    });
-    if kind == "import" {
-        draft["newPlaceVersion"] = (version + 1).into();
-    }
-    i["draft"] = draft;
-    i["parentSha"] = book_sha(&before.files).into();
-    check(&serde_json::from_value(i).expect("input"), before, after, None).map(drop).map_err(|e| e[0].code)
-}
-
 /// Every table we ship gives one letter to one byte, so two names that read the same are stored the same.
 #[test]
 fn no_letter_has_two_bytes() {
@@ -330,5 +359,42 @@ fn no_letter_has_two_bytes() {
                 assert_eq!(table.byte(letter), Some(byte), "{name} {letter:?}");
             }
         }
+    }
+}
+
+/// The person in the last old row is called `old`, and the new one is called `new`.
+fn two_people(old: &str, new: &str) -> Result<(), &'static str> {
+    let (mut input, mut parent, mut after) = replay("alankar");
+    input.map.text.proven_letters += "ßµ";
+    let table = text::Table::by_name(&input.map.text.storage.table).expect("table");
+    let bytes = |name: &str| name.chars().map(|c| table.byte(c).expect("letter")).collect::<Vec<u8>>();
+    let end = parent.files["ADDRESS.TRP"].len() - 1;
+    let width = after.files["ADDRESS.TRP"].len() - parent.files["ADDRESS.TRP"].len();
+    let write = |book: &mut BookSource, row: usize, name: &str| {
+        let cell = &mut book.files.get_mut("ADDRESS.TRP").expect("people")[row + 36..row + 76];
+        cell.fill(b' ');
+        cell[..bytes(name).len()].copy_from_slice(&bytes(name));
+        index_again(book);
+    };
+    write(&mut parent, end - width, old);
+    write(&mut after, end - width, old);
+    write(&mut after, end, new);
+    let mut i = serde_json::to_value(&input).expect("input");
+    i["job"]["values"]["name"] = new.into();
+    ["asked", "found", "screenReadback"].iter().for_each(|k| i["draft"][k]["name"] = new.into());
+    ["askedBytes", "foundBytes"].iter().for_each(|k| i["draft"][k]["name"] = text::raw_hex(&bytes(new)).into());
+    answer(&serde_json::from_value(i).expect("input"), &parent, &after, new)
+}
+
+/// The old program changes one byte at a time. It never makes two letters of one, and it knows nothing of Unicode.
+#[test]
+fn one_letter_stays_one_letter_in_a_key() {
+    for (one, other) in [("Weiss", "Weiß"), ("WEISS", "Weiß"), ("Groszmann", "Großmann"), ("µ", "M")] {
+        assert_eq!(two_people(one, other), Ok(()), "{one}, then {other}");
+        assert_eq!(two_people(other, one), Ok(()), "{other}, then {one}");
+    }
+    for (one, other) in [("Weiß", "WEIß"), ("Müller", "MÜLLER"), ("Émile", "émile"), ("Großmann", "großmann")] {
+        assert_eq!(two_people(one, other), Err("key"), "{one} and {other}");
+        assert_eq!(two_people(other, one), Err("key"), "{other} and {one}");
     }
 }

@@ -12,21 +12,28 @@ export function read_book(meta: string, bytes: Uint8Array | number[]): string;
 
 export function read_screen(name: string, rows: number, vram: Uint8Array | number[]): string;
 
+/**
+ * Every record of the form's file by the fields of the form: the records that a shop starts with. For the server only.
+ */
+export function records(meta: string, bytes: Uint8Array | number[]): string;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly check: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly compare: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly decode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly encode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly read_book: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly read_screen: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly check: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly compare: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly decode: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly encode: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly read_book: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly read_screen: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+    readonly records: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly __wbindgen_externrefs: WebAssembly.Table;
-    readonly __wbindgen_malloc: (a: number, b: number) => number;
-    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
-    readonly __externref_table_dealloc: (a: number) => void;
+    readonly __wbindgen_add_to_stack_pointer: (a: number) => number;
+    readonly __wbindgen_export: (a: number, b: number) => number;
+    readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_export4: (a: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

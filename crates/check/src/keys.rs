@@ -3,7 +3,7 @@
 //! A number is compared as a number and a text as text, and the column says which one it is. For a new record the rule is
 //! stricter: its key may not even look like another one, because nobody could say later which of the two is meant.
 use crate::{Reason, reason, values};
-use contract::{Column, FormMap, Row, Table};
+use contract::{Column, FormMap, Row, RowChange, Table};
 use std::collections::BTreeSet;
 
 pub fn column<'a>(t: &'a Table, name: &str) -> Result<&'a Column, Reason> {
@@ -41,7 +41,39 @@ pub fn identity(file: &str, c: &Column, key: &str) -> String {
 /// What a person, or the index of a program, can take for the same key: another case, or spaces at the ends.
 fn looks(file: &str, c: &Column, key: &str) -> String {
     let name = identity(file, c, key);
-    if by_value(file, c) { name } else { name.trim().to_uppercase() }
+    if by_value(file, c) { name } else { name.trim().chars().map(capital).collect() }
+}
+
+/// The capital of a letter, when the two are one pair. One letter stays one letter, as in the old program, which changes one
+/// byte at a time: the German sharp s has no capital there, and the Turkish i without a dot is not the i with one.
+pub fn capital(c: char) -> char {
+    let mut all = c.to_uppercase();
+    match (all.next(), all.next()) {
+        (Some(big), None) if big.to_lowercase().eq([c]) => big,
+        _ => c,
+    }
+}
+
+/// The letter under the accent, for the languages that we have programs in.
+pub fn without_accent(c: char) -> char {
+    const LETTERS: [(char, &str); 15] = [
+        ('A', "ÀÁÂÃÄÅ"),
+        ('C', "Ç"),
+        ('E', "ÈÉÊË"),
+        ('I', "ÌÍÎÏ"),
+        ('N', "Ñ"),
+        ('O', "ÒÓÔÕÖ"),
+        ('U', "ÙÚÛÜ"),
+        ('Y', "Ý"),
+        ('a', "àáâãäå"),
+        ('c', "ç"),
+        ('e', "èéêë"),
+        ('i', "ìíîï"),
+        ('n', "ñ"),
+        ('o', "òóôõö"),
+        ('u', "ùúûü"),
+    ];
+    LETTERS.iter().find(|(_, all)| all.contains(c)).map_or(c, |(plain, _)| *plain)
 }
 
 /// Compare additions with one another and with every old name, even a name removed in this visit.
@@ -63,10 +95,49 @@ pub fn is_new(before: &Table, map: &FormMap, c: &Column, new: &Row) -> Result<()
         return Err(reason("key", &before.file, "another record occupies this row"));
     }
     let raw = new.values.get(&c.name).ok_or_else(|| reason("key", &before.file, "the new key cannot be read"))?;
-    let as_written = !is_number(c) || values::plain_number(raw, c.places);
-    let same_bytes = values::stored(c, map, raw).is_none_or(|(_, whole)| new.bytes.get(&c.name) == Some(&text::raw_hex(&whole)));
-    if !as_written || !same_bytes {
-        return Err(reason("key", &before.file, "the new key is not written as the program writes it"));
+    if !as_written(c, map, raw, new.bytes.get(&c.name)) {
+        return Err(reason("key", &before.file, NOT_AS_WRITTEN));
     }
     Ok(())
+}
+
+const NOT_AS_WRITTEN: &str = "the new key is not written as the program writes it";
+
+fn as_written(c: &Column, map: &FormMap, raw: &str, bytes: Option<&String>) -> bool {
+    (!is_number(c) || values::plain_number(raw, c.places))
+        && values::stored(c, map, raw).is_none_or(|(_, whole)| bytes == Some(&text::raw_hex(&whole)))
+}
+
+/// A number that a job about the whole book brings into the key column. At the desk the program wrote it, so it has the
+/// shape the program gives it. A book from outside may be older than the program, but its new keys must be numbers.
+/// A key that was there before with the same bytes stays as it is.
+pub fn brought(c: &Column, map: &FormMap, at_desk: bool, change: &RowChange) -> Result<(), Reason> {
+    let bytes = change.after_bytes.as_ref().and_then(|b| b.get(&c.name));
+    if !is_number(c) || change.before_bytes.as_ref().is_some_and(|b| b.get(&c.name) == bytes) {
+        return Ok(());
+    }
+    let raw = change.after.as_ref().and_then(|v| v.get(&c.name)).map_or("", String::as_str);
+    if number(raw).is_none() {
+        return Err(reason("key", &change.file, "a new key is not a number"));
+    }
+    if at_desk && !as_written(c, map, raw, bytes) {
+        return Err(reason("key", &change.file, NOT_AS_WRITTEN));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::capital;
+
+    /// Every letter that any of our tables has, and the Turkish ones, which change into the capital of another letter.
+    #[test]
+    fn a_letter_has_one_capital_or_none() {
+        let word = |s: &str| s.chars().map(capital).collect::<String>();
+        assert_eq!(word("straße, ÿ é ñ я ω"), "STRAßE, Ÿ É Ñ Я Ω");
+        assert_eq!(word("ıİiI ŉ ǰ ﬁ ſ ς"), "ıİII ŉ ǰ ﬁ ſ ς");
+        for c in ('\0'..='\u{ffff}').filter(|c| c.is_alphabetic()) {
+            assert!(capital(c) == c || capital(c).to_lowercase().eq([c]), "{c}");
+        }
+    }
 }
