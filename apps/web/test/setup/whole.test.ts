@@ -137,6 +137,15 @@ it('H2: no reader of ours gets a memo file that was not read, as if it were an e
   expect(sizes.length).toBeGreaterThan(0);
   expect(sizes).not.toContain(0);
 });
+it('a long text in a form that the checker cannot judge is no damage', async () => {
+  const other = memo();
+  // So begins a text of dBASE IV.
+  other.set([0xff, 0xff, 8, 0, 20, 0, 0, 0], 512);
+  const plain = table('ANNA', '1');
+  plain[0] = 0x03;
+  for (const pair of [[['S/WORDS.DBF', table('ANNA', '1')], ['S/WORDS.DBT', other]], [['S/WORDS.DBF', plain], ['S/WORDS.DBT', memo()]]] satisfies Files[])
+    expect(each(await say(some(pair, new Map()))).filter((s) => s.point === 'files').map(key)).toEqual(['files some WORDS.DBF', 'files other ']);
+});
 describe('what a sentence rests on', () => {
   const files = async (list: Files, ...cut: string[]) => each(about(await examine(await readAll([...some(list, new Map()), ...cut.map((path) => ({ path, cut: true as const }))], 100), rules, checker, KNOWN))).map(key);
   const deep: Files = [['S/SHOP.EXE', exe()], ['S/OLD/DEEP/A.DBF', table()]];

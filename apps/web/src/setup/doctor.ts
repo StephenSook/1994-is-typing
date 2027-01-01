@@ -256,9 +256,10 @@ function stateOf(table: One, memos: One[], rules: Rules, book: Book): State {
   const meta = { storageTable: PAGE, files: one.map(([name, bytes]) => [name, bytes.length]), tables: [{ file: table.name, reader: 'dbf', keyColumn }] };
   const joined = new Uint8Array(one.reduce((n, [, bytes]) => n + bytes.length, 0));
   one.reduce((at, [, bytes]) => { joined.set(bytes, at); return at + bytes.length; }, 0);
-  const { Err: no } = JSON.parse(book.read_book(JSON.stringify(meta), joined)) as { Err?: { code: string; at?: number } };
+  const { Err: no } = JSON.parse(book.read_book(JSON.stringify(meta), joined)) as { Err?: { code: string; at?: number; detail: string } };
   if (!no) return 'opened';
   // Byte 0 tells the kind of table. A field or a memo of a kind that we do not know is no damage either.
-  return no.code === 'unknown_type' || (no.code === 'bad_header' && no.at === 0) ? 'some' : 'damaged';
+  // The checker begins with these words when it cannot judge a table, and that is no damage either.
+  return no.code === 'unknown_type' || no.detail.startsWith('cannot say') || (no.code === 'bad_header' && no.at === 0) ? 'some' : 'damaged';
 }
 const PAGE = 'cp437';
