@@ -334,6 +334,14 @@ None yet.
 - [ ] **Q6, for rows 5, 7a, 8a and 17:** Deem, `docs/plan/SQL_DIFFERENCES.md` lists 32 places where your SQL at 43dbd53 and `CONTRACT.md` or `DATABASE.md` say different things, the most harmful first. A `T` marks what touches the tables, so it is cheaper before the first deploy
   - The last table there has five places where the new text asks more than our answers of Dec 31. Say no where it does not fit, and we talk about it
   - It also has a proposal which tests have to be green for which step. Your tasks and dates are not changed
+  - **Deem, Jan 1:** most of it is right and built, in four new migrations on `lane/tables`. The numbers are those of your list, and 31 and 32 stand there twice
+    - **Done in the tables:** 1 without the message to a running machine, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 15, 18, 19, 20, 21, 22, 25, 26 and 28. 17 has its columns, but a preview does not use them yet. 23 stays as it is. 32 was there: a device name has at most 40 letters
+    - **With row 17:** 5, 6, 14, 24, 29 and the words of 31. **With the desk (11a):** 16 and 27. **With the cleaner:** 30
+    - **From the real runs:** 31, the fill signs of the cash register, is in work on `lane/driver`. 32 needs nothing from us. 34 is kept with every check
+    - **Yes** to the four gates, and to a desk visit that ends `unsure` when only the runner restarts. The joining was never built
+    - **33, the folder `FORKED`:** I propose that the map names the folders that a program may make, and that the machine carries those and refuses every other one. Until then a shop with one sale in the cash register is refused. OK?
+    - **To check on AWS:** point 73 needs the number of the sign-in, `sid`, in `auth.jwt()`. The Amplify docs name it for the token, but not in their list for SQL. If it is missing, `take_keyboard` refuses everybody who signed in, and we need a key of our own
+    - **For `lane/rules`:** a guest add goes the whole way to `saved` with `lane/checker` and your branch merged together, with the real tables and the real checker, on a Mac. On `main` alone the apps refuse `shopId` and `rightsVersion`, so your branch has to be on `main` before the first live save
 - [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
   - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
