@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
 const AT_THE_SHOP: &str = "a later job can have changed this file, so only the program at the shop can take the record out";
+const TEXT_IS_GONE: &str = "cannot say: the text of a deleted record changed, so only the program at the shop can take the record out";
 
 /// One place of a table: the bytes in the file, and the texts of its memo fields, which stand in a file of their own.
 #[derive(PartialEq, Eq)]
@@ -90,8 +91,16 @@ pub fn whole_book((before, parent): (&View, &BookSource), (after, child): (&View
 /// right: a program may give the block of a deleted row to a new text. Then a living row leads there, its text is looked at like
 /// every other one, and the answer names the deleted row. After an undo no living row leads there any more, and nobody tells us
 /// what stood there before the add. So that undo is refused.
-pub fn deleted_texts((before, parent): (&View, &BookSource), (after, child): (&View, &BookSource)) -> Result<Vec<DeletedPlace>, Reason> {
+pub fn deleted_texts(
+    i: &Input,
+    (before, parent): (&View, &BookSource),
+    (after, child): (&View, &BookSource),
+) -> Result<Vec<DeletedPlace>, Reason> {
     let mut named = Vec::new();
+    let why = match i.job.kind() {
+        JobKind::Undo => TEXT_IS_GONE,
+        _ => "cannot say: the text of a deleted record changed, and the program can bring it back",
+    };
     for a in before.tables().filter(|t| tables::is_dbf(t) && t.columns.iter().any(|c| c.kind == "M")) {
         let b = after.table(&a.file).ok_or_else(|| reason("file", &a.file, "missing table"))?;
         let (old, new) = (places(before, a)?, places(after, b)?);
@@ -104,9 +113,10 @@ pub fn deleted_texts((before, parent): (&View, &BookSource), (after, child): (&V
                 continue;
             }
             if !changed.all(|(_, block)| taken.contains(block)) {
-                return Err(reason("rows", &a.file, "cannot say: the text of a deleted record changed, and the program can bring it back"));
+                return Err(reason("rows", &a.file, why));
             }
-            // A place that holds a new record now stands in the list of rows.
+            // A place that holds a new record now stands in the list of rows. An undo can move the rows, and then `at` would be
+            // another one. But it does not come here: a living row leads to the changed text, and an undo changes no such text.
             if new.get(at).is_some_and(|now| !now.lives) {
                 named.push(DeletedPlace { file: a.file.clone(), row_number: at as u32 + 1 });
             }

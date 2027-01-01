@@ -231,7 +231,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         JobKind::Add | JobKind::Edit | JobKind::Undo => {
             files::check(i, &list, &before, &after, real)?;
             let brought = unread::check(i, &before, &after)?;
-            deleted_places = unread::deleted_texts((&before, parent), (&after, new))?;
+            deleted_places = unread::deleted_texts(i, (&before, parent), (&after, new))?;
             brought
         }
         JobKind::Restore => OtherRows::new(),

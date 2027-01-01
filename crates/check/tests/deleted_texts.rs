@@ -79,8 +79,13 @@ fn places(answer: Result<Answer, String>) -> Result<Vec<u32>, String> {
     answer.map(|a| a.deleted_places.iter().inspect(|p| assert_eq!(p.file, TABLE)).map(|p| p.row_number).collect())
 }
 
-fn refused() -> Result<Vec<u32>, String> {
-    Err(format!("rows {TABLE}: cannot say: the text of a deleted record changed, and the program can bring it back"))
+/// An undo says what a person can do instead.
+fn refused(kind: &str) -> Result<Vec<u32>, String> {
+    let why = match kind {
+        "undo" => "so only the program at the shop can take the record out",
+        _ => "and the program can bring it back",
+    };
+    Err(format!("rows {TABLE}: cannot say: the text of a deleted record changed, {why}"))
 }
 
 #[test]
@@ -91,10 +96,10 @@ fn a_job_from_the_phone_leaves_the_text_of_a_deleted_row_alone() {
         for n in 0..WORDS.len() {
             let mut bad = work.2.clone();
             bad.files.get_mut(TEXTS).expect("texts")[1024 + n] ^= 1;
-            assert_eq!(places(said(&work, &bad)), refused(), "{kind} byte {n}");
+            assert_eq!(places(said(&work, &bad)), refused(kind), "{kind} byte {n}");
         }
         let gone = with(&work.2, &[ANNA, DORA], &[b"LIVE", b""]);
-        assert_eq!(places(said(&work, &gone)), refused(), "{kind}: no text is left");
+        assert_eq!(places(said(&work, &gone)), refused(kind), "{kind}: no text is left");
         // The living text was looked at before as well.
         let living = with(&work.2, &[ANNA, DORA], &[b"LINE", WORDS]);
         assert!(said(&work, &living).is_err(), "{kind}");
@@ -114,12 +119,12 @@ fn a_new_text_may_take_the_block_of_a_deleted_row() {
     let more = with(&add.2, &[ANNA, DORA, (b' ', "CARL", 3)], &[b"LIVE", WORDS, b"WORDS OF CARL"]);
     assert_eq!(places(said(&add, &more)), Ok(vec![]));
     let both = with(&add.2, &[ANNA, DORA, (b' ', "CARL", 3)], &[b"LIVE", b"OTHER WORDS", b"WORDS OF CARL"]);
-    assert_eq!(places(said(&add, &both)), refused(), "the new record leads to another block");
+    assert_eq!(places(said(&add, &both)), refused("add"), "the new record leads to another block");
 
     // Nobody tells the undo what stood there before the add. The words that the add left there may stay.
     let undo = taken_back(&add.0, &add.1, &new);
     assert_eq!(places(said(&undo, &with(&add.1, &[ANNA, DORA], &[b"LIVE", b"WORDS OF CARL"]))), Ok(vec![]));
-    assert_eq!(places(said(&undo, &add.1)), refused());
+    assert_eq!(places(said(&undo, &add.1)), refused("undo"));
 }
 
 /// The reader opens one memo file for a table. Another one beside it is a file that nobody reads.
