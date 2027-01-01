@@ -31,7 +31,7 @@ export interface Meant {
 /** An entry in such a state is not in the book, and never will be. */
 export const GONE = new Set(['refused', 'undone', 'dropped', 'conflict']);
 
-export function broken({ worker, denied, shops, live, out, wrongs, written, waits, receipted, proven, unclear, world }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
+export function broken({ worker, denied, shops, live, out, wrongs, written, waits, receipted, proven, unclear, hurt, world }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
   const all = [...wrongs];
   const say = (rule: string, what: string) => all.push(`${rule}: ${what}`);
   const shopOf = (id: string) => [...shops.values()].find((s) => s.jobs.has(id));
@@ -44,7 +44,8 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
     if (!now.working && (now.page?.jobs.size || now.page?.screen || now.typed)) say('M', 'a quiet tab still shows the shop');
     // K. The form holds only what the person wrote, as soon as the shop may not be seen any more.
     if ((practising(now) || now.link === 'ended' || !now.working) && Object.keys(draft.row?.values ?? {}).length) say('K', 'the form still holds a record of the shop');
-    if (tab.blind && !now.sees && draft.row?.values.address) say('K', 'the form holds a box that this person may not see now');
+    // A search can be answered under rights that the line has not heard of yet. They are the newer ones, so that is no fault.
+    if (tab.blind && !now.sees && now.page?.rights === world.rights && draft.row?.values.address) say('K', 'the form holds a box that this person may not see now');
     if (!now.working) continue;
     // K. The page shows nothing that this person was not told since their right to see it began, and nothing at all of a shop that they left.
     const shown = [...now.page?.jobs.values() ?? []].flatMap(({ id, receipt }) => (receipt ? [[id, saysOf(receipt)] as const] : []));
@@ -66,7 +67,7 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
       // L. A mark comes only after a proof, and a proven entry does not become "could not tell" because its receipt had to go.
       if (mark !== undefined && !(receipted.has(id) && shopOf(id)?.held(id))) say('L', `a mark without a proof before it: ${id}`);
       if (marked && mark === undefined && !(key === 'undone' && now.mine.some((m) => m.of === id && m.proven !== undefined))) say('L', `saved without a proof and without a mark: ${id}`);
-      if (proven.has(id) && ['unknown', 'unsure', 'dropped'].includes(key) && !live().some((t) => t.doubts.has(id)) && !unclear.has(id) && shopOf(id)?.holds(id, Math.max(0, ...live().map((t) => t.heard.get(id) ?? 0)))) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
+      if (proven.has(id) && ['unknown', 'unsure', 'dropped'].includes(key) && !live().some((t) => t.doubts.has(id)) && !unclear.has(id) && !hurt.has(id) && shopOf(id)?.holds(id, Math.max(0, ...live().map((t) => t.heard.get(id) ?? 0)))) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
       if (marked) { /* The shop can hide a box before the page hears of it from the door. */ if (now.link !== 'ended' && now.sees && !world.blind) say('L', `the details are there and the page says that they are gone: ${id}`); continue; }
       const proof = savedBy(now, jobOf(now, id));
       // An undo that is saved in the book is called undone.

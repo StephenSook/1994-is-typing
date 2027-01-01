@@ -1,6 +1,7 @@
 // The truth of the random test: small shops that take entries as the database does and type them as the machine does.
 import type { CloudJob, JobAnswer, JobInSnapshot, JobState, ReceiptView, RecordRow, Vals } from '@1994/contract';
 import { createHash } from 'node:crypto';
+import { customer } from '../../src/app/programs/sccv';
 import type { Chance } from './chance';
 
 export const LATER = '2099-01-01T00:00:00Z';
@@ -8,6 +9,8 @@ const COPY = 'a'.repeat(64);
 /** Nobody sends a change over other words than the ones that the record holds. */
 const hashOf = ({ key, values }: Pick<Row, 'key' | 'values'>) => createHash('sha256').update(JSON.stringify([key, Object.entries(values).sort()])).digest('hex');
 const FILE = 'CVBCLIEN.DBF';
+/** The boxes that a person can fill. */
+const REST = customer.fields.filter((f) => f.key !== customer.rowKey.box && f.fixed === undefined);
 
 interface Row { key: string; values: Vals; version: number; rev: number }
 interface Job {
@@ -160,6 +163,8 @@ export class Shop {
     const fields: ReceiptView['fields'] = said.map(([key, text]) => ({ key, asked: text, shown: text, found: text, ...(key === name && how === 'unseen' && { shown: undefined }) }));
     if (how === 'extra') fields.splice(fields.findIndex((f) => f.key === 'city') >>> 0, 1, { key: 'city', found: 'RECIFE' });
     if (how === 'double') fields.push({ key: name, asked: `${value}X`, shown: `${value}X`, found: `${value}X` });
+    // The receipt of a new record tells of every box of the form, also of one that the request did not have.
+    if (job.kind === 'add') for (const { key } of REST) if (!Object.hasOwn(words, key)) fields.push({ key, asked: '', shown: '', found: '' });
     // The program picked the number of a new customer, and the group comes from the form.
     if (job.kind === 'add') fields.unshift({ key: 'code', shown: row.key, found: row.key }, { key: 'group', asked: 'N', shown: 'N', found: 'N' });
     const receipt: ReceiptView = {

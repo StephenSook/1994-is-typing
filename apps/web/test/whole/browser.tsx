@@ -113,8 +113,10 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   /** Entries whose receipt came to this browser, and the ones that a page showed as Saved with a proof and nothing newer. */
   const receipted = new Set<string>();
   const proven = new Set<string>();
-  /** Entries of which something came that nobody could read, or two things under one version. Until which version nobody has to be able to tell. */
+  /** Entries of which two things came under one version. Until which version nobody has to be able to tell. */
   const unclear = new Map<string, number>();
+  /** Entries of which something came that nobody could read. Until a good word comes nobody has to be able to tell, and in the end somebody can. */
+  const hurt = new Set<string>();
   /** Some lines are bad and some are good. */
   const bad = by.of([0.2, 1, 2]);
   /** Some browsers have no locks for their tabs. */
@@ -196,12 +198,13 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     if (!world.faults || !jobs.length || !by.luck(6)) return { jobs };
     const one = by.of(jobs);
     const beside = (other: JobInSnapshot) => jobs.flatMap((job) => (job !== one ? [job] : by.luck(50) ? [job, other] : [other, job]));
-    const bad = { ...one, state: 'saved' as const, queuePosition: undefined, receiptTooLarge: undefined, receipt: { ...(one.receipt ?? { rev: 1 }), jobId: by.uuid() } } as JobInSnapshot;
+    const bad = { ...one, state: 'saved' as const, queuePosition: undefined, receiptTooLarge: undefined, receipt: { ...(one.receipt ?? { rev: 1, hidden: [], fields: [] }), jobId: by.uuid() } } as JobInSnapshot;
     const how = by.pick({ damaged: 3, beside: 3, two: 4 });
     happened.add(`a picture with an entry that is ${how}`);
+    if (how !== 'two') hurt.add(one.id);
     if (how === 'beside') return { jobs: beside(bad) };
-    unclear.set(one.id, Math.max(one.stateVersion, unclear.get(one.id) ?? 0));
     if (how === 'damaged') return { jobs: jobs.map((job) => (job === one ? bad : job)) };
+    unclear.set(one.id, Math.max(one.stateVersion, unclear.get(one.id) ?? 0));
     const fields = one.receipt?.fields ?? [];
     const other = fields.length && by.luck(50) ? { ...one, receipt: { ...one.receipt!, fields: fields.map((f, n) => (n === fields.length - 1 ? { ...f, found: 'BOB' } : f)) } }
       : { id: one.id, kind: one.kind, stateVersion: one.stateVersion, state: one.state === 'set_aside' ? 'unsure' as const : 'set_aside' as const };
@@ -259,7 +262,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (how === 'answerLost') { run(); return give(BROKEN); }
       if (how === 'strange') {
         const { data } = run();
-        if (!data || Array.isArray(data) || by.luck(50)) return give({ data: null, error: { code: '' }, status: 200 });
+        if (!data || !('stateVersion' in (data as object)) || by.luck(50)) return give({ data: null, error: { code: '' }, status: 200 });
         // The answer of another shop, under the same number.
         happened.add('an answer of another shop');
         return done({ data: { ...data, shopId: by.uuid() }, error: null });
@@ -365,7 +368,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
 
   return {
     worker: () => worker, world, denied, receipted, proven, shops, tabs, kept, late, out, happened, wrongs, live, open, quiet, hear, newShop, die,
-    drop, unclear,
+    drop, unclear, hurt,
     /** Somebody changes what every person here may see. The machine ends each line at once, or a little later. */
     rights(now: boolean) {
       world.blind = !world.blind;
