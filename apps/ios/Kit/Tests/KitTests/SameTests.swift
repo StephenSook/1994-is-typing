@@ -349,7 +349,7 @@ import Testing
     var row = Recorded.read(RecordRow.self, "shapes/record-row"), change = two.station.mine[0]
     row.formId = change.formId
     let rows = [row]
-    (change.kind, change.row) = (.edit, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
+    (change.kind, change.record, change.row) = (.edit, row, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
     two.instead["find_records"] = { _ in (json(rows), 200) }
     two.instead["keep_mine"] = { _ in throw URLError(.timedOut) }
     _ = try? await two.station.keepMine(change)

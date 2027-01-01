@@ -104,6 +104,11 @@ public struct Found: Sendable, Equatable, Identifiable {
   @ObservationIgnored private var withheld: Set<String> = []
   /// Heard, but this phone had no room to write it down. The next time the shop says it, it is tried again.
   @ObservationIgnored private var unwritten: Set<String> = []
+  /// Saved entries of which the shop says that it does not know their number, with the picture and the version of that moment. Only a word
+  /// from after the question brings Saved back.
+  private var gone: [String: (picture: Int, version: Int)] = [:]
+  /// What waits until somebody looks again.
+  @ObservationIgnored private var owed: (@MainActor () async -> Void)?
   /// The moment of the file that the lists show.
   @ObservationIgnored private var readAt = 0
   /// One change of shop at a time.
@@ -284,7 +289,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     let next = Live(shopId: shop.shopId, known: known, seen: seen, clock: clock, door: { [weak self] in try await self?.door() ?? .old_pc }, connect: connect,
                     onPage: { [weak self] in self?.heard($0) }, onDoor: { [weak self] in self?.answered($0) }, onError: { [weak self] in self?.onError($0) })
     live = next
-    backend.wakeQuietly()
+    // A hidden app rings nobody. It does so when somebody looks.
+    if seen { backend.wakeQuietly() } else { owed = { backend.wakeQuietly() } }
     await next.open()
   }
 
@@ -337,6 +343,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     // Version 0 is the first one of a new book, so the head alone does not tell that there was a picture.
     answers = first || page?.headRev != next.headRev ? [:] : answers.filter { $1.stateVersion >= next.omitted[$0] ?? 0 && !(picture && !$1.state.isSettled) }
     page = next
+    gone = gone.filter { id, then in next.jobs[id].map { $0.stateVersion <= then.version && next.eventNo <= then.picture } ?? true }
     for id in early where id != looked { askQuietly(id) }
     if let looked, before[looked] != nil, answers[looked] == nil, next.jobs[looked] == nil { askQuietly(looked) }
     if next.screen != nil || !sees { askedAt = nil }
@@ -373,6 +380,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     for stop in asking.values { stop() }
     asking = [:]
     (live, outbox, page, answers, failed, line, loose, looked, askedAt, withheld) = (nil, nil, nil, [:], [:], [:], [], nil, nil, [])
+    (gone, owed) = ([:], nil)
     phone = PhoneState(offline: phone.offline)
   }
   /// A shop that is over, and nothing of it is left.
@@ -541,6 +549,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func took(_ job: JobInSnapshot) {
     let known = max(page?.jobs[job.id]?.stateVersion ?? 0, answers[job.id]?.stateVersion ?? 0, highest(job.id))
     guard job.stateVersion >= known else { return }
+    gone[job.id] = nil
     answers[job.id] = Page.latest(answers[job.id], job)
     news(job)
   }
@@ -624,7 +633,16 @@ public struct Found: Sendable, Equatable, Identifiable {
     let turn = turn
     // The book can change while the answer is on its way. Then the answer may be about the time before, and it is asked for again.
     for _ in 0..<4 {
-      let (head, seen) = (page?.headRev, page?.power != nil), answer = try await backend.readJob(id)
+      let (head, seen, picture, version) = (page?.headRev, page?.power != nil, page?.eventNo, page?.jobs[id]?.stateVersion)
+      let answer: JobInSnapshot
+      do { answer = try await backend.readJob(id) } catch Unclear.noSuchJob {
+        guard turn == self.turn else { return }
+        // The machine spoke about it while the question was on its way. That counts more, and the shop is asked again.
+        if picture != page?.eventNo || version != page?.jobs[id]?.stateVersion { continue }
+        if mine.contains(where: { $0.id == id }) { gone[id] = (picture ?? 0, max(version ?? 0, highest(id), answers[id]?.stateVersion ?? 0)) }
+        answers[id] = nil
+        throw Unclear.noSuchJob
+      }
       guard turn == self.turn else { return }
       if head == page?.headRev, seen == (page?.power != nil) { return took(answer) }
       // It does not count as the state of now, but its version stays known, also when the next question gets lost.
@@ -677,6 +695,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     let turn = turn
     guard let now = try await backend.findRecords(entry.formId, row.key).first(where: { same($0.key, row.key) }) else { throw Misuse.wrongAnswer }
     guard turn == self.turn else { throw Misuse.anotherShop }
+    // The old program gives a number again when its customer was deleted. Then this is somebody else, and the words were never meant for them.
+    guard entry.record.map({ now.goesOn($0, Form.of(entry)) }) ?? false else { throw Misuse.anotherRecord }
     var next = entry
     (next.id, next.kind, next.last, next.lastAt, next.noted, next.at) = (number(for: "keep", entry.id, String(now.rowVersion), now.hash), .edit, nil, nil, nil, clock.now())
     (next.record, next.row, next.over, next.replaces, next.kin, next.heirs) = (now, .init(now), entry.id, nil, nil, nil)
@@ -805,13 +825,21 @@ public struct Found: Sendable, Equatable, Identifiable {
     seen = now
     // First the book of now, and only then the question what would go from it.
     if !now { undoing?.look(false) }
+    if now, let run = owed {
+      owed = nil
+      await run()
+    }
     await live?.look(now)
     undoing?.look(seen)
   }
 
   private func later(_ seconds: TimeInterval, _ run: @escaping @MainActor () async -> Void) {
     cancel?()
-    cancel = clock.later(seconds, run)
+    owed = nil
+    cancel = clock.later(seconds) { [weak self] in
+      guard let self else { return }
+      if seen { await run() } else { owed = run }
+    }
   }
 
   // MARK: Saying
@@ -832,7 +860,7 @@ public struct Found: Sendable, Equatable, Identifiable {
       let job = live.believed(for: entry)
       let open = live.state == .saved && live.proof(for: entry, head: page?.headRev) == .open
       // A book that this phone has not seen can have undone it.
-      if open || job.state == .saved && (page?.needSnapshot != false || link == .ended) { return .before(job, entry?.lastAt ?? clock.now()) }
+      if open || job.state == .saved && (page?.needSnapshot != false || link == .ended || gone[id] != nil) { return .before(job, entry?.lastAt ?? clock.now()) }
       return .now(job)
     }
     if let last = entry?.last, let at = entry?.lastAt { return .before(last, at) }
@@ -860,6 +888,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     let settled = (job ?? before?.0)?.state.isSettled == true, over = link == .ended
     // The shop calls it saved, and its receipt does not hold these words.
     if job?.state == .unsure, (self.page?.jobs[id].map { Page.latest(answers[id], $0) } ?? answers[id])?.state == .saved { return say(.unsure, asks: !over) }
+    // It was saved once, and now the shop does not know its number. Nobody can say what is in the book.
+    if gone[id] != nil, (job ?? before?.0)?.state == .saved { return say(.unsure, asks: !over) }
     if !settled, failed[id] != nil { return say(.dropped) }
     if !settled, job == nil, before == nil, entry != nil, line[id] == nil, !loose.contains(id) { return say(.unsure, asks: !over, sent: true) } // asked for, and the answer got lost
     if !settled, over {

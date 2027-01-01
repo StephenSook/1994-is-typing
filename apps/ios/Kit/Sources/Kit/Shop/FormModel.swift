@@ -134,7 +134,7 @@ import Observation
       return
     }
     var entry = Entry(id: numbers.save(), kind: row == nil ? .add : .edit, formId: form.id, formVersion: form.version, values: written, send: send, record: row, at: now())
-    (entry.shopId, entry.replaces) = (wordsShop, replaces)
+    (entry.shopId, entry.replaces, entry.order) = (wordsShop, replaces, reader.order)
     if let origin {
       let rest = station.mayBeIn(origin).filter { $0 != entry.id }
       if !rest.isEmpty, !sure {
@@ -187,7 +187,7 @@ import Observation
   /// Keeps what the person is writing, before the app leaves the screen. False = this phone has no room, and the form says so.
   @discardableResult public func hold() async -> Bool {
     while taking > 0 { await withCheckedContinuation { waits.append($0) } }
-    let draft = writing == .nothing ? nil : Draft(values: values, record: row, replaces: replaces, shopId: wordsShop, origin: origin)
+    let draft = writing == .nothing ? nil : Draft(values: values, record: row, replaces: replaces, shopId: wordsShop, origin: origin, order: reader.order)
     if draft == nil, !held { return true }
     do {
       try await station.hold(draft)
@@ -202,7 +202,18 @@ import Observation
   /// The words from before the app was closed, in the shop where they were written.
   public func restore() async {
     guard let draft = await station.draft(), isEmpty, shown == nil else { return }
-    (values, row, wordsShop, replaces, origin, held) = (draft.values, draft.record, draft.shopId, draft.replaces, draft.origin, true)
+    (values, row, wordsShop, replaces, origin, held) = (turned(draft.values, from: draft.order, over: draft.record), draft.record, draft.shopId, draft.replaces, draft.origin, true)
+  }
+
+  /// The words of an entry as its person wrote them, with the dates in the order of now.
+  public func words(of entry: Entry) -> Vals { turned(entry.values, from: entry.order) }
+  /// Dates from before, in the order of the language of now. What still stands as it was in the record is not the person's own writing.
+  private func turned(_ words: Vals, from order: DateRule.Order?, over record: RecordRow? = nil) -> Vals {
+    var words = words
+    for field in fields where field.kind == .date {
+      if let text = words[field.key], record.map({ !same(text, $0.values[field.key] ?? "") }) ?? true { words[field.key] = dateTurned(text, from: order, to: reader.order) }
+    }
+    return words
   }
 
   public func useExample() {
@@ -218,7 +229,7 @@ import Observation
     // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
     let unknown = station.link == .ended && entry.kind == .add && station.said(entry.id).status.name == .unsure
     guard unknown || station.isSurelyOver(entry.id) else { return }
-    fresh((entry.record?.values ?? [:]).merging(entry.values) { $1 }, row: entry.record, of: entry.kind == .edit ? entry.shopId : nil)
+    fresh((entry.record?.values ?? [:]).merging(words(of: entry)) { $1 }, row: entry.record, of: entry.kind == .edit ? entry.shopId : nil)
     if unknown { origin = Origin(kin: entry.origin.kin, heirs: station.mayBeIn(entry.origin)); return }
     replaces = entry.id
     // This one is surely not in, and it goes off the list when the next one is kept.
@@ -238,8 +249,9 @@ import Observation
       if try await self.station.isThere(entry.id) {
         // The answer can have settled it. Then there is nothing to try again.
         if self.shown == entry.id, [.unsure, .set_aside].contains(self.station.said(entry.id).status.name) { self.mayDouble = true }
-      } else if self.others(entry).isEmpty { await self.again(entry) } else if self.shown == entry.id {
-        // The shop does not know this number, but the same words went out under another one too.
+      } else if !entry.mayBeTyped, self.others(entry).isEmpty { await self.again(entry) } else if self.shown == entry.id {
+        // The shop does not know this number. But the same words went out under another one too, or the machine had this one in its
+        // hands before, and then "no such number" is not the whole truth.
         self.mayDouble = true
       }
     }
@@ -348,7 +360,7 @@ import Observation
         let now = Leaving(stake: try await self.station.atStake(), writing: self.wordsShop == nil ? .nothing : self.writing)
         if agreed.map(now.exceeds) ?? !now.isNone { self.wouldLose = now; return }
         let takes = taking && self.row == nil
-        try await self.station.hold(takes && !self.isEmpty ? Draft(values: self.values, record: nil, replaces: self.replaces, shopId: self.wordsShop, origin: self.origin) : nil)
+        try await self.station.hold(takes && !self.isEmpty ? Draft(values: self.values, record: nil, replaces: self.replaces, shopId: self.wordsShop, origin: self.origin, order: self.reader.order) : nil)
         self.held = takes && !self.isEmpty
         try await self.station.openGuestShop(losing: now.stake, takesDraft: takes)
         if !takes { self.fresh() } else if !self.isEmpty { self.wordsShop = self.station.shop?.shopId }

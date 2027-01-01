@@ -9,7 +9,11 @@ import Foundation
     let file = folder.appending(path: "line.db")
     // The Keychain outlives the app. A new install has no file, and only then is the key from before taken away.
     if try isNew(file) { try keeper.write([]) }
-    return try Storage(file)
+    do { return try Storage(file) } catch {
+      // Full, and not locked: then it can still be read, and the person sees what waits. It throws the first reason when that fails too.
+      if let old = try? Storage(reading: file) { return old }
+      throw error
+    }
   }
 
   /// True only when the phone says that there is no such file. Any other answer is no answer.

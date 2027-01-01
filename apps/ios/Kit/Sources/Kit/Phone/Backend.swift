@@ -26,7 +26,7 @@ public struct ServerError: Error, Equatable {
   public var status: Int, code: String?, word: Word?
   public init(status: Int, code: String? = nil, word: Word? = nil) { (self.status, self.code, self.word) = (status, code, word) }
 }
-public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed, unread, oldPreview }
+public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed, unread, oldPreview, anotherRecord }
 
 /// Reads what the database said about one job, and believes it only when it is about this job.
 public func cloudAnswer(_ data: Data, id: String, kind: JobKind? = nil) throws -> JobInSnapshot {
@@ -192,9 +192,13 @@ public struct Clock {
     guard let session, shopId == nil || shopId == session.shopId else { throw Misuse.wrongShop }
     return try await job("read_job", ["job_id": .text(id)], id)
   }
-  public func findRecords(_ formId: String, _ query: String) async throws -> [RecordRow] {
+  /// The shop of this phone. Somebody can have a right in two of them, so every question names the one it is about.
+  private func here() throws -> String {
     guard let session else { throw Misuse.noShop }
-    let rows = try Contract.read([RecordRow].self, from: try await call("find_records", ["shop_id": .text(session.shopId), "form_id": .text(formId), "query": .text(query)]))
+    return session.shopId
+  }
+  public func findRecords(_ formId: String, _ query: String) async throws -> [RecordRow] {
+    let rows = try Contract.read([RecordRow].self, from: try await call("find_records", ["shop_id": .text(try here()), "form_id": .text(formId), "query": .text(query)]))
     guard rows.allSatisfy({ $0.formId == formId }) else { throw Misuse.wrongForm }
     return rows
   }

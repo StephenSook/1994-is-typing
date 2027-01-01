@@ -19,6 +19,8 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   public var record: RecordRow?
   /// What the person saw on the old screen when the check could not tell. It is a note and changes nothing.
   public var noted: Noted?
+  /// The order of day, month and year in which the person wrote the dates of `values`.
+  public var order: DateRule.Order?
   public var at: Date
   /// The last thing the shop said about it, and when. Shown with that time, never as the present state.
   public var last: JobInSnapshot?
@@ -46,6 +48,9 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
 
   /// Did this phone send that box? The machine fills some by itself, for example the number of a new customer.
   public func sent(_ key: String) -> Bool { send[key] != nil }
+
+  /// The machine had it in its hands, by the last word of the shop. So it can stand in the book, whatever the shop says about its number now.
+  public var mayBeTyped: Bool { last.map { [.typing, .checking, .saved, .unsure].contains($0.state) } ?? false }
 
   /// Can its words be changed or sent once more? What takes back another entry has no words of its own.
   public var mayChange: Bool { kind == .add || (kind == .edit && record != nil) }
@@ -98,6 +103,8 @@ public struct Draft: Codable, Sendable, Equatable {
   public var shopId: String?
   /// Set when the words were in an entry before.
   public var origin: Origin?
+  /// The order of day, month and year in which the dates are written.
+  public var order: DateRule.Order?
 }
 /// Everything about the entries at one moment, so that no two lists can speak about different ones.
 public struct Kept: Sendable {
@@ -142,6 +149,22 @@ public actor Storage {
 
   /// nil = only in memory, for tests and previews.
   public init(_ file: URL?) throws { try self.init(file, isStandIn: false) }
+  /// A phone that is full, or a folder that takes nothing more: what it kept can still be read, and every new write says that there is no room.
+  public init(reading file: URL) throws {
+    isStandIn = false
+    // With the small file beside it SQLite may need to write before it can read. Without one the file itself has everything.
+    let beside = (try? file.deletingLastPathComponent().appending(path: file.lastPathComponent + "-wal").resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+    for option in beside == 0 ? ["", "?immutable=1"] : [""] {
+      var handle: OpaquePointer?
+      let opened = sqlite3_open_v2(file.absoluteString + option, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_FULLMUTEX, nil)
+      if opened == SQLITE_OK, let handle, sqlite3_exec(handle, "SELECT refusal FROM line; SELECT one FROM place; SELECT id FROM mine; SELECT id FROM unsent", nil, nil, nil) == SQLITE_OK {
+        self.handle = Handle(handle)
+        return
+      }
+      sqlite3_close(handle)
+    }
+    throw StorageError(code: SQLITE_CANTOPEN)
+  }
   private init(_ file: URL?, isStandIn: Bool) throws {
     self.isStandIn = isStandIn
     if let file { try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true) }

@@ -13,8 +13,9 @@ import Testing
     let runs = env["RUNS"].flatMap(Int.init) ?? 60, first = env["FIRST"].flatMap(UInt64.init) ?? 63
     var bad: [String: [UInt64]] = [:], steps = 0, seen: [String: Int] = [:], at: [String: UInt64] = [:]
     // More that find what the first sixty do not: an end while an entry waits to go again, an answer from before the first picture that is
-    // still believed after it, two taps that make two entries, and a saved with the receipt of another job (136, 176) or with none (228).
-    let more: [UInt64] = env["RUNS"] == nil ? [136, 176, 228, 300_016, 300_056, 300_124] : []
+    // still believed after it, two taps that make two entries, and a saved with the receipt of another job (136, 176) or with none (228),
+    // and a preview that the machine cannot make (205).
+    let more: [UInt64] = env["RUNS"] == nil ? [136, 176, 205, 228, 300_016, 300_056, 300_124] : []
     for seed in Array(first..<first + UInt64(runs)) + more {
       let day = try Day(seed, talk: env["TALK"] != nil)
       if let broken = await day.run() { bad[broken, default: []].append(seed) }
@@ -30,7 +31,7 @@ import Testing
     #expect(steps >= runs * 25)
     if runs >= 60 { for what in ["saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
                                   "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt",
-                                  "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
+                                  "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
   }
 }
 
@@ -43,6 +44,10 @@ import Testing
   var dice: Dice, steps = 0, seen: [String: Int] = [:]
   /// For everything about the preview of an undo. So the other steps of a day stay as they were.
   private var undos: Dice
+  /// For what the app does out of sight, and for a shop that forgets a number.
+  private var flows: Dice
+  /// How often the phone asked for a machine or for the door, and the number that the shop forgets for one answer.
+  private var rung = 0, forgot: String?
   /// How often the shop was asked for a preview.
   private var questions = 0, under = 0
   private let seed: UInt64, talk: Bool, timers = Timers(now: moment(LiveTests.aws.endsAt)! - 100_000)
@@ -77,7 +82,7 @@ import Testing
   private var here: ModelShop? { station.shop.flatMap { shops[$0.shopId] } }
 
   init(_ seed: UInt64, talk: Bool) throws {
-    (self.seed, self.talk, dice, undos) = (seed, talk, Dice(seed), Dice(seed ^ 0x1994))
+    (self.seed, self.talk, dice, undos, flows) = (seed, talk, Dice(seed), Dice(seed ^ 0x1994), Dice(seed ^ 0x2001))
     try start()
   }
   func clear() {
@@ -207,11 +212,15 @@ import Testing
       shops[guest.shopId] = ModelShop(guest, own: call.path == "open_guest_shop", lists: dice.chance(40) ? 2 : 30, checks: checks)
       return (json(guest), 200, nil)
     case "door":
+      rung += 1
       guard let shop = shops[text("shopId")], !shop.over else { return (Data(), 404, nil) }
       guard case .object(var door) = Recorded.value("requests/door-answer-aws") else { fatalError() }
       door["endsAt"] = .text(ISO8601DateFormatter().string(from: timers.now + 100_000))
       return (json(JSON.object(door)), 200, nil)
-    case "wake": return (json(Recorded.value("requests/wake-answer")), 200, nil)
+    case "wake":
+      // One for an entry that just arrived belongs to sending it, and that goes on out of sight.
+      if text("jobId").isEmpty { rung += 1 }
+      return (json(Recorded.value("requests/wake-answer")), 200, nil)
     default: break
     }
     guard let shop = shops.values.first(where: { $0.shop.guestCredential == text("guest_credential") }) else { return (Data(), 401, nil) }
@@ -229,6 +238,7 @@ import Testing
       return (json(made), 200, (job.id, made))
     case "read_job":
       let id = text("job_id")
+      if id == forgot { forgot = nil; return (Data("null".utf8), 200, nil) }
       // Only one from before that the phone could know is asked for: about anything newer it cannot know better.
       if how == .old, let old = shop.before.last(where: { $0.jobs.contains { $0.id == id } })?.jobs.first(where: { $0.id == id }), old.stateVersion <= told[id] ?? 0 {
         saw("older answer")
@@ -459,6 +469,36 @@ import Testing
     case 95..<97: await sendsUnasked()
     default: await looks()
     }
+    if !fuse.dead, flows.chance(4) { await hides() }
+    if !fuse.dead, flows.chance(8) { await forgets() }
+  }
+  /// The app goes out of sight, and time goes by.
+  private func hides() async {
+    say("nobody looks")
+    await station.look(false)
+    await rest()
+    let before = rung
+    await time(picture: false)
+    if rung != before { fail("G it rings while nobody looks") }
+    saw("out of sight")
+    if !fuse.dead { await station.look(true); await rest() }
+    if !fuse.dead { hears() }
+  }
+  /// The shop says that it does not know the number of a saved entry. Then nobody can say any more that it is saved, and nothing goes out again.
+  private func forgets() async {
+    guard !offline, trouble.isEmpty, let id = station.mine.first(where: { $0.kind == .add && station.said($0.id).status.name == .saved })?.id else { return }
+    say("the shop forgets a number")
+    if form.shown != id { await form.show(id) }
+    forgot = id
+    await form.ask()
+    await rest()
+    guard !fuse.dead, forgot == nil else { forgot = nil; return }
+    saw("a forgotten number")
+    if station.said(id).status.name == .saved { fail("C saved, and the shop does not know the number") }
+    if station.isSurelyOver(id) { fail("C it says no about an entry that was saved") }
+    // The same question again, and now the shop knows it.
+    await form.ask()
+    await rest()
   }
   /// Now and then the phone dies in the middle of a step.
   private func light() {

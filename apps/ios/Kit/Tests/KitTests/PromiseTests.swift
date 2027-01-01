@@ -485,7 +485,7 @@ import Testing
     row.formId = entry.formId
     two.instead["find_records"] = { _ in (json([row]), 200) }
     var change = entry
-    (change.kind, change.row) = (.edit, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
+    (change.kind, change.record, change.row) = (.edit, row, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
     let kept = try await two.station.keepMine(change)
     settle(two, kept, .saved, 2)
     row.rowVersion += 1
@@ -536,7 +536,7 @@ import Testing
     two.instead["find_records"] = { _ in (json(rows), 200) }
     two.instead["keep_mine"] = { _ in throw URLError(.timedOut) }
     var change = entry
-    (change.kind, change.row) = (.edit, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
+    (change.kind, change.record, change.row) = (.edit, row, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
     _ = try? await two.station.keepMine(change)
     let kept = try #require(two.station.mine.first { $0.kind == .edit })
     #expect(two.said(kept.id) == .unsure && kept.values == change.values)

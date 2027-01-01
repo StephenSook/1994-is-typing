@@ -459,7 +459,7 @@ private let invitation = "abcd-1234"
     let rows = [row]
     two.instead["find_records"] = { _ in (json(rows), 200) }
     var change = entry
-    (change.kind, change.row) = (.edit, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
+    (change.kind, change.record, change.row) = (.edit, row, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
     for _ in 0..<2 { _ = try? await two.station.keepMine(change) }
     #expect(numbers.count == 2 && Set(numbers).count == 1)
   }

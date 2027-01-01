@@ -124,7 +124,7 @@ struct SentRow: View {
   }
 
   var body: some View {
-    let value = entry.values[field.key] ?? entry.send[field.key] ?? "", now = phase == .started && station.job(entry.id)?.state == .typing
+    let value = form.words(of: entry)[field.key] ?? entry.send[field.key] ?? "", now = phase == .started && station.job(entry.id)?.state == .typing
     let right = phase == .matched || found.map { $0.asked != nil && $0.found == $0.asked } == true
     let old = found?.shown ?? (phase == .matched || phase == .changed ? typed : "")
     Row(label: Words.label(field), paper: now ? Paint.typing : nil, labelInk: now ? Paint.onTyping : Paint.muted) {
