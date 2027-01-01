@@ -2,6 +2,8 @@
 
 > Copied from our build plan. `PLAN.md` holds status and owners. This file holds the detail.
 
+No version of the contract is released yet, so it stays at 1 until the first release, whatever changes here.
+
 The types live in `packages/contract/src/index.ts`, with run-time checks. The same types in Rust live in `packages/contract/rust/`. Both read the same example files in `packages/contract/recorded/`.
 
 Task 1 writes `packages/contract/src/index.ts`, with zod checks at run time, and the same types in Rust with shared example files. Recorded events for tests live in `packages/contract/recorded/`. Before any builder starts, lane 1 publishes every shared type with an example value: `Rows`, `BoxAt`, `ScreenError`, `Folder`, `FileError`, `SideChanges`, `Diff`, `BookSource`, `BadByte`, `BadLetter` (lane 3 writes them); `Job`, `Phase`, `Key`, `Mode`, `ScreenEvidence`, `FormMap` with typed fields (lane 4); `GrayImage` as width, height and 8-bit pixels (lane 9). CI compiles one small user of each. For each kind of box there is one example of what was typed, shown, stored and read back, and the small mask language is written down there.
@@ -10,8 +12,13 @@ Task 1 writes `packages/contract/src/index.ts`, with zod checks at run time, and
 
 - First visit: the page calls the database function `open_guest_shop()`. It is the only call that works with no credential at all. It makes one private guest shop and returns its number and a private guest credential. Every later guest call carries that credential and works when Amplify sign-in is down. A shop number alone opens nothing. The credential travels as the argument `guest_credential` in the body of a POST, never in an address (settled in Task 2e). It opens one shop only and ends with its session. Then `POST /door`. The same guest gets the same shop and machine after a reload. Two different guests never share either.
 - A second phone of the same visitor joins with a QR invitation: one use, valid 5 minutes, makes its own session, never shows the first credential. The first visitor can end it.
-- Answers of `/door` (`DoorAnswer`): 200 `aws` or `old_pc`; 202 `starting` (says if the database or the machine is waking) or `wait`; 503 `practice` (guest); 426 `old_app`; 401 no session and no credential; 404 no such shop, and the same 404 for a shop that is not yours; 429 too many.
+- Answers of `/door` (`DoorAnswer`): 200 `aws` or `old_pc`; 202 `starting` (says if the database or the machine is waking) or `wait`; 503 `practice` (guest); 426 `old_app`; 401 no session and no credential; 410 the shop has ended; 429 too many. A shop that does not exist and a shop that is not yours get the same 410, so nobody can find out which shops there are. No call answers 404.
 - `POST /cut` gives back a number. `GET /cut/<number>` on the Gatekeeper answers asked, stopped, starting, ready or failed, and only to the visitor who asked for the cut. It does not need the machine's own connection. Only its "stopped" plays the power-cut sound. Only the visitor's own guest machine can be cut.
+- **Reading the live line.** A message with a bad part is not thrown away in silence, because what stands on the screen could then stay wrong.
+  - A picture of the shop is read entry by entry. An entry whose body or receipt does not fit becomes "could not tell" at once, also if it was Saved before. Its neighbours count as normal. The same holds for a message about one entry.
+  - If the frame itself cannot be read (no JSON, too large, an unknown kind, a bad shop, fence or `seq`, an entry without a readable number), every positive word on the screen goes back to "checking again" at once, and the client asks for a new picture.
+  - The next good picture with the same or a higher `stateVersion` of that entry counts again. An older one does not.
+  - A readable message about another shop or from an older fence changes nothing.
 - Machine ports: 8080 live socket, 9000 AWS hooks (never in a visitor's key).
 - **Still there (measured in 2b).** AWS cuts a socket after 60 silent seconds and gives no closing code. While the page is on the screen it sends `here` every 20 seconds, and the machine answers `here` with the next `seq`. The page treats 45 seconds without any message as a lost machine. A hidden page sends nothing and does not connect again by itself, so the machine may sleep.
 - **Before it goes, the machine says so.** On `suspend` and on `terminate` it sends its last `power` event and closes every socket itself. AWS would keep a dead socket open for 60 more seconds.
@@ -35,13 +42,48 @@ One meaning for each, so two builders cannot read them in two ways.
 | `Vals` | text exactly as approved. An empty box is `""` and is never left out |
 | `sha` of a book | SHA-256 over every file, sorted by its name in capitals: length of the name, name, length of the bytes, bytes. Lengths are 8 bytes, little end first |
 | `DoorAnswer.url` | complete, with its port. `port` only says which port the key opens |
-| `jobId` and all other numbers | lower-case UUIDs. `(shop_id, id)` is the key of a job |
+| `jobId` and all other names of a thing | lower-case UUIDs: `8-4-4-4-12` hex letters, version 1 to 8, variant 8, 9, a or b. All zeros and all f are refused. `(shop_id, id)` is the key of a job |
+| counters, versions, revisions, places, sizes | whole numbers from 0 (or from 1, where the type says so) to 2147483647 |
+| a field that is optional | it is left out. `null` is refused, except where the type says "or null" |
+| the length of a text | Unicode code points, as `char_length` in the database counts them |
+| a moment | `2027-01-08T20:15:00Z`: with seconds, at most 9 decimals, always `Z`, and a day that exists |
+
+`packages/contract/recorded/odd.json` holds the odd cases of these rules. All four readers run it: TypeScript, Rust, Swift and Kotlin.
 
 ## What was asked, shown and found
 
-`values` in a job are what the person approved after every rule of the box: capitals, letters, the box's pattern, the old decimal mark. `asked` in the receipt is the same text. `screenReadback` is what the screen showed after opening the record again, with the box's `readBack` rule taken off (`trimmed`: without the fill; `masked`: without the pattern). It must equal `asked`, except for fields named in `notSeenOnScreen`. `found` and its bytes come from the file and must equal `asked` in every field.
+`values` in a job are what the person approved after every rule of the box: capitals, letters, the box's pattern, the old decimal mark. `asked` in the receipt is the same text. `screenReadback` is what the screen showed after opening the record again, with the box's `readBack` rule taken off (`trimmed`: without the fill; `masked`: without the pattern). How the two are taken off stands below. It must equal `asked`, except for fields named in `notSeenOnScreen`. `found` and its bytes come from the file and must equal `asked` in every field.
 
-For an SCCV add the phone sends `group` as N and leaves out `code`. The machine picks the next number. The view shows `code` as `shown` and `found` without `asked`. The full receipt keeps it in `changedRowKey`, `fileRowKey` and `screenRowKey`. Only submitted fields belong in the value and byte maps.
+### One rule for the fill and one for the pattern
+
+Every client takes these off in the same way before it compares `shown` with `asked`. Nothing else may differ. The file holds the value itself, so `found` and `asked` are compared letter by letter.
+
+- **Fill.** Only the space (U+0020). At the end of any box, and in a number box also in front. A tab, a line end or a hard space is a letter like any other. A box with `readBack: same` keeps its spaces.
+- **Pattern.** Only in a box with `readBack: masked`. Walk over the mask and the shown text together, place by place: 9, A and X take one letter each, and any other sign of the mask is skipped only when the same sign stands at that place. In a number box the walk goes from the right. A sign at another place is one of the letters, so the texts differ. Then the fill at the end goes once more, because an empty box shows its pattern with spaces in it.
+- **Zeros.** In a number box, zeros in front of a digit do not count.
+
+### Who sends what in a new record
+
+| Box | Who fills it | In the call of `add_job` |
+|---|---|---|
+| a box that the person sees | the person | always there. An empty box is `""` |
+| the key, when `rowKey.picked` is true (SCCV: `code`) | the program, or the driver for it: the highest number plus 1 | never there |
+| a box with a `fixed` value (SCCV: `group`, N) | the database, from the form, when it takes the job | never there. A call that holds one is refused |
+
+- So the stored `request` is what the client sent plus the fixed boxes, and the machine and the checker see every box but the picked key. The check "the same number with a different body" compares what the client sent, before the fixed boxes go in.
+- An edit holds only the boxes that change, and never the key or a fixed box.
+- The form tells all of this to a client: `file` (the file that its save writes), `rowKey` (the box with the key, and if the program picks it) and `fixed` on a box.
+
+### The key of a record in a receipt
+
+`ReceiptView` names its record in `changedRowKey`, and its file in `file`. A client says Saved only when all of this is true. The client compares with the whole job that it sent, not only with the values.
+
+- **Always:** `file` is the file of the form.
+- **An add with a picked key:** the key box is in `fields`, without `asked`, with `shown` and `found`. Both are the same plain whole number: digits only, no zero in front, not 0, no longer than `maxBytes` of the box. It equals `changedRowKey`. `notSeenOnScreen` is never allowed here, and a receipt with `hidden: true` has to hold it too. A receipt in which it is missing, empty or in words proves nothing.
+- **An add with a key that the person typed:** `changedRowKey` is that value.
+- **An edit:** `changedRowKey` is `editsRow.key` of the job, always. If the key box is in `fields` too, its `shown` and `found` are that key.
+- **A fixed box:** in an add its `asked`, `shown` and `found` are the fixed value.
+- **Any other box that the client did not send** is no part of an add, and the receipt proves nothing.
 
 ## Who may do what
 
@@ -49,7 +91,7 @@ The database refuses everything that is not in this table, whatever the page sho
 
 | Function or message | Owner | Staff | Guest, in their own guest shop |
 |---|---|---|---|
-| `add_job` (only `add` and `edit`; other kinds have their own function) | yes | yes, never with a field that is hidden from staff | yes |
+| `add_job` (only `add` and `edit`; other kinds have their own function) | yes | yes, never with a field that is hidden from staff. The fixed boxes come from the form, so they are no reason to refuse | yes |
 | `read_job`, `find_records` | yes | yes, without hidden fields | yes |
 | `keep_mine` | yes | their own job | yes |
 | `take_keyboard`, then `press` and `give_keyboard` | yes | only if no field is hidden from staff | yes |
@@ -65,14 +107,29 @@ The database refuses everything that is not in this table, whatever the page sho
 - `open_guest_shop` has a limit for all visitors together and one for each address, because it works with no credential.
 - `publish` refuses when the receipt's `jobId`, `kind`, `parentRev` or `sha` is not the one it was called with, when `asked` is not the job's own `values`, or when the checker's row is for another request, map or parent.
 - A job made before a change of place never runs after it: `place_version` is compared at intake, at claim and at publish.
-- Every receipt in a job event or snapshot must match that job on both `jobId` and `kind`.
+- Every receipt in a job event, a snapshot or an answer must match that job on both `jobId` and `kind`.
 
 ## Proof for an undo
 
 An undo job carries `targetJobId`, `expectedHead` and `previewId`, and never changes. The checker reads the stored preview and the saved add itself, in the same shop. It refuses when target, head or approval do not agree, and it takes the key of the row from the full receipt of the add.
 
-It reads the parent book and the new book on its own. The hash of the new book must be the one that the database keeps in `previews.sha`. Only the added row may be gone, no later job may have touched it, and every later row must be there with the same values. Only then it writes `goneRowKey` and `laterJobsSame: true`.
+The preview that a person sees has no hash. It is bound to the revision of the book (`expectedHead`) and to the row that goes (`gone`). The database keeps the hash of the trial book for itself, in `previews.sha`.
+
+The checker reads the parent book and the new book on its own. The hash of the new book must be the one in `previews.sha`. Only the added row may be gone, no later job may have touched it, and every later row must be there with the same values. Only then it writes `goneRowKey` and `laterJobsSame: true`.
+
+The view of an undo receipt carries `targetJobId`, `goneRowKey`, `rowsBefore`, `rowsAfter` and `laterJobsSame: true`. The database takes the target from the job and the counts from the row in `checks`. A client says Undone about its own wish only when all of them fit: the target is the entry that the person took back, `goneRowKey` is the key of the row in the preview that the person said yes to, and `rowsAfter` is `rowsBefore` minus 1. The state `undone` of an entry is the word of the database, and a restore gives it too. It needs no receipt of its own.
 
 ## Choosing a shop
 
-`take_keyboard`, `restore_copy`, `preview_undo`, `pause_line` and `resume_line` take an optional `shop_id`. Only somebody with one shop may leave it out. Every call checks the right in that shop.
+Every function takes `shop_id`, and every client always sends it, also for somebody with one shop. Only `open_guest_shop` and the joining of a shop have none, because there is no shop yet. Every call checks the right in that shop.
+
+Every function that gives back a job gives a `JobAnswer`: the job as in a snapshot, with its `shopId`. A client refuses the answer when that is another shop, just as it refuses another `id` or `kind`.
+
+- `read_job` answers `null` when this shop has no such number. Then the client may send the job again.
+- A shop that has ended answers 410. The client keeps the job. A shop that does not exist or is not yours gives the same 410. There is no 404.
+
+## Two phones, one draft
+
+`add_job` with a draft that is already accepted makes no second job. It answers with the accepted job, and its `id` can be the one that the other phone made. The answer carries `draftId`.
+
+The client takes that `id` as the one of its own entry when `draftId` is the draft that it sent, and `shopId` and `kind` fit too. From then on it asks about that `id`, and the number that it made itself is never used again. Without a fitting `draftId` an answer with another `id` says nothing about the entry. `read_job` with the number of the second phone answers `null`, so the second phone sends again and gets the accepted job.
