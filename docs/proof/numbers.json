@@ -142,11 +142,11 @@
           "id": "learn",
           "asked": "Does it work out a form that nobody mapped for it?",
           "result": "Yes for our 4 programs, after repairs. In each one, 5 of 5 test records and 5 of 5 new ones were in the file, and the box of the wrong value did not take its first letter. The first try failed in all 4.",
-          "tries": "Two full runs of each program with the same code, 2 of 2 passed",
+          "tries": "One full run of each program with the last code, 1 of 1 passed",
           "ran": "An emulator on one Mac",
           "when": {
             "date": "Dec 31, 2026",
-            "commit": "a6d45e1",
+            "commit": "6568bda",
             "file": "docs/results/finder.json"
           },
           "sources": [
@@ -162,8 +162,8 @@
             },
             {
               "file": "docs/learner.md",
-              "line": 18,
-              "text": "The four product programs passed 2 of 2."
+              "line": 23,
+              "text": "The four product programs passed 1 of 1."
             }
           ],
           "more": [
@@ -178,7 +178,7 @@
             "tests": 5,
             "fresh": 5,
             "firstTry": 0,
-            "passed": 2
+            "passed": 1
           },
           "command": "./scripts/proof-run learn",
           "needs": "Docker and the image from emulator/",
@@ -919,7 +919,7 @@
           "text": "A person had to give our learner the layout of its files. It understands 51 bytes of a record, and not the rest.",
           "source": {
             "file": "docs/results/finder.json",
-            "line": 1092,
+            "line": 1229,
             "text": "\"bytes\": 51"
           }
         }
