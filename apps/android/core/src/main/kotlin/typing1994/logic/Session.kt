@@ -204,6 +204,15 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
         }
     }
 
+    /** See LineStore.again. */
+    fun sendAgain(entry: Mine, shopId: String) {
+        val body = Contract.JOB.write(bodyOf(entry, shopId, deviceId))
+        keep.step {
+            check(stores(shopId).again(entry.id, digest(body), body.toString())) { "Job number used again with another body" }
+            change(entry.id) { it.copy(facts = null, noted = null) }
+        }
+    }
+
     /** Written without a shop, and now this phone is in the shop of somebody else. Nobody said that it may go there. */
     fun unasked(entry: Mine) = entry.shopId == null && !entry.held && joined()
     fun holdBack() {

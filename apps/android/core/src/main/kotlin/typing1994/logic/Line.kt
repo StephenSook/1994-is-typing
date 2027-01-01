@@ -45,6 +45,8 @@ data class Now(
     val rights: Long = 0,
     /** May the shop's values stand there now? See Right. Whoever shows one of them asks here, and when this ends all of them go. */
     val mayShow: Boolean = false,
+    /** Is the line open? Its first picture came, and it did not end since then. */
+    val hasLine: Boolean = false,
     /** The last word about that was a no, so the line is not lost. The shop says that this person may not see it. */
     val saysNo: Boolean = false,
     /** The shop itself is over, so nobody can ever be asked about its entries. False = only this session is. */
@@ -81,6 +83,8 @@ data class Now(
     fun shows(found: Found) = mayShow && found.shopId == shopId && found.turn == turn && found.rights == rights
     /** The old screen, while it may be shown. */
     val screen: OldScreen? get() = page?.screen?.takeIf { mayShow && sees }
+    /** Did the shop have this entry once, and say since then that it has no such number? */
+    fun isForgotten(id: String) = link != Link.Ended && entries[id]?.facts?.gone == true && mine.any { it.id == id && isHere(it) }
     /** The receipt of an entry, while it may be shown. */
     fun receipt(id: String): ReceiptView? = if (mayShow) entries.receipt(id) else null
     /** Why the shop refused it, in its own words. */
@@ -348,7 +352,7 @@ class Line(
         sameRights()
         val was = state.value
         val heard = was.mine.filter(was::isHere).mapNotNull { entry -> book.facts(entry.id)?.takeIf { it != entry.facts || entry.id in unwritten }?.let { entry.id to it } }.toMap()
-        state.update { it.copy(entries = book.all, rights = book.rights, mine = if (heard.isEmpty()) it.mine else it.mine.map { m -> heard[m.id]?.let { facts -> m.copy(facts = facts) } ?: m }) }
+        state.update { it.copy(entries = book.all, rights = book.rights, hasLine = book.hasLine, mine = if (heard.isEmpty()) it.mine else it.mine.map { m -> heard[m.id]?.let { facts -> m.copy(facts = facts) } ?: m }) }
         unwritten += heard.keys
         var left = false
         for ((id, facts) in heard) {
@@ -430,7 +434,9 @@ class Line(
         if (live == null) return emptyList()
         val now = state.value
         val ids = listOfNotNull(opened) + now.mine.map { it.id }.filter { it in rows } + listOfNotNull(noticed)
-        return ids.flatMap { id -> listOf(id) + now.mine.filter { it.kind == JobKind.Undo && it.over == id }.map { it.id } }.distinct()
+        // Before a forgotten undo goes once more, the phone has to know what stands there of the entry that it takes back.
+        fun of(id: String) = if (now.isForgotten(id)) now.mine.filter { it.id == id }.mapNotNull { it.over } else emptyList()
+        return ids.flatMap { id -> listOf(id) + now.mine.filter { it.kind == JobKind.Undo && it.over == id }.map { it.id } + of(id) }.distinct()
             .filter { id -> id !in now.line && now.mine.any { it.id == id && !it.unread && now.isHere(it) } }
     }
     /** Asks whatever is due. Questions of the line of this phone go first, also when nobody looks. */
@@ -806,6 +812,25 @@ class Line(
         book.tryAgain(id, steady())
         if (id in state.value.line) checkNotNull(outbox) { "The shop is over" }.setOnline(mayGoOut) else question(id)
     }
+    /**
+     * The person says that a forgotten entry goes once more. The same words go under the same number (rule 18). An undo needs a new look at what
+     * would go, so that one goes through undo().
+     */
+    suspend fun sendAgain(id: String) {
+        val entry = state.value.mine.find { it.id == id }
+        val at = session.shop()
+        check(state.value.isForgotten(id) && entry != null && entry.mayChange && at != null && at.shopId == entry.shopId) { "Nothing that could go again" }
+        begins(id)
+        // When it could not be kept it says again what the disk says of it.
+        try { session.sendAgain(entry, at.shopId) } finally { refresh() }
+        checkNotNull(outbox) { "The shop is over" }.setOnline(mayGoOut)
+    }
+    /** Nothing that was heard of this number counts any more. */
+    private fun begins(id: String) {
+        book.forgets(id)
+        unwritten -= id
+        state.update { now -> now.copy(entries = book.all, mine = now.mine.map { if (it.id == id) it.copy(facts = null) else it }) }
+    }
     /** Asks whether the shop knows this number at all. False only when the shop itself said that it does not. */
     suspend fun isThere(id: String): Boolean {
         // One that still waits on this phone goes out under its own number. The shop cannot know it yet, and that would mean nothing.
@@ -824,7 +849,7 @@ class Line(
         refresh()
         if (state.value.unanswered == 0 && session.shop() == null) return true
         val line = ensureShop() ?: return true // It waits for the person, not for the network.
-        woken = true
+        woken = !seen() // The person can be back by now. Then the phone itself knows its signal.
         moveWaiting(line)
         line.setOnline(mayGoOut)
         // Something is left. When the shop is over, no wake helps it, and only the door knows that for sure.
@@ -909,8 +934,10 @@ class Line(
      */
     private suspend fun askedBefore(kind: JobKind, over: String): String? {
         val first = state.value.mine.find { it.kind == kind && it.over == over } ?: return null
+        // The shop had it and forgot it. The person says it once more, and it goes under the same number (rule 18).
+        if (state.value.isForgotten(first.id)) return first.id
         first.state?.let { return first.id.takeIf { _ -> !it.isNotIn } }
-        return first.id.takeIf { isThere(it) }
+        return first.id.takeIf { isThere(it) || state.value.isForgotten(it) }
     }
     /** turn = when the person said it, before the shop was asked anything. */
     private suspend fun wish(entry: Mine, turn: Int, run: suspend (Backend) -> JobInSnapshot): String {
@@ -920,7 +947,7 @@ class Line(
         // Written down first: when the answer gets lost, the shop may have taken it, and the phone still knows its number.
         sending += entry.id
         try {
-            since(turn) { remember(entry); session.remember(entry) }
+            since(turn) { if (state.value.isForgotten(entry.id)) begins(entry.id); remember(entry); session.remember(entry) }
             refresh()
             val client = checkNotNull(api)
             try { send { run(client) } } catch (e: UnclearAnswer) { Unit.ifStill(asked); onError(e) }.ifStill(asked)
@@ -942,13 +969,14 @@ class Line(
     private fun isOfNow(preview: UndoPreview) = preview.showsARow && preview.expectedHead == state.value.page?.headRev && Instant.parse(preview.endsAt).toEpochMilli() > now()
     /** The person said yes to exactly this preview. When it does not stand any more it throws OldPreview, and nothing went out. */
     suspend fun undo(preview: UndoPreview, turn: Int = state.value.turn): String = once("undo ${preview.targetJobId}") {
-        askedBefore(JobKind.Undo, preview.targetJobId)?.let { return@once it }
+        val first = askedBefore(JobKind.Undo, preview.targetJobId)
+        if (first != null && !state.value.isForgotten(first)) return@once first
         // Asked last, because the book can move while the shop answers.
         val here = state.value
         val of = here.mine.find { it.id == preview.targetJobId }
         val receipt = here.receipt(preview.targetJobId)
         if (here.link == Link.Ended || of == null || of.shopId == null || of.shopId != shop?.shopId || here.turn != turn || here.page?.needSnapshot != false || !isOfNow(preview) || receipt == null || !preview.takes(receipt)) throw OldPreview()
-        val entry = Mine(numberFor("undo", preview.previewId), JobKind.Undo, form.id, form.version, shopId = of.shopId, over = preview.targetJobId, goneRow = receipt.changedRowKey)
+        val entry = Mine(first ?: numberFor("undo", preview.previewId), JobKind.Undo, form.id, form.version, shopId = of.shopId, over = preview.targetJobId, goneRow = receipt.changedRowKey)
         try { wish(entry, turn) { it.requestUndo(entry.id, preview.previewId) } } catch (e: Refusal) {
             refusedUndo(preview.targetJobId, e)
             // The shop says why. Either a new preview can stand, or nothing can take this entry back.
@@ -971,9 +999,10 @@ class Line(
      */
     suspend fun keepMine(entry: Mine, there: RecordRow, turn: Int = state.value.turn): String = once("keep ${entry.id}") {
         check(entry.shopId != null && entry.shopId == shop?.shopId && entry.row?.key == there.key) { "The record is another one" }
-        askedBefore(JobKind.Edit, entry.id)?.let { return@once it }
+        val first = askedBefore(JobKind.Edit, entry.id)
+        if (first != null && !state.value.isForgotten(first)) return@once first
         val now = checkNotNull(still(entry, turn)) { "The shop said something newer" }
-        val id = numberFor("keep", entry.id, "${there.rowVersion}", there.hash)
+        val id = first ?: numberFor("keep", entry.id, "${there.rowVersion}", there.hash)
         val next = now.begin(id, JobKind.Edit).copy(replaces = null, over = entry.id, kin = null, heirs = null, record = there, row = EditsRow(there.key, there.rowVersion, there.hash))
         wish(next, turn) { it.keepMine(id, entry.id, there.rowVersion, there.hash) }
     }

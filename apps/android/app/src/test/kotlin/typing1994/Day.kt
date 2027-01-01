@@ -45,7 +45,12 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     /** How often the phone asked for a machine or for the door, and the number that the shop forgets for one answer. */
     private var rung = 0
     private var forgot: String? = null
-    private var forgotten: String? = null
+    /**
+     * The shop said that it does not know these numbers, and no word about them came since. true = the person sent it once more after that
+     * (rule 18): its versions begin again, and nobody has to ask first. Once, and then the next one needs a new answer.
+     */
+    val denied = mutableMapOf<String, Boolean>()
+    var deniedBefore = mapOf<String, Boolean>()
     /** How often the shop was asked for a preview, and how many of those questions are not answered yet. */
     var questions = 0; private set
     private var under = 0
@@ -205,10 +210,13 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         tap { phone.ask(entry) }
         if (fuse.dead || forgot != null) { forgot = null; return }
         saw("a forgotten number")
-        if (forgotten != null && news.said(entry.id).status.say == Say.Saved) fail("C saved, and the shop does not know the number")
+        if (entry.id in denied && news.said(entry.id).status.say == Say.Saved) fail("C saved, and the shop does not know the number")
         if (news.surelyOver(entry.id)) fail("C it says no about an entry that was saved")
-        // The same question again, and now the shop knows it.
+        // The same tap again sends it once more, and the shop knows it again. The machine had it, so the person is asked first.
         tap { phone.ask(entry) }
+        if (fuse.dead || !phone.mayDouble || flows.chance(30)) return
+        saw("a forgotten number went again")
+        tap { phone.typeTwice(entry) }
     }
     fun cut() { say("new connection"); socket?.let { it.closed = true; it.ears.gone() }; rest() }
 
@@ -221,7 +229,10 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     private fun hear(job: JobInSnapshot) {
         val newest = job.stateVersion >= (told[job.id] ?: 0)
         if (job.stateVersion == here?.work?.get(job.id)?.job?.stateVersion) stale -= job.id
-        told[job.id] = maxOf(told[job.id] ?: 0, job.stateVersion)
+        // After "no such number" the versions begin again, also with the word of an older picture to a phone that just started.
+        told[job.id] = if (job.id in denied) job.stateVersion else maxOf(told[job.id] ?: 0, job.stateVersion)
+        // An older picture says nothing to a phone that knows a newer one. The shop's word of now ends it.
+        if (!missed) denied -= job.id
         if (job.state == JobState.Refused || job.state == JobState.Undone) heardNo += job.id
         // An old answer alone writes nothing.
         if (full) soft += job.id else if (newest) { soft -= job.id; vague -= job.id }
@@ -289,7 +300,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         val answer = answer(name, ask, ::text, how)
         if (how == Bad.AnswerLost) { saw("lost answer"); throw IOException("lost") }
         // From here on the phone knows it.
-        if (!fuse.dead) answer.about?.let { (id, job) -> if (job == null) out[id] = false else {
+        if (!fuse.dead) answer.about?.let { (id, job) -> if (job == null) { out[id] = false; denied[id] = false } else {
             // Its version and its state count, also when its receipt is the one of another job, or has a box twice, or is missing.
             hear(job)
             out[id] = true
@@ -299,8 +310,9 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     }
     /** An entry is on its way to a shop. */
     private fun left(id: String, shop: String) {
-        if (out[id] == true) fail("C an entry went out again before the shop was asked about its number")
+        if (out[id] == true && denied[id] != false) fail("C an entry went out again before the shop was asked about its number")
         out[id] = true
+        if (id in denied) denied[id] = true
         everLeft += id
         val wish = wishes[id] ?: saving ?: return fail("E an entry went out that nobody saved")
         if (wish.shop != null && wish.shop != shop) fail("E words went into another shop")
@@ -342,9 +354,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
             "add_job" -> job!!.getValue("id").jsonPrimitive.content.let { id -> if (how == Bad.Refused && id !in shop.work) saidNo(id) else saidOf(shop.take(job)) }
             "read_job" -> {
                 val id = text("job_id")
-                if (id == forgot) { forgot = null; forgotten = id; return Answer(200, "null") }
-                // A picture came meanwhile, so the phone asks once more, and now the shop knows it again.
-                if (id == forgotten) forgotten = null
+                if (id == forgot) { forgot = null; return Answer(200, "null", id to null) }
+                // Asked once more, the shop knows it again.
                 // Only one from before that the phone could know is asked for: about anything newer it cannot know better.
                 val old = shop.before.lastOrNull { s -> s.jobs.any { it.id == id } }?.jobs?.first { it.id == id }
                 if (how == Bad.Old && old != null && old.stateVersion <= (told[id] ?: 0)) {
@@ -405,8 +416,11 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         }
     }
 
-    /** What is open in one shop, or without one: the phone took it, and the shop never said anything about it to this phone. */
-    fun open(shop: String?) = wishes.filter { it.value.shop == shop && told[it.key] == null }.keys
+    /**
+     * What is open in one shop, or without one: the phone took it, and the shop never said anything about it to this phone. Or it goes once more,
+     * and the shop said nothing since.
+     */
+    fun open(shop: String?) = wishes.filter { it.value.shop == shop && (told[it.key] == null || it.key in denied && news.entries[it.key]?.facts == null) }.keys
     fun honest(count: Int, open: Int) = count in open - vague.size..open + soft.size
 
     fun check() {
@@ -420,12 +434,12 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         for (entry in now.mine) {
             val say = now.said(entry.id).status.say
             // The shop can say that it has no such number, and then its versions begin again.
-            if (!(entry.facts?.gone == true && (forgotten == entry.id || here?.work?.contains(entry.id) != true)) && (entry.facts?.version ?: 0) < (told[entry.id] ?: 0) && !full && entry.id !in soft) { say("${entry.send["name"]} ${entry.facts} told ${told[entry.id]}"); fail("A a version that was known is forgotten") }
+            if (!(entry.id in denied && entry.facts?.gone != false) && (entry.facts?.version ?: 0) < (told[entry.id] ?: 0) && !full && entry.id !in soft) { say("${entry.send["name"]} ${entry.facts} told ${told[entry.id]}"); fail("A a version that was known is forgotten") }
             if (say == Say.Undone) saw("undone")
             if (say == Say.Checking) saw("checking")
             // With its time it is what was known before, and no word about now.
             if (say == Say.Saved && now.said(entry.id).before == null && !missed && entry.id !in stale && now.link == Link.Open && here?.holds(entry.id) == false) fail("A saved, and the shop took it back before the picture that the phone has")
-            if (say == Say.WaitingOnPhone && entry.id in everLeft) fail("F it waits on this phone, and it went out")
+            if (say == Say.WaitingOnPhone && entry.id in everLeft && denied[entry.id] != false) fail("F it waits on this phone, and it went out")
             val there = shops.values.firstNotNullOfOrNull { it.work[entry.id] }
             if (say in setOf(Say.Refused, Say.Dropped) && there != null && there.job.state == JobState.Saved && (told[entry.id] ?: 0) < there.job.stateVersion) fail("C it says no about an entry that is in the book")
         }

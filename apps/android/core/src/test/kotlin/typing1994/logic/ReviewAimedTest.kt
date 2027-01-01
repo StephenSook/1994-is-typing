@@ -40,7 +40,7 @@ class ReviewAimedTest : TwoShops() {
         phone.looks = true; phone.line.look(); phone.line.inFront(true); runCurrent()
         phone.snapshot()
         settle(35_000)
-        println("REVIEW 35 s after coming back, failed $fails: ${phone.now.said(first.id).let { "${it.status.say} asks=${it.asks} silent=${it.silent}" }}, second ${phone.now.said(second.id).let { "${it.status.say} asks=${it.asks}" }}, link ${phone.now.link}, wait ${phone.now.entries[first.id]?.let { it.wait - start - currentTime }} ms, fails ${phone.now.entries[first.id]?.fails}")
+        println("REVIEW 35 s after coming back, failed $fails: ${phone.now.said(first.id).let { "${it.status.say} asks=${it.asks} silent=${it.silent}" }}, second ${phone.now.said(second.id).let { "${it.status.say} asks=${it.asks}" }}, link ${phone.now.link}, wait ${phone.now.entries[first.id]?.wait?.let { it.end + it.rested - start - currentTime }} ms, fails ${phone.now.entries[first.id]?.fails}")
         if (tap) { phone.does { phone.line.ask(first.id) }; settle(2_000); println("REVIEW after Try again: ${at.jobs.size} in the shop") }
         var waited = 35
         while (at.jobs.size < 2 && waited < 4 * 3600) { settle(10_000); waited += 10; phone.wires.last().takeIf { it.closed == 0 }?.say(HereSaid(shopA.shopId, 2, 1L + waited / 10, "here")) }

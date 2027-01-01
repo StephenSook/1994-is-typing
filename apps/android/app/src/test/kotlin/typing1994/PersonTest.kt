@@ -58,6 +58,8 @@ class PersonTest {
     private val jobs = mutableMapOf<String, JobInSnapshot>()
     private val instead = mutableMapOf<String, () -> Reply>()
     private val sent = mutableListOf<JsonObject>()
+    /** The numbers of the undos that went out. */
+    private val wishes = mutableListOf<String>()
     private var finds = 0
     /** How often each call came, and how many lines were opened. */
     private val asked = mutableMapOf<String, Int>()
@@ -111,6 +113,8 @@ class PersonTest {
             "wake" -> Reply(202, """{"state":"starting"}""")
             "add_job" -> sent.last().let { job -> JobInSnapshot(job.getValue("id").jsonPrimitive.content, if ("editsRow" in job) JobKind.Edit else JobKind.Add, JobState.Waiting, 1, queuePosition = 0) }.let { said(jobs.getOrPut(it.id) { it }) }
             "read_job" -> said(jobs[body.getValue("job_id").jsonPrimitive.content])
+            "preview_undo" -> Reply(200, Contract.json.encodeToString(UndoPreview.serializer(), UndoPreview(UUID.randomUUID().toString(), body.getValue("target_job_id").jsonPrimitive.content, 41, listOf(RowChange("CVBCLIEN.DBF", 23, "7", mapOf("name" to "MARIA", "code" to "7"), null, null, null)), 0, own.endsAt)))
+            "request_undo" -> body.getValue("request_id").jsonPrimitive.content.let { id -> wishes += id; said(JobInSnapshot(id, JobKind.Undo, JobState.Waiting, 1, queuePosition = 0).also { jobs[id] = it }) }
             "find_records" -> Reply(200, "[" + Contract.json.encodeToString(RecordRow.serializer(), record) + "]")
             else -> Reply(200, "null")
         }
@@ -396,6 +400,92 @@ class PersonTest {
         assertFalse(onDisk("Maria Half"))
         close(); open()
         assertTrue(phone.draft.isEmpty)
+    }
+
+    // ---------- an entry that the shop had and then forgot (rule 18) ----------
+
+    private fun went() = sent.map { it.getValue("id").jsonPrimitive.content }
+    /** The shop has it, and then it does not know the number any more. */
+    private fun forgotten(state: JobState = JobState.Waiting): String {
+        open(); picture()
+        val id = save("Maria")
+        line.shows(id)
+        if (state != JobState.Waiting) picture(1, JobInSnapshot(id, JobKind.Add, state, 2).also { jobs[id] = it })
+        assertEquals("the control", state, now.state(id))
+        jobs -= id
+        picture()
+        assertEquals(Triple(true, Say.Unsure, true), now.said(id).let { Triple(now.isForgotten(id), it.status.say, it.asks) })
+        return id
+    }
+    private fun tap(id: String) { phone.ask(now.mine.single { it.id == id }); rest() }
+
+    @Test fun `a forgotten entry goes once more under its number`() {
+        val id = forgotten()
+        tap(id)
+        assertEquals(listOf(id, id), went())
+        assertEquals("its versions begin again", Triple(JobState.Waiting, 1L, null), Triple(now.state(id), now.entries[id]?.facts?.version, phone.trouble))
+        assertEquals(listOf(id) to id, now.mine.map { it.id } to phone.shown)
+        val done = saved(id).also { jobs[id] = it }
+        picture(1, done)
+        assertEquals(Say.Saved, now.said(id).status.say)
+        assertEquals(2, sent.size)
+    }
+    /** The person says it without a network, and the app is closed before there is one. */
+    @Test fun `it goes after the next start too`() {
+        val id = forgotten()
+        line.setOnline(false); rest()
+        tap(id)
+        assertEquals(Triple(listOf(id), null, false), Triple(went(), phone.trouble, now.isForgotten(id)))
+        close(); open()
+        assertEquals(listOf(id, id) to JobState.Waiting, went() to jobs[id]?.state)
+    }
+    /** The machine had it in its hands. So its words can stand in the book already, and the person hears that before they go once more. */
+    @Test fun `one that was typed asks the person first`() {
+        val id = forgotten(JobState.Typing)
+        tap(id)
+        assertEquals("nothing goes before the yes", true to listOf(id), phone.mayDouble to went())
+        phone.typeTwice(now.mine.single { it.id == id }); rest()
+        assertEquals("the same number, and no second entry", Triple(false, listOf(id, id), listOf(id)), Triple(phone.mayDouble, went(), now.mine.map { it.id }))
+    }
+    /** An undo goes once more too, with its number. But the person sees first what would go from the book of now. */
+    @Test fun `a forgotten undo goes once more after a new look`() {
+        open(); picture()
+        val id = save("Maria")
+        line.shows(id)
+        picture(1, saved(id).also { jobs[id] = it })
+        phone.askUndo(now.mine.single()); rest()
+        phone.undo(phone.preview!!); rest()
+        val wish = phone.shown!!
+        assertEquals("the control", Triple(listOf(wish), JobState.Waiting, true), Triple(wishes.toList(), now.state(wish), wish != id))
+        line.shows(wish)
+        jobs -= wish
+        picture(1, jobs.getValue(id))
+        assertTrue(now.isForgotten(wish))
+        tap(wish)
+        val preview = phone.preview!!
+        assertEquals("nothing goes before the yes", id to listOf(wish), preview.targetJobId to wishes.toList())
+        phone.undo(preview); rest()
+        assertEquals(Triple(listOf(wish, wish), wish, JobState.Waiting), Triple(wishes.toList(), phone.shown, now.state(wish)))
+        assertEquals(1 to null, now.mine.count { it.kind == JobKind.Undo } to phone.trouble)
+    }
+
+    // ---------- the work in the background ----------
+
+    /** The system woke the app to send, and the person is back before that began. What the phone says about its signal counts for them. */
+    @Test fun `who is back hears that there is no network`() {
+        for (back in listOf(false, true)) {
+            open(); picture()
+            looking = back
+            line.look(); rest()
+            line.setOnline(false); rest()
+            does { line.sendWaiting() }
+            val before = sent.size
+            save("Maria $back")
+            assertEquals("back: $back", if (back) 0 else 1, sent.size - before)
+            looking = true
+            close(); context.deleteDatabase(file); jobs.clear()
+        }
+        open()
     }
 
     // ---------- undos and restores over a restart ----------

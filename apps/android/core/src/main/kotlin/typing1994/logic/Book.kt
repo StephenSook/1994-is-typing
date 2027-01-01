@@ -57,6 +57,13 @@ fun Facts.word(plain: Boolean = false): Word = when {
     else -> if (plain) Word.Plain(state) else Word.Timed(state, proven)
 }
 
+/**
+ * The end of a wait is one point in the time in which somebody may ask, and that time stands still while nobody may (rule 10). So no wait holds
+ * longer than it is, whether it began before the phone was put away, while it was away, or a moment after it came back. rested = all the rest
+ * until the wait began. Work in the background asks while the others rest, so for it the time goes on.
+ */
+data class Wait(val end: Long, val rested: Long)
+
 /** All that is known of one entry in this session. The Facts of it go to the disk, and nothing else. */
 data class One(
     /** When it was asked about last. */
@@ -70,15 +77,15 @@ data class One(
     val plain: Boolean = false,
     /** Why it needs a question: its last answer was late, the last picture did not name it, the person tapped "Try again". */
     val late: Boolean = false, val unnamed: Boolean = false, val tried: Boolean = false,
-    /** Nobody asks before that moment. How many questions in a row had no answer. */
-    val wait: Long = Long.MIN_VALUE, val fails: Int = 0,
+    /** Nobody asks before its end. How many questions in a row had no answer. */
+    val wait: Wait? = null, val fails: Int = 0,
     /** How many answers in a row came late. */
     val lates: Int = 0,
 ) {
     /** A Saved or an Undone that stood there does not stand there any more. */
     internal fun take() = copy(facts = facts.copy(proven = null, taken = facts.taken || facts.state?.needsProof == true && facts.proven != null), plain = false, receipt = null)
     /** An answer came in its time, so nothing is owed any more. */
-    internal fun answered(time: Long) = copy(late = false, unnamed = false, tried = false, wait = Long.MIN_VALUE, fails = 0, lates = 0, asked = time)
+    internal fun answered(time: Long) = copy(late = false, unnamed = false, tried = false, wait = null, fails = 0, lates = 0, asked = time)
 }
 
 /** After so many questions in a row without an answer the entry says that the shop does not answer (rule 10). */
@@ -121,6 +128,7 @@ class Book(
 
     var rights = rights; private set
     var wire = Wire.None; private set
+    val hasLine get() = wire == Wire.Open
     var right = Right(after = order); private set
     /** Never changed in place, so whoever shows it has one moment of it. */
     var all: Map<String, One> = emptyMap(); private set
@@ -131,6 +139,8 @@ class Book(
     private var wireBegan = 0
     /** Since when nobody may ask: no network, or the app is away. The waits stand still (rule 10). */
     private var rests: Long? = null
+    /** How long all the rests were that are over. */
+    private var rested = 0L
 
     private fun change(id: String, with: (One) -> One) { all[id]?.let { all = all + (id to with(it)) } }
     private fun changeAll(with: (One) -> One) { all = all.mapValues { with(it.value) } }
@@ -316,7 +326,10 @@ class Book(
     }
     /** The first late answer is asked again at once. After the second one in a row the next question waits, or a shop that stays behind is asked without end. */
     private fun cameLate(id: String, time: Long) =
-        change(id) { it.copy(late = true, lates = it.lates + 1, wait = if (it.lates > 0) maxOf(it.wait, time + Times.waitAfter(it.lates)) else it.wait) }
+        change(id) { one ->
+            val next = if (one.lates > 0) wait(time, Times.waitAfter(one.lates)) else null
+            one.copy(late = true, lates = one.lates + 1, wait = listOfNotNull(one.wait, next).maxByOrNull { it.end })
+        }
     private fun Call.isOver(time: Long) = time - at >= Times.QUESTION_LIMIT
     /** Is this question of this session, and can its answer still say something? */
     fun waits(number: Int) = number in calls
@@ -331,11 +344,21 @@ class Book(
         fail(call.id, time, after)
         return true
     }
-    private fun fail(id: String, time: Long, after: Long = 0) = change(id) { it.copy(fails = it.fails + 1, late = true, wait = time + maxOf(after, Times.waitAfter(it.fails + 1))) }
+    private fun fail(id: String, time: Long, after: Long = 0) = change(id) { it.copy(fails = it.fails + 1, late = true, wait = wait(time, maxOf(after, Times.waitAfter(it.fails + 1)))) }
+    private fun wait(time: Long, length: Long): Wait {
+        val all = rested + (rests?.let { time - it } ?: 0)
+        return Wait(end = time - all + length, rested = all)
+    }
+    private fun Wait.isOverAt() = end + maxOf(this@Book.rested, rested)
     /** An entry that went out and has no answer. It is followed under its own number (rule 2). */
     fun follow(id: String, time: Long) { all = all + (id to (all[id] ?: One(time)).copy(late = true)) }
+    /**
+     * The person says that an entry which the shop forgot goes once more, under its number. Its versions begin at 1 again, so nothing that was
+     * heard before counts, and no answer to a question from before (rule 18).
+     */
+    fun forgets(id: String) { calls = calls.filterValues { it.id != id }; all = all - id }
     /** The person tapped "Try again", so nothing waits any more. */
-    fun tryAgain(id: String, time: Long) { if (id !in all) follow(id, time) else change(id) { it.copy(tried = true, wait = Long.MIN_VALUE, fails = 0, lates = 0) } }
+    fun tryAgain(id: String, time: Long) { if (id !in all) follow(id, time) else change(id) { it.copy(tried = true, wait = null, fails = 0, lates = 0) } }
     /** Gives up every question whose time is over, and names their entries. */
     fun giveUp(time: Long): List<String> {
         val over = calls.filter { !it.value.over && it.value.isOver(time) }.toSortedMap()
@@ -351,8 +374,7 @@ class Book(
             calls { it.copy(cut = true) }
         } else if (since != null) {
             rests = null
-            // A question of the work in the background can have failed meanwhile, so its wait began later than the rest did.
-            changeAll { if (it.wait > since) it.copy(wait = minOf(it.wait + time - since, maxOf(it.wait, time + Times.LONGEST_WAIT))) else it }
+            rested += time - since
             // A question that was cut off counts as never asked.
             calls { if (it.cut && it.isOver(time)) it.copy(over = true) else it }
         }
@@ -379,14 +401,15 @@ class Book(
         for ((ids, always) in listOf(must to true, (if (rests == null) seen else emptyList()) to false)) for (id in ids) {
             if (going.any { it.id == id }) continue
             val one = all[id] ?: if (always) return Next(id) else continue
-            val due = maxOf((if (always) time else needs(one, time)) ?: continue, one.wait)
+            val at = (if (always) time else needs(one, time)) ?: continue
+            val due = one.wait?.isOverAt()?.let { maxOf(at, it) } ?: at
             if (due <= time) return Next(id)
             later += due
         }
         // The right to see is asked about with one entry that the shop has (rule 13). One that waits for the picture of a new line is not impatient.
         val at = if (rests == null && going.isEmpty()) right.asks(opening = wire == Wire.Knocking || wire == Wire.Opening) else null
         if (at != null) {
-            val who = seen.mapNotNull { id -> all[id]?.takeIf { it.facts.version > 0 }?.let { id to maxOf(at, it.wait) } }
+            val who = seen.mapNotNull { id -> all[id]?.takeIf { it.facts.version > 0 }?.let { one -> id to (one.wait?.isOverAt()?.let { maxOf(at, it) } ?: at) } }
             who.firstOrNull { it.second <= time }?.let { return Next(it.first) }
             later += who.map { it.second }
         }

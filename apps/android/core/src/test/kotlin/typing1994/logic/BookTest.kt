@@ -209,6 +209,58 @@ class BookTest : TwoShops() {
         assertEquals("a", desk.next("a").id)
     }
 
+    /**
+     * The third question in a row breaks, so the next one waits two seconds. Before the rest, during it, or after the return and before anybody
+     * told the book: nobody waits longer than that after the person came back.
+     */
+    @Test fun `a wait is as long as it is`() {
+        for (order in listOf("before", "while away", "after")) {
+            val desk = Desk()
+            fun breaks() = repeat(3) { desk.book.fails(desk.ask("a"), desk.now) }
+            desk.picture(hint("a", 2, JobState.Saved))
+            // A rest from before counts for nothing.
+            desk.book.rests(true, desk.now); desk.now += 800_000; desk.book.rests(false, desk.now)
+            if (order == "before") { breaks(); desk.now += 1_000 }
+            desk.book.rests(true, desk.now)
+            desk.now += 500_000
+            if (order == "while away") {
+                breaks()
+                assertEquals("the work in the background waits in real time", null to "a", desk.book.next(emptyList(), listOf("a"), desk.now + 1_999).id to desk.book.next(emptyList(), listOf("a"), desk.now + 2_000).id)
+            }
+            desk.now += 1_900_000
+            if (order == "after") breaks()
+            desk.book.rests(false, desk.now)
+            // One second of it was over before the phone was put away.
+            val left = if (order == "before") 1_000L else 2_000L
+            desk.now += left - 1
+            assertNull("$order: the wait stands still, and it does not go away", desk.next("a").id)
+            desk.now += 1
+            assertEquals(order, "a", desk.next("a").id)
+        }
+    }
+    /** Nobody said why, and then somebody does. No reason is not a content, so this fills it and is no second one. */
+    @Test fun `a reason that comes later fills the place`() {
+        val desk = Desk()
+        fun said(reason: String?) = desk.hint("a", 3, JobState.Refused, reason = reason)
+        desk.picture()
+        said(null); said("other"); said(null)
+        assertEquals(Word.Of(JobState.Refused) to "other", desk.book.word("a") to desk.book.reason("a"))
+        said("full")
+        assertEquals(Word.CouldNotTell, desk.book.word("a"))
+    }
+    /** The person says that a forgotten entry goes once more. A question from before is about the time before. */
+    @Test fun `an answer to a question from before says nothing about it`() {
+        val desk = Desk()
+        desk.picture(hint("a", 7, JobState.Waiting))
+        desk.asked("a", null)
+        assertEquals(true, desk.book.facts("a")?.gone)
+        val old = desk.ask("a")
+        desk.book.forgets("a")
+        desk.hint("a", 1, JobState.Waiting)
+        assertEquals(Book.Meaning.Nothing, desk.answer(old, null))
+        assertEquals(Word.Of(JobState.Waiting) to 1L, desk.book.word("a") to desk.book.facts("a")?.version)
+    }
+
     // ---------- the disk ----------
 
     /** Two phones can send one draft. The shop answers with the job that came first, and this entry goes on under that number. */

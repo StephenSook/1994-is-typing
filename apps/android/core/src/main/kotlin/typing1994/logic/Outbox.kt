@@ -87,6 +87,11 @@ enum class Added { New, Same, OtherBody }
  */
 interface LineStore {
     fun add(id: String, digest: String, body: String): Added
+    /**
+     * The shop forgot an entry that it had, and the person says that it goes once more: the same body under the same number (rule 18). It stands
+     * in the line as one that the shop does not know, so it goes out without a question, also after the next start. False = another body.
+     */
+    fun again(id: String, digest: String, body: String): Boolean
     /** besides = the places that wait for a while, and the others go past them. */
     fun first(besides: Set<Long> = emptySet()): Kept?
     fun mark(n: Long, step: Step)

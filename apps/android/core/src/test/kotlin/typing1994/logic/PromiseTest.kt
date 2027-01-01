@@ -447,7 +447,8 @@ class PromiseTest {
             val id = text(body, "request_id")
             numbers += id
             delay(100)
-            say(JobInSnapshot(id, kind, JobState.Waiting, 1, queuePosition = 0))
+            // The shop has it from now on. One that it did not know any more would go once more (rule 18).
+            say(JobInSnapshot(id, kind, JobState.Waiting, 1, queuePosition = 0).also { has[id] = it })
         }
         answers["request_undo"] = takes(JobKind.Undo)
         answers["keep_mine"] = takes(JobKind.Edit)
@@ -463,7 +464,7 @@ class PromiseTest {
         numbers.clear()
         val change = entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shopA.shopId)
         val kept = line.keep(change)
-        fun kept(state: JobState, version: Long) = JobInSnapshot(kept, JobKind.Edit, state, version)
+        fun kept(state: JobState, version: Long) = JobInSnapshot(kept, JobKind.Edit, state, version).also { has[kept] = it }
         snapshot(2, kept(JobState.Typing, 3))
         assertEquals("the shop has it already", kept, line.keep(change))
         assertEquals(1, numbers.size)

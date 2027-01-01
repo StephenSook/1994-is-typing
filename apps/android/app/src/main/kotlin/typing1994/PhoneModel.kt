@@ -309,8 +309,24 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         }
     }
 
-    /** Asks about an entry that nobody knows about, with the number that it always had. */
-    fun ask(entry: Mine) { about { it.ask(entry.id) } }
+    /**
+     * "Try again" for an entry that says that nobody can tell. The shop is asked about its number. An entry that the shop had and then forgot
+     * goes once more instead, and keeps its number (rule 18): asking about that one would only bring the same answer again.
+     */
+    fun ask(entry: Mine) {
+        val now = line.news.value
+        val over = entry.over
+        if (!now.isForgotten(entry.id)) about { it.ask(entry.id) }
+        // Nothing is taken back that the person did not see first.
+        else if (entry.kind == JobKind.Undo && over != null) { if (shown == entry.id && !preparing && preview == null && !takingBack) prepare(over) }
+        else if (!entry.mayChange) about { it.ask(entry.id) }
+        // The machine had it in its hands, or the same words went out under another number too. So they can stand in the book already.
+        else if (asKept(entry).mayBeTyped || now.mayBeIn(originOf(entry)).any { it != entry.id }) { if (shown == entry.id) mayDouble = true }
+        else sendAgain(entry)
+    }
+    private fun sendAgain(entry: Mine) {
+        if (retrying.add(entry.id)) about { it.sendAgain(entry.id); onSent(entry.id) }.invokeOnCompletion { retrying -= entry.id }
+    }
     fun sendHeld(entry: Mine) { trouble = if (line.sendHeld(entry.id)) null else Trouble.Failed; if (trouble == null) onSent(entry.id) }
     fun throwAway(entry: Mine) { val here = opened; about { it.throwAway(entry.id); if (here == opened) another() } }
 
@@ -334,7 +350,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     fun typeTwice(entry: Mine) {
         if (!mayDouble || !entry.mayChange || !isOpen(entry.id) || entry.id in retrying) return
         mayDouble = false
-        again(entry)
+        if (line.news.value.isForgotten(entry.id)) sendAgain(entry) else again(entry)
     }
     private fun isOpen(id: String) = line.news.value.said(id).status.say.let { it == Say.Unsure || it == Say.SetAside }
     /** The entry as this phone keeps it now. The one that a screen or a question held since before can still have what had to go. */
@@ -445,11 +461,13 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** The person said yes to what stands on the screen. */
     fun undo(preview: UndoPreview) {
         val id = preview.targetJobId
-        if (preview != this.preview || id != shown) return
+        // On the screen is the entry itself, or an undo of it that the shop forgot.
+        val on = shown
+        if (preview != this.preview || on == null || id != on && line.news.value.mine.find { it.id == on }?.over != id) return
         val (here, turn) = opened to line.news.value.turn
         this.preview = null
         trouble = null
-        approved += id
+        approved += setOf(id, on)
         scope.launch {
             try {
                 val wish = line.undo(preview, turn)
@@ -463,7 +481,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
                 // Without an answer nobody knows whether the shop has it. It is an entry of its own, and that one is asked about.
                 val wish = line.news.value.undoOf(id)
                 if (here != opened) Unit else if (wish != null) show(wish.id) else trouble = if (e is NoRoom) Trouble.Full else Trouble.Failed
-            } finally { approved -= id }
+            } finally { approved -= setOf(id, on) }
         }
     }
     suspend fun find(query: String): List<Found>? = run { it.find(query) }

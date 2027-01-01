@@ -137,7 +137,7 @@ fun Pages() {
                     Page.History -> HistoryScreen(now, back)
                     Page.Settings -> SettingsScreen(now, go, back)
                     Page.Language -> LanguageScreen(back)
-                    Page.Glass -> GlassPage(now.screen, back)
+                    Page.Glass -> GlassPage(now, back)
                 }
             }
         }

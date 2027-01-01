@@ -25,6 +25,9 @@ class MemoryLines(private val keep: MemoryKeep? = null) : LineStore {
         rows = rows + Row(++n, id, body, Step.New)
         Added.New
     }
+    override fun again(id: String, digest: String, body: String) = step {
+        (ids[id] == null || ids[id] == digest).also { same -> if (same) { ids = ids + (id to digest); forget(id); rows = rows + Row(++n, id, body, Step.Again) } }
+    }
     fun raw(body: String) { rows = rows + Row(++n, "raw$n", body, Step.New) }
     override fun first(besides: Set<Long>) = rows.firstOrNull { it.n !in besides }?.let { Kept(it.n, it.body, it.step) }
     override fun mark(n: Long, step: Step) = step { rows = rows.map { if (it.n == n) it.copy(step = step) else it } }

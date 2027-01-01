@@ -37,7 +37,7 @@ sealed interface Told {
 }
 
 /** Numbers of messages start again on every connection. */
-fun reconnect(page: Page) = page.copy(seq = 0, needSnapshot = true, keyboard = null, needFullScreen = page.needFullScreen || page.screen != null)
+fun reconnect(page: Page) = page.hidden().copy(seq = 0, needSnapshot = true, keyboard = null)
 
 /** This person's rights are others now, so nothing that was shown stays. What was read before anybody knew the rights is from this connection. */
 fun Page.raised(to: Long): Page {

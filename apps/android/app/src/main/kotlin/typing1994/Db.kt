@@ -95,6 +95,13 @@ class Db(context: Context, name: String = FILE) : SQLiteOpenHelper(context, name
             Added.New
         }
 
+        override fun again(id: String, digest: String, body: String): Boolean = all {
+            if (add(id, digest, body) == Added.OtherBody) return@all false
+            forget(id)
+            insertOrThrow("line", null, ContentValues().apply { put("shop", shop); put("id", id); put("body", body); put("checking", Step.Again.ordinal) })
+            true
+        }
+
         override fun first(besides: Set<Long>): Kept? = open.rawQuery("SELECT n, body, checking FROM line WHERE shop = ? ORDER BY n", arrayOf(shop))
             .use { c -> while (c.moveToNext()) if (c.getLong(0) !in besides) return@use Kept(c.getLong(0), c.getString(1), Step.entries.getOrElse(c.getInt(2)) { Step.Ask }); null }
 

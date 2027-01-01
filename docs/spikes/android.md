@@ -152,7 +152,9 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 
 - Only an answer to `read_job` proves Saved. What disturbs the entry after the question went out makes that answer late, and then the phone asks again.
 - The first late answer about an entry is asked again at once. From the second in a row on the next question waits: half a second, then twice as long each time, at most 30 seconds. An answer in its time, or a tap on "Try again", begins from the start.
-- The time with the app away is no reason to wait. After the person came back no question waits longer than 30 seconds.
+- A wait stands still while the app is away, and it is never longer than it is: half a second after the first question that broke, 30 seconds at most. That holds for a question that broke before, while the app was away, and a moment after it came back.
+- An entry that the shop had and then forgot goes once more when the person taps "Try again", with the same number. When the machine had it in its hands, or the same words went out under another number too, the app asks first whether it may be typed twice. A forgotten undo goes once more too, after the person saw what would go now.
+- When the line breaks, its last old screen goes away. The next line brings the whole screen again.
 - A line owes a picture when it opens and when the phone asks for one. After 8 seconds without it the line is given up, and a picture that comes later does not count, also when the phone slept with its timers.
 - A no of the door counts also when it comes late. Only the word about the line of now does not change with it.
 - The list keeps the last 12 entries. An older one goes only when it is surely saved or surely undone. Every other one stays until the person has done something with it, or until the shop says how it ended.

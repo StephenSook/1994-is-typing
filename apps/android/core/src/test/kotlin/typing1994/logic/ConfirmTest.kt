@@ -109,6 +109,23 @@ class ConfirmTest : TwoShops() {
         phone.kill()
     }
 
+    /** The last screen of a dead line is not what stands on the old computer now. */
+    @Test fun `the old screen goes with its line`() = runTest {
+        val phone = phone(Servers())
+        picture(phone, rights = 1)
+        screen(phone)
+        assertTrue("the control", phone.now.screen != null && phone.now.hasLine)
+        phone.wires.last().ears.gone(); runCurrent()
+        assertEquals(Triple(true, null, false), Triple(phone.now.mayShow, phone.now.screen, phone.now.hasLine))
+        nextLine(phone)
+        picture(phone, rights = 1)
+        assertNull("the next line brings it whole", phone.now.screen)
+        assertTrue(phone.wires.last().sent.any { "need_full_screen" in it })
+        screen(phone)
+        assertNotNull(phone.now.screen)
+        phone.kill()
+    }
+
     /** The door says that this person sees something else now. No picture said so yet, and the next one can come before its screen. */
     @Test fun `what the door changes takes the old screen away for good`() = runTest {
         for ((first, then) in listOf("everything" to "no_screen", "no_screen" to "everything")) {

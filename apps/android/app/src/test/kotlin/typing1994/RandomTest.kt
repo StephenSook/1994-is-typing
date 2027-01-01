@@ -47,7 +47,7 @@ class RandomTest {
         // A walk that never gets anywhere would find nothing either.
         assertTrue(steps >= runs * 25)
         if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without a receipt", "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number"))
+            "a forgotten number went again", "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without a receipt", "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
     }
 }
@@ -83,6 +83,7 @@ private class Walk(val day: Day) {
             if (fuse.dead) afterDeath()
             // What was heard is on the disk now, if there is room.
             day.toldBefore = day.toldBefore + day.told.filterKeys { it !in day.soft }
+            day.deniedBefore = day.denied.toMap() + day.deniedBefore.filterKeys { it in day.soft }
             if (day.broken == null) day.check()
             if (day.broken != null) break
         }
@@ -157,7 +158,11 @@ private class Walk(val day: Day) {
         // Heard at the moment of its death: nobody here knows whether that still got to the disk.
         day.vague += day.soft + day.told.filter { (id, version) -> version != day.toldBefore[id] }.keys
         day.soft.clear()
+        // Where the versions began again, the word from the moment of its death can be there or not, so only the lower one is sure.
+        val heard = day.told.toMap()
         day.told.clear(); day.told += day.toldBefore
+        day.denied += day.deniedBefore.filterKeys { it !in day.denied }
+        for ((id, before) in day.toldBefore) if (id in day.denied) day.told[id] = minOf(before, heard[id] ?: before)
         day.trouble.clear()
         val saving = day.saving
         day.stop()
@@ -269,6 +274,7 @@ private class Walk(val day: Day) {
         light()
         day.say("opens a shop")
         val before = day.news.shopId
+        val open = before?.let(day::open).orEmpty().toSet()
         phone.openShop(); day.rest()
         if (fuse.dead) { leaving = before; return }
         val goes = phone.wouldLose
@@ -280,7 +286,7 @@ private class Walk(val day: Day) {
             phone.lose(goes, taking); day.rest()
             if (fuse.dead) return
             phone.wouldLose = null
-        } else if (day.news.shopId != before && before != null && day.open(before).any { it !in day.vague }) day.fail("F a shop went away with open entries and nobody was asked")
+        } else if (day.news.shopId != before && before != null && day.open(before).any { it in open && it !in day.vague }) day.fail("F a shop went away with open entries and nobody was asked")
         if (day.news.shopId != before) { before?.let(::forget); follow() }
         leaving = null
         day.hears()
