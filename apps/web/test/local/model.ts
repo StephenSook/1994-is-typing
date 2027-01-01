@@ -17,8 +17,8 @@ import { book, customers, DAY, edited, parts, program, shape, typed } from './bo
 /** What can happen. own = the desk changes the record that we saved, gone = it deletes that record. slow = it takes a while. noStart = that computer does not start. lost = the disk cannot be read any more. corrupt = the disk comes out with a wrong letter that the screen does not show. shut = the browser's storage fails this once. close = the page leaves the book while it goes on, and opens it again a moment later. both = two entries waited when the page opened. */
 export const ACTS = ['phone5', 'phone6', 'add', 'parts', 'ours', 'cut', 'reload', 'tab', 'corrupt', 'noScreen', 'wrongCode', 'stop', 'lost', 'again', 'own', 'gone', 'slow', 'noStart', 'shut', 'close', 'both'] as const;
 export type Act = (typeof ACTS)[number];
-/** When. plug = right before a person pulls it, and answer = right after an answer was given. The second word of `open` and `files` is the computer: 1 typed the entry. */
-export const MOMENTS = ['idle', 'start', 'answer', 'plug', 'first', 'typing', 'typed', 'open 1', 'opened 1', 'files 1', 'read 1', 'open 2', 'opened 2', 'files 2', 'read 2', 'before keep', 'after keep', 'before put'] as const;
+/** When. plug = right before a person pulls it, and answer = right after an answer was given. gap = the disk was read and that computer is off, and the next one is not on yet: only the plug and the page can do something. The second word of `open` and `files` is the computer: 1 typed the entry. */
+export const MOMENTS = ['idle', 'start', 'answer', 'plug', 'first', 'typing', 'typed', 'open 1', 'opened 1', 'files 1', 'read 1', 'open 2', 'opened 2', 'files 2', 'read 2', 'before keep', 'after keep', 'before put', 'gap'] as const;
 export type Moment = (typeof MOMENTS)[number];
 export interface Happens { at: Moment; does: Act; nth?: number }
 /** looked = the person looked at the book, and the entry is not there. The two doubles are double taps on an answer: the second one comes when the next question may stand there. */
@@ -104,6 +104,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
     for (const h of left.filter((x) => x.at === at)) {
       if (--h.nth > 0) continue;
       left.splice(left.indexOf(h), 1);
+      if (at === 'gap' && h.does !== 'cut' && h.does !== 'close') continue;
       const box = pc ?? live;
       if (h.does === 'cut') { cuts++; void tab?.practice?.cut(); await wait(0); }
       else if (h.does === 'reload') { unseen(live, at === 'before keep'); await reload(); if (at !== 'idle') await new Promise(() => undefined); } // the page that was there does nothing more
@@ -112,8 +113,8 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
       else if (h.does === 'close') {
         const old = tab;
         if (!old?.practice || closing) continue;
-        unseen(live, at === 'before keep');
         closing = true;
+        unseen(live, at === 'before keep' || at === 'gap'); // its disk was read, and nothing is written down yet
         old.practice.close();
         gone.add(old);
         setTimeout(() => { void reload().finally(() => { closing = false; }); }, 12); // what was going on goes on
@@ -185,7 +186,11 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           }),
           files: () => until(async () => { alive(); await moment(`files ${which()}`, pc); alive(); const now = out(pc); await moment(`read ${which()}`, pc); return now; }),
           // Reads the disk and switches off in one step, so nothing can be typed between the two.
-          last: () => until(async () => { alive(); await moment(`files ${which()}`, pc).catch((error: unknown) => { pc.failed = true; throw error; }); alive(); const now = out(pc); pc.off = true; return now; }),
+          last: async () => {
+            const disk = await until(async () => { alive(); await moment(`files ${which()}`, pc).catch((error: unknown) => { pc.failed = true; throw error; }); alive(); const now = out(pc); pc.off = true; return now; });
+            await moment('gap', pc);
+            return disk;
+          },
           days: async () => { alive(); return DAY; },
           rest: async () => undefined,
           end: () => { if (pc.failed) unseen(pc); pc.off = true; }, // the last look failed, and there is no other

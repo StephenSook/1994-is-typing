@@ -44,8 +44,9 @@ const ANSWERS: [string, Happens[], Tap[]][] = [
   ['the plug while the second computer starts: nobody is asked', [{ at: 'start', does: 'cut', nth: 2 }], ['other']],
   ['an entry that was given up, and the same person typed by hand', [{ at: 'typing', does: 'stop' }, { at: 'typing', does: 'stop' }, { at: 'plug', does: 'ours', nth: 2 }], ['cut', 'cut', 'found', 'again']],
   ['a double tap, and a second question behind the first', [{ at: 'first', does: 'phone5' }, { at: 'plug', does: 'phone6', nth: 2 }], ['cut', 'cut', 'last twice', 'last']],
-  ['the storage fails once while a question is open', [{ at: 'first', does: 'phone5' }, { at: 'before put', does: 'shut', nth: 2 }], ['other', 'other', 'last']],
-  ['the page leaves the book between two computers', [{ at: 'read 1', does: 'close' }], ['again']],
+  ['the storage fails once while a question is open', [{ at: 'first', does: 'phone5' }, { at: 'before put', does: 'shut', nth: 3 }], ['other', 'other', 'last']],
+  ['the page leaves the book between two computers', [{ at: 'gap', does: 'close' }], ['again']],
+  ['the plug is pulled between two computers', [{ at: 'gap', does: 'cut' }], ['last', 'again']],
   ['two entries wait when the page opens', [{ at: 'idle', does: 'both' }, { at: 'typing', does: 'cut' }], ['last', 'again']],
   ['the person looked, and it is not there', [{ at: 'typed', does: 'gone' }], ['found', 'looked', 'again']],
 ];
