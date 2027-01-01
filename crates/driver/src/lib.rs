@@ -13,6 +13,7 @@ mod driver;
 mod page;
 mod plan;
 mod walk;
+mod window;
 mod words;
 
 pub use driver::{Driver, STILL_MS};
@@ -53,7 +54,7 @@ pub const BEGIN: Phase = Phase { step: Step::Start, at: 0, tries: 0 };
 /// Without the form from before, new words around the boxes are not noticed here. The job must hold the record's key.
 pub fn step(map: &FormMap, job: &Job, screen: &Screen, phase: Phase) -> (Action, Phase) {
     match plan::Plan::new(map, job, None) {
-        Ok(plan) => walk::decide(&plan, None, screen, phase),
+        Ok(plan) => walk::decide(&plan, &page::Memory::default(), screen, phase),
         Err(end) => (end, walk::DONE),
     }
 }

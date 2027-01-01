@@ -1,6 +1,7 @@
 //! The memory that `step` does not have: the last look, the empty form, and the screen on which the last key was pressed.
+use crate::page::{self, Memory};
 use crate::plan::{Plan, is_clock};
-use crate::walk::{self, DONE, PATIENCE, decide};
+use crate::walk::{self, DONE, PATIENCE, SAME, decide};
 use crate::{Action, BEGIN};
 use contract::{FormMap, Job, Phase, Step};
 use screen::Screen;
@@ -17,12 +18,13 @@ pub struct Driver {
     plan: Plan,
     phase: Phase,
     end: Option<Action>,
-    /// The empty form as it stood when it opened. Every later screen of the form is compared with it.
-    form: Option<Screen>,
+    memory: Memory,
     /// The last two looks since the last key.
     looks: Vec<Screen>,
     /// The screen on which the last key was pressed. The same screen never gets a second key.
     pressed: Option<Screen>,
+    /// The screen of the last decision.
+    seen: Option<Screen>,
     /// Milliseconds that somebody really looked.
     clock: u64,
     last_ms: Option<u64>,
@@ -38,9 +40,10 @@ impl Driver {
             plan: Plan::new(map, job, row_key)?,
             phase: BEGIN,
             end: None,
-            form: None,
+            memory: Memory::default(),
             looks: Vec::with_capacity(2),
             pressed: None,
+            seen: None,
             clock: 0,
             last_ms: None,
             still_since: 0,
@@ -70,7 +73,8 @@ impl Driver {
         if self.clock - self.still_since < STILL_MS {
             return if too_long { self.over(Action::Unsure("the old screen never stood still".into())) } else { Action::Wait };
         }
-        if self.pressed.as_ref().is_some_and(|before| !self.moved(before, screen)) {
+        let the_same = self.pressed.as_ref().is_some_and(|before| !self.moved(before, screen));
+        if the_same && !walk::shows_the_text(&self.plan, &self.memory, screen, self.phase) {
             return if too_long { self.nothing_happened(screen) } else { Action::Wait };
         }
         self.pressed = None;
@@ -78,10 +82,17 @@ impl Driver {
     }
 
     fn decide(&mut self, screen: &Screen) -> Action {
-        let (action, then) = decide(&self.plan, self.form.as_ref(), screen, self.phase);
+        if let Some(read) = walk::read_right(&self.plan, &self.memory, screen, self.phase) {
+            self.memory.good = Some((screen.clone(), read));
+        }
+        // On another screen the program went on, so the looks at the wrong one begin again. The looks at the step go on.
+        if self.seen.replace(screen.clone()).is_some_and(|before| self.moved(&before, screen)) {
+            self.phase.tries %= SAME;
+        }
+        let (action, then) = decide(&self.plan, &self.memory, screen, self.phase);
         // The form was accepted in this very look.
-        if then.step == Step::Fill && self.form.is_none() {
-            self.form = Some(screen.clone());
+        if then.step == Step::Fill && self.memory.form.is_none() {
+            (self.memory.form, self.memory.good) = (Some(screen.clone()), Some((screen.clone(), 0)));
         }
         self.phase = then;
         // The next look at the same screen counts only after another rest.
@@ -89,10 +100,15 @@ impl Driver {
         match &action {
             Action::Key(_) => {
                 self.pressed = Some(screen.clone());
+                match (then.step, then.at) {
+                    (Step::Start, 1) => self.memory.start = self.pressed.clone(),
+                    (Step::Path, 1) => self.memory.menu = self.pressed.clone(),
+                    _ => {}
+                }
                 self.looks.clear();
             }
             Action::Reopen => {
-                (self.form, self.pressed) = (None, None);
+                (self.memory, self.pressed) = (Memory::default(), None);
                 self.looks.clear();
             }
             Action::Wait | Action::StartChecking | Action::CheckFiles => {}
@@ -104,11 +120,15 @@ impl Driver {
     /// The last key changed nothing. It is never pressed again: the program can still take it.
     fn nothing_happened(&mut self, screen: &Screen) -> Action {
         let last = Phase { tries: PATIENCE, ..self.phase };
-        let end = match decide(&self.plan, self.form.as_ref(), screen, last).0 {
-            Action::Key(_) | Action::Wait => Action::Unsure("the old program did not react to the last key".into()),
-            end => end,
-        };
-        self.over(end)
+        match decide(&self.plan, &self.memory, screen, last).0 {
+            // A screen that did not change proves nothing either.
+            Action::Key(_) | Action::Wait | Action::ScreenVerified(_) => {
+                self.over(Action::Unsure("the old program did not react to the last key".into()))
+            }
+            // These are steps and no ends. The program was at its menu already, so nothing had to change.
+            Action::StartChecking | Action::CheckFiles | Action::Reopen => self.decide(screen),
+            end => self.over(end),
+        }
     }
 
     fn over(&mut self, end: Action) -> Action {
@@ -119,8 +139,20 @@ impl Driver {
 
     /// Something else than a clock changed. A list can move by its colour alone.
     fn moved(&self, before: &Screen, now: &Screen) -> bool {
-        let clocks: Vec<_> = self.plan.map.masked_cells.iter().filter(|&&m| is_clock(m)).collect();
-        let clock = |r: u8, c: u8| clocks.iter().any(|&&(row, col, len)| r == row && c >= col && c - col < len);
-        before.cursor() != now.cursor() || before.changed_cells(now).into_iter().any(|(r, c)| !clock(r, c))
+        before.cursor() != now.cursor() || before.changed_cells(now).into_iter().any(|cell| !self.says_nothing(before, now, cell))
+    }
+
+    /// A masked cell without a box. The cash register masks whole lines, and its menus stand on the same lines. So while it is
+    /// not in its form, only the digits of a clock say nothing there.
+    fn says_nothing(&self, before: &Screen, now: &Screen, (r, c): (u8, u8)) -> bool {
+        let map = &self.plan.map;
+        let holds = |&(row, col, len): &(u8, u8, u8)| r == row && c >= col && c - col < len;
+        if map.boxes.iter().any(|b| holds(&b.at)) {
+            return false;
+        }
+        let in_the_form = || [before, now].into_iter().all(|s| page::has_title(map, s));
+        let digit = |s: &Screen| s.letter_at(r, c).is_some_and(|l| l.is_ascii_digit() || " :/.-".contains(l));
+        let ticks = || digit(before) && digit(now) && before.colour_at(r, c) == now.colour_at(r, c);
+        map.masked_cells.iter().filter(|m| holds(m)).any(|&m| is_clock(m) || ticks() || in_the_form())
     }
 }

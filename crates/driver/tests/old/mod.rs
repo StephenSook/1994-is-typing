@@ -125,8 +125,16 @@ impl Page {
     pub fn put(mut self, row: usize, col: usize, words: &str) -> Self {
         let table = Table::by_name(self.table).unwrap();
         for (i, c) in words.chars().enumerate() {
-            self.cells[row * 80 + col + i] = table.byte(c).unwrap();
+            // The table has no letters for the arrows, which the screen shows for the bytes 24 to 27.
+            let arrow = || "↑↓→←".chars().position(|a| a == c).map(|n| 24 + n as u8);
+            self.cells[row * 80 + col + i] = table.byte(c).or_else(arrow).unwrap();
         }
+        self
+    }
+
+    /// Everything moved up, as when a program writes below its last line.
+    pub fn up(mut self, lines: usize) -> Self {
+        self.cells.rotate_left(lines * 80);
         self
     }
 
@@ -138,6 +146,12 @@ impl Page {
     pub fn at(mut self, row: u8, col: u8) -> Self {
         self.cursor = (row, col);
         self
+    }
+
+    /// The same page on a screen with 50 lines. The lower half is empty.
+    pub fn tall(&self) -> Screen {
+        let (cells, colours) = ([&self.cells[..], &[32; 2000]].concat(), [&self.colours[..], &[7; 2000]].concat());
+        Screen::from_parts(&cells, &colours, Rows::R50, self.cursor, &Table::by_name(self.table).unwrap()).unwrap()
     }
 
     pub fn screen(&self) -> Screen {
@@ -178,8 +192,13 @@ impl Watch {
 
     /// Shows one page until the driver says something else than Wait. A minute of silence is an error.
     pub fn until(&mut self, page: &Page) -> Action {
+        self.show(&page.screen())
+    }
+
+    pub fn show(&mut self, screen: &Screen) -> Action {
         for _ in 0..60_000 / LOOK {
-            match self.see(page) {
+            self.now += LOOK;
+            match self.driver.see(screen, self.now) {
                 Action::Wait => {}
                 other => return other,
             }
@@ -228,22 +247,51 @@ pub fn to_the_file_check() -> Vec<(u64, Action)> {
     vec![(12423, say("S")), (13080, Action::StartChecking), (13080, say("N")), (13416, Action::CheckFiles), (13416, Action::Reopen)]
 }
 
-/// A DRAWN empty form of a program that was never recorded: the title and the places of the real map, and our own labels.
+/// The empty form of a program that was never recorded. Three are built from the programs' own sources, and `drawn_form` proves
+/// every word of them with the print of the real map. The form of the cash register is DRAWN: only its title and labels are real.
 pub fn drawn_empty(program: &str) -> Page {
+    let rows = match program {
+        "alankar" => include_str!("alankar.txt"),
+        "camera3" => include_str!("camera3.txt"),
+        "fluxo" => include_str!("fluxo.txt"),
+        _ => "\n STOCK NUMBER       DESCRIPTION         TAX  R PRICE S PRICE CATEGORY   VENDOR",
+    };
     let map = map(program);
-    let table = Table::by_name(&map.text.screen.table).unwrap().name();
-    let mut page = Page::drawn(table).put(map.expect_title.row.into(), map.expect_title.col.into(), &map.expect_title.text);
+    let mut page = Page::drawn(Table::by_name(&map.text.screen.table).unwrap().name());
+    for (row, words) in rows.lines().enumerate() {
+        page = page.put(row, 0, words);
+    }
     for (i, b) in map.boxes.iter().enumerate() {
-        let (row, col) = (usize::from(b.at.0), usize::from(b.at.1));
-        let taken = |b: &contract::BoxRule| {
-            usize::from(b.at.0) == row && (usize::from(b.at.1)..usize::from(b.at.1 + b.at.2)).contains(&(col.max(2) - 2))
-        };
-        if col > 1 && !map.boxes.iter().any(taken) {
-            page = page.put(row, col - 2, ":");
-        }
-        page = page.put(row, col, &in_box(&map, i, ""));
+        page = page.put(b.at.0.into(), b.at.1.into(), &in_box(&map, i, ""));
     }
     page
+}
+
+/// A DRAWN menu: one cue of the map on an empty screen. The same words always give the same page.
+pub fn menu(program: &str, cue: &str) -> Page {
+    Page::drawn(Table::by_name(&map(program).text.screen.table).unwrap().name()).put(3, 3, cue)
+}
+
+/// A DRAWN message window, the way Alankar's own source draws it (MSG_CLS.PRG, SHAD_CLS.PRG): a title bar, a frame, and a
+/// shadow that changes only the colour of the cells below and beside it. `words` are its rows inside the frame.
+pub fn window(page: &Page, (row, col): (usize, usize), width: usize, title: &str, words: &[&str]) -> Page {
+    let line = "─".repeat(width - 2);
+    let last = row + 2 + words.len();
+    let mut page = page.clone().put(row, col, &format!("{title:<width$}")).paint(row, col, width, 0x3f);
+    page = page.put(row + 1, col, &format!("┌{line}┐")).put(last, col, &format!("└{line}┘"));
+    for (i, words) in words.iter().enumerate() {
+        page = page.put(row + 2 + i, col, &format!("│ {words:<w$}│", w = width - 3));
+    }
+    for r in row + 1..=last {
+        page = page.paint(r, col, width, 0x70).paint(r, col + width, 1, 8);
+    }
+    page.paint(last + 1, col + 1, width, 8)
+}
+
+/// Alankar's save question where its source puts it: rows 9 to 15, columns 18 to 61, over eight boxes.
+pub fn save_window(page: &Page, chosen: usize) -> Page {
+    let asked = window(page, (9, 18), 44, "- Confirm Changes", &["What is Your Choice", "", "  [Change it]  [Save]  [Cancel]", ""]);
+    asked.paint(13, [22, 35][chosen], 6, 0x1f).at(13, 24)
 }
 
 /// How the box looks with this value in it.
@@ -253,21 +301,11 @@ pub fn in_box(map: &FormMap, i: usize, value: &str) -> String {
     map.boxes[i].mask.as_ref().map_or_else(|| value.to_owned(), |mask| mask.chars().map(&mut put).collect())
 }
 
-/// A real map on its drawn form, filled up to the save question: the driver, and the form with every value in it.
-/// The print of the map belongs to the real screen, so here it is taken from the drawn one.
+/// A real map on its form, filled up to the save question: the driver, and the form with every value in it. A box that is full
+/// moves on by itself, as in every Clipper program.
 pub fn drawn_form(program: &str, values: &Vals) -> (Watch, Page) {
-    let mut map = map(program);
-    let (row, col, _) = map.boxes[0].at;
-    let mut page = drawn_empty(program).at(row, col);
-    let holes: Vec<_> = map.boxes.iter().map(|b| b.at).chain(map.masked_cells.iter().copied()).collect();
-    map.screen_print = text::raw_hex(&page.screen().print(&holes));
-    let mut w = Watch::new(map.clone(), job(&map, values), None);
-    let steps: Vec<_> = map.start_keys.iter().chain(&map.path_keys).cloned().collect();
-    let mut menu = Page::drawn(page.table);
-    for (i, s) in steps.iter().enumerate() {
-        menu = s.wait_for.as_ref().map_or(menu.clone(), |cue| Page::drawn(page.table).put(3, 3, cue)).at(20, i as u8);
-        assert_eq!(w.until(&menu), Action::Key(s.press.clone()), "key {i} of {program}");
-    }
+    let (mut w, mut page) = drawn_start("cloud", program, values);
+    let map = map(program);
     for (i, b) in map.boxes.iter().enumerate() {
         let (row, col, _) = b.at;
         page = page.at(row, col);
@@ -275,10 +313,40 @@ pub fn drawn_form(program: &str, values: &Vals) -> (Watch, Page) {
         if !value.is_empty() {
             assert_eq!(w.until(&page), Action::Key(text(value)), "box {}", b.key);
             page = page.put(row.into(), col.into(), &in_box(&map, i, value)).at(row, col + 1);
+            if value.chars().count() == room(&map, i) {
+                continue;
+            }
         }
         assert_eq!(w.until(&page), Action::Key(ENTER), "after box {}", b.key);
     }
     (w, page)
+}
+
+/// The same up to the empty form, with the cursor in the first box.
+pub fn drawn_start(place: &str, program: &str, values: &Vals) -> (Watch, Page) {
+    let mut map = map(program);
+    let (row, col, _) = map.boxes[0].at;
+    let page = drawn_empty(program).at(row, col);
+    let holes: Vec<_> = map.boxes.iter().map(|b| b.at).chain(map.masked_cells.iter().copied()).collect();
+    let print = text::raw_hex(&page.screen().print(&holes));
+    if program == "dhpos" {
+        map.screen_print = print;
+    } else {
+        assert_eq!(print, map.screen_print, "the form of {program} is not the real one");
+    }
+    let mut w = Watch::new(map.clone(), job_in(place, &map, values), None);
+    let mut at = menu(program, "");
+    for (i, s) in map.start_keys.iter().chain(&map.path_keys).enumerate() {
+        at = s.wait_for.as_ref().map_or(at, |cue| menu(program, cue)).at(20, i as u8);
+        assert_eq!(w.until(&at), Action::Key(s.press.clone()), "key {i} of {program}");
+    }
+    (w, page)
+}
+
+/// So many letters fill the box.
+fn room(map: &FormMap, i: usize) -> usize {
+    let b = &map.boxes[i];
+    b.mask.as_ref().map_or(b.at.2.into(), |m| m.chars().filter(|c| matches!(c, '9' | 'A' | 'X')).count())
 }
 
 /// Values that fit each real form, from `programs/_tools/run_map.py`.

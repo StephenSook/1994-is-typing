@@ -1,6 +1,6 @@
 //! What a map and a job ask for, checked once before the first key.
 use crate::{Action, words};
-use contract::{Checked, FormMap, Job, Key, KeyStep, NamedKey, OpenBy, Place, QuestionLine, ReadBack, Rows};
+use contract::{Checked, FormMap, Job, Key, NamedKey, OpenBy, Place, QuestionLine, ReadBack, Rows};
 use std::collections::BTreeSet;
 
 pub(crate) struct Plan {
@@ -13,7 +13,7 @@ pub(crate) struct Plan {
     pub file_check: bool,
 }
 
-/// A mask over a part of a line hides a clock or a date. One over a whole line hides a list behind the form.
+/// A mask over a part of a line hides a clock or a date. One over a whole line can hide a list or a menu too.
 pub(crate) fn is_clock((_, _, len): (u8, u8, u8)) -> bool {
     usize::from(len) < Rows::COLS
 }
@@ -69,6 +69,19 @@ impl Plan {
     }
 }
 
+impl Plan {
+    /// A value the way its box shows it, with the marks of the pattern.
+    pub fn as_shown(&self, i: usize) -> String {
+        let mut left = self.asked[i].chars();
+        let slot = |m: char| if matches!(m, '9' | 'A' | 'X') { left.next().unwrap_or(' ') } else { m };
+        self.map.boxes[i]
+            .mask
+            .as_ref()
+            .filter(|_| !self.asked[i].is_empty())
+            .map_or_else(String::new, |mask| mask.chars().map(slot).collect())
+    }
+}
+
 fn check_value(map: &FormMap, b: &contract::BoxRule, value: &str) -> Result<(), Action> {
     let refuse = |why: &str| Err(Action::Refuse(format!("box '{}': {why}", b.key)));
     match text::encode_proven(value, &map.text) {
@@ -114,21 +127,28 @@ fn check_boxes(map: &FormMap) -> Result<(), Action> {
 /// Every key of the map must have words to wait for where it begins, and none may be dangerous.
 fn check_keys(map: &FormMap) -> Result<(), Action> {
     let chains = [&map.start_keys, &map.path_keys, &map.end_keys, &map.leave_keys, &map.open_row.keys];
-    if map.path_keys.is_empty() || chains.iter().any(|c| c.len() > 64) || map.after_save_answers.len() > 64 {
+    if map.path_keys.is_empty()
+        || chains.iter().any(|c| c.len() > 64)
+        || map.after_save_answers.iter().map(|a| a.press.len()).sum::<usize>() > 64
+    {
         return person("the map has no way to the form, or too many keys");
     }
     if chains.iter().any(|c| c.first().is_some_and(|s| s.wait_for.as_ref().is_none_or(|w| w.trim().is_empty()))) {
         return person("a key of the map would go in without looking at the screen first");
     }
-    let steps = chains.into_iter().flatten().map(|s: &KeyStep| (s.wait_for.as_deref(), s.line.as_ref(), std::slice::from_ref(&s.press)));
-    let answers = map.after_save_answers.iter().map(|a| (Some(a.when_shown.as_str()), a.line.as_ref(), a.press.as_slice()));
-    for (cue, line, press) in steps.chain(answers) {
-        check_question(map, cue, line, press)?;
+    for s in chains.into_iter().flatten() {
+        let cue = s.wait_for.as_deref();
+        // "F2-print" in a menu line is no question.
+        let asks = s.line.is_some() || cue.is_some_and(|c| c.contains('?'));
+        check_question(map, cue, s.line.as_ref(), std::slice::from_ref(&s.press), asks)?;
+    }
+    for a in &map.after_save_answers {
+        check_question(map, Some(&a.when_shown), a.line.as_ref(), &a.press, true)?;
     }
     Ok(())
 }
 
-fn check_question(map: &FormMap, cue: Option<&str>, line: Option<&QuestionLine>, press: &[Key]) -> Result<(), Action> {
+fn check_question(map: &FormMap, cue: Option<&str>, line: Option<&QuestionLine>, press: &[Key], asks: bool) -> Result<(), Action> {
     if let Some(danger) = map.danger_keys.iter().find(|d| press.contains(&d.press)) {
         return person(format!("the map presses the key that the program calls '{}'", danger.label));
     }
@@ -136,15 +156,13 @@ fn check_question(map: &FormMap, cue: Option<&str>, line: Option<&QuestionLine>,
     if words::dangerous(words) {
         return person(format!("the map answers a question that nobody but a person may answer: {words}"));
     }
-    // Only a question can be answered with no. "F2-print" in a menu line is none.
-    let asks = line.is_some() || words.contains('?');
     if asks && words::about_printing(words) && !press.iter().all(says_no) {
         return person(format!("the map would not say no to the printer: {words}"));
     }
     Ok(())
 }
 
-fn says_no(key: &Key) -> bool {
+pub(crate) fn says_no(key: &Key) -> bool {
     match key {
         Key::Key(key) => *key == NamedKey::Esc,
         Key::Text(text) => text.eq_ignore_ascii_case("n"),
