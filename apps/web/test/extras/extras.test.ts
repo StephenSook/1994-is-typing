@@ -1,23 +1,21 @@
 import type { Form, JobInSnapshot, ReceiptView } from '@1994/contract';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import learned from '../../../../programs/sccv/form.json';
-import { closingList, KEPT } from '../../src/extras/closing';
-import { coveredText, isForm, lastBoxOf, lastForm } from '../../src/extras/covered';
-import type { Tape } from '../../src/extras/tape';
+import { atRest, openNow } from '../../src/app/now';
+import { customer } from '../../src/app/programs/sccv';
+import { closingList, nameIn } from '../../src/extras/closing';
+import { asText, coverFor, lastBoxOf } from '../../src/extras/covered';
+import { KEPT, watchList } from '../../src/extras/gone';
 import { lostLetters } from '../../src/extras/lost';
-import { linesOf, pickVoice, spoken } from '../../src/extras/speech';
+import { linesOf, pickVoice, sayLines, spoken } from '../../src/extras/speech';
+import type { Tape } from '../../src/extras/tape';
 import { say } from '../../src/extras/words';
 import { en, type Key } from '../../src/extras/words/en';
 import { openSession, type Mine } from '../../src/session';
 import { languages } from '../../src/words';
-import frames from '../look/frames/sccv.json';
+import { box, screen } from './old-screen';
 
 const form = learned as unknown as Form;
-const bytes = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-const screen = (step: string) => {
-  const found = frames.screens.find((s) => s.step === step)!;
-  return { rows: 25, cols: 80, frame: 1, cells: bytes(found.cells), colours: bytes(found.colours), cursor: [0, 0] as const, table: frames.table };
-};
 const receipt = (fields: ReceiptView['fields'], more: Partial<ReceiptView> = {}): ReceiptView => ({ jobId: 'a', place: 'cloud', kind: 'add', rev: 2, device: 'Phone', ms: 1, hidden: false, fields, ...more });
 
 it('names the box that lost letters, and only from the receipt', () => {
@@ -46,50 +44,110 @@ it('takes only a voice of this device, in the language of the page', () => {
   expect(pickVoice([], 'en')).toBeUndefined();
 });
 
-it('covers a hidden box over its whole width, and sends no screen that is not the form', () => {
-  const open = screen('form-open');
-  expect(isForm(open, form.fields)).toBe(true);
-  expect(isForm(screen('main-menu'), form.fields)).toBe(false);
-  const code = form.fields.find((f) => f.key === 'code')!;
-  const [row, col] = code.box.at;
-  open.cells.set([...'  917'].map((c) => c.charCodeAt(0)), row * 80 + col);
-  expect(coveredText(open, [])).toContain('917');
-  const text = coveredText(open, [code]);
+it('when the voice breaks off, nothing that was still to come is said', () => {
+  class Utterance { onerror?: () => void; onend?: () => void; constructor(readonly text: string) {} }
+  let queue: Utterance[] = [];
+  const end = vi.fn();
+  vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
+  vi.stubGlobal('speechSynthesis', { speak: (one: Utterance) => void queue.push(one), cancel: () => { const all = queue; queue = []; for (const one of all) one.onerror?.(); } });
+  sayLines({ lang: 'en-US' } as SpeechSynthesisVoice, ['a', 'b', 'c'].map((key) => ({ key, words: key })), { line: () => undefined, end });
+  expect(queue).toHaveLength(3);
+  queue.shift()!.onerror!();
+  expect([queue.length, end.mock.calls.length]).toEqual([0, 1]);
+  vi.unstubAllGlobals();
+});
+
+it('covers a hidden box over its whole width, and only in a picture that is surely the form', () => {
+  const cover = coverFor(customer);
+  const open = cover(screen('form-open', { code: '  917', group: 'N' }))!;
+  expect(open.empty).toBe(true);
+  const text = asText(open.picture);
   expect(text).not.toContain('917');
   expect(text).toContain('*****');
   expect(text).not.toContain('******');
-  const shot = (step: string, at: number) => ({ at, screen: screen(step), state: 'typing' as const });
-  const tape: Tape = { jobId: 'a', version: 1, began: 0, whole: true, over: true, shots: [shot('form-open', 1), shot('main-menu', 2)] };
-  expect(lastForm(tape, form.fields)?.at).toBe(1);
-  const boxes = (...keys: string[]) => ({ ...tape, shots: keys.map((box) => ({ ...shot('form-open', 1), box })) });
-  const seen = form.fields.filter((f) => f.key !== 'group');
-  expect([lastBoxOf(boxes('name', 'state', 'group'), seen), lastBoxOf(boxes('name'), seen), lastBoxOf(tape, seen)].map((l) => [l.box?.key, l.hiddenAfter])).toEqual([['state', true], ['name', false], [undefined, false]]);
-  expect(lastForm({ ...tape, shots: [shot('main-menu', 2)] }, form.fields)).toBeUndefined();
+  expect(cover(screen('form-open', { name: 'ANN' }))!.empty).toBe(false);
+  expect([cover(screen('main-menu')), cover(screen('box-name'))?.empty]).toEqual([undefined, false]);
+  // Without the label of a hidden box nobody knows where its value stands.
+  const torn = screen('form-open', { code: '  917' });
+  const [row, col] = box('code');
+  torn.cells.fill(32, row * 80, row * 80 + col);
+  expect(cover(torn)).toBeUndefined();
 });
 
-const NOON = new Date(2026, 11, 31, 12).getTime();
+it('the last box for the helper is one that the person may see', () => {
+  const tape = (...keys: string[]) => ({ shots: keys.map((key) => ({ box: key })) }) as unknown as Tape;
+  const seen = customer.fields.filter((f) => f.key !== 'group');
+  expect([lastBoxOf(tape('name', 'state', 'group'), seen), lastBoxOf(tape('name'), seen), lastBoxOf(tape(), seen), lastBoxOf(undefined, seen)].map((l) => [l.box?.key, l.hiddenAfter])).toEqual([['state', true], ['name', false], [undefined, false], [undefined, false]]);
+});
+
+const NOON = Date.UTC(2026, 11, 31, 12);
 const HOUR = 3600000;
-const entry = (id: string, at: number | undefined, more: Partial<Mine> = {}): Mine => ({ id, kind: 'add', formId: 'customer', formVersion: 1, values: { name: id }, send: {}, at, ...more });
+const SHOP = 'shop-one';
+const entry = (id: string, at: number | undefined, more: Partial<Mine> = {}): Mine => ({ id, kind: 'add', formId: 'customer', formVersion: 1, values: { name: id }, send: {}, at, shopId: SHOP, ...more });
 const answers = (...ids: string[]) => new Map(ids.map((id): [string, JobInSnapshot] => [id, { id, kind: 'add', state: 'saved', stateVersion: 3, receipt: receipt([]) }]));
+const said = (out = '') => (id: string) => (id === out ? 'dropped' : 'other');
+const listOf = (mine: Mine[], { at = NOON, zone = 'UTC', out = '', more = {} as Partial<Parameters<typeof closingList>[0]> } = {}) => closingList({ mine, page: null, answers: answers('new', 'old'), shopId: SHOP, ...more }, at, zone, said(out));
 
 it('the closing list has the entries of today, and every older one that still waits', () => {
-  const mine = [entry('new', NOON - HOUR), entry('waits', NOON - 2 * HOUR), entry('example', NOON, { sample: true }), entry('undo', NOON, { kind: 'undo' }), entry('gone', NOON - HOUR), entry('old waits', NOON - 30 * HOUR), entry('old', NOON - 30 * HOUR)];
-  const list = closingList({ mine, page: null, answers: answers('new', 'old') }, NOON, (id) => id === 'gone');
-  expect(list.rows.map((r) => [r.entry.id, r.open])).toEqual([['old waits', true], ['waits', true], ['new', false], ['gone', false]]);
-  expect([list.oldest, list.open, list.short]).toEqual([NOON - 30 * HOUR, 2, false]);
+  const list = listOf([entry('new', NOON - HOUR), entry('waits', NOON - 2 * HOUR), entry('example', NOON, { sample: true }), entry('undo', NOON, { kind: 'undo' }), entry('out', NOON - HOUR), entry('old waits', NOON - 30 * HOUR), entry('old', NOON - 30 * HOUR)], { out: 'out' });
+  expect(list.rows.map((r) => [r.entry.id, r.is])).toEqual([['old waits', 'open'], ['waits', 'open'], ['new', 'over'], ['out', 'over']]);
+  expect([list.oldest, list.open, list.unknown, list.short]).toEqual([NOON - 30 * HOUR, 2, [], false]);
   // One of before this list has no time, so nobody can say how long the oldest waits.
-  expect(closingList({ mine: [entry('x', undefined), entry('waits', NOON)], page: null, answers: new Map() }, NOON, () => false)).toMatchObject({ oldest: undefined, open: 2 });
+  expect(listOf([entry('x', undefined), entry('waits', NOON)])).toMatchObject({ oldest: undefined, open: 2 });
 });
 
-it('says that the list can be short exactly when the phone forgets finished entries', () => {
+it('the closing list is only about the shop that is here now', () => {
+  const mine = [entry('theirs', NOON, { shopId: 'shop-two', tried: true }), entry('new', NOON), entry('before any shop', NOON, { shopId: undefined })];
+  expect(listOf(mine).rows.map((r) => r.entry.id)).toEqual(['before any shop', 'new']);
+});
+
+it('an entry without an answer is no entry that waits', () => {
+  const list = listOf([entry('no answer', NOON - 50 * HOUR, { taken: true }), entry('went out', NOON - 40 * HOUR, { tried: true }), entry('waits', NOON - HOUR)]);
+  expect(list.rows.map((r) => [r.entry.id, r.is])).toEqual([['waits', 'open'], ['no answer', 'unknown'], ['went out', 'unknown']]);
+  expect(list).toMatchObject({ open: 1, oldest: NOON - HOUR, unknown: ['no answer', 'went out'] });
+});
+
+it('the day is the day of the zone that the list names', () => {
+  // 11:59 in the evening in New York, and two minutes later. In Los Angeles that is one day.
+  const at = Date.UTC(2026, 0, 2, 4, 59);
+  const one = (zone: string) => listOf([entry('new', at)], { at: at + 120_000, zone }).rows.length;
+  expect([one('America/Los_Angeles'), one('America/New_York')]).toEqual([1, 0]);
+  const words = say('en', en);
+  expect([words.time(at, 'America/Los_Angeles').replace('\u202f', ' '), words.day(at, 'Asia/Tokyo'), words.zone('America/Los_Angeles')]).toEqual(['8:59 PM', 'January 2, 2026', 'Pacific Time']);
+});
+
+it('an entry is named by its visible name, and never by the number of the customer', () => {
+  const row = { key: '917', rowVersion: 1, seenHash: 'a'.repeat(64) };
+  const seen = customer.fields.filter((f) => f.key !== 'code');
+  const name = (more: Partial<Mine>) => nameIn(entry('x', NOON, { kind: 'edit', row, ...more }), seen);
+  expect([name({ values: { phone: '', name: 'Ann' } }), name({ values: { phone: '' }, was: { name: 'BEA' } }), name({ values: { phone: '', code: '917' } })]).toEqual(['Ann', 'BEA', undefined]);
+});
+
+it('says that earlier entries of today are missing exactly when this phone has let go of one', () => {
   const kept = new Map<string, string>();
-  const session = openSession(() => ({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => void kept.set(n, v), removeItem: (n) => void kept.delete(n) }));
-  const short = () => closingList({ mine: session.mine(), page: null, answers: new Map() }, NOON, () => false).short;
-  for (let i = 0; i < KEPT - 1; i++) session.remember(entry(`e${i}`, NOON, { taken: true }));
-  expect([session.mine().length, short()]).toEqual([KEPT - 1, false]);
-  session.remember(entry('more', NOON, { taken: true }));
-  session.remember(entry('one more', NOON, { taken: true }));
-  expect([session.mine().length, short()]).toEqual([KEPT, true]);
+  const open = () => openSession(() => ({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => void kept.set(n, v), removeItem: (n) => void kept.delete(n) }));
+  let session = open();
+  const store = openNow({ ...atRest(true, [], 0), shopId: SHOP });
+  const stop = watchList(store, session);
+  const put = (...args: Parameters<typeof entry>) => { session.remember(entry(...args)); store.set({ mine: session.mine() }); };
+  const short = (at = NOON) => closingList(store.get(), at, 'UTC', said()).short;
+  // Thirteen that never left the phone are all still here.
+  for (let i = 0; i <= KEPT; i++) put(`unsent ${i}`, NOON - 24 * HOUR);
+  expect([session.mine().length, short()]).toEqual([KEPT + 1, false]);
+  for (let i = 0; i < KEPT; i++) put(`e${i}`, NOON, { taken: true });
+  expect(short()).toBe(false);
+  put('one more', NOON + 1, { taken: true });
+  expect(session.mine().some((e) => e.id === 'e0')).toBe(false);
+  expect([short(), short(NOON + 24 * HOUR)]).toEqual([true, false]);
+  stop();
+  // Also after a reload, and not in another shop.
+  session = open();
+  const again = openNow({ ...atRest(true, session.mine(), 0), shopId: SHOP });
+  const end = watchList(again, session);
+  expect(again.get().gone?.()).toBe(NOON);
+  again.set({ shopId: 'shop-two' });
+  expect(again.get().gone?.()).toBeUndefined();
+  end();
 });
 
 it('ages are said in the words of the language', () => {

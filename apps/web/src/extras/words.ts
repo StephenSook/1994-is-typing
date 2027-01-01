@@ -3,7 +3,7 @@ import { isolate, type Language } from '../words';
 import { en, type Key } from './words/en';
 
 export type { Key } from './words/en';
-export interface ExtraWords { lang: Language; t(key: Key, values?: Record<string, string | number>): string; /** "12 minutes", "3 hours" */ age(ms: number): string; time(at: number): string; day(at: number): string; seconds(ms: number): string }
+export interface ExtraWords { lang: Language; t(key: Key, values?: Record<string, string | number>): string; /** "12 minutes", "3 hours" */ age(ms: number): string; time(at: number, zone?: string): string; day(at: number, zone?: string): string; /** "Eastern Time" */ zone(zone: string): string; seconds(ms: number): string }
 
 const loaders = import.meta.glob<{ default: Record<Key, string> }>(['./words/*.ts', '!./words/en.ts']);
 
@@ -22,8 +22,9 @@ export function say(lang: Language, words: Record<Key, string>): ExtraWords {
       const all = Math.max(0, Math.floor(ms / 60000));
       return all < 60 ? minutes(all) : all < 2880 ? [hours(Math.floor(all / 60)), all % 60 ? minutes(all % 60) : ''].filter(Boolean).join(' ') : days(Math.floor(all / 1440));
     },
-    time: (at) => new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(at),
-    day: (at) => new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(at),
+    time: (at, timeZone) => new Intl.DateTimeFormat(lang, { timeStyle: 'short', timeZone }).format(at),
+    day: (at, timeZone) => new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone }).format(at),
+    zone: (timeZone) => new Intl.DateTimeFormat(lang, { timeZone, timeZoneName: 'longGeneric' }).formatToParts(0).find((p) => p.type === 'timeZoneName')?.value ?? timeZone,
     seconds: (ms) => seconds.format(ms / 1000),
   };
 }
