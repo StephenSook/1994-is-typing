@@ -1,6 +1,6 @@
 // One random story: a person, a browser with faults, and a shop. After every step the rules are checked against the shop.
 import { act } from 'react';
-import type { Vals } from '@1994/contract';
+import type { JobInSnapshot, Vals } from '@1994/contract';
 import type { Mine } from '../../src/session';
 import type { Said } from '../../src/words/use';
 import { sccv } from '../../src/app/programs/sccv';
@@ -413,6 +413,8 @@ export async function story(seed: number, words: Said, steps = 32) {
     const shop = shopOf(tab);
     if (!shop) throw Error('end: no shop');
     const mine = tab.now.get().mine.filter((m: Mine) => m.shopId === shop.id && (m.kind === 'add' || m.kind === 'edit'));
+    // A picture with the receipt of another entry in it is not read, so the page goes on asking, for every entry of the shop.
+    const unread = (shop.picture().event.jobs as JobInSnapshot[]).some((j) => j.receipt && j.receipt.jobId !== j.id) ? ['refreshing', 'unknown'] : [];
     for (const { id, refused } of mine) {
       await does(() => tab.phone.show(id));
       await check('end');
@@ -422,7 +424,7 @@ export async function story(seed: number, words: Said, steps = 32) {
       const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? 'saved' : ['unsure', 'refreshing', 'unknown'])
         // An answer with the receipt of another entry is thrown away whole, also when it says undone.
         : job.state === 'undone' && job.receipt?.jobId !== id ? ['undone', 'refreshing', 'unknown'] : job.state;
-      if (![right].flat().includes(key as never)) throw Error(`end: the shop says ${job.state}, and the page says ${key}: ${id}`);
+      if (![right, unread].flat().includes(key as never)) throw Error(`end: the shop says ${job.state}, and the page says ${key}: ${id}`);
     }
     if (tab.now.get().waiting) throw Error(`end: ${tab.now.get().waiting} still waiting`);
     // Nothing of a customer is kept that the list does not show.
