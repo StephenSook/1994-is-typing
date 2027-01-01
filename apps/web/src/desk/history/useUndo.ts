@@ -20,7 +20,7 @@ export function useUndo({ now, act }: DeskState, target: string) {
       setUndo({ at: 'asking' });
       const preview = await previewUndo(target);
       // The book can have changed while the question was on its way. The next look at the page finds that.
-      setUndo(answered(preview, preview?.expectedHead ?? 0, Date.now()));
+      setUndo(answered(preview, target, preview?.expectedHead ?? 0, Date.now()));
     }),
     yes: send && (async () => {
       if (real.at !== 'shown') return;

@@ -23,9 +23,9 @@ export function canUndo(now: Pick<Now, 'mine' | 'page' | 'answers'>, jobId: stri
   return !!entry && job?.kind === 'add' && job.state === 'saved' && may(role, 'undo', true);
 }
 
-export function answered(preview: UndoPreview | undefined, head: number, clock: number): Undo {
-  // One that names nothing cannot be said yes to.
-  if (!preview?.gone.length) return { at: 'none' };
+export function answered(preview: UndoPreview | undefined, target: string, head: number, clock: number): Undo {
+  // One that names nothing, or is about another entry, cannot be said yes to.
+  if (!preview?.gone.length || preview.targetJobId !== target) return { at: 'none' };
   // A preview that is over the moment it comes means that this clock is wrong. Then only the shop can judge its end.
   return still({ at: 'shown', preview, timed: Date.parse(preview.endsAt) > clock }, head, clock);
 }

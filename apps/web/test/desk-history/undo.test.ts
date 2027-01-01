@@ -8,22 +8,23 @@ const at = Date.parse('2026-12-31T12:00:00Z');
 const preview = { previewId: id(900), targetJobId: id(2), expectedHead: 4, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '901', before: null, after: { name: 'SAMPLE' }, beforeBytes: null, afterBytes: null }], laterJobs: 2, endsAt: new Date(at + 60000).toISOString() };
 
 describe('an old preview is never used', () => {
-  const shown = answered(preview, 4, at);
+  const shown = answered(preview, id(2), 4, at);
   it('counts while the book is the same and its time runs', () => {
     expect(shown).toMatchObject({ at: 'shown', timed: true });
     expect(still(shown, 4, at + 59999)).toBe(shown);
   });
   it('preview_after_a_new_entry_is_asked_again', () => { expect(still(shown, 5, at)).toEqual({ at: 'over', why: 'moved' }); });
   it('preview_past_its_end_is_asked_again', () => { expect(still(shown, 4, at + 60000)).toEqual({ at: 'over', why: 'ended' }); });
-  it('one that comes for an older book is over before anybody sees it', () => { expect(answered(preview, 5, at)).toEqual({ at: 'over', why: 'moved' }); });
+  it('one that comes for an older book is over before anybody sees it', () => { expect(answered(preview, id(2), 5, at)).toEqual({ at: 'over', why: 'moved' }); });
   it('a browser with a wrong clock can still undo, and the shop judges the end', () => {
-    const late = answered(preview, 4, at + 3600000);
+    const late = answered(preview, id(2), 4, at + 3600000);
     expect(late).toMatchObject({ at: 'shown', timed: false });
     expect(still(late, 4, at + 7200000)).toBe(late);
     expect(still(late, 5, at)).toMatchObject({ at: 'over' });
   });
-  it('no answer is no preview', () => { expect(answered(undefined, 4, at)).toEqual({ at: 'none' }); });
-  it('one that names nothing cannot be said yes to', () => { expect(answered({ ...preview, gone: [] }, 4, at)).toEqual({ at: 'none' }); });
+  it('one about another entry is never shown', () => { expect(answered({ ...preview, targetJobId: id(3) }, id(2), 4, at)).toEqual({ at: 'none' }); });
+  it('no answer is no preview', () => { expect(answered(undefined, id(2), 4, at)).toEqual({ at: 'none' }); });
+  it('one that names nothing cannot be said yes to', () => { expect(answered({ ...preview, gone: [] }, id(2), 4, at)).toEqual({ at: 'none' }); });
 });
 
 it('only an added entry of this browser that is in the book can be taken back', () => {
