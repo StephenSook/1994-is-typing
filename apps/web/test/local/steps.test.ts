@@ -236,7 +236,7 @@ it('L6a (Grok 2) a second tab opens while the first one saves: a question about 
   const second = tab(name, { change: (keep) => ({ ...keep, ask: async (...a) => { let2(); await vi.waitFor(async () => expect(first.state(ONE)).toBe('saved'), { timeout: 4000 }); return keep.ask(...a); } }) });
   await until; typing();
   const two = await second;
-  await two.practice.save(BEA, TWO); await few(300);
+  await two.practice.save(BEA, TWO); await two.ends(TWO, 'saved');
   first.practice.close(); two.practice.close();
   const third = await tab(name);
   await vi.waitFor(() => expect(third.state(TWO)).toBe('saved'), { timeout: 4000 });
