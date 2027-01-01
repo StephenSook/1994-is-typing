@@ -90,7 +90,12 @@ export const atRest = (connected: boolean, mine: readonly Mine[], waiting: numbe
  * windows, the room and the sounds can never read two different states of one entry.
  */
 export function openNow(first: Now) {
-  const whole = (next: Now) => (next.page ? { ...next, page: withAnswers(next.page, next.answers) } : next);
+  const whole = (next: Now): Now => {
+    if (!next.page) return next;
+    const page = withAnswers(next.page, next.answers);
+    // Who loses the right to see the screen keeps no picture of it, no letters and no bytes, anywhere on the page.
+    return maySee(next) ? { ...next, page } : { ...next, typed: undefined, page: { ...page, screen: undefined, bytes: undefined } };
+  };
   let now = whole(first);
   const heard = new Set<() => void>();
   return {
@@ -128,7 +133,7 @@ type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form'>;
 /** The words of this phone behind a number, and the form of the boxes they went into. */
 export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => {
   const entry = mine.find((m) => m.id === id);
-  return { sent: entry?.kind, send: entry?.send, boxes: form?.fields, gone: entry?.gone };
+  return { sent: entry?.kind, send: entry?.send, of: entry?.of, boxes: form?.fields, gone: entry?.gone };
 };
 /** The one rule about a receipt, for the phone, the desk and the room. */
 export const provenBy = (now: Known, job: JobInSnapshot): ReceiptView | 'unsure' | undefined =>
@@ -138,6 +143,12 @@ export function savedBy(now: Known, job: JobInSnapshot | undefined): ReceiptView
   const proof = job?.state === 'saved' ? provenBy(now, job) : undefined;
   return proof === 'unsure' ? undefined : proof;
 }
+
+/** The state of a job in one word, as it may be said: saved only with its proof. */
+export const stateOf = (now: Known, job: JobInSnapshot): JobInSnapshot['state'] | 'refreshing' =>
+  (job.state !== 'saved' || savedBy(now, job) ? job.state : provenBy(now, job) === 'unsure' ? 'unsure' : 'refreshing');
+/** This page may see the old screen. The copy in the browser belongs to whoever opened it. */
+export const maySee = (now: Pick<Now, 'sees' | 'phone'>) => now.sees || practising(now);
 
 type Phases = Page['boxes'] extends ReadonlyMap<string, infer P> ? P : never;
 const NOTHING: Phases = new Map();

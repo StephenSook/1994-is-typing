@@ -22,6 +22,8 @@ export interface Page {
   omitted: ReadonlyMap<string, number>;
   /** By the number of a copy: the last record that it changed, as its form and what the shop calls it. */
   rows?: ReadonlyMap<number, string>;
+  /** The records that are not in the shop any more, by the same name, with the number of the copy in which they went. */
+  gone?: ReadonlyMap<string, number>;
   boxes: ReadonlyMap<string, ReadonlyMap<string, EventOf<'box'>['phase']>>;
   keyboard?: EventOf<'keyboard'>;
   power?: Power;

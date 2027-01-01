@@ -12,6 +12,8 @@ const saved = (stateVersion: number): JobInSnapshot => ({ id: id(3), kind: 'add'
 const picture = (name: string) => receive({ ...initial(SHOP), needSnapshot: false, fence: 1 }, LiveEvent.parse({ ...screen(name), shopId: SHOP, fence: 1, seq: 1 }), 0).screen!;
 const shot = (cut: Now['cut'], job: JobInSnapshot | undefined, more: Partial<Page> = {}) => now([], [], { cut, page: page([done(2, { rows: [22, 23] }), ...(job ? [job] : [])], { screen: picture('main-menu'), headRev: job?.state === 'saved' ? 3 : 2, ...more }) });
 const off = { power: 'stopped' as const };
+const at = (name: string, phases: [string, 'started' | 'matched'][], state: 'typing' | 'checking' = 'typing') =>
+  now([], [], { page: page([busy(state, 2)], { screen: picture(name), boxes: new Map([[id(3), new Map(phases)]]) }) });
 const run = (...all: Now[]) => all.reduce<Story | undefined>((story, n) => follow(story, n, form), undefined)!;
 
 describe('what_really_happened_after_a_cut', () => {
@@ -53,6 +55,40 @@ describe('what_really_happened_after_a_cut', () => {
   it('in the book before the power stopped', () => {
     expect(run(shot('asked', busy('checking', 3)), shot('stopped', saved(4), off)).end).toBe('already');
   });
+  it('a late word about the power does not move the time of the save', () => {
+    const dark = [shot('asked', busy('checking', 3)), shot('stopped', busy('checking', 3), off)];
+    expect(run(...dark, shot('stopped', busy('checking', 4), { fence: 2 }), shot('stopped', saved(5), { fence: 2 })).end).toBe('kept');
+    // Only the end was heard, and another machine said it.
+    expect(run(...dark, shot('stopped', saved(5), { fence: 2 })).end).toBe('later');
+    expect(run(...dark, shot('stopped', saved(5))).end).toBe('later');
+  });
+  const event = (rev: number, op: 'upsert' | 'delete', key = '901') => ({ t: 'record' as const, op, rev, formId: 'customer', key, rowVersion: 2, ...(op === 'upsert' && { hash: 'a'.repeat(64), values: {} }) }) as never;
+  const heard = (story: Story, ...events: never[]) => {
+    const base = receive({ ...shot('ready', saved(5)).page!, seq: 0 }, { ...(event(3, 'upsert') as object), shopId: SHOP, fence: 1, seq: 1 } as never, 0);
+    const all = events.reduce<Page>((p, e, i) => receive(p, { ...(e as object), shopId: SHOP, fence: 1, seq: i + 2 } as never, 0), base);
+    return follow(story, { ...shot('ready', saved(5)), page: all }, form)!;
+  };
+  it('a record that went is not said to be in the file', () => {
+    expect(heard(told())).toMatchObject({ end: 'again' });
+    expect(heard(told()).over).toBeUndefined();
+    expect(heard(told(), event(4, 'delete'))).toMatchObject({ over: true });
+    // Another record went, and this one is still there.
+    expect(heard(told(), event(4, 'delete', '902')).over).toBeUndefined();
+  });
+  it('after a copy that this page knows nothing of, nothing is said to be in the file', () => {
+    expect(follow(told(), shot('ready', saved(5), { headRev: 4 }), form)).toMatchObject({ over: true });
+  });
+  it('who may not see the screen any more keeps nothing of it', () => {
+    const bytes = { file: 'A.DBF', at: 1, hex: '534543524554' };
+    const open = { ...at('box-postcode', [['name', 'matched']]), cut: 'asked' as const };
+    const seeing = follow(follow(undefined, open, form), { ...open, page: { ...open.page!, bytes } }, form)!;
+    expect(seeing.seen.bytes).toBe(bytes);
+    const blind = follow(seeing, { ...open, page: { ...open.page!, bytes }, sees: false }, form)!;
+    expect(JSON.stringify(blind.seen)).not.toMatch(/SAMPLE|5345/);
+    // The right comes back, and the words do not.
+    const back = follow(blind, { ...open, cut: 'stopped', page: { ...open.page!, power: 'stopped', screen: undefined } }, form)!;
+    expect(back.seen).toMatchObject({ boxes: [], hidden: true });
+  });
   it('a gap in which it could have been typed again says neither', () => {
     expect(run(shot('asked', busy('typing', 2)), shot('stopped', busy('typing', 2), off), shot('ready', saved(5))).end).toBe('later');
   });
@@ -87,8 +123,6 @@ describe('what_really_happened_after_a_cut', () => {
 });
 
 describe('last_seen_before_the_power_stopped', () => {
-  const at = (name: string, phases: [string, 'started' | 'matched'][], state: 'typing' | 'checking' = 'typing') =>
-    now([], [], { page: page([busy(state, 2)], { screen: picture(name), boxes: new Map([[id(3), new Map(phases)]]) }) });
   it('keeps the letters of the box that was being typed, and the whole ones', () => {
     const seen = look({ boxes: [] }, at('box-postcode', [['name', 'matched'], ['postcode', 'matched']]), form);
     expect(seen.boxes.map((b) => [b.key, b.whole])).toEqual([['name', true], ['postcode', true]]);

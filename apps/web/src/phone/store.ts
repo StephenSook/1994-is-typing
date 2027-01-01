@@ -99,7 +99,12 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
     case 'power': return { ...next, power: e.state, needSnapshot: e.state !== 'on' };
     case 'keyboard': return { ...next, keyboard: e };
     case 'line': return { ...next, paused: e.paused, lineReason: e.reason };
-    case 'record': return { ...next, headRev: Math.max(page.headRev, e.rev), rows: new Map(page.rows).set(e.rev, `${e.formId} ${e.key}`) };
+    case 'record': {
+      const name = `${e.formId} ${e.key}`;
+      const gone = new Map(page.gone);
+      if (e.op === 'delete') gone.set(name, e.rev); else gone.delete(name);
+      return { ...next, headRev: Math.max(page.headRev, e.rev), rows: new Map(page.rows).set(e.rev, name), gone };
+    }
     case 'bytes': return { ...next, bytes: { file: e.file, at: e.at, hex: e.hex } };
     case 'here': return next;
   }

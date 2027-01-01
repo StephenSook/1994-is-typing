@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { ByteStrip } from '../../look/desktop/ByteStrip';
 import { placesFor } from '../../look/room/camera';
 import { useWords } from '../../words/use';
-import type { Story, When } from '../power';
+import { maySee } from '../../app/now';
+import { isNow, type Story, type When } from '../power';
 import { Sheet } from '../Sheet';
 import type { DeskState } from '../types';
 import type { Layout } from '../useSize';
@@ -53,13 +54,13 @@ function Inside({ story, state: { form, now }, say }: { story: Story; state: Des
   const { seen, end } = story;
   const book = story.after ?? story.book;
   const label = (key: string) => form.fields.find((f) => f.key === key)?.label ?? key;
-  const told = end ? (end in ENDS ? say(ENDS[end as keyof typeof ENDS]) : t(end as Exclude<typeof end, keyof typeof ENDS>)) : story.thrown ? say('thrown') : say('pending');
+  const told = end && !(isNow(end) && (!now.page || now.page.needSnapshot)) ? (end in ENDS ? say(ENDS[end as keyof typeof ENDS]) : t(end as Exclude<typeof end, keyof typeof ENDS>)) : story.thrown ? say('thrown') : say('pending');
   return (
     <>
       <div className="cut-pair">
         {/* It can be longer than its place, and then the keyboard scrolls it. */}
         <div role="group" aria-label={say('seen')} tabIndex={0}>
-          {!seen.job ? <p>{say('noEntry')}</p> : !seen.boxes.length ? <p>{now.sees ? say('noBoxes') : say('hidden')}</p> : (
+          {!seen.job ? <p>{say('noEntry')}</p> : !seen.boxes.length ? <p>{maySee(now) && !seen.hidden ? say('noBoxes') : say('hidden')}</p> : (
             <table><tbody>{seen.boxes.map((b) => <tr key={b.key}><th scope="row">{label(b.key)}</th><td><bdi dir="ltr">{b.text}</bdi>{!b.whole && <i> {say('unfinished')}</i>}</td></tr>)}</tbody></table>
           )}
           {seen.bytes && seen.table && <ByteStrip bytes={seen.bytes} table={seen.table} />}

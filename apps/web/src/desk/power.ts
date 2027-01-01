@@ -1,6 +1,6 @@
 // The moment of a power cut, and what the page knew before and after it. Every word comes from the machine or the database.
 import type { CutRequest, Form, JobInSnapshot } from '@1994/contract';
-import { jobOf, savedBy, settled, type Now } from '../app/now';
+import { jobOf, maySee, savedBy, settled, type Now } from '../app/now';
 import { copiesOf } from '../look/desktop/copies';
 import { boxesFor } from './history/rights';
 import { machineOf } from './machine';
@@ -24,6 +24,8 @@ export interface Seen {
   boxes: readonly SeenBox[];
   bytes?: FileBytes;
   table?: string;
+  /** The person lost the right to see it, so nothing of it is kept. */
+  hidden?: true;
   /** The bytes that stood on the page when this entry was first looked at. They belong to the entry before it. */
   others?: FileBytes;
 }
@@ -53,7 +55,7 @@ export interface Story {
   /** It is not true any more, or it is about another shop. Nothing of it is shown, and only a new cut begins another. */
   over?: true;
   /** The last picture that went in here. */
-  from: Pick<Now, 'page' | 'cut' | 'answers'>;
+  from: Pick<Now, 'page' | 'cut' | 'answers' | 'sees'>;
 }
 
 export function bookOf(now: Now): Book | undefined {
@@ -63,13 +65,16 @@ export function bookOf(now: Now): Book | undefined {
 }
 
 /** What stands on the old screen now, added to what was seen of the same entry before. */
-export function look(before: Seen, { page }: Now, form: Form): Seen {
+export function look(before: Seen, now: Now, form: Form): Seen {
+  const { page } = now;
   if (!page || page.needSnapshot) return before;
   const job = [...page.jobs.values()].find((j) => j.state === 'typing' || j.state === 'checking');
   const { screen } = page;
   // An answer without a picture is all that a role with hidden boxes gets. It has neither letters nor bytes.
   if (!job) return { boxes: [] };
   const same = before.job?.id === job.id;
+  // What was hidden once stays hidden for this entry: a part of it would look like the whole.
+  if (!maySee(now) || (same && before.hidden)) return { job: { id: job.id, state: job.state, stateVersion: job.stateVersion }, boxes: [], hidden: true };
   const had = same ? before.boxes : [];
   const others = same ? before.others : page.bytes;
   const here = { job: { id: job.id, state: job.state, stateVersion: job.stateVersion }, others, bytes: page.bytes === others ? undefined : page.bytes, table: screen?.table };
@@ -85,27 +90,46 @@ export function look(before: Seen, { page }: Now, form: Form): Seen {
   return { ...here, boxes };
 }
 
+/** Is this entry in the shop's file now? Its receipt says that it was, in its own copy. Every copy after that one has to be known too. */
+export function inFile(now: Now, jobId: string): boolean {
+  const receipt = savedBy(now, jobOf(now, jobId));
+  if (!receipt || !now.page) return false;
+  const { rows, gone, headRev } = now.page;
+  const name = rows?.get(receipt.rev);
+  for (const [key, rev] of gone ?? []) if (rev > receipt.rev && (!name || name === key)) return false;
+  const copies = new Map(copiesOf(now).map((c) => [c.rev, c.kind]));
+  for (let rev = receipt.rev + 1; rev <= headRev; rev++) {
+    const kind = copies.get(rev);
+    // What was typed by hand or brought in can take any record away. Only the live line tells which one it was.
+    if (!rows?.has(rev) && (!kind || kind === 'desk' || kind === 'import')) return false;
+  }
+  return true;
+}
+/** Sentences about now. While the page waits for a new picture of the shop nobody knows that. */
+export const isNow = (end: End) => end === 'again' || end === 'later';
+
 const IN_FILE: ReadonlySet<End> = new Set(['again', 'kept', 'already', 'later']);
 /** A finished story is about its own moment. When its entry goes another way later, the old sentence must not stay. */
 function later(story: Story, now: Now): Story {
   const { seen: { job }, end } = story;
   if (!job || !end || !now.page || now.page.needSnapshot) return story;
   const state = jobOf(now, job.id)?.state;
-  if (state === (IN_FILE.has(end) ? 'saved' : end)) return story;
+  if (IN_FILE.has(end) ? inFile(now, job.id) : state === end) return story;
   if (state === 'undone' && IN_FILE.has(end)) return { ...story, end: state, after: bookOf(now) };
   return { ...story, at: 'back', over: true };
 }
 
 /** One step on, with everything that the page knows now. The same object comes back when nothing changed. */
 export function follow(was: Story | undefined, now: Now, form: Form): Story | undefined {
-  const from = { page: now.page, cut: now.cut, answers: now.answers };
+  const from = { page: now.page, cut: now.cut, answers: now.answers, sees: now.sees };
   if (!now.cut) return undefined;
   const shopId = now.shopId ?? now.page?.shopId;
   const begins = now.cut === 'asked' && was?.from.cut !== 'asked';
   // Who did not see the time before the cut has nothing to tell.
   if (!was && !begins) return undefined;
-  if (was && !begins && was.from.page === from.page && was.from.cut === from.cut && was.from.answers === from.answers) return was;
+  if (was && !begins && was.from.page === from.page && was.from.cut === from.cut && was.from.answers === from.answers && was.from.sees === from.sees) return was;
   const story: Story = begins ? { at: 'asked', seen: { boxes: [] }, thrown: false, shopId, from } : { ...was!, from };
+  if (!maySee(now)) story.seen = { ...(story.seen.job && { job: story.seen.job }), boxes: [], hidden: true };
   if (story.over) return story;
   if (story.shopId !== shopId) return { ...story, at: 'back', over: true };
   if (story.end) return later(story, now);
@@ -116,7 +140,7 @@ export function follow(was: Story | undefined, now: Now, form: Form): Story | un
   }
   if (now.cut === 'ready' && machineOf(now) === 'on' && now.page && !now.page.needSnapshot) story.at = 'back';
   const { job } = story.seen;
-  const done = (end: End): Story => ({ ...story, end, after: bookOf(now) });
+  const done = (end: End): Story => later({ ...story, end, after: bookOf(now) }, now);
   if (!job) return story.at === 'back' ? done('nothing') : story;
   const is = jobOf(now, job.id);
   if (!is || is.stateVersion <= job.stateVersion) return story;
@@ -129,9 +153,11 @@ export function follow(was: Story | undefined, now: Now, form: Form): Story | un
   if (is.state === 'saved') {
     if (!savedBy(now, is)) return story;
     if (story.thrown) return done('again');
-    if (now.cut === 'stopped') return done('already');
     // One step from there to saved. With more it could have been typed again in between.
-    return done(story.taken && is.stateVersion === job.stateVersion + 2 ? 'kept' : 'later');
+    if (story.taken) return done(is.stateVersion === job.stateVersion + 2 ? 'kept' : 'later');
+    // The word about the power can be late, so it says nothing about the time of the save. The same machine without one step more says it.
+    const own = now.page?.fence === story.fence && is.stateVersion === job.stateVersion + (job.state === 'checking' ? 1 : 2);
+    return done(now.cut === 'stopped' && own ? 'already' : 'later');
   }
   return done(is.state as End);
 }
