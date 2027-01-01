@@ -27,6 +27,7 @@ function typed(sample, kind, name) {
   const draft = recorded('shapes/receipt-draft-' + kind);
   const add = kind === 'add';
   const key = add ? '24' : '23';
+  map.programId = 'sample';
   map.file = file;
   map.keyColumn = 'ID';
   map.boxes = [{ ...map.boxes[0], column: 'NAME', maxBytes: 6 }];
@@ -45,7 +46,7 @@ function typed(sample, kind, name) {
     fileRowKey:key, screenRowKey:key, rowsBefore:3, rowsAfter:add ? 4 : 3, asked:{name},
     screenReadback:{name}, found:{name}, askedBytes:{name:hex(name)}, foundBytes:{name:hex(name)}});
   return {job, map, fields, draft, parent, next, parentSha:hash(parent), parentRev:7, rowVersion:2,
-    machineDays:{start:'20261231', end:'20261231'}};
+    machineDays:{start:'20261231', end:'20261231'}, list:structuredClone(sample.list)};
 }
 
 function bulk(sample, kind) {
@@ -190,6 +191,12 @@ export function cases(sample) {
     c.draft.fileRowKey = c.draft.screenRowKey = c.draft.changedRowKey = '1';
     c.map.file = c.draft.file = 'SAMPLE.DAT';
   },'edit');
+  // The list of files says which columns this program gives its table.
+  function columns(c,old,now) {
+    const table = c.list.find(f=>f.file===file);
+    if (!table.columns.includes(old)) throw Error('no column '+old);
+    table.columns = table.columns.replace(old,now);
+  }
   // Rewrite the sample's six-byte text field in both files. The old
   // rows keep the same bytes across the add, including their memo pointers.
   function formatted(c,kind,approved,stored) {
@@ -209,6 +216,7 @@ export function cases(sample) {
       }
     }
     c.parentSha = hash(c.parent);
+    columns(c,'NAME C6',date ? 'NAME D8' : 'NAME N8.2');
     c.job.values.name = c.draft.asked.name = c.draft.found.name = c.draft.screenReadback.name = approved;
     c.draft.askedBytes.name = c.draft.foundBytes.name = hex(stored);
   }
@@ -240,9 +248,21 @@ export function cases(sample) {
     c.next[file].splice(160,10,...letters(String(to).padStart(10)));
     c.parent[file].splice(160,10,...letters('1'.padStart(10)));
     c.parentSha = hash(c.parent);
+    columns(c,'NOTE M10','NOTE N10');
     c.map.sideChanges.push({file,kind:'counter',column:'NOTE',note:'count'});
   };
   test('counter goes one step',null,c=>counts(c,2),'edit');
   test('counter jumps','counter',c=>counts(c,3),'edit');
+  // The list of files is where the checker starts.
+  test('no list of files','map',c=>delete c.list);
+  test('a file that is gone','file',c=>{ delete c.next['SAMPLE.IDX']; c.draft.otherFilesChanged=['SAMPLE.IDX']; });
+  test('a file that nobody listed','file',c=>{ c.next['NEW.IDX']=[1]; c.draft.otherFilesChanged=['NEW.IDX']; });
+  test('an index with a rule that nobody can read','index',c=>{
+    Object.assign(c.list.find(f=>f.file==='SAMPLE.IDX'),{role:'index',of:file,why:undefined});
+  });
+  test('the desk changes a file that nobody reads',null,c=>{
+    c.next['COUNT.DAT'][0]++;
+    c.draft.otherFilesChanged=['COUNT.DAT'];
+  },'desk');
   return list;
 }

@@ -20,18 +20,6 @@ fn every_real_save_is_accepted() {
     }
 }
 
-/// The index of Kiosk is of a kind that we cannot read, and nobody has seen how Marjan makes its keys from a letter with an accent.
-/// Neither is one of our programs. The checker says that it cannot say.
-#[test]
-fn a_save_that_nobody_can_prove_is_not_accepted() {
-    for id in KIOSK.into_iter().chain(MARJAN) {
-        let (input, parent, after) = replay(id);
-        let said = check(&input, &parent, &after, None).expect_err(id).remove(0);
-        assert_eq!(said.code, "index", "{id}");
-        assert!(said.why.starts_with("cannot say: "), "{id}: {}", said.why);
-    }
-}
-
 #[test]
 fn one_item_added_other_bytes_same() {
     let (input, parent, after) = replay("dhpos");
@@ -119,11 +107,6 @@ fn one_changed_byte_in_a_real_save_is_refused() {
     }
 }
 
-fn saved_key(input: &Input) -> &str {
-    let contract::Proof::Add { typed, .. } = &input.draft.proof else { panic!("an add") };
-    &typed.file_row_key
-}
-
 /// Bytes 1 to 3 of the header are the day of the last change: year, month, day.
 #[test]
 fn a_header_day_that_does_not_exist_is_refused() {
@@ -162,6 +145,8 @@ fn a_header_day_that_does_not_exist_is_refused() {
     }
 }
 
+/// The register draws a heading as a line of dashes without a price.
+/// An item whose name begins with dashes is still an item, so it needs one.
 #[test]
 fn a_dashed_description_is_not_a_heading() {
     let (_, mut parent, _) = replay("dhpos");
@@ -415,4 +400,21 @@ fn a_side_file_is_not_gone_and_not_cut() {
         after.files.remove(file);
         assert_eq!(refused(&input, &parent, &after), "file", "{file} is gone");
     }
+}
+
+/// The index of Kiosk is of a kind that we cannot read, and nobody has seen how Marjan makes its keys from a letter with an accent.
+/// Neither is one of our programs. The checker says that it cannot say.
+#[test]
+fn a_save_that_nobody_can_prove_is_not_accepted() {
+    for id in KIOSK.into_iter().chain(MARJAN) {
+        let (input, parent, after) = replay(id);
+        let said = check(&input, &parent, &after, None).expect_err(id).remove(0);
+        assert_eq!(said.code, "index", "{id}");
+        assert!(said.why.starts_with("cannot say: "), "{id}: {}", said.why);
+    }
+}
+
+fn saved_key(input: &Input) -> &str {
+    let contract::Proof::Add { typed, .. } = &input.draft.proof else { panic!("an add") };
+    &typed.file_row_key
 }
