@@ -1,5 +1,5 @@
 import { test, expect } from './shop.ts';
-import { audit, listen } from '../grid/audit.ts';
+import { audit, listen, openProof } from '../grid/audit.ts';
 
 if (process.env.CHROME) test.use({ launchOptions: { executablePath: process.env.CHROME } });
 
@@ -12,8 +12,15 @@ for (const [locale, width, scale, state] of [
     test('layout and access', async ({ page, shop }) => {
       const errors = listen(page);
       await shop.set({ start: 0, letter: 2 });
-      await page.goto(state === 'saved' ? '/' : `/${state}/`);
-      await page.locator(state === 'saved' ? '.answer[data-key=saved]' : state === 'proof' ? '#h-limits' : 'main[data-now]').waitFor();
+      if (state === 'proof') await openProof(page);
+      else if (state === 'learn') {
+        await page.goto('/learn/');
+        await page.locator('main[data-now=running] .state button').click();
+        await page.locator('main[data-now=paused]').waitFor();
+      } else {
+        await page.goto('/');
+        await page.locator('.answer[data-key=saved]').waitFor();
+      }
       expect([...(await audit(page, locale, scale, state)), ...errors]).toEqual([]);
     });
   });

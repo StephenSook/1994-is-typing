@@ -17,6 +17,18 @@ export function listen(page: Page) {
   return errors;
 }
 
+export async function openProof(page: Page) {
+  await page.goto('/proof/');
+  await page.locator('#h-limits').waitFor();
+  await page.evaluate(() => {
+    document.querySelectorAll('details').forEach(d => d.open = true);
+    document.querySelectorAll('iframe').forEach(f => f.loading = 'eager');
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll('iframe')].every(f =>
+    f.contentDocument?.URL.endsWith('.html') && f.contentDocument.readyState === 'complete'));
+  await page.waitForLoadState('networkidle');
+}
+
 type Axe = { run: (options: object) => Promise<{ violations: {
   impact: string; id: string; nodes: { target: string[] }[];
 }[] }> };
@@ -32,7 +44,9 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
       root.style.fontSize = scale === 200 ? '200%' : '';
       dispatchEvent(new Event('resize'));
       await document.fonts.ready;
-      await new Promise(requestAnimationFrame);
+      // Chromium suspends animation frames in offscreen proof tools.
+      if (main) await new Promise(requestAnimationFrame);
+      else root.getBoundingClientRect();
       const failures = new Set<string>();
       const name = (e: Element): string => !e.id && !e.classList.length && e.parentElement ? name(e.parentElement) + ">" + e.localName : e.id ? '#' + e.id : e.localName + [...e.classList].map(c => '.' + c).join('');
       const dir = ['ar', 'fa', 'he'].includes(lang) ? 'rtl' : 'ltr';
