@@ -6,10 +6,8 @@ report lists it.
 """
 import re, shlex, sys
 
-from out import PLAIN
+from out import KEYS, PLAIN
 
-# The names of the keys in the contract.
-KEYS = {"Enter", "Esc", "Tab", "Backspace", "Insert", "Delete", "Home", "End", "PageUp", "PageDown", "Up", "Down", "Left", "Right", "CtrlW", "CtrlEnter", "CtrlEnd", *(f"F{n}" for n in range(1, 11))}
 NOWHERE = "nowhere"
 
 

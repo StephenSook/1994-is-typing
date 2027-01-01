@@ -19,7 +19,8 @@ OURS = re.compile(r"=\{((?:start|menu|show)-\d+)\}")
 
 class Allowed:
     def __init__(self, folder, wait=0, out=PLAIN, begins=False):
-        """`begins`: a run of the learner begins here, so what was said for an earlier run only counts no more."""
+        """`begins`: the learner begins here, or begins again after an answer. What was said about a text of a person counts no more: behind
+        the same name there can be another text now."""
         self.path, self.wait, self.out, self.mine = pathlib.Path(folder) / NAME, wait, out, threading.Lock()
         self.all = self.change(self.forget if begins else lambda all: None)
 

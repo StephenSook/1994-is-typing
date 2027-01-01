@@ -101,8 +101,7 @@ class Learner:
                 self.private.stop(f"{name} has a letter that is not in the table {a.letters}")
         home, encode = self.stage(), f"cp{a.letters}"
         self.s = argparse.Namespace(folder=str(home), home=str(home), lines=a.run.split(";"), number=a.letters, table=encode, conf=dict(x.split("=", 1) for x in a.conf), idle=[],
-                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=self.told, private=self.private, allowed=Allowed(a.out, a.wait, self.private, begins=not self.private.begun), seen=[], gaps=[], secret=set(), texts=self.texts, byte=lambda ch: ch.encode(encode)[0])
-        self.private.begun = True
+                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=self.told, private=self.private, allowed=Allowed(a.out, a.wait, self.private, begins=True), seen=[], gaps=[], secret=set(), texts=self.texts, byte=lambda ch: ch.encode(encode)[0])
         self.pool = concurrent.futures.ThreadPoolExecutor(AT_ONCE)
 
     def said(self, kind, **words):
@@ -640,6 +639,12 @@ class Learner:
         if not self.columns["key"]:
             raise NotLearned("no column names one row alone")
         look = self.brain_new("look", frame=frame, table=self.s.table)
+        fixed = [list(line.ljust(80)) for line in look["lines"]]
+        for r, c, n in covered:
+            fixed[r][c : c + n] = " " * n
+        fixed = ["".join(line) for line in fixed]
+        if self.private.clean(fixed) != fixed:
+            raise NotLearned("a text that a person typed, or an old value of the shop, stands among the fixed words of the form, so the map would hold it")
         danger = [dict(label=k["word"], press=dict(key=k["key"])) for k in look["keys"] if k["role"] == "danger" and k["key"] not in ("F11", "F12")]
         name = f"{self.a.id}-{self.a.form}"
         seen = dict(formId=name, formName=self.a.name or title["text"], programId=self.a.id, language=self.a.language, table=self.s.table, tableProof=self.table_proof, keyboard=self.s.conf.get("keyboard_layout", "us"),

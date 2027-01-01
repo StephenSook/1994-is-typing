@@ -132,15 +132,15 @@ class Texts(unittest.TestCase):
         self.assertIn("start-1 is not given", p.stderr)
         self.assertNotIn(SECRET, p.stdout + p.stderr)
 
-    def learner(self, top, **keys):
+    def learner(self, top, private=None, **keys):
         (top / "given").mkdir()
         (top / "given/A.DBF").write_bytes(b"x")
-        a = types.SimpleNamespace(work=top, folder=top / "given", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", name=None, language="en", fixes=None, layout=None, out=top, wait=0,
-                                  **{**dict(start=[], menu=[], show=[], answer=[]), **keys})
+        a = types.SimpleNamespace(work=top, folder=top / "given", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", name=None, language="en", fixes=None, layout=None, wait=0,
+                                  **{**dict(out=top, start=[], menu=[], show=[], answer=[]), **keys})
         real, learn.Brain = learn.Brain, Stand
         try:
             with contextlib.redirect_stderr(io.StringIO()) as self.err:
-                return learn.Learner(a)
+                return learn.Learner(a, private)
         finally:
             learn.Brain = real
 
@@ -220,6 +220,40 @@ class Texts(unittest.TestCase):
             self.assertEqual(list(pathlib.Path(t).iterdir()), [])
             self.assertNotIn("customers", str(e.exception).lower())
 
+    def test_a_map_goes_out_only_when_cleaning_changes_nothing(self):
+        """The same decision as for a report. A text inside a longer word, a short one, and one in a key of the data count too."""
+        real = lambda: out.Out(one.Brain)
+        for secret, place in (("hunter2x", dict(label="hunter2xA")), ("hunter2x", dict(waitFor="Mr Hunter2")), ("ab", dict(oldLabel="ab 1")), ("hunter2x", {"hunter2x": 1}), ("hunter2x", dict(press=dict(text="hunter2x")))):
+            with tempfile.TemporaryDirectory() as t:
+                private = real()
+                self.addCleanup(private.close)
+                private.hold(secret)
+                with self.assertRaises(out.Private, msg=place):
+                    private.exact(pathlib.Path(t) / "map.json", out.as_file(dict(boxes=[place])).encode())
+                self.assertEqual(list(pathlib.Path(t).iterdir()), [])
+        with tempfile.TemporaryDirectory() as t:
+            private = real()
+            self.addCleanup(private.close)
+            for text in ("ABCDEF", "start", "Enter", "d41d8cd9"):
+                private.hold(text)
+            fine = dict(text=dict(provenLetters="ABCDEFGH", tableSha="d41d8cd98f00"), startKeys=[dict(press=dict(text="{start-1}"), waitFor="Anna"), dict(press=dict(key="Enter")), dict(press=dict(text="3"))])
+            private.exact(pathlib.Path(t) / "map.json", out.as_file(fine).encode())
+            self.assertEqual(json.loads((pathlib.Path(t) / "map.json").read_text()), fine)
+
+    def test_a_yes_for_a_text_counts_only_for_that_text(self):
+        """The learner starts again after an answer. Behind the same name there can be another text then."""
+        with tempfile.TemporaryDirectory() as t:
+            top, private = pathlib.Path(t).resolve(), out.Out(Stand)
+            (top / "one").mkdir(), (top / "two").mkdir()
+            for folder, text in (("one", "=Q"), ("two", "=D")):
+                k = self.learner(top / folder, private, out=top, show=[text])
+                self.assertEqual(k.s.allowed.told(k.texts), [], "nobody said yes to this text")
+                want = dict(screen="s", word="delete", once=False, lines=[""], cursor=[0, 0])
+                self.assertFalse(k.s.allowed.ask(want, "={show-1}"))
+                k.s.allowed.say("s", "={show-1}", True), k.s.allowed.say("s", "Enter", True)
+                self.assertEqual([x["answer"] for x in k.s.allowed.told(k.texts)], [text, "Enter"])
+                k.s.allowed.change(lambda all: all["s"]["keys"].pop("Enter"))
+
     def test_a_letter_outside_the_table_is_not_repeated(self):
         with tempfile.TemporaryDirectory() as t, self.assertRaises(SystemExit):
             self.learner(pathlib.Path(t).resolve(), start=["=p\u0141ss"])
@@ -292,11 +326,41 @@ class Exit(unittest.TestCase):
         self.assertEqual((p.returncode, p.stderr.count("Traceback")), (1, 2))
         self.assertNotIn(SECRET, p.stdout + p.stderr)
 
+    def test_an_error_that_cannot_be_cleaned_says_only_its_kind(self):
+        """Also when the program that cleans is broken itself, in the main part and in a thread, and when the learner stops by itself."""
+        code = """if True:
+            import out, sys, threading, test_private as t
+            def broken(op, **more): raise RuntimeError(more["lines"])
+            o = out.Out(lambda: broken); o.hold(t.SECRET); o.watch()
+            x = threading.Thread(target=lambda: {}[t.SECRET]); x.start(); x.join()
+            try: o.stop(t.SECRET)
+            except SystemExit: pass
+            try: o.say(t.SECRET)
+            except RuntimeError: pass
+            int(t.SECRET)"""
+        p = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, cwd=self.TOP)
+        self.assertNotIn(SECRET, p.stdout + p.stderr)
+        self.assertEqual((p.returncode, p.stdout), (1, ""))
+        self.assertEqual([line.split(":")[0].split(",")[0] for line in p.stderr.splitlines()], ["KeyError", "the learner stopped", "ValueError"])
+
+    def test_after_a_broken_answer_the_next_one_comes_from_a_new_program(self):
+        made = []
+
+        def make():
+            made.append(Stand() if made else lambda op, **_: 1 / 0)
+            return made[-1]
+
+        o = out.Out(make)
+        o.hold(SECRET)
+        with self.assertRaises(ZeroDivisionError):
+            o.clean(SECRET)
+        self.assertEqual((o.clean(f"a {SECRET}"), len(made)), ("a *", 2))
+
     def test_the_whole_thing_is_cleaned(self):
         o = out.Out(Stand)
         o.hold(SECRET)
         got = o.clean(dict(a=[dict(stoppedAt=dict(line=f"waits for {SECRET}"))], fate="x", found={f"{SECRET}-box": (1, SECRET.upper())}, state=SECRET))
-        self.assertEqual(got, dict(a=[dict(stoppedAt=dict(line="waits for *"))], fate="x", found={"*-box": [1, "*"]}, state=SECRET), "and the few fields of AS_IS stay")
+        self.assertEqual(got, dict(a=[dict(stoppedAt=dict(line="waits for *"))], fate="x", found={"*-box": (1, "*")}, state=SECRET), "and the few fields of AS_IS stay")
 
 
 class Lost(unittest.TestCase):
@@ -518,6 +582,28 @@ class Map(unittest.TestCase):
             k.my_row = lambda g: row
             k.empties()
             self.assertEqual(k.boxes[0]["required"], required, (found, row))
+
+
+class Fixed(unittest.TestCase):
+    def test_a_private_text_among_the_fixed_words_of_the_form_stops_the_map(self):
+        """The map holds a hash of these words. With a password among them, the hash could be used to find it."""
+        for line, where in ((f"User {SECRET}   Name", "fixed"), (f"User Anna       {SECRET}", "box")):
+            k, asked = learn.Learner.__new__(learn.Learner), []
+            k.private = out.Out(Stand)
+            k.private.hold(SECRET)
+            k.a, k.s = types.SimpleNamespace(id="a", form="f", name=None, language="en"), types.SimpleNamespace(table="cp437", conf={}, home="")
+            k.boxes, k.kinds, k.base = [dict(key="name", column="N", at=[0, 16, 10], required=True, capitals=False, whose="ours", how=0, guess={})], dict(N=dict(type="C")), dict(name="x")
+            k.good, k.form_opened, k.columns = dict(plan=dict(maskedCells=[], endKeys=[], leaveKeys=[], afterSaveAnswers=[]), after=""), "form", dict(key="N")
+            k.table_proof, k.proven, k.start_steps, k.menu_steps, k.names, k.file, k.pair = "", "", [], [], [], "A.DBF", ()
+            k.brain_new = lambda op, line=line, asked=asked, **_: asked.append(op) or dict(title=dict(title=dict(text="T")), look=dict(lines=[line], keys=[]), print=dict(print="0"), build=dict(problems=[]))[op]
+            if where == "box":
+                k.build({})
+                self.assertIn("build", asked)
+            else:
+                with self.assertRaises(one.NotLearned) as e:
+                    k.build({})
+                self.assertNotIn(SECRET, str(e.exception))
+                self.assertNotIn("print", asked, "no hash was made")
 
 
 class Ending(unittest.TestCase):

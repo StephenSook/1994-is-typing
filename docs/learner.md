@@ -100,7 +100,7 @@ It does not try to find out which key the word belongs to. So it asks too often.
 
 The yes and the no stand in `allowed.json` in the private folder. `python3 -B learn/allow.py <private folder>` shows each open screen and asks. With `--wait <seconds>` the learner waits for that answer. Without an answer it does not press the key, and the report says which keys are open. Nobody can say yes to all at once.
 
-Some screens can show a text that a person typed on the way, like a password. A yes for such a screen holds for one run only, and for this screen with every cell as it was. The next run asks again. The same is true for a key that is such a text.
+Some screens can show a text that a person typed on the way, like a password. A yes for such a screen holds for one run only, and for this screen with every cell as it was. The next run asks again. The same is true for a key that is such a text. When the learner starts again after an answer, that is a new run.
 
 On the browser page nobody can allow a key. There such a word stops the copy.
 
@@ -155,7 +155,7 @@ The result is private to the shop. It can hold words from the shop's book, and n
 
 A text that a person gave to type can be a password. The map holds a name for it, like `{start-1}`. The program that types must put the real text there. One letter stays in the map only when the menu shows that letter.
 
-Two kinds of text are private: every text that a person gave, and every old value of the shop that the learner typed again. The learner hides them in all that it writes and prints: the report, the logs, the list of keys and the errors. All of that goes through one place, `learn/out.py`, and a test fails when another file writes or prints by itself. `form.json` and `map.json` may not be changed after the test. So when a private text of three or more letters stands in one of them, the learner writes neither.
+Two kinds of text are private: every text that a person gave, and every old value of the shop that the learner typed again. The learner hides them in all that it writes and prints: the report, the logs, the list of keys and the errors. All of that goes through one place, `learn/out.py`, and a test fails when another file writes or prints by itself. `form.json` and `map.json` may not be changed after the test. So when the same search finds a private text in one of them, or among the fixed words of the form, the learner writes neither.
 
 How much is hidden depends on the length:
 

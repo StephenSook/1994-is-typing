@@ -10,6 +10,9 @@ password, or it is an old value of the shop. What counts as such a text in a lin
 """
 import argparse, contextlib, fcntl, json, os, pathlib, re, sys, threading, traceback
 
+# The names of the keys in the contract.
+KEYS = {"Enter", "Esc", "Tab", "Backspace", "Insert", "Delete", "Home", "End", "PageUp", "PageDown", "Up", "Down", "Left", "Right", "CtrlW", "CtrlEnter", "CtrlEnd", *(f"F{n}" for n in range(1, 11))}
+
 # These fields stay word for word, because a program or a person looks them up again. Why no private text can stand in them:
 AS_IS = {
     "program": "the name that a person gave to the program with --id",
@@ -24,10 +27,23 @@ AS_IS = {
     "sha": "a hash of the files that were there before anything was typed",
     "shas": "hashes of the form and of the map, and `exact` looked through both of them",
     "screen": "the name of a screen in the list of keys. Where a private text can stand on it, a secret of the run is in the hash",
-    "press": "the name of a key in the list of keys, and for a text of a person the name of that text",
 }
+# The same for the form and the map. They go out exactly as they were tested, or not at all.
+TESTED = {
+    "tableSha": "a hash of a letter table that everybody has",
+    "screenPrint": "a hash of the fixed words of the form. The learner made sure before that no private text stands among them",
+    "provenLetters": "letters that every box takes, in the order of their table",
+}
+KEY = re.compile(r"=?(.|\{[a-z0-9]+(-[a-z0-9]+)*\})", re.S)  # one letter that the menu shows, or the name of a text like {start-1}
 # A key of our data is the name of a field when it stands in our own code. Every other key came from a screen or from a file.
 OWN = {w for p in pathlib.Path(__file__).resolve().parent.glob("*.py") if not p.name.startswith("test_") for w in re.findall(r"[a-z][A-Za-z]*", p.read_text("utf8"))}
+
+
+def only_a_key(press):
+    """Does a press hold nothing but the name of a key, one letter, or the name of a text? That stays as it is."""
+    if isinstance(press, str):
+        return press in KEYS or press == "text" or bool(KEY.fullmatch(press))
+    return isinstance(press, dict) and len(press) == 1 and (press.get("key") in KEYS or bool(KEY.fullmatch(press.get("text") or "")))
 
 
 class Private(Exception):
@@ -36,7 +52,7 @@ class Private(Exception):
 
 class Out:
     def __init__(self, brain=None):
-        self.make, self.brain, self.held, self.lock, self.begun = brain, None, [], threading.RLock(), False
+        self.make, self.brain, self.held, self.lock = brain, None, [], threading.RLock()
         self.salt = os.urandom(16).hex()
 
     # ---- what is private ----
@@ -61,31 +77,30 @@ class Out:
         if not texts or not lines:
             return lines
         with self.lock:
-            self.brain = self.brain or self.make()
-            return self.brain("hide", lines=lines, texts=texts)["lines"]
+            try:
+                self.brain = self.brain or self.make()
+                return self.brain("hide", lines=lines, texts=texts)["lines"]
+            except Exception:
+                with contextlib.suppress(Exception):
+                    self.close()
+                self.brain = None  # the next question gets a new one. This one has no answer, so nothing goes out
+                raise
 
-    def clean(self, thing):
-        """The same thing without a private text in any word of it, also in the keys that are no names of ours."""
+    def clean(self, thing, as_is=AS_IS):
+        """The same thing without a private text in any word of it, also in the keys that are no names of ours. This is the one decision
+        about what is private: what has to go out as it is, goes out only when this changes nothing."""
         found = []
 
         def each(x, do):
             if isinstance(x, str):
                 return do(x)
             if isinstance(x, dict):
-                return {k if not isinstance(k, str) or k in OWN else do(k): v if k in AS_IS else each(v, do) for k, v in x.items()}
-            return [each(v, do) for v in x] if isinstance(x, (list, tuple)) else x
+                return {k if not isinstance(k, str) or k in OWN else do(k): v if k in as_is or (k == "press" and only_a_key(v)) else each(v, do) for k, v in x.items()}
+            return type(x)(each(v, do) for v in x) if isinstance(x, (list, tuple)) else x
 
         each(thing, found.append)
         left = iter(self.hide(found))
         return each(thing, lambda _: next(left))
-
-    def holds(self, thing):
-        """Does a whole private text stand in it, as words of their own? For what must not be changed. Names of fields do not count."""
-        if isinstance(thing, dict):
-            return any(self.holds(v) or (k not in OWN and self.holds(k)) for k, v in thing.items())
-        if isinstance(thing, list):
-            return any(map(self.holds, thing))
-        return isinstance(thing, str) and any(re.search(rf"(?<!\w){re.escape(t)}(?!\w)", thing, re.I) for t in self.texts() if len(t) > 2)
 
     # ---- files ----
     def put(self, path, raw, new=True):
@@ -109,7 +124,8 @@ class Out:
 
     def exact(self, path, raw):
         """Bytes that must not change, like a map that was tested. With a private text in them they do not go out at all."""
-        if self.holds(json.loads(raw) if path.suffix == ".json" else raw.decode("utf8", "replace")):
+        thing = json.loads(raw) if path.suffix == ".json" else raw.decode("utf8", "replace")
+        if self.clean(thing, TESTED) != thing:
             raise Private(f"a text that a person typed, or an old value of the shop, stands in {path.name}")
         self.put(path, raw)
 
@@ -135,8 +151,17 @@ class Out:
         else:
             self.say(*lines)
 
+    def last(self, text, instead):
+        """The last words of the program. When nobody can clean them, only `instead` is said, and that is always a sentence of ours."""
+        try:
+            text = self.clean(text)
+        except BaseException:
+            text = instead
+        with contextlib.suppress(Exception):
+            print(text, file=sys.stderr, flush=True)
+
     def stop(self, why, code=1):
-        print(self.clean(str(why)), file=sys.stderr, flush=True)
+        self.last(str(why), "the learner stopped, and its reason could not be cleaned, so it is not shown")
         raise SystemExit(code)
 
     def watch(self):
@@ -145,7 +170,12 @@ class Out:
         threading.excepthook = lambda e: self.broke(e.exc_type, e.exc_value, e.exc_traceback)
 
     def broke(self, kind, error, trace):
-        print(self.clean("".join(traceback.format_exception(kind, error, trace))), file=sys.stderr, flush=True)
+        name = kind.__name__  # a word of our code or of Python
+        try:
+            text = "".join(traceback.format_exception(kind, error, trace))
+        except BaseException:
+            text = name
+        self.last(text, f"{name}: its words could not be cleaned, so they are not shown")
 
 
 def as_file(data):
