@@ -21,7 +21,6 @@ export function FileView({ s, words: { t }, open }: { s: State; words: Words; op
         {settled && understood && <b>{t('understood', { n: understood.bytes, of: understood.of })}</b>}
         {(!understood || understood.bytes < understood.of) && <span data-key="unknown">{t('unknown')}</span>}
         {settled && <span data-key="own">{t('own')}</span>}
-        <span>{file && t('fileNote')}</span>
         {settled && s.boxes.filter((b) => b.column && !s.found[b.key]).map((b) => <span key={b.key}>{t('holds', { label: b.label })}</span>)}
       </p>
     </section>

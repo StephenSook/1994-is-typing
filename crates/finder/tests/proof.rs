@@ -5,7 +5,7 @@ use finder::learn::evidence::{Files, LAYOUTS, landed, tables};
 use finder::learn::keys::Press;
 use finder::learn::look::Frame;
 use finder::learn::map::{Seen, build};
-use finder::learn::proof::{Fate, Other, Proof, Raw, Run, Step, prove};
+use finder::learn::proof::{Other, Proof, Raw, Run, Step, prove};
 use finder::learn::saved::{Said, State};
 
 const LAYOUT: &str = r#"[{"file":"B.DAT","reader":"fixed","keyColumn":"NAME","layout":{"recordBytes":19,"headerBytes":0,"columns":[
@@ -114,7 +114,6 @@ fn check(new: Vec<u8>, screen: [&str; 4]) -> Proof {
         run: &no_run(),
         again: Some((&again, &empty())),
         other: None,
-        bad: None,
     })
 }
 
@@ -159,41 +158,6 @@ impl Dice {
     }
 }
 
-/// A wrong value in the box `code`, and what the files hold then. Every byte decides, and nobody reads half rows.
-#[test]
-fn a_wrong_value_is_refused_only_when_no_file_changed() {
-    let (map, before, values) = (map(), files(&old()), asked(["Marlin", "312", "7", "ABCDE"]));
-    let steps = type_into(3, &mut ["Marlin", "312", "7", ""].map(str::to_owned), "ABC", Some("code"));
-    let run = Run { last: Some(steps[0].on.clone()), steps };
-    // An empty visit to the form writes the day into the log.
-    let mut visit = before.clone();
-    visit.insert("L.DAT".into(), b"visited ".to_vec());
-    let fate = |run: &Run, after: &Files| {
-        let raw = Raw { map: &map, before: &before, after, asked: &values, run, again: None, other: None, bad: Some(("code", &visit)) };
-        let got = prove(&raw);
-        assert_eq!(got.said.state, State::NotSaved);
-        got.fate.expect("a wrong value")
-    };
-    assert_eq!(fate(&run, &before), Fate::Refused);
-    assert_eq!(fate(&run, &visit), Fate::Refused, "only what an empty visit changes too");
-    for (name, all) in &before {
-        for at in 0..all.len() {
-            let mut after = before.clone();
-            after.get_mut(name).expect("the file")[at] ^= 1;
-            assert_eq!(fate(&run, &after), Fate::CannotSay, "{name}, byte {at}");
-        }
-        let mut after = before.clone();
-        after.remove(name);
-        assert_eq!(fate(&run, &after), Fate::CannotSay, "{name} is gone");
-    }
-    let mut more = before.clone();
-    more.insert("WORK.TMP".into(), vec![]);
-    assert_eq!(fate(&run, &more), Fate::CannotSay, "an empty new file");
-    assert_eq!(fate(&Run { last: None, ..run.clone() }, &before), Fate::CannotSay, "the run broke on the way");
-    let other = type_into(1, &mut [""; 4].map(str::to_owned), "3", Some("berth"));
-    assert_eq!(fate(&Run { steps: other, ..run.clone() }, &before), Fate::CannotSay, "the value never went into its box");
-}
-
 /// A new start of a made-up program. It finds the record and shows it, or it only echoes what is typed into an empty form. Some values were typed
 /// in that run: before the key that finds the record, or after it.
 #[test]
@@ -231,7 +195,6 @@ fn only_the_program_itself_can_show_the_record_again() {
             run: &no_run(),
             again: Some((&run, &empty())),
             other: None,
-            bad: None,
         });
         // The name finds the record, so it proves nothing by itself. Only a box into which no key went counts.
         let truth = finds && typed[1..].contains(&0);
@@ -240,6 +203,39 @@ fn only_the_program_itself_can_show_the_record_again() {
         seen[usize::from(truth)] += 1;
     }
     assert!(seen.iter().all(|n| *n > 300), "{seen:?}");
+}
+
+/// A panel for a search, on other rows than the boxes of the form. It gets these values.
+fn search(values: &[(&str, &str)]) -> Vec<Step> {
+    let one = |(n, (key, value)): (usize, &(&str, &str))| {
+        let typed = value.chars().enumerate().map(|(i, c)| (i, Press::Typed(c))).collect::<Vec<_>>();
+        let key = (*key).to_owned();
+        typed.into_iter().map(move |(i, press)| Step {
+            on: Frame { cursor: (12 + n, 20 + i), ..empty() },
+            press,
+            from: (!key.is_empty()).then(|| key.clone()),
+        })
+    };
+    values.iter().enumerate().flat_map(one).collect()
+}
+
+/// The program can copy what somebody asked for into the form, without any record. Only a value that nobody gave in this run counts.
+#[test]
+fn a_value_that_was_given_anywhere_proves_nothing() {
+    let (map, before, after, values) = (map(), files(&old()), with(good()), asked(GOOD));
+    let opened = |steps: Vec<Step>| {
+        let run = Run { steps, last: Some(shown(GOOD)) };
+        let again = Some((&run, &empty()));
+        let got = prove(&Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again, other: None });
+        assert_eq!(got.opened_again, got.said.state == State::Saved);
+        got.opened_again
+    };
+    let all: Vec<_> = KEYS.into_iter().zip(GOOD).collect();
+    assert!(!opened(search(&all)), "red before: all values were given to a search, and the form only repeats them");
+    assert!(!opened(search(&all[1..])), "the name is left, and it names the record");
+    assert!(opened(search(&all[..3])), "the code was not given");
+    assert!(!opened(search(&[("", "Marlin"), ("", "312 7"), ("", "40519")])), "a text of a person holds the same values");
+    assert!(opened(search(&[("name", "Marlin")])));
 }
 
 /// A key that went in while the cursor stood in a box proves nothing about that box, whatever the key was. And an empty form that shows the
@@ -254,16 +250,7 @@ fn when_no_box_is_left_nobody_can_tell() {
             s
         });
         let run = Run { steps: steps.collect(), last: Some(shown(GOOD)) };
-        let raw = Raw {
-            map: &map,
-            before: &before,
-            after: &after,
-            asked: &values,
-            run: &no_run(),
-            again: Some((&run, form)),
-            other: None,
-            bad: None,
-        };
+        let raw = Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&run, form)), other: None };
         let got = prove(&raw);
         assert_eq!(got.opened_again, got.said.state == State::Saved);
         if !got.opened_again {
@@ -294,16 +281,30 @@ fn a_number_without_a_box_needs_two_records() {
         }
         f
     };
+    let with_second =
+        |again: Vec<Step>, mine: &[(usize, usize, &str)], form: &[(usize, usize, &str)], second: Option<&[(usize, usize, &str)]>| {
+            let run = Run { steps: vec![press(&empty(), "End")], last: Some(screen(mine, GOOD)) };
+            let other = second.map(|s| Other {
+                before: after.clone(),
+                after: two.clone(),
+                asked: KEYS.into_iter().zip(["Sprat", "313", "8"]).map(|(a, b)| (a.to_owned(), b.to_owned())).collect(),
+                run: Run { steps: again.clone(), last: Some(screen(s, ["Sprat", "313", "8", ""])) },
+            });
+            let form = screen(form, [""; 4]);
+            let again = Some((&run, &form));
+            let raw = Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again, other: other.as_ref() };
+            prove(&raw).opened_again
+        };
     let opened = |mine: &[(usize, usize, &str)], form: &[(usize, usize, &str)], second: Option<&[(usize, usize, &str)]>| {
-        let run = Run { steps: vec![press(&empty(), "End")], last: Some(screen(mine, GOOD)) };
-        let other = second.map(|s| Other { before: after.clone(), after: two.clone(), screen: screen(s, ["Sprat", "313", "8", ""]) });
-        let form = screen(form, [""; 4]);
-        let again = Some((&run, &form));
-        let raw =
-            Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again, other: other.as_ref(), bad: None };
-        prove(&raw).opened_again
+        with_second(vec![press(&empty(), "End")], mine, form, second)
     };
     assert!(opened(&[(6, 10, "40519")], &[], Some(&[(6, 10, "40520")])));
+    assert!(
+        !opened(&[(6, 10, "40519")], &[(6, 10, "40520")], Some(&[(6, 10, "40520")])),
+        "the empty form shows the number of the second one"
+    );
+    let echo = search(&[("name", "Sprat"), ("berth", "313"), ("crew", "8")]);
+    assert!(!with_second(echo, &[(6, 10, "40519")], &[], Some(&[(6, 10, "40520")])), "every value of the second one was given");
     assert!(!opened(&[(6, 10, "40519")], &[], None), "one record alone");
     assert!(!opened(&[(6, 10, "40519")], &[], Some(&[(6, 10, "40519")])), "the place never changes");
     assert!(!opened(&[(6, 10, "40519")], &[], Some(&[(7, 10, "40520")])), "another place");
@@ -330,7 +331,7 @@ fn what_nobody_can_read_says_nothing() {
     let short = Frame { rows: 2, cells: vec![32; 160], colours: vec![7; 160], cursor: (0, 0) };
     for (form, opened) in [(empty(), true), (short, false)] {
         let again = Some((&again, &form));
-        let got = prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again, other: None, bad: None });
+        let got = prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again, other: None });
         assert_eq!(got.opened_again, opened);
     }
 }

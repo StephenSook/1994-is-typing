@@ -24,7 +24,7 @@ export type Told =
   | { t: 'record'; file: string; row: number; bytes: Bytes; columns: Column[]; size: number; noise: string[] }
   | { t: 'found'; found: Found }
   | { t: 'columns'; boxes: Learning[]; places: Bytes['columns']; understood: Understood }
-  | { t: 'try'; part: Exclude<Try['part'], 'bad'>; ok: boolean; undated?: boolean; unread?: boolean; why?: string }
+  | { t: 'try'; part: Try['part']; ok: boolean; undated?: boolean; unread?: boolean; why?: string }
   | { t: 'end'; verdict: Verdict; form: Form; map: FormMap };
 export type Tell = (told: Told) => void;
 
@@ -50,9 +50,9 @@ const runs = (cells: number[]) => [...new Set(cells)].sort((a, b) => a - b).redu
 
 export class Learner {
   private setup: Setup;
+  /** Does an empty visit change a file? */
+  private rewrites = false;
   private menu: KeyStep[] = [];
-  /** The files after a visit without any typing. */
-  private visit = '';
   private opened!: Frame;
   private form!: Frame;
   private boxes: Box[] = [];
@@ -73,7 +73,7 @@ export class Learner {
   private typed: Record<string, string>[] = [];
 
   constructor(private copies: Copies<Work>, private judge: Judge, private given: Given, private id: { program: string; form: string; name: string }, private tell: Tell) {
-    this.setup = { given, idle: [], seed: 1, home: 'book', own: [] };
+    this.setup = { given, idle: [], seed: 1, home: 'book', visits: [] };
   }
 
   async go() {
@@ -92,8 +92,8 @@ export class Learner {
     this.judge.keep(name, files);
     return name;
   }
-  private async run<J extends Job>(job: J, work: Work, files?: Files) {
-    const out = await this.copies.run(job, this.setup, work, files);
+  private async run<J extends Job>(job: J, work: Work, files?: Files, visits = this.setup.visits) {
+    const out = await this.copies.run(job, { ...this.setup, visits }, work, files);
     this.typed.push(out.entered);
     return out;
   }
@@ -110,8 +110,8 @@ export class Learner {
     this.setup.idle = [...new Set([...a.idle, ...b.idle, ...differ])].sort((x, y) => x - y);
     if (this.setup.idle.length > 200) throw new NotLearned('two unchanged copies never showed the same screen');
     this.menu = a.steps;
-    this.setup.own = [...new Set([...a.changed, ...b.changed])];
-    this.visit = await this.keep(got[0]!.files);
+    this.setup.visits = [...a.files, ...b.files];
+    this.rewrites = a.rewrites || b.rewrites;
     this.opened = a.opened;
     const table = await this.judge.ask('letter_table', { folder: 'book', screens: [this.opened.cells] });
     if (table.proven && table.proven !== this.given.table) throw new NotLearned(`the words of the files say ${table.proven}, and a person said ${this.given.table}`);
@@ -433,9 +433,16 @@ export class Learner {
   private mapPlan(map: FormMap): Plan {
     return { menu: map.pathKeys, given: this.given.menu.length, boxes: map.boxes.map((rule) => ({ key: rule.key, at: rule.at, rule })), kept: map.maskedCells, endKeys: map.endKeys, answers: map.afterSaveAnswers, leaveKeys: map.leaveKeys, opened: this.opened };
   }
-  private reopen(map: FormMap, values: Vals, files: Files, work: Work): Promise<Outcome<'reopen'>> {
+  /** A program that writes files at each start can build them from the records that are there. So its empty visit starts from the same files
+   *  too, and the look may change a file only into exactly the same bytes. */
+  private async reopen(map: FormMap, values: Vals, files: Files, work: Work): Promise<Outcome<'reopen'>> {
+    let { visits } = this.setup;
+    if (this.rewrites) {
+      const { got } = await this.run({ op: 'visit' }, work, files);
+      visits = got?.files ?? [];
+    }
     const plan = { ...this.mapPlan(map), menu: map.openRow.keys };
-    return this.run({ op: 'reopen', plan, by: map.openRow.by === 'key' ? 'key' : 'last', keyBox: map.boxes.find((x) => x.column === map.keyColumn)?.key, key: this.keyOf(map, values) }, work, files);
+    return this.run({ op: 'reopen', plan, by: map.openRow.by === 'key' ? 'key' : 'last', keyBox: map.boxes.find((x) => x.column === map.keyColumn)?.key, key: this.keyOf(map, values) }, work, files, visits);
   }
   /** How the program shows a record again, after a new start on the files of the first copy. */
   private async again() {
@@ -447,7 +454,7 @@ export class Learner {
       let built = await this.build(way);
       const { got, run: seen } = await this.reopen(built.map, this.base, files, { stage: 'again' });
       if (!got) continue;
-      const said = await this.judge.ask('proof', { map: built.map, before: 'book', after, asked: this.base, run: run!, again: [seen!, this.opened], bad: null });
+      const said = await this.judge.ask('proof', { map: built.map, before: 'book', after, asked: this.base, run: run!, again: [seen!, this.opened] });
       if (said.state === 'notSaved' || !said.openedAgain) continue;
       if (way.by === 'key' && !got.typed) built = await this.build({ ...way, by: 'last' }); // nobody asked for a key on this way
       return built;
@@ -460,21 +467,20 @@ export class Learner {
     const { map } = built;
     const digest = (of: unknown) => this.judge.ask('digest', { of });
     const sha = await digest(map);
-    const one = async (part: Try['part'], values: Vals, wrong?: { box: string }): Promise<Try> => {
+    const one = async (part: Try['part'], values: Vals): Promise<Try> => {
       const work: Work = { stage: part === 'unseen' ? 'unseen' : 'test' };
       const made = await this.run({ op: 'record', plan: this.mapPlan(map), values, explore: false }, work);
       const name = await this.keep(made.files);
       const again = made.stop ? undefined : await this.reopen(map, values, made.files, work);
-      const said = await this.judge.ask('proof', { map, before: 'book', after: name, asked: values, run: made.run!, again: again?.got ? [again.run!, this.opened] : null, bad: wrong ? [wrong.box, this.visit] : null });
+      const said = await this.judge.ask('proof', { map, before: 'book', after: name, asked: values, run: made.run!, again: again?.got ? [again.run!, this.opened] : null });
       this.judge.forget(name);
-      const got: Try = { part, values, map: sha, state: said.state, openedAgain: said.openedAgain, fate: said.fate };
+      const got: Try = { part, values, map: sha, state: said.state, openedAgain: said.openedAgain };
       const there = said.state !== 'notSaved' && said.openedAgain;
-      if (part !== 'bad') this.tell({ t: 'try', part, ok: there, undated: there && said.state === 'savedDateNotProven', unread: there && !!said.notRead?.length, why: made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined });
+      this.tell({ t: 'try', part, ok: there, undated: there && said.state === 'savedDateNotProven', unread: there && !!said.notRead?.length, why: made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined });
       return got;
     };
     this.stage('test');
-    const bad = await this.badRecord();
-    const tries = await Promise.all([...(await Promise.all([11, 12, 13, 14, 15].map((s) => this.record(s)))).map((v) => one('test', v)), ...(bad ? [one('bad', bad.values, bad)] : [])]);
+    const tries = await Promise.all((await Promise.all([11, 12, 13, 14, 15].map((s) => this.record(s)))).map((v) => one('test', v)));
     // By where a box begins: its width was not always known.
     const begins = (at: string) => at.split(',', 2).join();
     const places = this.typed.map((t) => Object.fromEntries(Object.entries(t).map(([at, text]) => [begins(at), text])));
@@ -486,14 +492,5 @@ export class Learner {
     const verdict = await this.judge.ask('publish', { tries, earlier });
     this.tell({ t: 'end', verdict, ...built });
     return { verdict, ...built };
-  }
-  /** One wrong value in the first box that has one. What becomes of it is told, and decides nothing. */
-  private async badRecord() {
-    for (const x of this.boxes) {
-      const { mask: _, ...want } = x.guess;
-      const got = await this.judge.ask('bad', { want: { ...want, choices: x.choices ?? [] } });
-      if (got) return { values: { ...await this.record(16), [x.key]: got[0] }, box: x.key };
-    }
-    return undefined;
   }
 }

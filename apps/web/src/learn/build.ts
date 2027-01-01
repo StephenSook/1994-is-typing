@@ -18,7 +18,7 @@ interface Row {
   program: string; published: boolean;
   final: {
     saved: string; unseen: string; understood: { bytes: number; of: number } | null; boxes: { found: number; withColumn: number };
-    givenByPerson: { keysToTheForm: number; keysToShowARecord: number; answers: number; texts: number; layout: boolean };
+    givenByPerson: { keysToTheForm: number; keysToShowARecord: number; keysAllowedOnOneScreen?: number; answers: number; texts: number; layout: boolean };
   };
 }
 
@@ -48,7 +48,7 @@ export function readTried(): Tried[] {
       ...(program === 'chessclub' && readBlind()), ...(own && { ourOwn: true }),
       learned: published,
       test: count(saved), unseen: count(unseen), bytes: understood && [understood.bytes, understood.of], boxes: [boxes.withColumn, boxes.found],
-      person: { keys: g.keysToTheForm + g.keysToShowARecord, answers: g.answers, texts: g.texts, layout: g.layout },
+      person: { keys: g.keysToTheForm + g.keysToShowARecord + (g.keysAllowedOnOneScreen ?? 0), answers: g.answers, texts: g.texts, layout: g.layout },
     };
   });
 }

@@ -1,14 +1,13 @@
 // @vitest-environment node
-// What a run proves about a wrong value. The program here is drawn by the test, the hands and the rules are the real ones.
+// Which key goes in, and when a copy ends. The program here is drawn by the test, the hands and the rules are the real ones.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import type { FormMap } from '@1994/contract';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Copy, KEYS, Stuck, type Given, type Plan } from '../../src/learn/copy';
+import { Copy, hashes, KEYS, Stuck, type Given, type Plan } from '../../src/learn/copy';
 import type { Emulator, Screen } from '../../src/learn/emulator';
 import { Learner } from '../../src/learn/learner';
-import { loadRules, type Files, type Frame, type No, type Rules, type Run } from '../../src/learn/rules';
+import { loadRules, type Files, type Frame, type Hashes, type No, type Rules } from '../../src/learn/rules';
 
 const here = (path: string) => readFileSync(resolve(import.meta.dirname, '../../', path));
 let real: Rules;
@@ -22,7 +21,6 @@ type At = [number, number, number];
 const rule = (key: string, at: At, column: string) => ({ key, screen: 'main', at, column, maxBytes: at[2], letters: 'as_typed' as const, required: false, readBack: 'trimmed' as const });
 const BOXES = [rule('name', [3, 12, 10], 'NAME'), rule('code', [5, 12, 5], 'CODE')];
 const plan: Plan = { menu: [], given: 0, boxes: BOXES.map((b) => ({ key: b.key, at: b.at, rule: b })), kept: [], endKeys: [{ press: { key: 'F10' } }], answers: [], leaveKeys: [] };
-const map = { ...JSON.parse(here('../../docs/results/learned/sccv/map.json').toString()) as FormMap, boxes: BOXES, maskedCells: [], file: 'A.DBF', keyColumn: 'NAME', endKeys: plan.endKeys, leaveKeys: [], openRow: { by: 'key', keys: [] } } as FormMap;
 
 /** A dBase file with these rows. */
 function table(rows: string[][]): Uint8Array {
@@ -78,35 +76,10 @@ function program({ takes = () => true, leads = [5, 12], deaf = false, saves, cle
 const given: Given = { lines: [], table: 'cp437', keyboard: 'us', language: 'en', menu: [], day: '01-01-2027', yes: [], answers: [] };
 /** A copy on its open form. */
 async function copy(pc: Emulator, by = rules) {
-  const c = new Copy(Object.assign(pc, { find: () => true }), by, { given, idle: [], seed: 1, home: 'book', own: [] }, [['A.DBF', table(OLD)]], () => {});
+  const c = new Copy(Object.assign(pc, { find: () => true }), by, { given, idle: [], seed: 1, home: 'book', visits: [] }, [['A.DBF', table(OLD)]], () => {});
   await c.open(plan);
   return c;
 }
-
-/** Types the record, and asks the rules about it as the learner does: with files, screens and keys, and no word of its own. */
-async function bad(how: How, code = 'ABCDE') {
-  const p = program(how);
-  const c = await copy(p.pc);
-  let stop: string | undefined;
-  try { await c.fill(plan, { name: 'SAMPLE', code }); await c.save(plan, false); }
-  catch (error) { if (!(error instanceof Stuck)) throw error; stop = error.message; }
-  for (const book of ['book', 'visit']) rules.keep(book, 'cp437', [['A.DBF', table(OLD)]]);
-  rules.keep('after', 'cp437', p.files());
-  const { fate } = rules.ask('proof', { map, before: 'book', after: 'after', asked: { name: 'SAMPLE', code }, run: c.run, again: null, bad: ['code', 'visit'] });
-  return { stop, run: c.run, files: p.files(), fate };
-}
-
-describe('a wrong value in the browser', () => {
-  it('is refused when it was typed and no file changed', async () => {
-    expect(await bad({ takes: (c) => c !== 'C' })).toMatchObject({ fate: 'refused' });
-  });
-  it('gives no answer when it never went in, or when any file changed', async () => {
-    const away = await bad({ leads: [20, 40] });
-    expect(away.stop).toContain('never came');
-    expect(away.fate).toBe('cannot_say');
-    for (const how of [{ saves: (a, b) => [...OLD, [a, b]] }, { saves: (a) => [...OLD, [a, '']] }, { saves: (a) => [[a, '']] }, { breaks: true }] satisfies How[]) { const got = await bad(how, 'ABCD'); expect(got.fate, `${String(how.saves)} ${got.stop}`).toBe('cannot_say'); }
-  });
-});
 
 describe('a key in the browser', () => {
   it('goes in only on the screen that the rule saw, also when it had to wait', async () => {
@@ -150,21 +123,58 @@ it('only the keys that move the cursor are free', () => {
   for (const line of ['2.  Delete all', 'F1=Help  Search <Enter>', '']) expect(free(line), line).toEqual(['Up', 'Down', 'Left', 'Right']);
 });
 
-/** The last step of the learner with ten good records. Only what became of the bad one differs. */
-async function verdict(how: How) {
-  const { run, stop, files } = await bad(how, 'ABCD');
-  const learner = Object.assign(Object.create(Learner.prototype) as object, {
-    visit: 'visit', opened: run.last, typed: [{ '3,12,10': 'Anna' }], boxes: BOXES, tell() {}, stage() {}, mapPlan: () => plan, keep: (f: Files | string) => { if (typeof f === 'string') return Promise.resolve(f); rules.keep('after', 'cp437', f); return Promise.resolve('after'); },
-    record: (seed: number) => Promise.resolve({ name: `S${seed}`, code: '1' }),
-    badRecord: () => Promise.resolve({ values: { name: 'SAMPLE', code: 'ABCD' }, box: 'code' }),
-    run: ({ values }: { values: { code: string } }) => Promise.resolve(values.code === 'ABCD' ? { files, run, ...(stop && { stop: { why: stop } }) } : { files: 'good', got: {}, run: { steps: [], last: null } satisfies Run }),
-    reopen: () => Promise.resolve({ got: { typed: true }, run: { steps: [], last: null } }),
-    judge: { forget() {}, ask: (op: 'proof' | 'publish' | 'digest', q: { after: string }) => Promise.resolve(op === 'proof' && q.after === 'good' ? { state: 'saved', openedAgain: true, why: null, fate: null } : rules.ask(op, { ...q, ...(op === 'proof' && { map }) } as never)) },
-  }) as unknown as { test(built: object): Promise<{ verdict: { published: boolean; fate: string } }> };
-  return (await learner.test({ map: {}, form: {} })).verdict;
+/** A copy that only looks for a saved record. `holds`: what the file holds at each look, the last one for good. */
+async function looks(visits: Hashes[], ...holds: number[]) {
+  const p = program({});
+  const now = (): Files => [['A.DBF', new Uint8Array([holds.length > 1 ? holds.shift()! : holds[0]!])]];
+  const c = new Copy(Object.assign(p.pc, { find: () => true, files: now, disk: () => String(holds[0]) }), rules, { given, idle: [], seed: 1, home: 'book', visits }, [['A.DBF', new Uint8Array([0])]], () => {});
+  return c.reopen(plan, 'last', undefined, undefined);
 }
+it('a copy that only looks ends at every change that an empty visit does not make, byte for byte', async () => {
+  const visit = await hashes([['A.DBF', new Uint8Array([7])]]);
+  await expect(looks([], 0)).resolves.toEqual({ typed: false });
+  await expect(looks([visit], 7)).resolves.toEqual({ typed: false });
+  await expect(looks([], 7), 'red before: the first look did not count').rejects.toThrow('a file changed');
+  await expect(looks([visit], 8), 'red before: the name of the file was enough').rejects.toThrow('a file changed');
+});
 
-it('what becomes of the wrong value is told, and decides nothing', async () => {
-  expect(await verdict({ takes: (c) => /\d/.test(c) })).toMatchObject({ published: true, fate: 'refused' });
-  for (const how of [{ leads: [20, 40] }, { deaf: true }, { saves: (a, b) => [...OLD, [a, b]], clears: true }, { breaks: true }] satisfies How[]) expect(await verdict(how), JSON.stringify(how)).toMatchObject({ published: true, fate: 'cannot_say' });
+it('an index that each start builds again is compared on the same files', async () => {
+  const left = (...bytes: number[]) => hashes(bytes.map((b, n) => [`${'AB'[n]!}.DBF`, new Uint8Array([b])] as [string, Uint8Array]));
+  const after = async (leaves: number) => {
+    const ran: string[] = [];
+    const run = async (job: { op: string }, _: unknown, files: unknown, visits: Hashes[]) => {
+      ran.push(job.op);
+      expect(files).toBe('after the save');
+      return job.op === 'visit' ? { got: { files: [await left(8), await left(6)] } } : looks(visits, leaves);
+    };
+    const me = Object.assign(Object.create(Learner.prototype) as object, { setup: { visits: [await left(7)] }, rewrites: true, run, mapPlan: () => plan, keyOf: () => '' });
+    const map = { openRow: { by: 'last', keys: [] }, boxes: [], keyColumn: 'A' };
+    const got = await (me as unknown as { reopen(...a: unknown[]): Promise<unknown> }).reopen(map, {}, 'after the save', {});
+    expect(ran).toEqual(['visit', 'reopen']);
+    return got;
+  };
+  await expect(after(8), 'red before: the control came from the files before the save').resolves.toEqual({ typed: false });
+  await expect(after(6), 'red before: only the end of the control counted').resolves.toEqual({ typed: false });
+  await expect(after(9), 'the look changed something else').rejects.toThrow('a file changed');
+});
+
+it('an answer of a person goes to no other question', async () => {
+  const [first, other] = ['Print it (Y/N)?', 'Erase it (Y/N)?'];
+  const answers = [{ whenShown: first, press: [{ text: 'Y' }] }];
+  const sent = async (after: number) => {
+    const p = program({});
+    let seen = 0;
+    let words = '';
+    const { screen } = p.pc;
+    const s = (): Screen => { const f = screen(); if (words) { const text = seen++ < after ? first : other; for (let i = 0; i < text.length; i++) f.cells[20 * 80 + 5 + i] = text.charCodeAt(i); f.cursor = [20, 5 + text.length + 1]; } return f; };
+    const on: string[] = [];
+    const press = (letter: number) => { on.push(`${String.fromCharCode(letter)} ${seen <= after ? first : other}`); words = ''; };
+    const c = new Copy(Object.assign(p.pc, { find: () => true, screen: s, press }), real, { given: { ...given, answers: [{ question: first, answer: 'Y' }] }, idle: [], seed: 1, home: 'book', visits: [] }, [], () => {});
+    await c.open(plan);
+    words = first;
+    await c.save({ ...plan, endKeys: [], answers }, false).catch((error: unknown) => { if (!(error instanceof Stuck)) throw error; });
+    return on;
+  };
+  expect(await sent(1000)).toContain(`Y ${first}`);
+  for (let after = 1; after < 40; after++) expect((await sent(after)).filter((k) => k.endsWith(other)), `look ${after}`).toEqual([]);
 });

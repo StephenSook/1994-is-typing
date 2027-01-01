@@ -51,25 +51,42 @@ class Machine:
         return f
 
     def send(self, do, press, **more):
-        """One key, and only on the screen that the driver saw. Any other screen goes back to it, and it decides again. A key that gets no
-        answer can have gone in, so that ends the run."""
-        if not self.hands(do, seen=self.f["whole"], **more).get("taken"):
-            return False
-        self.run.append({"on": self.f, "press": press, "from": None})
-        return True
+        """One key, and only on the screen that the driver saw. Says no when another screen stood there by then, and nothing went in. A key
+        that the program did not take ends the run: nobody knows if it was lost, so it is not sent again."""
+        got = self.hands(do, seen=self.f["whole"], **more)
+        if not got.get("taken") and not got.get("moved"):
+            raise Stuck("the program did not take the key")
+        if got.get("taken"):
+            self.run.append({"on": self.f, "press": press, "from": None})
+        return bool(got.get("taken"))
 
-    def key(self, key):
-        """Says whether all of it went in. The letters of one text belong together: between them only the text itself may change the screen."""
+    def key(self, key, map):
+        """Says whether all of it went in. The driver gives a whole text at once and sees no screen in between. So before every later letter
+        the place of the first one must still be open, show what went in so far, and nothing else may have changed."""
         if "key" in key:
             return self.send("key", {"key": key["key"]}, name=key["key"])
-        for n, ch in enumerate(key["text"]):
+        start, text, (row, col) = self.f, key["text"], self.f["cursor"]
+        own = next((b["at"] for b in map["boxes"] if b["at"][0] == row and b["at"][1] <= col < b["at"][1] + b["at"][2]), None)
+        at = own or self.k.brain("look", frame=start, table=self.k.s.table)["here"] or [row, col, 80 - col]
+        for n, ch in enumerate(text):
             if n:
-                self.look()
+                self.open_still(at, start, text[:n], ch, hidden=not own)
             if not self.send("letter", {"typed": ch}, byte=self.k.s.byte(ch)):
                 if n:
                     raise Stuck("the screen changed between the letters of one text")
                 return False
         return True
+
+    def open_still(self, at, start, typed, ch, hidden):
+        """The same rule as for the learner's own letters. `hidden`: outside of the form a password may show signs in place of letters."""
+        end = time.monotonic() + 2
+        while True:
+            if self.look():
+                no = self.k.brain("may", frame=self.f, table=self.k.s.table, press={"typed": ch}, text=dict(at=list(at), given=hidden, typed=[start, typed]))["refused"]
+                if not no:
+                    return
+                if time.monotonic() > end:
+                    raise Stuck(f"the rest of a text stays out: {no['why']}")
 
 
 def lines(k, f):
@@ -92,8 +109,8 @@ def differ(one, two):
 
 
 def record(k, map, typist, values, out):
-    """Gives back how it ended, the answer of the file check, and the last screen. Every end looks at the files once more: after the record
-    was found, a later key could still have changed them."""
+    """Gives back how it ended, the answer of the file check, the last screen, and what `prove` needs. When a machine ran, the end looks at
+    the files once more: after the record was found, a later key could still have changed them."""
     key = next((values[b["key"]] for b in map["boxes"] if b["column"] == map["keyColumn"]), None)
     t = Typist(typist, map, values, key)
     if t.ready != "ready":
@@ -124,7 +141,7 @@ def record(k, map, typist, values, out):
                 if in_form(f) and not file:
                     shots.setdefault("opened", lines(k, f))
                 shots["before"] = lines(k, f)
-                if not m.key(do["key"]):
+                if not m.key(do["key"], map):
                     said[-1].append("another screen stood there by then, so it did not go in")
                     t.ask("missed")
             elif do == "StartChecking":
@@ -140,18 +157,25 @@ def record(k, map, typist, values, out):
                 m.hands.close()
                 m, was = Machine(k, str(after), out / "again"), after
             elif "verified" in do or "end" in do:
-                proof = None
-                if "verified" in do:
-                    form = next(s["on"] for s in first.run if in_form(s["on"]))
-                    proof = k.brain("proof", map=map, before=k.s.home, after=str(first.out / "after"), asked=values, run=dict(steps=first.run, last=first.f), again=[dict(steps=m.run, last=m.f), form], bad=None)
-                    k.private.say("the proof of the learner: " + json.dumps({n: proof.get(n) for n in ("state", "openedAgain", "undated", "notRead", "why")}, ensure_ascii=False))
                 shots.pop("before", None)
-                return over(do, proof=proof, screens=shots)
+                if "verified" not in do:
+                    return over(do, screens=shots)
+                form = next(s["on"] for s in first.run if in_form(s["on"]))
+                return over(do, screens=shots, raw=dict(after=str(first.out / "after"), asked=values, run=dict(steps=first.run, last=first.f), again=[dict(steps=m.run, last=m.f), form]))
         return over("the time is over")
     except Stuck as e:
         return over(str(e))  # also here the files are looked at
     finally:
         m.hands.close()
+
+
+def prove(k, map, got, other=None):
+    """The proof of the learner for a record that the driver verified. `other`: a second one, for a number that the program gives out itself."""
+    raw, more = got.pop("raw", None), other and other.get("raw")
+    if raw:
+        got["proof"] = k.brain("proof", map=map, before=k.s.home, **raw, other=more and [k.s.home, more["after"], more["asked"], more["again"][0]])
+        k.private.say("the proof of the learner: " + json.dumps({n: got["proof"].get(n) for n in ("state", "openedAgain", "undated", "notRead", "why")}, ensure_ascii=False))
+    return got
 
 
 def good(got):
@@ -189,7 +213,7 @@ def main():
     map, work = json.loads(a.map.read_text("utf8")), pathlib.Path(tempfile.mkdtemp(prefix="cloud-", dir=a.out)).resolve()
     k = learner(a, map, work)
     values = json.loads(a.values.read_text("utf8"))
-    got = record(k, map, a.typist, values, work)
+    got = prove(k, map, record(k, map, a.typist, values, work))
     k.private.write(a.out / "cloud.json", dict(got, values=values, map=hashlib.sha256(a.map.read_bytes()).hexdigest(), driver=a.driver, learner=ours()))
     k.private.say("\n".join(["", *got.get("screen", []), "", f"end: {json.dumps(got['end'], ensure_ascii=False)}"]))
     sys.exit(0 if good(got) else 3)

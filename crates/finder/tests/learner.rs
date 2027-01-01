@@ -3,9 +3,8 @@
 use contract::Column;
 use finder::learn::evidence::{self, Files};
 use finder::learn::gate::{Part, Try, publish};
-use finder::learn::invent::{Kind, Want, bad, value};
+use finder::learn::invent::{Kind, Want, value};
 use finder::learn::names::{Fix, name};
-use finder::learn::proof::Fate;
 use finder::learn::question::{Open, best};
 use finder::learn::saved::{State, stands_alone_at};
 
@@ -128,12 +127,10 @@ fn tries() -> Vec<Try> {
         part,
         values: [("name".to_owned(), format!("{part:?}{n}"))].into(),
         map: "m".into(),
-        state: if part == Part::Bad { State::NotSaved } else { State::Saved },
-        opened_again: part != Part::Bad,
-        fate: (part == Part::Bad).then_some(Fate::Refused),
+        state: State::Saved,
+        opened_again: true,
     };
     let mut all: Vec<Try> = (0..5).map(|n| one(Part::Test, n)).collect();
-    all.push(one(Part::Bad, 0));
     all.extend((0..5).map(|n| one(Part::Unseen, n)));
     all
 }
@@ -150,13 +147,6 @@ fn published_only_after_all_tests() {
     no(&|t| t[2].state = State::NotSaved, "a test record is missing");
     no(&|t| t[2].opened_again = false, "it was not seen again");
     no(&|t| t[2].values = t[1].values.clone(), "the same record twice");
-    // What became of the wrong value is a piece of information and no gate.
-    let mut said = tries();
-    for fate in [Some(Fate::CannotSay), Some(Fate::Refused), None] {
-        said[5].fate = fate;
-        let got = publish(&said, std::slice::from_ref(&first));
-        assert!(got.published && got.fate == fate);
-    }
     no(&|t| t[8].state = State::NotSaved, "a new record is missing");
     no(&|t| drop(t.pop()), "four new records");
     no(&|t| t[8].values = t[0].values.clone(), "a new record was seen before");
@@ -209,7 +199,6 @@ fn invented_values_are_believable() {
         assert!(value(&want(Kind::Time, 6), seed, 0).expect("a time").starts_with("00"), "a race of less than a minute");
         assert!(value(&Want { label: "Name".into(), ..want(Kind::Text, 30) }, seed, 0).expect("a name").contains("Sample"));
     }
-    assert_eq!(bad(&want(Kind::Date, 8)).expect("bad").0, "31/02/85");
 }
 
 #[test]
@@ -289,4 +278,28 @@ fn a_key_is_seen_only_when_it_stands_alone() {
         assert!(!on(line, "12"), "{line}");
     }
     assert!(on("Ann Lee   7", "Ann Lee") && !on("Joann Lee", "Ann Lee") && !on("x", ""));
+}
+
+/// A copy that only looks may leave a file as it was, or exactly as an empty visit leaves it. Its name alone excuses nothing.
+#[test]
+fn a_file_may_change_only_into_what_an_empty_visit_leaves() {
+    use finder::learn::gate::{Hashes, strayed};
+    let all = |files: &[(&str, &str)]| files.iter().map(|(n, sha)| ((*n).to_owned(), (*sha).to_owned())).collect::<Hashes>();
+    let first = all(&[("A.DBF", "one"), ("B.DBF", "two")]);
+    let visits = [all(&[("A.DBF", "day"), ("B.DBF", "two"), ("LOG", "x")]), all(&[("A.DBF", "day"), ("B.DBF", "two")])];
+    let said = |now: &[(&str, &str)]| strayed(&first, &all(now), &visits);
+    assert!(said(&[("A.DBF", "one"), ("B.DBF", "two")]).is_empty() && said(&[("A.DBF", "day"), ("B.DBF", "two"), ("LOG", "x")]).is_empty());
+    assert_eq!(
+        said(&[("A.DBF", "other"), ("B.DBF", "two")]),
+        ["A.DBF"],
+        "red before: an empty visit changes this file too, so its name was free"
+    );
+    assert_eq!(said(&[("B.DBF", "two")]), ["A.DBF"], "red before: it is gone");
+    assert_eq!(said(&[("A.DBF", "one"), ("B.DBF", "day"), ("NEW", "x")]), ["B.DBF", "NEW"]);
+    let moments = [all(&[("A.DBF", "form"), ("B.DBF", "form")]), all(&[("A.DBF", "left"), ("B.DBF", "left")])];
+    let at = |a: &str, b: &str| strayed(&first, &all(&[("A.DBF", a), ("B.DBF", b)]), &moments).len();
+    assert_eq!([at("form", "form"), at("left", "left"), at("one", "left")], [0; 3]);
+    assert_eq!([at("form", "left"), at("left", "form")], [1; 2], "red before: one file from each moment passed");
+    let gone = [all(&[("A.DBF", "day")])];
+    assert_eq!(strayed(&first, &all(&[("A.DBF", "day")]), &gone), ["B.DBF"], "gone counts also when the visit lost it too");
 }

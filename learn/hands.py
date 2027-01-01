@@ -154,7 +154,7 @@ def contents(top):
     for at, _, names in os.walk(top):
         for path in (os.path.join(at, n) for n in names if n != ".gitkeep"):
             with open(path, "rb") as f:
-                got[os.path.relpath(path, top).upper()] = hashlib.file_digest(f, "sha256").digest()
+                got[os.path.relpath(path, top).upper()] = hashlib.file_digest(f, "sha256").hexdigest()
     return got
 
 
@@ -190,11 +190,9 @@ class Hands:
         self.changes += [[n, self.keys] for n in self.seen if n not in now]  # a file that is gone
         self.seen = now
 
-    def changed(self):
-        """The files that hold something else than at the start, or are new, or are gone. A program can write a file again with the same
-        bytes, and that is no change."""
-        now = contents(WORK)
-        return sorted(n for n in {*now, *self.first} if now.get(n) != self.first.get(n))
+    def contents(self):
+        """What every file held at the start, and what it holds now. What that means is decided outside."""
+        return {"first": self.first, "now": contents(WORK)}
 
     def still(self, limit=6.0, ignore=(), quiet=0.1):
         """The screen once nothing moved for a moment. `ignore` holds the places of a clock."""

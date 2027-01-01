@@ -1,7 +1,7 @@
 """One copy of a program: look, press, fill, end. Every key goes through one gate, the Rust function that knows what the screen calls it.
 
 Rules of general use only. No name of a program, no word of one, no place on one screen stands here.
-What is written down is private to the shop. Only `share.py` decides what may go out.
+What is written down is private to the shop, and stays in its folder.
 """
 import json, os, pathlib, re, subprocess, sys, threading, time
 
@@ -134,6 +134,7 @@ class Copy:
     had, mark, wrote = (), 0, False  # boxes begun, files changed when the last one began, and whether a file changed since then
     values = {}  # the record that this copy looks for
     answering = moved_on = False
+    step = None  # the save, or the leaving after it. A yes counts for one step only
     alone = None  # the form as it was last seen with nothing over it, and its boxes that held our own text there
     saves = True  # may this copy change a file? A copy that only looks ends at the first change that an empty visit does not make too
 
@@ -197,15 +198,16 @@ class Copy:
         return f
 
     def damage(self):
-        """The files that are not as they were, but for those that an empty visit to the form changes too. A file that the program is
-        writing again with the same bytes looks changed until the last one is there, so what differs is looked at once more."""
-        more = lambda: [n for n in self.hands("changed") if n not in self.s.own]
+        """The files that are not as they were, and not exactly as an empty visit to the form leaves them. A file that the program is writing
+        again with the same bytes looks changed until the last one is there, so what differs is looked at once more."""
+        more = lambda: self.brain("strayed", **self.hands("contents"), visits=self.s.visits)["strayed"]
         return more() and (time.sleep(PAUSE) or more())
 
     def around(self):
         """What the gate has to know besides the screen: the form, our own values that still stand in it, the clock, what a person said."""
         ours = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
-        return dict(before=self.form, ours=ours, moving=sorted(self.idle), since=self.since, yes=self.s.allowed.yes(),
+        step = self.step or ("a look at a saved record" if not self.saves else "the form" if self.opened else "the way to the form")
+        return dict(before=self.form, ours=ours, moving=sorted(self.idle), since=self.since, yes=self.s.allowed.yes(), step=step,
                     under=self.alone and dict(screen=self.alone[0], ours=self.alone[1]),
                     private=dict(places=self.places(), texts=self.s.private.texts(), salt=self.s.private.salt))
 
@@ -246,9 +248,10 @@ class Copy:
     # ---- press ----
     def _gate(self, press, name, text=None, given=False, also=()):
         """The one gate. Says what else it wants to see before it can tell, or None. Everything else that is not yes stops here. `also`: keys
-        that will be tried on this same screen, so a person can settle them in the same look."""
+        that will be tried on this same screen, so a person can settle them in the same look. `given` can be a question to the screen of this
+        moment: an answer of a person belongs to one question, and another one can stand there by now."""
         form = dict(way=list(self.way), opened=list(self.opened), had=[list(b) for b in self.had[:-1]], wrote=self.wrote)
-        may = lambda: self.brain("may", frame=self.f, table=self.s.table, press=press, around=around(), form=form, text=text, given=given)["refused"]
+        may = lambda: self.brain("may", frame=self.f, table=self.s.table, press=press, around=around(), form=form, text=text, given=given() if callable(given) else given)["refused"]
         boxes = [] if "typed" in press else [dict(at=list(at), start=a, done=b, typed=t) for at, (a, b, t) in self.filled_with.items()]
         around = lambda: dict(self.around(), boxes=boxes)
         no = may()
@@ -593,6 +596,11 @@ class Copy:
         """What a person said to exactly this question, all its lines."""
         return next((t["answer"] for t in self.s.told if t["question"] == asks["text"]), None)
 
+    def still_told(self, want):
+        """Does exactly this question stand there now, and did a person answer it with this? Asked again right before each key."""
+        asks = self.look()["asks"]
+        return bool(asks) and asks["judged"] == "unknown" and self.told(asks) == want
+
     def answer(self, asks):
         """One letter for a question. The gate decides again when the key is pressed. Unknown stops the copy: No can be as wrong as Yes."""
         letter = self.told(asks) if asks["judged"] == "unknown" else asks["yes"] if asks["judged"] == "harmless" and not asks["more"] else asks["no"]
@@ -601,7 +609,7 @@ class Copy:
         if len(letter) != 1:
             raise Stuck("this question wants one letter, and the answer that a person gave is longer")
         before = self.f
-        self.command(letter, given=asks["judged"] == "unknown")
+        self.command(letter, given=lambda: self.still_told(letter))
         if moved(before, self.f, self.idle)[0] < 3:
             self.press("Enter")
         return letter
@@ -618,7 +626,8 @@ class Copy:
                 asks = self.look()["asks"]
                 if asks and asks["judged"] == "unknown" and self.told(asks) != want:
                     raise Asked(asks["text"], [a["word"].strip() for a in answers])
-                self.press("Enter", given=self.told(asks) == want if asks else False)
+                here = lambda: [a["word"].strip() for a in self.look()["answers"] if a["here"]] == [want]
+                self.press("Enter", given=lambda: self.still_told(want) and here())
                 return want
             self.press("Right" if goal > now else "Left")
             answers = self.look()["answers"]

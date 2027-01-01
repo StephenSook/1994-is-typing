@@ -1,15 +1,18 @@
 // What a person has to give about this one program before anything can start. The rest of this folder knows no program.
 import type { Given } from './copy';
 
-/** Each yes is for one key on exactly one screen of S.C.C.V. on the given day. Our AI agent looked at each screen and said yes, no person did.
+/** Each yes is for one key on exactly one screen of S.C.C.V. at one step of the work, on the given day. Our AI agent looked at each screen and said yes, no person did.
  *  Nobody allowed a key in the second window that comes after an S for the consortium, so what stands behind it is not learned. */
 const yes = ([
-  ['33762826792165be30a37f929a81b0ab', 'Esc'], // the empty form
-  ['fbc8f82eb5dbf91382084f7b6327026e', 'Esc'], // the menu of the customers, on the way out
-  ['2323d1369ac39a978f69dfba7e418ec1', 'Enter'], // the box of the code
-  ['d7391526cc3e0c898b654bb419376b4e', '=S'], // Codigo novo! Deseja cadastrar (S/N)?
-  ['02ea50d937b4be5040765edbba59a581', 'Enter'], ['02ea50d937b4be5040765edbba59a581', 'Backspace'], ['02ea50d937b4be5040765edbba59a581', 'End'], // the other boxes
-  ['6dbf531519744bd88f4f744cc956a7a0', '=S'], // Os dados estao corretos (S/N)?
+  ['dce3e8c5c0ed6c4013fd28fe47487451', 'Esc'], // the empty form
+  ['133daa814ef5648a4ee8de74e61fe31c', 'Esc'], // the menu of the customers, on the way out
+  ['de583c6b5e26ecf1950073e8dcb4ed21', 'Enter'], // the box of the code
+  ['e8464aa9ef7624195680ba9696825ad5', '=S'], // Codigo novo! Deseja cadastrar (S/N)?
+  ['e49494ffca78d495ac37ebb661c94b20', 'Enter'], ['e49494ffca78d495ac37ebb661c94b20', 'Backspace'], ['e49494ffca78d495ac37ebb661c94b20', 'End'], // the other boxes
+  ['95300593f7e8280998afaff8430c7145', '=S'], // Os dados estao corretos (S/N)? At the end of the walk,
+  ['a10528ea18e7deb396f6ee71631ebb40', '=S'], // and the same question at the save
+  ['9de477660deea511808d2b8e6980873b', 'Esc'], // the menu of the customers again, after the save
+  ['86d778282e42f8d43334c3e72a5e7509', 'Enter'], // the box of the code again, at the look for a saved record
 ] as const).map(([screen, key]) => ({ screen, key }));
 
 export const given: Given = { lines: ['set CLIPPER=F40', 'SCCV.EXE'], table: 'cp860', keyboard: 'po 860', language: 'pt', menu: ['Enter'], day: '01-01-2027', yes,

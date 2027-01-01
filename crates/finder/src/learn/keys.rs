@@ -110,6 +110,8 @@ pub struct Open {
     /// What a person typed on the way is hidden in these.
     pub lines: Vec<String>,
     pub cursor: (usize, usize),
+    /// What the learner does right now.
+    pub step: String,
     /// Where the screen speaks of a danger. It makes the question louder and decides nothing.
     pub labels: Vec<String>,
 }
@@ -133,6 +135,7 @@ pub fn allowed(frame: &Frame, table: &Table, press: &Press, around: &Around, for
         clocks,
         lines: (0..shown.rows).map(|r| shown.line(table, r)).collect(),
         cursor: shown.cursor,
+        step: around.step.clone(),
         labels: labels(&shown, table),
     }))
 }
@@ -145,8 +148,9 @@ struct Names {
 }
 
 /// The name of exactly this screen: every cell, every colour and the one place where the cursor rests. Without such a place there is no
-/// name. Two things are left out and nothing else: a proven box, while it shows what we typed there, and the digits of a clock.
-/// A box counts as it was when the form opened. `at`: the proven box that the cursor is in. Every box of the form gives the same name.
+/// name. Two things are left out and nothing else: what we typed into a proven box, while the box shows it, and the digits of a clock.
+/// A box counts as it was when the form opened. `at`: the proven box that the cursor is in. Every box of the form gives the same name, as
+/// long as the program lights them all in the same colours: those go into the name, without the place. So does the step of the work.
 fn names(frame: &Frame, table: &Table, around: &Around, form: &Form, at: Option<At>, known: &[At]) -> Option<Names> {
     let (clocks, place) = rest(frame, table, around, known);
     // The first screen of the form on which this box stood already, with the same colours. So the walk and every later copy give one name.
@@ -181,8 +185,15 @@ fn names(frame: &Frame, table: &Table, around: &Around, form: &Form, at: Option<
     }
     let private = around.private.on(&f, table, None);
     blank(&mut f, &clocks);
-    let place = if at.is_some() { "in a box".to_owned() } else { format!("{:?}", place?) };
-    let place = format!("{place}{}", beside.map_or(String::new(), |b| format!(" {:?}", b.0)));
+    let place = match at {
+        Some(at) => {
+            let mut lit = colours(frame, at).to_vec();
+            lit.dedup();
+            format!("in a box with the colours {lit:?}")
+        }
+        None => format!("{:?}", place?),
+    };
+    let place = format!("{} {place}{}", around.step, beside.map_or(String::new(), |b| format!(" {:?}", b.0)));
     if private && around.private.salt.is_empty() {
         return None;
     }

@@ -1,9 +1,9 @@
 // One worker holds one old computer at a time. The page asks for a whole job, like "walk through the form" or "save this record".
 // Each job gets a new computer with new memory and a new disk, and ends with its files.
 import type { KeyStep, Vals } from '@1994/contract';
-import { changedFiles, Copy, Stuck, type Learned, type Note, type Plan, type Setup, type Typed, type Walked } from './copy';
+import { Copy, hashes, Stuck, type Learned, type Note, type Plan, type Setup, type Typed, type Walked } from './copy';
 import { Emulator, say, type Code, type Power } from './emulator';
-import { loadRules, type Files, type Frame, type Rules, type Run } from './rules';
+import { loadRules, type Files, type Frame, type Hashes, type Rules, type Run } from './rules';
 
 export type Job =
   /** To the form and away again, with nothing typed. */
@@ -11,7 +11,7 @@ export type Job =
   | { op: 'walk'; plan: Plan; learned: Learned }
   | { op: 'record'; plan: Plan; values: Vals; explore: boolean }
   | { op: 'reopen'; plan: Plan; by: 'key' | 'last'; keyBox?: string; key?: string };
-export interface Visited { steps: KeyStep[]; first: Frame; opened: Frame; idle: number[]; /** files that this visit changed */ changed: string[] }
+export interface Visited { steps: KeyStep[]; first: Frame; opened: Frame; idle: number[]; /** all files when the form stands, and after leaving */ files: Hashes[]; /** does the program write other bytes by itself? */ rewrites: boolean }
 export interface Results { visit: Visited; walk: Walked; record: Typed; reopen: { typed: boolean } }
 /** Why a copy stopped before its end. */
 export interface Stop { why: string }
@@ -74,9 +74,12 @@ async function run(job: Job, setup: Setup, files: Files): Promise<Outcome<Job['o
         case 'visit': {
           const way = await c.walkIn();
           const idle = await c.watch(1200);
+          const stands = await hashes(e.files());
           for (const key of ['Esc', 'Esc']) await c.press(key);
           await c.still(150);
-          return { ...way, idle, changed: changedFiles(files, e.files()) };
+          const both = [stands, await hashes(e.files())];
+          const first = await hashes(files);
+          return { ...way, idle, files: both, rewrites: both.some((now) => rules.ask('strayed', { first, now, visits: [] }).length > 0) };
         }
         case 'walk': await c.open(job.plan); return c.walk(job.learned);
         case 'record': {

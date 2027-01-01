@@ -131,6 +131,21 @@ fn one_yes_holds_in_every_box_of_the_form() {
     assert_ne!(name(FORM[1]), open_in(&Frame { cursor: (8, 14), ..words }, &Around::default(), &empty, Some(FORM[1])).screen);
 }
 
+/// The open box in another colour can be a list to choose from, and another step of the work gives the same key another meaning.
+#[test]
+fn the_colours_of_the_open_box_and_the_step_count() {
+    let empty = form_with(["", "", ""]);
+    let name = |colour: u8, step: &str| {
+        let (row, col, n) = FORM[0];
+        let mut f = Frame { cursor: (row, col), ..empty.clone() };
+        f.colours[row * 80 + col..row * 80 + col + n].fill(colour);
+        open_in(&f, &Around { step: step.into(), ..Around::default() }, &empty, Some(FORM[0])).screen
+    };
+    assert_eq!(name(0x30, "the form"), name(0x30, "the form"));
+    assert_ne!(name(0x30, "the form"), name(0x70, "the form"));
+    assert_ne!(name(0x30, "the form"), name(0x30, "the save"));
+}
+
 /// A box is left out only while it shows what we typed.
 #[test]
 fn a_box_with_other_words_counts() {

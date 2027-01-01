@@ -251,7 +251,7 @@ class Texts(unittest.TestCase):
             (top / "one").mkdir(), (top / "two").mkdir()
             for folder, text in (("one", "=Q"), ("two", "=D")):
                 k = self.learner(top / folder, private, out=top, show=[text])
-                want = dict(screen="s", labels=[], clocks=[], once=True, lines=[""], cursor=[0, 0])
+                want = dict(screen="s", labels=[], clocks=[], once=True, lines=[""], cursor=[0, 0], step="the form")
                 self.assertFalse(k.s.allowed.ask(want, ["={show-1}"]), "nobody said yes to this text")
                 k.s.allowed.look("s", {"={show-1}": True})
                 self.assertTrue(k.s.allowed.ask(want, ["={show-1}"]))
@@ -482,20 +482,20 @@ class Gate(unittest.TestCase):
             c.type([0, 0, 9], "ABC")
 
 
-class Bad(unittest.TestCase):
+class Proof(unittest.TestCase):
     """The proof gets raw things: files, screens, keys. The learner hands them on and adds no conclusion of its own."""
 
     def ask(self, made, said=None):
         k = learn.Learner.__new__(learn.Learner)
-        k.other, k.visit = None, "visit"
+        k.other = None
         k.s, k.form_opened, k.new, k.a, asked = types.SimpleNamespace(home="", seen=[{(1, 1, 5): "1005"}]), "empty", lambda name: name, types.SimpleNamespace(unseen=5), []
-        k.record, k.bad_record, k.say = lambda n: dict(price=str(n)), lambda: (dict(price="ABC"), dict(box="price", what="letters")), lambda *_: None
+        k.record, k.say = lambda n: dict(price=str(n)), lambda *_: None
         k.each, k.brain, k.boxes = lambda jobs: [f(*rest) for f, *rest in jobs], lambda op, **more: more, [dict(key="price", at=[1, 1, 5])]
 
         def brain(op, **more):
             self.assertEqual(op, "proof")
             asked.append(more)
-            return dict(dict(state="notSaved", openedAgain=False, shownAt=None, fate=more["bad"] and "refused"), **(said or {}))
+            return dict(dict(state="notSaved", openedAgain=False, shownAt=None), **(said or {}))
 
         k.brain_new = brain
         real, learn.type_record = learn.type_record, lambda *_, **__: made
@@ -509,9 +509,8 @@ class Bad(unittest.TestCase):
 
     def test_the_proof_gets_the_run_and_the_files(self):
         asked, k = self.ask(dict(after="x", stop=None, run="run"))
-        self.assertEqual([a["bad"] for a in asked], [None] * 5 + [["price", "visit"]] + [None] * 5)
-        self.assertEqual(asked[5], dict(map={}, before="", after="x", asked=dict(price="ABC"), run="run", again=["again", "empty"], other=None, bad=["price", "visit"]))
-        self.assertEqual(k.verdict["tries"][5], dict(part="bad", values=dict(price="ABC"), map=k.shas["map"], state="notSaved", openedAgain=False, fate="refused"))
+        self.assertEqual(asked[5], dict(map={}, before="", after="x", asked=dict(price="5"), run="run", again=["again", "empty"], other=None))
+        self.assertEqual(k.verdict["tries"][5], dict(part="unseen", values=dict(price="5"), map=k.shas["map"], state="notSaved", openedAgain=False))
         self.assertEqual(k.verdict["earlier"], [dict(price="1005")], "what any copy typed before, the walks too")
 
     def test_a_run_that_stopped_is_not_opened_again(self):
@@ -520,7 +519,7 @@ class Bad(unittest.TestCase):
 
     def test_no_files_at_all_prove_nothing(self):
         asked, k = self.ask(dict(after=None, stop="the emulator", run=None))
-        self.assertEqual((asked, k.tries[5]["fate"], {g["state"] for g in k.tries}), ([], "cannot_say", {"notSaved"}))
+        self.assertEqual((asked, {g["state"] for g in k.tries}), ([], {"notSaved"}))
 
     def test_a_part_of_the_values_is_no_record(self):
         k = learn.Learner.__new__(learn.Learner)
@@ -532,6 +531,22 @@ class Bad(unittest.TestCase):
 
 class Map(unittest.TestCase):
     """What a failed test leaves behind, and which file a try is read from."""
+
+    def test_a_start_keeps_no_yes_for_a_private_screen(self):
+        """Red before: the next start of the same run had the same secret, and the yes counted again."""
+        private, seen = out.Out(Stand), []
+
+        class Stops(Exception):
+            pass
+
+        def learner(a, private):
+            seen.append(private.salt)
+            raise Stops
+        with tempfile.TemporaryDirectory() as t, unittest.mock.patch.object(learn, "Learner", learner):
+            for _ in range(2):
+                with self.assertRaises(Stops):
+                    learn.once(types.SimpleNamespace(unseen=1, id="a", out=pathlib.Path(t) / "out"), t, private)
+        self.assertEqual(len(set(seen)), 2)
 
     def once(self, published):
         built = Texts.BUILT
@@ -652,7 +667,7 @@ class Map(unittest.TestCase):
 
         for back in (None, ""):  # the form went away, or stands there again. Red before for the form itself
             box, base = took(dict(S="the window 'Consorcios'", N=back))
-            self.assertEqual((box["choices"], sorted(box["took"]), base), (["N"], ["N", "S"], "N"))
+            self.assertEqual((box["choices"], base), (["N"], "N"))
             self.assertIn("Consorcios", box["further"])
         for same in (None, "Consorcios"):  # with no other way the letters stay, and the whole map is not ready
             box, _ = took(dict(S=same, N=same))
@@ -1041,7 +1056,7 @@ class Answers(unittest.TestCase):
 class Ready(unittest.TestCase):
     """The two records that the real driver of the cloud types."""
 
-    def test_one_record_sorts_first_and_one_last(self):
+    def test_one_name_is_early_in_the_alphabet_and_one_is_late(self):
         box = lambda key, kind="text", **more: dict(dict.fromkeys(("choices", "pool", "mask", "further")), key=key, kind=kind, whose="ours", **more)
         boxes = [box("name"), box("number", "digits"), box("day", "date") | dict(mask="99/99/99"), box("state") | dict(pool=["SPSPSP"]), box("city") | dict(whose="borrowed")]
         held = []
@@ -1051,16 +1066,65 @@ class Ready(unittest.TestCase):
         records = dict(borrowed=dict(city=dict(label="City", slots=12, how=0)), records=[record] * 5)
         got = ready.edges(k, dict(boxes=[dict(key=b["key"], column=b["key"].upper()) for b in boxes], keyColumn="NUMBER"), dict(boxes=boxes), records)
         same = dict(day="05/06/62", state="SPSPSP", city="Springfield")
-        self.assertEqual(got, [("first", dict(name="AAmple Olive", number="2", **same)), ("last", dict(name="ZZmple Olive", number="998", **same))])
+        self.assertEqual(got, [("early", dict(name="AAmple Olive", number="2", **same)), ("late", dict(name="ZZmple Olive", number="998", **same))])
         self.assertEqual(held, ["Springfield"], "a value of the shop stands in no result")
+
+    def test_only_two_different_records_make_a_map_usable(self):
+        """Red before: an empty list of records said usable, and the driver had typed nothing. And MID and NEW passed as the first and the last."""
+        good = dict(end=dict(verified=[]), file=[1], proof=dict(state="saved", openedAgain=True))
+        bad = dict(end="the time is over", file=None)
+        early, late = ("early", dict(name="AARON")), ("late", dict(name="ZZETA"))
+        self.assertIsNone(ready.verdict([(*early, good), (*late, good)]))
+        for tries in ([], [(*early, good)], [(*early, good), (*early, good)], [(*early, good), (*late, bad)], [(*late, good), (*early, good)],
+                      [("early", dict(name="MID"), good), ("late", dict(name="NEW"), good)]):
+            self.assertTrue(ready.verdict(tries), tries)
 
     def test_the_driver_gets_every_screen_that_changed_before_its_key(self):
         """Red before: the key went in on a screen that the driver never saw."""
         m, sent = cloud.Machine.__new__(cloud.Machine), []
         m.k, m.run, m.f = types.SimpleNamespace(s=types.SimpleNamespace(byte=ord)), [], dict(whole="search")
         m.hands = lambda do, seen=None, **more: sent.append((do, seen)) or dict(moved=True)
-        self.assertFalse(m.key(dict(key="F2")))
+        self.assertFalse(m.key(dict(key="F2"), {}))
         self.assertEqual((sent, m.run), ([("key", "search")], []), "one try, and only on the screen that the driver saw")
+
+    def test_a_moved_screen_and_a_key_that_nobody_took_are_two_things(self):
+        """Red before: both were called another screen, and the driver sent the key once more."""
+        m = cloud.Machine.__new__(cloud.Machine)
+        m.k, m.run, m.f, m.hands = None, [], dict(whole="x"), lambda *_, **__: dict(moved=False, taken=False)
+        with self.assertRaisesRegex(cloud.Stuck, "did not take the key"):
+            m.key(dict(key="F2"), {})
+
+    def test_every_letter_of_a_text_needs_its_box(self):
+        """Red before: the first letter opened a menu, and the rest of the text went in there as commands."""
+        import one
+        import test_screens as t
+        box, real = [9, 16, 10], one.Hands
+        one.Hands = t.InProcess
+        self.addCleanup(setattr, one, "Hands", real)
+
+        def typing(react):
+            p = t.InProcess.program = t.Program([(9, 5, "Name"), (11, 5, "Menu")], [box], box[:2], react)
+            brain = one.Brain()
+            self.addCleanup(brain.close)
+            k = types.SimpleNamespace(s=types.SimpleNamespace(lines=[], number=437, conf={}, table="cp437", byte=ord), private=None, brain=brain)
+            m = cloud.Machine(k, "", "")
+            m.look()
+            return p, lambda: m.key(dict(text="Anna"), dict(boxes=[dict(at=box)]))
+
+        p, act = typing(lambda p, key: p.write(key))
+        self.assertEqual((act(), p.letters()), (True, "Anna"))
+
+        def away(p, key):
+            p.cursor_at = (11, 5)
+
+        def over(p, key):
+            p.write(key)
+            p.put_words(20, 5, "N-New  D-Delete")
+        for react in (away, over, lambda p, key: None):
+            p, act = typing(react)
+            with self.assertRaises(cloud.Stuck):
+                act()
+            self.assertEqual(p.letters(), "A")
 
 
 if __name__ == "__main__":

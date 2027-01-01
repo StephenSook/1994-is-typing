@@ -1,6 +1,6 @@
 //! The one proof about a record, for the learner on our computer and for the page. It gets raw things and no conclusions: the files before
-//! and after, every screen with the key that went in on it, and which value each letter belongs to. It can say three things: what the
-//! checker says about the record, whether the old program itself showed the record after a new start, and whether a wrong value changed a file.
+//! and after, every screen with the key that went in on it, and which value each letter belongs to. It can say two things: what the
+//! checker says about the record, and whether the old program itself showed the record after a new start.
 
 use super::evidence::{Files, tables};
 use super::keys::Press;
@@ -40,25 +40,14 @@ pub struct Raw<'a> {
     pub again: Option<(&'a Run, &'a Frame)>,
     /// A second record of our own, for a number that the program gives out itself.
     pub other: Option<&'a Other>,
-    /// The box of a value that is wrong on purpose, and the files after somebody only opened the form and left it.
-    pub bad: Option<(&'a str, &'a Files)>,
 }
 
-/// A second record of our own: the files before and after it, and the screen that showed it after a new start.
+/// A second record of our own: the files before and after it, and the run after a new start. It needs the same proof as the first one.
 pub struct Other {
     pub before: Files,
     pub after: Files,
-    pub screen: Frame,
-}
-
-/// What we can say about a wrong value. It is a piece of information and no proof of the form.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Fate {
-    /// It was typed into its box, and every file is byte for byte as it was, or as it is after an empty visit to the form.
-    Refused,
-    /// Everything else.
-    CannotSay,
+    pub asked: Vals,
+    pub run: Run,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -67,23 +56,30 @@ pub struct Proof {
     #[serde(flatten)]
     pub said: Said,
     pub opened_again: bool,
-    pub fate: Option<Fate>,
 }
 
 pub fn prove(raw: &Raw) -> Proof {
     let seen = raw.again.map(|(run, form)| opened(raw, run, form));
     let said = saved::saved(raw.map, raw.before, raw.after, raw.asked, seen.as_ref().map(|s| s.as_ref().map_err(String::as_str)));
-    Proof { opened_again: matches!(seen, Some(Ok(_))), fate: raw.bad.map(|(key, visit)| fate(raw, key, visit)), said }
+    Proof { opened_again: matches!(seen, Some(Ok(_))), said }
 }
 
 fn bare(text: &str) -> String {
     text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_uppercase).collect()
 }
 
-/// Did the old program itself show the record? All values stand in the places of the form, and one of them, beside the one that names the
-/// record, came from the program: no key went in while the cursor was in that place, and the empty form does not show the value.
+/// Did the old program itself show the record?
 fn opened(raw: &Raw, run: &Run, form: &Frame) -> Result<(Vals, i32), String> {
-    let (map, asked) = (raw.map, raw.asked);
+    let (values, shift) = read_back(raw.map, raw.asked, run, form)?;
+    if !raw.map.boxes.iter().any(|b| b.column == raw.map.key_column) && !numbered(raw, run, form, shift).unwrap_or(false) {
+        return Err("could not tell: no place on the screen shows the number of the record, and another number for another record".into());
+    }
+    Ok((values, shift))
+}
+
+/// All values stand in the places of the form, and one of them, beside the one that names the record, came from the program: nobody gave that
+/// value in this run, at any place, no key went in while the cursor was in its box, and the empty form does not show it.
+fn read_back(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<(Vals, i32), String> {
     let table = text::Table::by_name(&map.text.storage.table).ok_or("no such letter table")?;
     let last = run.last.as_ref().ok_or("the second start did not come to its end")?;
     let (shift, values) = shown(last, &table, map, asked)
@@ -95,12 +91,16 @@ fn opened(raw: &Raw, run: &Run, form: &Frame) -> Result<(Vals, i32), String> {
         let here = |at: (usize, usize)| [r, r + shift].contains(&(at.0 as i32)) && (c..c + n).contains(&at.1);
         run.steps.iter().any(|s| here(s.on.cursor))
     };
-    let own = |b: &&BoxRule| !bare(&asked[&b.key]).is_empty() && b.column != map.key_column && !touched(b) && empty(b);
-    if !map.boxes.iter().any(|b| own(&b)) {
-        return Err("could not tell: after a new start keys went into every box with a value, or the empty form shows the same".into());
-    }
-    if !map.boxes.iter().any(|b| b.column == map.key_column) && !numbered(raw, last, form, shift, &table) {
-        return Err("could not tell: no place on the screen shows the number of the record, and another number for another record".into());
+    // Every letter that went in, one behind the other. A search can ask for a value in another place than its box.
+    let letter = |s: &Step| match s.press {
+        Press::Typed(c) | Press::Command(c) => Some(c),
+        Press::Key(_) => None,
+    };
+    let typed = bare(&run.steps.iter().filter_map(letter).collect::<String>());
+    let given = |b: &BoxRule| run.steps.iter().any(|s| s.from.as_deref() == Some(&b.key)) || typed.contains(&bare(&asked[&b.key]));
+    let own = |b: &BoxRule| !bare(&asked[&b.key]).is_empty() && b.column != map.key_column && !given(b) && !touched(b) && empty(b);
+    if !map.boxes.iter().any(own) {
+        return Err("could not tell: after a new start every value was given, or the empty form shows the same".into());
     }
     Ok((values, shift))
 }
@@ -114,12 +114,14 @@ fn new_key(map: &FormMap, before: &Files, after: &Files, table: &text::Table) ->
     (fresh.next().is_none() && !key.is_empty()).then_some(key)
 }
 
-/// A number that no box holds, like one that the program gives out itself. It has to stand at one place outside the boxes where the empty
-/// form shows something else, and where a second record of our own shows its own number.
-fn numbered(raw: &Raw, last: &Frame, form: &Frame, shift: i32, table: &text::Table) -> bool {
-    let Some(other) = raw.other.filter(|o| o.screen.rows == last.rows && form.rows == last.rows) else { return false };
-    let mine = new_key(raw.map, raw.before, raw.after, table);
-    let (Some(mine), Some(second)) = (mine, new_key(raw.map, &other.before, &other.after, table)) else { return false };
+/// A number that no box holds, like one that the program gives out itself. It has to stand at one place outside the boxes, where a second
+/// record of our own shows its own number, and where the empty form shows neither of the two. The second record needs its own proof.
+fn numbered(raw: &Raw, run: &Run, form: &Frame, shift: i32) -> Option<bool> {
+    let (other, last) = (raw.other?, run.last.as_ref()?);
+    let table = &text::Table::by_name(&raw.map.text.storage.table)?;
+    let (_, moved) = read_back(raw.map, &other.asked, &other.run, form).ok()?;
+    let screen = other.run.last.as_ref().filter(|s| s.rows == last.rows && form.rows == last.rows && moved == shift)?;
+    let (mine, second) = (new_key(raw.map, raw.before, raw.after, table)?, new_key(raw.map, &other.before, &other.after, table)?);
     let places = |f: &Frame, key: &str| -> BTreeSet<(usize, usize)> {
         let key: Vec<char> = key.chars().collect();
         let boxed = |row: usize, col: usize| {
@@ -138,14 +140,7 @@ fn numbered(raw: &Raw, last: &Frame, form: &Frame, shift: i32, table: &text::Tab
     };
     // A number grows to the left or to the right, so its first or its last place is the same.
     let same = |a: (usize, usize), b: (usize, usize)| a.0 == b.0 && (a.1 == b.1 || a.1 + mine.len() == b.1 + second.len());
-    let (empty, two) = (places(form, &mine), places(&other.screen, &second));
-    mine != second && places(last, &mine).into_iter().any(|at| !empty.contains(&at) && two.iter().any(|b| same(at, *b)))
-}
-
-/// Was the wrong value kept out of the files? Nobody reads half rows here: every byte of every file decides.
-fn fate(raw: &Raw, key: &str, visit: &Files) -> Fate {
-    let tried = raw.run.last.is_some() && raw.run.steps.iter().any(|s| s.from.as_deref() == Some(key));
-    let names: BTreeSet<&String> = raw.before.keys().chain(raw.after.keys()).collect();
-    let same = names.into_iter().all(|n| raw.after.get(n) == raw.before.get(n) || raw.after.get(n) == visit.get(n));
-    if tried && same { Fate::Refused } else { Fate::CannotSay }
+    let fresh = |f: &Frame, key: &str| &places(f, key) - &places(form, key);
+    let (one, two) = (fresh(last, &mine), fresh(screen, &second));
+    Some(mine != second && one.iter().any(|a| two.iter().any(|b| same(*a, *b))))
 }

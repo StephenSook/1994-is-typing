@@ -1,10 +1,9 @@
 //! When may a form be published? Only this function says so.
 
-use super::proof::Fate;
 use super::saved::State;
 use contract::Vals;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const RECORDS: usize = 5;
 
@@ -13,8 +12,6 @@ pub const RECORDS: usize = 5;
 pub enum Part {
     /// A record made while the map could still change.
     Test,
-    /// A record on purpose wrong. It is a piece of information and no gate.
-    Bad,
     /// A record made after the map was frozen, never seen by the learner before.
     Unseen,
 }
@@ -30,8 +27,6 @@ pub struct Try {
     pub state: State,
     /// The old program showed it after a new start.
     pub opened_again: bool,
-    /// What we can say about the wrong value. It decides nothing.
-    pub fate: Option<Fate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -42,9 +37,20 @@ pub struct Verdict {
     pub why: Vec<String>,
     pub test: (usize, usize),
     pub unseen: (usize, usize),
-    /// What we can say about the wrong value.
-    pub fate: Option<Fate>,
 }
+
+/// The files of a copy that only looks, when they are not as they were. They may change only into exactly the bytes that an empty visit to
+/// the form showed, and all into those of one moment. `visits`: all files at each of these moments. A file that is gone is always a change.
+/// The files stand here by the hash of their bytes.
+pub fn strayed(first: &Hashes, now: &Hashes, visits: &[Hashes]) -> Vec<String> {
+    let changed = |to: &Hashes| -> Vec<String> {
+        let other = now.iter().filter(|(name, sha)| ![first.get(*name), to.get(*name)].contains(&Some(sha))).map(|(name, _)| name);
+        first.keys().filter(|name| !now.contains_key(*name)).chain(other).cloned().collect()
+    };
+    visits.iter().map(changed).min_by_key(Vec::len).unwrap_or_else(|| changed(first))
+}
+
+pub type Hashes = BTreeMap<String, String>;
 
 /// `earlier`: the values of every try before the last five, of any kind, by the boxes of the map.
 pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
@@ -70,11 +76,11 @@ pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
         format!("{} of {} new records it never saw were found and seen again", unseen.0, unseen.1.max(RECORDS)),
     );
     let same = |u: &Vals, e: &Vals| u.iter().all(|(k, v)| e.get(k).map_or("", String::as_str) == v);
-    let tested = || part(Part::Test).chain(part(Part::Bad)).map(|t| &t.values);
+    let tested = || part(Part::Test).map(|t| &t.values);
     let repeated = part(Part::Unseen).any(|u| earlier.iter().chain(tested()).any(|e| same(&u.values, e)));
     need(!repeated, "a record of the last test was typed before".into());
     need(!earlier.is_empty(), "nobody said what was typed before the last test".into());
     let maps: BTreeSet<&str> = tries.iter().map(|t| t.map.as_str()).collect();
     need(maps.len() <= 1, "the map changed between the tests".into());
-    Verdict { published: why.is_empty(), why, test, unseen, fate: part(Part::Bad).next().and_then(|t| t.fate) }
+    Verdict { published: why.is_empty(), why, test, unseen }
 }

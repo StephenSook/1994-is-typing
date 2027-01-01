@@ -11,10 +11,6 @@ class Stop(Exception):
     """The map and the program do not agree."""
 
 
-def one_space(text):
-    return " ".join(text.split())
-
-
 class Typist(Copy):
     def __init__(self, setup, out, map):
         super().__init__(setup, out)
@@ -49,23 +45,24 @@ class Typist(Copy):
                 if sum(words == q["whenShown"] and f["print"] == self.f["print"] for words, f in self.asked_on) >= 3 or len(self.asked_on) >= 40:
                     raise Stop(f"the question {q['whenShown']!r} does not go away")
                 self.asked_on.append((q["whenShown"], self.f))
-                asks = self.look()["asks"]
-                given = asks and asks["judged"] == "unknown" and self.told(asks)  # a person answered exactly this question
                 for press in q["press"]:
-                    self.do(press, given == (press.get("text") or press["key"]))
+                    self.do(press, lambda press=press: self.still_told(press.get("text") or press["key"]))
                 self.answered.append(q["whenShown"])
                 self.still(0.2)
                 return True
         return False
 
     def given(self, name, n, press):
-        """Did a person give this key? The keys to the form, but for the one that the learner found on the screen, and the keys of an answer."""
+        """Did a person give this key? The keys to the form, but for the one that the learner found on the screen. And the keys that save, when
+        the ending is exactly what the person said. Not the same key at another step."""
         if name == "openRow":
             return n < self.s.given_row
         own = name == "pathKeys" and self.s.added and n == len(self.map["pathKeys"]) - 1
-        return name in ("startKeys", "pathKeys") and not own or press in self.s.given_end
+        said = [s["press"] for s in self.map["endKeys"]] == self.s.given_end
+        return name in ("startKeys", "pathKeys") and not own or name == "endKeys" and said
 
     def play(self, name, between=None):
+        self.step = dict(endKeys="the save", leaveKeys="the leaving after the save").get(name)
         for n, step in enumerate(self.map["openRow"]["keys"] if name == "openRow" else self.map[name]):
             self.ask_nothing()
             if between:

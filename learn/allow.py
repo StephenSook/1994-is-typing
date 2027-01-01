@@ -54,7 +54,7 @@ class Allowed:
         screen, key = want["screen"], keys[0]
 
         def add(all):
-            one = all.setdefault(screen, dict({k: want[k] for k in ("once", "clocks", "cursor", "lines", "labels")}, given=[], asked=0, keys={}))
+            one = all.setdefault(screen, dict({k: want[k] for k in ("once", "clocks", "cursor", "lines", "labels", "step")}, given=[], asked=0, keys={}))
             for k in keys:
                 one["keys"].setdefault(k, None)
 
@@ -131,7 +131,8 @@ def about(one, keys):
     what = lambda key: f"type the letter {key[1:]}" if key.startswith("=") else f"press {key}"
     says = [f"CAREFUL. This screen says: {', '.join(one['labels'])}"] if one["labels"] else []
     enter = ["Enter in the last box of a form can save."] if "Enter" in keys else []
-    copy = "The learner works on a copy. A yes counts for this key on exactly this screen, in this run."
+    step = f", and only for this step: {one['step']}" if one.get("step") else ""  # a list of an earlier learner does not know it
+    copy = f"The learner works on a copy. A yes counts for this key on exactly this screen, in this run{step}."
     if len(keys) == 1:
         return [*says, *enter, f"{copy} It wants to {what(keys[0])}."]
     return [*says, *enter, f"{copy} It wants to try:", *[f"  {n}. {what(k)}" for n, k in enumerate(keys, 1)]]

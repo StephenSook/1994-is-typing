@@ -52,9 +52,6 @@ enum Ask {
         seed: u32,
         way: u32,
     },
-    Bad {
-        want: invent::Want,
-    },
     LetterTable {
         folder: PathBuf,
         help: Vec<PathBuf>,
@@ -156,11 +153,9 @@ enum Ask {
         asked: Vals,
         run: proof::Run,
         again: Option<(proof::Run, look::Frame)>,
-        /// A second record of our own: the folders before and after it, and the screen that showed it after a new start.
+        /// A second record of our own: the folders before and after it, its values, and the run after a new start.
         #[serde(default)]
-        other: Option<(PathBuf, PathBuf, look::Frame)>,
-        /// The box of the wrong value, and the folder after an empty visit to the form.
-        bad: Option<(String, PathBuf)>,
+        other: Option<(PathBuf, PathBuf, Vals, proof::Run)>,
     },
     Understood {
         folder: PathBuf,
@@ -170,6 +165,12 @@ enum Ask {
     },
     Question {
         open: Vec<question::Open>,
+    },
+    /// What changed in a copy that only looks, and is not what an empty visit leaves.
+    Strayed {
+        first: gate::Hashes,
+        now: gate::Hashes,
+        visits: Vec<gate::Hashes>,
     },
     Publish {
         tries: Vec<gate::Try>,
@@ -247,7 +248,6 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             json!({ "shows": place::shows(&before, &frame, &letters(&table)?, at, &typed) })
         }
         Ask::Value { want, seed, way } => json!({ "value": invent::value(&want, seed, way) }),
-        Ask::Bad { want } => json!({ "bad": invent::bad(&want) }),
         Ask::LetterTable { folder, help, screens } => {
             let all = files(&folder)?;
             let tables = evidence::tables(&all, "cp437")
@@ -337,14 +337,13 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             whole(&frame)?;
             json!({ "shown": saved::read_box(&frame, &letters(&table)?, &rule, 0) })
         }
-        Ask::Proof { map, before, after, asked, run, again, other, bad } => {
-            let runs = [Some(&run), again.as_ref().map(|a| &a.0)].into_iter().flatten();
-            let more = again.iter().map(|a| &a.1).chain(other.iter().map(|o| &o.2));
-            runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last)).chain(more).try_for_each(whole)?;
+        Ask::Proof { map, before, after, asked, run, again, other } => {
+            let runs = [Some(&run), again.as_ref().map(|a| &a.0), other.as_ref().map(|o| &o.3)].into_iter().flatten();
+            let screens = runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last));
+            screens.chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
             let other = other
-                .map(|(b, a, screen)| Ok::<_, Box<dyn std::error::Error>>(proof::Other { before: files(&b)?, after: files(&a)?, screen }));
-            let other = other.transpose()?;
-            let bad = bad.map(|(key, visit)| files(&visit).map(|f| (key, f))).transpose()?;
+                .map(|(b, a, asked, run)| Ok::<_, Failed>(proof::Other { before: files(&b)?, after: files(&a)?, asked, run }))
+                .transpose()?;
             serde_json::to_value(proof::prove(&proof::Raw {
                 map: &map,
                 before: &files(&before)?,
@@ -353,13 +352,13 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
                 run: &run,
                 again: again.as_ref().map(|(run, form)| (run, form)),
                 other: other.as_ref(),
-                bad: bad.as_ref().map(|(key, visit)| (key.as_str(), visit)),
             }))?
         }
         Ask::Understood { folder, table, file, known } => {
             serde_json::to_value(evidence::understood(&one_table(&folder, &table, &file)?.columns, 1, &known))?
         }
         Ask::Question { open } => json!({ "ask": question::best(&open) }),
+        Ask::Strayed { first, now, visits } => json!({ "strayed": gate::strayed(&first, &now, &visits) }),
         Ask::Publish { tries, earlier } => serde_json::to_value(gate::publish(&tries, &earlier))?,
     })
 }

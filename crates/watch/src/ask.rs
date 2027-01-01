@@ -99,9 +99,6 @@ enum Ask {
         seed: u32,
         way: u32,
     },
-    Bad {
-        want: invent::Want,
-    },
     LetterTable {
         folder: String,
         screens: Vec<String>,
@@ -203,13 +200,20 @@ enum Ask {
         asked: Vals,
         run: proof::Run,
         again: Option<(proof::Run, look::Frame)>,
-        /// The box of the wrong value, and the folder after an empty visit to the form.
-        bad: Option<(String, String)>,
+        /// A second record of our own: the folders before and after it, its values, and the run after a new start.
+        #[serde(default)]
+        other: Option<(String, String, Vals, proof::Run)>,
     },
     Understood {
         folder: String,
         file: String,
         known: BTreeSet<String>,
+    },
+    /// What changed in a copy that only looks, and is not what an empty visit leaves.
+    Strayed {
+        first: gate::Hashes,
+        now: gate::Hashes,
+        visits: Vec<gate::Hashes>,
     },
     Publish {
         tries: Vec<gate::Try>,
@@ -335,7 +339,6 @@ impl Rules {
                 json!(walk::asked_words(&frame, &letters(&table)?, row.min(frame.rows - 1), &typed))
             }
             Ask::Value { want, seed, way } => json!(invent::value(&want, seed, way)),
-            Ask::Bad { want } => json!(invent::bad(&want)),
             Ask::LetterTable { folder, screens } => self.letter_table(&folder, &screens)?,
             Ask::Record { before, after, file, typed } => {
                 let rows = evidence::landed(&self.0.get(&before)?.tables, &self.0.get(&after)?.tables, file.as_deref(), &typed);
@@ -387,15 +390,19 @@ impl Rules {
                 whole(&frame)?;
                 json!(saved::read_box(&frame, &letters(&table)?, &rule, 0))
             }
-            Ask::Proof { map, before, after, asked, run, again, bad } => {
-                let runs = [Some(&run), again.as_ref().map(|a| &a.0)].into_iter().flatten();
+            Ask::Proof { map, before, after, asked, run, again, other } => {
+                let runs = [Some(&run), again.as_ref().map(|a| &a.0), other.as_ref().map(|o| &o.3)].into_iter().flatten();
                 runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last)).chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
                 let (before, after) = (&self.0.get(&before)?.files, &self.0.get(&after)?.files);
                 let again = again.as_ref().map(|(run, form)| (run, form));
-                let bad = bad.as_ref().map(|(key, visit)| Ok::<_, String>((key.as_str(), &self.0.get(visit)?.files))).transpose()?;
-                out(proof::prove(&proof::Raw { map: &map, before, after, asked: &asked, run: &run, again, other: None, bad }))?
+                let get = |name: &str| self.0.get(name).map(|f| f.files.clone());
+                let other = other
+                    .map(|(b, a, asked, run)| Ok::<_, String>(proof::Other { before: get(&b)?, after: get(&a)?, asked, run }))
+                    .transpose()?;
+                out(proof::prove(&proof::Raw { map: &map, before, after, asked: &asked, run: &run, again, other: other.as_ref() }))?
             }
             Ask::Understood { folder, file, known } => out(evidence::understood(&self.0.table(&folder, &file)?.columns, 1, &known))?,
+            Ask::Strayed { first, now, visits } => json!(gate::strayed(&first, &now, &visits)),
             Ask::Publish { tries, earlier } => out(gate::publish(&tries, &earlier))?,
             Ask::Encode { table, text } => {
                 let t = letters(&table)?;

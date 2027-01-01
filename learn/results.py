@@ -9,13 +9,12 @@ or read the private reports of runs that are counted already.
 runs.json lists every run in its order, also the ones that broke: {program, folder or null, changed, why, commit, round}. `round` stands
 only at the runs of a full round, where nothing changed between the runs. `why` is written by
 a person who read the private report, because the words of a report stay private. Only numbers are taken from it here.
-Maps go to docs/results/learned only through `share.py`. The comparison with the maps corrected by hand is made here, after
+The learner has no way to make a map public. The comparison with the maps corrected by hand is made here, after
 all learning is done.
 """
-import json, pathlib, subprocess, sys
+import json, pathlib, sys
 
 from compare import compare
-from learn import FATES
 from out import PLAIN
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -41,11 +40,10 @@ def numbers(run):
     if r is None:
         return dict(published=False, why=run["why"], saved="0 of 5, not reached", unseen="0 of 5, not reached")
     count = lambda part: f"{sum(t["state"] != "notSaved" and t["openedAgain"] for t in r['tries'] if t['part'] == part)} of 5" if r["tries"] else "0 of 5, not reached"
-    bad = [t for t in r["tries"] if t["part"] == "bad"]
     u, g = r["understood"], r["given"]
     cloud = load(pathlib.Path(run["folder"]) / "cloud.json")
     cloud = cloud if cloud and cloud["map"] == r["shas"]["map"] else dict(usable=False, driver=None, why="nobody tried it")
-    return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=FATES[bad[0]["fate"]] if bad else None, badFate=bad[0]["fate"] if bad else None, longestGapMs=r.get("longestGapMs"),
+    return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), longestGapMs=r.get("longestGapMs"),
                 dateNotProven=sorted({f for t in r["tries"] for f in t["undated"]}), notRead=sorted({f for t in r["tries"] for f in t["notRead"]}),
                 boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),
                 understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], cloudDriver=dict(usable=cloud["usable"], commit=cloud["driver"], why=cloud["why"]) if r["published"] else None,
@@ -54,19 +52,11 @@ def numbers(run):
                 answerFilesStaged=r["staged"]["answerFiles"])
 
 
-def share(folder, name):
-    """Asks the share step. Its words name fields only, so they can stand here."""
-    r = subprocess.run([sys.executable, "-B", str(REPO / "learn/share.py"), str(folder), "--to", str(REPO / "docs/results/learned" / name)], capture_output=True, text=True)
-    fields = [x for x in r.stdout.splitlines() if x.startswith("/")]
-    return dict(shared=r.returncode == 0, fieldsNotProven=fields)
-
-
-def against(done, hand, shared):
-    """A map that may not go out shows here only where it differs, not what stands there."""
+def against(done, hand):
+    """Where a learned map differs from the one that was corrected by hand. What stands there is private, so only the place is named."""
     got = compare(done, hand)
-    if not shared:
-        got["list"] = [{k: v for k, v in d.items() if k != "learner"} for d in got["list"]]
-        got["boxes"]["onlyLearner"] = len(got["boxes"]["onlyLearner"])
+    got["list"] = [{k: v for k, v in d.items() if k != "learner"} for d in got["list"]]
+    got["boxes"]["onlyLearner"] = len(got["boxes"]["onlyLearner"])
     return got
 
 
@@ -79,17 +69,9 @@ def again(mine):
     return [dict(commit=c, passed=f"{sum(p)} of {len(p)}") for c, p in got.items()]
 
 
-OLDER = "not saved, and this older report does not say who refused it"
-
-
 def before(name, old):
-    """What an older result file says about a program. Its reports kept no proof of a refusal, so the word goes."""
-    found = next((p for k in ("product", "evaluation", "practice") for p in (old or {}).get(k, []) if p["program"] == name and p.get("runs")), None)
-    if found:
-        for k in ("firstTry", "firstRunThatEnded", "final"):
-            if found[k].get("badRecord") == "refused or flagged":
-                found[k]["badRecord"] = OLDER
-    return found
+    """What an older result file says about a program."""
+    return next((p for k in ("product", "evaluation", "practice") for p in (old or {}).get(k, []) if p["program"] == name and p.get("runs")), None)
 
 
 def program(name, runs, old=None):
@@ -101,14 +83,13 @@ def program(name, runs, old=None):
         return dict(program=name, published=False, why="never run")
     last = pathlib.Path(mine[-1]["folder"] or "none")
     done, hand = load(last / "map.json"), load(REPO / "programs" / name / "map.json")
-    out = share(last, name) if done and hand and numbers(mine[-1])["published"] else dict(shared=False, fieldsNotProven=[])
     # The untouched first try is the very first run, also when it broke on a fault of our own. Beside it stands the first run that came to an end.
     whole = next((r for r in mine if r["folder"]), mine[0])
     first = (old["firstTry"], old["firstRunThatEnded"]) if old else (numbers(mine[0]), numbers(whole))
     lines = old["runs"] if old else []
     lines = lines + [dict(run=n, changed=r["changed"], commit=r.get("commit"), **{k: numbers(r)[k] for k in ("published", "saved", "unseen", "why")}) for n, r in enumerate(mine, len(lines) + 1)]
     return dict(program=name, published=numbers(mine[-1])["published"], again=(old["again"] if old else []) + again(mine), firstTry=first[0], firstRunThatEnded=first[1], final=numbers(mine[-1]), runs=lines,
-                share=out, againstHand=against(done, hand, out["shared"]) if done and hand else dict(why="no map was learned" if hand else "nobody made a map by hand"))
+                againstHand=against(done, hand) if done and hand else dict(why="no map was learned" if hand else "nobody made a map by hand"))
 
 
 def can_type(cloud):

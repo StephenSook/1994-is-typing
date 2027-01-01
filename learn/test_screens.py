@@ -5,7 +5,7 @@
 `cargo test -p finder` runs it too, with the gate that it just built. Each program notes every key with the screen that it had when the
 key came. So a test can say: this letter never came while that menu stood there.
 """
-import contextlib, io, json, os, pathlib, struct, sys, tempfile, time, types, unittest
+import contextlib, io, json, os, pathlib, struct, sys, tempfile, time, types, unittest, unittest.mock
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1] / "spikes/2a")]
 import follow, hands, learn, one
@@ -110,8 +110,9 @@ class InProcess(hands.Hands):
     def stat(self):
         self.changes = [[n, 0] for n in self.p.changes]
 
-    def changed(self):
-        return self.p.holds() if hasattr(self.p, "holds") else sorted(set(self.p.changes))
+    def contents(self):
+        now = self.p.holds() if hasattr(self.p, "holds") else {n: "other" for n in self.p.changes}
+        return dict(first={"A.DBF": "one"}, now={"A.DBF": "one"} | now)
 
     def __call__(self, do, **more):
         return json.loads(json.dumps(getattr(self, do)(**json.loads(json.dumps(more)))))
@@ -144,7 +145,7 @@ class Anybody(Nobody):
 
 
 def setup(**more):
-    return types.SimpleNamespace(**{**dict(folder="", home="", lines=[], number=437, table="cp437", conf={}, idle=[], start=[], menu=[], quiet=0, seed=1, told=[], allowed=Anybody(), own=set(), given_row=0, given_end=[], added=None, tries=(), seen=[], gaps=[], secret=set(), texts={}, private=Out(one.Brain),
+    return types.SimpleNamespace(**{**dict(folder="", home="", lines=[], number=437, table="cp437", conf={}, idle=[], start=[], menu=[], quiet=0, seed=1, told=[], allowed=Anybody(), visits=[], given_row=0, given_end=[], added=None, tries=(), seen=[], gaps=[], secret=set(), texts={}, private=Out(one.Brain),
                                            byte=lambda ch: ch.encode("cp437")[0]), **more})
 
 
@@ -404,6 +405,33 @@ class Letters(Case):
         with self.assertRaisesRegex(follow.Stop, "does not go away"):
             act()
         self.assertEqual(len(p.got), 6)
+
+    def test_an_answer_goes_to_no_other_question(self):
+        """Red before: the yes to the first question went in when another one had come in its place."""
+        first, other = "Print it (Y/N)?", "Erase it (Y/N)?"
+        press = [dict(text="Y")]
+        for how in ("learner", "map"):
+            sent = 0
+            for look in range(1, 20):
+                p = Program([(9, 5, first)], (), (9, 21), lambda p, key: None)
+                more = (dict(self.MAP, afterSaveAnswers=[dict(whenShown=first, press=press)]),)
+                c = self.copy(p, kind=follow.Typist, more=more, allowed=Nobody(), told=[dict(question=first, answer="Y")])
+                p.looks, p.later = 0, (look, lambda p: p.put_words(9, 5, other))
+                with contextlib.suppress(one.Stuck, one.Danger, follow.Stop):
+                    c.answer(c.look()["asks"]) if how == "learner" else c.ask_nothing()
+                self.assertEqual(p.came_on(other), [], f"{how}, look {look}")
+                sent += len(p.came_on(first))
+            self.assertGreater(sent, 0, "the question itself does get its answer")
+
+    def test_the_keys_that_save_count_only_at_the_save(self):
+        """Red before: F10 as the first key of the ending was free in every other step too, and so was the same key in another ending."""
+        key = lambda name: dict(press=dict(key=name))
+        m = dict(self.MAP, endKeys=[key("F10"), key("Enter")], leaveKeys=[key("F10")])
+        c = self.copy(Program([], ()), kind=follow.Typist, more=(m,), given_end=[dict(key="F10"), dict(key="Enter")])
+        given = lambda: [c.given(name, 0, dict(key="F10")) for name in ("endKeys", "leaveKeys", "openRow")]
+        self.assertEqual(given(), [True, False, False])
+        c.map = dict(m, endKeys=[key("F10")])
+        self.assertEqual(given(), [False, False, False], "another ending than the one that the person gave")
 
     def test_a_clock_is_no_box_to_pass_with_enter(self):
         """The cells that move stand in the map beside the boxes that are left alone."""
@@ -750,7 +778,7 @@ class Keys(Case):
         with tempfile.TemporaryDirectory() as top:
             given, t = Allowed(top, 0.6), time.time()
             for key in ("F1", "F2", "F3"):
-                self.assertFalse(given.ask(dict(screen="s", labels=[], clocks=[], once=False, lines=[""], cursor=[0, 0]), [key]))
+                self.assertFalse(given.ask(dict(screen="s", labels=[], clocks=[], once=False, lines=[""], cursor=[0, 0], step="the form"), [key]))
             self.assertLess(time.time() - t, 2)
 
     def test_one_look_settles_the_keys_of_a_form(self):
@@ -794,7 +822,7 @@ class Keys(Case):
 
     def test_a_yes_for_one_run_is_not_taken_over(self):
         given = Allowed(self.top.name)
-        want = dict(screen="s", once=True, clocks=[], cursor=[0, 0], lines=[""], labels=[])
+        want = dict(screen="s", once=True, clocks=[], cursor=[0, 0], lines=[""], labels=[], step="the form")
         self.assertFalse(given.ask(want, ["F2"]))
         given.look("s", {"F2": True})
         self.assertEqual(Allowed(self.top.name, earlier=given.path).all, {})
@@ -809,8 +837,8 @@ class Keys(Case):
 
     def test_the_question_says_what_the_yes_covers(self):
         import allow
-        said = "\n".join(allow.about(dict(labels=["DEL-delete"]), ["Enter"]))
-        for words in ("CAREFUL. This screen says: DEL-delete", "press Enter", "exactly this screen", "can save"):
+        said = "\n".join(allow.about(dict(labels=["DEL-delete"], step="the save"), ["Enter"]))
+        for words in ("CAREFUL. This screen says: DEL-delete", "press Enter", "exactly this screen", "can save", "only for this step: the save"):
             self.assertIn(words, said)
         self.assertNotIn("CAREFUL", "\n".join(allow.about(dict(labels=[]), ["F2", "F3"])))
 
@@ -829,10 +857,10 @@ class Keys(Case):
         self.assertIn("Backspace", p.keys())
 
     def test_a_copy_that_only_looks_ends_at_the_first_change(self):
-        """Also when a file is gone. What an empty visit to the form changes too does not count."""
-        for saves, own, stops in ((False, set(), True), (False, {"A.DBF"}, False), (True, set(), False)):
+        """Exactly what an empty visit to the form leaves does not count. Red before: then the whole name was free, whatever the file held."""
+        for saves, visit, stops in ((False, [], True), (False, [{"A.DBF": "other"}], False), (False, [{"A.DBF": "the day"}], True), (True, [], False)):
             p = Program([(9, 5, "Name")], [BOX], (9, 16), lambda p, key: p.wrote())
-            c = self.copy(p, own=own)
+            c = self.copy(p, visits=visit)
             c.saves = saves
             if stops:
                 with self.assertRaisesRegex(one.Stuck, "A.DBF changed while this copy only looked"):
@@ -841,16 +869,52 @@ class Keys(Case):
                 c.press("Down")
                 c.press("Down")
 
+    def test_an_index_that_each_start_builds_again_is_compared_on_the_same_files(self):
+        """Red before: the control visits came from the files before the save. With one record more the index is another one, so every look for
+        the record ended, and the chess club was not learned. Then the control was read only after leaving, where the chess club writes the
+        index once more, so a look at the form still ended."""
+        index = lambda records, run=0, left="": {"B.NTX": f"index of {records}, run {run}{left}", "C.NTX": f"list of {records}{left}"}
+        form, left = index(2), index(2, 0, " closed")
+        for looks, clock, stops in (({}, 0, None), (left, 0, None), (left | {"C.NTX": form["C.NTX"]}, 0, "[BC].NTX"), ({"A.DBF": "one record less"}, 0, "A.DBF"), ({"A.DBF": "a changed record"}, 0, "A.DBF"), ({}, 1, "B.NTX")):
+            seen, me = [], learn.Learner.__new__(learn.Learner)
+            me.s, me.rewrites, me.controls, me.form_opened = setup(visits=[index(1)] * 2), True, {}, None
+            me.new = self.top.name.__add__
+            me.visit = lambda out, folder: seen.append((out, folder)) or (None, None, None, [{"A.DBF": "one"} | form, {"A.DBF": "one"} | left], {})
+
+            def look(s, map, values, out, form):
+                p = Program([(9, 5, "Name")], [BOX], (9, 16), lambda p, key: p.wrote())
+                p.holds = lambda: index(2, clock) | looks
+                c = self.copy(p, visits=s.visits)
+                c.saves = False
+                c.press("Down")
+                return "seen"
+
+            with unittest.mock.patch.object(learn, "open_again", look):
+                for _ in range(2):
+                    if stops:
+                        with self.assertRaisesRegex(one.Stuck, f"{stops} changed while this copy only looked"):
+                            me.look_at("after", None, None, None)
+                    else:
+                        self.assertEqual(me.look_at("after", None, None, None), "seen")
+            self.assertEqual(seen, [(self.top.name + "control", "after")], "one empty visit for these files, on a copy of its own")
+
+    def test_an_empty_visit_notes_the_files_at_the_form_and_after_leaving(self):
+        p = InProcess.program = Program([(1, 0, "=" * 70), (9, 5, "Name")], [BOX], (9, 16), lambda p, key: None)
+        p.holds = lambda: {"B.NTX": "closed" if p.got else "open"}
+        me = learn.Learner.__new__(learn.Learner)
+        me.s = setup(home=self.top.name, folder=self.top.name)
+        self.assertEqual([now["B.NTX"] for now in me.visit(self.out())[3]], ["open", "closed"])
+
     def test_a_file_that_is_written_again_with_the_same_bytes_is_no_change(self):
         """Red before: the cash register of the workshop writes two empty lists of parts again each time it starts, some of its copies
         were thrown away over it, and the program was not learned."""
         p = Program([(9, 5, "Name")], [BOX], (9, 16), lambda p, key: p.wrote())
-        looks = [["A.DBF"], []]  # in the middle of the writing, and after it
-        p.holds = lambda: looks.pop(0) if looks else []
+        looks = [{"A.DBF": "half"}, {}]  # in the middle of the writing, and after it
+        p.holds = lambda: looks.pop(0) if looks else {}
         c = self.copy(p)
         c.saves = False
         c.press("Down")
-        p.holds = lambda: ["A.DBF"]
+        p.holds = lambda: {"A.DBF": "half"}
         with self.assertRaisesRegex(one.Stuck, "A.DBF changed while this copy only looked"):
             c.press("Down")
 
@@ -861,11 +925,14 @@ class Keys(Case):
         h.first, hands.WORK = was, str(top)
         self.addCleanup(setattr, hands, "WORK", real)
         (top / "a.dbf").write_bytes(b"one"), os.utime(top / "a.dbf", (5, 5))
-        self.assertEqual(h.changed(), [])
+        brain = one.Brain()
+        self.addCleanup(brain.close)
+        changed = lambda: sorted(brain("strayed", **h.contents(), visits=[])["strayed"])
+        self.assertEqual(changed(), [])
         (top / "a.dbf").write_bytes(b"two"), (top / "b.ntx").write_bytes(b"")
-        self.assertEqual(h.changed(), ["A.DBF", "B.NTX"])
+        self.assertEqual(changed(), ["A.DBF", "B.NTX"])
         (top / "a.dbf").rename(top / "b.ntx")
-        self.assertEqual(h.changed(), ["A.DBF", "B.NTX"])
+        self.assertEqual(changed(), ["A.DBF", "B.NTX"])
 
 
 
@@ -1012,36 +1079,14 @@ class NotTaken(Case):
         finally:
             follow.Typist.open_form = real
 
-    def fate(self, made, wrote=b""):
-        """What the one proof says, with real files: one old row, and what the program wrote."""
-        m = json.loads((one.REPO / "docs/results/learned/sccv/map.json").read_text("utf8"))
-        box = dict(Letters.MAP["boxes"][0], key="name", at=BOX, column="LAST", maxBytes=8)
-        m.update(boxes=[box], keyColumn="LAST", file="A.DBF", endKeys=[dict(press=dict(key="F10"))], maskedCells=[], openRow=dict(by="key", keys=[]))
-        head = b"\x03\x5f\x01\x01" + struct.pack("<IHH", 1, 65, 9) + bytes(20) + b"LAST".ljust(11, b"\0") + b"C" + bytes(4) + bytes([8, 0]) + bytes(14) + b"\r"
-        home = pathlib.Path(self.top.name) / "home"
-        for folder, more in ((home, b""), (pathlib.Path(made["after"]), wrote)):
-            folder.mkdir(exist_ok=True)
-            (folder / "A.DBF").write_bytes(head + b" Oldest  " + more + b"\x1a")
-        brain = one.Brain()
-        self.addCleanup(brain.close)
-        return brain("proof", map=m, before=str(home), after=str(made["after"]), asked=dict(name="ABC"), run=made["run"], again=None, bad=["name", str(home)])["fate"]
-
-    def test_a_run_with_such_a_key_is_no_refusal(self):
+    def test_a_key_that_the_program_did_not_take_ends_the_record(self):
         p = Program([(9, 5, "Name")], [BOX], BOX[:2])
         p.put = lambda code, same: "left"
-        made = self.record(p)
-        self.assertIn("did not take the key", made["stop"])
-        self.assertEqual(self.fate(made), "cannot_say")
+        self.assertIn("did not take the key", self.record(p)["stop"])
 
-    def test_a_wrong_value_is_refused_when_no_file_changed(self):
-        def react(p, key):
-            p.write(key)
-            if key == "B":
-                p.put_words(*BOX[:2], "??")
-
-        made = self.record(Program([(9, 5, "Name")], [BOX], BOX[:2], react))
-        self.assertEqual((self.fate(made), self.fate(made, wrote=b" ??      ")), ("refused", "cannot_say"))
-        self.assertEqual([s["from"] for s in made["run"]["steps"]], ["name"] * 2)
+    def test_every_letter_says_whose_value_it_is(self):
+        made = self.record(Program([(9, 5, "Name")], [BOX], BOX[:2], lambda p, key: p.write(key)))
+        self.assertEqual([s["from"] for s in made["run"]["steps"][:3]], ["name"] * 3)
 
 
 class Forms(Case):

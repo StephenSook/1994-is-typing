@@ -36,7 +36,7 @@ test('it learns the program in this browser, and finds the same places as the ma
   await expect(page.locator('.badge')).toHaveText('Learned. Something is not proven.');
   // S.C.C.V. writes the day by itself, and this page does not see the clock that it writes it from.
   await expect(page.locator('.now')).toContainText('so the date is not proven.');
-  await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '5 of 5', 'Refused. No file changed.']);
+  await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '5 of 5']);
   await expect(page.locator('.legend b')).toHaveText('178 of 178 bytes understood');
   // The word in each box is the word that stands in the bytes of that box.
   for (const box of await page.locator('.phone button').all()) {

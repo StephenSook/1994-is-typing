@@ -1,5 +1,6 @@
 """Can the typist of the cloud use a map that the learner made? Only its real driver can tell. So it types two records with this map, each
-into a fresh copy: one that sorts first and one that sorts last. Both have to be in the files, and both have to be found again after a restart.
+into a fresh copy: one with names early in the alphabet and one with late ones. Both have to be in the files, and both have to be found again
+after a restart. Where they stand in the program's own order is not looked at.
 
     python3 -B learn/ready.py <program folder> --result <folder of the learner> --typist <program> --driver <its commit>
 
@@ -10,29 +11,39 @@ import json, pathlib, re, sys, tempfile
 
 import cloud
 from out import PLAIN
-from learn import PRIVATE, Stuck, Words, digest, page
+from learn import PRIVATE, Stuck, Words, at_the_end, digest, page
 
 
 def edges(k, map, report, records):
-    """Two records like the proven ones. Every free text begins with AA or with ZZ. A number that names the record is the smallest or the
-    largest one that nobody has. What a box allows is not changed: its choices, its pattern, and its words from the book."""
+    """Two records like the proven ones, with an early and a late name, like AARON and ZETA. A number that names the record is a small or a
+    large one that nobody has."""
     boxes = {b["key"]: b for b in report["boxes"]}
     names = {b["column"]: b["key"] for b in map["boxes"]}
-    free = lambda b: b["kind"] == "text" and not any(b.get(x) for x in ("choices", "pool", "further", "mask")) and b["whose"] == "ours"
-    got = []
     shop = {}
     for key, b in records["borrowed"].items():
         shop[key] = k.brain("borrow", folder=k.s.home, table=k.s.table, label=b["label"], slots=b["slots"])["values"][b["how"]]
         k.private.hold(shop[key])
-    for first, values in zip((True, False), records["records"]):
-        values = {n: ("AA" if first else "ZZ") + v[2:] if free(boxes[n]) and len(v) > 4 else v for n, v in values.items()} | shop
+    got = []
+    for name, values in zip(("early", "late"), records["records"]):
+        values = at_the_end(values, report["boxes"], dict(early="AA", late="ZZ")[name]) | shop
         key = names.get(map["keyColumn"])
         if key and boxes[key]["kind"] in ("digits", "number") and not any(boxes[key].get(x) for x in ("choices", "pool", "mask")):
             top = 10 ** len(values[key])
             taken = lambda n: k.brain("taken", folder=k.s.home, table=k.s.table, value=str(n))["taken"]
-            values[key] = str(next(n for n in (range(1, top) if first else range(top - 1, 0, -1)) if not taken(n)))
-        got.append(("first" if first else "last", values))
+            values[key] = str(next(n for n in (range(1, top) if name == "early" else range(top - 1, 0, -1)) if not taken(n)))
+        got.append((name, values))
     return got
+
+
+def verdict(tries):
+    """Why the map is not usable, or None. `tries`: the name of each record, its values, and what became of it."""
+    values = [v for _, v, _ in tries]
+    if len(tries) != 2 or values[0] == values[1]:
+        return "there are no two different records to try"
+    begins = [{v[:2] for v in one.values()} for one in values]
+    if "AA" not in begins[0] or "ZZ" not in begins[1]:
+        return "this form has no free text that can begin early or late in the alphabet"
+    return "; ".join(f"the record with the {name} name: {reason(got)}" for name, _, got in tries if not cloud.good(got)) or None
 
 
 def reason(got):
@@ -58,16 +69,21 @@ def main():
         PLAIN.stop(f"this map needs a text from a person before it can be tried: {', '.join(words)}")
     tries, work = [], pathlib.Path(tempfile.mkdtemp(prefix="ready-")).resolve()
     k = cloud.learner(a, map, work)
-    for sorts, values in edges(k, map, report, records):
-        (work / sorts).mkdir()
+    for name, values in edges(k, map, report, records):
+        (work / name).mkdir()
         try:
-            got = cloud.record(k, map, a.typist, values, work / sorts)
+            got = cloud.record(k, map, a.typist, values, work / name)
         except Stuck as e:
             got = dict(end=str(e), file=None)
-        tries.append(dict(sorts=sorts, saved=bool(got["file"]), found=cloud.good(got), why=None if cloud.good(got) else reason(got)))
-        k.private.say(f"the record that sorts {sorts}: {'saved and found again' if cloud.good(got) else tries[-1]['why']}")
-    why = "; ".join(f"the record that sorts {t['sorts']}: {t['why']}" for t in tries if t["why"]) or None
-    said = k.private.clean(dict(private=PRIVATE, usable=not why, why=why, records=tries, driver=a.driver, learner=cloud.ours(), map=digest(map)))
+        tries.append((name, values, got))
+    gots = [got for _, _, got in tries]
+    raws = [dict(got) for got in gots]
+    for n, got in enumerate(gots):
+        cloud.prove(k, map, got, raws[1 - n] if len(raws) == 2 else None)
+    why, good = verdict(tries), cloud.good
+    k.private.say(f"two records, one name early and one late in the alphabet: {why or 'both saved and found again'}")
+    lines = [dict(name=name, saved=bool(got["file"]), found=good(got), why=None if good(got) else reason(got)) for name, _, got in tries]
+    said = k.private.clean(dict(private=PRIVATE, usable=not why, why=why, records=lines, driver=a.driver, learner=cloud.ours(), map=digest(map)))
     k.private.write(a.result / "cloud.json", said)
     k.private.write(a.result / "page.md", page(report, form, said))
     sys.exit(0 if not why else 3)

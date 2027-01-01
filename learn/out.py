@@ -21,9 +21,8 @@ AS_IS = {
     "menu": "the same",
     "show": "the same, or the name of a box",
     "texts": "the names of these places, like start-2",
-    "part": "one of three words of ours",
+    "part": "one of two words of ours",
     "state": "one of two words of ours",
-    "fate": "one of two words of ours",
     "sha": "a hash of the files that were there before anything was typed",
     "shas": "hashes of the form and of the map, and `exact` looked through both of them",
     "screen": "the name of a screen in the list of keys. Where a private text can stand on it, a secret of the run is in the hash",
@@ -53,6 +52,11 @@ class Private(Exception):
 class Out:
     def __init__(self, brain=None):
         self.make, self.brain, self.held, self.lock = brain, None, [], threading.RLock()
+        self.new_start()
+
+    def new_start(self):
+        """Every start has its own secret, and it goes into the name of each screen with a private text on it. So no yes of an earlier start
+        counts there. The old answers stay in the list, because they were given and are counted."""
         self.salt = os.urandom(16).hex()
 
     # ---- what is private ----

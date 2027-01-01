@@ -3,7 +3,7 @@
 // next is asked from the Rust rules. No name, word or place of any program stands here.
 import type { BoxRule, KeyStep, Vals } from '@1994/contract';
 import type { Emulator, Screen } from './emulator';
-import type { Around, At, Filled, Files, Frame, Guess, KeyName, Look, No, Press, Pressed, Rules, Run, Text, Whose, Yes } from './rules';
+import type { Around, At, Filled, Files, Frame, Guess, Hashes, KeyName, Look, No, Press, Pressed, Rules, Run, Text, Whose, Yes } from './rules';
 
 /** What a person has to give before anything can start. */
 export interface Given {
@@ -15,7 +15,7 @@ export interface Given {
   /** What a person said to a question of the program that the rules do not judge. */
   answers: { question: string; answer: string }[];
 }
-export interface Setup { given: Given; idle: number[]; seed: number; home: string; /** files that a visit without any typing changes too */ own: string[] }
+export interface Setup { given: Given; idle: number[]; seed: number; home: string; /** all files at each moment of the visits without any typing */ visits: Hashes[] }
 /** What the copies learned about one box so far. */
 export interface Known { at: At; label: string | null; guess: Guess; content: string; whose: Whose; value: string; how: string; shown: string; stays: boolean; capitals: boolean }
 export interface Step { kind: 'box' | 'question' | 'answers' | 'window'; at?: At; keys: string[]; words: string | null; asks?: string }
@@ -30,12 +30,9 @@ export class Stuck extends Error {}
 export class Refused extends Stuck {
   constructor(readonly no: Exclude<No, { kind: 'walk' | 'nothing' }>, key: string) { super(no.kind === 'allow' ? `${key} stays out: nobody allowed this key on this screen` : `${key} stays out: ${no.why}`); }
 }
-/** The names of the files that are not the same, or not there, in one of the two. */
-export function changedFiles(a: Files, b: Files) {
-  const old = new Map(a);
-  const now = new Map(b);
-  return [...new Set([...old.keys(), ...now.keys()])].filter((n) => { const [x, y] = [old.get(n), now.get(n)]; return !x || !y || x.length !== y.length || !same(x, y); });
-}
+/** Each file by the hash of its bytes. What a change means is decided in the rules. */
+export const hashes = async (files: Files): Promise<Hashes> =>
+  Object.fromEntries(await Promise.all(files.map(async ([name, bytes]) => [name, hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>)))] as const)));
 /** Names to codes: scan code and letter, as the keyboard sends them. */
 export const KEYS: Record<string, [scan: number, letter: number]> = {
   Enter: [0x1c, 13], Esc: [1, 27], Backspace: [0x0e, 8], Delete: [0x53, 0], Home: [0x47, 0], End: [0x4f, 0], PageUp: [0x49, 0], PageDown: [0x51, 0],
@@ -51,6 +48,9 @@ const stands = (a: Screen, b: Screen) => a.cursor[0] === b.cursor[0] && a.cursor
 const inside = ([row, col]: [number, number], [r, c, n]: At) => row === r && col >= c && col < c + n;
 const equal = (a: At, b: At) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 const pressOf = (step: string): Press => (step.startsWith('=') ? { command: step.slice(1) } : { key: step });
+
+/** Did a person give this key? A question is asked again for the screen that the key goes in on. */
+type ByPerson = boolean | (() => boolean);
 
 /** What a copy says while it works. The page shows it, and nothing depends on it. */
 export type Note = { t: 'box'; at: At | null; value?: string } | { t: 'key'; key: string } | { t: 'disk' } | { t: 'refused'; key: string; why: string };
@@ -72,6 +72,9 @@ export class Copy {
   private stood = new Map<string, string>();
   /** May this copy change a file? One that only looks ends at the first change that an empty visit does not make too. */
   private saves = true;
+  private start?: Hashes;
+  /** What the copy does right now. A yes counts for one step only. */
+  private step = 'the way to the form';
   private typed: string[] = [];
   private keys: string[] = [];
   private f!: Screen;
@@ -116,9 +119,11 @@ export class Copy {
     this.f = this.pc.screen();
     this.since = [...this.since.slice(-11), this.frame];
     const disk = pc.disk();
-    if (this.disk && disk !== this.disk) {
-      this.note({ t: 'disk' });
-      if (!this.saves && changedFiles(this.files, pc.files()).some((n) => !this.setup.own.includes(n))) throw new Stuck('a file changed while this copy only looked, so this copy is not used any more');
+    if (this.disk && disk !== this.disk) this.note({ t: 'disk' });
+    // The first look counts too: a program can change its files before it shows anything.
+    if (!this.saves && disk !== this.disk) {
+      this.start ??= await hashes(this.files);
+      if (this.rules.ask('strayed', { first: this.start, now: await hashes(pc.files()), visits: this.setup.visits }).length) throw new Stuck('a file changed while this copy only looked, so this copy is not used any more');
     }
     this.disk = disk;
     return this.f;
@@ -128,7 +133,7 @@ export class Copy {
   /** What the gate has to know besides the screen. */
   private around(before = this.form): Around {
     const ours = this.filled.filter((o) => this.raw(o.at) === o.raw).map((o) => o.at);
-    return { before, ours, moving: [...this.idle], since: this.since, yes: this.setup.given.yes };
+    return { before, ours, moving: [...this.idle], since: this.since, yes: this.setup.given.yes, step: this.step };
   }
   look(last?: Frame): Look { return this.rules.ask('look', { frame: this.frame, table: this.table, around: this.around(), last }); }
   private content(at: At) { return this.rules.ask('content', { frame: this.frame, table: this.table, at }); }
@@ -136,15 +141,15 @@ export class Copy {
 
   // ---- press ----
   /** The one gate. Says what else it wants to see before it can tell, or null for a yes. Everything else stops here. */
-  private gate(press: Press, name: string, text?: Text, given = false): 'walk' | 'nothing' | null {
+  private gate(press: Press, name: string, text?: Text, given: ByPerson = false): 'walk' | 'nothing' | null {
     const around = { ...this.around(), ...('typed' in press ? { since: [] } : { boxes: this.filled.map(({ at, start, done, typed }) => ({ at, start, done, typed })) }) };
     const form = { way: this.way, opened: this.opened, had: this.had.slice(0, -1), wrote: this.wrote };
-    const no = this.rules.ask('may', { frame: this.frame, table: this.table, press, around, form, text, given });
+    const no = this.rules.ask('may', { frame: this.frame, table: this.table, press, around, form, text, given: typeof given === 'function' ? given() : given });
     if (!no) return null;
     if (no.kind === 'walk' || no.kind === 'nothing') return no.kind;
     throw new Refused(no, name);
   }
-  private sure(press: Press, name: string, text?: Text, given = false) {
+  private sure(press: Press, name: string, text?: Text, given: ByPerson = false) {
     if (this.gate(press, name, text, given)) throw new Refused({ kind: 'unknown', why: 'nobody can tell what it does here' }, name);
   }
   /** The one way to a key. It goes in only on the screen that the gate looked at, every place of it, clocks too. When the program drew
@@ -185,7 +190,7 @@ export class Copy {
 
   /** A key by its name, or `=S` for one letter as an answer. With `at` it is a key for that box, and the box is proven again on every
    *  screen that the key could meet. `given`: a person gave this key for the way to the form. */
-  async press(step: string, quiet = 24, { at, given }: { at?: At; given?: boolean } = {}) {
+  async press(step: string, quiet = 24, { at, given }: { at?: At; given?: ByPerson } = {}) {
     const press = pressOf(step);
     const code = 'key' in press ? KEYS[press.key] : 'command' in press ? [0, this.byte(press.command)] as [number, number] : undefined;
     if (!code) throw new Stuck(`there is no key ${step}`);
@@ -351,6 +356,7 @@ export class Copy {
     if (plan.opened) await this.isForm(plan.opened);
     this.form = this.frame;
     this.opened = [this.form];
+    this.step = 'the form';
   }
   /** The form must be the one that was seen before, letter for letter, but for clocks. */
   private async isForm(want: Frame) {
@@ -372,13 +378,17 @@ export class Copy {
   }
   /** What a person said to this question before. */
   private told(question: string) { return this.setup.given.answers.find((a) => a.question === question)?.answer; }
+  /** Does exactly this question stand there now, and did a person answer it with this? Asked again right before each key. */
+  private stillTold(want: string) {
+    const { asks, letter } = this.look();
+    return letter === null && !!asks && this.told(asks.text) === want;
+  }
   /** Answers a question that the map knows. */
   private async known(plan: Plan) {
-    const { lines, asks, letter } = this.look();
+    const { lines } = this.look();
     const q = plan.answers.find((a) => !plan.endKeys.some((e) => e.waitFor === a.whenShown) && lines.some((l) => l.includes(a.whenShown)));
     if (!q) return false;
-    const told = letter === null && asks ? this.told(asks.text) : undefined; // a person answered exactly this question
-    for (const press of q.press) await this.press('key' in press ? press.key : `=${press.text}`, 100, { given: 'text' in press && press.text === told });
+    for (const press of q.press) await this.press('key' in press ? press.key : `=${press.text}`, 100, { given: () => 'text' in press && this.stillTold(press.text) });
     return true;
   }
 
@@ -521,7 +531,7 @@ export class Copy {
     const letter = told ?? now.letter;
     if (letter === null) throw new Stuck(`a person must read this question: ${asks.text}`);
     const before = this.frame;
-    await this.press(`=${letter}`, 60, { given: !!told });
+    await this.press(`=${letter}`, 60, { given: () => this.stillTold(letter) });
     if (this.moved(before) < 3) await this.press('Enter', 60);
   }
 
@@ -576,6 +586,7 @@ export class Copy {
   /** The keys of the ending. With `explore` it also answers what the plan does not know yet, and hands it back. */
   async save(plan: Plan, explore: boolean) {
     const extra: Typed['extra'] = [];
+    this.step = 'the save';
     await this.play(plan, plan.endKeys, 60);
     for (let n = 0; n < 4; n++) {
       await this.still(60);
@@ -588,6 +599,7 @@ export class Copy {
       await this.answer(now);
       extra.push({ kind: 'question', words: words ?? '', keys: this.keys.slice(keys) });
     }
+    this.step = 'the leaving after the save';
     await this.play(plan, plan.leaveKeys, 60);
     await this.still(150);
     return extra;
@@ -596,6 +608,7 @@ export class Copy {
   async reopen(plan: Plan, by: 'key' | 'last', keyBox: string | undefined, key: string | undefined) {
     let typed = false;
     this.saves = false;
+    this.step = 'a look at a saved record';
     const typeKey = async () => {
       const here = this.boxHere(plan);
       if (by !== 'key' || typed || !key || !here || here === 'pass' || here.key !== keyBox) return;

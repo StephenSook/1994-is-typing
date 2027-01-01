@@ -58,6 +58,8 @@ pub struct Around {
     pub told: Vec<Told>,
     /// What a person allowed: one key on one screen each.
     pub yes: Vec<super::keys::Yes>,
+    /// What the learner does right now: the way, the form, the save, the leaving, or a look at a saved record. A yes counts for one of them.
+    pub step: String,
     /// Boxes with a text that went in since the form opened.
     pub boxes: Vec<super::keys::Filled>,
     /// The last screen before a window can have opened over the form.

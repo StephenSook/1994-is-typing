@@ -4,11 +4,13 @@ import type { BoxRule, Form, FormMap, KeyStep, Vals } from '@1994/contract';
 import init, { ask, forget, keep } from './rules/watch.js';
 
 export type Files = [name: string, bytes: Uint8Array][];
+/** Each file with the hash of its bytes. */
+export type Hashes = Record<string, string>;
 /** Row, column, length in cells. Counts from 0. */
 export type At = [row: number, col: number, length: number];
 /** One screen as the rules read it. Letters and colours as hex. */
 export interface Frame { rows: number; cursor: [number, number]; cells: string; colours: string }
-export interface Around { before?: Frame; ours: At[]; moving: number[]; since: Frame[]; yes: Yes[]; boxes?: Filled[] }
+export interface Around { before?: Frame; ours: At[]; moving: number[]; since: Frame[]; yes: Yes[]; step: string; boxes?: Filled[] }
 /** One key that was allowed on one screen. A screen has the name of all its cells, but for what we typed into proven boxes. */
 export interface Yes { screen: string; key: string }
 /** A box with our text, and the screens before and after the text went in. */
@@ -47,12 +49,10 @@ export interface Named { key: string; oldLabel: string; label: string; at: At; b
 /** What the checker says about a record. Nobody else says that one is saved.
  * `savedDateNotProven`: the record is in the file, and the program wrote a date by itself. We do not see its clock, so nobody can prove the date. */
 export type State = 'saved' | 'savedDateNotProven' | 'notSaved';
-/** What became of the one wrong value. The names of `Fate` in crates/finder/src/learn/proof.rs. */
-export type Fate = 'refused' | 'cannot_say';
 /** `notRead`: files that the save changed and that nobody has read as a whole. */
-export interface Proof { state: State; undated?: string[]; notRead?: string[]; why: string | null; openedAgain: boolean; fate: Fate | null }
-export interface Try { part: 'test' | 'bad' | 'unseen'; values: Vals; map: string; state: State; openedAgain: boolean; fate: Fate | null }
-export interface Verdict { published: boolean; why: string[]; test: [number, number]; unseen: [number, number]; fate: Fate | null }
+export interface Proof { state: State; undated?: string[]; notRead?: string[]; why: string | null; openedAgain: boolean }
+export interface Try { part: 'test' | 'unseen'; values: Vals; map: string; state: State; openedAgain: boolean }
+export interface Verdict { published: boolean; why: string[]; test: [number, number]; unseen: [number, number] }
 export interface Understood { bytes: number; of: number; unknown: Place[] }
 export interface Seen {
   formId: string; formName: string; programId: string; language: string; table: string; tableProof: 'words' | 'person'; keyboard: string; evidenceId: string; provenLetters: string;
@@ -75,7 +75,6 @@ export interface Questions {
   new_words: [{ folder: string; table: string; frame: Frame; before?: Frame; typed: string[] }, string | null];
   asked_words: [{ table: string; frame: Frame; row: number; typed: string[] }, string | null];
   value: [{ want: Omit<Guess, 'mask'>; seed: number; way: number }, string | null];
-  bad: [{ want: Omit<Guess, 'mask'> }, [value: string, what: string] | null];
   letter_table: [{ folder: string; screens: string[] }, { proven?: string; ask?: string[]; unknown?: true }];
   record: [{ before: string; after: string; file?: string; typed: Vals }, Landed | null];
   held: [{ before: string; after: string; file: string; typed: Vals }, Record<string, string[]>];
@@ -93,7 +92,8 @@ export interface Questions {
   title: [{ frame: Frame; table: string; first: At; covered: At[] }, Seen['title'] | null];
   build: [{ seen: Seen; before: string; afters: string[] }, { map: FormMap; form: Form; problems: string[] }];
   read_box: [{ frame: Frame; table: string; rule: BoxRule }, string | null];
-  proof: [{ map: FormMap; before: string; after: string; asked: Vals; run: Run; again: [run: Run, empty: Frame] | null; /** the box of the wrong value, and the files after a visit without any typing */ bad: [box: string, folder: string] | null }, Proof];
+  proof: [{ map: FormMap; before: string; after: string; asked: Vals; run: Run; again: [run: Run, empty: Frame] | null }, Proof];
+  strayed: [{ first: Hashes; now: Hashes; visits: Hashes[] }, string[]];
   understood: [{ folder: string; file: string; known: string[] }, Understood];
   publish: [{ tries: Try[]; earlier: Vals[] }, Verdict];
   encode: [{ table: string; text: string }, number[] | null];
