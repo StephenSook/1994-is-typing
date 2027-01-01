@@ -22,6 +22,8 @@ val stories = rootDir.resolve("../../packages/contract/stories")
 // The form that the app carries must be the one that was proven on the running program.
 val programs = rootDir.resolve("../../programs")
 tasks.test {
+    // Another number of random days is another run. Without this Gradle would take the last green one from its cache.
+    for (name in listOf("WALKS", "WALK_FROM", "TRACE")) inputs.property(name, providers.environmentVariable(name).orElse(""))
     inputs.dir(recorded)
     systemProperty("recorded", recorded.canonicalPath)
     inputs.dir(stories)
