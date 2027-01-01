@@ -31,6 +31,9 @@ fn a_box_that_nobody_read_is_never_saved() {
     unsure(&run(&|full| save_window(&full.put(16, 34, "HEADOFFICF"), 0)), "about");
     // The window itself lies over the box that nobody read.
     unsure(&run(&|full| window(&full, (12, 18), 44, "- Confirm Changes", &["What is Your Choice", "", "[Save]", ""])), "");
+    // The same with the box in the middle of the window, where no edge of it is missing.
+    let over = |full: Page| window(&full, (14, 18), 44, "- Confirm Changes", &["What is Your Choice", "[Save]", ""]).at(17, 24);
+    unsure(&run(&|full| over(full)), "about");
     // A box that was read right is let off only when the window hides what changed in it.
     unsure(&run(&|full| save_window(&full.put(11, 70, "X"), 0)), "place");
 }
@@ -81,6 +84,17 @@ fn files_are_checked_only_at_a_screen_that_we_know() {
         assert_eq!(w.until(&gone), Action::StartChecking);
         (w, gone)
     };
+    // The words of the menu on a screen that still has the form's title, or still has every value.
+    let words = |page: Page| page.put(9, 9, "3. File Maintenance").at(9, 9);
+    unsure(&left().0.until(&words(drawn_empty("dhpos"))), "");
+    let (mut w, full) = drawn_form("camera3", &sample("camera3"));
+    let save = full.put(23, 2, "Escolha a Opção :  Confirmar   Modificar   Abandonar").at(23, 21);
+    assert_eq!(w.until(&save), Action::Key(ENTER));
+    let again = drawn_empty("camera3").put(18, 9, "Cadastramento");
+    assert_eq!(w.until(&again), Action::StartChecking);
+    unsure(&w.until(&again), "the form did not close");
+    let (_, full) = drawn_form("dhpos", &sample("dhpos"));
+    unsure(&left().0.until(&words(full.put(1, 0, &" ".repeat(80)))), "the form did not close");
     let (mut w, gone) = left();
     unsure(&w.until(&gone), "the form did not close");
     assert_eq!(left().0.until(&menu("dhpos", "File Maintenance").put(9, 9, "1. Sales")), Action::CheckFiles);
@@ -101,6 +115,28 @@ fn nothing_is_typed_over_another_record() {
     assert_eq!(w.until(&page.put(4, 41, "0").put(4, 47, "0.00").at(4, 13)), Action::Key(text("900099")));
 }
 
+/// DRAWN menus and list of the cash register. Some keys of its map have no words to wait for, so they follow the first change,
+/// and the whole lines are masked.
+#[test]
+fn only_a_real_change_lets_the_next_key_go() {
+    let waits = |w: &mut Watch, page: &Page| (0..50).for_each(|_| assert_eq!(w.see(page), Action::Wait));
+    let keys = map("dhpos").path_keys;
+    let mut w = Watch::new(map("dhpos"), job(&map("dhpos"), &sample("dhpos")), None);
+    let main = menu("dhpos", "File Maintenance").put(0, 60, "12:30:10");
+    assert_eq!(w.until(&main), Action::Key(keys[0].press.clone()));
+    waits(&mut w, &main.clone().put(0, 60, "12:30:11"));
+    // A menu on the same lines is a real change.
+    assert_eq!(w.until(&main.put(3, 3, "3 chosen        ")), Action::Key(keys[1].press.clone()));
+    for i in [2, 3] {
+        assert_eq!(w.until(&menu("dhpos", "Vendor list").at(20, i as u8)), Action::Key(keys[i].press.clone()));
+    }
+    let list = drawn_empty("dhpos").put(4, 0, "12345").at(4, 13);
+    assert_eq!(w.until(&list), Action::Key(keys[4].press.clone()));
+    // Behind the form the list may still be drawing. The line with the boxes is the one that counts.
+    waits(&mut w, &list.clone().put(8, 0, "OTHER THINGS"));
+    assert_eq!(w.until(&list.put(4, 0, "67890")), Action::Key(keys[5].press.clone()));
+}
+
 /// The real form of the cash book with DRAWN values. It proposes the next account number by itself (CADBAN.PRG).
 #[test]
 fn only_a_proposed_number_may_stand_in_an_empty_form() {
@@ -111,6 +147,8 @@ fn only_a_proposed_number_may_stand_in_an_empty_form() {
     assert_eq!(begin(&|form| form.put(9, 35, "         8")), Action::Key(text("1001")));
     unsure(&begin(&|form| form.put(9, 35, "         8").put(10, 35, "BANCO")), "account");
     unsure(&begin(&|form| form.put(9, 35, "      8 OK")), "number");
+    // It proposes a number in the key box and in no other one.
+    unsure(&begin(&|form| form.put(11, 35, "    7")), "agency");
 }
 
 /// DRAWN. The time of the cash register is on a line that its map masks from end to end.
@@ -153,6 +191,11 @@ fn left_over_values_are_no_proof() {
         assert_eq!(w.see(&recorded(15217).at(8, 26)), Action::Wait);
     }
     assert!(matches!(w.until(&recorded(15217)), Action::ScreenVerified(_)));
+    // The same screen for ever is no proof, though every value stands there.
+    let mut w = reopened();
+    assert_eq!(w.until(&recorded(14545)), Action::Key(text("23")));
+    assert_eq!(w.until(&recorded(15217).at(8, 26)), Action::Key(ENTER));
+    unsure(&w.until(&recorded(15217).at(8, 26)), "did not react");
 }
 
 /// The real form of Alankar with DRAWN values. To find a record, the map itself types MISC into another box first.
