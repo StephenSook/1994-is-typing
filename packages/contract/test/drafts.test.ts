@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { ReceiptDraft } from '../src/index.ts';
+import { type Form, JobInSnapshot, ReceiptDraft } from '../src/index.ts';
+import programs from '../stories/programs.json' with { type: 'json' };
 
 type Case = { name: string; value: Record<string, unknown> };
 const { cases } = JSON.parse(readFileSync(join(import.meta.dirname, '../recorded/drafts.json'), 'utf8')) as { cases: Case[] };
@@ -36,4 +37,22 @@ it('the SCCV example is what the checker gave back for that save, byte for byte'
   const { parentRev: _, jobId: __, ...checked } = value;
   expect([shopId, rev, parentRev, jobId]).not.toContain(undefined);
   expect(of).toEqual(checked);
+});
+
+it('the complete request of each program in the stories is the one of that save', () => {
+  expect(programs.map((p) => p.program)).toEqual(['sccv', 'alankar', 'camera3', 'dhpos', 'fluxo']);
+  const adds = cases.filter((c) => c.value.kind === 'add').map((c) => c.value as ReceiptDraft & { kind: 'add' });
+  for (const [at, { program, sent, job }] of programs.entries()) {
+    const form = JSON.parse(readFileSync(join(import.meta.dirname, `../../../programs/${program}/form.json`), 'utf8')) as Form;
+    const { receipt } = JobInSnapshot.parse(job);
+    const { asked, found, screenReadback, changedRowKey, file, rowsBefore, rowsAfter } = adds[at]!;
+    const fixed = Object.fromEntries(form.fields.flatMap((f) => (f.fixed === undefined ? [] : [[f.key, f.fixed]])));
+    expect({ ...sent, ...fixed }).toEqual(asked);
+    expect(receipt!.fields.map((f) => f.key)).toEqual(form.fields.map((f) => f.key));
+    for (const f of receipt!.fields) {
+      if (f.key in asked) expect([f.asked, f.found, f.shown]).toEqual([asked[f.key], found[f.key], screenReadback[f.key]]);
+      else expect([f.key, f.asked, f.found, f.shown]).toEqual([form.rowKey.box, undefined, changedRowKey, changedRowKey]);
+    }
+    expect(receipt).toMatchObject({ file, rowsBefore, rowsAfter, changedRowKey, hidden: [] });
+  }
 });

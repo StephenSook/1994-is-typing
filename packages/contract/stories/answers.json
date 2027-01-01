@@ -8,7 +8,8 @@
       "kind": "add",
       "state": "waiting",
       "stateVersion": 1,
-      "queuePosition": 0
+      "queuePosition": 0,
+      "rightsVersion": 1
     },
     "gives": "job",
     "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
@@ -37,13 +38,30 @@
           {"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"},
           {"key": "phone", "asked": "4045550100", "shown": "(4045)550-100", "found": "4045550100"}
         ],
-        "hidden": false,
+        "hidden": [],
         "place": "cloud"
-      }
+      },
+      "rightsVersion": 1
     },
     "gives": "job",
     "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
     "why": "The receipt is about this job."
+  },
+  {
+    "name": "a saved job whose receipt does not fit into a message",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "rightsVersion": 1,
+      "receiptTooLarge": true
+    },
+    "gives": "job",
+    "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "why": "The version and the number are right, so it is the job. The client cannot tell if it is saved"
   },
   {
     "name": "no such job",
@@ -61,7 +79,8 @@
       "kind": "add",
       "state": "waiting",
       "stateVersion": 1,
-      "queuePosition": 0
+      "queuePosition": 0,
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "A client of two shops never mixes them up."
@@ -69,7 +88,7 @@
   {
     "name": "no shop",
     "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
-    "answer": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0},
+    "answer": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0, "rightsVersion": 1},
     "gives": "unclear",
     "why": "Every job that the server gives back names its shop."
   },
@@ -82,7 +101,8 @@
       "kind": "add",
       "state": "waiting",
       "stateVersion": 1,
-      "queuePosition": 0
+      "queuePosition": 0,
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "It says nothing about the entry."
@@ -96,7 +116,8 @@
       "kind": "edit",
       "state": "waiting",
       "stateVersion": 1,
-      "queuePosition": 0
+      "queuePosition": 0,
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "It says nothing about the entry."
@@ -124,9 +145,10 @@
           {"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"},
           {"key": "phone", "asked": "4045550100", "shown": "(4045)550-100", "found": "4045550100"}
         ],
-        "hidden": false,
+        "hidden": [],
         "place": "cloud"
-      }
+      },
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "The contract refuses it."
@@ -154,9 +176,10 @@
           {"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"},
           {"key": "phone", "asked": "4045550100", "shown": "(4045)550-100", "found": "4045550100"}
         ],
-        "hidden": false,
+        "hidden": [],
         "place": "practice"
-      }
+      },
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "Only the cloud answers for the cloud."
@@ -171,7 +194,8 @@
       "state": "waiting",
       "stateVersion": 1,
       "queuePosition": 0,
-      "extra": 1
+      "extra": 1,
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "The contract refuses it."
@@ -186,7 +210,8 @@
       "state": "waiting",
       "stateVersion": 1,
       "queuePosition": 0,
-      "reason": null
+      "reason": null,
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "The contract refuses it."
@@ -201,7 +226,8 @@
       "state": "waiting",
       "stateVersion": 1,
       "queuePosition": 0,
-      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35",
+      "rightsVersion": 1
     },
     "gives": "job",
     "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
@@ -217,7 +243,8 @@
       "state": "waiting",
       "stateVersion": 1,
       "queuePosition": 0,
-      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35",
+      "rightsVersion": 1
     },
     "gives": "job",
     "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
@@ -246,14 +273,32 @@
           {"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"},
           {"key": "phone", "asked": "4045550100", "shown": "(4045)550-100", "found": "4045550100"}
         ],
-        "hidden": false,
+        "hidden": [],
         "place": "cloud"
       },
-      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35",
+      "rightsVersion": 1
     },
     "gives": "job",
     "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
     "why": "The receipt is about the accepted job."
+  },
+  {
+    "name": "the draft was accepted from the other phone, and its receipt does not fit",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35",
+      "rightsVersion": 1,
+      "receiptTooLarge": true
+    },
+    "gives": "job",
+    "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+    "why": "The client follows the accepted number, also without a receipt"
   },
   {
     "name": "another draft",
@@ -265,7 +310,8 @@
       "state": "waiting",
       "stateVersion": 1,
       "queuePosition": 0,
-      "draftId": "9a51c0de-2f43-4b7a-8d10-64e2b7f3a905"
+      "draftId": "9a51c0de-2f43-4b7a-8d10-64e2b7f3a905",
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "It is about other words."
@@ -279,7 +325,8 @@
       "kind": "add",
       "state": "waiting",
       "stateVersion": 1,
-      "queuePosition": 0
+      "queuePosition": 0,
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "Nothing says that it is the same draft."
@@ -294,7 +341,8 @@
       "state": "waiting",
       "stateVersion": 1,
       "queuePosition": 0,
-      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35",
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "This phone knows of no draft."
@@ -309,7 +357,8 @@
       "state": "waiting",
       "stateVersion": 1,
       "queuePosition": 0,
-      "draftId": "9a51c0de-2f43-4b7a-8d10-64e2b7f3a905"
+      "draftId": "9a51c0de-2f43-4b7a-8d10-64e2b7f3a905",
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "The number fits and the draft does not, so nobody can tell."
@@ -324,7 +373,8 @@
       "state": "waiting",
       "stateVersion": 1,
       "queuePosition": 0,
-      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35",
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "The shop has to fit too."
@@ -339,7 +389,8 @@
       "state": "waiting",
       "stateVersion": 1,
       "queuePosition": 0,
-      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35",
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "The kind has to fit too."
@@ -354,9 +405,72 @@
       "state": "waiting",
       "stateVersion": 1,
       "queuePosition": 0,
-      "draftId": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13"
+      "draftId": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "rightsVersion": 1
     },
     "gives": "unclear",
     "why": "A draft is not a job."
+  },
+  {
+    "name": "an answer that does not say under which rights it was written",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "add",
+        "rev": 8,
+        "device": "yard",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"},
+          {"key": "phone", "asked": "4045550100", "shown": "(4045)550-100", "found": "4045550100"}
+        ],
+        "hidden": [],
+        "place": "cloud"
+      }
+    },
+    "gives": "unclear",
+    "why": "Nobody knows if it is for what this person may see now."
+  },
+  {
+    "name": "a note about an index that says more than a phone may know",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "add",
+        "rev": 8,
+        "device": "yard",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"},
+          {"key": "phone", "asked": "4045550100", "shown": "(4045)550-100", "found": "4045550100"}
+        ],
+        "hidden": [],
+        "place": "cloud",
+        "notInIndex": [{"file": "CVBCLIEN.DBF", "key": "23", "index": "SCCVNOME.CDX", "sameAs": "1", "boxes": ["name"]}]
+      },
+      "rightsVersion": 1
+    },
+    "gives": "unclear",
+    "why": "A receipt with a key that nobody knows is a receipt that nobody can read."
   }
 ]

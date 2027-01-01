@@ -1,6 +1,6 @@
 # One story, one answer
 
-Every client reads these three files and has to give the answer that stands in them. They are plain JSON and say nothing about how a client is built. The words of `docs/plan/CONTRACT.md` decide what is right.
+Every client reads these five files and has to give the answer that stands in them. They are plain JSON and say nothing about how a client is built. The words of `docs/plan/CONTRACT.md` decide what is right.
 
 ## receipts.json
 
@@ -8,7 +8,8 @@ May this device say Saved? A list of cases.
 
 | Key | What it is |
 |---|---|
-| `sent` | What this device sent under the number of the job: `kind`, `values`, for a change the `row`, and for an undo `undo`: the entry that the person took back (`targetJobId`) and the record that goes (`goneRowKey`) |
+| `sent` | What this device sent under the number of the job: `kind`, `values`, for a change the `row`, for an undo `undo`: the entry that the person took back (`targetJobId`) and the record that goes (`goneRowKey`), and for a restore `restore`: the revision that the person chose. `null`: another device sent it |
+| `hiddenFor` | Boxes that the form keeps from a role in this case, like `{"city": ["guest"]}`. Every other box is as in the form. The person who reads the receipt is a `guest` |
 | `job` | The job as the server gives it, with its receipt. It fits `JobInSnapshot`. Only one with the receipt of another job or kind does not: the contract refuses it, a runner checks that, and then asks the client all the same |
 | `headRev` | The newest book that this device was told about, by a complete picture of the shop |
 | `saved` | The answer |
@@ -18,9 +19,27 @@ The device is in the cloud shop, the line is open and nothing is missing. The fo
 
 A `ReceiptView` names its place and not its shop. Another shop is in `answers.json` and in `stories.json`.
 
+## programs.json
+
+One complete request of each of our five programs, with the whole receipt that came of it. `program` is the folder in `programs/` with the form. `sent` is every box that a client sends, also the empty ones. The values come from real saves: `recorded/drafts.json` has the same ones, and a test of this package compares the two. Over the whole receipt the client says Saved. Then a runner takes away one box of the receipt after the other, and over none of those receipts it says Saved.
+
 ## answers.json
 
 What does an answer of the database say about the entry that this device asked for? A list of cases. `sent` is the entry: `id`, `kind`, `shopId`, and `draftId` when it came from a draft. `answer` is what came back from `add_job` or `read_job`, and it is not always good. `gives` is one of `job`, `null` and `unclear`. For `job` there is the `id` under which the client keeps the entry from now on.
+
+## previews.json
+
+What does an answer of `preview_undo` say? A list of cases. `asked` is the call. `answer` is what came back, or `refused` with the `status` and the word in `details`.
+
+| `gives` | Meaning |
+|---|---|
+| `making` | A machine makes the preview now. The client asks again |
+| `preview` | The person sees what would go |
+| `unclear` | The answer does not fit. That is an error, and the person reads that it did not work |
+| `cannot` | The person reads that this entry cannot be undone |
+| `again` | The person reads that it did not work this time, and a new tap asks again. Never that the entry cannot be undone, and never nothing |
+| `new_head` | The client asks again with the new head |
+| `new_preview` | The client asks for a new preview |
 
 ## stories.json
 
@@ -35,7 +54,7 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 | `save` | The person types `words` and taps Save |
 | `send` | The client sends the entry, and `hears` is what comes back. Let the time go on until it sends. A client that does not send fails here |
 | `read` | The client asks what became of the number, and `hears` is what comes back. Let the time go on until it asks. The same answer stands for more such questions until the next `send`, `snapshot` or `event`. After that a question waits for a `read` of its own, and at the end of a story it can still be waiting |
-| `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. A job in it can have a body or a receipt that the contract refuses. A runner sends it all the same. `shop: other` is a word about a shop that this device is not in |
+| `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. A `snapshot` that names no `rightsVersion` has 1. A job in it can have a body or a receipt that the contract refuses. A runner sends it all the same. `shop: other` is a word about a shop that this device is not in |
 | `noise` | The machine sends `text` on the live line, and nobody can read it |
 | `shop_ends` | The door says that the shop is over, and its time is up |
 | `join` | The person follows an invitation to the shop of somebody else |
@@ -54,7 +73,7 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 - `unclear`: an answer came, and it says nothing about the entry.
 - `refused`: a clear no, with `code` and `status`.
 - `null`: the shop has no such number. Only for a `read`.
-- `job`: the job as it is. A runner adds the `shopId` of the shop that was asked, if the story does not name one.
+- `job`: the job as it is. A runner adds the `shopId` of the shop that was asked and `rightsVersion: 1`, if the story does not name them.
 
 What has to be true at the end. A key that is not there is not asked, and `leftOut` gives the reason.
 

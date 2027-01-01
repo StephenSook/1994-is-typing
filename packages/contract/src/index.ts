@@ -364,7 +364,7 @@ export const ReceiptView = z.strictObject({
   place: Place,
   kind: JobKind,
   rev: Int.min(1),
-  device: z.string(),
+  device: letters(0, 80),
   file: z.string().min(1).optional(),
   changedRowKey: z.string().min(1).optional(),
   targetJobId: Uuid.optional(),
@@ -378,7 +378,8 @@ export const ReceiptView = z.strictObject({
   restricted: z.literal(true).optional(), // an edit that changed a box which this person may not see. Otherwise it is left out
   hidden: z.array(FieldKey), // the boxes of this entry that this person may not see. Nobody has to guess why a box is missing
   // The old program lists a name only once, and it lists sameAs. A note and no proof: it never makes an entry Saved and never takes that away.
-  notInIndex: z.array(z.strictObject({ file: z.string().min(1), key: z.string().min(1), index: z.string().min(1), sameAs: z.string().min(1) })).min(1).optional(),
+  notInIndex: z.array(z.strictObject({ file: z.string().min(1), key: z.string().min(1), index: z.string().min(1), sameAs: z.string().min(1) })).min(1).max(20).optional(),
+  notInIndexMore: Int.min(1).optional(), // how many more this person may know of
 }).superRefine((r, ctx) => {
   const wrong = (message: string, path: string) => ctx.addIssue({ code: 'custom', message, path: [path] });
   const typed = r.kind === 'add' || r.kind === 'edit';
@@ -392,6 +393,7 @@ export const ReceiptView = z.strictObject({
   const notes = r.notInIndex ?? [];
   if (notes.length > 0 && r.kind === 'restore') wrong('a restore has no note about an index', 'notInIndex');
   if (notes.some((n) => n.key === n.sameAs || (r.kind === 'undo' && n.key === r.goneRowKey))) wrong('the note names two records, and the first is in the book', 'notInIndex');
+  if (r.notInIndexMore !== undefined && notes.length !== 20) wrong('more only after a full list', 'notInIndexMore');
   if (new Set(notes.map((n) => JSON.stringify([n.file, n.key, n.index]))).size !== notes.length) wrong('one note for a record and an index', 'notInIndex');
   const undo = [r.targetJobId, r.goneRowKey, r.laterJobsSame];
   if (r.kind !== 'undo') {
@@ -420,8 +422,15 @@ function receiptMatches(job: { id: string; kind: JobKind; receipt?: ReceiptView 
   return !job.receipt || (job.receipt.jobId === job.id && job.receipt.kind === job.kind);
 }
 
-function jobRules(j: { id: string; kind: JobKind; state: JobState; queuePosition?: number; receipt?: ReceiptView }, ctx: z.RefinementCtx) {
-  if (j.state === 'saved' && !j.receipt) ctx.addIssue({ code: 'custom', message: 'saved needs its receipt', path: ['receipt'] });
+type WithReceipt = { state: JobState; receipt?: ReceiptView; receiptTooLarge?: true };
+/** Instead of a receipt that does not fit into a message. Nobody can tell from it what is in the file, so no client says Saved or Undone over it. */
+const TooLarge = z.literal(true).optional();
+const noRoom = (j: WithReceipt) => !j.receiptTooLarge || (!j.receipt && j.state !== 'waiting');
+const NO_ROOM = { message: 'it has its receipt, or the receipt was too large', path: ['receiptTooLarge'] };
+
+function jobRules(j: WithReceipt & { id: string; kind: JobKind; queuePosition?: number }, ctx: z.RefinementCtx) {
+  if (!noRoom(j)) ctx.addIssue({ code: 'custom', ...NO_ROOM });
+  if (j.state === 'saved' && !j.receipt && !j.receiptTooLarge) ctx.addIssue({ code: 'custom', message: 'saved needs its receipt', path: ['receipt'] });
   if (j.state === 'waiting' && j.queuePosition === undefined) ctx.addIssue({ code: 'custom', message: 'waiting needs its place in line', path: ['queuePosition'] });
   if (!receiptMatches(j)) ctx.addIssue({ code: 'custom', message: 'receipt belongs to another job or kind', path: ['receipt'] });
 }
@@ -434,6 +443,7 @@ export const JobInSnapshot = z.strictObject({
   queuePosition: Count.optional(), // 0 = next
   reason: z.string().optional(),
   receipt: ReceiptView.optional(),
+  receiptTooLarge: TooLarge,
 }).superRefine(jobRules);
 export type JobInSnapshot = z.infer<typeof JobInSnapshot>;
 
@@ -446,13 +456,15 @@ export const JobAnswer = z.strictObject({ ...JobInSnapshot.shape, shopId: Uuid, 
 export type JobAnswer = z.infer<typeof JobAnswer>;
 
 const jobEvent = { ...wire, t: z.literal('job'), id: Uuid, kind: JobKind, stateVersion: Int.min(1), headRev: Count };
-const other = { reason: z.string().optional(), receipt: ReceiptView.optional() };
+const other = { reason: z.string().optional(), receipt: ReceiptView.optional(), receiptTooLarge: TooLarge };
 
 const JobEvent = z.discriminatedUnion('state', [
-  z.strictObject({ ...jobEvent, state: z.literal('saved'), receipt: ReceiptView }),
+  z.strictObject({ ...jobEvent, state: z.literal('saved'), receipt: ReceiptView.optional(), receiptTooLarge: TooLarge }),
   z.strictObject({ ...jobEvent, state: z.literal('waiting'), queuePosition: Count }),
   z.strictObject({ ...jobEvent, state: z.enum(['typing', 'checking', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']), ...other }),
-]).refine(receiptMatches, { message: 'receipt belongs to another job or kind', path: ['receipt'] });
+]).refine(receiptMatches, { message: 'receipt belongs to another job or kind', path: ['receipt'] })
+  .refine((j) => j.state !== 'saved' || !!j.receipt || !!j.receiptTooLarge, { message: 'saved needs its receipt', path: ['receipt'] })
+  .refine((j) => j.state === 'waiting' || noRoom(j), NO_ROOM);
 
 const FullScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(true), frame: Int.min(1), rows: Rows, cols: z.literal(80), cells: Base64, colours: Base64, cursor: Cursor, table: z.string().min(1) });
 const PartScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(false), frame: Int.min(1), baseFrame: Int.min(1), changed: z.array(z.strictObject({ row: Count.max(49), cells: Base64, colours: Base64 })), cursor: Cursor });
@@ -470,6 +482,8 @@ export const LiveEvent = z.union([
   JobEvent,
   z.strictObject({ ...wire, t: z.literal('record'), op: z.literal('upsert'), rev: Int.min(1), formId: Id, key: z.string(), rowVersion: Int.min(1), hash: Sha, values: Vals }),
   z.strictObject({ ...wire, t: z.literal('record'), op: z.literal('delete'), rev: Int.min(1), formId: Id, key: z.string(), rowVersion: Int.min(1) }),
+  // The record changed and does not fit into a message, so what a page knew of it is old.
+  z.strictObject({ ...wire, t: z.literal('record'), op: z.literal('too_large'), rev: Int.min(1), formId: Id, key: z.string(), rowVersion: Int.min(1) }),
   z.strictObject({ ...wire, t: z.literal('bytes'), file: z.string().min(1), at: Count, hex: Hex }),
   z.strictObject({ ...wire, t: z.literal('power'), state: Power }),
   z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('driver'), mine: z.literal(false) }),
@@ -553,8 +567,8 @@ const Gone = z.strictObject({ file: z.string().min(1), rowNumber: Int.min(1), ke
 /** What an undo would do, made on a trial copy. The person says yes to exactly this: the record that goes, out of the book of expectedHead. */
 export const UndoPreview = z.strictObject({ previewId: Uuid, targetJobId: Uuid, expectedHead: Int.min(1), gone: z.array(Gone).length(1, 'exactly one record goes'), laterJobs: Count, endsAt: Moment });
 export type UndoPreview = z.infer<typeof UndoPreview>;
-/** What preview_undo answers. pending = a machine makes the preview now, so ask again. */
-export const PreviewAnswer = z.union([z.strictObject({ state: z.literal('pending') }), UndoPreview]);
+/** What preview_undo answers. Null and pending say the same: a machine makes the preview now, so ask again. */
+export const PreviewAnswer = z.union([z.null(), z.strictObject({ state: z.literal('pending') }), UndoPreview]);
 export type PreviewAnswer = z.infer<typeof PreviewAnswer>;
 
 // Function arguments, before adding the caller's credential. Every function takes the shop, and every client of ours always sends it.

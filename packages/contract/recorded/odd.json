@@ -156,6 +156,8 @@
     {"name": "the lease of somebody else is null", "schema": "LiveEvent", "from": "events/keyboard-other.json", "good": false, "set": {"lease": null}},
     {"name": "the values of a deleted record is null", "schema": "LiveEvent", "from": "events/record-delete.json", "good": false, "set": {"values": null}},
     {"name": "the cue of a key is null", "schema": "KeyStep", "from": "shapes/key-step.json", "good": false, "set": {"waitFor": null}},
+    {"name": "a device with a name of 80 letters", "schema": "ReceiptView", "from": "shapes/receipt-view.json", "good": true, "set": {"device": {"repeat": "\ud83d\ude00", "times": 80}}},
+    {"name": "a device with a name of 81 letters", "why": "CONTRACT.md, the other texts of a receipt", "schema": "ReceiptView", "from": "shapes/receipt-view.json", "good": false, "set": {"device": {"repeat": "a", "times": 81}}},
     {"name": "a receipt without its file", "why": "CONTRACT.md, The key of a record in a receipt: `file` is required in the view of an add, an edit and an undo", "schema": "ReceiptView", "from": "shapes/receipt-view.json", "good": false, "drop": ["file"]},
     {"name": "a receipt without its row counts", "schema": "ReceiptView", "from": "shapes/receipt-view.json", "good": true, "drop": ["rowsBefore", "rowsAfter"]},
     {"name": "an answer without a draft", "schema": "JobAnswer", "from": "shapes/job-answer.json", "good": true, "drop": ["draftId"]},

@@ -342,6 +342,9 @@ pub struct ReceiptView {
     /// A note and no proof: it never makes an entry Saved and never takes that away. Never an empty list.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_in_index: Option<Vec<NotInIndex>>,
+    /// How many more this person may know of. Only after a full list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_in_index_more: Option<u32>,
 }
 
 /// The old program lists a name only once in this index, and it lists the record `same_as`.
@@ -356,7 +359,9 @@ pub struct NotInIndex {
 impl Checked for ReceiptView {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.uuid(&self.job_id).need(self.rev > 0, "revisions start at 1");
+        r.uuid(&self.job_id)
+            .need(self.rev > 0, "revisions start at 1")
+            .need(self.device.chars().count() <= 80, "the name of a device is too long");
         for field in &self.fields {
             r.field_key(&field.key);
         }
@@ -384,11 +389,16 @@ impl Checked for ReceiptView {
             self.restricted.is_none() || (self.restricted == Some(true) && self.kind == JobKind::Edit),
             "only an edit can change a part that this person cannot see",
         );
+        let full = self.not_in_index.as_ref().is_some_and(|notes| notes.len() == 20);
+        r.need(self.not_in_index_more.is_none_or(|more| more > 0 && full), "more only after a full list");
         if let Some(notes) = &self.not_in_index {
             let mut once = BTreeSet::new();
-            r.need(!notes.is_empty(), "no note is no list")
+            r.need(!notes.is_empty() && notes.len() <= 20, "one note to 20, or no list")
                 .need(self.kind != JobKind::Restore, "a restore has no note about an index")
-                .need(notes.iter().all(|n| [&n.file, &n.key, &n.index, &n.same_as].iter().all(|t| !t.is_empty())), "a note with an empty name")
+                .need(
+                    notes.iter().all(|n| [&n.file, &n.key, &n.index, &n.same_as].iter().all(|t| !t.is_empty())),
+                    "a note with an empty name",
+                )
                 .need(
                     notes.iter().all(|n| n.key != n.same_as && (self.kind != JobKind::Undo || Some(&n.key) != self.gone_row_key.as_ref())),
                     "the note names two records, and the first is in the book",
