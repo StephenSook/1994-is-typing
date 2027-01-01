@@ -304,6 +304,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   async function openEntries({ shopId }: GuestShop, over: () => boolean) {
     outbox?.close();
+    outbox = undefined;
     if (!session.keepOutbox(shopId)) throw noRoom();
     async function readOwn(id: string) {
       const job = await questions.want(id);
@@ -574,7 +575,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     read: readNow,
     again() {
       failures = 0;
-      if (now.get().link === 'ended') { shop = null; outbox?.close(); outbox = undefined; drop({ page: null, shopId: undefined, failed: new Map() }); void start(); } else if (shop) open(); else void start();
+      if (now.get().link === 'ended') { shop = null; outbox?.close(); outbox = undefined; drop({ page: null, shopId: undefined, failed: new Map() }); }
+      // Only a start that came to its end has a shop on the page and a way out for its entries. One that found no room has neither.
+      if (outbox) open(); else void start();
     },
     close() {
       closed = true;
