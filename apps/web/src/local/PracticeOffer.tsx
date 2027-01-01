@@ -25,7 +25,7 @@ export function PracticeOffer({ why, problem, onStart }: PracticeOfferProps) {
   return (
     <div className="offer">
       <h2>{why}</h2>
-      <p role="status">{problem ? [t(WORDS[problem]), newBook ? t('newBookHint') : ''].filter(Boolean).join(' ') : t('practiceOffer')}</p>
+      <p role="status">{problem ? [t(WORDS[problem]), newBook ? t('newBookHint') : ''].filter(Boolean).join(' ') : import.meta.env.MODE === 'pages' ? null : t('practiceOffer')}</p>
       <button type="button" className="offer-start" onClick={(e) => { e.stopPropagation(); onStart(newBook); }}>
         {newBook ? t('buttonNewBook') : problem ? t('buttonRetry') : t('buttonPractice', { count: practiceSize })}
       </button>

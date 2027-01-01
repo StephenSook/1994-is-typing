@@ -28,7 +28,7 @@ export function LearnWindow({ form, old }: { form: Form; old: string }) {
             </li>
           ))}
         </ul>
-        <a href="/learn/" target="_blank" rel="noopener" style={{ display: 'inline-block', padding: '12px 6px' }}>{t('windowLearn')}</a>
+        <a href={import.meta.env.BASE_URL + 'learn/'} target="_blank" rel="noopener" style={{ display: 'inline-block', padding: '12px 6px' }}>{t('windowLearn')}</a>
       </div>
     </div>
   );

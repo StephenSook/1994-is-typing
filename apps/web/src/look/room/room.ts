@@ -83,7 +83,7 @@ export class Room {
     this.lastView = this.dials.view;
     this.motion = new Motion(() => this.draw(), options.clock);
     this.moves = new Moves(this.dials, this.motion, (e) => options.onEvent?.(e));
-    this.still = new StillStage(this.root, options.base ?? '/room/', this.dials.lamp ? 'day' : 'night');
+    this.still = new StillStage(this.root, options.base ?? import.meta.env.BASE_URL + 'room/', this.dials.lamp ? 'day' : 'night');
     this.flat = new FlatLayer(this.root.ownerDocument, options.now);
     this.still.stage.append(this.flat.root);
     this.flat.drawDisks(this.now.disks);
@@ -274,7 +274,7 @@ export class Room {
 
   private readonly open = async (canvas: HTMLCanvasElement): Promise<SceneStage> => {
     const [{ openScene }, pictures] = await Promise.all([import('./scene.ts'), this.still.pictures(this.places().frame)]);
-    return openScene(canvas, `${this.options.base ?? '/room/'}room.glb`, pictures, this.options.evenIfSlow);
+    return openScene(canvas, `${this.options.base ?? import.meta.env.BASE_URL + 'room/'}room.glb`, pictures, this.options.evenIfSlow);
   };
 
   /** Back to the still picture. It shows the same state, so nothing is lost. */

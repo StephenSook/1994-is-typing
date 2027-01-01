@@ -48,7 +48,8 @@ export const isSoftware = (name: string): boolean => NO_CHIP.test(name);
  */
 export function drawsWithoutChip(canvas = document.createElement('canvas')): boolean {
   const gl = canvas.getContext('webgl2');
-  if (!gl) return false;
+  // On Pages use the still room immediately when the browser has no WebGL.
+  if (!gl) return import.meta.env.MODE === 'pages';
   const more = gl.getExtension('WEBGL_debug_renderer_info');
   const name = String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   gl.getExtension('WEBGL_lose_context')?.loseContext();

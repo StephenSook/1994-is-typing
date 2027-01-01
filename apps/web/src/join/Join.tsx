@@ -23,6 +23,7 @@ export function Join({ words, invitation, session, ask, onIn }: Props) {
   const say = (title: string, more?: ReactNode, action?: ReactNode) => <Card words={words} title={title} action={action}>{more}</Card>;
   const home = <HomeLink quiet>{t('buttonHome')}</HomeLink>;
 
+  if (import.meta.env.MODE === 'pages') return say(t('notConnected'), <p>{t('practiceOffer')}</p>, <HomeLink>{t('practiceCopy')}</HomeLink>);
   if (!invitation) return say(t('joinNone'), <p>{t('joinNoneHint')}</p>, <HomeLink>{t('buttonHome')}</HomeLink>);
   if (!ask) return say(t('notConnected'), <p>{t('practiceOffer')}</p>, <HomeLink>{t('practiceCopy')}</HomeLink>);
   // An invitation works once. In a window that forgets everything it would be used up for nothing.

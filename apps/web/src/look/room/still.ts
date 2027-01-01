@@ -15,7 +15,7 @@ const SIZES = '(min-width: 3840px) and (min-height: 2316px) 6720px, (min-width: 
 export const stillFile = (base: string, light: Light, width: number | 'phone', kind: Kind) => `${base}room-${light}-${width}.${kind}`;
 
 /** Put this in the page itself, so that the room is there before any script. */
-export function stillHtml(base = '/room/', light: Light = 'day'): string {
+export function stillHtml(base = (import.meta.env?.BASE_URL ?? '/') + 'room/', light: Light = 'day'): string {
   const set = (kind: Kind) => WIDTHS.map((w) => `${stillFile(base, light, w, kind)} ${w}w`).join(', ');
   return `<picture class="backroom-still" data-light="${light}">`
     + `<source media="(max-width: 767.98px)" type="image/avif" srcset="${stillFile(base, light, 'phone', 'avif')}">`
@@ -26,7 +26,7 @@ export function stillHtml(base = '/room/', light: Light = 'day'): string {
 }
 
 /** What goes inside the element with class "backroom". */
-export const roomHtml = (base = '/room/', light: Light = 'day') => `<div class="backroom-stage"><div class="backroom-picture">${stillHtml(base, light)}</div></div>`;
+export const roomHtml = (base = (import.meta.env?.BASE_URL ?? '/') + 'room/', light: Light = 'day') => `<div class="backroom-stage"><div class="backroom-picture">${stillHtml(base, light)}</div></div>`;
 
 /** The pictures the 3D room throws on its shapes: the part of the still that a window shows, and the glow. */
 export interface Pictures {

@@ -99,8 +99,13 @@ export class Sounds {
   private readonly seen = (): void => {
     if (!this.ctx) return;
     this.engine?.silence();
-    if (document.hidden) void this.ctx.suspend();
-    else if (!this.state.muted) void this.ctx.resume().then(this.begin, () => undefined);
+    // Firefox can close the audio context during a reload before suspension finishes.
+    if (document.hidden) {
+      const suspended = this.ctx.suspend();
+      if (import.meta.env.MODE === 'pages') void suspended.catch((error: DOMException) => {
+        if (error.name !== 'InvalidStateError') throw error;
+      });
+    } else if (!this.state.muted) void this.ctx.resume().then(this.begin, () => undefined);
   };
 
   private change(to: Loudness): void {

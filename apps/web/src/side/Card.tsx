@@ -21,4 +21,4 @@ export function Card({ words, title, children, action }: { words: Said; title?: 
   );
 }
 
-export const HomeLink = ({ children, quiet }: { children: string; quiet?: boolean }) => <a className={quiet ? 'side-quiet' : 'side-main'} href="/">{children}</a>;
+export const HomeLink = ({ children, quiet }: { children: string; quiet?: boolean }) => <a className={quiet ? 'side-quiet' : 'side-main'} href={import.meta.env?.BASE_URL ?? '/'}>{children}</a>;

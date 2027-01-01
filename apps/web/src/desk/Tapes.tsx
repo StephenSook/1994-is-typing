@@ -26,7 +26,7 @@ export function Tapes({ night, onNight, sound, onSound, onSit, onLook, onCut, pl
       {!onLook && <button type="button" aria-pressed={sound} onClick={() => onSound(!sound)}><span>{t('buttonSound')}</span></button>}
       <button type="button" data-tape="power" disabled={!onCut} onClick={onCut}><span>{t('buttonPower')}</span></button>
       {/* A small paper label beside the tapes. It opens a tab of its own, so the old computer stays as it is. */}
-      <a href="/proof/" target="_blank" rel="noopener"><span>{t('howKnow')}</span></a>
+      <a href={import.meta.env.BASE_URL + 'proof/'} target="_blank" rel="noopener"><span>{t('howKnow')}</span></a>
     </div>
   );
 }

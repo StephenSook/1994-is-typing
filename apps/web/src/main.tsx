@@ -13,7 +13,7 @@ Object.assign(globalThis, { __zod_globalConfig: { jitless: true } });
 const root = document.getElementById('root');
 if (root) {
   document.documentElement.dataset.commit = __COMMIT__;
-  const where = addresses(import.meta.env, location.href);
+  const where = import.meta.env.MODE === 'pages' ? null : addresses(import.meta.env, location.href);
   const begin = () => {
     const session = openSession();
     return { session, store: openNow(atRest(!!where, session.mine(), session.toGo())) };

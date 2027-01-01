@@ -21,7 +21,7 @@ export function whyNone({ now }: Pick<DeskState, 'now'>, t: Said['t']): string {
     case 'opening': return t('noAnswer');
     case 'ended': return t('droppedHint');
     case 'old': return t('old_app');
-    default: return t('notConnected');
+    default: return t(import.meta.env.MODE === 'pages' ? 'practiceCopy' : 'notConnected');
   }
 }
 

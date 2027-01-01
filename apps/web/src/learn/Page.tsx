@@ -53,7 +53,7 @@ export function Page({ session, words, draftWord }: Props) {
   return (
     <>
       <header className="top">
-        <p><a href="/"><bdi dir="ltr">{brand}</bdi></a></p>
+        <p><a href={import.meta.env.BASE_URL}><bdi dir="ltr">{brand}</bdi></a></p>
         {draftWord && <p className="draft">{draftWord}</p>}
       </header>
       <main ref={page} data-now={s.now} data-stage={s.stage}>

@@ -14,8 +14,8 @@ const SMALL = {
 /** A visitor who turned the lamp off last time never sees it on again for a moment. */
 const DARK = `try{if(localStorage['1994:set:night']==='on'){const r=document.getElementById('room-first');r.innerHTML=r.innerHTML.replaceAll('room-day','room-night').replace('${SMALL.day}','${SMALL.night}')}}catch{}`;
 
-export const firstRoom = () =>
-  `<div id="room-first" class="backroom">${roomHtml()
+export const firstRoom = (base = '/') =>
+  `<div id="room-first" class="backroom">${roomHtml(base + 'room/')
     .replace(/<source media="\(max-width: 767\.98px\)"[^>]*>/g, '')
     .replace('data-light="day">', `data-light="day"><source media="${LATER}" srcset="${DOT}">`)
     .replace('class="backroom-picture"', `class="backroom-picture" style="background:url(data:image/webp;base64,${SMALL.day}) 0 0/100% 100%"`)

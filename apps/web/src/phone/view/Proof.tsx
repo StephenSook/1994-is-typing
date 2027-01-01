@@ -38,7 +38,7 @@ export function Proof({ receipt, fields }: { receipt: ReceiptView; fields: reado
           </>
         )}
         {/* In a tab of its own, so the entry and the old computer stay as they are. */}
-        <a className="checks-how" href="/proof/" target="_blank" rel="noopener">{t('howKnow')}</a>
+        <a className="checks-how" href={import.meta.env.BASE_URL + 'proof/'} target="_blank" rel="noopener">{t('howKnow')}</a>
       </div>
     </div>
   );
