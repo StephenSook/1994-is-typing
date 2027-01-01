@@ -41,7 +41,17 @@ pub fn identity(file: &str, c: &Column, key: &str) -> String {
 /// What a person, or the index of a program, can take for the same key: another case, or spaces at the ends.
 fn looks(file: &str, c: &Column, key: &str) -> String {
     let name = identity(file, c, key);
-    if by_value(file, c) { name } else { name.trim().to_uppercase() }
+    if by_value(file, c) { name } else { name.trim().chars().map(capital).collect() }
+}
+
+/// The capital of a letter, when the two are one pair. One letter stays one letter, as in the old program, which changes one
+/// byte at a time: the German sharp s has no capital there, and the Turkish i without a dot is not the i with one.
+pub fn capital(c: char) -> char {
+    let mut all = c.to_uppercase();
+    match (all.next(), all.next()) {
+        (Some(big), None) if big.to_lowercase().eq([c]) => big,
+        _ => c,
+    }
 }
 
 /// Compare additions with one another and with every old name, even a name removed in this visit.
@@ -92,4 +102,20 @@ pub fn brought(c: &Column, map: &FormMap, at_desk: bool, change: &RowChange) -> 
         return Err(reason("key", &change.file, NOT_AS_WRITTEN));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::capital;
+
+    /// Every letter that any of our tables has, and the Turkish ones, which change into the capital of another letter.
+    #[test]
+    fn a_letter_has_one_capital_or_none() {
+        let word = |s: &str| s.chars().map(capital).collect::<String>();
+        assert_eq!(word("straße, ÿ é ñ я ω"), "STRAßE, Ÿ É Ñ Я Ω");
+        assert_eq!(word("ıİiI ŉ ǰ ﬁ ſ ς"), "ıİII ŉ ǰ ﬁ ſ ς");
+        for c in ('\0'..='\u{ffff}').filter(|c| c.is_alphabetic()) {
+            assert!(capital(c) == c || capital(c).to_lowercase().eq([c]), "{c}");
+        }
+    }
 }

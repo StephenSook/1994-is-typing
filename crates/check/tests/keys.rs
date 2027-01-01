@@ -353,3 +353,39 @@ fn no_letter_has_two_bytes() {
         }
     }
 }
+
+/// The person in the last old row is called `old`, and the new one is called `new`.
+fn two_people(old: &str, new: &str) -> Result<(), &'static str> {
+    let (mut input, mut parent, mut after) = replay("alankar");
+    input.map.text.proven_letters += "ßµ";
+    let table = text::Table::by_name(&input.map.text.storage.table).expect("table");
+    let bytes = |name: &str| name.chars().map(|c| table.byte(c).expect("letter")).collect::<Vec<u8>>();
+    let end = parent.files["ADDRESS.TRP"].len() - 1;
+    let width = after.files["ADDRESS.TRP"].len() - parent.files["ADDRESS.TRP"].len();
+    let write = |book: &mut BookSource, row: usize, name: &str| {
+        let cell = &mut book.files.get_mut("ADDRESS.TRP").expect("people")[row + 36..row + 76];
+        cell.fill(b' ');
+        cell[..bytes(name).len()].copy_from_slice(&bytes(name));
+    };
+    write(&mut parent, end - width, old);
+    write(&mut after, end - width, old);
+    write(&mut after, end, new);
+    let mut i = serde_json::to_value(&input).expect("input");
+    i["job"]["values"]["name"] = new.into();
+    ["asked", "found", "screenReadback"].iter().for_each(|k| i["draft"][k]["name"] = new.into());
+    ["askedBytes", "foundBytes"].iter().for_each(|k| i["draft"][k]["name"] = text::raw_hex(&bytes(new)).into());
+    answer(&serde_json::from_value(i).expect("input"), &parent, &after, new)
+}
+
+/// The old program changes one byte at a time. It never makes two letters of one, and it knows nothing of Unicode.
+#[test]
+fn one_letter_stays_one_letter_in_a_key() {
+    for (one, other) in [("Weiss", "Weiß"), ("WEISS", "Weiß"), ("Groszmann", "Großmann"), ("µ", "M")] {
+        assert_eq!(two_people(one, other), Ok(()), "{one}, then {other}");
+        assert_eq!(two_people(other, one), Ok(()), "{other}, then {one}");
+    }
+    for (one, other) in [("Weiß", "WEIß"), ("Müller", "MÜLLER"), ("Émile", "émile"), ("Großmann", "großmann")] {
+        assert_eq!(two_people(one, other), Err("key"), "{one} and {other}");
+        assert_eq!(two_people(other, one), Err("key"), "{other} and {one}");
+    }
+}
