@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-31",
+  "tool": "Claude Code",
+  "skill": "aws-amplify",
+  "skillVersion": 3,
+  "rows": [
+    "5"
+  ],
+  "commit": "989e9de33388249774b5f2bd42db4363f8e8ae71",
+  "used": [
+    "Gen 3 migration names, order and one transaction for each file",
+    "Grants, row level security and functions in a schema that the Data API does not serve",
+    "Error codes that become HTTP status numbers"
+  ]
+}
