@@ -374,6 +374,10 @@ fn save(page: &Page, place: usize) -> Next {
     if let Some(stop) = question.area.as_ref().and_then(|_| dangerous(page, &question)) {
         return stop;
     }
+    // The same for its own question: a Save button can stand beside "Print a receipt?".
+    if question.framed && words::about_printing(&question.words) {
+        return Soon(Action::NeedsPerson(format!("the save question is also about the printer: {}", page.told(&question.words))));
+    }
     match page.check(question.area.as_ref()) {
         // Words that always stand on the form do not say that the program took the last box.
         Ok(()) if question.area.is_none() && in_the_last_box => stuck(page, all - 1),
@@ -395,7 +399,7 @@ fn leave(page: &Page, place: usize) -> Next {
     match page.plan.map.leave_keys.get(place) {
         None => left(page),
         // While the form stands there, a new question on it must not get a key that was meant for the form.
-        Some(_) if page.has_title() && page.news().contains('?') => still_open(page),
+        Some(_) if page.has_title() && page.asks().is_some() => still_open(page),
         Some(s) if due(page, s) => press(page, &s.press, phase(Step::Leave, place + 1)),
         Some(s) => waiting_for(s),
     }
@@ -449,11 +453,17 @@ fn reopen(page: &Page, place: usize) -> Next {
 }
 
 fn compare(page: &Page) -> Next {
-    let Some(wrong) = page.first_wrong() else { return Do(Action::ScreenVerified(page.evidence()), DONE) };
     // "New number! Shall I add it?" means here that the record is not in the book. No key of the map belongs to that.
+    // It is looked at first, because every value can still stand there from the typing.
     let mut answers = page.plan.map.after_save_answers.iter();
     if let Some(question) = answers.find_map(|a| page.find(&a.when_shown, a.line.as_ref())) {
         return Soon(unsure(format!("the old program does not find the new record: {}", page.told(&question.words))));
     }
-    Later(unsure(format!("the record was opened again, and the box {} shows something else", name(page, wrong))))
+    if let Some(wrong) = page.first_wrong() {
+        return Later(unsure(format!("the record was opened again, and the box {} shows something else", name(page, wrong))));
+    }
+    if let Some(news) = page.asks() {
+        return Later(unsure(format!("the record was opened again, and the old program asks something: {news}")));
+    }
+    Do(Action::ScreenVerified(page.evidence()), DONE)
 }

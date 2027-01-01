@@ -555,3 +555,37 @@ fn fill_signs_around_a_value_are_blanks() {
     let (mut w, page) = drawn_start("cloud", "dhpos", &values);
     unsure(&w.until(&page.put(4, 0, "──────────────")), "not empty");
 }
+
+/// The real form of Alankar with a DRAWN window: a Save button, and words about the printer.
+#[test]
+fn a_save_question_about_the_printer_is_for_a_person() {
+    let (mut w, full) = drawn_form("alankar", &sample("alankar"));
+    let end = w.until(&window(&full, (9, 18), 44, "- Notice", &["Print a receipt?", "", "[Save]   [Cancel]", ""]));
+    assert!(matches!(&end, Action::NeedsPerson(why) if why.contains("printer")), "{end:?}");
+}
+
+/// The recorded page of the opened record, with a question DRAWN on its message line. Every value stands there.
+#[test]
+fn values_beside_an_open_question_are_no_proof() {
+    let on = |row, words: &str| recorded(15217).put(row, 12, &format!("{words:<66}"));
+    let cases = [
+        (on(23, "Cliente nao cadastrado. Inclui? S/N"), "asks something"),
+        // Below the line that always stands there.
+        (on(24, "Cliente nao cadastrado. Inclui? S/N"), "asks something"),
+        (on(23, "Codigo novo! Deseja cadastrar <S>im <N>ao S"), "does not find the new record"),
+        (recorded(15217), ""),
+    ];
+    for (page, why) in cases {
+        let mut w = Watch::sccv();
+        w.walk(&to_the_save_question());
+        w.walk(&to_the_file_check());
+        w.walk(&[(13416, Action::Key(ENTER))]);
+        assert_eq!(w.until(&recorded(14545)), Action::Key(text("23")));
+        assert_eq!(w.until(&recorded(15217).at(8, 26)), Action::Key(ENTER));
+        if why.is_empty() {
+            assert!(matches!(w.until(&page), Action::ScreenVerified(_)));
+        } else {
+            unsure(&w.until(&page), why);
+        }
+    }
+}
