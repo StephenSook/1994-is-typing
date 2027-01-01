@@ -5,17 +5,26 @@
   scripts/deploy --env production --yes-production
   scripts/deploy --check URL [--commit ID]   only compare an address with a commit
 
-The build writes the SHA-256 of every file to target/deploys/<commit>.sha256. --check uses that list. When there is none, it builds the commit again.
+The list of files always comes from a build of this run. --check builds the commit again, with the same settings in the environment.
+How it ends: 0 = every file of the build was compared and is right, 1 = something is wrong, 3 = not finished, so nobody knows.
 """
-import argparse, concurrent.futures, gzip, hashlib, http.client, os, pathlib, posixpath, re, subprocess, sys, tarfile, tempfile, textwrap, time, urllib.error, urllib.parse, urllib.request, zlib
+import argparse, concurrent.futures, gzip, hashlib, html, http.client, os, pathlib, re, subprocess, sys, tarfile, tempfile, textwrap, time, urllib.error, urllib.parse, urllib.request, zlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+SITE = "https://site.invalid/"  # stands for the address while there is none
 ENCODINGS = ["identity", "gzip", "gzip, deflate, br, zstd"]  # the last one is what a browser asks for: the edge keeps a copy of its own for it
-REST = 60  # seconds for the files that the first page does not need
+TIME = 60  # seconds to compare all files
+AT_ONCE = 24  # answers that are waited for side by side
 # What may be shown of the words of AWS. Everything else can hold an account, a key or a signed address.
-SHOWN = re.compile(r"(?:(?:→|✓|✗) )?(?:Uploading files|Files uploaded in [\d.]+s|Queued\.\.\.|In progress\.\.\.|Built in [\d.]+s|Deployed in [\d.]+s|Deployment \w+!? \([\d.]+s\)"
-                   r"|DeploymentID \w{1,20} created in Environment \w+!)")
+TOOK = r"(?:\d+m )?[\d.]+ ?s(?:econds)?"
+SHOWN = re.compile(rf"(?:(?:→|✓) )?(?:Uploading files|Files uploaded in {TOOK}|Queued\.\.\.|In progress\.\.\.|Built in {TOOK}|Deployed in {TOOK}|Deployment succeeded!(?: \({TOOK}\))?"
+                   rf"|Migrations applied in {TOOK} \(\d+ applied, \d+ skipped\)|DeploymentID \w{{1,20}} created in Environment \w+!)")
+# Said in our own words, because the rest of such a line is not ours to show.
+WARNED = {re.compile("Security lint NOT run", re.I): "WARNING: the security check of the database did NOT run. It needs psql 16 or a local image"}
 FAILED = re.compile(r"An error occurred \(\w+\) when calling the \w+ operation")
+# A step that failed, whatever the exit code says.
+BROKEN = re.compile(rf"✗ (Files uploaded|Built|Migrations applied|Deployed|Deployment)\b|(Deployment) (?!succeeded)\w+! \({TOOK}\)|(Deployment) (?:failed|cancell?ed)\b", re.I)
+STAMP = re.compile(rb"""<meta\b[^>]*\bname=["']?commit\b[^>]*>""", re.I)
 
 
 def run(*cmd, cwd=None, env=None, quiet=True):
@@ -24,9 +33,9 @@ def run(*cmd, cwd=None, env=None, quiet=True):
 
 
 def shown(url):
-    """Only the host and the path. The rest of an address can be a signature or a password."""
+    """Only the scheme and the host. The rest of an address can be a signature or a password."""
     parts = urllib.parse.urlsplit(url)
-    return f"{parts.scheme}://{parts.hostname}{f':{parts.port}' if parts.port else ''}{parts.path}"
+    return f"{parts.scheme}://{parts.hostname}"
 
 
 def get(url, encoding):
@@ -77,18 +86,26 @@ def built(commit):
     files = {p.relative_to(dist).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(dist.rglob("*")) if p.is_file()}
     if "index.html" not in files:
         sys.exit("the build made no page")
-    kept = list_of(commit)
-    kept.parent.mkdir(parents=True, exist_ok=True)
-    kept.write_text("".join(f"{sha}  {name}\n" for name, sha in files.items()))
-    print(f"{len(files)} files built from {commit[:12]}, their SHA-256 is in {kept.relative_to(ROOT)}")
+    if not stamped((dist / "index.html").read_bytes(), commit):
+        sys.exit(f"the page of the build does not name {commit[:12]} exactly once")
+    if gone := sorted(f"{need}, named by {name}" for name in files for need in needs(SITE, name, (dist / name).read_bytes()) - set(files)):
+        sys.exit("the build has no such file: " + "; ".join(gone[:8]))
+    print(f"{len(files)} files built from {commit[:12]}")
     return folder, dist, files
 
 
-def list_of(commit):
-    return ROOT / "target" / "deploys" / f"{commit[:12]}.sha256"
+def stamped(page, commit):
+    """Does the page name this commit, once, and no other?"""
+    stamps = STAMP.findall(page)
+    return len(stamps) == 1 and re.findall(rb"""\bcontent=["']?([^"'\s>]*)""", stamps[0]) == [commit[:12].encode()]
 
 
-def needs(name, body):
+def address(site, name):
+    """Where a browser finds this file."""
+    return urllib.parse.urljoin(site, "/" + urllib.parse.quote(re.sub(r"(^|/)index\.html$", r"\1", name)))
+
+
+def needs(site, name, body):
     """The files of the site that this one cannot do without: what a page or a style names, and what a script imports before it begins."""
     text = body.decode(errors="replace")
     if name.endswith(".html"):
@@ -99,58 +116,65 @@ def needs(name, body):
         found = re.findall(r'url\(["\']?([^"\')]+)', text)
     else:
         found = []
-    out = set()
+    out, here = set(), urllib.parse.urlsplit(site)
     for link in found:
-        # Another site, a picture inside the page, or a place in the same page.
-        if re.match(r"[a-z]+:|//|#", link, re.I):
+        # As a browser does it. What is left out is another site, or a picture inside the page.
+        to = urllib.parse.urlsplit(urllib.parse.urljoin(address(site, name), html.unescape(link) if name.endswith(".html") else link))
+        if link.startswith("#") or (to.scheme, to.netloc) != (here.scheme, here.netloc):
             continue
-        path = posixpath.normpath(posixpath.join("/", posixpath.dirname(name), re.split(r"[?#]", link)[0])).lstrip("/")
-        out.add(posixpath.join(path, "index.html") if link.endswith("/") else path)
+        path = urllib.parse.unquote(to.path).lstrip("/")
+        out.add(path + "index.html" if path == "" or path.endswith("/") else path)
     return out
 
 
-def check(url, files):
-    """Compares the bytes that the address serves with the list. Gives what is wrong, the files of the first page, the other files that are right, and those that there was no time for."""
-    parts = urllib.parse.urlsplit(url)
-    asset = lambda name: parts._replace(path=parts.path.rstrip("/") + "/" + urllib.parse.quote(name.removesuffix("index.html") if name == "index.html" or name.endswith("/index.html") else name), fragment="").geturl()
+def check(url, files, commit):
+    """Compares the bytes that the address serves with the list. Gives what is wrong, the files of the first page, the other files that are right, and the open ones: no answer, or no time."""
+    site = urllib.parse.urlsplit(url)._replace(path="/", query="", fragment="").geturl()
+    end = time.monotonic() + TIME
 
     def look(name, encoding):
-        """The bytes, and what is wrong with them."""
-        status, kind, body = get(asset(name), encoding)
+        """The bytes, and what is wrong with them. Neither: nobody knows."""
+        if time.monotonic() >= end:
+            return None, None
+        # Only the page itself is asked for with the words behind the address. A browser does not send them along for the other files.
+        status, kind, body = get(url if name == "index.html" else address(site, name), encoding)
         said = f"{name} ({encoding}): "
+        if isinstance(status, str):
+            return None, None
         if status != 200:
             return None, f"{said}status {status}"
         raw = unpacked(kind, body)
         if raw is None:
             return None, f"{said}unreadable {kind[:20]} form"
+        if name == "index.html" and not stamped(raw, commit):
+            other = re.search(rb'name="commit" content="(\w{1,40})"', raw)
+            return None, f"{said}the page does not name {commit[:12]} exactly once" + (f", from commit {other[1].decode()}" if other else "")
         if hashlib.sha256(raw).hexdigest() == files[name]:
             return raw, None
-        commit = re.search(rb'name="commit" content="(\w{1,40})"', raw)
         page = raw.lstrip()[:9].lower() == b"<!doctype" and not name.endswith(".html")
-        return None, f"{said}other bytes than the build, {len(raw)} of them" + (f", from commit {commit[1].decode()}" if commit else "") + (", a page of HTML in the place of a file" if page else "")
+        return None, f"{said}other bytes than the build, {len(raw)} of them" + (", a page of HTML in the place of a file" if page else "")
 
-    bad, first, todo = [], {"index.html"}, {"index.html"}
-    with concurrent.futures.ThreadPoolExecutor(12) as pool:
+    bad, right, first, todo = [], set(), set(), {"index.html"}
+
+    def compare(some, forms):
+        """Each file in each form. Gives what the right ones need."""
+        jobs = {name: [pool.submit(look, name, e) for e in forms] for name in sorted(some)}
+        named = set()
+        for name, its in jobs.items():
+            answers = [job.result() for job in its]
+            bad.extend(wrong for _, wrong in answers if wrong)
+            if all(raw is not None for raw, _ in answers):
+                right.add(name)
+                named |= needs(site, name, answers[0][0])
+        return named
+
+    with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
         while todo:
-            jobs = {(name, e): pool.submit(look, name, e) for name in sorted(todo) for e in ENCODINGS}
-            named = set()
-            for (name, e), job in jobs.items():
-                raw, wrong = job.result()
-                if wrong:
-                    bad.append(wrong)
-                elif e == "identity":
-                    named |= needs(name, raw)
-                    if name.endswith(".html"):
-                        bad += [f"{gone}: named by {name}, but the build has no such file" for gone in sorted(needs(name, raw) - set(files))]
-            todo = (named & set(files)) - first
             first |= todo
-        if bad:
-            return bad, sorted(first), [], []
-        end = time.monotonic() + REST
-        rest = sorted(set(files) - first)
-        answers = list(pool.map(lambda name: look(name, ENCODINGS[-1]) if time.monotonic() < end else None, rest))
-    bad += [a[1] for a in answers if a and a[1]]
-    return bad, sorted(first), [n for n, a in zip(rest, answers) if a and not a[1]], [n for n, a in zip(rest, answers) if not a]
+            todo = compare(todo, ENCODINGS) - first
+        if not bad:
+            compare(set(files) - first, ENCODINGS[-1:])
+    return bad, sorted(first & right), sorted(right - first), sorted(set(files) - right)
 
 
 def names(title, all_of_them):
@@ -168,8 +192,8 @@ def main():
         a.error("--commit requires --check")
     if o.check is not None and (o.env or o.yes_production):
         a.error("--check only looks. It takes no --env and no --yes-production")
-    if o.check is not None and not re.match(r"https?://[^/\s]+", o.check):
-        a.error("--check needs a whole address")
+    if o.check is not None and not re.fullmatch(r"https?://[^/?#\s]+/?(?:\?[^#\s]*)?", o.check):
+        a.error("--check needs the whole address of the site, without a path")
     if o.yes_production and o.env != "production":
         a.error("--yes-production goes with --env production")
     o.env = o.env or "preview"
@@ -183,23 +207,24 @@ def main():
         folder, dist, files = built(commit)
         with folder:
             o.check = send(dist, o.env, folder.name)
-    elif list_of(commit).exists():
-        files = {name: sha for sha, name in (line.split("  ", 1) for line in list_of(commit).read_text().splitlines())}
-        print(f"compared with the list of the build, {list_of(commit).relative_to(ROOT)}")
     else:
         folder, _, files = built(commit)
         folder.cleanup()
     for n in range(1, 7):
-        bad, first, rest, late = check(o.check, files)
-        if not bad:
+        bad, first, rest, late = check(o.check, files, commit)
+        if not bad and not late:
             names("the first page, each file as plain, gzip and browser form, has the bytes of the build", first)
             names("other files, in the browser form, with the bytes of the build", rest)
-            if late:
-                names(f"NOT COMPARED, {REST} seconds were over", late)
             print(f"OK {shown(o.check)} serves {commit[:12]}, {len(first) + len(rest)} of {len(files)} files compared")
             return
-        print(f"  try {n}: " + "; ".join(bad[:8]) + (f"; and {len(bad) - 8} more" if len(bad) > 8 else ""), flush=True); time.sleep(10)
-    sys.exit("NOT OK")
+        what = bad or [f"{len(late)} files without an answer"]
+        print(f"  try {n}: " + "; ".join(what[:8]) + (f"; and {len(what) - 8} more" if len(what) > 8 else ""), flush=True)
+        if n < 6:
+            time.sleep(10)
+    if bad:
+        sys.exit("NOT OK")
+    names(f"NOT FINISHED, {len(files) - len(late)} of {len(files)} files compared. Open", late)
+    sys.exit(3)
 
 
 def send(dist, env, copy):
@@ -208,22 +233,28 @@ def send(dist, env, copy):
     # In the copy, so the settings file of the same commit goes with it.
     done = subprocess.run(cmd, cwd=copy, env={**os.environ, "AWS_PAGER": "", "AWS_AMPLIFY_TELEMETRY": "0"}, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     lines = [line.strip() for line in (done.stdout + "\n" + done.stderr).splitlines() if line.strip()]
-    hidden = 0
+    hidden, broken = 0, []
     for line in lines:
         if SHOWN.fullmatch(line):
             print("  aws:", line)
+        elif warned := [words for mark, words in WARNED.items() if mark.search(line)]:
+            print("  aws:", *warned)
         elif wrong := FAILED.search(line):
-            print("  aws:", wrong[0])
+            broken.append(wrong[0])
+        elif step := BROKEN.search(line):
+            broken.append(f"this step failed: {next(filter(None, step.groups()))}")
         else:
             hidden += 1
+    for words in broken:
+        print("  aws:", words)
     print(f"  aws: {hidden} more lines, not shown because they can hold private values")
-    if done.returncode:
+    if done.returncode or broken:
         sys.exit(f"the deploy failed, aws ended with {done.returncode}")
     # A first deploy says "URL Pending" and gives it at the end. The address of a backend is not the page.
-    found = [u for u in re.findall(r"https://[\w.-]+?\.amplify\.app", done.stdout) if not u.endswith(".backend.amplify.app")]
-    if not found:
-        sys.exit("the deploy gave no address")
-    return found[-1]
+    found = {u.lower() for u in re.findall(r"https://[\w.-]+?\.amplify\.app(?![\w-]|\.\w)", done.stdout) if not u.endswith(".backend.amplify.app")}
+    if len(found) != 1:
+        sys.exit(f"the deploy gave {len(found) or 'no'} address{'es, and only one can be the page' if found else ''}")
+    return found.pop()
 
 
 if __name__ == "__main__":

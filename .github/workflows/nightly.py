@@ -23,32 +23,37 @@ DULL = r"(?:^java\.lang\.AssertionError: |\n\u21b3 )never happened: (.+)|^expect
 
 class Kind:
     """How to play some days, how to see that the test began and that the days were really played, where a failure names its day, and why it broke without one.
-    ends = the last words of a test that failed and came to its own end, all of them, with its own count of failures in them."""
+    ends = the last words of a test that failed and came to its own end, all of them, with its own count of failures in them.
+    done = the last words of one that was good, with the number of tests that there are."""
 
-    def __init__(self, folder, runs, command, env, began, played, bad, why, ends=None, report=None):
+    def __init__(self, folder, runs, command, env, began, played, bad, why, done, ends=None, report=None):
         self.folder, self.runs, self.command, self.env = folder, runs, command, env
-        self.began, self.played, self.bad, self.why, self.ends, self.report = began, played, bad, why, ends, report
+        self.began, self.played, self.bad, self.why, self.done, self.ends, self.report = began, played, bad, why, done, ends, report
 
 
 KINDS = {
     "android": Kind(
         "apps/android", 2500, ["./gradlew", "--console=plain", ":app:testDebugUnitTest", "--tests", "*RandomTest", "--rerun"],
         ("RUNS", "FIRST"), r"<testcase ", r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)", r'<failure message="([^"]*)"',
+        r'\nBUILD SUCCESSFUL in .*\n\d+ actionable tasks?: .*\n(?:Configuration cache entry \w+\.\n)?\s*<\?xml .*\n<testsuite name="typing1994\.RandomTest" tests="1" skipped="0" failures="0" errors="0" (?:(?!<failure|<error|<skipped)[\s\S])*</testsuite>\s*\Z',
         r"\nFAILURE: Build failed with an exception\.\n\n\* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'\.\n> There were failing tests\. See the report at: .*\n\n\* Try:\n(?:> .*\n)+"
         r'\nBUILD FAILED in .*\n\d+ actionable tasks?: .*\n(?:Configuration cache entry \w+\.\n)?\s*<\?xml .*\n<testsuite name="typing1994\.RandomTest" tests="1" skipped="0" failures="(1)" errors="0" [\s\S]*</testsuite>\s*\Z',
         "app/build/test-results/testDebugUnitTest/TEST-typing1994.RandomTest.xml"),
     "iphone": Kind(
         ".", 3000, ["swift", "test", "--package-path", "apps/ios/Kit", "--filter", "RandomTests"],
         ("RUNS", "FIRST"), r"Test no_day_breaks_a_promise\(\) started", r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)", r"(?:recorded an issue at \S+|Fatal error:|(?m:^)error:) (.*(?:\n\u21b3 .*)?)",
+        r"\n\S+ Test run with 1 test in 1 suite passed after \S+ seconds\.\s*\Z",
         r"\n\S+ Test run with 1 test in 1 suite failed after \S+ seconds with (\d+) issues?\.\nNote: Some test targets reported failures:\n  - KitTests \(Swift Testing\)\s*\Z"),
     "web": Kind(
         ".", 4000, ["pnpm", "--filter", "web", "exec", "vitest", "run", "test/whole/whole.test.ts", "--reporter=verbose"],
         ("WHOLE_RUNS", "WHOLE_SEED"), r"[\u2713\u00d7].* random stories", r'[\u2713\u00d7].*\b{runs} random stories[\s\S]*\["status \w+",(\d+)\]', r"\bseed (\d+), after", r"(?m)^ +\u2192 (.*)",
+        r"\n Test Files  1 passed \(1\)\n +Tests  1 passed \(1\)\n +Start at .*\n +Duration .*\n\s*\[\[.*\]\]\s*\Z",
         r"\n Test Files  1 failed \(1\)\n +Tests  (1) failed \(1\)\n +Start at .*\n +Duration .*\n\n(?:undefined\n)?(?:/.*:\n)?.*ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL.* Command failed with exit code 1: vitest run .*\n\s*\[\[.*\]\]\s*\Z"),
     # One start number is one long walk here. A failure names the round, and the walk up to that round repeats it.
     "rust": Kind(
         ".", 400_000, ["rustup", "run", "stable", "cargo", "test", "--release", "--locked", "-p", "check", "--test", "random_saves", "--", "--nocapture"],
-        ("RANDOM_SAVES", "RANDOM_SEED"), r"(?m)^running \d+ tests", r"\b{runs} saves, (\d+) accepted", r"WRONG .*\(round (\d+)\)", r"panicked at (.*)"),
+        ("RANDOM_SAVES", "RANDOM_SEED"), r"(?m)^running \d+ tests", r"\b{runs} saves, (\d+) accepted", r"WRONG .*\(round (\d+)\)", r"panicked at (.*)",
+        r"\ntest result: ok\. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in [\d.]+s\s*\Z"),
 }
 
 
@@ -92,6 +97,11 @@ def play(kind, runs, first, limit=None):
     if report and report.exists() and report.stat().st_mtime_ns != before:
         said += "\n" + report.read_text(encoding="utf-8", errors="replace")
     return code, said
+
+
+def finished(kind, runs, said):
+    """Good to the end: as many days as were asked for, and then the last words of a good test. A green command that was cut off before them proves nothing."""
+    return bool(counted(kind, runs, said) and re.search(kind.done, said))
 
 
 def reason(kind, said):
@@ -150,11 +160,11 @@ def night(name, kind, runs, first):
     print(said[-20_000:])
     took = f"{time.monotonic() - start:.0f} s"
     what = f"{name}: {runs} from {first}"
-    if code == 0 and counted(kind, runs, said):
+    if code == 0 and finished(kind, runs, said):
         tell(f"{what}, all good, {took}.")
         return 0
     if code == 0:
-        tell(f"::error::{what}: the command was green, but nothing shows that the days were played.")
+        tell(f"::error::{what}: the command was green, but nothing shows that all days were played to the end.")
         return 1
     gone = ", ".join(missing(kind, said))
     if gone and runs < kind.runs and counted(kind, runs, said) and only_missing(kind, code, said):
@@ -210,6 +220,7 @@ def selftest():
         "if how=='silent' and hit: sys.exit('Fatal error: it broke')\n"
         "if how=='luck' and runs>1: sys.exit(f'A promise: 1 runs, seeds [{first}]')\n"
         "if how=='another' and hit: sys.exit('Fatal error: '+('it broke' if runs>1 else 'no room'))\n"
+        "if how=='issue': print('recorded an issue at R.swift:30:13: Expectation failed: it broke')\n"
         "if how!='empty': print(f'RANDOM runs {runs} steps {0 if how==\"still\" else runs*30}')\n"
         "dull=('dull','both','signal','killed','more','words')\n"
         "if how in dull: print('recorded an issue at R.swift:32:273: '+('Caught error: This never' if how=='words' and hit else 'Expectation failed: seen\\n\u21b3 never')+' happened: undone')\n"
@@ -218,11 +229,12 @@ def selftest():
         "if how=='signal' and hit: print('error: Exited with unexpected signal code 9')\n"
         "if how=='killed': os.kill(os.getpid(),signal.SIGKILL)\n"
         "if how in dull: sys.exit(1)\n"
-        "if hit: sys.exit(f'A promise: 1 runs, seeds [{bad}]')\n")
+        "if hit: sys.exit(f'A promise: 1 runs, seeds [{bad}]')\n"
+        "if how not in ('cut','issue'): print('\\n\u2714 Test run with 1 test in 1 suite passed after 9.7 seconds.')\n")
     made = []
 
     def fake(bad, how):
-        return Kind(".", 100, [sys.executable, "-c", code, str(bad), how], ("RUNS", "FIRST"), *[getattr(KINDS["iphone"], what) for what in ("began", "played", "bad", "why", "ends")])
+        return Kind(".", 100, [sys.executable, "-c", code, str(bad), how], ("RUNS", "FIRST"), *[getattr(KINDS["iphone"], what) for what in ("began", "played", "bad", "why", "done", "ends")])
 
     global tell, night
     real, tell = tell, made.append
@@ -239,6 +251,9 @@ def selftest():
             (537, "named", 1, ["Start number 537 repeats it"], 70),
             (0, "empty", 1, ["nothing shows"], 70),
             (0, "named", 0, ["all good"]),
+            # Green, with the right number of days, but it stopped before its last words, or one of them was bad.
+            (0, "cut", 1, ["nothing shows"]),
+            (0, "issue", 1, ["nothing shows"]),
             (537, "named", 1, ["Start number 537 repeats it: RUNS=1 FIRST=537", "failed again"]),
             (537, "silent", 1, ["Start number 537 repeats it"]),
             (0, "unbuilt", 1, ["the build or the start failed", "no start number is to blame"]),
@@ -278,6 +293,19 @@ def selftest():
         ("android", "RANDOM runs 70 steps {} seen {{}}"), ("iphone", "RANDOM runs 70 steps {} seen "), ("rust", "70 saves, {} accepted, 9 good"),
         ("web", ' \u2713 test/whole/whole.test.ts > 70 random stories, and after 2ms\n[["two tabs",3],["status saved",{}]]')]:
         must(counted(KINDS[name], 70, said.format(41)) == 41 and not counted(KINDS[name], 70, said.format(0)) and not counted(KINDS[name], 71, said.format(41)), f"{name}: what counts as played")
+    # The last words of the real tools after a good run. Cut off anywhere, or with another number of tests, they are no pass.
+    for name, days, last, other in [
+        ("android", "", '\nBUILD SUCCESSFUL in 19s\n36 actionable tasks: 15 executed, 21 from cache\nConfiguration cache entry stored.\n\n<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="typing1994.RandomTest" tests="1" skipped="0" failures="0" errors="0" time="5.723">\n'
+            "  <system-out><![CDATA[RANDOM runs 70 steps 2312 seen {full=67}\n]]></system-out>\n</testsuite>\n", ('tests="1"', 'tests="0"')),
+        ("iphone", "RANDOM runs 70 steps 2374 seen full 72\n\u2714 Suite RandomTests passed after 15.501 seconds.", "\n\u2714 Test run with 1 test in 1 suite passed after 15.501 seconds.\n", ("1 test in", "0 tests in")),
+        ("web", " \u2713 test/whole/whole.test.ts > 70 random stories, and after 2ms\n", '\n Test Files  1 passed (1)\n      Tests  1 passed (1)\n   Start at  04:06:47\n   Duration  1.96s (tests 61%)\n\n[["two tabs",3],["status saved",41]]', ("Tests  1 passed (1)", "Tests  1 skipped (1)")),
+        ("rust", "70 saves, 41 accepted, 41 good\ntest a_damaged_save_is_never_accepted ... ok\n", "\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.04s\n\n", ("2 passed", "1 passed"))]:
+        whole = days + last
+        must(finished(KINDS[name], 70, whole) and not finished(KINDS[name], 71, whole), f"{name}: the end of a good test")
+        # Without what only ends a line, a cut of one character would still be the whole report.
+        for cut in range(len(whole.rstrip().rstrip(".]>s"))):
+            must(not finished(KINDS[name], 70, whole[:cut]), f"{name}: cut off after {cut} characters, and still good")
+        must(other[0] in whole and not finished(KINDS[name], 70, whole.replace(*other)) and not finished(KINDS[name], 70, whole + "Killed: 9\n"), f"{name}: other last words, and still good")
     for name, kind in KINDS.items():
         parts = [(first_of(name, n, p, 4, kind.runs), kind.runs) for n in range(1, 4) for p in range(1, 5)]
         step = 1 if name == "rust" else kind.runs
