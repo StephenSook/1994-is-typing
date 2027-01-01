@@ -1,9 +1,15 @@
 import type { Page } from '@playwright/test';
+import { labels } from './language.ts';
 
 // Send native Tab, including through the proof tools. Start before the first
 // stop even if a window took focus. Restore scroll positions for the next size.
 export async function walk(page: Page, state: string) {
-  const tour = await page.evaluateHandle(state => {
+  const choices = state === 'unsure' || state === 'conflict'
+    ? (await labels(await page.evaluate(() => document.documentElement.lang || 'en')))[state === 'unsure' ? 'unsureChoices' : 'conflictChoices']
+    : [];
+  const actions = await Promise.all(choices.map(async name => ({ name, buttons:
+    await page.locator('.answer-pair').getByRole('button', { name, exact: true }).elementHandles() })));
+  const tour = await page.evaluateHandle(({ state, actions }) => {
     const required: string[] = [];
     const open: HTMLElement[] = [];
     if (state !== 'learn' && state !== 'proof') {
@@ -18,8 +24,7 @@ export async function walk(page: Page, state: string) {
         stop_asked: next, stopped: next, starting: next, typing: computer,
         box_started: computer, box_matched: computer, box_changed: computer, box_failed: computer,
         saved: ['.checks-open', '.checks-how', '.answer .ph-main'],
-        refused: ['.answer .ph-main'], unsure: ['.answer-pair button:first-child', '.answer-pair button:last-child'],
-        conflict: ['.answer-pair button:first-child', '.answer-pair button:last-child'],
+        refused: ['.answer .ph-main'], unsure: [], conflict: [],
         keyboard_mine: [...next, '.old-keys input', '.old-keys-give', '.old-keys button[aria-label]'],
         undone: ['.answer .ph-main'], dropped: ['.answer .ph-main'], set_aside: ['.answer .ph-main'],
       };
@@ -115,6 +120,12 @@ export async function walk(page: Page, state: string) {
         start.remove();
         collect(document);
         if (!seen.size) faults.push('focus empty walk');
+        const reached = new Set<Element>();
+        for (const { name, buttons } of actions) {
+          const button = buttons.find((el): el is Element => el instanceof Element && seen.has(el) && !reached.has(el));
+          if (button) reached.add(button);
+          else faults.push('focus missed ' + name);
+        }
         for (const selector of required) if (![...seen].some(el => el.matches(selector))) faults.push('focus missed ' + selector);
         for (const el of must) if (el.isConnected && !seen.has(el))
           faults.push('focus missed ' + el.localName + '.' + el.className + ' ' + (el.getAttribute('name') ?? ''));
@@ -126,7 +137,7 @@ export async function walk(page: Page, state: string) {
         return { stops: seen.size, faults };
       },
     };
-  }, state);
+  }, { state, actions });
   try {
     for (;;) {
       await page.keyboard.press('Tab');
@@ -139,5 +150,8 @@ export async function walk(page: Page, state: string) {
       }
     }
     return await tour.evaluate(t => t.finish());
-  } finally { await tour.dispose(); }
+  } finally {
+    await tour.dispose();
+    for (const { buttons } of actions) for (const button of buttons) await button.dispose();
+  }
 }

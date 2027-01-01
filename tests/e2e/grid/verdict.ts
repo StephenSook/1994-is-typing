@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { labels } from './language.ts';
-import { contrast } from './pixels.ts';
+import { verdictInk } from './pixels.ts';
 
 export async function verdict(page: Page, lang: string, state: string) {
   if (state !== 'saved' && state !== 'refused' && state !== 'unsure') return [];
@@ -41,7 +41,9 @@ export async function verdict(page: Page, lang: string, state: string) {
     }
     return faults;
   }, { state, expected });
-  if (!errors.includes(state + ' words hidden') && await contrast(page.locator('.answer[data-key=' + state + '] .answer-title')) <= 1)
-    errors.push(state + ' words invisible');
+  if (!errors.includes(state + ' words hidden')) {
+    const fault = await verdictInk(page.locator('.answer[data-key=' + state + '] .answer-title'));
+    if (fault) errors.push(state + ' words ' + fault);
+  }
   return errors;
 }

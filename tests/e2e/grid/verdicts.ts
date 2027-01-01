@@ -1,7 +1,7 @@
 // A focused sweep of the three final answers. It never publishes a grid shard.
 import { randomUUID } from 'node:crypto';
 import { chromium } from '@playwright/test';
-import { enter, forState, languages, snapshot } from './run.ts';
+import { arrive, enter, forState, languages } from './run.ts';
 import { verdict } from './verdict.ts';
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
@@ -15,9 +15,7 @@ try {
     await enter(page);
     await page.locator('.ph-main').click();
     await page.locator('.answer[data-key=saved]').waitFor();
-    for (const [index, state] of ['saved', 'refused', 'unsure'].entries()) {
-      if (index) await snapshot(page, state, 100 + index);
-      await page.locator('.answer[data-key=' + state + ']').waitFor();
+    for (const state of ['saved', 'refused', 'unsure']) {
       for (const [v, variant] of forState(state).entries()) {
         const { width, height, seated, reduce, forced, scale } = variant;
         if (v % 8 === 0) await page.setViewportSize({ width, height });
@@ -29,13 +27,7 @@ try {
             await page.locator('.desk[data-layout=flat]:not(:has(.room-place:not([data-away]))) .program-glass').waitFor();
           }
         }
-        await page.evaluate(async scale => {
-          document.documentElement.style.fontSize = scale + '%';
-          dispatchEvent(new Event('resize'));
-          await document.fonts.ready;
-          await new Promise(requestAnimationFrame);
-          await new Promise(requestAnimationFrame);
-        }, scale);
+        await arrive(page, state, scale);
         const faults = await verdict(page, lang, state);
         const actual = await page.evaluate(() => ({ lang: document.documentElement.lang, width: innerWidth, height: innerHeight,
           seated: !!document.querySelector('.desk[data-layout=flat]'), scale: parseFloat(getComputedStyle(document.documentElement).fontSize) * 100 / 16,

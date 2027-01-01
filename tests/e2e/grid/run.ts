@@ -74,7 +74,10 @@ export async function enter(page: Page) {
     await page.locator('input[name=' + key + ']').fill(value);
 }
 
-export async function snapshot(page: Page, state: string, version: number) {
+const versions = new WeakMap<Page, number>();
+async function snapshot(page: Page, state: string) {
+  const version = (versions.get(page) ?? 100) + 1;
+  versions.set(page, version);
   const { saved, seq } = await page.evaluate(() => {
     const { saved, seq } = window as unknown as Wire;
     return { saved, seq };
@@ -108,6 +111,27 @@ export async function snapshot(page: Page, state: string, version: number) {
     return 'keyboard_taken';
   }
   return power === 'starting' ? 'machine_starting' : power !== 'on' ? 'power_cut' : state;
+}
+
+// A result is revealed on arrival only. Let the page settle in this variant
+// before delivering the checked entry again, without moving either scrollbar.
+export async function arrive(page: Page, state: string, scale: number) {
+  await snapshot(page, 'checking');
+  await page.locator('.answer[data-key=checking]').waitFor();
+  await page.evaluate(async scale => {
+    document.documentElement.style.fontSize = scale === 200 ? '200%' : '';
+    dispatchEvent(new Event('resize'));
+    await document.fonts.ready;
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  }, scale);
+  await snapshot(page, state);
+  await page.locator('.answer[data-key=' + state + ']').waitFor();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
 }
 
 async function run(index: number) {
@@ -160,7 +184,7 @@ async function run(index: number) {
         // The previous state finishes standing in the room. The visitor's
         // controls live on the phone or seated desktop, never in that room.
         if (state === 'keyboard_mine') await page.setViewportSize({ width: 390, height: 844 });
-        const key = await snapshot(page, state, 100 + i);
+        const key = await snapshot(page, state);
         await page.locator('.answer[data-key=' + key + ']').waitFor();
       }
       for (const [v, variant] of forState(state).entries()) {
@@ -191,6 +215,7 @@ async function run(index: number) {
             visualViewport!.dispatchEvent(new Event('resize'));
           }, visualHeight);
         }
+        if (['saved', 'refused', 'unsure'].includes(state)) await arrive(page, state, scale);
         const stats = { stops: 0, desktop: 0 };
         const faults = await audit(page, lang, scale, state, stats);
         if (faults.includes('keyboard missing controls')) throw Error('Missing own keyboard at ' + v);

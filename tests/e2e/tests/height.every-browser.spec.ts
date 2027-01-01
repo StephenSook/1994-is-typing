@@ -36,7 +36,13 @@ for (const dpr of [0.8, 1]) test.describe('B at DPR ' + dpr, () => {
     await shop.sitDown();
     await page.locator('.proof table').waitFor({ state: 'attached' });
     const bar = page.locator('#win-proof .win-title');
+    expect(await page.evaluate(() => devicePixelRatio)).toBeCloseTo(dpr, 5);
+    const y = () => bar.evaluate(el => el.getBoundingClientRect().top);
+    const before = await y();
     if (dpr === 1) for (let n = 0; n < 5; n++) await bar.press('ArrowDown');
+    const after = await y();
+    console.warn('MEASURE 7', dpr, before, after);
+    if (dpr === 1) expect(after - before).toBe(100);
     const result = await page.locator('.proof').evaluate(el => {
       const table = el.querySelector('.proof-boxes')!;
       const y = el.getBoundingClientRect().top;

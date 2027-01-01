@@ -45,7 +45,8 @@ simulated visual heights with State focused, 490px on the 390px phone and
 for the shop, keyboardVariants for keyboard_mine and variants for other pages.
 
 Each observation has required controls by state. It opens More and Receipt,
-requires the new stops too and rejects empty walks. The own keyboard must
+requires the new stops too and rejects empty walks. Conflict and unsure
+each require two distinct stops with the local button names. The own keyboard must
 deliver Up, Down, Left, Right and Enter once each to the server and show
 each change on the old screen before the variant checks begin.
 
@@ -55,7 +56,13 @@ the sticky footer and hit testing. It checks link fragments and the centres of
 irregular room objects separately. Small mouse controls inside the old desktop
 office are counted outside faults. Saved, refused and unsure must have
 the local words, visible text ranges and ink in a second exposure comparison
-at every size. Saved also requires a visible receipt button below the words.
+at every size. When a clip or mask is active the scan lines containing ink
+are compared with the same letters without the clip or mask. Saved also
+requires a visible receipt button below the words.
+
+The page reveals a verdict once. For each variant the stand-in shows checking
+and then delivers the result at that size. The grid never scrolls to help the
+verdict pass.
 
 With the server running, `node tests/e2e/grid/verdicts.ts` sweeps just these
 three results across the shop variants. Pass language codes to narrow the run.

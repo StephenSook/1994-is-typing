@@ -52,3 +52,24 @@ test('H arrows and Enter each change the program once', async ({ page, shop }) =
   await pressKeys(page, 'en');
   expect((await shop.see()).pressed).toEqual(['Up','Down','Left','Right','Enter'].map(key => ({ key })));
 });
+
+for (const [state, actions] of [
+  ['unsure', ['It is not there', 'It is there']],
+  ['conflict', ['Keep theirs', 'Keep mine']],
+] as const) for (const missing of actions) test('5 missing ' + missing, async ({ page }) => {
+  const { walk } = await import('../grid/tab.ts');
+  await page.setContent('<main lang="en"><div class="answer-pair">' +
+    actions.map(label => '<button>' + label + '</button>').join('') + '</div></main>');
+  expect((await walk(page, state)).faults).toEqual([]);
+  await page.getByRole('button', { name: missing, exact: true }).evaluate(el => el.remove());
+  expect((await walk(page, state)).faults).toContain('focus missed ' + missing);
+});
+
+test('6 the centre stripe cannot stand for whole letters', async ({ page }) => {
+  const { verdict } = await import('../grid/verdict.ts');
+  await page.setContent('<main class="answer" data-key="unsure"><div class="answer-say">' +
+    '<p class="answer-title" style="font:32px/36px Arial">Could not tell</p></div></main>');
+  expect(await verdict(page, 'en', 'unsure')).toEqual([]);
+  await page.locator('.answer-title').evaluate(el => { el.style.clipPath = 'inset(40% 0 40% 0)'; });
+  expect(await verdict(page, 'en', 'unsure')).toContain('unsure words hidden');
+});

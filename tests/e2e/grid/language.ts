@@ -30,6 +30,8 @@ export async function labels(lang: string) {
   };
   return {
     saved: title('saved'), refused: title('refused'), unsure: title('unsure'),
+    unsureChoices: [words.buttonMissing ?? en.buttonMissing, words.buttonThere ?? en.buttonThere],
+    conflictChoices: [words.buttonTheirs ?? en.buttonTheirs, words.buttonMine ?? en.buttonMine],
     take: words.buttonTake ?? en.buttonTake,
     arrows: ['keyUp','keyDown','keyLeft','keyRight'].map(key => words[key] ?? en[key as keyof typeof en]) as string[],
   };
