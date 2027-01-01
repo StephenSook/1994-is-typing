@@ -70,7 +70,7 @@ it('a normal entry is saved, and the checker is asked with the day of the old co
   expect(checker.records(files)).toHaveLength(23);
   // The same question without the days, and with the day after.
   const { machineDays: _, ...without } = input;
-  expect(() => checker.check(without as typeof input, parent, files)).toThrow(/^day: /);
+  expect(() => checker.check(without as typeof input, parent, files)).toThrow(/^day: .*cannot say/);
   expect(() => checker.check({ ...input, machineDays: { start: '20270101', end: '20270101' } }, parent, files)).toThrow(/^day: /);
 });
 
