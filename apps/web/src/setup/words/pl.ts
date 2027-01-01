@@ -44,6 +44,7 @@ export default {
   no: "Nie",
   unsure: "Nie wiem",
   qProgram: "Który program uruchamiasz?",
+  onWindows: "{what} (Windows)",
   answer: "Odpowiedź",
   open: "Pozostałe pytania: {n}",
   unknown: "Jeszcze nie możemy powiedzieć",

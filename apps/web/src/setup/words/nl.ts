@@ -44,6 +44,7 @@ export default {
   no: "Nee",
   unsure: "Weet ik niet",
   qProgram: "Welk programma start u?",
+  onWindows: "{what} (Windows)",
   answer: "Het antwoord",
   open: "Nog te beantwoorden: {n}",
   unknown: "We kunnen het nog niet zeggen",

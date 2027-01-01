@@ -44,6 +44,7 @@ export default {
   no: "لا",
   unsure: "لست متأكدًا",
   qProgram: "أي برنامج تشغّل؟",
+  onWindows: "{what} (Windows)",
   answer: "الجواب",
   open: "الأسئلة المتبقية: {n}",
   unknown: "لا يمكننا القول بعد",

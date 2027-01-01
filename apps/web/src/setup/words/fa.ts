@@ -44,6 +44,7 @@ export default {
   no: "نه",
   unsure: "مطمئن نیستم",
   qProgram: "کدام برنامه را اجرا می‌کنید؟",
+  onWindows: "{what} (Windows)",
   answer: "پاسخ",
   open: "پرسش‌های مانده: {n}",
   unknown: "هنوز نمی‌توانیم بگوییم",

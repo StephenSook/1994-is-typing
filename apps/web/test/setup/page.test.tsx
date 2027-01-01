@@ -144,7 +144,7 @@ it('asks which program they start when there are more, and another choice starts
   answer();
   const which = screen.getByLabelText<HTMLSelectElement>('Which program do you start?');
   expect(which.value).toBe('');
-  expect([...which.options].map((o) => o.textContent)).toEqual(['Choose', 'A.EXE', 'X/B.EXE (Windows)']);
+  expect([...which.options].map((o) => o.textContent)).toEqual(['Choose', 'A.EXE', '\u2068X/B.EXE\u2069 (Windows)']);
   expect(verdict()).toBe('We cannot say yet');
   expect(document.querySelector('.missing')!.textContent).toContain('Program');
   fireEvent.change(which, { target: { value: 'A.EXE' } });

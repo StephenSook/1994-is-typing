@@ -44,6 +44,7 @@ export default {
   no: "Nem",
   unsure: "Nem tudom",
   qProgram: "Melyik programot indítja el?",
+  onWindows: "{what} (Windows)",
   answer: "A válasz",
   open: "Hátralévő kérdések: {n}",
   unknown: "Még nem tudjuk megmondani",

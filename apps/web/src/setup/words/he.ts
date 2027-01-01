@@ -44,6 +44,7 @@ export default {
   no: "לא",
   unsure: "לא בטוח",
   qProgram: "איזו תוכנה מפעילים?",
+  onWindows: "{what} (Windows)",
   answer: "התשובה",
   open: "שאלות שנותרו: {n}",
   unknown: "עדיין אי אפשר לדעת",

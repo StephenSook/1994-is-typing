@@ -44,6 +44,7 @@ export default {
   no: "Hayır",
   unsure: "Emin değilim",
   qProgram: "Hangi programı başlatıyorsunuz?",
+  onWindows: "{what} (Windows)",
   answer: "Yanıt",
   open: "Kalan soru: {n}",
   unknown: "Henüz söyleyemiyoruz",

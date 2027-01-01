@@ -73,7 +73,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
               <span>{t('qProgram')}</span>
               <select className="own" value={program ?? ''} onChange={(e) => { pick(e.target.value); }}>
                 <option value="" disabled>{t('choose')}</option>
-                {programs.map(({ path, kind }) => <option key={path} value={path}>{kind === 'windows' ? `${path} (Windows)` : path}</option>)}
+                {programs.map(({ path, kind }) => <option key={path} value={path}>{kind === 'windows' ? t('onWindows', { what: path }) : path}</option>)}
               </select>
             </label>}
             <Drop title={t('screen')} note={t('screenNote')} choose={t('chooseScreen')}

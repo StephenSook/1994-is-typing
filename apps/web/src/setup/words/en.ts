@@ -44,6 +44,7 @@ export const en = {
   no: "No",
   unsure: "Not sure",
   qProgram: "Which program do you start?",
+  onWindows: "{what} (Windows)",
 
   answer: "The answer",
   open: "Questions left: {n}",
