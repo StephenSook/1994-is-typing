@@ -534,7 +534,9 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
       const job = shop.jobs.get(id);
       if (!job) { if (!refused) throw Error(`end: ${id} never came to the shop, and the page says ${key}`); continue; }
       // The shop did not find it once, and no newer picture or answer came since. Or a box that this phone sent is hidden from this person now, so nothing proves it to them.
-      const doubt = tab.doubts.has(id) || (tab.blind && mine.some((m) => m.id === id && Object.hasOwn(m.send, 'address')));
+      // The same for an answer that the shop gave while it hid boxes, when it changed back before this page heard of it.
+      const hides = tab.blind || tab.now.get().page?.jobs.get(id)?.receipt?.hidden;
+      const doubt = tab.doubts.has(id) || (hides && mine.some((m) => m.id === id && Object.hasOwn(m.send, 'address')));
       const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? ['saved', ...(doubt ? ['unsure'] : [])] : ['unsure', 'refreshing', 'unknown'])
         // An answer with the receipt of another entry is thrown away whole, also when it says undone.
         : job.state === 'undone' && job.receipt?.jobId !== id ? ['undone', 'refreshing', 'unknown', 'unsure']
