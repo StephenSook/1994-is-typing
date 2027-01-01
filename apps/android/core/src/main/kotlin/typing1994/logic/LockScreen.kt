@@ -10,7 +10,7 @@ data class LockCard(val jobId: String, val state: JobState, val stateVersion: Lo
 }
 
 /** One message of the contract, as text: the same `job` and `box` events that the socket carries. */
-fun pushed(text: String): LiveEvent? = try { Contract.liveEvent(Contract.json.parseToJsonElement(text)).takeIf { it is JobSaid || it is BoxSaid } } catch (_: SerializationException) { null } catch (_: NotTheContract) { null }
+fun pushed(text: String): LiveEvent? = try { Contract.liveEvent(Contract.fromText(text)).takeIf { it is JobSaid || it is BoxSaid } } catch (_: SerializationException) { null } catch (_: NotTheContract) { null }
 
 /** Null = nothing new. The same message twice, an older state and a word about another entry change nothing. */
 fun next(card: LockCard, e: LiveEvent, entry: Mine): LockCard? = when {

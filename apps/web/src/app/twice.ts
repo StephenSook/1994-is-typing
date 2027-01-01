@@ -1,10 +1,13 @@
 // The same words must not go into the book a second time before the person has read that there may be two.
 import { UNKNOWN, type Mine, type Session } from '../session';
-import type { Origin } from './entry';
 import { jobOf, type Now } from './now';
 
+/** Where words come from that a person takes up again. */
+export type Origin = Pick<Mine, 'kin' | 'heirs'>;
 /** The old program or the shop said no, or it was taken back. Nothing of it is in the book. */
 const NOT_IN = new Set(['refused', 'conflict', 'undone', 'dropped']);
+
+export const originOf = ({ id, kin = id, heirs = [id] }: Mine): Origin => ({ kin, heirs });
 
 const family = (mine: readonly Mine[], { kin }: Origin) => {
   const own = mine.filter((e) => (e.kin ?? e.id) === kin);

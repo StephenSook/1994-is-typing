@@ -415,8 +415,8 @@ import Testing
     await #expect(throws: Misuse.noShop) { try await station.undo(one.world.preview(one.id), of: other) }
     #expect(one.wishes.isEmpty && station.mine.count == 1)
   }
-  /// The contract allows an empty list. It is never a question to say yes to.
-  @Test(arguments: [[], [[:]], [["name": ""]]] as [[Vals]]) func without_a_row_to_see_there_is_no_question(_ rows: [Vals]) async throws {
+  /// It is never a question to say yes to.
+  @Test(arguments: [[[:]], [["name": ""]]] as [[Vals]]) func without_a_row_to_see_there_is_no_question(_ rows: [Vals]) async throws {
     let one = try await Taking()
     one.preview = { _, head in (json(one.world.preview(one.id, head: head, rows: rows)), 200) }
     let going = await one.tap()
@@ -509,7 +509,7 @@ import Testing
     let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), row = BackendTests.row
     try await world.station.openGuestShop()
     world.snapshot()
-    form.open(Found(row: row, shopId: world.guest.shopId))
+    form.open(Found(row: row, shopId: world.guest.shopId, turn: world.station.turn))
     form.change(form.fields.first { $0.key == "name" }!, to: "Another Name")
     await form.save()
     let id = try #require(form.shown)

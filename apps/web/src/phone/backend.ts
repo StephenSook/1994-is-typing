@@ -1,9 +1,9 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import {
   CloudJob, CONTRACT_VERSION, CutAnswer, CutRequest, CutStatus, DoorAnswer, DoorRequest,
-  GuestShop, RecordRow, UndoPreview, WakeAnswer, WakeRequest, type JobKind,
+  GuestShop, PreviewAnswer, RecordRow, WakeAnswer, WakeRequest, type JobKind,
 } from '@1994/contract';
-import { cloudAnswer, UnclearAnswer } from './answer';
+import { cloudAnswer, draftOf, UnclearAnswer } from './answer';
 import { limited } from './limit';
 
 type Rpc = (name: string, args: Record<string, unknown>) =>
@@ -53,10 +53,10 @@ export function backend(config: Config) {
   }
 
   async function call(name: string, args: Record<string, unknown>) {
-    // These two are asked by somebody who has no shop yet, or who leaves the one there is.
+    // These two are asked by somebody who has no shop yet, or who leaves the one there is. Every other question names its shop.
     if (name !== 'open_guest_shop' && name !== 'join_guest_shop') {
-      const guest = current().guestCredential;
-      if (guest) args = { ...args, guest_credential: guest };
+      const { shopId, guestCredential } = current();
+      args = { shop_id: shopId, ...args, ...(guestCredential && { guest_credential: guestCredential }) };
     }
     const { data, error, status } = await rpc(name, args);
     // A truncated success body reaches us as an SDK error with the original HTTP status.
@@ -108,9 +108,10 @@ export function backend(config: Config) {
     return sent;
   }
 
-  async function job(name: string, args: Record<string, unknown>, id: string, kind?: JobKind) {
+  async function job(name: string, args: Record<string, unknown>, id: string, kind?: JobKind, draftId?: string) {
     const generation = wakeGeneration;
-    const answer = cloudAnswer(await call(name, args), id, kind);
+    const { shopId } = current();
+    const answer = cloudAnswer(await call(name, args), { id, kind, shopId, draftId });
     // A failed wake must not put an accepted job back on the phone. A job whose first answer
     // was lost is only seen here by reading it back, and it needs the machine just as much.
     if (generation === wakeGeneration && answer.state === 'waiting') void sendWake(id).catch(() => undefined);
@@ -139,14 +140,14 @@ export function backend(config: Config) {
     async addJob(body: CloudJob) {
       const value = CloudJob.parse(body);
       if (value.shopId !== current().shopId) throw Error('Wrong shop');
-      return job('add_job', { job: value }, value.id, value.kind);
+      return job('add_job', { job: value }, value.id, value.kind, draftOf(value));
     },
     async readJob(id: string, shopId = current().shopId) {
       if (shopId !== current().shopId) throw Error('Wrong shop');
       return job('read_job', { job_id: id }, id);
     },
     async findRecords(formId: string, query: string) {
-      const rows = RecordRow.array().parse(await call('find_records', { shop_id: current().shopId, form_id: formId, query }));
+      const rows = RecordRow.array().parse(await call('find_records', { form_id: formId, query }));
       if (rows.some(row => row.formId !== formId)) throw Error('Wrong form');
       return rows;
     },
@@ -178,10 +179,11 @@ export function backend(config: Config) {
     requestUndo(id: string, previewId: string) {
       return job('request_undo', { request_id: id, preview_id: previewId }, id, 'undo');
     },
-    /** One question. Null: a machine has to make the preview first. */
+    /** Null while the old computer still makes it: ask again. */
     async previewUndo(target: string, head: number) {
-      const answer = UndoPreview.nullable().parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
-      if (answer && (answer.expectedHead !== head || answer.targetJobId !== target)) throw Error('Wrong preview');
+      const answer = PreviewAnswer.parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
+      if (!answer || 'state' in answer) return null;
+      if (answer.expectedHead !== head || answer.targetJobId !== target) throw Error('Wrong preview');
       return answer;
     },
     restoreCopy(id: string, rev: number, head: number) {

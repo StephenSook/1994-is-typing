@@ -19,7 +19,7 @@ import Testing
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "ANN", "city": "RECIFE", "state": "SP"]
     row.rowVersion = 3
-    form.open(Found(row: row, shopId: two.world.guest.shopId))
+    form.open(Found(row: row, shopId: two.world.guest.shopId, turn: two.station.turn))
     form.change(box(form, "city"), to: "Olinda")
     await form.save()
     let id = try #require(form.shown)
@@ -124,7 +124,7 @@ import Testing
     try await world.station.openGuestShop()
     let form = FormModel(world.station, reader: Reader(order: .mdy))
     let row = RecordRow(rev: 1, formId: "customer", key: "7", rowVersion: 1, hash: String(repeating: "a", count: 64), values: ["name": "MARIA", "city": "RECIFE", "birthday": "04/03/90"], copy: String(repeating: "b", count: 64))
-    form.open(Found(row: row, shopId: try #require(world.station.shop?.shopId)))
+    form.open(Found(row: row, shopId: try #require(world.station.shop?.shopId), turn: world.station.turn))
     let birthday = box(form, "birthday")
     #expect(form.values["birthday"] == "03/04/90" && form.checked(birthday) == nil)
     form.change(birthday, to: "3/4/1990")
@@ -160,10 +160,10 @@ import Testing
 
   @Test func a_phone_that_cannot_write_still_shows_what_it_kept() async throws {
     // A phone that was closed: nothing holds the file open any more.
-    let folder = FileManager.default.temporaryDirectory.appending(path: "1994-full-" + newNumber()), file = folder.appending(path: "line.db"), id = newNumber()
+    let folder = FileManager.default.temporaryDirectory.appending(path: "1994-full-" + newNumber()), file = folder.appending(path: "line-2.db"), id = newNumber()
     do { try await Storage(file).keep(Entry(id: id, formId: "customer", formVersion: 1, values: ["name": "Maria"], send: ["name": "MARIA"], at: .now), life: 0) }
     // Closing wrote everything into the file itself. Without the two files beside it, opening it needs to write, and that is the hard case.
-    for beside in ["-wal", "-shm"] { try? FileManager.default.removeItem(at: folder.appending(path: "line.db" + beside)) }
+    for beside in ["-wal", "-shm"] { try? FileManager.default.removeItem(at: folder.appending(path: "line-2.db" + beside)) }
     defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
     try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: file.path)
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)

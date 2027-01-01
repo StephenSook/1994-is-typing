@@ -152,7 +152,7 @@ it('a page that died between its two notes still sends the entry, once', async (
   again.line.close();
 });
 
-it('never sent, perhaps sent, and refused are three different words', async () => {
+it('never sent, out without an answer, and refused are three different words', async () => {
   const { store, session } = await openPage({ now: { shopId: A } });
   const said = (more: Partial<Mine>) => {
     session.remember(mine(maria, { shopId: A, ...more }));
@@ -160,8 +160,7 @@ it('never sent, perhaps sent, and refused are three different words', async () =
     return statusOf(store.get(), ID, words, sccv).title;
   };
   expect(said({})).toBe('1 waiting on this phone');
-  // The mark is written before the request goes, so a phone that loses its line right then has sent nothing. Nobody says "Sent" before an answer.
-  expect(said({ tried: true })).toBe('Checking whether it arrived');
+  expect(said({ tried: true })).toBe('Sent, no answer yet');
   expect(store.get().waiting).toBe(0);
   expect(said({ refused: true })).toBe('Not typed in');
   expect(store.get().waiting).toBe(0);

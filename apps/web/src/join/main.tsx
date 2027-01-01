@@ -1,7 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { addresses, openSession } from '../session';
 import { loadWords } from '../words';
-import '../words/rest';
 import { takeInvitation } from './invitation';
 import { Join } from './Join';
 import '../side/side.css';

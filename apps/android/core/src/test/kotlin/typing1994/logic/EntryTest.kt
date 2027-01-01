@@ -22,7 +22,7 @@ class EntryTest {
     @Test fun `a new entry sends the words as the old program takes them and keeps the person's own`() {
         val entry = (go(DraftEntry(mapOf("name" to "Maria", "address" to ""))) as Go).entry
         assertEquals(mapOf("name" to "Maria"), entry.values)
-        assertEquals(mapOf("name" to "MARIA"), entry.send)
+        assertEquals("every box goes out, also an empty one", form.fields.associate { it.key to "" } + ("name" to "MARIA"), entry.send)
         assertEquals(JobKind.Add, entry.kind)
         val job = bodyOf(entry.copy(id = Recorded.add.id), Recorded.add.shopId, Recorded.add.deviceId)
         assertEquals(emptyList<Issue>(), problems("CloudJob", Contract.JOB.write(job)))
@@ -70,6 +70,7 @@ class EntryTest {
     }
 
     @Test fun `offers a plain letter only when there is one`() {
+        fun twinOf(letter: String) = twinOf(letter, form.fields.first { it.key == "name" }, form.text)
         assertEquals("l", twinOf("\u0142")); assertEquals("o", twinOf("\u0151")); assertEquals("ss", twinOf("\u00df"))
         assertNull(twinOf("\u05d0")); assertNull(twinOf("a")); assertNull(twinOf("\ud83e\udd8a"))
         assertEquals("a\u00e9b", replaceAt("a\ud83e\udd8ab", 1, "\u00e9"))
@@ -89,15 +90,16 @@ class EntryTest {
         assertFalse(checksOf(r.copy(fields = r.fields.map { it.copy(shown = "x") })).screenRight)
         assertFalse(checksOf(r.copy(fields = emptyList())).screenRight)
         checksOf(r.copy(rowsAfter = null)).let { assertNull(it.rowsRight) }
-        checksOf(r.copy(fields = r.fields.map { it.copy(shown = null, notSeenOnScreen = true) })).let { assertEquals(2, it.hidden); assertEquals(0, it.shownOf) }
+        checksOf(r.copy(fields = r.fields.map { it.copy(shown = null, notSeenOnScreen = true) })).let { assertEquals("and the number that the program picked", r.fields.size, it.hidden); assertEquals(0, it.shownOf) }
     }
 
-    /** An undo may take one row out, or none. No rule says what the count has to be, so nobody says that it matches or that it does not. */
-    @Test fun `the rows are checked only for an entry that was typed`() {
+    /** An undo takes one row out. For a job that makes a file as it was before, no rule says what the count has to be, so nobody says that it matches. */
+    @Test fun `the rows are checked by the kind of the entry`() {
         val r = Contract.RECEIPT.read(Recorded.value("shapes/receipt-view"))
         fun rows(kind: JobKind, before: Long, after: Long) = checksOf(r.copy(kind = kind, rowsBefore = before, rowsAfter = after)).rowsRight
         assertEquals(listOf(true, false, true, false), listOf(rows(JobKind.Add, 5, 6), rows(JobKind.Add, 5, 5), rows(JobKind.Edit, 5, 5), rows(JobKind.Edit, 5, 6)))
-        for (kind in JobKind.entries - JobKind.Add - JobKind.Edit) for (after in listOf(4L, 5L)) assertNull("$kind $after", rows(kind, 5, after))
+        assertEquals(listOf(true, false), listOf(rows(JobKind.Undo, 5, 4), rows(JobKind.Undo, 5, 5)))
+        for (kind in JobKind.entries - JobKind.Add - JobKind.Edit - JobKind.Undo) for (after in listOf(4L, 5L)) assertNull("$kind $after", rows(kind, 5, after))
     }
 
     @Test fun `every old letter has a picture and an unproven table never guesses`() {
@@ -115,7 +117,7 @@ class EntryTest {
 class ProgramsTest {
     private val folder = File(checkNotNull(System.getProperty("programs")) { "no programs" }, "sccv")
     private val guest = fieldsFor(CUSTOMER, Role.Guest)
-    private fun save(vararg typed: Pair<String, String>) = DraftEntry(mapOf(*typed)).let { ready(it, CUSTOMER, guest, checkAll(it, CUSTOMER, guest, Reader()), "id", SCCV.fixed) }
+    private fun save(vararg typed: Pair<String, String>) = DraftEntry(mapOf(*typed)).let { ready(it, CUSTOMER, guest, checkAll(it, CUSTOMER, guest, Reader()), "id") }
 
     @Test fun `the form is the program's own, byte for byte`() {
         assertArrayEquals(folder.resolve("form.json").readBytes(), sccvForm())
@@ -124,6 +126,12 @@ class ProgramsTest {
         val manifest = Contract.json.parseToJsonElement(folder.resolve("manifest.json").readText()).jsonObject
         assertEquals(listOf(SCCV.id, SCCV.name, "${SCCV.year}", SCCV.yearProof), listOf("id", "name", "year", "yearProof").map { manifest.getValue(it).jsonPrimitive.content })
         assertEquals(1994, SCCV.proven)
+        // The box that the machine fills by itself is the key of the map.
+        val map = Contract.json.parseToJsonElement(folder.resolve("map.json").readText()).jsonObject
+        val key = map.getValue("boxes").jsonArray.map { it.jsonObject }.filter { it.getValue("column") == map.getValue("keyColumn") }.map { it.getValue("key").jsonPrimitive.content }
+        assertEquals(key, listOf(CUSTOMER.rowKey.box))
+        assertTrue(CUSTOMER.rowKey.picked)
+        assertEquals(1, key.size)
         assertNull(SCCV.copy(yearProof = " ").proven)
     }
 
@@ -134,14 +142,15 @@ class ProgramsTest {
         for (role in Role.entries) assertTrue(fieldsFor(CUSTOMER, role).none { it.key == "code" || it.key == "group" })
     }
 
-    @Test fun `the group always goes as N, the number never goes`() {
+    @Test fun `nobody sends the group or the number, and every other box goes, also an empty one`() {
         val entry = (save("name" to "Maria", "postcode" to "13010-000", "state" to "sp", "code" to "7", "group" to "S") as Go).entry
-        assertEquals(mapOf("group" to "N", "name" to "MARIA", "postcode" to "13010000", "state" to "SP"), entry.send)
+        assertEquals(allBoxes("name" to "MARIA", "postcode" to "13010000", "state" to "SP"), entry.send)
+        assertEquals(CUSTOMER.fields.map { it.key }.toSet() - "code" - "group", entry.send.keys)
         assertEquals("the person did not write it", setOf("name", "postcode", "state"), entry.values.keys)
         // A changed record sends only what changed.
         val row = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(values = mapOf("code" to "7", "name" to "MARIA", "group" to "S"))
         val draft = DraftEntry(row.values + ("name" to "Ana"), row)
-        assertEquals(mapOf("name" to "ANA"), (ready(draft, CUSTOMER, guest, checkAll(draft, CUSTOMER, guest, Reader()), "id", SCCV.fixed) as Go).entry.send)
+        assertEquals(mapOf("name" to "ANA"), (ready(draft, CUSTOMER, guest, checkAll(draft, CUSTOMER, guest, Reader()), "id") as Go).entry.send)
     }
 
     @Test fun `a date stays the same day in the order of another language`() {
@@ -158,7 +167,7 @@ class ProgramsTest {
         val row = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(values = mapOf("name" to "MARIA", "birthday" to "04/03/1990"))
         val words = asRead(row, CUSTOMER, "mdy")
         assertEquals("03/04/1990", words["birthday"])
-        fun sent(birthday: String) = DraftEntry(words + ("birthday" to birthday), row, order = "mdy").let { ready(it, CUSTOMER, guest, checkAll(it, CUSTOMER, guest, Reader("mdy")), "id", SCCV.fixed) }
+        fun sent(birthday: String) = DraftEntry(words + ("birthday" to birthday), row, order = "mdy").let { ready(it, CUSTOMER, guest, checkAll(it, CUSTOMER, guest, Reader("mdy")), "id") }
         for (sameDay in listOf("03/04/1990", "3/4/1990")) assertEquals(sameDay, Same, sent(sameDay))
         assertEquals("the third of April", mapOf("birthday" to "03/04/90"), (sent("04/03/1990") as Go).entry.send)
     }
@@ -168,24 +177,46 @@ class ProgramsTest {
         for ((key, _) in whole) assertEquals(Fix(key), save(*whole.filter { it.first != key }.toTypedArray()))
         for ((key, _) in whole) assertEquals(Fix(key), save(*whole.map { if (it.first == key) key to "  " else it }.toTypedArray()))
         val entry = (save(*whole) as Go).entry
-        assertNull(missing(entry, CUSTOMER, SCCV))
-        for (key in entry.send.keys) {
-            assertEquals(key, missing(entry.copy(send = entry.send - key), CUSTOMER, SCCV))
-            assertEquals(key, missing(entry.copy(send = entry.send + (key to " ")), CUSTOMER, SCCV))
+        assertNull(missing(entry, CUSTOMER))
+        for ((key, _) in whole) {
+            assertEquals(key, missing(entry.copy(send = entry.send - key), CUSTOMER))
+            assertEquals(key, missing(entry.copy(send = entry.send + (key to " ")), CUSTOMER))
         }
         val edit = entry.copy(kind = JobKind.Edit, send = mapOf("city" to ""))
-        assertNull("a change sends only some boxes", missing(edit, CUSTOMER, SCCV))
-        assertEquals("state", missing(edit.copy(send = mapOf("state" to "")), CUSTOMER, SCCV))
+        assertNull("a change sends only some boxes", missing(edit, CUSTOMER))
+        assertEquals("state", missing(edit.copy(send = mapOf("state" to "")), CUSTOMER))
     }
 
     /** One whole save that was recorded from the real program. What a person writes here is what that program took. */
     @Test fun `the phone sends what the real program took, all but the number that the machine finds`() {
         val events = Recorded.value("flows/sccv-add-customer").jsonArray.map(Contract::liveEvent)
         val receipt = events.filterIsInstance<JobSaid>().last().job.receipt!!
+        // Nobody sent the number of the customer. The machine found it, and the receipt shows it.
+        assertEquals(listOf(Triple("code", "23", "23")), receipt.fields.filter { it.asked == null }.map { Triple(it.key, it.shown, it.found) })
+        checksOf(receipt).let { assertTrue(it.screenRight == true && it.fileRight == true && it.rowsRight == true) }
         val asked = receipt.fields.associate { it.key to it.asked.orEmpty() }
         assertEquals(CUSTOMER.fields.map { it.key }.toSet(), asked.keys)
-        assertEquals(asked - "code", (save(*guest.map { it.key to asked.getValue(it.key) }.toTypedArray()) as Go).entry.send)
+        assertEquals(asked - "code" - "group", (save(*guest.map { it.key to asked.getValue(it.key) }.toTypedArray()) as Go).entry.send)
         for (f in guest.filter { it.kind != FieldKind.Date }) assertEquals(f.key, receipt.fields.first { it.key == f.key }.shown?.trim(), check(f, CUSTOMER.text, asked.getValue(f.key)).shown)
         assertEquals(events.filterIsInstance<BoxSaid>().map { it.key }.distinct(), CUSTOMER.fields.map { it.key })
+    }
+
+    /** The button may not offer what the next check then refuses. */
+    @Test fun `every letter that is offered is taken by that box, in all five programs`() {
+        val programs = java.io.File(checkNotNull(System.getProperty("stories")), "../../../programs")
+        for (name in listOf("sccv", "alankar", "dhpos", "fluxo", "camera3")) {
+            val one = Contract.json.decodeFromString(Form.serializer(), java.io.File(programs, "$name/form.json").readText())
+            var offered = 0
+            for (field in one.fields) for (code in 0x80..0x2fff) {
+                val letter = String(Character.toChars(code))
+                val twin = twinOf(letter, field, one.text) ?: continue
+                offered++
+                assertTrue("$name ${field.key} $letter $twin", check(field, one.text, replaceAt("A${letter}B", 1, twin)).problems.none { it.code == Wrong.Letter })
+            }
+            assertTrue(name, offered > 100)
+            // The plain apostrophe is not in the table of every program.
+            val box = one.fields.first { it.kind == FieldKind.Text }
+            assertEquals(name, "'".takeIf { it in one.text.provenLetters }, twinOf("\u2019", box, one.text))
+        }
     }
 }

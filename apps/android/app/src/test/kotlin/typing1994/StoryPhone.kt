@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import typing1994.contract.*
@@ -76,6 +77,9 @@ class StoryPhone(private val context: Context) {
         if (!now.shop) line.again()
         quiet()
     }
+    /** What a search hears. No story searches. */
+    var finds: (() -> Reply)? = null
+    fun onDisk(words: String) = words in context.getDatabasePath(file).readBytes().toString(Charsets.ISO_8859_1)
     private var online = true
     fun close() { line.close(); scope.cancel(); quiet(); db.close(); waits.clear() }
     fun clear() { close(); context.deleteDatabase(file) }
@@ -97,24 +101,29 @@ class StoryPhone(private val context: Context) {
             "open_guest_shop", "join_guest_shop" -> UUID.randomUUID().toString().let { Reply(200, """{"shopId":"$it","guestCredential":"$it","endsAt":"${ends()}"}""") }
             "door" -> if (text(body, "shopId") in over) Reply(410, "") else Reply(200, """{"source":"aws","url":"wss://machine.example/live","token":"only-for-this-test","port":8080,"endsAt":"${ends()}","sees":"everything"}""")
             "wake" -> Reply(202, """{"state":"starting"}""")
-            "add_job" -> { sent += body.getValue("job").jsonObject.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content }; reply(wait(name)) }
-            "read_job" -> reply(standing?.also { answered++ } ?: wait(name))
+            "add_job" -> { sent += body.getValue("job").jsonObject.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content }; reply(wait(name), body) }
+            "read_job" -> reply(standing?.also { answered++ } ?: wait(name), body)
+            "find_records" -> (finds ?: unknown("A call", name))()
             else -> unknown("A call", name)
         }
     }
     private suspend fun wait(name: String) = Asked(name).also { waits += it }.done.await()
-    private fun reply(hears: JsonObject): Reply = when (val answer = text(hears, "answer")) {
+    private fun reply(hears: JsonObject, body: JsonObject): Reply = when (val answer = text(hears, "answer")) {
         "none" -> throw IOException("the line broke")
         "unclear" -> Reply(200, "{}")
         "refused" -> Reply(hears.getValue("status").jsonPrimitive.int, """{"code":"${text(hears, "code")}"}""")
         "null" -> Reply(200, "null")
-        "job" -> Reply(200, hears.getValue("job").toString())
+        "job" -> Reply(200, JsonObject(mapOf("shopId" to body.getValue("shop_id"), "rightsVersion" to JsonPrimitive(1)) + hears.getValue("job").jsonObject).toString())
         else -> unknown("An answer", answer)
     }
 
-    fun send(hears: JsonObject) {
+    fun send(hears: JsonObject) { sendStarts(); sendEnds(hears) }
+    /** The entry goes out, and its answer is still on its way. */
+    fun sendStarts() {
         until("the phone sends") { waits.any { it.name == "add_job" } }
         standing = null
+    }
+    fun sendEnds(hears: JsonObject) {
         val one = waits.first { it.name == "add_job" }
         waits -= one
         one.done.complete(hears)
@@ -123,8 +132,9 @@ class StoryPhone(private val context: Context) {
     /** False when the phone did not ask, because the machine had told it this very answer already. */
     fun read(hears: JsonObject): Boolean {
         val before = answered
-        val known = hears["job"]?.let { Contract.json.decodeFromJsonElement<JobInSnapshot>(it) }?.takeIf { now.page?.needSnapshot == false && now.page?.jobs?.get(it.id) == it } != null
+        val known = hears["job"]?.let { Contract.json.decodeFromJsonElement<JobInSnapshot>(JsonObject(it.jsonObject - "shopId" - "draftId" - "rightsVersion")) }?.takeIf { now.page?.needSnapshot == false && now.page?.jobs?.get(it.id)?.copy(rights = 0) == it } != null
         standing = hears
+        open = 0
         fun asks(): Boolean {
             for (one in waits.filter { it.name == "read_job" }) { waits -= one; answered++; one.done.complete(hears) }
             return answered > before
@@ -133,14 +143,36 @@ class StoryPhone(private val context: Context) {
         quiet()
         return true
     }
-    fun machine(event: Map<String, kotlinx.serialization.json.JsonElement>, other: Boolean) {
+    /** How many questions of the story have no answer yet. */
+    private var open = 0
+    /** The question goes out, and nothing comes back yet. When one of the story is on its way already, one more goes out beside it, as when the person opens the entry. */
+    fun readStarts(id: String) {
         standing = null
-        until("the live line is open") { socket?.open == true }
+        fun away() = waits.count { it.name == "read_job" }
+        open++
+        if (open > 1) does { try { line.read(id) } catch (_: UnclearAnswer) { } }
+        until("the phone asks about the number") { away() >= open }
+    }
+    /** The answer to the oldest question on its way, or to the one after it, and to that one alone. */
+    fun readEnds(hears: JsonObject, question: Int) {
+        val one = waits.filter { it.name == "read_job" }[question - 1]
+        waits -= one
+        open--
+        one.done.complete(hears)
+        quiet()
+    }
+    fun machine(event: Map<String, kotlinx.serialization.json.JsonElement>, other: Boolean) {
         val shop = if (other) UUID.randomUUID().toString() else now.shopId!!
-        val message = JsonObject(event + mapOf("shopId" to JsonPrimitive(shop), "fence" to JsonPrimitive(2)))
-        // A message that the contract does not allow would be dropped without a word, and the story would prove nothing.
-        Contract.json.decodeFromJsonElement<JsonObject>(message).let(Contract::liveEvent)
-        socket!!.ears.message(message.toString())
+        // A machine that is behind takes nothing away from what the shop answers.
+        val said = (event["jobs"] as? kotlinx.serialization.json.JsonArray).orEmpty() + listOfNotNull(event["job"] ?: event.takeIf { "stateVersion" in it }?.let(::JsonObject))
+        noise(JsonObject(event + mapOf("shopId" to JsonPrimitive(shop), "fence" to JsonPrimitive(2))).toString(), stays = version(standing?.get("job")) > (said.maxOfOrNull(::version) ?: Int.MAX_VALUE))
+    }
+    private fun version(job: kotlinx.serialization.json.JsonElement?) = (job as? JsonObject)?.get("stateVersion")?.jsonPrimitive?.int ?: 0
+    /** Whatever the machine sends. The contract can refuse it, and the phone gets it all the same. */
+    fun noise(text: String, stays: Boolean = false) {
+        if (!stays) standing = null
+        until("the live line is open") { socket?.open == true }
+        socket!!.ears.message(text)
         quiet()
     }
     fun end() {

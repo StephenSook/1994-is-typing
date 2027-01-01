@@ -15,6 +15,16 @@ extension UndoPreview {
   public static func words(_ row: RowChange) -> String { (row.after ?? row.before ?? [:]).sorted { $0.key < $1.key }.map(\.value).filter { !$0.isEmpty }.prefix(2).joined(separator: ", ") }
   /// Without one row that can be seen there is nothing to say yes to.
   var showsARow: Bool { gone.contains { !Self.words($0).isEmpty } }
+  /// Is it the very record of this receipt, in the same file, and does the box with the key say the same? Another one is never shown as a
+  /// question, and never goes. A form without such a box has only the values: each one is there, and it is the one in the file.
+  func takes(_ receipt: ReceiptView, _ form: Form = .sccvCustomer) -> Bool {
+    gone.count == 1 && gone.allSatisfy { row in
+      guard let file = receipt.file, same(file, row.file), let key = receipt.changedRowKey, same(key, row.key) else { return false }
+      let before = row.before ?? [:]
+      if let box = form.rowKey.box { return before[box].map { same($0, key) } == true }
+      return before.count == receipt.fields.count && receipt.fields.allSatisfy { line in line.found.flatMap { found in before[line.key].map { same($0, found) } } == true }
+    }
+  }
 }
 
 @MainActor final class UndoWait {

@@ -12,7 +12,7 @@ import Testing
     /// Answers to the next sends and reads. After them everything is accepted.
     var sends: [@MainActor (CloudJob) async throws -> JobInSnapshot] = [], reads: [@MainActor (String) async throws -> JobInSnapshot] = []
   }
-  var file: URL { folder.appending(path: "line.db") }
+  var file: URL { folder.appending(path: "line-2.db") }
 
   func job(_ id: String = newNumber()) -> CloudJob {
     var job = Recorded.add.job
@@ -30,13 +30,12 @@ import Testing
            send: { job in
              calls.sent.append(job)
              let said = calls.sends.isEmpty ? Self.yes(job.job.id) : try await calls.sends.removeFirst()(job)
-             return try cloudAnswer(json(said), id: job.job.id, kind: job.job.kind)
+             return try cloudAnswer(json(said, shop: shopId), id: job.job.id, shopId: shopId, kind: job.job.kind)
            },
-           read: { id, shop in
-             #expect(shop == shopId)
+           read: { id, kind in
              calls.read.append(id)
              let said = calls.reads.isEmpty ? Self.yes(id) : try await calls.reads.removeFirst()(id)
-             return try cloudAnswer(json(said), id: id)
+             return try cloudAnswer(json(said, shop: shopId), id: id, shopId: shopId, kind: kind)
            },
            onChange: { calls.changes.append(($0, $1)) }, onError: { calls.errors.append($0) })
   }
@@ -211,19 +210,22 @@ import Testing
     for one in jobs { try await line.enqueue(one) }
     await line.setOnline(true)
     #expect(calls.read == [jobs[0].job.id] && calls.sent == jobs && timers.all.isEmpty)
-    #expect(calls.changes.contains { $0.0 == 1 && $0.1 == Self.yes(jobs[0].job.id) })
+    var right = Self.yes(jobs[0].job.id)
+    right.rights = 1
+    let first = calls.changes.filter { $0.0 == 1 }.map(\.1)
+    #expect(first.contains(right))
     #expect(try await line.failed().isEmpty)
   }
   /// Unlike the web: an answer that nobody can use says nothing about the entry, so it stays an open question.
-  @Test func asks_again_if_even_the_read_returns_another_job() async throws {
+  @Test func an_entry_that_nobody_can_read_is_asked_about_again_and_holds_nobody_up() async throws {
     let jobs = [job(), job()], line = try open()
     calls.sends = [{ job in var a = Self.yes(job.job.id); a.kind = .undo; return a }]
     calls.reads = [{ _ in Self.yes(newNumber()) }]
     for one in jobs { try await line.enqueue(one) }
     await line.setOnline(true)
-    #expect(calls.read.count == 1 && calls.sent == [jobs[0]])
+    #expect(calls.read.count == 1 && calls.sent == jobs, "the unclear one holds nobody up")
     #expect(try await line.failed().isEmpty)
-    #expect(try await Storage(file).line(shop: shopId) == [jobs[0].job.id: .ask, jobs[1].job.id: .new])
+    #expect(try await Storage(file).line(shop: shopId) == [jobs[0].job.id: .ask])
     await timers.all.last!.run()
     #expect(calls.read.count == 2 && calls.sent == jobs)
     #expect(try await line.count() == 0)
@@ -360,7 +362,7 @@ import Testing
     let id = Recorded.add.job.id
     func outcome(_ text: String, _ status: Int, _ step: Step = .new) -> String {
       let outcome: Outcome
-      do { outcome = .answer(try cloudAnswer(try Backend.body(Data(text.utf8), status), id: id, kind: step.maySend ? .add : nil)) } catch { outcome = Outcome(error, step: step) }
+      do { outcome = .answer(try cloudAnswer(try Backend.body(Data(text.utf8), status), id: id, shopId: Recorded.shopId, kind: step.maySend ? .add : nil)) } catch { outcome = Outcome(error, step: step) }
       switch outcome {
       case .answer: return "answer"
       case .failed(let why): return why
@@ -370,7 +372,7 @@ import Testing
       case .retry: return "retry"
       }
     }
-    let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), as: UTF8.self)
+    let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil), shop: Recorded.shopId), as: UTF8.self)
     #expect(outcome(good, 200) == "answer" && outcome("", 0) == "retry" && outcome("<html>", 200) == "read")
     #expect(outcome("null", 200, .ask) == "again" && outcome("", 404, .ask) == "retry" && outcome("", 404, .again) == "retry" && outcome("null", 200, .sent) == "again" && outcome(#"{"code":"23505"}"#, 400, .again) == "doubted" && outcome("", 404) == "404" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
   }

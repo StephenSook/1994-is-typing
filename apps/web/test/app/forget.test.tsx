@@ -28,10 +28,10 @@ function cloud(hold: Promise<void>) {
     request: async (url) => (url.endsWith('/door') ? Response.json({ source: 'practice', reason: 'full' }, { status: 503 }) : Response.json({ state: 'starting' }, { status: 202 })),
     async rpc(name, args) {
       if (name === 'open_guest_shop') { opened++; return { data: { shopId: crypto.randomUUID(), guestCredential: 'x'.repeat(24), endsAt: '2099-01-01T00:00:00Z' }, error: null }; }
-      const { job } = args as { job: (typeof sent)[number] };
+      const { job, shop_id } = args as { job: (typeof sent)[number]; shop_id: string };
       sent.push(job);
       await hold;
-      return { data: { id: job.id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 0 }, error: null };
+      return { data: { shopId: shop_id, rightsVersion: 1, id: job.id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 0 }, error: null };
     },
   });
   return { connect, sent, opened: () => opened };
@@ -77,8 +77,7 @@ it('takes away every entry, id, setting and database, and the page goes on as so
   localStorage.setItem('1994-sound', '{"level":7,"muted":false}');
   const book = await openKeep();
   await book.put({ n: 1, tries: 1, job: { id: ids[0], name: 'Bob Ray' } as never, view: { id: ids[0] } as never });
-  const { deviceId } = before;
-  const personal = ['Ann Lee', 'ANN LEE', 'Bob Ray', deviceId, before.practice().deviceId, SHOP, ...ids, 'ledger', 'phone.language', '1994-sound', '1994:practice'];
+  const personal = ['Ann Lee', 'ANN LEE', 'Bob Ray', before.deviceId, before.practice().deviceId, SHOP, ...ids, 'ledger', 'phone.language', '1994-sound', '1994:practice'];
   const was = await everything();
   for (const word of personal) expect(was, 'the test can see it').toContain(word);
 
@@ -93,7 +92,7 @@ it('takes away every entry, id, setting and database, and the page goes on as so
   for (const word of personal.filter((w) => w !== '1994:practice')) expect(now).not.toContain(word);
   expect(await indexedDB.databases()).toEqual([]);
   expect(openSession().deviceId).toBe(visits[1]!.session.deviceId);
-  expect(visits[1]!.session.deviceId).not.toBe(deviceId);
+  expect(visits[1]!.session.deviceId).not.toBe(before.deviceId);
   expect(document.querySelector('.ph-foot')).toRead('This browser has forgotten everything.');
   expect(document.querySelector('.last')).toBeNull();
   book.close();

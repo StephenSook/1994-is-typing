@@ -32,6 +32,11 @@
     "keyboard": "br 850",
     "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~ÁÀÂÃÄÅÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝ£ªº¿½¼¡«»"
   },
+  "file": "BANCO.DBF",
+  "rowKey": {
+    "box": "number",
+    "picked": false
+  },
   "fields": [
     {
       "key": "number",

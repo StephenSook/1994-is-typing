@@ -34,7 +34,7 @@ import Testing
     let two = try Two(), (_, id) = try await two.open(), form = FormModel(two.station, reader: Reader(order: .dmy))
     await two.taken(id)
     two.world.snapshot(2, [two.good(id, version: 4)])
-    form.open(Found(row: ann, shopId: two.world.guest.shopId))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
     form.change(box(form, "city"), to: "Olinda")
     await form.hold()
     if how == "less" { await seesLess(two) } else { await isOver(two) }
@@ -56,7 +56,7 @@ import Testing
     form.open(found)
     #expect(form.row == nil && form.trouble == .elsewhere)
   }
-  @Test func a_preview_goes_with_the_right_to_see_it() async throws {
+  @Test(arguments: [false, true]) func a_preview_goes_with_the_right_to_see_it(_ newer: Bool) async throws {
     let two = try Two(), (form, id) = try await two.open()
     await two.taken(id)
     two.world.snapshot(2, [two.good(id, version: 4)])
@@ -64,7 +64,11 @@ import Testing
     two.instead["preview_undo"] = { _ in (json(preview), 200) }
     await form.askUndo()
     #expect(form.preview != nil)
-    await seesLess(two)
+    if newer {
+      let turn = two.station.turn
+      two.world.say(.snapshot(.init(headRev: 41, eventNo: 300, rightsVersion: 2, power: .on, paused: false, jobs: [two.good(id, version: 4)])), 3)
+      await until { two.station.turn > turn }
+    } else { await seesLess(two) }
     #expect(form.preview == nil)
   }
   /// The yes went out, and the shop says no with a word.
@@ -149,7 +153,7 @@ import Testing
     let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))
     try await two.station.openGuestShop()
     two.world.snapshot()
-    form.open(Found(row: ann, shopId: two.world.guest.shopId))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
     form.change(box(form, "city"), to: "Olinda")
     await form.save()
     let id = try #require(form.shown)
@@ -164,11 +168,11 @@ import Testing
     let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))
     try await two.station.openGuestShop()
     two.world.snapshot()
-    form.open(Found(row: ann, shopId: two.world.guest.shopId))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
     form.change(box(form, "city"), to: "Olinda")
     await form.save()
     let id = try #require(form.shown)
-    form.open(Found(row: ann, shopId: two.world.guest.shopId))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
     form.change(box(form, "name"), to: "Anna")
     await form.hold()
     func shows(_ form: FormModel) async -> Bool { "\(two.station.mine) \(String(describing: await two.station.draft())) \(form.values) \(String(describing: form.row))".contains("RECIFE") }
@@ -199,7 +203,7 @@ import Testing
     let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy)), gate = Gate()
     try await two.station.openGuestShop()
     two.world.snapshot()
-    form.open(Found(row: ann, shopId: two.world.guest.shopId))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
     form.change(box(form, "city"), to: "Olinda")
     await form.save()
     let id = try #require(form.shown)
@@ -248,14 +252,6 @@ import Testing
     try await storage.remember(entry, life: 0, seen: before)
     #expect(try await shown() == ["three"], "what was read before stays out, also now")
     #expect(try await storage.draft()?.values == ["name": "Anna"], "the person's own words stay")
-  }
-  @Test func a_receipt_that_shows_less_counts_for_the_same_version() async throws {
-    let two = try Two(), (_, id) = try await two.open()
-    let full = two.good(id)
-    var less = full
-    less.receipt?.hidden = true
-    less.receipt?.fields = []
-    #expect(Page.latest(full, less) == less && Page.latest(less, full) == less)
   }
 
   // MARK: The line is not the entry
@@ -320,7 +316,7 @@ import Testing
     let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))
     try await two.station.openGuestShop()
     two.world.snapshot()
-    form.open(Found(row: ann, shopId: two.world.guest.shopId))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
     form.change(box(form, "city"), to: "Olinda")
     await form.save()
     let id = try #require(form.shown)

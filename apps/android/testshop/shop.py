@@ -13,13 +13,15 @@ HOST = sys.argv[2] if len(sys.argv) > 2 else "10.0.2.2"
 SCREENS = json.loads((pathlib.Path(__file__).parent / "screens.json").read_text())
 FORM = json.loads((pathlib.Path(__file__).parents[3] / "programs/sccv/form.json").read_text())  # the boxes of the real program, in its order
 FIELDS = {f["key"]: (*f["box"]["at"], f["box"].get("mask"), f["kind"] == "number") for f in FORM["fields"]}
-NEEDED = [f["key"] for f in FORM["fields"] if f["box"]["required"] and f["key"] != "code"]
+PICKED, FIXED = FORM["rowKey"]["box"], {f["key"]: f["fixed"] for f in FORM["fields"] if "fixed" in f}  # the program picks the number, the database fills these in
+NEEDED = [f["key"] for f in FORM["fields"] if f["box"]["required"] and f["key"] != PICKED and "fixed" not in f]
 CODES = {"refused": "CODIGO JA CADASTRADO", "conflict": "row_changed", "unsure": "strange_screen", "set_aside": "failed_twice"}
 START = {
     "mode": "saved",     # how a job ends: saved refused conflict unsure set_aside dropped, or where it stays: waiting typing checking power
     "speed": 0.03,       # seconds for one letter
     "ahead": 2,          # how many are before a job that stays waiting
     "sees": "everything",  # everything no_screen: what this person may see
+    "rights": 1,         # the number of this person's rights, in every answer and every picture
     "door": "aws",       # aws practice off old_app starting ended
     "net": "good",       # good down refuse (no job is taken, and it says so) unclear (it is done, but the answer is lost) garbled (done, but nobody can read the answer) slow
     "slow": 2.0,         # seconds that every answer takes when net is slow
@@ -65,8 +67,12 @@ class Shop:
     def view(self, j):
         return {k: v for k, v in j.items() if k in ("id", "kind", "state", "stateVersion", "queuePosition", "reason", "receipt")}
 
+    def answer(self, j):
+        """Every function gives a job back with its shop."""
+        return {**self.view(j), "shopId": self.id, "rightsVersion": control["rights"]}
+
     def snapshot(self):
-        return dict(t="snapshot", headRev=self.head, eventNo=self.seq, power=self.power, paused=False, jobs=[self.view(j) for j in self.jobs.values()])
+        return dict(t="snapshot", headRev=self.head, eventNo=self.seq, rightsVersion=control["rights"], power=self.power, paused=False, jobs=[self.view(j) for j in self.jobs.values()])
 
     def state(self, j, state, **more):
         for k in ("queuePosition", "reason", "receipt"): j.pop(k, None)
@@ -134,11 +140,12 @@ async def work(shop, j):
     await asyncio.sleep(c["speed"] * 10)
     before = len(shop.rows) + 22
     shop.head += 1
-    receipt = dict(jobId=j["id"], place="cloud", kind=j["kind"], rev=shop.head, device="yard", file="CVBCLIEN.DBF", ms=7420, hidden=False, fields=[])
+    receipt = dict(jobId=j["id"], place="cloud", kind=j["kind"], rev=shop.head, device="yard", file=FORM["file"], ms=7420, hidden=[], fields=[])
     if j["kind"] == "undo":
         gone = shop.jobs[j["targetJobId"]]
         shop.rows.pop(gone.get("row"), None)
         shop.tell(t="record", op="delete", rev=shop.head, formId="customer", key=gone.get("row"), rowVersion=2)
+        receipt.update(targetJobId=gone["id"], goneRowKey=gone.get("row"), laterJobsSame=True)
         shop.state(gone, "undone")
     else:
         if j["kind"] == "add":
@@ -146,7 +153,9 @@ async def work(shop, j):
             j["row"], values = j["code"], {"code": j["code"], **j["values"]}
         else: j["row"], values = j["editsRow"]["key"], {**shop.rows[j["editsRow"]["key"]]["values"], **j["values"]}
         put(shop, j["row"], values)
-        receipt["fields"] = [dict(key=k, asked=v, shown=masked(v, *FIELDS[k][3:]).strip(), found=v) for k, v in (values if j["kind"] == "add" else j["values"]).items() if v]
+        receipt["changedRowKey"] = j["row"]
+        receipt["fields"] = [dict(key=k, asked=v, shown=masked(v, *FIELDS[k][3:]).strip(), found=v) for k, v in j["values"].items()]
+        if j["kind"] == "add": receipt["fields"].insert(0, dict(key=PICKED, shown=j["row"], found=j["row"]))
     for f in receipt["fields"]:
         if f["key"] == c["hide"]:
             f.pop("shown")
@@ -168,7 +177,7 @@ def take(shop, job):
         shop.tell(t="job", headRev=shop.head, **shop.view(j))
         task = asyncio.get_running_loop().create_task(work(shop, j))
         tasks.add(task); task.add_done_callback(tasks.discard)
-    return shop.view(shop.jobs[job["id"]])
+    return shop.answer(shop.jobs[job["id"]])
 
 
 tasks = set()
@@ -181,13 +190,15 @@ def rpc(name, a):
         return 200, {"shopId": s.id, "guestCredential": s.key, "endsAt": now_iso(7200)}
     s = shops.get(a.get("guest_credential"))
     if s is None: return 401, {"code": "42501"}
-    if name == "end_guest_session": shops.pop(s.key); return 200, True
+    if a.get("shop_id") != s.id: return 400, {"code": "22000", "message": "every client names its shop"}
+    if name in ("end_guest_session", "end_guest_shop"): shops.pop(s.key); return 200, True
     if name == "add_job":
         v = a["job"]["values"]
-        if a["job"]["kind"] == "add" and (not all(v.get(k, "").strip() for k in NEEDED) or "code" in v): return 400, {"code": "22000"}
+        adds = a["job"]["kind"] == "add"
+        if adds and (v.keys() != FIELDS.keys() - {PICKED} - FIXED.keys() or not all(v[k].strip() for k in NEEDED)): return 400, {"code": "22000"}
         s.devices.append(a["job"]["deviceId"])
-        return 200, take(s, a["job"])
-    if name == "read_job": return (200, s.view(s.jobs[a["job_id"]])) if a["job_id"] in s.jobs else (200, None)
+        return 200, take(s, {**a["job"], "values": {**v, **FIXED}} if adds else a["job"])
+    if name == "read_job": return (200, s.answer(s.jobs[a["job_id"]])) if a["job_id"] in s.jobs else (200, None)
     if name == "find_records": return 200, [r for r in s.rows.values() if r["key"] == a["query"] or a["query"].upper() in " ".join(r["values"].values())]
     if name == "keep_mine":
         old = s.jobs[a["job_id"]]
@@ -201,7 +212,7 @@ def rpc(name, a):
             return 200, None
         values = j["values"]
         p = dict(previewId=str(uuid.uuid4()), targetJobId=j["id"], expectedHead=s.head, laterJobs=0, endsAt=now_iso(300), gone=[dict(
-            file="CVBCLIEN.DBF", rowNumber=int(j["row"]), key=j["row"], before=None, after=values, beforeBytes=None, afterBytes={k: v.encode("cp860", "replace").hex() for k, v in values.items()})])
+            file="CVBCLIEN.DBF", rowNumber=int(j["row"]), key=j["row"], before={**values, "code": j["row"]}, after=None, beforeBytes=None, afterBytes=None)])
         s.previews[p["previewId"]] = j["id"]
         return 200, p
     if name == "request_undo" and control["wish"] == "refuse": return 409, {"code": "P0001"}

@@ -18,10 +18,11 @@ const box = (key: string, change: object) => ({ ...right, fields: right.fields.m
 const WRONG = [
   ['another name in the file', box('name', { found: 'SOMEBODY ELSE' })],
   ['another name on the screen', box('name', { shown: 'SOMEBODY ELSE' })],
-  ['no new row', { ...right, rowsAfter: right.rowsBefore }],
   ['the same letters without a sign', receiptFor(ID, { ...mine().send, name: 'SAMPLE MARIA' })],
-  ['a box that was sent and is not there', { ...right, fields: right.fields.slice(1) }],
-  ['a box that was sent and is hidden', { ...right, hidden: true, fields: right.fields.slice(1) }],
+  ['a box that was sent and is not there', { ...right, fields: right.fields.filter((f) => f.key !== 'name') }],
+  ['a box that was sent and is hidden', { ...right, hidden: ['name'] as string[], fields: right.fields.filter((f) => f.key !== 'name') }],
+  ['no number of the new record', { ...right, fields: right.fields.filter((f) => f.key !== 'code') }],
+  ['another file', { ...right, file: 'CVBOTHER.DBF' }],
   ['the words of another entry', receiptFor(ID, { ...mine().send, name: 'SOMEBODY ELSE' })],
 ] as const;
 
@@ -47,6 +48,11 @@ describe('a receipt that does not agree', () => {
     expect(phasesOf(now, ID).get('name')).toBe('matched');
     expect(copiesOf(now)).toHaveLength(1);
     expect(lastProof(now)?.jobId).toBe(ID);
+  });
+
+  // stories/receipts.json asks what the page says when one arrives all the same.
+  it('one without a new row is refused by the contract, before any part of the page hears of it', () => {
+    expect(() => shop({ ...right, rowsAfter: right.rowsBefore })).toThrow('an add makes one row more');
   });
 
   it.each(WRONG)('the printer writes nothing: %s', (_, receipt) => {

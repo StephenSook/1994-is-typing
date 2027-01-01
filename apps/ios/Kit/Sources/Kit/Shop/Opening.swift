@@ -6,7 +6,9 @@ import Foundation
   /// The file with the entries and the line. It throws when that file is there and cannot be read now: then nothing was changed, and the
   /// app tries again later.
   public static func storage(in folder: URL, keeper: any ShopKeeping) throws -> Storage {
-    let file = folder.appending(path: "line.db")
+    // The name goes up when something else is kept than before. What the version before kept is deleted whole, before anything is read.
+    for old in ["line.db", "line.db-wal", "line.db-shm", "line.db.shows"] { try? FileManager.default.removeItem(at: folder.appending(path: old)) }
+    let file = folder.appending(path: "line-2.db")
     // The Keychain outlives the app. A new install has no file, and only then is the key from before taken away.
     if try isNew(file) { try keeper.write([]) }
     do { return try Storage(file) } catch {

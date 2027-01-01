@@ -30,7 +30,7 @@ class BackendTest {
     private val session = Contract.DOOR_ASK.read(Recorded.value("requests/door"))
     private val guest = Contract.GUEST.read(Recorded.value("requests/guest-shop"))
     private val job = Recorded.snapshot.jobs.first { it.id == add.id }
-    private fun json(j: JobInSnapshot) = Contract.json.encodeToString(JobInSnapshot.serializer(), j)
+    private fun json(j: JobInSnapshot, shop: String = session.shopId) = answerOf(j, shop).toString()
     private val wake = Recorded.value("requests/wake-answer").toString()
     private val row = Recorded.value("shapes/record-row")
 
@@ -49,9 +49,10 @@ class BackendTest {
         assertEquals("https://db.example.org/rest/rpc/open_guest_shop", asked[0].url)
         assertEquals("{}", asked[0].body.toString())
         assertEquals("publishable", asked[0].headers["apikey"])
-        assertEquals(job, api.addJob(add.copy(shopId = guest.shopId)))
+        assertEquals(job.copy(rights = 1), api.addJob(add.copy(shopId = guest.shopId)))
         val body = asked[1].body!!.jsonObject
-        assertEquals(setOf("job", "guest_credential"), body.keys)
+        assertEquals(setOf("shop_id", "job", "guest_credential"), body.keys)
+        assertEquals(JsonPrimitive(guest.shopId), body["shop_id"])
         assertEquals(JsonPrimitive(guest.guestCredential), body["guest_credential"])
         assertFalse("a credential is never in an address", asked.any { guest.guestCredential in it.url })
     }
@@ -65,7 +66,7 @@ class BackendTest {
 
     @Test fun `reads only checked jobs and rows and reports a sleeping database`() = runTest {
         val api = api()
-        assertEquals(job, api.readJob(job.id))
+        assertEquals(job.copy(rights = 1), api.readJob(job.id))
         reply(200, JsonArray(listOf(row)))
         assertEquals(listOf(Contract.ROW.read(row)), api.findRecords("customer", "Maria"))
         reply(200, JsonArray(listOf(row.with("hash", JsonPrimitive("?")))))
@@ -95,6 +96,15 @@ class BackendTest {
         assertNull("only a 409 says it", refused(500, """{"code":"X","details":"not_saved"}""").word)
     }
 
+    @Test fun `an answer about another shop says nothing about the entry`() = runTest {
+        val api = api()
+        repeat(2) { reply(200, json(job, UUID.randomUUID().toString())) }
+        fails<UnclearAnswer> { api.addJob(add) }
+        fails<UnclearAnswer> { api.readJob(job.id) }
+        reply(200, Contract.json.encodeToJsonElement(JobInSnapshot.serializer(), job))
+        fails<UnclearAnswer> { api.readJob(job.id) }
+    }
+
     @Test fun `maps each new request to its named function with the same id`() = runTest {
         val api = api()
         val preview = Contract.PREVIEW.read(Recorded.value("shapes/undo-preview"))
@@ -108,10 +118,10 @@ class BackendTest {
         assertEquals(before + 1, calls("/preview_undo").size)
         reply(200, json(job.copy(kind = JobKind.Undo)))
         api.requestUndo(job.id, preview.previewId)
-        assertEquals(setOf("request_id", "preview_id", "guest_credential"), calls("/request_undo")[0].body!!.jsonObject.keys)
+        assertEquals(setOf("shop_id", "request_id", "preview_id", "guest_credential"), calls("/request_undo")[0].body!!.jsonObject.keys)
         reply(200, json(job.copy(kind = JobKind.Edit)))
         api.keepMine(job.id, add.deviceId, 3, "0".repeat(64))
-        assertEquals(setOf("request_id", "job_id", "row_version", "seen_hash", "guest_credential"), calls("/keep_mine")[0].body!!.jsonObject.keys)
+        assertEquals(setOf("shop_id", "request_id", "job_id", "row_version", "seen_hash", "guest_credential"), calls("/keep_mine")[0].body!!.jsonObject.keys)
     }
 
     @Test fun `checks each door answer with its own status`() = runTest {
@@ -147,7 +157,7 @@ class BackendTest {
         val api = api()
         reply(200, json(job))
         replies += { throw OFFLINE }
-        assertEquals(job, api.addJob(add))
+        assertEquals(job.copy(rights = 1), api.addJob(add))
         runCurrent()
         assertEquals(1, calls("/wake").size)
         advanceTimeBy(1001); runCurrent()
@@ -180,6 +190,6 @@ class BackendTest {
         assertEquals(guest, api.openGuestShop())
         finish.complete(Unit)
         assertNotNull(late.await().exceptionOrNull())
-        assertEquals(job, api.addJob(add.copy(shopId = guest.shopId)))
+        assertEquals(job.copy(rights = 1), api.addJob(add.copy(shopId = guest.shopId)))
     }
 }

@@ -6,7 +6,7 @@ use contract::BookSource;
 use saves::{DAY, replay};
 use serde_json::json;
 
-const SAVES: [&str; 10] = ["sccv", "alankar", "camera3", "dhpos", "fluxo-1", "fluxo-4", "kiosk-1", "marjan-1", "marjan-5", "fluxo-3"];
+const SAVES: [&str; 9] = ["sccv", "alankar", "camera3", "dhpos", "fluxo-1", "fluxo-4", "marjan-1-plain", "marjan-5-plain", "fluxo-3"];
 const DISKS: &str = "DISKNRS.DBF";
 
 /// What the check says about these books, with a runner that believes every file.
@@ -38,16 +38,17 @@ fn with_a_line(data: &mut Vec<u8>, line: &[u8]) {
 #[test]
 fn a_new_line_is_right_and_an_old_one_stays() {
     let mut tried = 0;
-    for id in ["marjan-1", "marjan-2", "marjan-3", "marjan-4", "marjan-5"] {
+    for id in ["marjan-1-plain", "marjan-2-plain", "marjan-3-plain", "marjan-4-plain", "marjan-5-plain"] {
         let (input, before, good) = replay(id);
         assert_eq!(answer(&input, &before, &good), Ok(()), "{id}: the real save");
         let (head, width, rows) = shape(&before.files[DISKS]);
         assert_eq!(shape(&good.files[DISKS]).2, rows + 1, "{id}");
         for row in 0..rows {
-            for at in [0, 1, width - 1] {
+            // A mark that is neither a space nor a star makes the file unreadable.
+            for (at, said) in [(0, "file"), (1, "rows"), (width - 1, "rows")] {
                 let mut bad = good.clone();
                 bad.files.get_mut(DISKS).expect("disks")[head + row * width + at] ^= 1;
-                assert_eq!(answer(&input, &before, &bad), Err("rows"), "{id}: row {row}, byte {at}");
+                assert_eq!(answer(&input, &before, &bad), Err(said), "{id}: row {row}, byte {at}");
                 tried += 1;
             }
         }
@@ -66,7 +67,7 @@ fn a_new_line_is_right_and_an_old_one_stays() {
 /// One entry is one line at the most.
 #[test]
 fn an_add_that_brings_two_lines_is_refused() {
-    for id in ["marjan-1", "marjan-5"] {
+    for id in ["marjan-1-plain", "marjan-5-plain"] {
         let (input, before, mut book) = replay(id);
         let (head, width, _) = shape(&before.files[DISKS]);
         let line = before.files[DISKS][head..head + width].to_vec();
@@ -81,12 +82,13 @@ fn an_add_that_brings_two_lines_is_refused() {
 #[test]
 fn an_edit_brings_no_line() {
     let (mut input, mut before, mut after) = saves::edited();
-    let disks = replay("marjan-1").1.files[DISKS].clone();
+    let disks = replay("marjan-1-plain").1.files[DISKS].clone();
     for book in [&mut before, &mut after] {
         book.files.insert(DISKS.into(), disks.clone());
     }
     let rule = json!({ "file": DISKS, "kind": "counter", "note": "sample" });
     input.map.side_changes.push(serde_json::from_value(rule).expect("rule"));
+    saves::as_another(&mut input, &[&before, &after]);
     assert_eq!(answer(&input, &before, &after), Ok(()));
     let (head, width, _) = shape(&disks);
     with_a_line(after.files.get_mut(DISKS).expect("disks"), &disks[head..head + width]);
@@ -95,7 +97,7 @@ fn an_edit_brings_no_line() {
 
 #[test]
 fn the_head_of_such_a_table_says_what_the_computer_said() {
-    let (input, before, after) = replay("marjan-1");
+    let (input, before, after) = replay("marjan-1-plain");
     let damage = |change: &dyn Fn(&mut Vec<u8>)| {
         let mut book = after.clone();
         change(book.files.get_mut(DISKS).expect("disks"));
@@ -104,8 +106,8 @@ fn the_head_of_such_a_table_says_what_the_computer_said() {
     assert_eq!(damage(&|d| d[1..4].copy_from_slice(&[26, 12, 31])), Ok(()));
     assert_eq!(damage(&|d| d[1..4].copy_from_slice(&[26, 12, 30])), Err("day"));
     assert_eq!(damage(&|d| d[40] ^= 1), Err("rows"), "the list of the fields");
-    assert_eq!(damage(&|d| d[4] += 1), Err("rows"), "more rows than there are");
-    assert_eq!(damage(&|d| d.push(b'A')), Err("rows"), "something after the last row");
+    assert_eq!(damage(&|d| d[4] += 1), Err("file"), "more rows than there are");
+    assert_eq!(damage(&|d| d.push(b'A')), Err("file"), "something after the last row");
 }
 
 /// Every table in every book that we have, whether the map allows it to change or not.

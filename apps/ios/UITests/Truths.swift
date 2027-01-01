@@ -59,17 +59,17 @@ final class Truths: ShopCase {
     XCTAssertFalse(low.exists)
   }
 
-  /// Saves one entry, whose receipt also has the number that the old program gave by itself, and opens the receipt.
-  private func openReceipt(_ number: ContractServer.Object = ["key": "code", "asked": "23", "shown": "23", "found": "23"], of all: Int = 5) {
-    server.extra = number
+  /// Saves one entry and opens its receipt. That one has every box of the form, and with it the number that the old program gave by itself.
+  private func openReceipt(_ other: ContractServer.Object? = nil) {
+    server.extra = other
     openShop()
     save("Maria")
     _ = see("answer-waiting")
     server.job("saved", version: 4)
     _ = see("answer-saved")
     see("checks").tap()
-    XCTAssertTrue(app.staticTexts["File matches (\(all)/\(all))"].comes(4))
-    app.staticTexts["File matches (\(all)/\(all))"].firstMatch.swipeUp()
+    XCTAssertTrue(app.staticTexts["File matches (11/11)"].comes(4))
+    app.staticTexts["File matches (11/11)"].firstMatch.swipeUp()
   }
   private func card(_ name: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'File holds'", name)).firstMatch }
 
@@ -89,30 +89,29 @@ final class Truths: ShopCase {
   /// The old screen does not show it, so nobody can say how it stood there. The file still can.
   func test_a_box_that_the_old_screen_hides_says_so() {
     launch(language: "en")
-    openReceipt(["key": "state", "asked": "PE", "found": "PE", "notSeenOnScreen": true], of: 4)
+    openReceipt(["key": "state", "asked": "PE", "found": "PE", "notSeenOnScreen": true])
     for _ in 0..<6 where !card("State").exists { app.swipeUp() }
     XCTAssertTrue(card("State").label.contains("Hidden on screen (1)"), card("State").label)
     XCTAssertFalse(card("State").label.contains("Old screen shows"), card("State").label)
     shot("receipt-hidden-box")
   }
-  /// What was taken out of a receipt says nothing about whose entry it is. This one is the visitor's own.
-  func test_a_receipt_with_hidden_boxes_says_nothing_about_the_owner() {
+  /// The form of this app keeps no box from anybody. So a receipt that hides one proves nothing, and it also says nothing about whose entry it is.
+  func test_a_receipt_that_hides_a_box_is_never_saved_and_says_nothing_about_the_owner() {
     launch(language: "en")
     server.hides = true
     openShop()
     save("Maria")
     _ = see("answer-waiting")
     server.job("saved", version: 4)
-    _ = see("answer-saved")
-    see("checks").tap()
-    XCTAssertTrue(app.staticTexts["Row count matches"].comes(4))
+    _ = see("answer-unsure")
+    XCTAssertFalse(app.staticTexts["Saved"].exists)
     shot("receipt-hidden")
     XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'not yours'")).count, 0)
   }
   func test_the_receipt_counts_the_boxes_that_match() {
     launch(language: "en")
     openReceipt()
-    XCTAssertTrue(app.staticTexts["3 of 3 boxes match"].comes(4))
+    XCTAssertTrue(app.staticTexts["9 of 9 boxes match"].comes(4))
     shot("receipt-count")
   }
   func test_the_receipt_leads_to_the_page_about_the_checks() {

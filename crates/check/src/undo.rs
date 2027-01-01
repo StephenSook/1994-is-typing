@@ -1,8 +1,8 @@
 //! Take one record out again. The new book is the head without the row that one earlier job added, and nothing else differs.
 //!
 //! The book is made again on a side copy, so later rows may stand in other places. Their bytes and their order are the same.
-use crate::{Files, Grew, Input, OtherRows, Reason, book_sha, reason, rows};
-use contract::{BookSource, Checked, Diff, Folder, Job, Proof, ReceiptDraft, Row, RowChange, Vals};
+use crate::{Files, Grew, Input, OtherRows, Reason, View, book_sha, keys, reason, rows};
+use contract::{Checked, Diff, Folder, Job, Proof, ReceiptDraft, Row, RowChange, Vals};
 use serde::{Deserialize, Serialize};
 
 /// The add that is undone, as the database kept it. None of this comes from the runner.
@@ -16,18 +16,23 @@ pub struct Undoes {
     /// `Answer::other_rows` of that add, as the database kept it. Without it the undo takes no row out of another table.
     #[serde(default, skip_serializing_if = "OtherRows::is_empty")]
     pub other_rows: OtherRows,
-    /// `Answer::grew` of that add. Without it the undo makes no file shorter that nobody can read.
+    /// `Answer::grew` of that add. It is always empty now, and the field stays because the database keeps it.
     #[serde(default, skip_serializing_if = "Grew::is_empty")]
     pub grew: Grew,
 }
 
+/// Nothing came after the add. The head is the very book that it left: `target` looks at that.
+pub fn nothing_since(i: &Input) -> bool {
+    i.target_rev == Some(i.parent_rev)
+}
+
 /// The row as it is in the head, after we know that it is the one that the add made and that nobody touched it since.
 /// `published` is the whole book as that add left it.
-fn target<'a>(i: &Input, parent: &BookSource, before: &'a Folder, published: Option<&Files>) -> Result<&'a Row, Reason> {
+fn target<'a>(i: &Input, before: &'a Folder, published: Option<(&Files, &View)>) -> Result<&'a Row, Reason> {
     let Job::Undo { target_job_id, expected_head, .. } = &i.job else {
         return Err(reason("request", "kind", "expected an undo"));
     };
-    let (Some(undoes), Some(files)) = (&i.undoes, published) else {
+    let (Some(undoes), Some((files, view))) = (&i.undoes, published) else {
         return Err(reason("undo", "targetJobId", "the add and its copy of the book are missing"));
     };
     let then = &undoes.receipt;
@@ -38,19 +43,22 @@ fn target<'a>(i: &Input, parent: &BookSource, before: &'a Folder, published: Opt
         || then.job_id != *target_job_id
         || then.place != i.job.place()
         || typed.file != i.map.file
+        // Asked before anything else adds to these numbers.
+        || typed.rows_before.checked_add(1) != Some(typed.rows_after)
         || !then.problems().is_empty()
         || i.target_rev != then.parent_rev.checked_add(1)
         || i.target_rev.is_none_or(|rev| rev > i.parent_rev)
         || then.sha != book_sha(files)
+        || nothing_since(i) && then.sha != i.parent_sha
     {
         return Err(reason("undo", "targetJobId", "the head, the add or its copy of the book differs"));
     }
     if i.row_version != Some(undoes.row_version) {
         return Err(reason("conflict", &i.map.file, "the record was changed after the add"));
     }
-    let then = rows::read(&BookSource { files: files.clone(), ..parent.clone() })?;
-    let added = rows::raw(&then, &i.map.file)?.live().find(|(row, _)| row.key == typed.file_row_key);
-    let now = rows::raw(before, &i.map.file)?.live().find(|(row, _)| row.key == typed.file_row_key);
+    keys::alone(rows::table(before, &i.map.file)?, &typed.file_row_key)?;
+    let added = rows::raw_in(&view.folder, &i.map.file)?.live().find(|(row, _)| row.key == typed.file_row_key);
+    let now = rows::raw_in(before, &i.map.file)?.live().find(|(row, _)| row.key == typed.file_row_key);
     match (added, now) {
         // The bytes of the whole row, and the text of a memo, which stands in a file of its own.
         (Some((a, x)), Some((b, y))) if x == y && a.bytes == b.bytes => Ok(b),
@@ -59,16 +67,10 @@ fn target<'a>(i: &Input, parent: &BookSource, before: &'a Folder, published: Opt
     }
 }
 
-pub fn changes(
-    i: &Input,
-    parent: &BookSource,
-    before: &Folder,
-    after: &Folder,
-    published: Option<&Files>,
-) -> Result<(Diff, rows::Changes), Reason> {
+pub fn changes(i: &Input, before: &Folder, after: &Folder, published: Option<(&Files, &View)>) -> Result<(Diff, rows::Changes), Reason> {
     let file = &i.map.file;
-    let row = target(i, parent, before, published)?;
-    let (old, new) = (rows::raw(before, file)?, rows::raw(after, file)?);
+    let row = target(i, before, published)?;
+    let (old, new) = (rows::raw_in(before, file)?, rows::raw_in(after, file)?);
     let table = |why| reason("rows", file, why);
     if old.columns != new.columns || !old.same_frame(&new) {
         return Err(reason("side", file, "the header of the table or its end changed"));
@@ -136,6 +138,6 @@ fn places_stay(old: &rows::Raw, new: &rows::Raw, gone: &Row) -> bool {
         return false;
     }
     let freed = now.remove(at);
-    // No word is left in it, or it looks like another empty one. A full file has no other one to compare it with.
-    now == was && (was.contains(&freed) || freed.1.iter().all(|b| matches!(b, 0 | b' ' | b'0')))
+    // No word is left in it. Nobody gives us the book from before the add, so old words that stood there then cannot be proven.
+    now == was && freed.1.iter().all(|b| matches!(b, 0 | b' ' | b'0'))
 }

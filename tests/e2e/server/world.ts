@@ -1,6 +1,6 @@
 // One pretend shop for one test: its line, its records, its machine and its old screen. It speaks the contract and nothing else.
 import { randomUUID } from 'node:crypto';
-import { CloudJob, ClientMessage, LiveEvent, type DoorAnswer, type JobInSnapshot, type Key, type ReceiptView, type RecordRow } from '@1994/contract';
+import { CloudJob, ClientMessage, LiveEvent, type DoorAnswer, type JobAnswer, type JobInSnapshot, type Key, type ReceiptView, type RecordRow } from '@1994/contract';
 import { customer, hex, inBox, say, screen, TABLE, write, type Picture } from './program.ts';
 
 const HOUR = 3600000;
@@ -23,10 +23,8 @@ export interface Rules {
   hold: boolean;
   /** The database does not answer. */
   database: 'on' | 'off';
-  /** What becomes of the preview of an undo, after the first null. */
-  preview: 'made' | 'never' | 'cannot';
 }
-const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, end: 'saved', hold: false, database: 'on', preview: 'made' };
+const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, end: 'saved', hold: false, database: 'on' };
 type Body = LiveEvent extends infer E ? (E extends unknown ? Omit<E, 'shopId' | 'fence' | 'seq'> : never) : never;
 export interface Page { send: (event: LiveEvent) => void; close: () => void; seq: number }
 
@@ -60,9 +58,6 @@ export class World {
   private running = false;
   private cuts = new Map<string, 'asked' | 'stopped' | 'starting' | 'ready' | 'failed'>();
   private previews = new Map<string, string>();
-  private wished = new Set<string>();
-  /** The bell rang since the last wish for a preview. */
-  rung = false;
 
   // ---------- the database ----------
 
@@ -82,7 +77,7 @@ export class World {
     this.asked.push(name);
     if (name === 'open_guest_shop') return this.open();
     if (name === 'join_guest_shop') return this.useInvitation(String(args.invitation));
-    if (args.guest_credential !== this.credential) throw Error('not your shop');
+    if (args.guest_credential !== this.credential || args.shop_id !== this.shopId) throw Error('not your shop');
     switch (name) {
       case 'add_job': return this.add(CloudJob.parse(args.job));
       case 'read_job': { const job = this.jobs.get(String(args.job_id)); return job ? this.answer(job) : null; }
@@ -100,42 +95,34 @@ export class World {
     }
   }
 
-  private answer = (job: JobInSnapshot) => job;
+  /** Every job that the shop gives back names its shop. */
+  private answer = (job: JobInSnapshot): JobAnswer => ({ shopId: this.shopId, rightsVersion: 1, ...job });
 
-  private add(body: CloudJob): JobInSnapshot {
+  private add(body: CloudJob): JobAnswer {
     const old = this.jobs.get(body.id);
-    if (old) return old;
+    if (old) return this.answer(old);
     this.bodies.set(body.id, body);
     return this.queue(body.id, body.kind);
   }
 
   private targets = new Map<string, string>();
-  private queue(id: string, kind: JobInSnapshot['kind'], target?: string): JobInSnapshot {
+  private queue(id: string, kind: JobInSnapshot['kind'], target?: string): JobAnswer {
     if (target) this.targets.set(id, target);
     const ahead = [...this.jobs.values()].filter((j) => ['waiting', 'typing', 'checking'].includes(j.state)).length;
     const job: JobInSnapshot = { id, kind, state: 'waiting', stateVersion: 1, queuePosition: ahead };
     this.jobs.set(id, job);
     // The machine hears of a new entry a moment after the database has it.
     setTimeout(() => { this.tellJob(job); void this.work(); }, 30);
-    return job;
+    return this.answer(job);
   }
 
-  /** The first answer is null, as in the real shop: the bell has to ring, and then a machine makes the preview. */
   private preview(target: string, expectedHead: number) {
-    const job = this.jobs.get(target);
-    const no = (word: string) => Object.assign(Error('this entry cannot be taken back'), { status: 409, code: 'PT409', details: word });
-    if (job?.kind !== 'add') throw no('only_an_add');
-    if (job.state !== 'saved') throw no('not_saved');
-    if (expectedHead !== this.head) throw no('book_moved');
-    const wish = `${target} ${expectedHead}`;
-    if (!this.wished.has(wish)) { this.wished.add(wish); this.rung = false; return null; }
-    if (!this.rung || this.rules.preview === 'never') return null;
-    if (this.rules.preview === 'cannot') throw no('cannot_rebuild');
-    const { receipt } = job;
+    const receipt = this.jobs.get(target)?.receipt;
     const previewId = randomUUID();
     this.previews.set(previewId, target);
-    const after = Object.fromEntries((receipt?.fields ?? []).map((f) => [f.key, f.found ?? '']));
-    return { previewId, targetJobId: target, expectedHead, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: this.rows, key: String(900 + this.rows), before: null, after, beforeBytes: null, afterBytes: null }], laterJobs: this.head - (receipt?.rev ?? this.head), endsAt: this.endsAt };
+    // The record that goes out again: it is there before the undo, and not after it.
+    const before = Object.fromEntries((receipt?.fields ?? []).map((f) => [f.key, f.found ?? '']));
+    return { previewId, targetJobId: target, expectedHead, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: this.rows, key: receipt?.changedRowKey ?? '', before, after: null, beforeBytes: null, afterBytes: null }], laterJobs: this.head - (receipt?.rev ?? this.head), endsAt: this.endsAt };
   }
 
   // ---------- the gate ----------
@@ -204,7 +191,7 @@ export class World {
   private full = (): Body => ({ t: 'screen', full: true, frame: this.frame, rows: 25, cols: 80, cells: b64(this.picture.cells), colours: b64(this.picture.colours), cursor: this.picture.cursor, table: TABLE });
 
   private snapshot(page: Page) {
-    this.to(page, { t: 'snapshot', headRev: this.head, eventNo: 1, power: this.power, paused: this.paused, jobs: [...this.jobs.values()] });
+    this.to(page, { t: 'snapshot', headRev: this.head, eventNo: 1, rightsVersion: 1, power: this.power, paused: this.paused, jobs: [...this.jobs.values()] });
     this.to(page, this.full());
     this.to(page, this.holder());
   }
@@ -305,10 +292,12 @@ export class World {
     const { rev: _r, copy: _c, ...seen } = row;
     this.tell({ t: 'record', op: 'upsert', rev: this.rev, ...seen });
     // The check speaks about every box that was sent, also one that was emptied.
-    const shown = fields.filter((f) => f.key in values);
+    const shown = fields.filter((f) => f.key in values || (add && f.fixed !== undefined));
+    const word = (f: (typeof fields)[number]) => values[f.key] ?? f.fixed!;
     const receipt: ReceiptView = {
-      jobId: id, place: 'cloud', kind: body.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: before, rowsAfter: this.rows, ms: 4100, hidden: false,
-      fields: shown.map((f) => ({ key: f.key, asked: values[f.key]!, shown: inBox(f, values[f.key]!), found: values[f.key]! })),
+      jobId: id, place: 'cloud', kind: body.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', changedRowKey: key, rowsBefore: before, rowsAfter: this.rows, ms: 4100, hidden: [],
+      // The program picked the number of a new customer, and nobody asked for it.
+      fields: [...(add ? [{ key: customer.rowKey.box!, shown: key, found: key }] : []), ...shown.map((f) => ({ key: f.key, asked: word(f), shown: inBox(f, word(f)), found: word(f) }))],
     };
     this.move(id, 'saved', { receipt });
   }
@@ -317,9 +306,10 @@ export class World {
     const target = this.targets.get(job.id)!;
     this.move(job.id, 'typing');
     const before = this.rows;
+    const gone = job.kind === 'undo' ? { targetJobId: target, goneRowKey: this.jobs.get(target)?.receipt?.changedRowKey, laterJobsSame: true as const } : {};
     if (job.kind === 'undo') { this.rows--; this.move(target, 'undone'); } else this.restoreTo(Number(target));
     this.head = ++this.rev;
-    this.move(job.id, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: job.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: before, rowsAfter: this.rows, ms: 900, hidden: false, fields: [] } });
+    this.move(job.id, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: job.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: before, rowsAfter: this.rows, ...gone, ms: 900, hidden: [], fields: [] } });
   }
   private restoreTo(rev: number) {
     for (const j of this.jobs.values()) if (j.state === 'saved' && j.receipt && j.receipt.rev > rev) { this.rows--; this.move(j.id, 'undone'); }
@@ -338,7 +328,7 @@ export class World {
     this.move(jobId, 'checking');
     this.tell(this.holder());
     this.head = ++this.rev;
-    this.move(jobId, 'saved', { receipt: { jobId, place: 'cloud', kind: 'desk', rev: this.rev, device: 'Phone', ms: 900, hidden: false, fields: [] } });
+    this.move(jobId, 'saved', { receipt: { jobId, place: 'cloud', kind: 'desk', rev: this.rev, device: 'Phone', ms: 900, hidden: [], fields: [] } });
     void this.work();
   }
   private press(key: Key) {

@@ -40,8 +40,7 @@ export function phoneWords(t: Translate) {
     const { key, line, waiting, position } = said;
     const words = (title: string, more?: string) => ({ ...said, title, more });
     switch (key) {
-      // An undo that worked is saved for the old program. For the person it is undone.
-      case 'saved': return !line ? words(t('refreshing')) : line.key === 'undo' ? words(t('undone')) : words(t(key), savedLine(line));
+      case 'saved': return line ? words(t(key), savedLine(line)) : words(t('refreshing'));
       case 'waiting_on_phone': return words(t(key, { count: waiting }), said.offline ? t('sendLater') : undefined);
       case 'waiting': return words(t(key), position === 1 ? t('next') : position ? t('queue', { count: position - 1 }) : undefined);
       case 'typing': return words(program?.year && program.yearProof.trim() ? t('typingYear', { year: program.year }) : t(key), t('putDown'));

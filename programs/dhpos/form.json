@@ -32,6 +32,11 @@
     "keyboard": "us 437",
     "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥áíóúñÑªº¿½¼¡«»"
   },
+  "file": "KEYSHOP.TBL",
+  "rowKey": {
+    "box": "stock",
+    "picked": false
+  },
   "fields": [
     {
       "key": "stock",

@@ -190,7 +190,7 @@ class TrustTest : TwoShops() {
         phone.kill()
     }
 
-    @Test fun `the version in an answer stays known when the second question gets lost`() = runTest {
+    @Test fun `an answer older than a picture raises nothing when the second question gets lost`() = runTest {
         val at = Servers()
         val phone = Phone(this, at)
         phone.line.look(); runCurrent()
@@ -205,7 +205,7 @@ class TrustTest : TwoShops() {
         hold.complete(Unit); runCurrent(); read.join()
         assertTrue(times >= 2)
         assertNotEquals("it may be about the time before", Say.Saved, phone.says(entry().id))
-        assertEquals(4L, phone.line.news.value.mine.single().last?.stateVersion)
+        assertTrue(phone.line.news.value.mine.single().let { it.last?.stateVersion != 4L && it.mark?.version != 4L })
         phone.kill()
     }
 
@@ -217,10 +217,10 @@ class TrustTest : TwoShops() {
         at.instead["find_records"] = { Reply(200, "[${Contract.ROW.write(now)}]") }
         at.instead["keep_mine"] = { b -> at.say(JobInSnapshot(at.text(b, "request_id"), JobKind.Edit, JobState.Waiting, 1, queuePosition = 0)) }
         val phone = Phone(this, at)
-        phone.line.look(); runCurrent()
+        phone.line.look(); runCurrent(); phone.snapshot(1, 41)
         val mine = Mine(Recorded.add.id, JobKind.Edit, form.id, form.version, mapOf("city" to "Olinda"), mapOf("city" to "OLINDA"), EditsRow(ann.key, ann.rowVersion, ann.hash), shopId = shopA.shopId, record = ann)
         phone.line.post(mine); runCurrent()
-        phone.snapshot(1, 41, listOf(JobInSnapshot(mine.id, JobKind.Edit, JobState.Conflict, 3)))
+        phone.snapshot(2, 41, listOf(JobInSnapshot(mine.id, JobKind.Edit, JobState.Conflict, 3)))
         phone.does { phone.line.keep(phone.now.mine.first { it.id == mine.id }) }.join()
         phone.kill()
         return "keep_mine" in at.asked
@@ -297,9 +297,7 @@ class TrustTest : TwoShops() {
             "the screen showed something else" to with { name { copy(shown = "MARTA") } },
             "the words of another person" to with { name { ReceiptField("name", "JOSE", "JOSE", "JOSE") } },
             "a box of this entry is not in it" to with { copy(fields = fields.filter { it.key != "name" }) },
-            "no box at all" to with { copy(fields = emptyList()) },
-            "two rows more" to with { copy(rowsAfter = 24) },
-            "no row more" to with { copy(rowsAfter = 22) },
+            "no box but the key" to with { copy(fields = fields.filter { it.key == "code" }) },
         )
         val phone = Phone(this, Servers())
         phone.line.look(); runCurrent()
@@ -408,7 +406,7 @@ class TrustTest : TwoShops() {
     @Test fun `a second tap on Undo or on Keep mine after a lost answer uses the same number`() = runTest {
         val at = Servers()
         val phone = Phone(this, at)
-        phone.line.look(); settle(500); phone.snapshot(); phone.line.post(entry()); settle(500)
+        phone.line.look(); settle(500); phone.snapshot(); phone.line.post(entry()); settle(500); phone.snapshot(2, 41, listOf(saved(entry())))
         val asked = mutableListOf<String>()
         at.instead["request_undo"] = { b -> asked += at.text(b, "request_id"); throw OFFLINE }
         val preview = UndoPreview(UUID.randomUUID().toString(), entry().id, 41, goes(), 0, far)
@@ -427,7 +425,7 @@ class TrustTest : TwoShops() {
         val sent = mutableListOf<Job>()
         lateinit var box: Outbox
         val real = MemoryLines()
-        val store = object : LineStore by real { override fun first() = real.first().also { if (it != null) box.close() } }
+        val store = object : LineStore by real { override fun first(besides: Set<Long>) = real.first(besides).also { if (it != null) box.close() } }
         box = Outbox(Delivery(shopA.shopId, { sent += it; throw OFFLINE }, { _, _ -> throw OFFLINE }), store, backgroundScope, true, StandardTestDispatcher(testScheduler))
         box.enqueue(bodyOf(entry(), shopA.shopId, Recorded.add.deviceId))
         assertTrue(sent.isEmpty())
@@ -456,7 +454,7 @@ class TrustTest : TwoShops() {
         val stored = listOf("shop", "waiting", "mine", "joined", "device", "held").flatMap { name -> broken.map { mapOf("shop" to far, name to it) } } +
             times.map { mapOf("shop" to far.replace(shopA.endsAt, it)) } + listOf(emptyMap(), mapOf("shop" to far))
         for (all in stored) for (end in listOf(Reply(200, "null"), Reply(404, "{}"), Reply(410, "{}"), Reply(401, "{}"))) {
-            val phone = Phone(this, Servers().apply { instead["end_guest_session"] = { end } }, Stop(all, emptyMap(), emptyList(), true))
+            val phone = Phone(this, Servers().apply { instead["end_guest_shop"] = { end } }, Stop(all, emptyMap(), emptyList(), true))
             var gone = false
             phone.line.deleteAccount { gone = true }
             assertTrue("$all", gone && phone.keep.all.isEmpty())
@@ -485,7 +483,8 @@ class TrustTest : TwoShops() {
         assertEquals(Say.Saved, phone.says(entry().id))
         val before = phone.now.page
         phone.wires.last().ears.message(" ".repeat(2_000_000) + Contract.EVENT.write(Recorded.snapshot.copy(shopId = shopA.shopId, seq = 2, headRev = 41)).toString())
-        assertEquals("it was not even read", before, phone.now.page)
+        assertFalse(before!!.needSnapshot)
+        assertEquals("nothing of it is believed, and nobody knows what it said, so a new picture is asked for", before.copy(needSnapshot = true, doubt = true), phone.now.page)
         phone.kill()
     }
 

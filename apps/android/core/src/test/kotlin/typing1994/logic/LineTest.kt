@@ -63,7 +63,7 @@ class LineTest {
         answers["wake"] = { Reply(200, """{"state":"on"}""") }
         answers["add_job"] = { body ->
             val job = Contract.JOB.read(Contract.json.parseToJsonElement(body!!).jsonObject.getValue("job"))
-            Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), JobInSnapshot(job.id, job.kind, JobState.Waiting, 1, queuePosition = 0)))
+            Reply(200, answerOf(JobInSnapshot(job.id, job.kind, JobState.Waiting, 1, queuePosition = 0), job.shopId).toString())
         }
     }
     private fun sentIds() = asked.filter { it.first == "add_job" }.map { Contract.JOB.read(Contract.json.parseToJsonElement(it.second!!).jsonObject.getValue("job")).id }
@@ -83,7 +83,7 @@ class LineTest {
     @Test fun `from Save to the receipt`() = runTest {
         server()
         val line = line()
-        val said = entry().copy(send = Recorded.add.values!!)
+        val said = entry().copy(send = allBoxes() + Recorded.add.values!!)
         line.post(said)
         assertEquals("kept before anything is asked", listOf(said), session().waiting())
         assertTrue(asked.isEmpty())
@@ -98,7 +98,7 @@ class LineTest {
         wire.say((Recorded.event("job-typing") as JobSaid).copy(seq = 2))
         wire.say((Recorded.event("box-started") as BoxSaid).copy(seq = 3))
         assertEquals(entry().id to "name", line.news.value.box)
-        wire.say((Recorded.event("job-saved") as JobSaid).copy(seq = 4))
+        wire.say((Recorded.event("job-saved") as JobSaid).copy(seq = 4, receipt = receiptFor(said, rev = 8)))
         assertEquals(Say.Saved, line.news.value.said(entry().id).status.say)
         assertEquals(0, line.news.value.unanswered)
     }
@@ -287,7 +287,7 @@ class LineTest {
             val line = line()
             line.post(entry()); runCurrent()
             server(); joinB()
-            answers["end_guest_session"] = { Reply(200, "null") }
+            for (end in listOf("end_guest_shop", "end_guest_session")) answers[end] = { Reply(200, "null") }
             hold = CompletableDeferred(); held = "join_guest_shop"
             val join = launch { quietly { line.join(token, sendLoose = true) } }
             runCurrent()
@@ -304,10 +304,11 @@ class LineTest {
 
     @Test fun `a join that answers while the delete is still asked for brings nothing back`() = runTest {
         server(); joinB()
-        answers["end_guest_session"] = { hold!!.complete(Unit); Reply(200, "null") }
+        answers["end_guest_shop"] = { hold!!.complete(Unit); Reply(200, "null") }
+        answers["end_guest_session"] = { Reply(200, "null") }
         val line = line()
         line.look(); runCurrent()
-        hold = CompletableDeferred(); held = "join_guest_shop"; slow = "end_guest_session"
+        hold = CompletableDeferred(); held = "join_guest_shop"; slow = "end_guest_shop"
         val join = launch { quietly { line.join(token, sendLoose = true) } }
         runCurrent()
         val delete = launch { line.deleteAccount { } }
@@ -362,7 +363,7 @@ class LineTest {
     @Test fun `an entry right after the deletion has a new number of the phone, without a restart`() = runTest {
         server(); ids += listOf(UUID.randomUUID().toString(), UUID.randomUUID().toString())
         val (old, new) = ids.toList()
-        answers["end_guest_session"] = { Reply(200, "true") }
+        answers["end_guest_shop"] = { Reply(200, "true") }
         val line = line()
         line.post(entry()); runCurrent()
         line.deleteAccount { }
@@ -416,10 +417,10 @@ class LineTest {
         server()
         val line = line()
         line.post(entry()); runCurrent()
-        answers["end_guest_session"] = { Reply(503, "{}") }
+        answers["end_guest_shop"] = { Reply(503, "{}") }
         assertTrue(runCatching { line.deleteAccount { } }.isFailure)
         assertTrue(keep.all.isNotEmpty())
-        answers["end_guest_session"] = { Reply(200, "null") }
+        answers["end_guest_shop"] = { Reply(200, "null") }
         line.deleteAccount { }
         assertTrue(keep.all.isEmpty())
         assertNull(line.news.value.job(entry().id))
@@ -431,11 +432,12 @@ class LineTest {
         answers["find_records"] = { Reply(200, "[${Contract.ROW.write(THERE.copy(rowVersion = 9, hash = "0".repeat(64)))}]") }
         answers["keep_mine"] = { body ->
             val id = Contract.json.parseToJsonElement(body!!).jsonObject.getValue("request_id").let { Contract.json.decodeFromJsonElement(kotlinx.serialization.serializer<String>(), it) }
-            Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), JobInSnapshot(id, JobKind.Edit, JobState.Waiting, 1, 0)))
+            Reply(200, answerOf(JobInSnapshot(id, JobKind.Edit, JobState.Waiting, 1, 0), guest.shopId).toString())
         }
         val line = line()
         line.look(); runCurrent()
         val old = entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = guest.shopId)
+        line.post(old); runCurrent()
         val id = line.keep(old)
         val now = line.news.value.mine.first()
         assertEquals(id, now.id)
@@ -456,12 +458,12 @@ class LineTest {
     @Test fun `delete while a send is on its way leaves nothing, whatever comes back`() = runTest {
         val late: Map<String, () -> Reply> = mapOf(
             "refused" to { Reply(400, "{}") }, "lost" to { throw OFFLINE }, "unclear" to { Reply(200, "{") },
-            "answered" to { Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), Recorded.snapshot.jobs.first { it.id == Recorded.add.id })) },
+            "answered" to { Reply(200, answerOf(Recorded.snapshot.jobs.first { it.id == Recorded.add.id }, guest.shopId).toString()) },
         )
         for ((name, reply) in late) for (checking in listOf(false, true)) {
             keep.clear(); lines.clear(); asked.clear()
             server()
-            answers["end_guest_session"] = { Reply(200, "null") }
+            answers["end_guest_shop"] = { Reply(200, "null") }
             answers["read_job"] = { reply() }
             hold = CompletableDeferred()
             held = if (checking) "read_job" else "add_job"

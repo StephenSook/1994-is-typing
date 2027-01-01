@@ -18,7 +18,7 @@ class MemoryLines(private val keep: MemoryKeep? = null) : LineStore {
         Added.New
     }
     fun raw(body: String) { rows = rows + Row(++n, "raw$n", body, Step.New) }
-    override fun first() = rows.firstOrNull()?.let { Kept(it.n, it.body, it.step) }
+    override fun first(besides: Set<Long>) = rows.firstOrNull { it.n !in besides }?.let { Kept(it.n, it.body, it.step) }
     override fun mark(n: Long, step: Step) = step { rows = rows.map { if (it.n == n) it.copy(step = step) else it } }
     override fun doubt(n: Long, reason: String) = step { rows = rows.map { if (it.n == n) it.copy(step = Step.Ask, refusal = reason) else it } }
     override fun refusal(n: Long) = rows.find { it.n == n }?.refusal
@@ -43,9 +43,12 @@ class MemoryKeep(private val written: () -> Unit = {}) : Keep {
     /** The phone is full for these names only: a long value finds no room where a short one still does. */
     var fullFor = emptySet<String>()
     private var depth = 0
+    /** The disk fails at this step, counted from now, and that can be inside of another one. Null = it does not fail. */
+    var stumble: Int? = null
     fun store(id: String): LineStore = lines.getOrPut(id) { MemoryLines(this) }
     override fun <T> step(work: () -> T): T {
         if (full) throw NoRoom()
+        stumble?.let { left -> stumble = if (left > 0) left - 1 else null; if (left == 0) throw NoRoom() }
         val (before, rows) = all.toMap() to lines.mapValues { it.value.copy() }
         depth++
         val out = try { work() } catch (e: Throwable) {
@@ -58,14 +61,14 @@ class MemoryKeep(private val written: () -> Unit = {}) : Keep {
     }
     /** As on the phone: no write, so it needs no room. */
     override var mayShow = false
-    override fun show(may: Boolean) { if (!may || !full) mayShow = may }
+    override fun show(may: Boolean) { check(!may || depth == 0) { "The mark stays when this step fails" }; if (!may || !full) mayShow = may }
     override fun get(name: String) = all[name]
     override fun set(name: String, value: String) = write(mapOf(name to value))
     override fun remove(name: String) = step { all.remove(name); Unit }
     override fun clear() = step { all.clear(); lines.values.forEach { it.forget() } }
     override fun write(values: Map<String, String?>): Boolean {
         if (full || values.any { (name, value) -> value != null && name in fullFor }) return false
-        return step { for ((name, value) in values) if (value == null) all.remove(name) else all[name] = value; true }
+        return try { step { for ((name, value) in values) if (value == null) all.remove(name) else all[name] = value; true } } catch (_: NoRoom) { false }
     }
 }
 
@@ -79,9 +82,13 @@ class FakeWire(val url: String, val protocols: List<String>, val ears: Ears) : W
 }
 
 /** What would go, as the shop says it: one row. */
-fun goes(words: Map<String, String> = mapOf("name" to "MARIA", "state" to "SP")) = listOf(typing1994.contract.RowChange("CVBCLIEN.DBF", 23, "23", words, null, null, null))
+/** The row that an undo takes away. Like every row of this form it has the box with the key, unless there is nothing in it at all. */
+fun goes(words: Map<String, String> = mapOf("name" to "MARIA", "state" to "SP"), key: String = "7") =
+    listOf(typing1994.contract.RowChange("CVBCLIEN.DBF", 23, key, if (words.values.all { it.isEmpty() }) words else words + ("code" to key), null, null, null))
 
 val OFFLINE get() = IOException("offline")
 
 /** Both taps of "Keep mine": the person sees the record as it is now, and sends the words over exactly that one. */
-internal suspend fun Line.keep(entry: Mine) = keepMine(entry, theirs(entry))
+internal suspend fun Line.keep(entry: Mine) = entry.asOf(this).let { keepMine(it, theirs(it)) }
+/** The entry with what the shop said last about it, as the person sees it. */
+internal fun Mine.asOf(line: Line) = copy(last = line.news.value.mine.find { it.id == id }?.last)

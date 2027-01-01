@@ -65,6 +65,7 @@ tasks.withType<Test>().configureEach {
     inputs.dir(recorded)
     systemProperty("recorded", recorded.canonicalPath)
     inputs.dir(stories)
+    inputs.file(rootDir.resolve("../stories.json"))
     systemProperty("stories", stories.canonicalPath)
     inputs.dir(rootDir.resolve("testshop"))
     systemProperty("testshop", rootDir.resolve("testshop").path)

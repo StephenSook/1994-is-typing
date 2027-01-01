@@ -45,6 +45,15 @@ export function keysFor({ kind, box }: Field): 'text' | 'numeric' | 'tel' | 'dec
   return box.mask.startsWith('(') ? 'tel' : 'numeric';
 }
 
+const YES: Record<string, readonly [yes: string, no: string]> = { pt: ['S', 'N'], es: ['S', 'N'], it: ['S', 'N'], en: ['Y', 'N'], fr: ['O', 'N'], de: ['J', 'N'], nl: ['J', 'N'], pl: ['T', 'N'], cs: ['A', 'N'] };
+/** 'yes' or 'no' when the two choices of a box are those words in the old program's language. */
+export function yesOrNo(choice: string, field: Field, form: Pick<Form, 'oldLanguage'>): 'yes' | 'no' | undefined {
+  const pair = YES[form.oldLanguage.split('-')[0]!];
+  const { choices } = field.box;
+  if (!pair || choices?.length !== 2 || !pair.every((p) => choices.some((c) => c.toUpperCase()[0] === p))) return undefined;
+  return choice.toUpperCase()[0] === pair[0] ? 'yes' : 'no';
+}
+
 /** The boxes that are seen first: four, and every box that must be filled in. The others wait behind "More". */
 export function firstBoxes(fields: readonly Field[]): readonly Field[] {
   const must = fields.filter((f) => f.box.required).length;
@@ -52,5 +61,6 @@ export function firstBoxes(fields: readonly Field[]): readonly Field[] {
   return fields.filter((f) => f.box.required || free-- > 0);
 }
 
-/** What this person may see. A guest never gets a box that the owner hides. */
-export const fieldsFor = (form: Form, role: 'owner' | 'staff' | 'guest') => form.fields.filter((f) => !f.hiddenFor.includes(role));
+/** The boxes that this person fills. A guest never gets a box that the owner hides. Nobody is asked for a fixed value or for a key that the program picks, and a phone never sends them. */
+export const fieldsFor = ({ fields, rowKey }: Form, role: 'owner' | 'staff' | 'guest') =>
+  fields.filter((f) => !f.hiddenFor.includes(role) && f.fixed === undefined && !(rowKey.picked && f.key === rowKey.box));

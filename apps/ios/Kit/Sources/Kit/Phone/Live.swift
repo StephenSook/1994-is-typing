@@ -33,12 +33,15 @@ import Foundation
   private var cancel: Cancel?, cancelConnect: Cancel?, cancelHere: Cancel?
   /// Set while a new snapshot is on its way.
   private var cancelAsk: Cancel?
+  /// Every word that is taken in is counted here.
+  private let words: WordCount
 
   /// `known` = what the connection before knew of the same shop. Without it an old snapshot would bring old states back.
-  public init(shopId: String, known: Page? = nil, seen: Bool = true, clock: Clock = .real, door: @escaping () async throws -> DoorAnswer, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) },
+  public init(shopId: String, known: Page? = nil, seen: Bool = true, clock: Clock = .real, words: WordCount = WordCount(), door: @escaping () async throws -> DoorAnswer, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) },
               onPage: @escaping (Page) -> Void = { _ in }, onDoor: @escaping (DoorAnswer) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
     page = known.flatMap { $0.shopId == shopId ? $0.reconnected() : nil } ?? Page(shopId: shopId)
     (self.shopId, self.seen, self.clock, self.door, self.connect, self.onPage, self.onDoor, self.onError) = (shopId, seen, clock, door, connect, onPage, onDoor, onError)
+    self.words = words
   }
 
   public func open() async {
@@ -127,13 +130,27 @@ import Foundation
   }
 
   private func heard(_ text: String, from current: any LiveSocket) {
-    guard text.utf8.count <= Backend.longest, let event = try? Contract.read(LiveEvent.self, from: Data(text.utf8)), event.shopId == shopId else {
+    let event: LiveEvent
+    switch page.hear(text) {
+    case .event(let said, let whole):
+      event = said
+      if !whole { badMessages += 1 }
+    case .notOurs:
       badMessages += 1
+      return
+    case .lost:
+      badMessages += 1
+      // What it said can be anything, so nothing good is said any more until the machine has told it all again.
+      var next = page
+      (next.needSnapshot, next.doubt) = (true, true)
+      update(next)
+      if socket === current { askSnapshot() }
       return
     }
     let next = page.receive(event)
     if next == page { return }
     heardAt = clock.steady()
+    words.message(event)
     update(next)
     guard socket === current else { return }
     // A machine that is going down cannot answer. Ask the door for the next one.
@@ -151,6 +168,16 @@ import Foundation
 
   /// This person may see more or less than before, so what they were shown goes.
   func letGo(_ answers: [String: JobInSnapshot]) { page = page.emptied(answers) }
+  /// An answer of the database, for the same book. So an older picture cannot bring back what was before it.
+  func weigh(_ job: JobInSnapshot, _ answer: JobInSnapshot?) { _ = page.weigh(job, answer) }
+  func ended(_ id: String) { page.ended(id) }
+  func note(_ job: JobInSnapshot) { page.note(job) }
+  /// The database named higher rights before the machine did.
+  func raise(to rights: Int) {
+    guard rights > page.rights else { return }
+    page = page.raised(to: rights)
+    if page.seq > 0 { askSnapshot() }
+  }
 
   private func askSnapshot() {
     guard cancelAsk == nil, send(.need_snapshot) else { return }

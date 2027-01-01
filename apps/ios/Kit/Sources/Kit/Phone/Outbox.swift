@@ -43,7 +43,7 @@ public enum Outcome: Sendable {
 
 @MainActor public final class Outbox {
   public typealias Send = @MainActor (CloudJob) async throws -> JobInSnapshot
-  public typealias Read = @MainActor (_ id: String, _ shopId: String) async throws -> JobInSnapshot
+  public typealias Read = @MainActor (_ id: String, _ kind: JobKind) async throws -> JobInSnapshot
 
   public let shopId: String
   private let storage: Storage, send: Send, read: Read, later: Later
@@ -52,6 +52,8 @@ public enum Outcome: Sendable {
   private var online: Bool, closed = false, more = false
   private var failures = 0
   private var cancel: Cancel?
+  /// Entries whose answer nobody could read, each with the pause before it is asked about again. They hold nobody else up.
+  private var aside: [Int64: Cancel] = [:], unclear: [Int64: Int] = [:]
   private var running: Task<Void, Never>?
 
   public init(_ storage: Storage, shopId: String, life: Int = 0, online: Bool = true, now: @escaping () -> Date = Date.init, later: @escaping Later = Clock.real.later, send: @escaping Send, read: @escaping Read,
@@ -84,6 +86,8 @@ public enum Outcome: Sendable {
   public func close() {
     closed = true
     cancel?()
+    for stop in aside.values { stop() }
+    aside = [:]
   }
 
   /// Sends what waits. A second call while one runs only makes the first one look again.
@@ -137,7 +141,7 @@ public enum Outcome: Sendable {
 
   /// The first in line. When it may go out, the disk says "sent" before it does: from then on nobody can know whether the shop has it.
   private func toSend() async throws -> Waiting? {
-    guard let first = try await storage.first(shop: shopId), online, !closed else { return nil }
+    guard let first = try await storage.first(shop: shopId, besides: Set(aside.keys)), online, !closed else { return nil }
     guard first.step.maySend else { return first }
     try await storage.mark(first.place, .sent)
     if online, !closed {
@@ -153,7 +157,17 @@ public enum Outcome: Sendable {
   }
 
   /// The wait after the last failure. It grows to a minute.
-  public var pause: TimeInterval { min(60, pow(2, Double(max(0, failures - 1)))) }
+  public var pause: TimeInterval { Self.pause(failures) }
+  private static func pause(_ failures: Int) -> TimeInterval { min(60, pow(2, Double(max(0, failures - 1)))) }
+
+  /// The shop answered, and nobody can read what it says about this one. It stays an open question, and it never goes out again because of that.
+  private func putAside(_ place: Int64) {
+    unclear[place, default: 0] += 1
+    aside[place] = later(Self.pause(unclear[place]!)) { [weak self] in
+      self?.aside[place] = nil
+      await self?.drain()
+    }
+  }
 
   private func attempt(_ waiting: Waiting) async -> Outcome {
     let job: CloudJob
@@ -161,7 +175,7 @@ public enum Outcome: Sendable {
     case .success(let it): job = it
     case .failure(let why): return .failed(why.reason)
     }
-    do { return .answer(try await waiting.step.maySend ? send(job) : read(job.job.id, shopId)) } catch { return Outcome(error, step: waiting.step) }
+    do { return .answer(try await waiting.step.maySend ? send(job) : read(job.job.id, job.job.kind)) } catch { return Outcome(error, step: waiting.step) }
   }
 
   struct Damaged: Error { let reason: String }
@@ -173,6 +187,10 @@ public enum Outcome: Sendable {
   /// Writes down what a try meant. True = the next job may go.
   @discardableResult func settle(_ waiting: Waiting, _ outcome: Outcome) async throws -> Bool {
     switch outcome {
+    case .retry(let error) where waiting.step == .ask && (error is Unclear || error is ContractError || error is DecodingError):
+      if !closed { putAside(waiting.place) }
+      onError(error)
+      return true
     case .retry(let error):
       failures += 1
       onError(error)

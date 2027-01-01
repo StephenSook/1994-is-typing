@@ -7,7 +7,7 @@ import Testing
   let world: World, drawer: Drawer, file: URL
   init() throws {
     world = try World()
-    (drawer, file) = (world.drawer, world.folder.appending(path: "line.db"))
+    (drawer, file) = (world.drawer, world.folder.appending(path: "line-2.db"))
   }
   /// A shop on this phone with nothing in it, which is the one that the app puts away most easily.
   private func opened() async throws -> [KeptShop] {
@@ -57,6 +57,16 @@ import Testing
     for one in all { try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: one.path) }
     let place = try await Opening.storage(in: world.folder, keeper: drawer).place()
     #expect(place?.shopId == kept[0].shop.shopId && drawer.shops == kept)
+  }
+
+  /// Nothing of it is read, and nothing beside it is touched.
+  @Test func a_store_of_another_version_goes_whole_before_anything_is_read() throws {
+    let files = FileManager.default, folder = world.folder.appending(path: "before")
+    try files.createDirectory(at: folder, withIntermediateDirectories: true)
+    for name in ["line.db", "line.db-wal", "line.db-shm", "line.db.shows", "device"] { try Data("SECRET".utf8).write(to: folder.appending(path: name)) }
+    _ = try Opening.storage(in: folder, keeper: drawer)
+    let left = try files.contentsOfDirectory(atPath: folder.path)
+    #expect(left.contains("device") && left.contains("line-2.db") && !left.contains { $0.hasPrefix("line.db") }, "\(left)")
   }
 
   @Test func a_new_install_starts_without_the_key_from_before() async throws {

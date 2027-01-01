@@ -1,6 +1,7 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
 import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
-import { proofOf } from '../phone/match';
+import { neither, sameContent } from '../phone/page';
+import { proofOf } from '../phone/proof';
 import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
 import type { Mine } from '../session';
@@ -58,8 +59,7 @@ export interface Line {
   giveKeyboard(): void;
   press(key: Key): void;
   find(formId: string, query: string): Promise<RecordRow[]>;
-  /** What an undo would do. A machine makes that first, so this can take up to two minutes. The signal ends the waiting. */
-  previewUndo(jobId: string, signal?: AbortSignal): Promise<UndoPreview>;
+  previewUndo(jobId: string): Promise<UndoPreview>;
   undo(preview: UndoPreview): Promise<void>;
   restore(rev: number): Promise<void>;
   keepMine(entry: Mine): Promise<string>;
@@ -105,27 +105,37 @@ export type NowStore = ReturnType<typeof openNow>;
 
 const SETTLED = new Set(['saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']);
 
-/** Does this answer of the database say more than the machine did? The page keeps the version of a job also when it is no longer in the list. */
-const newer = ({ jobs, omitted }: Page, { id, stateVersion }: JobInSnapshot) => stateVersion > (jobs.get(id)?.stateVersion ?? (omitted.get(id) ?? 0) - 1);
+type Answer = JobInSnapshot & { rightsVersion?: number };
+/**
+ * What an answer of the database adds to what the machine said, or nothing. One that was written under older rights says nothing any more.
+ * The page keeps the version of a job also when it is no longer in the list.
+ */
+function better({ jobs, omitted, unread, torn, rights }: Page, answer: Answer): JobInSnapshot | undefined {
+  const { id, stateVersion, rightsVersion = rights, receiptTooLarge } = answer;
+  const known = jobs.get(id);
+  if (rightsVersion < rights) return undefined;
+  if (stateVersion > (known?.stateVersion ?? (omitted.get(id) ?? 0) - 1)) return answer;
+  if (known?.stateVersion !== stateVersion || receiptTooLarge || torn.get(id) === stateVersion) return undefined;
+  if (rightsVersion > rights || unread.has(id)) return answer;
+  // Two contents under one version: nobody can tell which one is right.
+  return sameContent(known, answer) ? undefined : neither(known);
+}
 /** One job as we know it now, from the one of the two that is newer. Without a picture of the shop there is only the answer. */
 export function jobOf({ page, answers }: Pick<Now, 'page' | 'answers'>, id: string): JobInSnapshot | undefined {
   const answer = answers.get(id);
-  return answer && (!page || newer(page, answer)) ? answer : page?.jobs.get(id);
+  return answer && (page ? better(page, answer) : answer) || page?.jobs.get(id);
 }
 export const settled = (job: JobInSnapshot | undefined) => !!job && SETTLED.has(job.state);
 
 /** The page with the database's own answers put in, where they are newer. */
 export function withAnswers(page: Page, answers: Now['answers']): Page {
-  const more = [...answers].filter(([, answer]) => newer(page, answer));
+  const more = [...answers.values()].flatMap((answer) => { const job = better(page, answer); return job ? [[job.id, job] as const] : []; });
   return more.length ? { ...page, jobs: new Map([...page.jobs, ...more]) } : page;
 }
 
 type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form'>;
-/** The words of this phone behind a number, and the form of the boxes they went into. */
-export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => {
-  const entry = mine.find((m) => m.id === id);
-  return { sent: entry?.kind, send: entry?.send, boxes: form?.fields, gone: entry?.gone };
-};
+/** The entry of this phone behind a number, and the form that it was written in. */
+export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => ({ sent: mine.find((m) => m.id === id), form });
 /** The one rule about a receipt, for the phone, the desk and the room. */
 export const provenBy = (now: Known, job: JobInSnapshot): ReceiptView | 'unsure' | undefined =>
   now.page ? proofOf(job, { page: now.page, mode: now.phone.mode, ...wordsBehind(now, job.id) }) : undefined;

@@ -101,7 +101,6 @@ import typing1994.logic.Mine
 import typing1994.logic.Now
 import typing1994.logic.Say
 import typing1994.logic.Wrong
-import typing1994.logic.bare
 import typing1994.logic.checkAll
 import typing1994.logic.dateTyped
 import typing1994.logic.fieldsFor
@@ -149,7 +148,7 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit) {
         }
         val written = entry?.let(phone::words).orEmpty()
         val rows: @Composable ColumnScope.() -> Unit = {
-            if (entry == null) OpenForm(form, if (phone.draft.bare) fields.filter { it.key in phone.draft.values } else fields, onGo)
+            if (entry == null) OpenForm(form, if (phone.draft.isBare) fields.filter { it.key in phone.draft.values } else fields, onGo)
             else for (f in fields) written[f.key]?.takeIf { it.isNotEmpty() }?.let { value ->
                 SentRow(f, form, value, now.phases(entry.id)[f.key], if (lit == f.key) now.typed.orEmpty() else null, writtenAs(now, entry, f.key))
             }
@@ -304,7 +303,7 @@ private fun InputRow(
             problem != null -> Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
                 Say(problem, Type.label.copy(fontWeight = Type.button.fontWeight), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop)
                 if (letter != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    twinOf(letter.letter)?.let { twin -> SecondButton(words.t(R.string.buttonUse, twin), Modifier.defaultMinSize(minHeight = 48.dp)) { onChange(replaceAt(value, letter.at, twin)) } }
+                    twinOf(letter.letter, f, form.text)?.let { twin -> SecondButton(words.t(R.string.buttonUse, twin), Modifier.defaultMinSize(minHeight = 48.dp)) { onChange(replaceAt(value, letter.at, twin)) } }
                     SecondButton(words.t(R.string.buttonOmit), Modifier.defaultMinSize(minHeight = 48.dp)) { onChange(replaceAt(value, letter.at, "")) }
                 }
             }

@@ -29,6 +29,8 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     #expect(states == [.waiting, .typing, .checking, .saved])
     let proof = try #require(receipt), checks = ReceiptChecks(proof)
     #expect(checks.screenRight && checks.fileRight && checks.rowsRight == true)
+    // Nobody sent the number of the customer. The machine found it, and the receipt shows it.
+    #expect(proof.fields.filter { $0.asked == nil }.map { [$0.key, $0.shown, $0.found] } == [["code", "23", "23"]])
     // Every box that the machine called right is right in the picture that the phone draws too.
     #expect(typed.count == proof.fields.count)
     for line in proof.fields { #expect(typed[line.key]?.trimmed == line.shown?.trimmed, "\(line.key)") }
@@ -152,6 +154,8 @@ private func newId() -> String { UUID().uuidString.lowercased() }
   @Test(arguments: JobKind.allCases) func receipt_line_comes_from_this_job(_ kind: JobKind) {
     var row = page(.saved).jobs[id]!
     (row.kind, row.receipt!.kind, row.receipt!.rowsBefore, row.receipt!.rowsAfter) = (kind, kind, 45, kind == .add ? 46 : 45)
+    // An undo has its own evidence: the entry and the record that it took back, and one row less.
+    if kind == .undo { (row.receipt!.changedRowKey, row.receipt!.fields, row.receipt!.targetJobId, row.receipt!.goneRowKey, row.receipt!.laterJobsSame, row.receipt!.rowsBefore) = (nil, [], newId(), "23", true, 46) }
     let head = row.receipt!.rev
     #expect(says(shot { $0.headRev = head; $0.jobs = [row] }, id).line == (kind == .add ? .init(kind: kind, added: 1, unchanged: 45) : .init(kind: kind)))
     row.receipt!.jobId = newId()

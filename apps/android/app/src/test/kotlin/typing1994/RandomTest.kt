@@ -47,7 +47,7 @@ class RandomTest {
         // A walk that never gets anywhere would find nothing either.
         assertTrue(steps >= runs * 25)
         if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt", "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number"))
+            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without a receipt", "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
     }
 }

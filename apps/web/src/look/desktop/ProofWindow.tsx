@@ -10,7 +10,7 @@ const PARTS = [{ icon: 'typist', words: 'partTypes' }, { icon: 'reader', words: 
 export function ProofWindow({ state: { now, form } }: { state: DeskState }) {
   const { t } = useWords();
   const receipt = lastProof(now);
-  const hidden = !receipt && copiesOf(now).some((r) => r.hidden);
+  const hidden = !receipt && copiesOf(now).some((r) => r.hidden.length > 0);
   return (
     <div className="proof">
       {receipt ? (

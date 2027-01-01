@@ -1,14 +1,10 @@
-import { ClientMessage, DoorAnswer, LiveEvent, type Door, type Key } from '@1994/contract';
-import { MOST } from './limit';
+import { ClientMessage, DoorAnswer, type Door, type Key } from '@1994/contract';
+import { hear } from './hear';
 import { initial, receive, reconnect, signalAge, type Page } from './store';
 
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
 const HERE_EVERY = 20000;
 const LOST_AFTER = 45000;
-/** After a long sleep the machine gets this long for its first word. */
-const ANSWER_IN = 5000;
-/** After a look away of this length the browser may have dropped messages, also when the socket still looks open. */
-const SHORT_LOOK = 5000;
 /** A browser takes a wait of more than about 25 days for no wait at all. */
 const LONGEST = 3600000;
 
@@ -43,15 +39,6 @@ function open8080(Socket: SocketClass, { url, token, port }: Door) {
   return new Socket(url, ['lambda-microvms', `lambda-microvms.authentication.${token}`, `lambda-microvms.port.${port}`]);
 }
 
-function parse(data: unknown) {
-  if (typeof data !== 'string' || data.length > MOST) return;
-  try {
-    return LiveEvent.safeParse(JSON.parse(data)).data;
-  } catch {
-    return;
-  }
-}
-
 export function live(options: Options) {
   const { clock, Socket, sight = ownSight } = options;
   let page = options.known?.shopId === options.shopId ? options.known : initial(options.shopId);
@@ -64,7 +51,6 @@ export function live(options: Options) {
   let cancelConnect: (() => void) | undefined;
   let cancelHere: (() => void) | undefined;
   let resting = false; // hidden with no socket: wait until somebody looks
-  let away: number | undefined; // since when nobody looks
   let askedFullScreen = false;
   let cancelAsk: (() => void) | undefined; // set while a new snapshot is on its way
   let lease = 0;
@@ -119,27 +105,19 @@ export function live(options: Options) {
   function sayHere() {
     cancelHere?.();
     const id = generation;
-    const left = LOST_AFTER - (signalAge(page, clock.now()) ?? 0);
-    cancelHere = clock.later(left > 0 ? Math.min(HERE_EVERY, left) : ANSWER_IN, async () => {
+    cancelHere = clock.later(HERE_EVERY, async () => {
       if (id !== generation || closed) return;
-      if ((signalAge(page, clock.now()) ?? 0) >= LOST_AFTER) return retry();
+      if ((signalAge(page, clock.now()) ?? 0) > LOST_AFTER) return retry();
       if (!sight.seen() || send({ t: 'here' })) sayHere();
     });
   }
 
   const unwatch = sight.watch(() => {
-    if (closed) return;
-    if (!sight.seen()) { away ??= clock.now(); return; }
-    const slept = away !== undefined && clock.now() - away > SHORT_LOOK;
-    away = undefined;
+    if (closed || !sight.seen()) return;
     if (resting) {
       failures = 0;
       void open();
-    } else if (page.seq && send({ t: 'here' })) {
-      sayHere();
-      // Nothing old is shown as the present until the machine has told it all again.
-      if (slept) { update({ ...page, needSnapshot: true }); askSnapshot(); }
-    }
+    } else if (page.seq && send({ t: 'here' })) sayHere();
   });
 
   function askSnapshot() {
@@ -149,12 +127,16 @@ export function live(options: Options) {
   }
 
   function message(current: Socket, data: unknown) {
-    const event = parse(data);
-    if (!event || event.shopId !== options.shopId) {
-      badMessages++;
+    const { event, unread, lost } = { event: undefined, unread: undefined, lost: undefined, ...hear(data, page) };
+    if (!event || unread) badMessages++;
+    if (lost) {
+      // What it said can be anything, so nothing good is said any more until the machine has told it all again.
+      update({ ...page, needSnapshot: true });
+      if (socket === current) askSnapshot();
       return;
     }
-    const next = receive(page, event, clock.now());
+    if (!event) return;
+    const next = receive(page, event, clock.now(), unread);
     if (next === page) return;
     update(next);
     if (socket !== current) return;

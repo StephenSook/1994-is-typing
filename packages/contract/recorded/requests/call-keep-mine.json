@@ -1,0 +1,10 @@
+{
+  "schema": "KeepMine",
+  "value": {
+    "shop_id": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "request_id": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+    "job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "row_version": 2,
+    "seen_hash": "634768dae1474506e4bf7d341890542b09987d7e6aea5d446c02e37581a56954"
+  }
+}

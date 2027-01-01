@@ -11,8 +11,7 @@ struct FindView: View {
   var body: some View {
     List {
       if broken { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
-      // What was found in one shop is somebody else in another.
-      ForEach((rows ?? []).filter { $0.shopId == station.shop?.shopId }) { found in
+      ForEach((rows ?? []).filter(station.shows)) { found in
         let row = found.row
         Button {
           form.open(found)
@@ -38,7 +37,7 @@ struct FindView: View {
     .onChange(of: station.turn) { rows = nil }
     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Words.findLabel)
     .autocorrectionDisabled()
-    .task(id: query) {
+    .task(id: [query, "\(station.turn)"]) {
       let text = query.trimmingCharacters(in: .whitespaces)
       if text.isEmpty { (rows, broken) = (nil, false); return }
       try? await Task.sleep(for: .milliseconds(300))

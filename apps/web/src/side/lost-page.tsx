@@ -1,6 +1,5 @@
 import { createRoot } from 'react-dom/client';
 import { loadWords } from '../words';
-import '../words/rest';
 import { Lost } from './Lost';
 import './side.css';
 

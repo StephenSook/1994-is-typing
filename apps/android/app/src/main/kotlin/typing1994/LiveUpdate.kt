@@ -6,6 +6,7 @@ package typing1994
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -13,6 +14,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -83,6 +85,18 @@ class LiveUpdate : Service() {
             }
         }
 
+        /** What says how an entry ended. Every other word is only about the way there. */
+        private val ANSWERS = setOf(Say.Saved, Say.Refused, Say.Conflict, Say.Unsure, Say.SetAside, Say.Undone, Say.Dropped)
+        /** The answer on the lock screen was the newest one when it was written. Another one takes its place, and it goes with its entry. */
+        internal fun renew(context: Context, parts: Parts, now: Now) {
+            val there = context.getSystemService(NotificationManager::class.java).activeNotifications.find { it.id == ANSWER }?.notification ?: return
+            val id = there.extras.getString(JOB) ?: return
+            if (now.mine.none { it.id == id }) return seen(context)
+            if (now.said(id).status.say !in ANSWERS) return
+            val next = note(context, parts, LockCard(id, JobState.Saved, 0), now)
+            if (listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT).any { "${next.extras.getCharSequence(it)}" != "${there.extras.getCharSequence(it)}" }) show(context, next, ANSWER)
+        }
+
         /** The app is open, or the next entry is on its way. The last answer has done its work. */
         fun seen(context: Context) = NotificationManagerCompat.from(context).cancel(ANSWER)
 
@@ -116,6 +130,7 @@ class LiveUpdate : Service() {
                 .setDeleteIntent(gone)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(card.over)
+                .addExtras(Bundle().apply { putString(JOB, card.jobId) })
                 .setCategory(if (card.over) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_PROGRESS)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .apply {

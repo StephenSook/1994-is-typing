@@ -1,31 +1,29 @@
-import type { Field, ReceiptView } from '@1994/contract';
+import type { ReceiptView } from '@1994/contract';
 import type { Said } from '../../words/use';
-import { foundRight, newRows, shownRight } from '../match';
+import { foundRight, newRows, shownRight, type Told } from '../match';
 
-export { foundRight, shownRight };
+export { foundRight, shownRight, type Told };
 
 export interface Check { key: 'screen' | 'file' | 'rows'; ok: boolean; words: string }
 
 /** Boxes that are right in the file, and on the screen where the screen can show them. */
-export const boxesRight = ({ fields }: ReceiptView, boxes?: readonly Field[]) => fields.filter((f) => foundRight(f) && (f.notSeenOnScreen || shownRight(f, boxes))).length;
+export const boxesRight = ({ fields }: ReceiptView, form?: Told) => fields.filter((f) => foundRight(f, form) && (f.notSeenOnScreen || shownRight(f, form))).length;
 
 /**
  * The checks behind Saved, from the receipt and nothing else. A check that the receipt does not carry has no line:
  * rows that were not counted, and the reopening, which the contract gives to no page yet.
  */
-export function fourChecks(receipt: ReceiptView, t: Said['t'], boxes?: readonly Field[]): Check[] {
+export function fourChecks(receipt: ReceiptView, t: Said['t'], form?: Told): Check[] {
   const { fields, kind } = receipt;
-  const told = (f: ReceiptView['fields'][number], value?: string) => !receipt.hidden || (f.asked !== undefined && value !== undefined);
   // The old screen hides some letters. Such a box is counted apart, never as right and never as wrong.
   const masked = fields.filter((f) => f.notSeenOnScreen).length;
-  const seen = fields.filter((f) => !f.notSeenOnScreen && told(f, f.shown));
-  const filed = fields.filter((f) => told(f, f.found));
-  const shown = seen.filter((f) => shownRight(f, boxes)).length;
-  const found = filed.filter(foundRight).length;
+  const seen = fields.filter((f) => !f.notSeenOnScreen);
+  const shown = seen.filter((f) => shownRight(f, form)).length;
+  const found = fields.filter((f) => foundRight(f, form)).length;
   const added = kind === 'add' || kind === 'edit' ? newRows(receipt) : undefined;
   return [
     ...(seen.length || masked ? [{ key: 'screen' as const, ok: shown === seen.length, words: [t('checkScreen', { shown, total: seen.length }), masked ? t('hidden', { count: masked }) : ''].filter(Boolean).join('. ') }] : []),
-    ...(filed.length ? [{ key: 'file' as const, ok: found === filed.length, words: t('checkFile', { found, total: filed.length }) }] : []),
+    ...(fields.length ? [{ key: 'file' as const, ok: found === fields.length, words: t('checkFile', { found, total: fields.length }) }] : []),
     ...(added === undefined ? [] : [{ key: 'rows' as const, ok: added === (kind === 'add' ? 1 : 0), words: t('checkRows') }]),
   ];
 }

@@ -50,6 +50,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import typing1994.contract.JobKind
 import typing1994.logic.Found
@@ -81,15 +83,21 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     // When the shop is over, or this person may see less now, what was found is not theirs to see any more.
     var rows by remember(now.turn) { mutableStateOf<List<Found>?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf<Job?>(null) }
+    /** The shop where somebody asked for something. */
+    var asked by remember { mutableStateOf<String?>(null) }
     // The box that names a record: the first one that must be filled in.
     val name = (parts.phone.fields.find { it.box.required } ?: parts.phone.fields.first()).key
     fun look() {
-        if (query.isBlank() || busy) return
-        keyboard.clearFocus()
-        busy = true
-        scope.launch { try { rows = parts.phone.find(query.trim()) } finally { busy = false } }
+        if (query.isBlank()) return
+        asking?.cancel()
+        asked = now.shopId
+        val next = scope.launch(start = CoroutineStart.LAZY) { rows = parts.phone.find(query.trim()) }
+        asking = next
+        next.invokeOnCompletion { if (asking === next) asking = null }
+        next.start()
     }
+    val busy = asking != null
     Screen(words.t(R.string.find), onBack) {
         // The records are in the shop. Without a way there the screen says so and asks for nothing.
         if (now.link == Link.Off) return@Screen Say(words.t(R.string.notConnected), modifier = Modifier.padding(20.dp), colour = LocalLook.current.muted)
@@ -97,14 +105,15 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(14.dp)) {
             Column {
                 Say(words.t(R.string.findLabel), Type.label, colour = LocalLook.current.muted)
-                TextBox(query, Modifier.focusRequester(focus), words.t(R.string.findLabel), action = ImeAction.Search, onDone = ::look, onChange = { query = it })
+                TextBox(query, Modifier.focusRequester(focus), words.t(R.string.findLabel), action = ImeAction.Search, onDone = { if (!busy) { keyboard.clearFocus(); look() } }, onChange = { query = it })
             }
             if (busy) Reading()
             if (rows?.isEmpty() == true) Say(words.t(R.string.findNone), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
             if (parts.phone.trouble != null) Say(words.t(R.string.didNotWork), colour = LocalLook.current.stop)
         }
-        // What was found in another shop is of no use in this one.
-        rows.orEmpty().filter { it.shopId == now.shopId }.take(20).forEach { found -> GoRow(found.row.values[name] ?: found.row.key, found.row.key) { parts.phone.open(found); onBack() } }
+        // The rights of this person changed. What was found is gone, and an answer that was still on its way counts no more, so it is asked for again.
+        LaunchedEffect(now.turn) { if (asked != null && asked == now.shopId && now.link != Link.Ended) look() }
+        rows.orEmpty().filter(now::shows).take(20).forEach { found -> GoRow(found.row.values[name] ?: found.row.key, found.row.key) { parts.phone.open(found); onBack() } }
     }
 }
 

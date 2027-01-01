@@ -15,6 +15,7 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import typing1994.logic.Addresses
 import typing1994.logic.CUSTOMER
@@ -35,12 +36,12 @@ class TypingApp : Application() {
 }
 val Context.parts: Parts get() = (applicationContext as TypingApp).let { it.instead ?: it.parts }
 
-class Parts(private val context: Context, addresses: Addresses?, dbName: String = "line.db", safe: Safe = KeystoreSafe(), val site: Site? = null, net: ((CoroutineScope) -> Pair<Http, Wires>)? = null) {
+class Parts(private val context: Context, addresses: Addresses?, dbName: String = Db.FILE, safe: Safe = KeystoreSafe(), val site: Site? = null, net: ((CoroutineScope) -> Pair<Http, Wires>)? = null) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val connected = addresses != null
     val program = SCCV
     val form = CUSTOMER
-    val db = Db(context, dbName)
+    val db = Db(context.also(Db::forgetOlder), dbName)
     val letters by lazy { OldLetters(context.assets.open("letters.json").bufferedReader().readText()) }
     /** The pictures of the old letters in three sizes, 8, 12 and 16 dots wide. */
     val dots by lazy { listOf(8, 12, 16).map { Dots.read(context, "spleen-${it}x${2 * it}.png", it, 2 * it, letters.across) } }
@@ -80,6 +81,10 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
             override fun onAvailable(at: Network) { scope.launch { line.setOnline(true) } }
             override fun onLost(at: Network) { scope.launch { line.setOnline(false) } }
         })
+    }
+
+    init {
+        scope.launch { line.news.distinctUntilChanged { a, b -> a.mine == b.mine && a.gone == b.gone && a.page?.jobs == b.page?.jobs }.collect { LiveUpdate.renew(context, this@Parts, it) } }
     }
 
     /** Called after a tap on Save. */

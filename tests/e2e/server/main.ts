@@ -59,13 +59,13 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
   const call = pathname.match(/\/rpc\/(\w+)$/)?.[1];
   if (call) {
     if (world.rules.database === 'off') return json(response, 503, { message: 'the database is away' });
-    try { return json(response, 200, world.call(call, await body(request))); } catch (error) { const { status = 400, code = 'P0001', details } = error as { status?: number; code?: string; details?: string }; return json(response, status, { code, message: String(error), details }); }
+    try { return json(response, 200, world.call(call, await body(request))); } catch (error) { return json(response, (error as { status?: number }).status ?? 400, { code: 'P0001', message: String(error) }); }
   }
   if (pathname === '/gate/door') {
     const { status, answer: said } = await world.door(`wss://localhost:${PORT}/live?world=${name}`);
     return json(response, status, said);
   }
-  if (pathname === '/gate/wake') { world.asked.push('wake'); world.rung = true; return json(response, 202, { state: 'on' }); }
+  if (pathname === '/gate/wake') { world.asked.push('wake'); return json(response, 202, { state: 'on' }); }
   if (pathname === '/gate/cut') return json(response, 202, { cutId: world.cut() });
   if (pathname.startsWith('/gate/cut/')) { const cutId = pathname.slice(10); return json(response, 200, { cutId, state: world.cutState(cutId) }); }
   return file(request, response, pathname);

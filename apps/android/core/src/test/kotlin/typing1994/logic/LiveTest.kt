@@ -48,15 +48,21 @@ class LiveTest {
         assertEquals(listOf("lambda-microvms", "lambda-microvms.authentication." + aws.token, "lambda-microvms.port.8080"), wire.protocols)
         assertFalse(wire.url.contains(aws.token!!))
         wire.say(snapshot)
+        // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
+        wire.ears.message(Contract.json.encodeToString(LiveEvent.serializer(), saved.copy(seq = 2, receipt = null)))
+        assertEquals(JobState.Unsure, s.state())
+        assertTrue(wire.sent.isEmpty())
         wire.ears.message("null")
         wire.ears.message("{")
-        wire.ears.message(Contract.json.encodeToString(LiveEvent.serializer(), saved.copy(seq = 2, receipt = null)))
+        // And nobody can tell what the last two said, so the machine is asked for everything, once.
         assertEquals(3, s.live.badMessages)
+        assertEquals(listOf("need_snapshot"), wire.asks())
+        wire.say(snapshot.copy(seq = 5, headRev = 8, jobs = snapshot.jobs.map { if (it.id == Recorded.add.id) it.copy(stateVersion = 5) else it }))
         assertEquals(JobState.Waiting, s.state())
-        wire.say(part.copy(seq = 2))
-        assertEquals(listOf("need_full_screen"), wire.asks())
-        wire.say((Recorded.event("box-started") as BoxSaid).copy(seq = 3))
-        assertEquals(1, wire.sent.size)
+        wire.say(part.copy(seq = 6))
+        assertEquals(listOf("need_snapshot", "need_full_screen"), wire.asks())
+        wire.say((Recorded.event("box-started") as BoxSaid).copy(seq = 7))
+        assertEquals(2, wire.sent.size)
     }
 
     @Test fun `refuses a queued success if the phone slept past the end of its key`() = runTest {

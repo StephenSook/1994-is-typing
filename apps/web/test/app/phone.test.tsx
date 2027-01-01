@@ -155,17 +155,18 @@ it('a saved entry keeps its ticks after a new start of the old computer, from it
   await hear(snapshot([{ id: ID, kind: 'add', state: 'saved', stateVersion: 5, receipt: { ...receipt, rev: 1, fields: receipt.fields.map((f) => (f.key === 'city' ? { ...f, found: 'RECIF' } : f)) } }]));
   expect(ticks()).toBe(0);
   await hear(snapshot([{ id: ID, kind: 'add', state: 'saved', stateVersion: 6, receipt: { ...receipt, rev: 1 } }]));
-  expect(ticks()).toBe(receipt.fields.length);
+  // Every box that the person filled. The number and the group are on no form of a guest.
+  expect(ticks()).toBe(Object.keys(mine().send).length);
 });
 
 it('Saved shows one new row, and the checks of its receipt behind one tap', async () => {
   const { hear } = await openPage({ entries: [mine()] });
   await openLast();
   await hear(job(ID, 'typing'), job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
-  expect(answer().getAllByRole('status')[0]!).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
+  expect(answer().getByRole('status')).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
   expect(answer().getByText('Row count matches').closest('[hidden]')).not.toBeNull();
   await user.click(page.getByRole('button', { name: 'Receipt' }));
-  for (const line of ['Screen matches (7/7)', 'File matches (7/7)', 'Row count matches']) expect(answer().getByText(line)).toBeSeen();
+  for (const line of ['Screen matches (11/11)', 'File matches (11/11)', 'Row count matches']) expect(answer().getByText(line)).toBeSeen();
   // The receipt says nothing about a second opening, so the page does not either.
   expect(answer().queryByText('Still there after reopening')).toBeNull();
 });
@@ -178,10 +179,10 @@ it('the checks come from the receipt, so a lost letter or a lost row shows', asy
   expect(fourChecks(lost, t).map((c) => c.ok)).toEqual([false, false, false]);
   // What the receipt does not carry gets no line, good or bad.
   expect(fourChecks({ ...whole, rowsAfter: undefined }, t).map((c) => c.key)).toEqual(['screen', 'file']);
-  expect(fourChecks({ ...whole, hidden: true, fields: whole.fields.map(({ key }) => ({ key })) }, t).map((c) => c.key)).toEqual(['rows']);
+  expect(fourChecks({ ...whole, hidden: whole.fields.map(({ key }) => key), fields: [] }, t).map((c) => c.key)).toEqual(['rows']);
   expect(fourChecks({ ...whole, kind: 'undo', rowsBefore: 23, rowsAfter: 22, fields: [] }, t)).toEqual([]);
   const hides = { ...whole, fields: whole.fields.map(({ shown, ...f }) => (f.key === 'name' ? { ...f, notSeenOnScreen: true } : { ...f, shown })) };
-  expect(fourChecks(hides, t)[0]).toMatchObject({ ok: true, words: expect.stringContaining('6/6') as string });
+  expect(fourChecks(hides, t)[0]).toMatchObject({ ok: true, words: expect.stringContaining('10/10') as string });
 });
 
 it('old_refusal_stays_in_its_language', async () => {
@@ -195,7 +196,7 @@ it('old_refusal_stays_in_its_language', async () => {
 
 it.each([
   ['nobody could tell', { state: 'unsure', reason: 'strange_screen' }],
-  ['the receipt does not agree', { state: 'saved', receipt: { ...receiptFor(ID, mine().send), fields: receiptFor(ID, mine().send).fields.slice(1) } }],
+  ['the receipt does not agree', { state: 'saved', receipt: { ...receiptFor(ID, mine().send), fields: receiptFor(ID, mine().send).fields.filter((f) => f.key !== 'name') } }],
 ] as const)('a new number only after the shop was asked about the old one, and after a question that says there can be two: %s', async (_, { state, ...more }) => {
   let there!: (known: boolean) => void;
   const { hear, line, session } = await openPage({ entries: [mine(maria, { taken: true })], line: { read: vi.fn(() => new Promise<boolean>((done) => { there = done; })) } });
@@ -235,7 +236,7 @@ it('an entry that was set aside and is there now is shown as it is, and nothing 
   await openLast();
   await user.click(page.getByRole('button', { name: 'Try again' }));
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
-  expect(answer().getAllByRole('status')[0]!).toRead(/^Saved/);
+  expect(answer().getByRole('status')).toRead(/^Saved/);
   expect(page.queryByRole('group', { name: 'It may be in already. Save it again?' })).toBeNull();
   expect(line.send).not.toHaveBeenCalled();
 });

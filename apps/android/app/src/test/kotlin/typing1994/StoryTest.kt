@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,10 +29,10 @@ import typing1994.contract.Vals
 import typing1994.logic.*
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-private const val STORIES = 38
+private const val STORIES = 80 // 78 that every client reads, and two of the phones in apps/stories.json
 private val KEYS = setOf("name", "about", "words", "send", "steps", "say", "counts", "asks", "sends", "form", "leftOut", "notWithout")
-private val STEP_KEYS = setOf("do", "hears", "seq", "headRev", "eventNo", "jobs", "job", "shop", "words")
-private val STEPS = setOf("save", "send", "read", "snapshot", "event", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again")
+private val STEP_KEYS = setOf("do", "hears", "seq", "headRev", "eventNo", "rightsVersion", "jobs", "job", "shop", "words", "text", "hiddenFor", "question")
+private val STEPS = setOf("save", "send", "send_starts", "send_ends", "read", "read_starts", "read_ends", "snapshot", "event", "noise", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again", "form")
 /** What a story can need that not every client has. This app asks before it leaves a shop, and then the entries of that shop go. */
 private val HAS_NOT = setOf("old_shops")
 /** The states of this phone in the words of the file. */
@@ -45,7 +46,7 @@ private val SAY = mapOf(
 class StoryTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val words = Words(context)
-    private val stories = Contract.json.parseToJsonElement(File(checkNotNull(System.getProperty("stories")), "stories.json").readText()).jsonArray.map { it.jsonObject }
+    private val stories = listOf("stories.json", "../../../apps/stories.json").flatMap { Contract.json.parseToJsonElement(File(checkNotNull(System.getProperty("stories")), it).readText()).jsonArray }.map { it.jsonObject }
     private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
     private fun JsonElement.vals(): Vals = jsonObject.mapValues { it.value.jsonPrimitive.content }
 
@@ -74,6 +75,8 @@ class StoryTest {
 
     private inner class Played(val own: StoryPhone, val story: JsonObject) {
         private var id = ""
+        /** The shop has another form by now than this app. */
+        private var oldForm = false
         private val typed = story.getValue("words").vals()
         private val phone get() = own.phone
         private val entry get() = own.now.mine.first { it.id == id }
@@ -108,19 +111,26 @@ class StoryTest {
                 assertEquals("what has to go out", story.getValue("send").vals(), entry.send)
             }
             "send" -> own.send(real(step.getValue("hears")))
+            "send_starts" -> own.sendStarts()
+            "send_ends" -> own.sendEnds(real(step.getValue("hears")))
             "read" -> if (!own.read(real(step.getValue("hears")))) println("STORY read not asked on this phone: ${story.text("name")}. The picture of the shop had told it the same.") else Unit
-            "snapshot" -> own.machine(real(step) - "do" + mapOf("t" to JsonPrimitive("snapshot"), "power" to JsonPrimitive("on"), "paused" to JsonPrimitive(false)), other = false)
+            "read_starts" -> own.readStarts(id)
+            "read_ends" -> own.readEnds(real(step.getValue("hears")), step["question"]?.jsonPrimitive?.int ?: 1)
+            "snapshot" -> own.machine(mapOf("rightsVersion" to JsonPrimitive(1)) + (real(step) - "do") + mapOf("t" to JsonPrimitive("snapshot"), "power" to JsonPrimitive("on"), "paused" to JsonPrimitive(false)), other = false)
             "event" -> {
                 val shop = step["shop"]?.jsonPrimitive?.content
                 if (shop != null && shop != "other") unknown("A shop", shop)
                 own.machine(real(step.getValue("job")) + (step - setOf("do", "job", "shop")) + ("t" to JsonPrimitive("job")), other = shop != null)
             }
+            "noise" -> own.noise(step.text("text"))
             "shop_ends" -> own.end()
             "join" -> own.does { check(phone.join("s".repeat(24), false, phone.leaving()!!)) }
             "close" -> { phone.hold(); own.close() }
             "open" -> own.open()
             "offline" -> own.online(false)
             "online" -> own.online(true)
+            // The form stands in the app, and nobody can send it another one. So this phone does not know that the box may be hidden.
+            "form" -> { oldForm = true; println("STORY with the form that stands in the app: ${story.text("name")}. It says unsure, and never saved.") }
             "look" -> { phone.show(id); own.quiet() }
             "back" -> { phone.another(); own.quiet() }
             "take" -> take()
@@ -134,14 +144,17 @@ class StoryTest {
         private fun judge() {
             own.quiet()
             val now = own.now
-            story["say"]?.jsonPrimitive?.content?.let { right ->
+            story["say"]?.jsonPrimitive?.content?.let { if (oldForm) "unsure" else it }?.let { right ->
                 assertTrue("the entry is in the list", now.mine.any { it.id == id })
                 val told = words.told(now, id, SCCV)
                 val say = if (told.title == words.t(R.string.checkArrived)) "sent_no_answer" else SAY[told.say] ?: unknown("A state of this phone", told.say.name)
                 assertEquals("it says", right, say)
                 // The list and the lock screen know nothing of a saved entry when the form does not.
-                assertEquals("the list", right == "saved", now.job(id)?.state == JobState.Saved)
-                assertEquals("the lock screen", right == "saved", next(LockCard(id, JobState.Waiting, 0), now)?.state == JobState.Saved)
+                // After a picture that was dropped it is the Saved that was known before, with its time.
+                val stays = right == "saved" && now.said(id).before == JobState.Saved
+                assertEquals("the list", right == "saved", now.job(id)?.state == JobState.Saved || stays)
+                val card = next(LockCard(id, JobState.Waiting, 0), now)
+                if (stays) assertNull("the lock screen stays as it was", card) else assertEquals("the lock screen", right == "saved", card?.state == JobState.Saved)
             }
             story["counts"]?.jsonObject?.let { c -> assertEquals("it counts", Stake(c.getValue("never").jsonPrimitive.int, c.getValue("unknown").jsonPrimitive.int, c.getValue("refused").jsonPrimitive.int), now.stake) }
             story["sends"]?.let { assertEquals("it went out so often", it.jsonPrimitive.int, own.sent.size) }

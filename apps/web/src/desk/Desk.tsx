@@ -10,7 +10,6 @@ import { useWindows, type WindowId } from '../look/desktop/windows';
 import type { ThemeKey } from '../look/desktop/themes';
 import type { SoundName } from '../look/sound';
 import { direction } from '../words';
-import '../words/rest';
 import { useWords } from '../words/use';
 import { Bar } from './Bar';
 import { Hand } from './Hand';

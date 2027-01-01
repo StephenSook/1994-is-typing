@@ -20,10 +20,8 @@ export interface Checked {
 function numberValue(written: string, rule: NumberRule | undefined, reader: Reader, mask: string | undefined) {
   if (rule?.stored !== 'dbf-N') return 'unsupported';
   // The program prints the marks of a pattern itself, so they may be written or left out.
-  // A dash in front or behind is a minus, unless the pattern has it there.
-  const minus = (/^\s*[-\u2212]/.test(written) && mask?.[0] !== '-') || (!!mask && !mask.includes('-') && /[-\u2212]\s*$/.test(written));
-  if (minus && !reader.allowMinus) return 'minus';
-  const raw = mask && !rule.places ? (minus ? '-' : '') + written.replace(/[^\p{L}\p{N}]/gu, '') : written;
+  const raw = mask && !rule.places ? written.replace(/[^\p{L}\p{N}]/gu, '') : written;
+  if (raw.startsWith('-') && !reader.allowMinus) return 'minus';
   const match = /^(-?\d+)(?:([.,])(\d+))?$/.exec(raw);
   if (!match) return 'number';
   const fraction = match[3] ?? '';

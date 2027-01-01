@@ -38,6 +38,8 @@ class Live(
     private val onError: (Exception) -> Unit = {},
     /** Counts on whatever somebody does to the clock on the wall. */
     private val steady: () -> Long = now,
+    /** Every word that is taken in is counted here. */
+    private val words: WordCount = WordCount(),
 ) {
     private val shopId = known.shopId
     var page = known; private set
@@ -59,6 +61,15 @@ class Live(
 
     /** This person may see more or less than before, so what they were shown goes. */
     fun letGo(answers: Map<String, JobInSnapshot>) { page = page.emptied(answers) }
+
+    /** An answer of the database named higher rights. What was read before goes here too, and nothing under lower ones counts. */
+    fun raise(to: Long) { page = page.raised(to) }
+    /** An answer of the database. Its version, and whether it speaks against the machine, goes into the next message too. */
+    internal fun weigh(job: JobInSnapshot, answer: JobInSnapshot?) { page.weigh(job, answer)?.let { page = it.first } }
+
+    /** Of an answer whose receipt nobody could read only the version and the state. */
+    internal fun ended(id: String) { page = page.ended(id) }
+    internal fun note(job: JobInSnapshot) { page = page.copy(proofs = page.proofs.note(job)) }
 
     private fun update(next: Page) { page = next; onPage(next) }
 
@@ -122,11 +133,18 @@ class Live(
     }
 
     private fun message(from: Wire, text: String) {
-        val event = if (text.length > LONGEST_ANSWER) null else Contract.liveEventOrNull(text)
-        if (event == null || event.shopId != shopId) { badMessages++; return }
+        val heard = hear(text, page)
+        if (heard !is Event || !heard.whole) badMessages++
+        if (heard is Lost) {
+            // What it said can be anything, so nothing good is said any more until the machine has told it all again.
+            update(page.copy(needSnapshot = true, doubt = true))
+            if (wire === from) askSnapshot()
+        }
+        val event = (heard as? Event)?.event ?: return
         val next = receive(page, event)
         if (next === page) return
         heardAt = steady()
+        words.message(event)
         update(next)
         if (wire !== from) return
         // A machine that goes down cannot answer. Ask the door for the next one.

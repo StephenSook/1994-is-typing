@@ -47,6 +47,7 @@ if [[ $# == 0 ]]; then
     broken B NeverDoubled
     broken C NeverLost
     broken D NeverLost
+    broken F OneJobPerDraft
     cp "$dir/Save.cfg" "$tmp/E.cfg"
 elif [[ $# == 1 && $1 == --large ]]; then
     sed 's/LossLimit = 3/LossLimit = 4/' "$dir/Save.cfg" > "$tmp/E.cfg"

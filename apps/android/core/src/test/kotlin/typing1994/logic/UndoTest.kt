@@ -62,7 +62,7 @@ class UndoTest {
         return when (url.substringAfterLast('/')) {
             "open_guest_shop" -> Reply(200, Contract.GUEST.write(guest).toString())
             "door" -> door()
-            "end_guest_session" -> none
+            "end_guest_shop" -> none
             "wake" -> if (!counts) Reply(200, """{"state":"on"}""") else {
                 assertFalse("the bell is rung for no job", "jobId" in said.jsonObject && said.jsonObject.getValue("jobId").toString() != "null")
                 rings += (currentTime - tapped) / 1000
@@ -74,8 +74,8 @@ class UndoTest {
                 most = maxOf(most, ++under)
                 try { preview(questions.size, heads.last()) } finally { under-- }
             }
-            "add_job" -> Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), JobInSnapshot(id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0)))
-            "request_undo" -> said.jsonObject.getValue("request_id").jsonPrimitive.content.let { wishes += it; Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), JobInSnapshot(it, JobKind.Undo, JobState.Waiting, 1, queuePosition = 0))) }
+            "add_job" -> Reply(200, answerOf(JobInSnapshot(id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0), guest.shopId).toString())
+            "request_undo" -> said.jsonObject.getValue("request_id").jsonPrimitive.content.let { wishes += it; Reply(200, answerOf(JobInSnapshot(it, JobKind.Undo, JobState.Waiting, 1, queuePosition = 0), guest.shopId).toString()) }
             else -> throw OFFLINE
         }
     }
@@ -403,11 +403,16 @@ class UndoTest {
 
     // ---------- the yes ----------
 
+    private var saved = emptyList<JobInSnapshot>()
     /** With an entry of this phone in the shop, so that there is something to take back. */
     private fun TestScope.posted() {
         phone()
         counts = false
-        line.post(Mine(id, JobKind.Add, Recorded.form.id, Recorded.form.version, mapOf("name" to "Maria"), mapOf("name" to "MARIA")))
+        val entry = Mine(id, JobKind.Add, Recorded.form.id, Recorded.form.version, mapOf("name" to "Maria"), allBoxes("name" to "MARIA"))
+        line.post(entry)
+        pass(1)
+        saved = listOf(JobInSnapshot(id, JobKind.Add, JobState.Saved, 9, receipt = receiptFor(entry, head)))
+        wires.last().say(Recorded.snapshot.copy(seq = 2, eventNo = Recorded.snapshot.eventNo + 1, jobs = saved))
         pass(1)
         counts = true
     }
@@ -419,20 +424,23 @@ class UndoTest {
         no(good.copy(expectedHead = head - 1))
         no(good.copy(endsAt = Instant.ofEpochMilli(start + currentTime).toString()))
         no(good.copy(targetJobId = UUID.randomUUID().toString()))
-        for (nothing in listOf(emptyList(), goes(emptyMap()), goes(mapOf("name" to "")))) no(good.copy(gone = nothing))
+        for (nothing in listOf(emptyList(), goes(emptyMap()), goes(mapOf("name" to "")), goes(key = "8"))) no(good.copy(gone = nothing))
         // A new picture is on its way.
         inSight = false; line.look(); slept += 10_000; inSight = true; line.look()
         no(good)
-        wires.last().say(Recorded.snapshot.copy(seq = 2, eventNo = Recorded.snapshot.eventNo + 1))
+        wires.last().say(Recorded.snapshot.copy(seq = 3, eventNo = Recorded.snapshot.eventNo + 2, jobs = saved))
         assertEquals(emptyList<String>(), wishes)
         val wish = line.undo(good)
         assertEquals(listOf(wish), wishes)
     }
 
-    /** The contract allows an empty list. It is never a question to say yes to. */
+    /** The contract refuses an empty list. A record without a word is never a question to say yes to. */
     @Test fun `without a row to see there is no question`() = runTest {
         phone()
-        for (nothing in listOf(emptyList(), goes(emptyMap()), goes(mapOf("name" to "")))) {
+        preview = { _, head -> said(of(head, emptyList())) }
+        assertTrue(tap().why() is NotTheContract)
+        questions.clear()
+        for (nothing in listOf(goes(emptyMap()), goes(mapOf("name" to "")))) {
             preview = { _, head -> said(of(head, nothing)) }
             val going = tap()
             pass(119)

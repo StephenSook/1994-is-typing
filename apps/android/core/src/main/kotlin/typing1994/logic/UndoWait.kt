@@ -9,6 +9,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import typing1994.contract.Form
+import typing1994.contract.ReceiptView
 import typing1994.contract.RowChange
 import typing1994.contract.UndoPreview
 
@@ -23,6 +25,16 @@ class OldPreview : Exception()
 fun wordsOf(row: RowChange, keys: List<String>): List<String> = (row.after ?: row.before).orEmpty().let { all -> keys.mapNotNull { all[it] }.filter { it.isNotEmpty() }.ifEmpty { all.values.filter { it.isNotEmpty() } }.take(2) }
 /** Without one row that can be seen there is nothing to say yes to. */
 internal val UndoPreview.showsARow get() = gone.any { wordsOf(it, emptyList()).isNotEmpty() }
+/**
+ * Is it the very record of this receipt, in the same file, and does the box with the key say the same? A form without such a box has only the
+ * values: each one is there, and it is the one in the file. Another record is never shown as a question, and never goes.
+ */
+internal fun UndoPreview.takes(receipt: ReceiptView, form: Form = CUSTOMER) = gone.size == 1 && gone.all { row ->
+    val before = row.before.orEmpty()
+    row.file == receipt.file && row.key == receipt.changedRowKey && form.rowKey.box.let { box ->
+        if (box != null) before[box] == row.key else before.size == receipt.fields.size && receipt.fields.all { it.found != null && before[it.key] == it.found }
+    }
+}
 
 /** `ask` = one question, null = not yet. `ring` = wakes the machine. What comes of the ring changes nothing here. */
 internal class UndoWait(val id: String, private val scope: CoroutineScope, /** Counts on whatever somebody does to the clock on the wall. */ private val steady: () -> Long, private val ask: suspend () -> UndoPreview?, private val ring: suspend () -> Unit) {

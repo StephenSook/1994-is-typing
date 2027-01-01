@@ -13,10 +13,6 @@ export interface Draft extends Pick<Mine, 'kin' | 'heirs'> {
   from?: string;
   /** The form was emptied, and what stands in it now was typed after that. */
   cleared?: boolean;
-  /** The version of the book at which that record was last looked at. */
-  at?: number;
-  /** Boxes of that record that somebody else changed too, while they were written here. */
-  clash?: readonly string[];
   /** Boxes that were filled from a message and need a look. */
   unsure: readonly string[];
 }
@@ -33,18 +29,16 @@ export function checkAll(draft: Draft, form: Pick<Form, 'text'>, fields: readonl
 }
 
 /** An entry ready to go, or the first box that needs the person. "same" = nothing to change in the record. */
-export function ready(draft: Draft, form: Form, fields: readonly Field[], checks: Readonly<Record<string, Checked>>, id: string, fixed: Vals = {}): { entry: Mine } | { fix: string } | { same: true } {
+export function ready(draft: Draft, form: Form, fields: readonly Field[], checks: Readonly<Record<string, Checked>>, id: string): { entry: Mine } | { fix: string } | { same: true } {
   const bad = fields.find((f) => checks[f.key]?.problems.length);
   if (bad) return { fix: bad.key };
   const values: Vals = {};
-  // What nobody is asked for goes only into a new record.
-  const send: Vals = draft.row ? {} : { ...fixed };
+  const send: Vals = {};
   for (const f of sends(draft, fields)) {
     const raw = draft.values[f.key] ?? '';
-    // An emptied box of an old record is a change too. An empty box of a new one is nothing.
-    if (!raw.trim() && !draft.row) continue;
-    values[f.key] = raw;
+    // Every box goes out, also an empty one, so that the shop knows that the person left it empty. In the list of words it is nothing.
     send[f.key] = checks[f.key]!.send ?? '';
+    if (raw.trim() || draft.row) values[f.key] = raw;
   }
   if (draft.row && !Object.keys(send).length) return { same: true };
   const { row } = draft;
@@ -65,7 +59,3 @@ export function draftOf(entry: Mine): Draft {
   const { row, was = {}, shopId } = entry;
   return { values: wordsOf(entry), unsure: [], ...(row && { row: { key: row.key, rowVersion: row.rowVersion, hash: row.seenHash, values: was }, shopId }) };
 }
-
-/** Where words come from that a person takes up again. */
-export type Origin = Pick<Mine, 'kin' | 'heirs'>;
-export const originOf = ({ id, kin = id, heirs = [id] }: Mine): Origin => ({ kin, heirs });

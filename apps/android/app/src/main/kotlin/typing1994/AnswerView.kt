@@ -383,7 +383,7 @@ private fun Proof(r: ReceiptView, seen: ReceiptView, entry: Mine) {
     var open by rememberSaveable { mutableStateOf(false) }
     val c = remember(r) { checksOf(r) }
     val checks = buildList {
-        if (r.fields.isNotEmpty() && !r.hidden) {
+        if (r.fields.isNotEmpty()) {
             add(c.screenRight to words.t(R.string.checkScreen, c.shown, c.shownOf) + if (c.hidden > 0) ". " + words.t(R.string.hidden, c.hidden) else "")
             add(c.fileRight to words.t(R.string.checkFile, c.found, c.of))
         }
@@ -398,7 +398,7 @@ private fun Proof(r: ReceiptView, seen: ReceiptView, entry: Mine) {
             Say(text, Type.label)
         }
     }
-    if (seen.fields.isNotEmpty() && !r.hidden && (r.kind == JobKind.Add || r.kind == JobKind.Edit)) Boxes(seen, entry)
+    if (seen.fields.isNotEmpty() && (r.kind == JobKind.Add || r.kind == JobKind.Edit)) Boxes(seen, entry)
     LocalParts.current.site?.let { site ->
         val pages = LocalUriHandler.current
         // A phone without a browser cannot open it, and then nothing happens.

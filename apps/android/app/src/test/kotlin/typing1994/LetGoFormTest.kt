@@ -21,7 +21,6 @@ import org.robolectric.annotation.Config
 import typing1994.logic.Found
 import typing1994.logic.Link
 import typing1994.logic.Say
-import typing1994.logic.bare
 
 /** The form when the right to see the book goes, and when two people changed one record. The rules under it are in LetGoTest of the core. */
 @RunWith(RobolectricTestRunner::class)
@@ -65,7 +64,7 @@ class LetGoFormTest {
         assertTrue("the control", phone.draft.values.size > 1 && boxes("postcode") == 1)
         isOver()
         assertEquals(mapOf("name" to "Marta"), phone.draft.values)
-        assertTrue(phone.draft.bare)
+        assertTrue(phone.draft.isBare)
         assertEquals("only the box that the person wrote in", 1 to 0, boxes("name") to boxes("postcode"))
         rule.runOnUiThread { phone.another(); phone.open(row) }
         assertNull("a row from before opens nothing", phone.draft.row)
@@ -87,8 +86,15 @@ class LetGoFormTest {
         rule.runOnUiThread { line.again() }
         rule.until("less to see") { !line.news.value.sees }
         says(Say.Refused)
-        rule.runOnUiThread { phone.changeIt(before) }
-        assertEquals(mapOf("name" to "Marta") to emptyMap<String, String>(), phone.draft.values to phone.draft.row?.values)
+        val asked = shop.asked().count { it.endsWith("/find_records") }
+        rule.runOnUiThread {
+            phone.changeIt(before)
+            assertTrue("nothing of it comes from this phone", phone.draft.isEmpty)
+        }
+        // The shop is asked for the record, and it decides what this person may see of it now.
+        rule.until("it was read again") { phone.draft.row != null }
+        assertEquals(asked + 1, shop.asked().count { it.endsWith("/find_records") })
+        assertEquals("Marta", phone.draft.values["name"])
     }
 
     @Test fun `a preview goes with the shop, and Saved stays with its time`() {
@@ -99,6 +105,19 @@ class LetGoFormTest {
         assertNull(phone.preview)
         assertEquals(listOf(0, 1, 0), listOf(count(R.string.undoAsk), count(R.string.saved), count(R.string.buttonUndo)))
         assertEquals("the line has its own words", 1, rule.onAllNodes(hasTestTag("line"), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `a preview goes when the rights of this person change`() {
+        saved()
+        tap(R.string.buttonUndo)
+        rule.until("the question") { count(R.string.undoAsk) == 1 }
+        val turn = line.news.value.turn
+        shop.set("""{"rights":2}""")
+        rule.runOnUiThread { line.again() }
+        rule.until("newer rights") { line.news.value.turn > turn }
+        rule.waitForIdle()
+        assertNull("it was read under the older ones", phone.preview)
+        assertEquals(0, count(R.string.undoAsk))
     }
 
     @Test fun `keep mine first shows both, and sends with the second tap`() {

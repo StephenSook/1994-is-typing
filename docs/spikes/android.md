@@ -146,9 +146,36 @@ own in `PromiseTest`: a slow failure of the door opened a shop that was over, tw
 taps on undo made two jobs, "Keep mine" could be written twice, and an answer
 from book version 0 was still believed in a later book.
 
+### One book of proofs
+
+Everything that is heard about an entry goes through one class, `Proofs`: a
+picture, a message, a read, a search, a message for the lock screen. It keeps
+the highest version, the state, the rights under which it was heard, and a mark
+when two different things were said under one version. The phone keeps the same
+facts on the disk, so a restart forgets nothing. `packages/contract` and
+`docs/plan/CONTRACT.md` hold the rules.
+
+- The number of the rights only goes up. What was read under older rights leaves
+  the screen and the disk first, and the new answer is shown after that.
+- Two different states under one version are unclear until a higher version
+  comes, also under newer rights.
+- An answer to a question from before the newest word about the entry says
+  nothing. `WordCount` counts these words, and the question goes out again.
+- A state counts also when the receipt beside it is missing, too large or
+  damaged.
+- "No such job" from the shop ends the history of a number. It can begin again
+  at version 1.
+- After every wait the entry is read again before something is done with it.
+
+`RightsTest` walks rights that go up, restarts, late and damaged answers, failed
+writes, undo and two shops in any order. 3,000 walks, none failed (January 1,
+2027). On the code before, the same walks fail. `ChangedTest` asks the reader
+about 5,000 messages that a small change made odd, and it answers like the
+website.
+
 ### One story, one answer
 
-`packages/contract/stories` holds 62 receipts and 38 stories that every client
+`packages/contract/stories` holds receipts, previews and stories that every client
 answers in the same way. `ReceiptTableTest` asks the form, the list, the lock
 screen and the disk about each receipt. `StoryTest` plays each story with the
 real file, line and form, on a clock that the test moves. Both count the cases,

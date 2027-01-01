@@ -197,16 +197,16 @@ class OutboxTest {
         }
     }
 
-    @Test fun `asks again if even the read returns another job, and sends nothing after it meanwhile`() = runTest {
+    @Test fun `asks again if even the read returns another job, and holds nothing up meanwhile`() = runTest {
         replies += { answer.copy(kind = JobKind.Undo) }
         reads += { answer.copy(id = next.id) }
         val line = line()
         line.enqueue(job); line.enqueue(next)
         line.setOnline(true)
         assertEquals(1, read.size)
-        assertEquals(listOf(job), sent)
+        assertEquals("the next one does not wait for it", listOf(job, next), sent)
         assertTrue("nobody knows, so it is no failure", line.failed().isEmpty())
-        assertEquals(mapOf(job.id to Step.Ask, next.id to Step.New), store.steps())
+        assertEquals(mapOf(job.id to Step.Ask), store.steps())
         advanceTimeBy(1001); runCurrent()
         assertEquals(listOf(job.id, job.id), read)
         assertEquals(listOf(job, next), sent)
@@ -255,9 +255,9 @@ class OutboxTest {
 
     @Test fun `an answer with a receipt from somewhere else is no answer`() {
         val saved = Recorded.snapshot.jobs.first { it.state == JobState.Saved }
-        val json = { j: JobInSnapshot -> Contract.json.encodeToJsonElement(JobInSnapshot.serializer(), j) }
-        assertEquals(saved, cloudAnswer(json(saved), saved.id, saved.kind))
+        val shop = Recorded.add.shopId
+        assertEquals(saved.copy(rights = 1), cloudAnswer(answerOf(saved), saved.id, shop, saved.kind))
         for (bad in listOf(saved.copy(receipt = saved.receipt!!.copy(place = Place.Practice)), saved.copy(receipt = saved.receipt.copy(jobId = job.id)), saved.copy(receipt = null), saved.copy(stateVersion = 0)))
-            assertThrows(UnclearAnswer::class.java) { cloudAnswer(json(bad), saved.id, saved.kind) }
+            assertThrows(UnclearAnswer::class.java) { cloudAnswer(answerOf(bad), saved.id, shop, saved.kind) }
     }
 }

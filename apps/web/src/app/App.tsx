@@ -9,6 +9,7 @@ import type { Session } from '../session';
 import { chooseLanguage, type Language } from '../words';
 import { WordsContext, type Said } from '../words/use';
 import { Bones } from './Bones';
+import { handOver } from './download';
 import { isEmpty } from './entry';
 import { Guard } from './Guard';
 import { boxNow, practising, savedBy, settled, type NowStore } from './now';
@@ -58,7 +59,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const unsent = unsentWords(session.unsent(), t);
   const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten, forget, unsent });
   // In the practice copy the person's own words go first: they asked for it, and one entry takes a while.
-  useSample({ now, store, session: own, line, form: learned, fields: phone.fields, fixed: sccv.fixed, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
+  useSample({ now, store, session: own, line, form: learned, fields: phone.fields, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
   const sounds = useSounds(store);
 
   useEffect(() => words.apply(), [words]);
@@ -76,7 +77,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const act: DeskActs = {
     practise: phone.practise,
     forget: { run: () => void phone.forget(), unsent },
-    ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) (await import('../phone/view/later')).handOver(...found); }) }),
+    ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) handOver(...found); }) }),
     ...((ready || (runs && now.practice === 'open')) && { cut: () => void run((l) => l.cut()) }),
     ...(ready && { restore: (rev: number) => void run((l) => l.restore(rev)) }),
     ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),

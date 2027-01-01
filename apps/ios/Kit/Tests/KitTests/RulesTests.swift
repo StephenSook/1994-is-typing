@@ -149,9 +149,29 @@ import Testing
 
 @Suite struct LettersTests {
   @Test func twins() {
+    let form = Form.sccvCustomer, name = form.fields.first { $0.key == "name" }!
+    func twin(of letter: String) -> String? { Kit.twin(of: letter, in: name, form.text) }
     #expect(twin(of: "\u{142}") == "l" && twin(of: "\u{df}") == "ss" && twin(of: "\u{e9}") == "e")
     #expect(twin(of: "\u{1f98a}") == nil && twin(of: "a") == nil && twin(of: "\u{301}") == nil)
     #expect(replace(at: 4, in: "Mari\u{142}a", by: "l") == "Marila" && replace(at: 0, in: "\u{1f98a}a", by: "") == "a" && replace(at: 9, in: "a", by: "b") == "a")
+  }
+  /// The button may not offer what the next check then refuses.
+  @Test(arguments: ["sccv", "alankar", "dhpos", "fluxo", "camera3"]) func every_letter_that_is_offered_is_taken_by_that_box(_ program: String) throws {
+    let form = try Contract.read(Form.self, from: Data(contentsOf: Recorded.repo.appending(path: "programs/\(program)/form.json")))
+    var offered = 0
+    for field in form.fields {
+      for scalar in (0x80...0x2fff as ClosedRange<UInt32>).compactMap(Unicode.Scalar.init) {
+        let letter = String(scalar)
+        guard let twin = twin(of: letter, in: field, form.text) else { continue }
+        offered += 1
+        let refused = check(field, form.text, replace(at: 1, in: "A" + letter + "B", by: twin)).problems.contains { if case .letter = $0 { true } else { false } }
+        #expect(!refused, "\(field.key) \(letter) \(twin)")
+      }
+    }
+    #expect(offered > 100)
+    // The plain apostrophe is not in the table of every program.
+    let box = try #require(form.fields.first { $0.kind == .text })
+    #expect(twin(of: "\u{2019}", in: box, form.text) == (form.text.provenLetters.contains("'") ? "'" : nil))
   }
   @Test func the_word_crosses_letter_by_letter() {
     #expect(stillToCome("Sample, Maria", typed: "SAMPLE, MA") == "ria")
@@ -175,10 +195,9 @@ import Testing
     r.fields = []
     #expect(!ReceiptChecks(r).screenRight && !ReceiptChecks(r).fileRight)
   }
-  /// An undo may take one row out, or none. No rule says what the count has to be, so nobody says that it matches or that it does not.
-  @Test func the_rows_are_checked_only_for_an_entry_that_was_typed() throws {
+  @Test func the_rows_have_to_fit_the_kind_of_the_entry() throws {
     var r = Recorded.read(ReceiptView.self, "shapes/receipt-view")
-    for (kind, before, after, right) in [(JobKind.add, 5, 6, true), (.add, 5, 5, false), (.edit, 5, 5, true), (.edit, 5, 6, false), (.undo, 6, 5, nil), (.undo, 5, 5, nil), (.restore, 5, 5, nil)] as [(JobKind, Int, Int, Bool?)] {
+    for (kind, before, after, right) in [(JobKind.add, 5, 6, true), (.add, 5, 5, false), (.edit, 5, 5, true), (.edit, 5, 6, false), (.undo, 6, 5, true), (.undo, 5, 5, false), (.restore, 5, 5, true)] as [(JobKind, Int, Int, Bool?)] {
       (r.kind, r.rowsBefore, r.rowsAfter) = (kind, before, after)
       #expect(ReceiptChecks(r).rowsRight == right, "\(kind) \(before) \(after)")
     }

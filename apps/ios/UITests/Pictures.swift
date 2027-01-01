@@ -46,7 +46,7 @@ final class Pictures: ShopCase {
     _ = see("answer-checking")
     take("09-checking")
     // One box that the old screen does not show.
-    server.extra = ["key": "code", "asked": "23", "found": "23", "notSeenOnScreen": true]
+    server.extra = ["key": "state", "asked": "PE", "found": "PE", "notSeenOnScreen": true]
     server.job("saved", version: 4)
     _ = see("answer-saved")
     server.extra = nil
@@ -132,6 +132,36 @@ final class Pictures: ShopCase {
     Thread.sleep(forTimeInterval: 1.5)
     XCUIDevice.shared.press(.home)
     take("32-lock-screen")
+  }
+  /// The last word stays on the lock screen for two minutes. When a newer one says something else, it goes at once.
+  func test_lock_screen_takes_back() {
+    launch()
+    XCTAssertTrue(app.buttons["open-shop"].comes(10))
+    open()
+    _ = see("old-screen")
+    app.buttons["example"].firstMatch.tap()
+    save()
+    _ = see("answer-waiting")
+    server.job("typing", version: 2)
+    _ = see("answer-typing")
+    Thread.sleep(forTimeInterval: 1)
+    server.job("saved", version: 4)
+    _ = see("answer-saved")
+    lock()
+    take("33-lock-screen-saved")
+    XCUIDevice.shared.press(.home)
+    app.activate()
+    server.job("undone", version: 5)
+    _ = see("answer-undone")
+    lock()
+    take("34-lock-screen-taken-back")
+  }
+  private func lock() {
+    Thread.sleep(forTimeInterval: 1.5)
+    XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+    Thread.sleep(forTimeInterval: 1.5)
+    XCUIDevice.shared.press(.home)
+    Thread.sleep(forTimeInterval: 1)
   }
 }
 

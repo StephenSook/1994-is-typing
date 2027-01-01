@@ -1,0 +1,107 @@
+package typing1994
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import java.io.IOException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import typing1994.contract.*
+import typing1994.logic.*
+
+/**
+ * The rights of this person go up, also while the app is closed. Every copy of a record goes, in memory and on the disk: of an entry that the
+ * shop has without a receipt, of one that waits on this phone, of the draft and of the open form. What the person typed stays.
+ * The same case as in apps/ios/Kit/Tests/KitTests/SameTests.swift.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
+class RaiseTest {
+    private val here = StoryPhone(ApplicationProvider.getApplicationContext<Application>())
+    private val phone get() = here.phone
+    private val secret = "HIDDEN STREET 9"
+    private var seq = 0
+    @After fun end() = here.clear()
+
+    private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
+    private fun picture(rights: Int, jobs: String = "") =
+        here.machine(json("""{"seq":${++seq},"t":"snapshot","headRev":41,"eventNo":${200 + rights * 10 + seq},"rightsVersion":$rights,"power":"on","paused":false,"jobs":[$jobs]}"""), false)
+    private fun row(address: String, version: Long) = RecordRow(8, "customer", "23", version, "0".repeat(64), mapOf("name" to "MARIA", "address" to address), "0".repeat(64))
+    private fun finds(row: RecordRow?) { here.finds = { if (row == null) throw IOException("no network") else Reply(200, "[" + Contract.json.encodeToString(RecordRow.serializer(), row) + "]") } }
+    private fun open(name: String) {
+        var found: Found? = null
+        here.does { found = phone.find("23")!!.single() }
+        phone.open(found!!)
+        phone.change("name", name)
+    }
+    private fun change(name: String): String {
+        open(name)
+        assertTrue(phone.save(Reader()))
+        here.quiet()
+        return phone.shown!!
+    }
+
+    @Test fun `a record that was read under older rights goes everywhere`() = goes(closed = false)
+    @Test fun `a record that was read under older rights goes everywhere after a restart`() = goes(closed = true)
+    private fun goes(closed: Boolean) {
+        here.open()
+        picture(1)
+        finds(row(secret, 1))
+        val there = change("ANN")
+        here.send(json("""{"answer":"job","job":{"id":"$there","kind":"edit","state":"waiting","stateVersion":1,"queuePosition":0}}"""))
+        val waits = change("BOB")
+        phone.another()
+        open("EVE")
+        assertTrue(phone.hold())
+        assertEquals("the control", List(2) { secret }, here.now.mine.map { it.record?.values?.get("address") })
+        assertTrue("the control", here.onDisk(secret))
+        if (closed) {
+            here.close(); here.open(); seq = 0
+            assertEquals("the control", secret, phone.draft.values["address"])
+        }
+
+        finds(null)
+        picture(2)
+        assertFalse(here.onDisk(secret))
+        assertEquals("only which record it was", List(2) { emptyMap<String, String>() }, here.now.mine.map { it.record?.values })
+        assertEquals(mapOf("name" to "BOB"), here.now.mine.single { it.id == waits }.send)
+        assertEquals(mapOf("name" to "EVE"), phone.draft.values)
+        assertEquals(emptyMap<String, String>(), phone.draft.row!!.values)
+        assertEquals(Trouble.Failed, phone.trouble)
+        assertFalse("without the network nothing goes out", phone.save(Reader()))
+        here.quiet()
+        assertEquals(Trouble.Failed, phone.trouble)
+        assertEquals(2, here.now.mine.size)
+
+        finds(row("NEW STREET", 2))
+        assertFalse("the person sees the record first", phone.save(Reader()))
+        here.quiet()
+        assertEquals(mapOf("name" to "EVE", "address" to "NEW STREET"), phone.draft.values)
+        assertNull(phone.trouble)
+        assertTrue(phone.save(Reader()))
+        here.quiet()
+        here.now.mine.single { it.id == phone.shown }.let { assertEquals(mapOf("name" to "EVE") to 1L, it.send to it.row!!.rowVersion) }
+
+        // "Change it" reads the record again too.
+        picture(2, """{"id":"$there","kind":"edit","state":"refused","stateVersion":5,"reason":"no"}""")
+        phone.another()
+        phone.show(there)
+        finds(null)
+        phone.changeIt(here.now.mine.single { it.id == there })
+        here.quiet()
+        assertEquals(Trouble.Failed to there, phone.trouble to phone.shown)
+        finds(row("NEW STREET", 2))
+        phone.changeIt(here.now.mine.single { it.id == there })
+        here.quiet()
+        assertEquals(mapOf("name" to "ANN", "address" to "NEW STREET"), phone.draft.values)
+        assertEquals(1L, phone.draft.row!!.rowVersion)
+    }
+}

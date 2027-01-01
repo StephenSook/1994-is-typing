@@ -1,12 +1,12 @@
-import { CloudJob, type JobInSnapshot } from '@1994/contract';
+import { CloudJob, type JobAnswer, type JobInSnapshot } from '@1994/contract';
 import { ZodError } from 'zod';
 import { UNKNOWN } from '../session';
-import { cloudAnswer, NoSuchJob, UnclearAnswer } from './answer';
+import { cloudAnswer, draftOf, NoSuchJob, UnclearAnswer } from './answer';
 
 export interface Delivery {
   shopId: string;
-  send: (job: CloudJob) => Promise<JobInSnapshot>;
-  readJob: (id: string, shopId: string) => Promise<JobInSnapshot>;
+  send: (job: CloudJob) => Promise<JobAnswer>;
+  readJob: (id: string, shopId: string) => Promise<JobAnswer>;
 }
 
 // A damaged entry must still be available to the page.
@@ -57,7 +57,7 @@ export async function deliverOne(entry: unknown, options: Delivery): Promise<Res
   if (job.shopId !== options.shopId) return { failed: { job, reason: 'Wrong shop' } };
   try {
     const reply = went ? await options.readJob(job.id, job.shopId) : await options.send(job);
-    return { answer: cloudAnswer(reply, job.id, job.kind) };
+    return { answer: cloudAnswer(reply, { id: job.id, shopId: job.shopId, kind: job.kind, draftId: draftOf(job) }) };
   } catch (error) {
     // Only now is it known that the shop does not have it. The number stays the same.
     if (went && error instanceof NoSuchJob) return refused ? { failed: { job, reason: refused } } : { again: job };

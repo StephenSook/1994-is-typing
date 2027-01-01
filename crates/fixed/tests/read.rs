@@ -114,9 +114,15 @@ fn digits_are_right_aligned_and_have_an_implied_point() {
     assert_eq!(amount("digits", 0, b"1234567890123456789012345"), "1234567890123456789012345");
 }
 
+/// Nobody wrote a number there. It is not the number 0.
 #[test]
-fn digits_refuse_bad_fill_signs_and_empty_prices() {
-    for raw in [b"  1 ".as_slice(), b" 1 2", b"1.23", b"  -1", b"  +1", b"  01", b"    ", b"\t123", b"\x00123", b"\xff123"] {
+fn digits_of_only_spaces_are_empty() {
+    assert_eq!(amount("digits", 2, b"       "), "");
+}
+
+#[test]
+fn digits_refuse_bad_fill_and_signs() {
+    for raw in [b"  1 ".as_slice(), b" 1 2", b"1.23", b"  -1", b"  +1", b"  01", b"   \t", b"\t123", b"\x00123", b"\xff123"] {
         let e = read_book(&sample("digits", Some(2), raw)).expect_err("bad price");
         assert_eq!(e.at, Some(7), "{raw:?}");
     }

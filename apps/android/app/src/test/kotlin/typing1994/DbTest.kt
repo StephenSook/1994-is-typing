@@ -1,7 +1,6 @@
 package typing1994
 
 import android.app.Application
-import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -12,11 +11,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import typing1994.logic.Added
-import typing1994.logic.Failed
-import typing1994.logic.Kept
-import typing1994.logic.NoRoom
-import typing1994.logic.Step
+import typing1994.contract.*
+import typing1994.logic.*
+
+private const val ONE = "11111111-2222-4333-8444-555555555555"
 
 /** The real SQLite file, on the oldest and on a new Android. The rules are the ones that LineTest and OutboxTest ask of a store. */
 @RunWith(RobolectricTestRunner::class)
@@ -152,21 +150,62 @@ class DbTest {
         assertEquals(null to "2", a.first()?.body to db.get("x"))
     }
 
-    @Test fun `the file of the first app is taken over with everything in it`() {
-        db.close()
-        context.deleteDatabase("t.db")
-        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("t.db").also { it.parentFile!!.mkdirs() }, null).use { old ->
-            old.execSQL("CREATE TABLE kept (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
-            old.execSQL("CREATE TABLE line (n INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, checking INTEGER NOT NULL DEFAULT 0)")
-            old.execSQL("CREATE TABLE used (shop TEXT NOT NULL, id TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (shop, id))")
-            old.execSQL("CREATE TABLE failed (n INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, body TEXT NOT NULL, reason TEXT NOT NULL)")
-            old.execSQL("INSERT INTO line (shop, id, body, checking) VALUES ('shop-a', '1', 'one', 2)")
-            old.execSQL("INSERT INTO failed (shop, body, reason) VALUES ('shop-a', '{\"id\":\"2\"}', '23514'), ('shop-a', 'broken', 'Invalid job')")
-            old.version = 1
+    /** Nobody has an app with the older files. So they go whole, by their own names, and nothing else goes with them. */
+    @Test fun `a file of another version goes whole before anything is read`() {
+        db.set("x", "1")
+        val older = listOf("line.db", "line.db-journal", "line.db-wal", "line.db-shm", "line.db.shows").map(context::getDatabasePath)
+        val others = listOf("line.db.txt", "another.db").map(context::getDatabasePath)
+        for (file in older + others) file.writeText("OLD WORDS")
+        Db.forgetOlder(context)
+        assertEquals(emptyList<File>(), older.filter { it.exists() })
+        assertEquals(others, others.filter { it.exists() })
+        for (file in others) file.delete()
+        assertFalse(onDisk("OLD WORDS"))
+        assertEquals("1", db.get("x"))
+    }
+
+    /**
+     * The right went on a phone that could not erase. Then the shop says something with a reason, and the disk fails at any write of that. The
+     * mark that lets the book be seen stands outside of the step, so it may not stay behind when the step is taken back.
+     */
+    @Test fun `a step that fails after the erase brings nothing of the book back`() {
+        val key = object : Safe { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed; override fun forget() = Unit }
+        val said = JobInSnapshot(ONE, JobKind.Edit, JobState.Refused, 3, reason = "the line of the old screen")
+        var late = 0
+        for (way in listOf("hear", "finish")) for (n in 0..12) {
+            db.close(); context.deleteDatabase("t.db"); context.getDatabasePath("t.db.shows").delete()
+            db = Db(context, "t.db")
+            fun session() = Session(db, key, { 1_000L }, db::store, { ONE }, CUSTOMER)
+            session().enter(GuestShop("5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "only-for-this-test", java.time.Instant.ofEpochMilli(90_000_000).toString()))
+            val record = RecordRow(8, "customer", "23", 1, "0".repeat(64), mapOf("address" to "SECRET"), "0".repeat(64))
+            val entry = Mine(ONE, JobKind.Edit, CUSTOMER.id, CUSTOMER.version, mapOf("name" to "ANN"), mapOf("name" to "ANN"), shopId = session().last()!!.shopId, record = record)
+            session().remember(entry)
+            val line = db.store(entry.shopId!!)
+            line.add(ONE, "d", "one")
+            assertTrue("the control", db.mayShow && onDisk("SECRET"))
+            db.fails = { true }
+            assertTrue(runCatching { session().letGo(entry.shopId, 2) }.isFailure)
+            assertTrue("the control: it is owed", !db.mayShow && onDisk("SECRET"))
+
+            var left = n
+            db.fails = { left-- == 0 }
+            val failed = runCatching { if (way == "hear") session().hear(said, 1) else session().finish(entry.shopId!!, 1, ONE, said, 1) }.isFailure
+            db.fails = { false }
+            restart()
+            if (failed && !onDisk("SECRET")) late++
+            assertFalse("$way $n: the erase was taken back, and it may be shown", onDisk("SECRET") && db.mayShow)
+            assertEquals("$way $n", emptyList<Vals>(), session().mine().mapNotNull { it.record?.values }.filter { it.isNotEmpty() })
         }
-        db = Db(context, "t.db")
-        assertEquals(mapOf("1" to Step.Sent), a.steps())
-        assertEquals(listOf("2", null), a.failed().map { it.id })
+        assertTrue("the control: it also failed after the erase", late > 1)
+    }
+    @Test fun `the right to see cannot be given while a step is open`() {
+        db.step { db.show(true) }
+        assertFalse(db.mayShow)
+        assertTrue(runCatching { db.step { db.show(true); throw NoRoom() } }.isFailure)
+        assertFalse(db.mayShow)
+        db.show(true)
+        db.step { db.show(false) }
+        assertFalse("to take it away is right at any time", db.mayShow)
     }
 
     @Test fun `small things are written over and taken away`() {

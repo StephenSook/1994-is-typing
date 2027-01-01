@@ -1,7 +1,8 @@
 //! The judge's own look into the indexes of the captured programs. What each one holds was read from its header by hand.
 
 /// Index, and the columns of its key: name, and '0' for zeros in front, 'A' for capitals, '8' for a number in eight bytes.
-const KNOWN: [(&str, &[(&str, char)]); 9] = [
+const KNOWN: [(&str, &[(&str, char)]); 10] = [
+    ("DISKNR.NTX", &[("DISKNR", ' ')]),
     ("CVICLI1.NTX", &[("CODCLI", '0')]),
     ("BANNRO.NTX", &[("NCONTA", ' ')]),
     ("BANCONT.NTX", &[("BANCO", ' ')]),
@@ -17,7 +18,8 @@ fn n(d: &[u8], at: usize, len: usize) -> Option<usize> {
     Some(super::number(d.get(at..at + len)?))
 }
 
-fn entries(d: &[u8], at: usize, depth: usize, out: &mut Vec<(usize, Vec<u8>)>) -> Option<()> {
+/// The number of pages from here on down.
+fn entries(d: &[u8], at: usize, depth: usize, out: &mut Vec<(usize, Vec<u8>)>) -> Option<usize> {
     let (len, most) = (n(d, 14, 2)?, n(d, 18, 2)?);
     if depth > 9 || at == 0 || at % 1024 != 0 || at + 1024 > d.len() || n(d, at, 2)? > most {
         return None;
@@ -28,7 +30,7 @@ fn entries(d: &[u8], at: usize, depth: usize, out: &mut Vec<(usize, Vec<u8>)>) -
     if places.iter().enumerate().any(|(i, place)| *place != 4 + 2 * most + i * (len + 8)) {
         return None;
     }
-    let count = n(d, at, 2)?;
+    let (count, mut pages) = (n(d, at, 2)?, 1);
     for i in 0..=count {
         let item = n(d, at + 2 + 2 * i, 2)?;
         if item < 4 + 2 * most || item + 4 > 1024 || i < count && item + 8 + len > 1024 {
@@ -36,13 +38,13 @@ fn entries(d: &[u8], at: usize, depth: usize, out: &mut Vec<(usize, Vec<u8>)>) -
         }
         match n(d, at + item, 4)? {
             0 => {}
-            page => entries(d, page, depth + 1, out)?,
+            page => pages += entries(d, page, depth + 1, out)?,
         }
         if i < count {
             out.push((n(d, at + item + 4, 4)?, d[at + item + 8..at + item + 8 + len].to_vec()));
         }
     }
-    Some(())
+    Some(pages)
 }
 
 /// A FoxPro page that is the whole tree. All the real ones are.
@@ -81,13 +83,18 @@ fn foxpro_entries(old: &[u8], new: &[u8], fill: u8) -> Option<Vec<(usize, Vec<u8
 
 fn clipper_entries(old: &[u8], new: &[u8]) -> Option<Vec<(usize, Vec<u8>)>> {
     let words = |d: &[u8]| d[22..278].iter().take_while(|b| **b != 0).copied().collect::<Vec<u8>>();
-    if new.len() < 1024 || new[..2] != [6, 0] || new[12..22] != old[12..22] || words(new) != words(old) || new[278] != 0 {
+    if new.len() < 1024
+        || new[..2] != [6, 0]
+        || new[12..22] != old[12..22]
+        || words(new) != words(old)
+        || new[22 + words(new).len()..1024].iter().any(|b| *b != 0)
+    {
         return None;
     }
     let mut found = Vec::new();
-    entries(new, super::number(&new[4..8]), 0, &mut found)?;
+    let pages = entries(new, super::number(&new[4..8]), 0, &mut found)?;
     // All real ones fill the file with pages in use. A free page is one behind them, and none of them has one.
-    (new[8..12] == [0; 4]).then_some(found)
+    (new[8..12] == [0; 4] && new.len() == 1024 * (1 + pages)).then_some(found)
 }
 
 /// `rows` holds, for each row, the bytes of a column by name.
@@ -100,8 +107,7 @@ pub fn good(name: &str, old: &[u8], new: &[u8], rows: &[impl Fn(&str) -> Vec<u8>
         _ => return true,
     };
     let Some(mut found) = found else { return false };
-    // The list of diskettes belongs to another table.
-    let Some((_, columns)) = known else { return true };
+    let Some((_, columns)) = known else { return false };
     if !found.windows(2).all(|w| w[0].1 <= w[1].1) {
         return false;
     }

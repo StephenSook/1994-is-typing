@@ -43,8 +43,7 @@ function Paste({ phone }: { phone: PhoneModel }) {
   const [left, setLeft] = useState<readonly string[]>();
   const fill = () => {
     const found = paste({ ...phone.form, fields: [...phone.fields] }, latinDigits(text), phone.reader);
-    const filled = Object.entries(found.boxes).filter(([, box]) => box.value);
-    phone.fill(Object.fromEntries(filled.map(([key, box]) => [key, box.value])), filled.filter(([, box]) => box.confidence !== 'sure').map(([key]) => key));
+    phone.fill(found);
     setLeft(found.unused);
   };
   return (

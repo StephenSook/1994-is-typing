@@ -27,8 +27,8 @@ export function PhoneView({ phone, onLanguage }: Props) {
   // On a small phone the box being typed can be below the edge, or under the answer.
   useEffect(() => {
     const row = now && page.current?.querySelector<HTMLElement>('[data-phase="started"]');
-    if (row) later?.bringUp(page.current!, row);
-  }, [now, later]);
+    if (row) bringUp(page.current!, row);
+  }, [now]);
 
   // When all is typed the person sees the entry from its start again.
   const over = settled(phone.job);
@@ -78,6 +78,16 @@ export function PhoneView({ phone, onLanguage }: Props) {
   );
 }
 
+/** Moves only the form. The browser's own scrollIntoView moves the whole page too, and then the old screen above is cut off. */
+function bringUp(form: HTMLElement, row: HTMLElement) {
+  const [all, own, foot] = [form, row, form.querySelector('.ph-foot')!].map((el) => el.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
+  // In the room the form is drawn larger or smaller than it is. The scroll counts in its own pixels.
+  const scale = all.height / form.offsetHeight || 1;
+  const [below, above] = [own.bottom - Math.min(foot.top, all.bottom), own.top - all.top];
+  if (below > 0) form.scrollTop += Math.ceil(below / scale) + 8;
+  else if (above < 0) form.scrollTop += Math.floor(above / scale) - 8;
+}
+
 function OpenForm({ phone, onLanguage, ask, later }: Props & { ask: PhoneModel['ask']; later: ReturnType<typeof useLater> }) {
   const { t, problem, number } = useWords();
   const [open, setOpen] = useState(false);
@@ -101,7 +111,7 @@ function OpenForm({ phone, onLanguage, ask, later }: Props & { ask: PhoneModel['
           const quiet = issue && ask.key !== field.key && !['letter', 'length'].includes(issue.code);
           return (
             <InputRow
-              key={field.key} field={field} form={phone.form} value={draft.values[field.key] ?? ''} old={phone.old} order={phone.reader.order} last={i === seen.length - 1} later={later} unsure={draft.unsure.includes(field.key)}
+              key={field.key} field={field} form={phone.form} value={draft.values[field.key] ?? ''} old={phone.old} order={phone.reader.order} last={i === seen.length - 1} unsure={draft.unsure.includes(field.key)}
               checked={quiet ? undefined : checked} problem={issue && !quiet ? problem(issue, field, phone.program) : undefined} onChange={(value) => phone.change(field.key, value)}
             />
           );

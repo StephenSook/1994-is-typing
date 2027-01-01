@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { CloudJob, JobInSnapshot } from '@1994/contract';
+import { CloudJob, JobAnswer } from '@1994/contract';
 import { backend } from '../../src/phone/backend';
 import { NoSuchJob } from '../../src/phone/answer';
 import { deliverOne } from '../../src/phone/delivery';
@@ -9,9 +9,9 @@ import { add, snapshot, recorded } from './recorded';
 function setup() {
   const shopId = crypto.randomUUID();
   const job = { ...add, shopId };
-  const answer = snapshot.jobs.find(j => j.id === job.id)!;
+  const answer: JobAnswer = { ...snapshot.jobs.find(j => j.id === job.id)!, shopId, rightsVersion: 1 };
   const send = vi.fn(async (body: CloudJob) => ({ ...answer, id: body.id }));
-  const readJob = vi.fn(async (_id: string, _shopId: string): Promise<JobInSnapshot> => answer);
+  const readJob = vi.fn(async (_id: string, _shopId: string): Promise<JobAnswer> => answer);
   const later = vi.fn((_ms: number, _run: () => void) => vi.fn());
   const options = { shopId, send, readJob, later, online: false };
   return { options, job, answer, send, later };
@@ -38,7 +38,7 @@ it('reload_keeps_the_line, and asks about an entry that went out before it sends
 it('an entry that went out and never arrived goes again with the same number, after the shop said so', async () => {
   const { job, options, send } = setup();
   const did: string[] = [];
-  send.mockImplementationOnce(async () => { did.push('send'); throw Error('reply lost'); }).mockImplementationOnce(async () => { did.push('send'); return { ...snapshot.jobs[0]!, id: job.id }; });
+  send.mockImplementationOnce(async () => { did.push('send'); throw Error('reply lost'); }).mockImplementationOnce(async () => { did.push('send'); return { ...snapshot.jobs[0]!, id: job.id, shopId: job.shopId, rightsVersion: 1 }; });
   options.readJob.mockImplementation(async () => { did.push('read'); throw new NoSuchJob('No such job'); });
   const first = await openOutbox(options);
   await first.enqueue(job);
@@ -209,7 +209,7 @@ it.each(['wrong job', 'invalid', 'wrong place'])('checks a %s answer against the
   const { job, options, answer, send, later } = setup();
   const next = { ...job, id: crypto.randomUUID() };
   const saved = snapshot.jobs.find(j => j.state === 'saved')!;
-  const wrongPlace = { ...saved, id: job.id, receipt: { ...saved.receipt!, jobId: job.id, place: 'practice' as const } };
+  const wrongPlace = { ...saved, shopId: job.shopId, rightsVersion: 1, id: job.id, receipt: { ...saved.receipt!, jobId: job.id, place: 'practice' as const } };
   const wrong = problem === 'wrong place' ? wrongPlace : problem === 'invalid' ? { ...answer, stateVersion: 0 } : { ...answer, id: next.id };
   send.mockResolvedValueOnce(wrong);
   const onChange = vi.fn();
@@ -241,7 +241,7 @@ it('keeps the original if even the read returns another job', async () => {
 });
 it('checks a parse failure raised inside send', async () => {
   const { job, options, send } = setup();
-  send.mockImplementationOnce(async () => JobInSnapshot.parse(null));
+  send.mockImplementationOnce(async () => JobAnswer.parse(null));
   const line = await openOutbox(options);
   await line.enqueue(job);
   await line.setOnline(true);

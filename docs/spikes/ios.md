@@ -77,9 +77,22 @@ A second look at the web's late faults found four more, each with a test of its 
 
 Seeds 528, 4064, 4646, 5835 and 9554 were mistakes of the test's own shop.
 
+### One book of proofs
+
+Everything that is heard about an entry goes through one class, `Proofs`: a picture, a message, a read, a search, a message for the lock screen. It keeps the highest version, the state, the rights under which it was heard, and a mark when two different things were said under one version. The phone keeps the same facts on the disk, so a restart forgets nothing. `packages/contract` and `docs/plan/CONTRACT.md` hold the rules.
+
+- The number of the rights only goes up. What was read under older rights leaves the screen and the disk first, and the new answer is shown after that.
+- Two different states under one version are unclear until a higher version comes, also under newer rights.
+- An answer to a question from before the newest word about the entry says nothing. `WordCount` counts these words, and the question goes out again.
+- A state counts also when the receipt beside it is missing, too large or damaged.
+- "No such job" from the shop ends the history of a number. It can begin again at version 1.
+- After every wait the entry is read again before something is done with it.
+
+`RightsTests` walks rights that go up, restarts, late and damaged answers, failed writes, undo and two shops in any order. 3,000 walks, none failed (January 1, 2027). On the code before, the same walks fail. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
+
 ### One story, one answer
 
-`packages/contract/stories` holds 62 receipts and 38 stories that every client answers in the same way. `ReceiptTableTests` asks the form, the list, the lock screen and the disk about each receipt. `StoryTests` plays each story with the real storage, line and form, on a clock that the test moves. Both count the cases, and a word that they do not know is an error.
+`packages/contract/stories` holds receipts, previews and stories that every client answers in the same way. `ReceiptTableTests` asks the form, the list, the lock screen and the disk about each receipt. `StoryTests` plays each story with the real storage, line and form, on a clock that the test moves. Both count the cases, and a word that they do not know is an error.
 
 - One story is not for the phones: they ask before they join another shop and delete the entries of the shop before, so nobody can look at such an entry later. The test proves the question and the deletion, and prints the reason.
 - One question in the story "refused for good, and then the first send arrives after all" is not asked here. The picture just before it had told the phone the same state. The test prints that too.
@@ -153,9 +166,9 @@ A link does not open the app yet. For universal links ([Apple's page](https://de
 
 ## Asked of the backend
 
-1. `join_guest_shop {invitation}` answers a `GuestShop`. A call before it that uses nothing and tells the name of the shop, so that the question can show it.
-2. `end_guest_session {guest_credential}` in the contract. It exists only in spike 2e.
+1. `join_guest_shop {invitation}` answers a `GuestShop`. `inspect_invitation` stands in the contract too: it uses nothing up and tells the name of the shop. The app does not call it yet, so its question shows no name.
+2. `end_guest_shop` and `end_guest_session` in a migration. Both stand in the contract and the app calls them, but only spike 2e has one of them as SQL.
 3. The name of a shop in `GuestShop`. Until then the app shows the last four letters of its number.
-4. The learned form of a program. The app carries a copy of programs/sccv/form.json, and a test fails when the two files differ. The number of a new customer is not sent: the machine has to find the next free one. The savings group is always sent as N.
+4. The learned form of a program. The app carries a copy of programs/sccv/form.json, and a test fails when the two files differ. The number of a new customer is not sent: the machine has to find the next free one. The savings group is not sent either: the database fills it in as N.
 5. The push payload of the lock screen, in CONTRACT.md.
 6. `delete_my_account`, when there is a sign-in.

@@ -9,14 +9,16 @@ import typing1994.contract.*
 class LockScreenTest {
     private val add = Recorded.add
     private fun push(name: String) = pushed(Recorded.value("events/$name").toString())!!
-    private val entry = Mine(add.id, add.kind, checkNotNull(add.formId), checkNotNull(add.formVersion), send = checkNotNull(add.values))
+    private val entry = Mine(add.id, add.kind, checkNotNull(add.formId), checkNotNull(add.formVersion), send = allBoxes() + checkNotNull(add.values))
+    /** The event of the contract, with a receipt of every box of this entry. */
+    private val saved get() = pushed(Contract.EVENT.write((Recorded.event("job-saved") as JobSaid).copy(receipt = receiptFor(entry, rev = 8))).toString())!!
     private fun told(card: LockCard, e: LiveEvent) = next(card, e, entry)
     private val card = LockCard(add.id, JobState.Waiting, 1)
 
     @Test fun `a push of the contract moves the card`() {
         val typing = told(card, push("job-typing"))!!
         assertEquals(JobState.Typing, typing.state)
-        val saved = told(typing, push("job-saved"))!!
+        val saved = told(typing, saved)!!
         assertNotNull(saved.receipt)
         assertEquals(true, saved.over)
     }
@@ -25,7 +27,7 @@ class LockScreenTest {
 
     @Test fun saved_after_undone_is_ignored() {
         val undone = told(card, push("job-undone"))!!
-        assertNull(told(undone, push("job-saved")))
+        assertNull(told(undone, saved))
         assertNull(told(undone, push("job-typing")))
     }
 

@@ -41,10 +41,13 @@ abstract class TwoShops {
         var opens = shopA
         val instead = mutableMapOf<String, suspend (String) -> Reply>()
         val asked = mutableListOf<String>()
-        fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else Contract.json.encodeToString(JobInSnapshot.serializer(), job))
+        fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else answerOf(job, shopAsked).toString())
+        /** The shop that the last call with one named. */
+        private var shopAsked = ""
         fun text(body: String, name: String) = Contract.json.parseToJsonElement(body).jsonObject.getValue(name).jsonPrimitive.content
         suspend fun answer(path: String, body: String): Reply {
             asked += path
+            if ("\"shop_id\"" in body) shopAsked = text(body, "shop_id")
             if (path == "add_job") Contract.JOB.read(Contract.json.parseToJsonElement(body).jsonObject.getValue("job")).let { given += it.shopId to it }
             instead[path]?.let { return it(body) }
             return when (path) {
@@ -96,11 +99,10 @@ abstract class TwoShops {
     }
 
     protected fun entry(id: String = Recorded.add.id, name: String = "Maria") =
-        Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), mapOf("name" to name.uppercase(), "postcode" to "13010000", "state" to "SP", "group" to "N"))
+        Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), allBoxes("name" to name.uppercase(), "postcode" to "13010000", "state" to "SP"))
     protected fun TestScope.settle(ms: Long = 120_000) { advanceTimeBy(ms); runCurrent() }
     protected fun saved(entry: Mine, version: Long = 4, rev: Long = 41): JobInSnapshot {
-        val fields = entry.send.map { (k, v) -> ReceiptField(k, v, v, v) } + ReceiptField("code", "7", "7", "7")
-        return JobInSnapshot(entry.id, entry.kind, JobState.Saved, version, receipt = ReceiptView(entry.id, Place.Cloud, entry.kind, rev, "aws", "CADCLI.DBF", 22, if (entry.kind == JobKind.Add) 23 else 22, 9000, fields, false))
+        return JobInSnapshot(entry.id, entry.kind, JobState.Saved, version, receipt = receiptFor(entry, rev))
     }
     protected val ann = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(rowVersion = 3, values = mapOf("name" to "ANN", "city" to "RECIFE", "state" to "SP"))
     /** The same shop and the same phone, and from now on this person may see less. */

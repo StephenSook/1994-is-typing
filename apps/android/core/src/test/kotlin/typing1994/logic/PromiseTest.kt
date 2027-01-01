@@ -47,7 +47,9 @@ class PromiseTest {
         { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body.orEmpty(); answers[it]?.invoke(body.orEmpty()) ?: throw OFFLINE } },
         { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler),
     )
-    private fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else Contract.json.encodeToString(JobInSnapshot.serializer(), job))
+    private fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else answerOf(job, shopAsked()).toString())
+    /** The shop that the last call with one named. */
+    private fun shopAsked() = asked.map { it.second }.last { "\"shop_id\"" in it }.let { text(it, "shop_id") }
     private fun text(body: String, name: String) = Contract.json.parseToJsonElement(body).jsonObject.getValue(name).jsonPrimitive.content
     private fun server() {
         answers["open_guest_shop"] = { Reply(200, Contract.GUEST.write(shopA).toString()) }
@@ -55,14 +57,13 @@ class PromiseTest {
         answers["door"] = { Reply(200, Contract.DOOR.write(Contract.DOOR.read(Recorded.value("requests/door-answer-aws")).copy(endsAt = shopA.endsAt)).toString()) }
         answers["wake"] = { Reply(200, """{"state":"on"}""") }
         answers["read_job"] = { say(null) }
-        answers["end_guest_session"] = { Reply(200, "null") }
+        for (end in listOf("end_guest_shop", "end_guest_session")) answers[end] = { Reply(200, "null") }
         answers["add_job"] = { body -> Contract.JOB.read(Contract.json.parseToJsonElement(body).jsonObject.getValue("job")).let { say(JobInSnapshot(it.id, it.kind, JobState.Waiting, 1, queuePosition = 0)) } }
     }
     private fun calls(name: String) = asked.filter { it.first == name }.map { it.second }
-    private fun entry(name: String = "ANN", id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), mapOf("name" to name, "postcode" to "13010000", "state" to "SP", "group" to "N"))
+    private fun entry(name: String = "ANN", id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), allBoxes("name" to name, "postcode" to "13010000", "state" to "SP"))
     private fun saved(entry: Mine = entry(), version: Long = 4): JobInSnapshot {
-        val fields = entry.send.map { (k, v) -> ReceiptField(k, v, v, v) } + ReceiptField("code", "7", "7", "7")
-        return JobInSnapshot(entry.id, JobKind.Add, JobState.Saved, version, receipt = ReceiptView(entry.id, Place.Cloud, JobKind.Add, 41, "aws", "CADCLI.DBF", 22, 23, 9000, fields, false))
+        return JobInSnapshot(entry.id, JobKind.Add, JobState.Saved, version, receipt = receiptFor(entry))
     }
     private fun JobInSnapshot.with(change: ReceiptView.() -> ReceiptView) = copy(receipt = receipt!!.change())
     private fun ReceiptView.box(key: String, change: ReceiptField.() -> ReceiptField) = copy(fields = fields.map { if (it.key == key) it.change() else it })
@@ -72,13 +73,14 @@ class PromiseTest {
 
     // ---------- B: Saved needs a receipt of these exact words ----------
 
-    @Test fun `a receipt with hidden boxes is still held against the words of this entry`() {
-        val good = saved().with { copy(hidden = true) }
+    @Test fun `a receipt is held against the words of this entry`() {
+        val good = saved()
         assertEquals("the control", JobState.Saved, good.believed(entry()).state)
         val wrong = mapOf(
             "another person" to good.with { box("name") { ReceiptField("name", "BOB", "ANN", "BOB") } },
             "another person on the screen" to good.with { box("name") { copy(shown = "BOB") } },
             "another person in the file" to good.with { box("name") { copy(found = "BOB") } },
+            "a hidden box that the form hides from nobody" to good.with { copy(fields = fields.filter { it.key != "name" }, hidden = listOf("name")) },
             "the box is not in it" to good.with { copy(fields = fields.filter { it.key != "name" }) },
             "nothing about the file" to good.with { box("name") { copy(found = null) } },
             "a contradiction in a box that nobody sent" to good.with { box("code") { copy(found = "8") } },
@@ -95,14 +97,14 @@ class PromiseTest {
         assertEquals("the pattern of the box", JobState.Saved, state("postcode", "13010-000", "13010000"))
         assertEquals(JobState.Unsure, state("postcode", "13010-001", "13010000"))
         assertEquals("another sign than the pattern has", JobState.Unsure, state("postcode", "13010.000", "13010000"))
-        assertEquals("a number", JobState.Saved, state("code", "00007", "7"))
+        assertEquals("the key of the record is a plain number", JobState.Unsure, state("code", "00007", "7"))
         assertEquals(JobState.Unsure, state("name", "A-B", "0A-B"))
     }
 
     @Test fun `a box that was emptied has to be empty in the file`() {
         val edit = entry().copy(kind = JobKind.Edit, send = mapOf("city" to ""), row = EditsRow("7", 1, "a".repeat(64)))
-        val other = ReceiptField("name", "ANN", "ANN", "ANN")
-        fun receipt(vararg fields: ReceiptField) = ReceiptView(edit.id, Place.Cloud, JobKind.Edit, 1, "aws", "CADCLI.DBF", 22, 22, 1, fields.toList(), false)
+        val other = ReceiptField("code", shown = "7", found = "7")
+        fun receipt(vararg fields: ReceiptField) = receiptFor(edit).copy(fields = fields.toList())
         assertTrue(agrees(receipt(other, ReceiptField("city", "", "", "")), edit))
         assertFalse(agrees(receipt(other, ReceiptField("city", "", "", "SP")), edit))
         assertFalse("it says nothing about the city", agrees(receipt(other), edit))
@@ -136,7 +138,7 @@ class PromiseTest {
         keep.all["mine"] = "{"
         assertTrue(runCatching { line.join(token, true, Stake(9, 9, 9)) }.isFailure)
         assertTrue(runCatching { line.deleteAccount(Stake(9, 9, 9)) { } }.isFailure)
-        assertTrue(calls("join_guest_shop").isEmpty() && calls("end_guest_session").isEmpty())
+        assertTrue(calls("join_guest_shop").isEmpty() && calls("end_guest_shop").isEmpty() && calls("end_guest_session").isEmpty())
         assertEquals(shopA.shopId, line.shopId)
         line.look(); settle()
         assertNull("the screens see that there is no number", line().news.value.stake)
@@ -160,11 +162,11 @@ class PromiseTest {
             if (why == "the clock") { line.close(); skip = 7_200_000; line = line(); line.look(); settle() }
             else { answers["door"] = { Reply(404, "") }; line.again(); settle() }
             assertEquals(why, Link.Ended, line.news.value.link)
-            if (why == "the server says so too") answers["end_guest_session"] = { Reply(404, "") }
-            if (!reached) answers["end_guest_session"] = { throw OFFLINE }
+            if (why == "the server says so too") answers["end_guest_shop"] = { Reply(404, "") }
+            if (!reached) answers["end_guest_shop"] = { throw OFFLINE }
             val done = runCatching { line.deleteAccount { } }
             settle()
-            assertEquals(why, listOf(shopA.guestCredential), calls("end_guest_session").map { text(it, "guest_credential") })
+            assertEquals(why, listOf(shopA.guestCredential), calls("end_guest_shop").map { text(it, "guest_credential") })
             assertEquals("not reached, so nothing is claimed: $why", reached, done.isSuccess)
             assertEquals(if (reached) 0 else 1, line.news.value.mine.size)
             assertEquals(!reached, "shop" in keep.all)
@@ -249,6 +251,17 @@ class PromiseTest {
         val line = line()
         line.look(); settle()
         assertEquals(listOf(shopA.shopId), line.find("x").map { it.shopId })
+        // The rights of this person go up. What was found before can hold what they may no longer see.
+        fun picture(seq: Long, rights: Long) = wires.last().say(Recorded.snapshot.copy(shopId = shopA.shopId, seq = seq, rightsVersion = rights, jobs = emptyList()))
+        val early = line.find("x").single()
+        assertTrue("the control", line.news.value.shows(early))
+        picture(1, 1)
+        assertFalse("nobody knew the rights when it was asked for", line.news.value.shows(early))
+        val found = line.find("x").single()
+        assertTrue("the control", line.news.value.shows(found))
+        picture(2, 2)
+        assertFalse(line.news.value.shows(found))
+        assertTrue(line.news.value.shows(line.find("x").single()))
         val change = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 1, "0".repeat(64)), shopId = shopA.shopId)
         line.join(token, true); settle()
         assertTrue(runCatching { line.post(change) }.isFailure)

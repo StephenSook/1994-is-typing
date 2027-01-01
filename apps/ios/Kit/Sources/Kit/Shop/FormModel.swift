@@ -67,15 +67,30 @@ import Observation
     (self.station, self.form, self.program, self.reader, self.site, self.now) = (station, form, program, reader, site, now)
     self.numbers = numbers ?? JobNumbers()
     fields = form.fields(for: .guest)
-    station.onLetGo.append { [weak self] in self?.letGo() }
+    station.onLetGo.append { [weak self] in self?.letGo($0) }
   }
   /// What came out of the book goes, at the moment when this person may not see it any more. Their own words stay.
-  private func letGo() {
+  /// `raised` = their rights went up, so the record can be read again.
+  private func letGo(_ raised: Bool) {
     keepIt()
     guard let old = row, !old.values.isEmpty else { return }
     values = values.filter { key, text in fields.contains { $0.key == key && differs(text, $0, of: old, form, reader) } }
     row?.values = [:]
-    if held { Task { await hold() } }
+    Task {
+      if held || raised { await hold() }
+      if raised { await readAgain() }
+    }
+  }
+  /// Reads the record that is open here again, with what the person typed on top. It stays the version that they opened, so the shop can
+  /// still tell when somebody else changed it. When nobody can be asked, the form says so and stays as it is.
+  private func readAgain() async {
+    guard let row, bare else { return }
+    await run {
+      var now = try await self.station.again(self.form.id, .init(row))
+      guard self.row == row else { return }
+      (now.rowVersion, now.hash) = (row.rowVersion, row.hash)
+      (self.values, self.row) = (asRead(now, self.form, for: self.reader.order).merging(self.values) { $1 }, now)
+    }
   }
   /// A change whose record nobody may show any more. Only the boxes are there that the person wrote in.
   public var bare: Bool { row?.values.isEmpty == true }
@@ -114,7 +129,8 @@ import Observation
     if same(next, before), same(next, raw) { return }
     // The first word tells the shop. When it is over, the words wait for the next one.
     if isEmpty { wordsShop = station.link == .ended ? nil : station.shop?.shopId }
-    values[field.key] = next
+    // A box that is empty because its record is not there is not one that the person emptied.
+    values[field.key] = next.isEmpty && bare ? nil : next
     if ask == field.key { ask = nil }
     (nothingChanged, doubt) = (false, false)
   }
@@ -129,18 +145,18 @@ import Observation
     doubt = false
     // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
     if station.link == .ended, wordsShop != nil { return await openShop() }
+    // The person sees the record before a change of it goes out.
+    if bare { return await readAgain() }
     if let bad = fields.first(where: { checked($0)?.problems.isEmpty == false }) {
       (ask, asks) = (bad.key, asks + 1)
       return
     }
-    // What nobody is asked for goes only into a new record.
-    var written: Vals = [:], send = row == nil ? program.fixed : [:]
+    var written: Vals = [:], send: Vals = [:]
     for field in sends {
       let raw = values[field.key] ?? ""
-      // An emptied box of an old record is a change too. An empty box of a new one is nothing.
-      if raw.trimmed.isEmpty, row == nil { continue }
-      written[field.key] = raw
+      // Every box goes out, also an empty one, so that the shop knows that the person left it empty. In the list of words it is nothing.
       send[field.key] = checked(field)?.send ?? ""
+      if row != nil || !raw.trimmed.isEmpty { written[field.key] = raw }
     }
     if row != nil, send.isEmpty {
       (nothingChanged, asks) = (true, asks + 1)
@@ -217,6 +233,7 @@ import Observation
     if !(await station.keeps()) { trouble = .full }
     guard let draft = await station.draft(), isEmpty, shown == nil else { return }
     (values, row, wordsShop, replaces, origin, held) = (turned(draft.values, from: draft.order), draft.record, draft.shopId, draft.replaces, draft.origin, true)
+    if bare { await readAgain() }
   }
 
   /// The words of an entry as its person wrote them, with the dates in the order of now.
@@ -243,27 +260,44 @@ import Observation
     // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
     let unknown = station.link == .ended && entry.kind == .add && station.said(entry.id).status.name == .unsure
     guard unknown || station.isSurelyOver(entry.id) else { return }
-    fresh((entry.record.map { asRead($0, form, for: reader.order) } ?? [:]).merging(words(of: entry)) { $1 }, row: entry.record, of: entry.kind == .edit ? entry.shopId : nil)
+    guard let row = entry.row, entry.record?.isBare ?? true, station.link != .ended else { return take(entry, entry.record, unknown) }
+    let turn = station.turn
+    Task {
+      await about {
+        var now = try await self.station.again(entry.formId, row)
+        guard self.shown == entry.id, let entry = try self.station.still(entry, since: turn) else { return }
+        (now.rowVersion, now.hash) = (row.rowVersion, row.seenHash)
+        self.take(entry, now, false)
+      }
+    }
+  }
+  private func take(_ entry: Entry, _ record: RecordRow?, _ unknown: Bool) {
+    fresh((record.map { asRead($0, form, for: reader.order) } ?? [:]).merging(words(of: entry)) { $1 }, row: record, of: entry.kind == .edit ? entry.shopId : nil)
     if unknown { origin = Origin(kin: entry.origin.kin, heirs: station.mayBeIn(entry.origin)); return }
     replaces = entry.id
     // This one is surely not in, and it goes off the list when the next one is kept.
     let (kin, heirs) = (entry.origin.kin, entry.origin.heirs.filter { $0 != entry.id })
     origin = Origin(kin: kin, heirs: station.mayBeIn(Origin(kin: kin, heirs: heirs)))
   }
-  /// Not into another shop than the one where it was found.
+  /// Not into another shop than the one where it was found, and not what was found under older rights.
   public func open(_ found: Found) {
-    guard found.shopId == station.shop?.shopId, station.link != .ended, found.epoch.map({ $0 == station.turn }) ?? true else { trouble = .elsewhere; return }
+    guard found.shopId == station.shop?.shopId, station.link != .ended, station.shows(found) else { trouble = .elsewhere; return }
     fresh(asRead(found.row, form, for: reader.order), row: found.row, of: found.shopId)
   }
   /// The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice.
   public func tryAgain() async {
     guard let entry, entry.mayChange, retrying.insert(entry.id).inserted else { return }
     defer { retrying.remove(entry.id) }
+    let turn = station.turn
     await about {
       if try await self.station.isThere(entry.id) {
         // The answer can have settled it. Then there is nothing to try again.
         if self.shown == entry.id, [.unsure, .set_aside].contains(self.station.said(entry.id).status.name) { self.mayDouble = true }
-      } else if !entry.mayBeTyped, self.others(entry).isEmpty { await self.again(entry) } else if self.shown == entry.id {
+        return
+      }
+      // The shop can have said something newer while this older answer was on its way.
+      guard let entry = try self.station.still(entry, since: turn) else { return }
+      if !entry.mayBeTyped, self.others(entry).isEmpty { await self.again(entry) } else if self.shown == entry.id {
         // The shop does not know this number. But the same words went out under another one too, or the machine had this one in its
         // hands before, and then "no such number" is not the whole truth.
         self.mayDouble = true
@@ -280,12 +314,12 @@ import Observation
   /// The other numbers under which the words of this entry may be in.
   private func others(_ entry: Entry) -> [String] { station.mayBeIn(entry.origin).filter { $0 != entry.id } }
   private func again(_ entry: Entry) async {
-    // As this phone keeps it now. What a question held since before can still have what had to go.
-    guard shown == entry.id, var entry = self.entry else { return }
+    guard shown == entry.id else { return }
+    var entry = entry
     let kin = entry.origin.kin, rest = station.mayBeIn(entry.origin)
     numbers.start()
-    (entry.id, entry.noted, entry.last, entry.lastAt, entry.at, entry.replaces, entry.over) = (numbers.save(), nil, nil, nil, now(), nil, nil)
-    (entry.kin, entry.heirs) = (kin, rest + [entry.id])
+    entry.begin(as: numbers.save(), entry.kind, at: now())
+    (entry.kin, entry.heirs, entry.replaces, entry.over) = (kin, rest + [entry.id], nil, nil)
     await post(entry)
   }
   /// Opens one entry of this phone again, with its answer.

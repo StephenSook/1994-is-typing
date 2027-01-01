@@ -6,6 +6,11 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import typing1994.contract.*
 
 /** The phone has no room, or cannot write. Nothing of the step was kept. */
@@ -24,7 +29,7 @@ interface Keep {
     fun <T> step(work: () -> T): T
     /**
      * May this phone show what it keeps of a book? It stands in a small file of its own. To take the right away that file is deleted, and
-     * that needs no room, so it also works on a full phone. Without the file the answer is no.
+     * that needs no room, so it also works on a full phone. Without the file the answer is no. It is never given while a step is open.
      */
     val mayShow: Boolean
     fun show(may: Boolean)
@@ -106,6 +111,8 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
             put(mapOf(
                 "shop" to json(GuestShop.serializer(), shop.copy(guestCredential = sealed)), "joined" to if (sendLoose == null) null else json(String.serializer(), shop.shopId),
                 "waiting" to json(mines, stay), "mine" to json(mines, stay.reversed()), "held" to if (draft == null && shown == null) null else json(Held.serializer(), Held(draft ?: DraftEntry(), shown)),
+                // The number of the rights belongs to one shop.
+                "rights" to if (old == null) keep.get("rights") else null,
             ))
             if (old != null) stores(old).forget()
         }
@@ -122,7 +129,10 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     }
     /** What goes with "delete everything": also the entries that no shop has yet. */
     fun everything(): Stake = (last()?.let { stake(it.shopId) } ?: Stake()).let { s -> s.copy(never = s.never + strictly("waiting").count { it.shopId == null }) }
-    private fun strictly(name: String): List<Mine> = keep.get(name)?.let { Contract.json.decodeFromString(mines, it) }.orEmpty()
+    private fun strictly(name: String): List<Mine> {
+        val all = keep.get(name)?.let { Contract.json.decodeFromString(JsonArray.serializer(), it) } ?: return emptyList()
+        return all.map { checkNotNull(entry(it)) { "An entry without a number" } }
+    }
 
     // ---------- the draft ----------
 
@@ -143,7 +153,14 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     fun waiting(): List<Mine> = entries("waiting").seen()
     /** The last jobs of this phone in its present shop, the newest first. */
     fun mine(): List<Mine> = entries("mine").seen()
-    private fun entries(name: String) = read(name, mines).orEmpty()
+    /** One by one: an entry that nobody can read takes no other with it. It stays in the list, and nobody can tell what became of it. */
+    private fun entries(name: String): List<Mine> = (read(name, JsonArray.serializer()) ?: return emptyList()).mapNotNull(::entry)
+    private fun entry(value: JsonElement): Mine? {
+        val good = runCatching { Contract.json.decodeFromJsonElement(Mine.serializer(), value) }.getOrNull()
+        if (good != null) return good.mark?.let { m -> good.copy(last = good.last?.copy(rights = m.rights, torn = m.torn)) } ?: good
+        fun word(key: String) = ((value as? JsonObject)?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return word("id")?.let { Mine(it, JobKind.Add, "", 0, shopId = word("shopId"), unread = true) }
+    }
     private fun List<Mine>.seen() = if (keep.mayShow) this else map(Mine::letGo)
     private fun lists(waiting: List<Mine>, mine: List<Mine>) = put(mapOf("waiting" to json(mines, waiting), "mine" to json(mines, mine)))
     /** An entry of which nobody knows whether the shop has it is never pushed out by newer ones: its words can be nowhere else. */
@@ -210,35 +227,70 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
      * This person may not see the book any more, so nothing that came out of it stays. First the right goes, and that always works: from here on
      * every read leaves those boxes out. Then they are erased. When the phone is full that is owed, and every refresh and every start tries again.
      */
-    fun letGo() { keep.show(false); erase() }
+    fun letGo(shopId: String? = null, rights: Long = 0) {
+        keep.show(false)
+        // Before the erase, so that nothing older counts after the next start.
+        if (shopId != null && rights > 0 && last()?.shopId == shopId) put(mapOf("rights" to json(Rights.serializer(), Rights(shopId, maxOf(rights, rights(shopId))))))
+        erase()
+    }
     /** Erases what was not erased yet. NoRoom when it still cannot. The person's own words stay: of a change the boxes that they wrote in. */
     fun erase() {
         if (keep.mayShow) return
-        val (waiting, mine, held) = Triple(entries("waiting"), entries("mine"), read("held", Held.serializer()))
-        if (waiting == waiting() && mine == mine() && held == held()) return
-        keep.step {
-            lists(waiting(), mine())
-            if (held != null) put(mapOf("held" to json(Held.serializer(), held.letGo())))
-        }
+        // The text is compared, because one that nobody can read can hold anything.
+        val less = mapOf("waiting" to less("waiting"), "mine" to less("mine"), "held" to held()?.let { json(Held.serializer(), it) })
+        val owed = less.filter { (name, text) -> keep.get(name).let { it != null && it != text } }
+        if (owed.isNotEmpty()) put(owed)
     }
-    /** Before something of a book is written. What had to go is erased first, or it could be seen again together with the new one. */
-    private fun ofBook(record: RecordRow?) { if (record?.values?.isNotEmpty() == true && !keep.mayShow) { erase(); keep.show(true) } }
+    /** A list without what came out of a book. Of a part that nobody can read all goes, and a null in its place says that something was there. So nobody counts it as nothing. */
+    private fun less(name: String): String {
+        val all = if (keep.get(name) == null) emptyList() else read(name, JsonArray.serializer()) ?: listOf(JsonNull)
+        return json(JsonArray.serializer(), JsonArray(all.map { one -> entry(one)?.let { Contract.json.encodeToJsonElement(Mine.serializer(), it.letGo()) } ?: JsonNull }))
+    }
+    /**
+     * Before something of a book is written. What had to go is erased first, or it could be seen again together with the new one. Never inside of
+     * a step: the mark is a file of its own, so it would stay when the step fails and the erased words come back.
+     */
+    private fun ofBook(record: RecordRow?) = ofBook(record?.values?.isNotEmpty() == true)
+    private fun ofBook(holds: Boolean) { if (holds && !keep.mayShow) { erase(); keep.show(true) } }
     fun note(id: String, noted: String) = put(mapOf("mine" to json(mines, mine().map { if (it.id == id) it.copy(noted = noted) else it })))
+
+    @Serializable private data class Rights(val shopId: String, val n: Long)
+    /** The highest number of this person's rights in this shop that was ever named. 0 = nobody knows. */
+    fun rights(shopId: String?): Long = read("rights", Rights.serializer())?.takeIf { it.shopId == shopId }?.n ?: 0
 
     /**
      * Whatever the shop says about an entry: it has it. So the entry waits for nothing here, an earlier refusal was not the last word, and the
      * highest version stays beside it, whatever comes late and after every restart.
      */
-    fun hear(job: JobInSnapshot, at: Long) = hear(job.id) { it.heard(job, at) }
-    /** The same for a word that was weighed already, and had no room before. */
-    fun keeps(word: JobInSnapshot, at: Long) = hear(word.id) { it.keeps(word, at) }
-    private fun hear(id: String, with: (Mine) -> Mine) = keep.step {
+    fun hear(job: JobInSnapshot, at: Long) = hear(job.id) { it.hears(job, at) }
+    // It can have been on its way to the disk while the rights changed.
+    private fun Mine.hears(job: JobInSnapshot, at: Long) = heard(job, at).let { if ((it.mark?.rights ?: 0) < rights(it.shopId)) it.forget() else it }
+    /** The same for what this phone had no room for before. Its receipt is gone, so weighing it once more would take Saved away. */
+    fun catchUp(entry: Mine) = hear(entry.id) { it.take(entry) }
+    /** Nobody could read the receipt, so the entry stays where it is, and only the version and the state are kept. */
+    fun noted(job: JobInSnapshot) = put(mapOf("mine" to json(mines, mine().map { if (it.id == job.id) it.noted(job) else it })))
+    fun ended(id: String) = put(mapOf("mine" to json(mines, mine().map { if (it.id == id) it.ended() else it })))
+    private fun hear(id: String, with: (Mine) -> Mine) { ofReason(id, with); keep.step { heard(id, with) } }
+    /** A reason can be a line of the old screen, and this one was said under the rights of now. */
+    private fun ofReason(id: String, with: (Mine) -> Mine) = ofBook(mine().find { it.id == id }?.let(with)?.last?.reason != null)
+    private fun heard(id: String, with: (Mine) -> Mine) {
         lists(waiting().filter { it.id != id }, mine().map { if (it.id == id) with(it) else it })
         last()?.let { stores(it.shopId).forget(id) }
     }
 
-    /** The answer to a send, and the end of its place in the line. */
-    fun finish(shopId: String, n: Long, job: JobInSnapshot, at: Long) = keep.step { hear(job, at); stores(shopId).done(n) }
+    /**
+     * The answer to a send, and the end of its place in the line. Two phones can send one draft, and then the shop answers with the job that came
+     * first, under another number. This entry is followed under that one. Its receipt says whether these words are what stands in the book.
+     */
+    fun finish(shopId: String, n: Long, id: String, job: JobInSnapshot, at: Long) {
+        ofReason(id) { it.hears(job, at) }
+        keep.step { finished(shopId, n, id, job, at) }
+    }
+    private fun finished(shopId: String, n: Long, id: String, job: JobInSnapshot, at: Long) {
+        if (job.id != id) lists(waiting().filter { it.id != id }, mine().filter { it.id != job.id }.map { if (it.id == id) it.copy(id = job.id) else it })
+        heard(job.id) { it.hears(job, at) }
+        stores(shopId).done(n)
+    }
 
     /** Everything goes, also the number of this phone. The key goes last: without the file it opens nothing. */
     fun clear() { keep.step { keep.clear() }; keep.show(false); opened = null; safe.forget() }

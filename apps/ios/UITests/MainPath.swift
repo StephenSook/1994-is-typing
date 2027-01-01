@@ -75,7 +75,7 @@ final class MainPath: ShopCase {
     customer("Maria")
     app.buttons["Save"].firstMatch.tap()
     _ = see("answer-waiting")
-    XCTAssertEqual((server.calls.first { $0.path == "add_job" }?.body["job"] as? [String: Any])?["values"] as? [String: String], ["name": "MARIA", "postcode": "50010000", "state": "PE", "group": "N"])
+    XCTAssertEqual((server.calls.first { $0.path == "add_job" }?.body["job"] as? [String: Any])?["values"] as? [String: String], ["name": "MARIA", "address": "", "city": "", "postcode": "50010000", "state": "PE", "phone": "", "rg": "", "cic": "", "birthday": ""])
     server.job("typing", version: 2)
     server.type()
     _ = see("answer-typing")
@@ -89,7 +89,7 @@ final class MainPath: ShopCase {
     Thread.sleep(forTimeInterval: 0.5)
     _ = see("answer-saved")
     see("checks").tap()
-    XCTAssertTrue(app.staticTexts["File matches (4/4)"].comes(4))
+    XCTAssertTrue(app.staticTexts["File matches (11/11)"].comes(4))
     app.buttons["Close"].firstMatch.tap()
     app.buttons["Add another"].tap()
     XCTAssertEqual(see("box-name").value as? String, "")
@@ -137,12 +137,20 @@ final class MainPath: ShopCase {
     app.buttons["Open your own shop"].tap()
     fill("name", "Maria")
     let cover = app.descendants(matching: .any)["cover"].firstMatch, system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    // The page of iOS that is pulled down over the app. A pull can get lost, and then the app is still the active one and rightly has no cover.
+    let over = system.descendants(matching: .any)["lockscreen-date-view"].firstMatch
+    func drag(_ x: Double, _ from: Double, _ to: Double) {
+      system.coordinate(withNormalizedOffset: CGVector(dx: x, dy: from)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: x, dy: to)))
+    }
     XCTAssertFalse(cover.exists)
+    XCTAssertFalse(over.exists, "the control")
     for page in ["", "settings"] {
       if !page.isEmpty { see(page).tap() }
-      system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9)))
+      for _ in 0..<3 where !over.exists { drag(0.2, 0, 0.9); _ = over.comes(4) }
+      XCTAssertTrue(over.exists, "iOS did not open its page")
       XCTAssertTrue(cover.comes(4), "not covered over: \(page)")
-      system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+      for _ in 0..<3 where over.exists { drag(0.5, 0.99, 0.1); _ = over.waitForNonExistence(timeout: 4 * Self.slow) }
+      XCTAssertFalse(over.exists, "iOS did not close its page")
       XCTAssertTrue(cover.waitForNonExistence(timeout: 4 * Self.slow))
     }
     app.buttons["Close"].firstMatch.tap()
@@ -354,7 +362,7 @@ final class MainPath: ShopCase {
     shot("delete")
     app.buttons.matching(identifier: "Delete everything").allElementsBoundByIndex.last!.tap()
     XCTAssertTrue(app.buttons["Open your own shop"].comes(8))
-    XCTAssertTrue(server.calls.contains { $0.path == "end_guest_session" })
+    XCTAssertTrue(server.calls.contains { $0.path == "end_guest_shop" })
   }
 
   /// A sticker with an invitation, scanned by somebody who only wanted to fill a box.

@@ -1,10 +1,11 @@
 import type { Field, Form } from '@1994/contract';
 import { useId, type ReactNode } from 'react';
-import { dateTyped, keysFor, latinDigits, type Order } from '../../app/reader';
+import { dateTyped, keysFor, latinDigits, yesOrNo, type Order } from '../../app/reader';
+import { PixelText } from '../../desk/PixelText';
 import { input } from '../../words';
 import { useWords } from '../../words/use';
 import type { Checked } from '../rules';
-import type { useLater } from './useLater';
+import { replaceAt, twinOf } from './letters';
 
 interface Props {
   field: Field;
@@ -19,31 +20,28 @@ interface Props {
   last: boolean;
   /** A pasted message was not clear about this box. */
   unsure?: boolean;
-  /** The parts that come after the first screen: the letters of the old program, and a plain letter to offer. Until then the words are plain. */
-  later: ReturnType<typeof useLater>;
   onChange: (value: string) => void;
 }
 
 /** One box of the form while it can still be changed. */
-export function InputRow({ field, form, value, checked, problem, old, order, last, unsure, later, onChange }: Props) {
+export function InputRow({ field, form, value, checked, problem, old, order, last, unsure, onChange }: Props) {
   const { t } = useWords();
   const id = useId();
   const more = `${id}-more`;
   const { box, key, kind, label } = field;
   const first = checked?.problems[0];
   const letter = problem && first?.code === 'letter' ? first : undefined;
-  const twin = letter && later?.twinOf(letter.letter);
+  const twin = letter && twinOf(letter.letter);
   // Say how the old program will write it, but only when that is more than capitals.
   const other = checked && !first && value && checked.shown !== value && checked.shown !== value.toUpperCase() ? checked.shown : undefined;
   const says = { 'aria-invalid': problem ? true : undefined, 'aria-describedby': problem || other || field.hint ? more : undefined } as const;
 
-  // No `required` of the browser: it calls an empty box wrong before anybody typed, and a screen reader says so. Our own check speaks after Save.
   let control: ReactNode;
   if (box.choices && box.choices.length <= 3) {
     control = (
       <div className="row-value row-picks" role="radiogroup" aria-labelledby={`${id}-label`} aria-required={box.required} {...says}>
         {box.choices.map((choice) => {
-          const word = later?.yesOrNo(choice, field, form);
+          const word = yesOrNo(choice, field, form);
           return (
             <label key={choice}>
               {/* A second tap on the same one takes it back, when the box may stay empty. */}
@@ -56,7 +54,7 @@ export function InputRow({ field, form, value, checked, problem, old, order, las
     );
   } else if (box.choices) {
     control = (
-      <select id={id} name={key} className="row-value" value={value} aria-required={box.required} {...says} onChange={(e) => onChange(e.target.value)}>
+      <select id={id} name={key} className="row-value" value={value} required={box.required} {...says} onChange={(e) => onChange(e.target.value)}>
         <option value="">{t('empty')}</option>
         {box.choices.map((choice) => <option key={choice}>{choice}</option>)}
       </select>
@@ -65,7 +63,7 @@ export function InputRow({ field, form, value, checked, problem, old, order, las
     control = (
       <input
         id={id} name={key} className="row-value" value={value} {...input} {...says} autoComplete="off" spellCheck={false} autoCapitalize="words" enterKeyHint={last ? 'done' : 'next'}
-        inputMode={keysFor(field)} aria-required={box.required} placeholder={kind === 'date' ? sampleDate(order) : undefined}
+        inputMode={keysFor(field)} required={box.required} placeholder={kind === 'date' ? sampleDate(order) : undefined}
         onChange={(e) => onChange(kind === 'date' ? dateTyped(value, latinDigits(e.target.value), order) : latinDigits(e.target.value))}
       />
     );
@@ -78,17 +76,17 @@ export function InputRow({ field, form, value, checked, problem, old, order, las
       {problem ? (
         <div className="row-more row-problem" id={more}>
           <p>{problem}</p>
-          {letter && later && (
+          {letter && (
             <div className="row-choices">
-              {twin && <button type="button" onClick={() => onChange(later.replaceAt(value, letter.at, twin))}>{t('buttonUse', { letter: twin })}</button>}
-              <button type="button" onClick={() => onChange(later.replaceAt(value, letter.at, ''))}>{t('buttonOmit')}</button>
+              {twin && <button type="button" onClick={() => onChange(replaceAt(value, letter.at, twin))}>{t('buttonUse', { letter: twin })}</button>}
+              <button type="button" onClick={() => onChange(replaceAt(value, letter.at, ''))}>{t('buttonOmit')}</button>
             </div>
           )}
         </div>
       ) : other ? (
         <p className="row-more row-pattern" id={more}>
           {/* A date is shown with its month as a word, so nobody reads the day as the month. */}
-          {kind === 'date' ? <strong>{other}</strong> : <><span>{t('preview', { program: old })}</span> {later ? <later.PixelText text={other} cell={8} /> : other}</>}
+          {kind === 'date' ? <strong>{other}</strong> : <><span>{t('preview', { program: old })}</span> <PixelText text={other} cell={8} /></>}
         </p>
       ) : field.hint && <p className="row-more row-pattern" id={more}>{field.hint}</p>}
     </div>

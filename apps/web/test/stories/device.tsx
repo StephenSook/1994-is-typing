@@ -3,8 +3,6 @@ import type { JobInSnapshot, Vals } from '@1994/contract';
 import { act, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
-// As on the page: this is there before anybody can take up old words.
-import '../../src/phone/view/later';
 import { openLine } from '../../src/app/line';
 import { atRest, openNow, type Line, type NowStore } from '../../src/app/now';
 import { customer, sccv } from '../../src/app/programs/sccv';
@@ -15,17 +13,17 @@ import type { Said } from '../../src/words/use';
 const LATER = '2099-01-01T00:00:00Z';
 export type Hears = { answer: string; code?: string; status?: number; job?: JobInSnapshot };
 type Answer = { data: unknown; error: { code?: string } | null; status?: number };
-interface Asked { name: string; id: string; done: (answer: Answer) => void }
+interface Asked { name: string; id: string; shopId: unknown; done: (answer: Answer) => void }
 interface Tab { dead: boolean; session: Session; now: NowStore; line: Line; phone: PhoneModel; root: Root; socket?: Wire }
 interface Wire { onmessage: WebSocket['onmessage']; onclose: WebSocket['onclose']; onerror: WebSocket['onerror']; open: boolean; send(text: string): void; close(): void }
 
-function answerOf({ answer, code, status, job }: Hears): Answer {
+function answerOf({ answer, code, status, job }: Hears, shopId: unknown): Answer {
   switch (answer) {
     case 'none': return { data: null, error: { code: '' }, status: 0 };
     case 'unclear': return { data: {}, error: null };
     case 'refused': return { data: null, error: { code }, status };
     case 'null': return { data: null, error: null };
-    case 'job': return { data: job, error: null };
+    case 'job': return { data: { shopId, rightsVersion: 1, ...job }, error: null };
     default: throw Error(`An answer that this runner does not know: ${answer}`);
   }
 }
@@ -34,6 +32,10 @@ export function device(words: Said) {
   const kept = new Map<string, string>();
   const over = new Set<string>();
   const waits: Asked[] = [];
+  /** Questions about a number whose answers the story holds back, the oldest first. */
+  const away: Asked[] = [];
+  /** Entries that went out and whose answers the story holds back. */
+  const going: Asked[] = [];
   /** Every body that went out, the oldest first. */
   const sent: { id: string; values: Vals }[] = [];
   /** What each question about a number hears, until the machine or the shop says something newer. */
@@ -46,7 +48,6 @@ export function device(words: Said) {
     const own = { dead: false } as Tab;
     const store: Store = {
       getItem: (n) => (own.dead ? null : kept.get(n) ?? null), removeItem: (n) => { if (!own.dead) kept.delete(n); },
-      key: (n) => (own.dead ? null : [...kept.keys()][n] ?? null), get length() { return own.dead ? 0 : kept.size; },
       setItem: (n, v) => { if (own.dead) throw Error('This page is gone'); kept.set(n, v); },
     };
     const session = openSession(() => store);
@@ -58,9 +59,9 @@ export function device(words: Said) {
       if (name === 'add_job') {
         const { id, values } = args.job as { id: string; values: Vals };
         sent.push({ id, values });
-        waits.push({ name, id, done: give });
+        waits.push({ name, id, shopId: args.shop_id, done: give });
       } else if (name === 'read_job') {
-        if (standing) { answered++; give(answerOf(standing)); } else waits.push({ name, id: args.job_id as string, done: give });
+        if (standing) { answered++; give(answerOf(standing, args.shop_id)); } else waits.push({ name, id: args.job_id as string, shopId: args.shop_id, done: give });
       } else throw Error(`Not in these stories: ${name}`);
     });
     const request = async (url: string, init: RequestInit) => {
@@ -96,6 +97,8 @@ export function device(words: Said) {
     act(() => tab.root.unmount());
     // The answers of what it had asked reach nobody.
     waits.length = 0;
+    away.length = 0;
+    going.length = 0;
   }
 
   const quiet = () => act(async () => { for (let n = 0; n < 40; n++) await new Promise<void>((done) => { setImmediate(done); }); });
@@ -112,26 +115,46 @@ export function device(words: Said) {
 
   return {
     get tab() { return tab; }, kept, sent, open, close, does, quiet,
-    async send(hears: Hears) {
+    async send(hears: Hears) { await this.sendStarts(); await this.sendEnds(hears); },
+    /** The entry goes out, and the answer is on its way. */
+    async sendStarts() {
       await until('the client sends', () => waits.some((w) => w.name === 'add_job'));
       standing = undefined;
-      const [one] = waits.splice(waits.findIndex((w) => w.name === 'add_job'), 1);
-      await does(() => one!.done(answerOf(hears)));
+      going.push(...waits.splice(waits.findIndex((w) => w.name === 'add_job'), 1));
+    },
+    async sendEnds(hears: Hears) {
+      const one = going.shift();
+      if (!one) throw Error('No entry is on its way');
+      await does(() => one.done(answerOf(hears, one.shopId)));
     },
     async read(hears: Hears) {
       const before = answered;
       standing = hears;
       await until('the client asks about the number', () => {
-        for (const w of waits.splice(0)) if (w.name === 'read_job') { answered++; w.done(answerOf(hears)); } else waits.push(w);
+        for (const w of waits.splice(0)) if (w.name === 'read_job') { answered++; w.done(answerOf(hears, w.shopId)); } else waits.push(w);
         return answered > before;
       });
       await quiet();
     },
-    async machine(event: object, other: boolean) {
+    /** The client asks, and the answer is on its way. */
+    async readStarts(id: string) {
+      standing = undefined;
+      // One at a time is what the line to the shop does. A second one is asked beside it, as the page does for an entry that is in doubt.
+      if (away.length) void tab.line.read(id).catch(() => undefined);
+      await until('the client asks about the number', () => waits.some((w) => w.name === 'read_job'));
+      away.push(...waits.splice(waits.findIndex((w) => w.name === 'read_job'), 1));
+    },
+    async readEnds(hears: Hears, question = 1) {
+      const [one] = away.splice(question - 1, 1);
+      if (!one) throw Error('No question is on its way');
+      await does(() => one.done(answerOf(hears, one.shopId)));
+    },
+    async machine(event: object, other: boolean) { await this.noise(JSON.stringify({ ...event, shopId: other ? crypto.randomUUID() : tab.now.get().shopId, fence: 2 })); },
+    /** Whatever the machine sends. The contract can refuse it, and the page gets it all the same. */
+    async noise(data: string) {
       standing = undefined;
       await until('the live line is open', () => !!tab.socket?.open && !!tab.socket.onmessage);
-      const shopId = other ? crypto.randomUUID() : tab.now.get().shopId;
-      await does(() => tab.socket!.onmessage!.call(tab.socket as unknown as WebSocket, new MessageEvent('message', { data: JSON.stringify({ ...event, shopId, fence: 2 }) })));
+      await does(() => tab.socket!.onmessage!.call(tab.socket as unknown as WebSocket, new MessageEvent('message', { data })));
     },
     async end() {
       over.add(tab.now.get().shopId!);

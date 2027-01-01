@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest';
 import { JobKind, JobState } from '@1994/contract';
 import { en, type Key, type Words } from '../../src/words/en';
-import { languages, loadPack, wordsFor, type Pack } from '../../src/words';
-import { reviewHashes } from '../../src/words/review';
+import { languages, loadPack, wordsFor, reviewHashes, type Pack } from '../../src/words';
 
 const keys = Object.keys(en) as Key[];
 const packs = await Promise.all(languages.map(loadPack));

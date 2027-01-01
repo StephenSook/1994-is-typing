@@ -222,7 +222,7 @@ private let invitation = "abcd-1234"
     _ = try? await read.value
     #expect(two.said(id) == .undone)
   }
-  @Test func the_version_in_an_answer_stays_known_when_the_second_question_gets_lost() async throws {
+  @Test func an_answer_older_than_a_picture_raises_nothing_when_the_second_question_gets_lost() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
     let saved = two.good(id), gate = Gate()
@@ -239,9 +239,10 @@ private let invitation = "abcd-1234"
     gate.release()
     _ = try? await read.value
     #expect(times >= 2 && two.said(id) != .saved, "it may be about the time before")
-    #expect(two.station.mine[0].last?.stateVersion == saved.stateVersion)
-    await until { (try? await two.station.storage.mine().first?.last?.stateVersion) == saved.stateVersion }
-    #expect(try await two.station.storage.mine()[0].last?.stateVersion == saved.stateVersion)
+    #expect(two.station.mine[0].mark?.version != saved.stateVersion && two.station.mine[0].last?.stateVersion != saved.stateVersion)
+    for _ in 0..<5 { _ = await two.station.draft() }
+    let kept = try await two.station.storage.mine()[0]
+    #expect(kept.mark?.version != saved.stateVersion && kept.last?.stateVersion != saved.stateVersion)
   }
   @Test func an_answer_that_comes_after_the_line_was_opened_again_leaves_its_version() async throws {
     let two = try Two(), gate = Gate()
@@ -366,7 +367,7 @@ private let invitation = "abcd-1234"
     try await two.station.openGuestShop()
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: world.station.shop!.shopId))
+    form.open(Found(row: row, shopId: world.station.shop!.shopId, turn: world.station.turn))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
     await form.save()
     let first = try #require(form.shown)
@@ -444,6 +445,7 @@ private let invitation = "abcd-1234"
   @Test func a_second_tap_on_undo_or_keep_mine_after_a_lost_answer_uses_the_same_number() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
+    two.world.snapshot(2, [two.good(id)])
     var numbers: [String] = []
     let lost: @MainActor (FakeServer.Call) async throws -> (Data, Int) = { call in
       if case .object(let body) = call.body, case .text(let number)? = body["request_id"] { numbers.append(number) }
@@ -472,8 +474,9 @@ private let invitation = "abcd-1234"
     let form = FormModel(two.station, reader: Reader(order: .dmy))
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: two.world.guest.shopId))
+    form.open(Found(row: row, shopId: two.world.guest.shopId, turn: two.station.turn))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
+    #expect(form.row == row, "the control")
     try await two.station.join(invitation)
     await form.save()
     try await Task.sleep(for: .milliseconds(20))
@@ -486,7 +489,7 @@ private let invitation = "abcd-1234"
     let form = FormModel(two.station, reader: Reader(order: .dmy))
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: two.world.guest.shopId))
+    form.open(Found(row: row, shopId: two.world.guest.shopId, turn: two.station.turn))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
     let usual = two.world.server.answer
     two.world.server.answer = { _ in (Data(), 404) }
@@ -508,8 +511,8 @@ private let invitation = "abcd-1234"
       let text = line.replacing(/"seq":[0-9]+/, with: "\"seq\":" + seq)
       return (try? Contract.read(LiveEvent.self, from: Data(text.utf8))) != nil
     }
-    for number in ["1", "4.0", "4e2", "9007199254740991"] { #expect(takes(seq: number), "\(number)") }
-    for number in ["-1", "4.5", "9007199254740992", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999"] { #expect(!takes(seq: number), "\(number)") }
+    for number in ["1", "2147483647"] { #expect(takes(seq: number), "\(number)") }
+    for number in ["-1", "4.0", "4e2", "4.5", "2147483648", "9007199254740991", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999"] { #expect(!takes(seq: number), "\(number)") }
     for time in ["2027-01-08T20:15:00Z", "2027-01-08T20:15:00.5Z", "2027-01-08T20:15:00.123Z", "2027-01-08T20:15:00.123456Z", "2028-02-29T23:59:59.123456789Z"] { #expect(moment(time) != nil, "\(time)") }
     for time in ["2027-01-08T20:15Z", "2027-01-08T20:15:00.0123456789Z", "2027-02-29T20:15:00Z", "2027-13-08T20:15:00Z", "2027-01-08T24:00:00Z", "2027-01-08T20:60:00Z", "2027-01-08T20:15:60Z",
                  "2027-01-08T20:15:00", "2027-01-08T20:15:00+00:00", "2027-01-08t20:15:00z", "2027-01-08 20:15:00Z", " 2027-01-08T20:15:00Z", "2027-1-8T20:15:00Z", "+12027-01-08T20:15:00Z", "2027-01-08T20:15:00.Z", "2027-01-08T20:15:00,5Z", ""] {
@@ -519,7 +522,7 @@ private let invitation = "abcd-1234"
   @Test func a_place_in_the_line_near_the_largest_number_is_refused_and_does_not_crash() throws {
     var job = try #require(Recorded.snapshot.shot.jobs.first { $0.state == .waiting })
     job.queuePosition = 9_007_199_254_740_992
-    #expect(throws: (any Error).self) { try cloudAnswer(json(job), id: job.id) }
+    #expect(throws: (any Error).self) { try cloudAnswer(json(job, shop: Recorded.shopId), id: job.id, shopId: Recorded.shopId) }
   }
   @Test func an_answer_over_one_megabyte_is_thrown_away_unread_and_says_nothing_about_the_entry() async throws {
     let two = try Two(), long = Data(repeating: 32, count: 2_000_000) + Data("null".utf8)
@@ -531,7 +534,11 @@ private let invitation = "abcd-1234"
     #expect(two.station.failed.isEmpty && two.said(id) != .dropped)
     let before = two.station.page
     two.world.sockets.last!.onMessage?(String(repeating: " ", count: 2_000_000) + String(decoding: json(LiveEvent(shopId: two.world.guest.shopId, fence: 7, seq: 2, body: .snapshot(.init(headRev: 41, eventNo: 300, power: .on, paused: false, jobs: [])))), as: UTF8.self))
-    #expect(two.station.page == before)
+    // Nothing of it is believed. And nobody knows what it said, so a new picture is asked for.
+    var asks = before
+    asks?.needSnapshot = true
+    asks?.doubt = true
+    #expect(before?.needSnapshot == false && two.station.page == asks && two.said(id) != .dropped)
   }
 
   @Test func an_entry_that_did_not_reach_the_shop_stays_in_the_list_however_many_come_after() async throws {
@@ -590,6 +597,7 @@ private let invitation = "abcd-1234"
   @Test func a_clear_no_to_an_undo_leaves_nothing_behind() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
+    two.world.snapshot(2, [two.good(id)])
     two.instead["request_undo"] = { _ in (Data("{\"code\":\"P0001\"}".utf8), 409) }
     let preview = two.world.preview(id)
     await #expect(throws: ServerError.self) { try await two.station.undo(preview, of: two.station.mine[0]) }
@@ -598,7 +606,7 @@ private let invitation = "abcd-1234"
   @Test(arguments: [401, 403, 404, 410]) func delete_everything_works_when_the_shop_is_over(_ status: Int) async throws {
     let two = try Two()
     _ = try await two.open("PRIVATE NAME")
-    two.instead["end_guest_session"] = { _ in (Data("{}".utf8), status) }
+    two.instead["end_guest_shop"] = { _ in (Data("{}".utf8), status) }
     try await two.station.deleteEverything()
     #expect(two.station.mine.isEmpty && two.station.shop == nil && !two.world.onDisk("PRIVATE NAME"))
   }
@@ -646,7 +654,7 @@ private let invitation = "abcd-1234"
   @Test(arguments: Way.allCases) func stopped_after_any_write_nothing_is_lost_doubled_or_sent_elsewhere(_ way: Way) async throws {
     let two = try Two(), world = two.world, stops = Stops(world.folder)
     func start(_ folder: URL, _ keeper: any ShopKeeping) throws -> Station {
-      Station(storage: try Storage(folder.appending(path: "line.db")), backend: Backend(BackendTests.there, later: world.timers.later, send: world.server.send), keeper: keeper,
+      Station(storage: try Storage(folder.appending(path: "line-2.db")), backend: Backend(BackendTests.there, later: world.timers.later, send: world.server.send), keeper: keeper,
               device: Device(folder.appending(path: "device")), clock: world.timers.clock, connect: { world.sockets.append(FakeSocket($0)); return world.sockets.last! })
     }
     world.station = try start(world.folder, Watched(stops))

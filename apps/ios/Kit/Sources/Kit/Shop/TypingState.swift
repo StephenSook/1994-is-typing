@@ -15,6 +15,8 @@ public struct TypingState: Codable, Sendable, Hashable {
   /// The one to show. An older state never replaces a newer one, also when a push comes late.
   public static func latest(_ old: TypingState?, _ next: TypingState) -> TypingState {
     guard let old, old.id == next.id, old.stateVersion >= next.stateVersion else { return next }
+    // Two different things under one version, or the shop does not know it any more: nobody can tell.
+    if old.stateVersion == next.stateVersion, next.state == .unsure { return next }
     return old.stateVersion == next.stateVersion && old.state == .waiting && next.state == .waiting ? next : old
   }
 

@@ -45,6 +45,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     /** How often the phone asked for a machine or for the door, and the number that the shop forgets for one answer. */
     private var rung = 0
     private var forgot: String? = null
+    private var forgotten: String? = null
     /** How often the shop was asked for a preview, and how many of those questions are not answered yet. */
     var questions = 0; private set
     private var under = 0
@@ -202,7 +203,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         tap { phone.ask(entry) }
         if (fuse.dead || forgot != null) { forgot = null; return }
         saw("a forgotten number")
-        if (news.said(entry.id).status.say == Say.Saved) fail("C saved, and the shop does not know the number")
+        if (forgotten != null && news.said(entry.id).status.say == Say.Saved) fail("C saved, and the shop does not know the number")
         if (news.surelyOver(entry.id)) fail("C it says no about an entry that was saved")
         // The same question again, and now the shop knows it.
         tap { phone.ask(entry) }
@@ -233,6 +234,11 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         if (jobs.any(::unreadable)) { missed = true; saw("saved without a receipt") } else for (job in jobs) { hear(job); out[job.id] = true }
         to.ears.message(Contract.json.encodeToString(type, event(shop.shop.shopId, ++to.seq)))
         rest()
+        // The receipt of another job is refused by the contract. What was said of this one before is over at once, also before the next message.
+        if (!fuse.dead) for (job in jobs) if (job.receipt != null && job.receipt?.jobId != job.id) {
+            saw("receipt of another job")
+            if (news.mine.any { it.id == job.id } && news.said(job.id).status.say == Say.Saved) fail("A saved, and the last word about it could not be read")
+        }
     }
     fun snapshot(shot: ModelShop.Shot) {
         val to = socket?.takeIf { !it.closed && here?.over == false && !offline && !fuse.dead } ?: return
@@ -244,7 +250,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         // With a picture everything that was heard is written down, when there is room.
         if (clear && !full && !fuse.dead) soft.clear()
     }
-    private fun picture(shot: ModelShop.Shot) = tell(Snapshot.serializer(), shot.jobs) { shop, seq -> Snapshot(shop, fence, seq, "snapshot", shot.headRev, shot.eventNo, Power.On, false, shot.jobs) }
+    private fun picture(shot: ModelShop.Shot) = tell(Snapshot.serializer(), shot.jobs) { shop, seq -> Snapshot(shop, fence, seq, "snapshot", shot.headRev, shot.eventNo, 1, Power.On, false, shot.jobs) }
     fun news(job: JobInSnapshot) = tell(JobSaid.serializer(), listOf(job)) { shop, seq ->
         JobSaid(shop, fence, seq, "job", job.id, job.kind, job.state, job.stateVersion, headRev = here!!.headRev, queuePosition = job.queuePosition, reason = job.reason, receipt = job.receipt)
     }
@@ -285,8 +291,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         if (how == Bad.AnswerLost) { saw("lost answer"); throw IOException("lost") }
         // From here on the phone knows it.
         if (!fuse.dead) answer.about?.let { (id, job) -> if (job == null) out[id] = false else {
-            // The receipt of another job is no answer to this question, and the phone says so.
-            if (job.receipt?.jobId ?: id == id && !unreadable(job)) hear(job)
+            // The receipt of another job, one with a box twice, or a saved without one is no answer to this question, and the phone says so.
+            if (!unreadable(job) && job.receipt.let { r -> r == null || r.jobId == id && r.fields.distinctBy { it.key }.size == r.fields.size }) hear(job)
             out[id] = true
             if (name == "read_job" && socket?.pictured != true) saw("answer before the first picture")
         } }
@@ -303,7 +309,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     }
 
     private class Answer(val status: Int, val text: String, val about: Pair<String, JobInSnapshot?>? = null)
-    private fun saidOf(job: JobInSnapshot) = Answer(200, Contract.json.encodeToString(JobInSnapshot.serializer(), job), job.id to job)
+    private fun saidOf(job: JobInSnapshot) = Answer(200, JsonObject(Contract.json.encodeToJsonElement(JobInSnapshot.serializer(), job).jsonObject + mapOf("shopId" to JsonPrimitive(here!!.shop.shopId), "rightsVersion" to JsonPrimitive(1))).toString(), job.id to job)
     private fun saidNo(id: String) = Answer(400, """{"code":"23514"}""").also { refused += id; saw("refused") }
     private val previews = mutableMapOf<String, String>()
 
@@ -324,7 +330,10 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         }
         val shop = shops.values.find { it.shop.guestCredential == text("guest_credential") } ?: return Answer(401, "")
         val job = ask["job"]?.jsonObject
-        if (name == "end_guest_session") { shop.end(); return Answer(200, "null") }
+        if (name == "end_guest_session" || name == "end_guest_shop") {
+            if (name == "end_guest_shop" && !shop.own) fail("only the phone that opened a shop may close it")
+            shop.end(); return Answer(200, "null")
+        }
         if (shop.over) {
             // To a first try this is a clear no.
             job?.getValue("id")?.jsonPrimitive?.content?.let { if (it !in shop.work) refused += it }
@@ -334,7 +343,9 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
             "add_job" -> job!!.getValue("id").jsonPrimitive.content.let { id -> if (how == Bad.Refused && id !in shop.work) saidNo(id) else saidOf(shop.take(job)) }
             "read_job" -> {
                 val id = text("job_id")
-                if (id == forgot) { forgot = null; return Answer(200, "null") }
+                if (id == forgot) { forgot = null; forgotten = id; return Answer(200, "null") }
+                // A picture came meanwhile, so the phone asks once more, and now the shop knows it again.
+                if (id == forgotten) forgotten = null
                 // Only one from before that the phone could know is asked for: about anything newer it cannot know better.
                 val old = shop.before.lastOrNull { s -> s.jobs.any { it.id == id } }?.jobs?.first { it.id == id }
                 if (how == Bad.Old && old != null && old.stateVersion <= (told[id] ?: 0)) {
@@ -355,7 +366,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
                 val no = shop.mayUndo(target, head) { 1 + undos.roll(3) }.let { if (it == null && undos.chance(15)) "cannot_rebuild" else it }
                 if (no == "") { saw("preview not ready"); return Answer(200, "null") }
                 if (no != null) { saw(if (no == "book_moved") "book moved" else "preview refused"); return Answer(409, """{"code":"PT409","details":"$no"}""") }
-                val preview = UndoPreview(UUID.nameUUIDFromBytes("$seed preview ${previews.size}".encodeToByteArray()).toString(), target, head, listOf(RowChange("CVBCLIEN.DBF", 23, "23", mapOf("name" to shop.work.getValue(target).send["name"].orEmpty().ifEmpty { "?" }), null, null, null)), 0, shop.shop.endsAt)
+                val preview = UndoPreview(UUID.nameUUIDFromBytes("$seed preview ${previews.size}".encodeToByteArray()).toString(), target, head, listOfNotNull(shop.rows.find { it.by == target }?.let { RowChange(ModelShop.FILE, 1, it.key, it.words + ("code" to it.key), null, null, null) }), 0, shop.shop.endsAt)
                 previews[preview.previewId] = target
                 Answer(200, Contract.json.encodeToString(UndoPreview.serializer(), preview))
             }
@@ -383,11 +394,10 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     }
     /** What any surface could say of this state: they all read said(). */
     private fun glance(now: Now) {
-        // The sentence itself is the last lock: it says no also when nobody before it looked at the evidence.
+        // No page holds one, whatever was sent. The sentence itself is the last lock: answers.json proves that it says no all the same.
         now.page?.let { page ->
             for ((id, job) in page.jobs) if (job.state == JobState.Saved && job.receipt?.jobId != id) {
-                saw("saved without proof")
-                if (says(page, id).say == Say.Saved) fail("A it says saved without the receipt of this job")
+                fail(if (says(page, id).say == Say.Saved) "A it says saved without the receipt of this job" else "A the page holds a saved without the receipt of this job")
             }
         }
         for (entry in now.mine) if (now.said(entry.id).status.say == Say.Saved) {
@@ -415,10 +425,12 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         } }
         for (entry in now.mine) {
             val say = now.said(entry.id).status.say
-            if ((entry.last?.stateVersion ?: 0) < (told[entry.id] ?: 0) && !full && entry.id !in soft) { say("${entry.send["name"]} ${entry.last} told ${told[entry.id]}"); fail("A a version that was known is forgotten") }
+            // Of a word whose receipt nobody can read only the version and the state are kept.
+            if (maxOf(entry.last?.stateVersion ?: 0, entry.mark?.version ?: 0) < (told[entry.id] ?: 0) && !full && entry.id !in soft) { say("${entry.send["name"]} ${entry.last} told ${told[entry.id]}"); fail("A a version that was known is forgotten") }
             if (say == Say.Undone) saw("undone")
             if (say == Say.Checking) saw("checking")
-            if (say == Say.Saved && !missed && entry.id !in stale && now.link == Link.Open && here?.holds(entry.id) == false) fail("A saved, and the shop took it back before the picture that the phone has")
+            // With its time it is what was known before, and no word about now.
+            if (say == Say.Saved && now.said(entry.id).before == null && !missed && entry.id !in stale && now.link == Link.Open && here?.holds(entry.id) == false) fail("A saved, and the shop took it back before the picture that the phone has")
             if (say == Say.WaitingOnPhone && entry.id in everLeft) fail("F it waits on this phone, and it went out")
             val there = shops.values.firstNotNullOfOrNull { it.work[entry.id] }
             if (say in setOf(Say.Refused, Say.Dropped) && there != null && there.job.state == JobState.Saved && (told[entry.id] ?: 0) < there.job.stateVersion) fail("C it says no about an entry that is in the book")

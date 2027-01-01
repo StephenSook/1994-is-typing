@@ -1,14 +1,12 @@
 // One browser of the random test: its storage, its network with all its faults, and its tabs. Each tab is the real session, line, outbox and phone.
 import { act, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import '../../src/phone/view/later';
 import { openLine } from '../../src/app/line';
 import { atRest, openNow, type Line, type NowStore } from '../../src/app/now';
 import { customer, sccv } from '../../src/app/programs/sccv';
 import { usePhone, type PhoneModel } from '../../src/app/usePhone';
-import { openSession, outboxOf, type Session, type Store } from '../../src/session';
+import { openSession, outboxOf, type Mine, type Session, type Store } from '../../src/session';
 import type { Said } from '../../src/words/use';
-import { listIn } from '../map-store';
 import type { Chance } from './chance';
 import { LATER, no, Shop, type Typed, type Word } from './shop';
 
@@ -92,14 +90,12 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   const storeOf = (tab: Tab): Store => ({
     ...(!lasting && { lasting: false }),
     getItem: (name) => (tab.dead ? null : kept.get(name) ?? null),
-    key: (n) => (tab.dead ? null : [...kept.keys()][n] ?? null),
-    get length() { return tab.dead ? 0 : kept.size; },
     removeItem: (name) => { if (tab.dead) return; stirs++; kept.delete(name); wrote(); },
     setItem(name, value) {
       if (tab.dead) throw Error('This page is gone');
       stirs++;
       if (world.full && (value.length > (kept.get(name)?.length ?? 0))) throw new DOMException('no room', 'QuotaExceededError');
-      if (name.startsWith('1994:mine') && kept.get(name) !== value) world.tellTabs = true;
+      if (name === '1994:mine' && kept.get(name) !== value) world.tellTabs = true;
       kept.set(name, value);
       wrote();
     },
@@ -109,6 +105,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     const text = (key: string) => args[key] as string;
     if (name === 'open_guest_shop') return newShop().ticket;
     if (!shop) throw no('NO_SHOP');
+    if (args.shop_id !== shop.id) throw Error(`${name} without its shop`);
     switch (name) {
       case 'add_job': return shop.add(args.job as Typed);
       case 'read_job': return shop.read(text('job_id'));
@@ -203,7 +200,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         const before = stirs;
         await new Promise<void>((done) => { setImmediate(done); });
         if (before !== stirs) still = -1;
-        if (world.tellTabs) { world.tellTabs = false; still = -1; window.dispatchEvent(new StorageEvent('storage', { key: '1994:mine:any' })); }
+        if (world.tellTabs) { world.tellTabs = false; still = -1; window.dispatchEvent(new StorageEvent('storage', { key: '1994:mine' })); }
       }
     });
     for (const tab of tabs.splice(0)) if (tab.dead) act(() => tab.root.unmount()); else tabs.push(tab);
@@ -244,8 +241,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       return rows;
     },
     /** What this browser has written down, also when no page is open. */
-    written: () => listIn(kept, 'mine').reverse(),
-    waits: () => listIn(kept, 'waiting'),
+    written: () => JSON.parse(kept.get('1994:mine') ?? '[]') as Mine[],
+    waits: () => JSON.parse(kept.get('1994:waiting') ?? '[]') as Mine[],
   };
 }
 export type Browser = ReturnType<typeof browser>;

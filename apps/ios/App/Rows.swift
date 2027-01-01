@@ -82,7 +82,7 @@ struct InputRow: View {
 
   private func choices(_ value: String, _ at: Int, _ letter: String) -> some View {
     Flow(gap: 8, line: 8) {
-      if let twin = twin(of: letter) { small(Words.buttonUse(letter: twin)) { form.change(field, to: replace(at: at, in: value, by: twin)) } }
+      if let twin = twin(of: letter, in: field, form.form.text) { small(Words.buttonUse(letter: twin)) { form.change(field, to: replace(at: at, in: value, by: twin)) } }
       small(Words.buttonOmit) { form.change(field, to: replace(at: at, in: value, by: "")) }.accessibilityIdentifier("leave-out")
     }
     .padding(.vertical, 4)

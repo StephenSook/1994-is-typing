@@ -8,7 +8,6 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import java.io.File
 import java.io.FileOutputStream
-import org.json.JSONObject
 import typing1994.logic.Added
 import typing1994.logic.Failed
 import typing1994.logic.Keep
@@ -17,7 +16,7 @@ import typing1994.logic.LineStore
 import typing1994.logic.NoRoom
 import typing1994.logic.Step
 
-class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context, name, null, VERSION), Keep {
+class Db(context: Context, name: String = FILE) : SQLiteOpenHelper(context, name, null, VERSION), Keep {
     private val path = context.getDatabasePath(name)
     /** While it stands and is not empty, what came out of a book may be shown. */
     private val mark = File(path.path + ".shows")
@@ -25,6 +24,8 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
     private var hidden = false
     override val mayShow get() = !hidden && mark.length() > 0
     override fun show(may: Boolean) {
+        // A step can still fail and bring back what it erased, and this file would stay.
+        if (may && at.inTransaction()) return
         if (may) hidden = runCatching { mark.writeText("1") }.isFailure
         else if (!mark.delete() && mark.exists()) hidden = runCatching { FileOutputStream(mark).close() }.isFailure
     }
@@ -43,18 +44,15 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
         db.execSQL("CREATE TABLE used (shop TEXT NOT NULL, id TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (shop, id))")
     }
 
-    /** Version 2 knows which entry was refused, and a refusal that is not final yet. */
-    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
-        db.execSQL("ALTER TABLE line ADD COLUMN refusal TEXT")
-        db.execSQL("ALTER TABLE failed ADD COLUMN id TEXT")
-        val old = db.rawQuery("SELECT n, body FROM failed", null).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0) to c.getString(1)) } }
-        for ((n, body) in old) runCatching { JSONObject(body).getString("id") }.getOrNull()?.let { db.execSQL("UPDATE failed SET id = ? WHERE n = ?", arrayOf<Any>(it, n)) }
-    }
+    /** There is no older file of this name. Whoever keeps something else gives the file another name. */
+    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
 
     /** Only for tests: called when something stands on the disk for good. A phone can die at each of these moments. */
     internal var written: () -> Unit = {}
     /** Only for tests: a phone that is dead reads and writes nothing more. */
     internal var dead: () -> Boolean = { false }
+    /** Only for tests: the disk fails at this write, and that can be in the middle of a step. */
+    internal var fails: () -> Boolean = { false }
     private val at: SQLiteDatabase get() { if (dead()) throw SQLiteException("dead"); return writableDatabase }
     /**
      * A phone that takes nothing more still shows what it kept. The helper of Android cannot open such a file for reading alone: it also asks
@@ -78,6 +76,7 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
     override fun <T> step(work: () -> T): T = all { work() }
     private fun <T> all(work: SQLiteDatabase.() -> T): T = try {
         at.run {
+            if (fails()) throw SQLiteException("the disk fails")
             beginTransaction()
             val out = try { work().also { setTransactionSuccessful() } } finally { endTransaction() }
             if (!inTransaction()) written()
@@ -109,8 +108,8 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
             Added.New
         }
 
-        override fun first(): Kept? = open.rawQuery("SELECT n, body, checking FROM line WHERE shop = ? ORDER BY n LIMIT 1", arrayOf(shop))
-            .use { if (it.moveToFirst()) Kept(it.getLong(0), it.getString(1), Step.entries.getOrElse(it.getInt(2)) { Step.Ask }) else null }
+        override fun first(besides: Set<Long>): Kept? = open.rawQuery("SELECT n, body, checking FROM line WHERE shop = ? ORDER BY n", arrayOf(shop))
+            .use { c -> while (c.moveToNext()) if (c.getLong(0) !in besides) return@use Kept(c.getLong(0), c.getString(1), Step.entries.getOrElse(c.getInt(2)) { Step.Ask }); null }
 
         override fun mark(n: Long, step: Step) = all { execSQL("UPDATE line SET checking = ? WHERE n = ? AND shop = ?", arrayOf<Any>(step.ordinal, n, shop)) }
         override fun done(n: Long) = all { execSQL("DELETE FROM line WHERE n = ? AND shop = ?", arrayOf<Any>(n, shop)) }
@@ -134,9 +133,12 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
         override fun forget() = all { for (table in OF_SHOP) delete(table, "shop = ?", arrayOf(shop)) }
     }
 
-    private companion object {
-        const val VERSION = 2
-        val OF_SHOP = listOf("line", "failed", "used")
-        val TABLES = OF_SHOP + "kept"
+    companion object {
+        /** The name goes up when something else is kept than before. What the version before kept is deleted whole, before anything is read. */
+        const val FILE = "line-2.db"
+        fun forgetOlder(context: Context) { for (old in listOf("line.db", "line.db-journal", "line.db-wal", "line.db-shm", "line.db.shows")) context.getDatabasePath(old).delete() }
+        private const val VERSION = 1
+        private val OF_SHOP = listOf("line", "failed", "used")
+        private val TABLES = OF_SHOP + "kept"
     }
 }

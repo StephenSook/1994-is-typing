@@ -12,6 +12,7 @@ import Kit
   func news(_ job: JobInSnapshot) {
     let next = TypingState.next(state, TypingState(job))
     guard next != state else { return }
+    takeBack(next)
     // An entry that is over before anybody saw it typed needs no lock screen.
     if state == nil || state?.id != next.id, next.isOver { return }
     state = next
@@ -30,7 +31,17 @@ import Kit
       for activity in Activity<Typing>.activities {
         if next.isOver { await activity.end(content, dismissalPolicy: .after(Date(timeIntervalSinceNow: 120))) } else { await activity.update(content) }
       }
-      if next.isOver, state == next { state = nil }
+    }
+  }
+
+  /// The last word about an entry stays for two minutes. When a newer one says something else, it goes at once.
+  private func takeBack(_ next: TypingState) {
+    let before = last
+    last = Task {
+      await before?.value
+      for activity in Activity<Typing>.activities where activity.activityState == .ended && activity.content.state.id == next.id && activity.content.state.shown != next.shown {
+        await activity.end(nil, dismissalPolicy: .immediate)
+      }
     }
   }
 

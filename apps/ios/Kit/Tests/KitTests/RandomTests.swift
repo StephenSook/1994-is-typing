@@ -30,7 +30,7 @@ import Testing
     // A walk that never gets anywhere would find nothing either.
     #expect(steps >= runs * 25)
     if runs >= 60 { for what in ["saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-                                  "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt",
+                                  "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without a receipt",
                                   "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number", "saved with its time"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
   }
 }
@@ -47,7 +47,7 @@ import Testing
   /// For what the app does out of sight, and for a shop that forgets a number.
   private var flows: Dice
   /// How often the phone asked for a machine or for the door, and the number that the shop forgets for one answer.
-  private var rung = 0, forgot: String?
+  private var rung = 0, forgot: String?, forgotten: String?
   /// How often the shop was asked for a preview.
   private var questions = 0, under = 0
   private let seed: UInt64, talk: Bool, timers = Timers(now: moment(LiveTests.aws.endsAt)! - 100_000)
@@ -105,7 +105,7 @@ import Testing
     }
   }
   private func start() throws {
-    let fuse = Fuse(), storage = try Storage(folder.appending(path: "line.db"))
+    let fuse = Fuse(), storage = try Storage(folder.appending(path: "line-2.db"))
     (self.fuse, self.storage, socket, dead) = (fuse, storage, nil, false)
     (pictured, missed) = (false, true)
     // On the main actor, so a request counts from the moment it is handed over. Else `rest` can end while one is on its way.
@@ -182,7 +182,8 @@ import Testing
       if let about {
         if let job = about.job {
           // The receipt of another job is no answer to this question, and the phone says so.
-          if job.receipt.map({ $0.jobId == job.id }) ?? !unreadable(job) { hear(job) }
+          // The same with one that has a box twice.
+          if job.receipt.map({ $0.jobId == job.id && Set($0.fields.map(\.key)).count == $0.fields.count }) ?? !unreadable(job) { hear(job) }
           out[job.id] = true
           if call.path == "read_job", !pictured { saw("answer before the first picture") }
         } else { out[about.id] = false }
@@ -224,7 +225,7 @@ import Testing
     default: break
     }
     guard let shop = shops.values.first(where: { $0.shop.guestCredential == text("guest_credential") }) else { return (Data(), 401, nil) }
-    if call.path == "end_guest_session" { shop.over = true; return (Data("null".utf8), 200, nil) }
+    if call.path.hasPrefix("end_guest_s") { shop.over = true; return (Data("null".utf8), 200, nil) }
     if shop.over {
       // To a first try this is a clear no.
       if call.path == "add_job", case .object(let job)? = body["job"], case .text(let id)? = job["id"], shop.work[id] == nil { refused.insert(id) }
@@ -235,18 +236,20 @@ import Testing
       let job = try Contract.read(CloudJob.self, from: body["job"]!).job
       if how == .refused, shop.work[job.id] == nil { refused.insert(job.id); saw("refused"); return (no, 400, nil) }
       let made = shop.take(job)
-      return (json(made), 200, (job.id, made))
+      return (json(made, shop: shop.shop.shopId), 200, (job.id, made))
     case "read_job":
       let id = text("job_id")
-      if id == forgot { forgot = nil; return (Data("null".utf8), 200, nil) }
+      if id == forgot { (forgot, forgotten) = (nil, id); return (Data("null".utf8), 200, nil) }
+      // A picture came meanwhile, so the phone asks once more, and now the shop knows it again.
+      if id == forgotten { forgotten = nil }
       // Only one from before that the phone could know is asked for: about anything newer it cannot know better.
       if how == .old, let old = shop.before.last(where: { $0.jobs.contains { $0.id == id } })?.jobs.first(where: { $0.id == id }), old.stateVersion <= told[id] ?? 0 {
         saw("older answer")
         if old.stateVersion < shop.work[id]!.job.stateVersion { stale.insert(id) }
-        return (json(old), 200, (id, old))
+        return (json(old, shop: shop.shop.shopId), 200, (id, old))
       }
       guard let one = shop.work[id] else { return (Data("null".utf8), 200, (id, nil)) }
-      return (json(one.job), 200, (id, one.job))
+      return (json(one.job, shop: shop.shop.shopId), 200, (id, one.job))
     case "find_records":
       return (json(shop.rows.filter { $0.key == text("query") || ($0.words["name"] ?? "").contains(text("query")) }.map { RecordRow(rev: shop.headRev, formId: "customer", key: $0.key, rowVersion: $0.version, hash: String(repeating: "a", count: 64), values: $0.words, copy: String(repeating: "b", count: 64)) }), 200, nil)
     case "preview_undo":
@@ -256,7 +259,9 @@ import Testing
       let word = shop.mayUndo(text("target_job_id"), Int(head)) { 1 + undos.roll(3) } ?? (undos.chance(15) ? "cannot_rebuild" : nil)
       if word == "" { saw("preview not ready"); return (Data("null".utf8), 200, nil) }
       if let word { saw(word == "book_moved" ? "book moved" : "preview refused"); return (Data(#"{"code":"PT409","details":"\#(word)"}"#.utf8), 409, nil) }
-      let preview = UndoPreview(previewId: newNumber(), targetJobId: text("target_job_id"), expectedHead: shop.headRev, gone: [World.row(["name": shop.work[text("target_job_id")]?.send["name"] ?? "?"])], laterJobs: 0, endsAt: shop.shop.endsAt)
+      guard let out = shop.rows.first(where: { $0.by == text("target_job_id") }) else { return (no, 400, nil) }
+      let gone = RowChange(file: Form.sccvCustomer.file, rowNumber: 1, key: out.key, before: out.words.merging(["code": out.key]) { $1 }, after: nil, beforeBytes: nil, afterBytes: nil)
+      let preview = UndoPreview(previewId: newNumber(), targetJobId: text("target_job_id"), expectedHead: shop.headRev, gone: [gone], laterJobs: 0, endsAt: shop.shop.endsAt)
       previews[preview.previewId] = preview.targetJobId
       return (json(preview), 200, nil)
     case "request_undo":
@@ -266,7 +271,7 @@ import Testing
         return (no, 400, nil)
       }
       let made = shop.undo(text("request_id"), target)
-      return (json(made), 200, (made.id, made))
+      return (json(made, shop: shop.shop.shopId), 200, (made.id, made))
     default: return (Data(), 400, nil)
     }
   }
@@ -312,6 +317,12 @@ import Testing
     }
     for id in told.keys { out[id] = true }
     socket.say(LiveEvent(shopId: shop.shop.shopId, fence: fence, seq: seq, body: body))
+    // The receipt of another job is refused by the contract. What was said of this one before is over at once, also before the next message.
+    let heard = switch body { case .snapshot(let shot): shot.jobs; case .job(let event): [event.job]; default: [] as [JobInSnapshot] }
+    for job in heard where job.receipt.map({ $0.jobId != job.id }) ?? false && !fuse.dead {
+      saw("receipt of another job")
+      if station.mine.contains(where: { $0.id == job.id }), station.said(job.id).status.name == .saved { fail("A saved, and the last word about it could not be read") }
+    }
   }
   private func snapshot(_ shot: ModelShop.Shot) { line(.snapshot(.init(headRev: shot.headRev, eventNo: shot.eventNo, power: .on, paused: false, jobs: shot.jobs))) }
 
@@ -345,7 +356,8 @@ import Testing
         if said.known == nil, !missed, !stale.contains(entry.id), station.link == .open, here?.holds(entry.id) == false { fail("A saved, and the shop took it back before the picture that the phone has") }
       }
       if said.status.name == .saved, said.known == nil, station.job(entry.id)?.state != .saved { fail("A the form and the lock screen say different things") }
-      if entry.last?.stateVersion ?? 0 < told[entry.id] ?? 0, await isLost(entry.id) { fail("A a version that was known is forgotten") }
+      // Of a word whose receipt nobody can read only the version and the state are kept.
+      if max(entry.last?.stateVersion ?? 0, entry.mark?.version ?? 0) < told[entry.id] ?? 0, await isLost(entry.id) { fail("A a version that was known is forgotten") }
       if said.status.name == .undone { saw("undone") }
       if said.status.name == .checking { saw("checking") }
       if said.status.name == .waiting_on_phone, everLeft.contains(entry.id) { fail("F it waits on this phone, and it went out") }
@@ -353,11 +365,10 @@ import Testing
         fail("C it says no about an entry that is in the book")
       }
     }
-    // The sentence itself is the last lock: it says no also when nobody before it looked at the evidence.
+    // No page holds one, whatever was sent. The sentence itself is the last lock: answers.json proves that it says no all the same.
     if let page = station.page {
       for (id, job) in page.jobs where job.state == .saved && job.receipt?.jobId != id {
-        saw("saved without proof")
-        if says(page, id).name == .saved { fail("A it says saved without the receipt of this job") }
+        fail(says(page, id).name == .saved ? "A it says saved without the receipt of this job" : "A the page holds a saved without the receipt of this job")
       }
     }
     // Nothing that was taken is lost, and its words are the same.
@@ -497,7 +508,7 @@ import Testing
     await rest()
     guard !fuse.dead, forgot == nil else { forgot = nil; return }
     saw("a forgotten number")
-    if station.said(id).status.name == .saved { fail("C saved, and the shop does not know the number") }
+    if forgotten != nil, station.said(id).status.name == .saved { fail("C saved, and the shop does not know the number") }
     if station.isSurelyOver(id) { fail("C it says no about an entry that was saved") }
     // The same question again, and now the shop knows it.
     await form.ask()
@@ -877,7 +888,7 @@ import Testing
     if gone, !fuse.dead, let was, !was.over { fail("the key still works on the server after everything was deleted") }
     if fuse.dead {
       // It is one write. So there is all of it or nothing.
-      if let fresh = try? Storage(folder.appending(path: "line.db")), let mine = try? await fresh.mine(), mine.isEmpty { wishes = [:]; draft = nil }
+      if let fresh = try? Storage(folder.appending(path: "line-2.db")), let mine = try? await fresh.mine(), mine.isEmpty { wishes = [:]; draft = nil }
       return
     }
     if gone { wishes = [:]; draft = nil; if !form.isEmpty { fail("E words stay in the form after everything was deleted") } }

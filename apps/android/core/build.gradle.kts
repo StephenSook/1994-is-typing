@@ -25,6 +25,7 @@ tasks.test {
     inputs.dir(recorded)
     systemProperty("recorded", recorded.canonicalPath)
     inputs.dir(stories)
+    inputs.file(rootDir.resolve("../stories.json"))
     systemProperty("stories", stories.canonicalPath)
     inputs.files(programs.resolve("sccv/form.json"), programs.resolve("sccv/manifest.json"))
     systemProperty("programs", programs.canonicalPath)

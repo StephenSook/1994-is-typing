@@ -127,9 +127,9 @@ class LetGoTest : TwoShops() {
     @Test fun `the memory lets go also when the disk is full`() = runTest {
         val at = Servers()
         val phone = Phone(this, at)
-        phone.line.look(); runCurrent()
+        phone.line.look(); runCurrent(); phone.snapshot(1, 41); runCurrent()
         phone.line.post(change); runCurrent()
-        phone.snapshot(1, 41, listOf(JobInSnapshot(change.id, JobKind.Edit, JobState.Waiting, 1, queuePosition = 0))); runCurrent()
+        phone.snapshot(2, 41, listOf(JobInSnapshot(change.id, JobKind.Edit, JobState.Waiting, 1, queuePosition = 0))); runCurrent()
         assertEquals("the control", "RECIFE", phone.now.mine.first { it.id == change.id }.record?.values?.get("city"))
         phone.keep.full = true
         at.seesLess(); again(phone)
@@ -198,22 +198,24 @@ class LetGoTest : TwoShops() {
         phone.snapshot(1, 41, listOf(JobInSnapshot(change.id, JobKind.Edit, JobState.Conflict, 3))); runCurrent()
         val seen = ann.copy(rowVersion = 4, hash = "b".repeat(64), values = ann.values + ("city" to "NATAL"))
         at.instead["keep_mine"] = { throw OFFLINE }
-        assertTrue(runCatching { phone.line.keepMine(change, seen) }.isFailure)
+        assertTrue(runCatching { phone.line.keepMine(change.asOf(phone.line), seen) }.isFailure)
         assertTrue("the control", phone.keep.all.values.any { "NATAL" in it })
         val gate = CompletableDeferred<Unit>()
         at.instead["read_job"] = { gate.await(); Reply(200, "null") }
-        phone.does { phone.line.keepMine(change, seen) }; runCurrent()
+        phone.does { phone.line.keepMine(change.asOf(phone.line), seen) }; runCurrent()
         at.seesLess(); again(phone)
         gate.complete(Unit); runCurrent()
         for (word in listOf("NATAL", "RECIFE")) assertFalse(word, word in "${phone.now.mine}" || phone.keep.all.values.any { word in it })
         phone.kill()
     }
 
-    @Test fun `a receipt that shows less counts for the same version`() {
-        val full = saved(entry())
-        val less = full.copy(receipt = full.receipt!!.copy(hidden = true, fields = emptyList()))
-        assertEquals(less, latest(full, less))
-        assertEquals(less, latest(less, full))
+    @Test fun `a receipt that shows less counts when the rights went up, and under the same rights the two speak against each other`() {
+        val full = saved(entry()).copy(rights = 1)
+        val less = full.copy(receipt = full.receipt!!.copy(hidden = listOf("name"), fields = emptyList()))
+        val newer = less.copy(rights = 2)
+        assertEquals(newer, latest(full, newer))
+        assertEquals("an older right says nothing", newer, latest(newer, full))
+        assertTrue(latest(full, less).torn)
     }
 
     @Test fun `saved stays saved while only the line is new`() = runTest {
@@ -255,7 +257,7 @@ class LetGoTest : TwoShops() {
         assertTrue("to look sends nothing", sent.isEmpty())
         // A third person is faster than the yes.
         now = now.copy(rowVersion = 5, hash = "c".repeat(64), values = now.values + ("city" to "BELEM"))
-        val kept = phone.line.keepMine(change, seen)
+        val kept = phone.line.keepMine(change.asOf(phone.line), seen)
         assertTrue(sent.single().let { seen.hash in it && now.hash !in it })
         assertEquals(4L, phone.now.mine.first { it.id == kept }.record?.rowVersion)
         phone.kill()

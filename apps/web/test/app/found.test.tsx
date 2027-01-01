@@ -35,12 +35,12 @@ it('one page hears from the other what became of an entry, and shows none of ano
   await Promise.all([one.is('busy'), two.is('busy')]);
   await one.save(mine(undefined, { shopId: one.now.get().shopId }));
   await vi.waitFor(() => expect(sentTo()).toHaveLength(1));
-  window.dispatchEvent(new StorageEvent('storage', { key: `1994:mine:${ID}` }));
+  window.dispatchEvent(new StorageEvent('storage', { key: '1994:mine' }));
   expect(two.now.get().mine[0]).toMatchObject({ id: ID, tried: true });
   // The browser goes to another shop, and an entry is written there. This page has not heard of the shop yet.
   two.session.join(ticket(B));
   two.session.remember(mine(undefined, { id: '7fa9664a-42b8-4e89-b572-3596e1c9cede', shopId: B }));
-  window.dispatchEvent(new StorageEvent('storage', { key: `1994:mine:${ID}` }));
+  window.dispatchEvent(new StorageEvent('storage', { key: '1994:mine' }));
   expect(one.now.get().mine.map((m) => m.shopId)).not.toContain(B);
   expect(one.now.get().waiting).toBe(0);
   one.line.close(); two.line.close();
@@ -110,10 +110,10 @@ it('an undo that was already done when the second tap came is not asked for agai
   await tab.is('busy');
   tab.session.remember(mine(undefined, { shopId: opened[0], taken: true }));
   others.request_undo = async ({ request_id }) => waitingJob({ id: String(request_id), kind: 'undo' });
-  const preview = { previewId: A, targetJobId: ID, expectedHead: 1, gone: [], laterJobs: 0, endsAt: LATER };
+  const preview = { previewId: A, targetJobId: ID, expectedHead: 1, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '23', before: {}, after: null, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
   await tab.line.undo(preview);
   // It is done, and this page has not heard so yet.
-  database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 2, device: 'phone', ms: 5, hidden: false, fields: [] } });
+  database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 2, device: 'phone', ms: 5, hidden: [], file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: '23', rowsBefore: 23, rowsAfter: 22, laterJobsSame: true, fields: [] } });
   await tab.line.undo(preview);
   expect(calls.filter(([name]) => name === 'request_undo')).toHaveLength(1);
   tab.line.close();

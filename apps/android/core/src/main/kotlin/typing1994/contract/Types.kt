@@ -6,6 +6,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
@@ -43,9 +44,15 @@ typealias Vals = Map<String, String>
 @Serializable enum class FieldKind { @SerialName("text") Text, @SerialName("number") Number, @SerialName("date") Date, @SerialName("choice") Choice }
 @Serializable data class Field(
     val key: String, val label: String, val oldLabel: String, val hint: String? = null, val kind: FieldKind, val box: BoxRule, val hiddenFor: List<Role>,
+    /** What the server puts into this box of every new record. Nobody is asked for it and no client sends it. */
+    val fixed: String? = null,
 )
+/** The box that holds the key of a record. picked: the program finds the key of a new record, and no client sends it. No box: the program never shows it. */
+@Serializable data class RowKey(val box: String? = null, val picked: Boolean)
 @Serializable data class Form(
-    val id: String, val programId: String, val version: Int, val name: String, val oldLanguage: String, val text: TextRule, val fields: List<Field>,
+    val id: String, val programId: String, val version: Int, val name: String, val oldLanguage: String, val text: TextRule,
+    /** The file that a save of this form changes. */
+    val file: String, val rowKey: RowKey, val fields: List<Field>,
 )
 
 /** One named key, or text. */
@@ -62,9 +69,14 @@ typealias Vals = Map<String, String>
 )
 
 @Serializable data class ReceiptField(val key: String, val asked: String? = null, val shown: String? = null, val found: String? = null, val notSeenOnScreen: Boolean? = null)
+/** The old program lists the name of `key` only once in this index, and it lists `sameAs`. A note and no proof: it never makes an entry Saved and never takes that away. */
+@Serializable data class NotInIndex(val file: String, val key: String, val index: String, val sameAs: String)
+/** hidden = the boxes of this entry that this person may not see. restricted = the edit changed such a box. */
 @Serializable data class ReceiptView(
-    val jobId: String, val place: Place, val kind: JobKind, val rev: Long, val device: String, val file: String? = null,
-    val rowsBefore: Long? = null, val rowsAfter: Long? = null, val ms: Long, val fields: List<ReceiptField>, val hidden: Boolean,
+    val jobId: String, val place: Place, val kind: JobKind, val rev: Long, val device: String, val file: String? = null, val changedRowKey: String? = null,
+    val targetJobId: String? = null, val goneRowKey: String? = null, val laterJobsSame: Boolean? = null, val sameAsRev: Long? = null,
+    val rowsBefore: Long? = null, val rowsAfter: Long? = null, val ms: Long, val fields: List<ReceiptField>, val restricted: Boolean? = null, val hidden: List<String>,
+    val notInIndex: List<NotInIndex>? = null, val notInIndexMore: Long? = null,
 )
 @Serializable data class RecordRow(val rev: Long, val formId: String, val key: String, val rowVersion: Long, val hash: String, val values: Vals, val copy: String)
 
@@ -74,13 +86,38 @@ typealias Vals = Map<String, String>
 
 @Serializable data class JobInSnapshot(
     val id: String, val kind: JobKind, val state: JobState, val stateVersion: Long, val queuePosition: Int? = null, val reason: String? = null, val receipt: ReceiptView? = null,
-)
+    /** The receipt did not fit into the message. So nobody can tell what is in the file, and no part of the app says Saved or Undone over it. */
+    val receiptTooLarge: Boolean? = null,
+    /** Nobody could read what the machine said of it last. This app puts it there, and it goes into no message and onto no disk. */
+    @Transient val unread: Boolean = false,
+    /** The rights of this person when this was said, and if two different things were said under one version. This app puts both there. 0 = nobody knows. */
+    @Transient val rights: Long = 0, @Transient val torn: Boolean = false,
+    /** The state that somebody named, when its receipt is missing, too large or damaged and `state` says that nobody can tell. This app puts it there. */
+    @Transient val named: JobState? = null,
+) {
+    /** The state that the shop gave this version, whatever became of its receipt. Null = nobody could read one, or two different ones were named. */
+    val claim get() = if (torn) null else named ?: state.takeIf { !unread }
+    /** Nobody can tell which version or which state this is about. */
+    val dark get() = unread && named == null
+}
+
+/**
+ * How every database function gives back a job: with its shop, and with the draft it was made from.
+ * When two phones send one draft, both get the one job that was accepted, so its id can be the other phone's.
+ * rightsVersion = the number of what this person may see and do. Nothing that was read under another one is compared.
+ */
+@Serializable data class JobAnswer(
+    val shopId: String, val rightsVersion: Long, val draftId: String? = null, val id: String, val kind: JobKind, val state: JobState, val stateVersion: Long,
+    val queuePosition: Int? = null, val reason: String? = null, val receipt: ReceiptView? = null, val receiptTooLarge: Boolean? = null,
+) {
+    val job get() = JobInSnapshot(id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge, rights = rightsVersion)
+}
 
 /** Everything the machine tells a phone. */
 @Serializable(LiveEventReader::class) sealed interface LiveEvent { val shopId: String; val fence: Long; val seq: Long }
 
 @Serializable data class Snapshot(
-    override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val headRev: Long, val eventNo: Long, val power: Power, val paused: Boolean, val jobs: List<JobInSnapshot>,
+    override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val headRev: Long, val eventNo: Long, val rightsVersion: Long, val power: Power, val paused: Boolean, val jobs: List<JobInSnapshot>,
 ) : LiveEvent
 @Serializable data class RowPart(val row: Int, val cells: String, val colours: String)
 @Serializable data class ScreenSaid(
@@ -90,12 +127,16 @@ typealias Vals = Map<String, String>
 @Serializable data class BoxSaid(override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val jobId: String, val key: String, val phase: BoxPhase) : LiveEvent
 @Serializable data class JobSaid(
     override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val id: String, val kind: JobKind, val state: JobState, val stateVersion: Long, val headRev: Long,
-    val queuePosition: Int? = null, val reason: String? = null, val receipt: ReceiptView? = null,
+    val queuePosition: Int? = null, val reason: String? = null, val receipt: ReceiptView? = null, val receiptTooLarge: Boolean? = null, @Transient val unread: Boolean = false,
+    /** Of an entry that could only be read in part. */
+    @Transient val named: JobState? = null, @Transient val torn: Boolean = false,
 ) : LiveEvent {
-    val job get() = JobInSnapshot(id, kind, state, stateVersion, queuePosition, reason, receipt)
+    val job get() = JobInSnapshot(id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge, unread, torn = torn, named = named)
 }
 @Serializable data class RecordSaid(
-    override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val op: String, val rev: Long, val formId: String, val key: String, val rowVersion: Long, val hash: String? = null, val values: Vals? = null,
+    override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val op: String, val rev: Long, val formId: String,
+    /** Left out when not even the key fits into the message. Then every record of this form is old. */
+    val key: String? = null, val rowVersion: Long? = null, val hash: String? = null, val values: Vals? = null,
 ) : LiveEvent
 @Serializable data class BytesSaid(override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val file: String, val at: Long, val hex: String) : LiveEvent
 @Serializable data class PowerSaid(override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val state: Power) : LiveEvent
@@ -167,7 +208,7 @@ class Shaped<T>(val name: String, private val type: KSerializer<T>) {
 
 val TYPES: Map<String, Shaped<*>> = listOf(
     Contract.LETTER_MAP, Contract.TEXT_RULE, Contract.FORM, Contract.KEY, Contract.JOB, Contract.RECEIPT, Contract.ROW, Contract.EVENT, Contract.MESSAGE, Contract.DOOR_ASK, Contract.DOOR,
-    Contract.CUT_ASK, Contract.CUT, Contract.CUT_STATE, Contract.WAKE_ASK, Contract.WAKE, Contract.GUEST, Contract.PREVIEW,
+    Contract.CUT_ASK, Contract.CUT, Contract.CUT_STATE, Contract.WAKE_ASK, Contract.WAKE, Contract.GUEST, Contract.PREVIEW, Contract.ANSWER,
 ).associateBy { it.name }
 
 object Contract {
@@ -190,19 +231,25 @@ object Contract {
     val WAKE_ASK = Shaped("WakeRequest", WakeRequest.serializer())
     val WAKE = Shaped("WakeAnswer", WakeAnswer.serializer())
     val GUEST = Shaped("GuestShop", GuestShop.serializer())
+    val ANSWER = Shaped("JobAnswer", JobAnswer.serializer())
     val PREVIEW = Shaped("UndoPreview", UndoPreview.serializer())
 
     fun form(value: JsonElement) = FORM.read(value)
     fun cloudJob(value: JsonElement) = JOB.read(value)
+    /**
+     * The one way from the text of a message to a value. It throws on a message that is too large, and on a number that is not written with
+     * digits only. It looks at the text itself, because 8.0 in one entry of a picture makes the whole message wrong on every other side too.
+     */
+    fun fromText(text: String): JsonElement {
+        if (!fits(text)) throw SerializationException("The message is too large")
+        val value = json.parseToJsonElement(text)
+        if (hasOddNumber(text)) throw SerializationException("A number with more than digits")
+        if (hasHalfLetter(value)) throw SerializationException("A half letter, or a name that no side takes")
+        return value
+    }
     fun liveEvent(value: JsonElement) = EVENT.read(value)
     fun rows(value: JsonElement): List<RecordRow> = value.jsonArray.map(ROW::read)
 
-    /** Null for anything that is not a message of the contract. */
-    fun liveEventOrNull(text: String): LiveEvent? = try { liveEvent(json.parseToJsonElement(text)) } catch (_: SerializationException) { null } catch (_: NotTheContract) { null }
-
-    /** The answer of the database about one job. It has no name of its own in the contract, so it is read as the one job of a snapshot. */
-    fun jobAnswer(value: JsonElement): JobInSnapshot? {
-        val wrong = mutableListOf<Issue>().also { JOB_IN_SNAPSHOT.look(value, "job", it) }
-        return if (wrong.isEmpty()) runCatching { json.decodeFromJsonElement(JobInSnapshot.serializer(), value) }.getOrNull() else null
-    }
+    /** The answer of the database about one job. Null for anything else. */
+    fun jobAnswer(value: JsonElement): JobAnswer? = try { ANSWER.read(value) } catch (_: NotTheContract) { null }
 }

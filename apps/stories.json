@@ -1,0 +1,95 @@
+[
+  {
+    "name": "the shop is asked, and the machine is behind it",
+    "about": "The shop said that the entry was taken back. The first picture of the machine is older and still has it as saved. The highest version that was heard is not forgotten.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {
+      "name": "ANN SAMPLE",
+      "address": "RUA 1, N. 2-B",
+      "postcode": "13010000",
+      "state": "SP",
+      "phone": "00195550101",
+      "city": "",
+      "rg": "",
+      "cic": "",
+      "birthday": ""
+    },
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "none"}},
+      {"do": "read", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "undone", "stateVersion": 5}}},
+      {
+        "do": "snapshot",
+        "seq": 1,
+        "headRev": 8,
+        "eventNo": 8,
+        "jobs": [
+          {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": []
+            }
+          }
+        ]
+      }
+    ],
+    "say": "undone",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
+  },
+  {
+    "name": "an old answer about an entry on its way, asked again after a new picture",
+    "about": "The pictures no longer name the entry. What the shop said of it while it was typed is out of date after the next picture, also when the book is the same. So it is asked about again.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {
+      "name": "ANN SAMPLE",
+      "address": "RUA 1, N. 2-B",
+      "postcode": "13010000",
+      "state": "SP",
+      "phone": "00195550101",
+      "city": "",
+      "rg": "",
+      "cic": "",
+      "birthday": ""
+    },
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {"do": "look"},
+      {"do": "snapshot", "seq": 1, "headRev": 7, "eventNo": 7, "jobs": []},
+      {"do": "read", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "typing", "stateVersion": 2}}},
+      {"do": "snapshot", "seq": 2, "headRev": 7, "eventNo": 8, "jobs": []},
+      {
+        "do": "read",
+        "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "refused", "stateVersion": 4, "reason": "CEP INVALIDO"}}
+      }
+    ],
+    "say": "refused",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
+  }
+]

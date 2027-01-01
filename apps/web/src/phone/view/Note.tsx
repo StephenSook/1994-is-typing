@@ -13,8 +13,6 @@ export function noteFor({ now, trouble, ask, old, form, draft, again, forgotten,
   if (trouble) return { kind: 'warn', title: t(trouble) };
   if (elsewhere) return { kind: 'warn', title: t('wordsElsewhere'), act: { label: t('buttonNewShop'), run: moveHere } };
   if (doubt) return { kind: 'warn', title: t('twiceAsk'), more: draft.row ? undefined : t('twiceHint'), act: { label: t('buttonTwice'), run: saveTwice } };
-  // Both wrote in the same box. What the book has now stands here, and what the person wrote stays in the box.
-  if (draft.row && draft.clash) return { kind: 'warn', title: t('conflict'), more: form.fields.filter((f) => draft.clash!.includes(f.key)).map((f) => `${f.label}: ${draft.row!.values[f.key] || '-'}`).join(', ') };
   if (forgotten && isEmpty(draft)) return { kind: 'plain', title: t('forgotten') };
   if (ask.same) return { kind: 'plain', title: t('noChange') };
   if (waiting > 0 && (phone.offline || link !== 'open')) return { kind: 'offline', title: t('waiting_on_phone', { count: waiting }), more: t('ifLost') };
@@ -27,7 +25,7 @@ export function noteFor({ now, trouble, ask, old, form, draft, again, forgotten,
     case 'closed': return { kind: 'plain', title: t('off'), act: { label: t('buttonRetry'), run: again } };
     case 'ended': return { kind: 'plain', title: t('droppedHint'), act: { label: t('buttonReload'), run: again } };
     case 'old': return { kind: 'plain', title: t('old_app'), act: { label: t('buttonReload'), run: () => location.reload() } };
-    default: return Object.values(draft.values).some(Boolean) && form.fields.every((f) => f.box.letters === 'capitals') ? { kind: 'plain', title: t('capitals', { program: old }) } : undefined;
+    default: return form.fields.some((f) => f.box.letters === 'capitals' && draft.values[f.key]) ? { kind: 'plain', title: t('capitals', { program: old }) } : undefined;
   }
 }
 

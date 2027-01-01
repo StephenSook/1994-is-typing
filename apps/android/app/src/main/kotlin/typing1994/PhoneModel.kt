@@ -117,6 +117,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
             draft = held.draft
             stored = !draft.isEmpty
             shown = held.shown?.takeIf { id -> line.news.value.mine.any { it.id == id } }
+            if (draft.isBare && line.news.value.link != Link.Off && !over) readAgain()
         }
     }
 
@@ -124,7 +125,14 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     fun readAs(reader: Reader) { order = reader.order; draft = draft.inOrder(form, order) }
     /** The words of an entry, with its dates in the order of now. */
     fun words(entry: Mine) = turned(entry.values, form, entry.order, order)
-
+    /**
+     * Reads the record that is open here again, with what the person typed on top. It stays the version that they opened, so the shop can still
+     * tell when somebody else changed it. When nobody can be asked, the form says so and stays as it is.
+     */
+    private fun readAgain() {
+        val row = draft.row ?: return
+        launch { l -> l.again(row.key).let { now -> if (draft.row == row) draft = draft.readAgain(now, form) } }
+    }
     val writing get() = if (draft.row != null) Writing.Change else if (draft.isEmpty) Writing.Nothing else Writing.Words
     /** What goes away with the shop of now. Null = it cannot be counted, and then nothing may go. */
     fun leaving(now: Now = line.news.value): Leaving? = now.stake?.let { Leaving(it, writing) }
@@ -141,14 +149,15 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** Everything was deleted, so the form holds nothing either. */
     fun forget() { stored = false; fresh(); ask = Ask(); wouldLose = null }
 
-    /** What came out of the book goes, at the moment when this person may not see it any more. Their own words stay. */
-    private fun letGo() {
+    /** What came out of the book goes, at the moment when this person may not see it any more. Their own words stay. raised = their rights went up, so the record can be read again. */
+    private fun letGo(raised: Boolean) {
         keepIt()
         val less = draft.letGo(form)
         if (less == draft) return
         draft = less
         // A join took the draft off the disk already, and then it must not come back.
-        if (stored && line.held() != null) hold()
+        if (raised || stored && line.held() != null) hold()
+        if (raised) readAgain()
     }
 
     private fun launch(work: suspend (Line) -> Unit) = scope.launch { run(work) }
@@ -170,7 +179,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     private fun begun() = if (draft.isEmpty) draft.copy(shopId = if (over) null else line.shopId, order = order) else draft
 
     fun change(key: String, value: String) {
-        draft = begun().let { it.copy(values = it.values + (key to value), unsure = it.unsure - key) }
+        draft = begun().let { it.copy(values = if (value.isEmpty() && it.isBare) it.values - key else it.values + (key to value), unsure = it.unsure - key) }
         if (ask.key == key || ask.same) ask = Ask(n = ask.n)
         doubt = false
     }
@@ -184,7 +193,9 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (reader.order != order) readAs(reader)
         // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
         if (over && draft.shopId != null) { openShop(); return false }
-        return when (val next = ready(draft, form, fields, checkAll(draft, form, fields, reader), numbers.save(), program.fixed)) {
+        // The person sees the record before a change of it goes out.
+        if (draft.isBare) { readAgain(); return false }
+        return when (val next = ready(draft, form, fields, checkAll(draft, form, fields, reader), numbers.save())) {
             is Go -> {
                 val origin = draft.origin ?: return post(next.entry)
                 val rest = line.news.value.mayBeIn(origin).filter { it != next.entry.id }
@@ -198,7 +209,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     /** False when a box that the old program needs is empty, or when the entry could not be kept. Then the form stays as it is and says so. */
     private fun post(entry: Mine): Boolean {
-        missing(entry, form, program)?.let { ask = Ask(key = it, n = ask.n + 1); return false }
+        missing(entry, form)?.let { ask = Ask(key = it, n = ask.n + 1); return false }
         val kept = try { line.post(entry) } catch (_: IllegalStateException) { trouble = if (entry.shopId != null && entry.shopId != line.shopId) Trouble.Elsewhere else Trouble.Failed; return false }
         if (!kept) { trouble = Trouble.Full; return false }
         // The draft went away with the same write. The form keeps nothing of it, so other words can never go under its number.
@@ -227,7 +238,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (shown != null && !draft.isEmpty) { shown = null; trouble = null; mayDouble = false } else fresh()
     }
     /** Not into another shop than the one where it was found. */
-    fun open(found: Found) { if (found.shopId == line.shopId && !over && found.turn.let { it == null || it == line.news.value.turn }) fresh(DraftEntry(asRead(found.row, form, order), found.row, shopId = found.shopId)) else trouble = if (over) Trouble.Failed else Trouble.Elsewhere }
+    fun open(found: Found) { if (line.news.value.shows(found) && !over) fresh(DraftEntry(asRead(found.row, form, order), found.row, shopId = found.shopId)) else trouble = if (over) Trouble.Failed else Trouble.Elsewhere }
 
     fun show(id: String) {
         shown = id
@@ -252,9 +263,12 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         val origin = originOf(entry).let { o -> Origin(o.kin, line.news.value.mayBeIn(o.copy(heirs = o.heirs - entry.id))) }
         val row: EditsRow = entry.row ?: return fresh(DraftEntry(words(entry), shopId = if (over) null else line.shopId, replaces = entry.id, origin = origin))
         fun open(record: RecordRow) = fresh(DraftEntry(asRead(record, form, order) + words(entry), record, shopId = entry.shopId, replaces = entry.id, origin = origin))
-        entry.record?.let { return open(it) }
-        val here = opened
-        about { l -> val found = l.find(row.key); if (here == opened) open(checkNotNull(found.find { it.row.key == row.key }).row.copy(rowVersion = row.rowVersion, hash = row.seenHash)) }
+        entry.record?.takeIf { it.values.isNotEmpty() }?.let { return open(it) }
+        val (here, turn) = opened to now.turn
+        about { l ->
+            val there = l.again(row.key).copy(rowVersion = row.rowVersion, hash = row.seenHash)
+            if (here == opened && l.still(entry, turn) != null) open(there)
+        }
     }
 
     /** Asks about an entry that nobody knows about, with the number that it always had. */
@@ -269,7 +283,11 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         about { l ->
             // The shop may not know this number, while the same words went out under another one too. Or the machine had this one in
             // its hands before, and then "no such number" is not the whole truth.
-            if (!l.isThere(entry.id)) { if (!entry.mayBeTyped && l.news.value.mayBeIn(originOf(entry)).all { it == entry.id }) l.since(turn) { again(entry) } else if (shown == entry.id) mayDouble = true }
+            if (!l.isThere(entry.id)) {
+                // The shop can have said something newer while this older answer was on its way.
+                val now = l.still(entry, turn) ?: return@about
+                if (!now.mayBeTyped && l.news.value.mayBeIn(originOf(now)).all { it == entry.id }) again(now) else if (shown == entry.id) mayDouble = true
+            }
             // The answer can have settled it. Then there is nothing to try again.
             else if (shown == entry.id && isOpen(entry.id)) mayDouble = true
         }.invokeOnCompletion { retrying -= entry.id }
@@ -287,14 +305,23 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         val entry = asKept(before)
         if (shown != entry.id) return
         // Written by an older app that did not ask for a box that 1994 needs. So the words go into the form, with that box asking.
-        missing(entry, form, program)?.let { key ->
+        missing(entry, form)?.let { key ->
+            val row = entry.row
+            if (row != null && entry.record?.values.isNullOrEmpty()) {
+                val turn = line.news.value.turn
+                about { l ->
+                    val now = l.again(row.key).copy(rowVersion = row.rowVersion, hash = row.seenHash)
+                    if (shown == entry.id && l.still(entry, turn) != null) { fresh(DraftEntry(asRead(now, form, order) + words(entry), now, shopId = entry.shopId, origin = originOf(entry))); ask = Ask(key = key, n = ask.n + 1) }
+                }
+                return
+            }
             fresh(DraftEntry(entry.record?.let { asRead(it, form, order) }.orEmpty() + words(entry), entry.record, shopId = entry.shopId, origin = originOf(entry)))
             ask = Ask(key = key, n = ask.n + 1)
             return
         }
         numbers.start()
         val (id, origin) = numbers.save() to originOf(entry)
-        post(entry.copy(id = id, noted = null, taken = false, last = null, lastAt = null, replaces = null, over = null, kin = origin.kin, heirs = line.news.value.mayBeIn(origin) + id))
+        post(entry.begin(id, entry.kind).copy(replaces = null, over = null, kin = origin.kin, heirs = line.news.value.mayBeIn(origin) + id))
     }
 
     /** A shop of one's own. When something of the shop before would go away, nothing happens until the person has seen what. */

@@ -8,7 +8,7 @@ import { openSession } from './session';
 import { loadWords } from './words';
 
 const memory = new Map<string, string>();
-const session = openSession(() => ({ getItem: (n) => memory.get(n) ?? null, setItem: (n, v) => void memory.set(n, v), removeItem: (n) => void memory.delete(n), key: (n) => [...memory.keys()][n] ?? null, get length() { return memory.size; } }));
+const session = openSession(() => ({ getItem: (n) => memory.get(n) ?? null, setItem: (n, v) => void memory.set(n, v), removeItem: (n) => void memory.delete(n) }));
 const store = openNow(atRest(true, [], 0));
 
 const no = () => Promise.reject(Error('A recording cannot do this'));

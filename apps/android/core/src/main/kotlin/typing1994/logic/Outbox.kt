@@ -19,10 +19,15 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import typing1994.contract.*
 
 /** The reply does not tell whether the database took the job. */
 open class UnclearAnswer(message: String) : Exception(message)
+/** Nobody can tell what the receipt said, but the state and its version could be read, and those are kept. */
+class DamagedAnswer(val job: JobInSnapshot) : UnclearAnswer("A job without a receipt that can be read")
+/** A newer word about the entry came while the call was on its way, so what the answer says of the entry is worth nothing. */
+class LateAnswer : UnclearAnswer("A newer word came first")
 /** The database has no job with this number in this shop. */
 class NoSuchJob : UnclearAnswer("No such job")
 /** The other side said no, with its own code or the number of the reply. */
@@ -37,13 +42,22 @@ class Refusal(val code: String?, val status: Int?, val word: Word? = null) : Exc
     }
 }
 
-fun cloudAnswer(data: JsonElement, id: String, kind: JobKind? = null): JobInSnapshot {
+/**
+ * What the shop says about this entry. The answer of another shop, kind or entry says nothing.
+ * Only a draft can be known under another number: when two phones send it, both get the one job that was accepted first.
+ */
+fun cloudAnswer(data: JsonElement, id: String, shopId: String, kind: JobKind? = null, draftId: String? = null): JobInSnapshot {
     if (data is JsonNull) throw NoSuchJob()
-    val answer = Contract.jobAnswer(data)
-    if (answer == null || answer.id != id || kind != null && answer.kind != kind) throw UnclearAnswer("Wrong job answer")
-    val receipt = answer.receipt
-    if (receipt != null && (receipt.place != Place.Cloud || receipt.jobId != id || receipt.kind != answer.kind)) throw UnclearAnswer("Wrong receipt")
-    return answer
+    val whole = Contract.jobAnswer(data)
+    // Without its receipt and its reason, which can be what is wrong with it.
+    val answer = whole ?: (data as? JsonObject)?.let { Contract.jobAnswer(JsonObject(it - "receipt" - "reason" - "queuePosition" + ("state" to JsonPrimitive("unsure")))) } ?: throw UnclearAnswer("Wrong job answer")
+    val same = if (answer.id == id) draftId == null || answer.draftId == null || answer.draftId == draftId else draftId != null && answer.draftId == draftId
+    if (!same || answer.shopId != shopId || kind != null && answer.kind != kind) throw UnclearAnswer("Wrong job answer")
+    val damaged = whole == null || answer.receipt != null && answer.receipt.place != Place.Cloud
+    val named = if (whole != null) answer.state else (data as JsonObject).state() ?: throw UnclearAnswer("Wrong job answer")
+    if (damaged) throw DamagedAnswer(JobInSnapshot(answer.id, answer.kind, JobState.Unsure, answer.stateVersion, unread = true, rights = answer.rightsVersion, named = named))
+    // The receipt did not fit into the answer, so nobody can tell what is in the file.
+    return if (answer.receiptTooLarge == true) answer.job.copy(state = JobState.Unsure, named = named) else answer.job
 }
 
 /**
@@ -69,7 +83,8 @@ enum class Added { New, Same, OtherBody }
  */
 interface LineStore {
     fun add(id: String, digest: String, body: String): Added
-    fun first(): Kept?
+    /** besides = the places that wait for a while, and the others go past them. */
+    fun first(besides: Set<Long> = emptySet()): Kept?
     fun mark(n: Long, step: Step)
     fun done(n: Long)
     fun fail(n: Long, reason: String)
@@ -105,13 +120,17 @@ internal fun permanentReason(error: Exception): String? {
 }
 
 internal sealed interface Delivered
-internal data class Answered(val answer: JobInSnapshot) : Delivered
+/** id = the number that this phone sent. */
+internal data class Answered(val id: String, val answer: JobInSnapshot) : Delivered
 internal data class Refused(val reason: String) : Delivered
 /** Refused, but an earlier try can have arrived. So the shop is asked before this is believed. */
 internal data class Doubted(val reason: String) : Delivered
 internal data class ReadIt(val error: Exception) : Delivered
 internal data object SendAgain : Delivered
 internal data class Later(val error: Exception) : Delivered
+
+/** An answer came, and it does not say how the entry stands. */
+private val Exception.isUnclear get() = this is UnclearAnswer || this is NotTheContract || this is SerializationException
 
 /** The shop does not know this phone any more. That tells nothing about an entry which went out before. */
 internal val SHOP_OVER = setOf(401, 403, 404, 410)
@@ -123,8 +142,9 @@ internal suspend fun deliverOne(kept: Kept, to: Delivery): Delivered {
     if (job.shopId != to.shopId) return Refused("Wrong shop")
     return try {
         val answer = if (kept.step.maySend) to.send(job) else to.read(job.id, job.shopId)
-        if (answer.id != job.id || answer.kind != job.kind) throw UnclearAnswer("Wrong job answer")
-        Answered(answer)
+        // Two phones can send one draft, and then the shop answers with the job that came first, under another number.
+        if (answer.id != job.id && job.draft == null || answer.kind != job.kind) throw UnclearAnswer("Wrong job answer")
+        Answered(job.id, answer)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -133,7 +153,7 @@ internal suspend fun deliverOne(kept: Kept, to: Delivery): Delivered {
             // Only "null" says that the shop does not know the number. A 404 can also mean that the shop itself is gone, and whatever else is
             // wrong with the question is no answer about the entry either.
             !kept.step.maySend -> if (e is NoSuchJob) SendAgain else Later(e)
-            e is UnclearAnswer || e is NotTheContract || e is SerializationException -> ReadIt(e)
+            e.isUnclear -> ReadIt(e)
             gone && kept.step == Step.Again -> Later(e)
             else -> permanentReason(e)?.let { if (kept.step == Step.New) Refused(it) else Doubted(it) } ?: Later(e)
         }
@@ -159,12 +179,15 @@ class Outbox(
     private val onChange: (Int, JobInSnapshot?) -> Unit = { _, _ -> },
     private val onError: (Exception) -> Unit = {},
     /** The shop has it. What it said goes to the entry in the same step that takes it out of the line, so no entry is ever in no list at all. */
-    private val onTaken: suspend (n: Long, answer: JobInSnapshot) -> Unit = { n, _ -> withContext(disk) { store.done(n) } },
+    private val onTaken: suspend (n: Long, id: String, answer: JobInSnapshot) -> Unit = { n, _, _ -> withContext(disk) { store.done(n) } },
 ) {
     private var online = online
     private var closed = false
     private var failures = 0
     private var pause: kotlinx.coroutines.Job? = null
+    /** Entries of which nobody can read what the shop says. Each waits by itself, and how often that happened. */
+    private val aside = mutableMapOf<Long, kotlinx.coroutines.Job>()
+    private val unclear = mutableMapOf<Long, Int>()
     private val lock = locks.computeIfAbsent(to.shopId) { Mutex() }
     private val writing = Mutex()
 
@@ -207,7 +230,7 @@ class Outbox(
         while (online && !closed && pause == null) {
             val kept = withContext(disk) {
                 // From here on nobody can know whether the shop has it, so that stands on the disk before it goes.
-                store.first()?.also { if (it.step.maySend && !closed) store.mark(it.n, Step.Sent) }
+                store.first(aside.keys)?.also { if (it.step.maySend && !closed) store.mark(it.n, Step.Sent) }
             } ?: return
             if (kept.step.maySend && !closed && online) changed(null) // From now on it counts as one that went out.
             // The person may have gone to another shop, or the network went, while the disk was busy.
@@ -227,11 +250,14 @@ class Outbox(
                     changed(null)
                 }
                 is Doubted -> { write { store.doubt(kept.n, result.reason) }; changed(null) }
-                is Later -> { retryLater(); onError(result.error) }
+                // The shop answered, and nobody can read what it says about this one. It stays an open question, it never goes out again because
+                // of that, and it holds nobody up.
+                is Later -> { if (kept.step == Step.Ask && result.error.isUnclear) putAside(kept.n) else retryLater(); onError(result.error) }
                 is Refused -> { write { store.fail(kept.n, result.reason) }; failures = 0; onError(Exception(result.reason)); changed(null) }
                 is Answered -> {
+                    unclear -= kept.n
                     // Without room the person still hears it now, and it is read once more later.
-                    try { onTaken(kept.n, result.answer) } catch (e: NoRoom) { changed(result.answer); throw e }
+                    try { onTaken(kept.n, result.id, result.answer) } catch (e: NoRoom) { changed(result.answer); throw e }
                     failures = 0
                     changed(result.answer)
                 }
@@ -241,8 +267,13 @@ class Outbox(
 
     private fun retryLater() {
         if (!online || closed) return
-        val ms = minOf(60_000L, 1000L shl minOf(failures++, 6))
+        val ms = wait(failures++)
         pause = scope.launch { delay(ms); pause = null; drain() }
+    }
+    private fun wait(failures: Int) = minOf(60_000L, 1000L shl minOf(failures, 6))
+    private fun putAside(n: Long) {
+        val times = unclear.merge(n, 1, Int::plus)!!
+        aside[n] = scope.launch { delay(wait(times - 1)); aside -= n; drain() }
     }
 
     /** The network came or went, or somebody wants it now. A pause ends in both cases. */
@@ -256,6 +287,7 @@ class Outbox(
     fun close() {
         closed = true
         pause?.cancel()
+        aside.values.forEach { it.cancel() }
     }
 
     /** After this no new entry can reach the disk. A send that is still on its way finds no row to change once the disk is wiped. */

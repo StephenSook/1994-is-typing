@@ -74,6 +74,13 @@ class Share(unittest.TestCase):
     def test_a_surname_as_label_and_key(self):
         self.refused(lambda f, m: f["fields"][0].update(oldLabel="Silva", key="silva"), "silva", "/form/fields/0/key")
 
+    def test_the_box_of_the_key_is_one_of_the_boxes(self):
+        ok, said = self.share(lambda f, m: f.update(file="CLIENTS.DBF", rowKey=dict(box="customer", picked=False)))
+        self.assertTrue(ok, said)
+
+    def test_a_surname_as_the_box_of_the_key(self):
+        self.refused(lambda f, m: f.update(file="CLIENTS.DBF", rowKey=dict(box="silva", picked=False)), "silva", "/form/rowKey/box")
+
     def test_a_piece_of_a_word_is_no_word(self):
         self.refused(lambda f, m: f.update(name="Custom"), "Custom\n", "/form/name")
 

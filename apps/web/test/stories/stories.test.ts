@@ -1,24 +1,24 @@
 // The shared stories: what this page says after the same things happened. The phones answer the same file. See packages/contract/stories/README.md.
-import { JobInSnapshot, type Vals } from '@1994/contract';
+import type { Form, JobInSnapshot, Role, Vals } from '@1994/contract';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import file from '../../../../packages/contract/stories/stories.json';
-import { sccv } from '../../src/app/programs/sccv';
+import { customer, sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';
 import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 41;
-interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals }
+const STORIES = 78;
+interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; question?: number; hiddenFor?: Partial<Record<string, Role[]>> }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
   asks?: boolean; sends?: number; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
 }
 const stories = file as unknown as Story[];
 const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'form', 'leftOut', 'notWithout'];
-const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'jobs', 'job', 'shop', 'words'];
+const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text', 'hiddenFor', 'question'];
 /** What a story can need that not every client has. This page has all of it. */
 const HAS = new Set(['old_shops']);
 /** The states of the page in the words of the file. */
@@ -57,9 +57,9 @@ it.each(stories)('$name', async (story) => {
   await own.quiet();
   let id = '';
   const phone = () => own.tab.phone;
-  /** The number of the entry in the place of its name, and then the job as the contract reads it. */
+  /** The number of the entry in the place of its name. What does not fit the contract goes to the page all the same. */
   const real = <T,>(value: T): T => JSON.parse(JSON.stringify(value).replaceAll('id:J', id)) as T;
-  const jobOf = (value: unknown) => JobInSnapshot.parse(real(value));
+  const jobOf = (value: unknown) => real(value) as JobInSnapshot;
   const type = async (values: Vals) => { for (const [key, value] of Object.entries(values)) await own.does(() => phone().change(key, value)); };
   const take = () => own.does(() => (phone().ended ? phone().intoNewShop() : phone().changeIt()));
   const heard = ({ hears }: Step) => ({ ...hears!, ...(hears!.job && { job: jobOf(hears!.job) }) });
@@ -74,12 +74,21 @@ it.each(stories)('$name', async (story) => {
         return;
       }
       case 'send': return own.send(heard(step));
+      case 'send_starts': return own.sendStarts();
+      case 'send_ends': return own.sendEnds(heard(step));
       case 'read': return own.read(heard(step));
-      case 'snapshot': return own.machine({ t: 'snapshot', seq: step.seq, headRev: step.headRev, eventNo: step.eventNo, power: 'on', paused: false, jobs: step.jobs!.map(jobOf) }, false);
+      case 'read_starts': return own.readStarts(id);
+      case 'read_ends': return own.readEnds(heard(step), step.question);
+      case 'snapshot': return own.machine({ t: 'snapshot', seq: step.seq, headRev: step.headRev, eventNo: step.eventNo, rightsVersion: step.rightsVersion ?? 1, power: 'on', paused: false, jobs: step.jobs!.map(jobOf) }, false);
       case 'event': {
         if (step.shop && step.shop !== 'other') throw Error(`A shop that this runner does not know: ${step.shop}`);
         return own.machine({ t: 'job', seq: step.seq, headRev: step.headRev, ...jobOf(step.job) }, !!step.shop);
       }
+      case 'form': {
+        const form: Form = { ...customer, fields: customer.fields.map((f) => ({ ...f, hiddenFor: step.hiddenFor![f.key] ?? f.hiddenFor })) };
+        return own.does(() => own.tab.now.set({ form }));
+      }
+      case 'noise': return own.noise(real(step.text!));
       case 'shop_ends': return own.end();
       case 'join': return own.join();
       case 'close': return own.close();
@@ -101,7 +110,7 @@ it.each(stories)('$name', async (story) => {
   if (story.say) {
     expect(now.get().mine.map((m) => m.id), 'the entry is in the list').toContain(id);
     const { key, title } = statusOf(now.get(), id, words, sccv);
-    const say = title === words.t('checkArrived') ? 'sent_no_answer' : SAY[key] ?? key;
+    const say = title === words.t('sentNoAnswer') ? 'sent_no_answer' : SAY[key] ?? key;
     expect(say, story.about).toBe(story.say);
     if (phone().entry?.id === id) expect(phone().status?.title).toBe(title);
     // Nothing else on the page knows of a saved entry when the form does not.

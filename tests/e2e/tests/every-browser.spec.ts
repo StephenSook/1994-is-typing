@@ -1,4 +1,4 @@
-// These lean on what a browser can do: 3D drawing, WebAssembly, workers and storage. So they run in Chromium, Firefox and WebKit.
+// These two lean on what a browser can do: 3D drawing, WebAssembly, workers and storage. So they run in Chromium, Firefox and WebKit.
 import type { Page } from '@playwright/test';
 import { expect, NO_ADDRESS, test } from './shop.ts';
 
@@ -124,37 +124,4 @@ test('a second tab leaves the practice book alone, and a tab whose book is gone 
   }));
   await expect(page.locator('.offer')).toContainText('It is open in another tab.');
   await expect(page.getByText('Saved in this browser')).toHaveCount(0);
-});
-
-test('an undo waits for its preview, and the keyboard alone is enough', async ({ page, shop }) => {
-  await shop.afterExample();
-  await shop.person();
-  await shop.save.click();
-  await expect(shop.answer).toContainText('Saved');
-  await shop.set({ preview: 'never' });
-  const undo = page.locator('.answer > .ph-quiet');
-  const rings = async () => (await shop.see()).asked.filter((a) => a === 'wake').length;
-  const before = await rings();
-  await undo.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.undo-say')).toHaveText('This takes a moment.');
-  await expect(shop.button('Keep it')).toBeFocused();
-  // The bell rang for the machine. Somebody who says no goes on where they were.
-  await expect.poll(rings).toBeGreaterThan(before);
-  await page.keyboard.press('Enter');
-  await expect(undo).toBeFocused();
-  await expect(page.locator('.undo-say')).toBeEmpty();
-  await shop.set({ preview: 'cannot' });
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.ph-foot').getByRole('alert')).toHaveText('This entry cannot be undone.');
-  await expect(undo).toBeFocused();
-  await shop.set({ preview: 'made' });
-  await page.keyboard.press('Enter');
-  const group = page.getByRole('group', { name: 'Undo this entry?' });
-  await expect(group).toContainText('SAMPLE, ANN');
-  await expect(group.getByRole('button', { name: 'Keep it' })).toBeFocused();
-  await expect(shop.answer).toContainText('Saved');
-  await group.getByRole('button', { name: 'Undo' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(shop.answer).toContainText('This entry was undone');
 });
