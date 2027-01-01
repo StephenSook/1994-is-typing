@@ -47,3 +47,13 @@ it('says on every card that it is an earlier run, so a stored pass is not read a
   expect(cards.some((c) => c.includes('Learned. Every check passed.'))).toBe(true);
   for (const card of cards) expect(card).toContain('Earlier run on our computer');
 });
+
+it('says "every check passed" only where the record of the bad row says so in full', () => {
+  // Red before: the card of the cash register said it, and its record says that the reader could not read the file after the bad row.
+  const tried = readTried();
+  expect(tried.filter((t) => t.unsure).map((t) => t.id)).toEqual(['dhpos']);
+  const card = (id: string) => renderToStaticMarkup(createElement(Others, { tried: tried.filter((t) => t.id === id), words: say('en', en) }));
+  expect(card('dhpos')).toContain('Learned. Something is not proven.');
+  expect(card('dhpos')).not.toContain('Every check passed');
+  expect(card('sccv')).toContain('Every check passed');
+});

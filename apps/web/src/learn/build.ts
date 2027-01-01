@@ -15,17 +15,21 @@ export interface Tried {
   ourOwn?: true;
   /** A part of the bad record stayed in the file of its copy. */
   unfinished?: true;
+  /** The record does not say in full that the bad record was refused. Then the card does not say that every check passed. */
+  unsure?: true;
 }
 interface Row {
   program: string; published: boolean;
   final: {
-    saved: string; unseen: string; badFate?: string; understood: { bytes: number; of: number } | null; boxes: { found: number; withColumn: number };
+    saved: string; unseen: string; badRecord: string | null; badFate?: string; understood: { bytes: number; of: number } | null; boxes: { found: number; withColumn: number };
     givenByPerson: { keysToTheForm: number; keysToShowARecord: number; answers: number; texts: number; layout: boolean };
   };
 }
 
 const repo = resolve(import.meta.dirname, '../../../..');
 const read = (path: string): unknown => JSON.parse(readFileSync(resolve(repo, path), 'utf8'));
+/** The only words of a record that stand for a clean refusal. Every other text, also one that we do not know yet, is no proof. */
+const CLEAN = /^refused: its box did not take letter \d+ of \d+$/;
 /** "5 of 5". A test that was never reached has no count. */
 const count = (text: string): [number, number] | null => { const m = /^(\d+) of (\d+)$/.exec(text); return m && [Number(m[1]), Number(m[2])]; };
 
@@ -42,12 +46,13 @@ export function readTried(): Tried[] {
   const { product, evaluation, practice } = read('docs/results/finder.json') as Record<'product' | 'evaluation' | 'practice', Row[]>;
   const { programs } = read('docs/proof/numbers.json') as { programs: { id: string; name: string; country: string; year: number; home: string }[] };
   const rows = [...product, ...evaluation.filter((e) => !product.some((p) => p.program === e.program)), ...practice];
-  return rows.map(({ program, published, final: { saved, unseen, badFate, understood, boxes, givenByPerson: g } }): Tried => {
+  return rows.map(({ program, published, final: { saved, unseen, badRecord, badFate, understood, boxes, givenByPerson: g } }): Tried => {
     const known = programs.find((p) => p.id === program);
     const own = /^own-(.)(.*)/.exec(program);
     return {
       id: program, name: known?.name ?? (own ? `${own[1]!.toUpperCase()}${own[2]}` : program.toUpperCase()), country: known?.country, year: known?.year, home: known?.home,
-      ...(program === 'chessclub' && readBlind()), ...(own && { ourOwn: true }), ...(badFate === 'unfinished' && { unfinished: true }), learned: published,
+      ...(program === 'chessclub' && readBlind()), ...(own && { ourOwn: true }), ...(badFate === 'unfinished' && { unfinished: true }),
+      ...(published && !(badFate ? badFate === 'refused' : CLEAN.test(badRecord ?? '')) && { unsure: true }), learned: published,
       test: count(saved), unseen: count(unseen), bytes: understood && [understood.bytes, understood.of], boxes: [boxes.withColumn, boxes.found],
       person: { keys: g.keysToTheForm + g.keysToShowARecord, answers: g.answers, texts: g.texts, layout: g.layout },
     };
