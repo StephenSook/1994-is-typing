@@ -4,7 +4,7 @@ set search_path = tap, public;
 create function cases.setup() returns void language sql as $$ select t.program(); select t.keys() $$;
 
 create function t.copy(shop uuid, m t.machine, object text default null, new_sha text default null) returns jsonb language sql as $$
-  select public.machine_copy(shop, m.fence, m.secret, t.gate(), object, new_sha)
+  select public.machine_copy(shop, m.fence, m.secret, m.runner, t.gate(), object, new_sha)
 $$;
 
 create function cases.machine_reaches_only_the_copies_of_its_shop() returns setof text language plpgsql as $$
@@ -19,10 +19,10 @@ begin
   select c.object into v_own from private.copies c where c.shop_id = a.id and c.rev = 1;
   return next is(t.copy(a.id, m, v_own), jsonb_build_object('object', v_own, 'objectVersion', 'v1'), 'its head, with the very version that was checked');
   return next is(t.copy(a.id, m, 'programs/sccv/start') ->> 'objectVersion', 'v0', 'the book it began with');
-  return next throws_ok(format('select t.copy(%L, %L, %L)', b.id, o, v_own), 'PT404', null, 'not the copy of another shop');
+  return next throws_ok(format('select t.copy(%L, %L, %L)', b.id, o, v_own), 'PT422', null, 'not the copy of another shop');
   return next throws_ok(format('select t.copy(%L, %L, %L)', a.id, o, v_own), 'PT403', null, 'not as another machine');
-  return next throws_ok(format('select t.copy(%L, %L)', a.id, m), 'PT404', null, 'not without a name');
-  return next throws_ok(format('select public.machine_copy(%L, %s, %L, %L, %L)', a.id, m.fence, m.secret, t.checker(), v_own), 'PT403', null, 'and only through the Gatekeeper');
+  return next throws_ok(format('select t.copy(%L, %L)', a.id, m), 'PT422', null, 'not without a name');
+  return next throws_ok(format('select public.machine_copy(%L, %s, %L, 1, %L, %L)', a.id, m.fence, m.secret, t.checker(), v_own), 'PT403', null, 'and only through the Gatekeeper');
   return next is(t.copy(a.id, m, new_sha => repeat('a', 64)) ->> 'object', 'shops/' || a.id || '/' || repeat('a', 64), 'a new copy goes into the folder of its shop');
   return next throws_ok(format('select t.copy(%L, %L, null, %L)', a.id, m, '../' || repeat('a', 61)), 'PT422', null, 'and nowhere else');
   return next throws_ok(format('select t.copy(%L, %L, %L, %L)', a.id, m, v_own, repeat('a', 64)), 'PT422', null, 'one thing at a time');
