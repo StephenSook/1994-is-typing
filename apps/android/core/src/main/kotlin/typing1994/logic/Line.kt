@@ -521,6 +521,8 @@ class Line(
         val line = ensureShop() ?: return true // It waits for the person, not for the network.
         moveWaiting(line)
         line.setOnline(!deleting)
+        // Something is left. When the shop is over, no wake helps it, and only the door knows that for sure.
+        if (line.count() > 0) try { door() } catch (e: CancellationException) { throw e } catch (_: Exception) { if (state.value.link == Link.Ended) return true }
         return line.count() == 0 && session.waiting().none { !it.held && !session.unasked(it) }
     }
 

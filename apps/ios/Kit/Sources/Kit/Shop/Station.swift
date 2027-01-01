@@ -787,7 +787,13 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// before it slept. One round for everything that waits.
   public func sendWaiting() async {
     guard !deleting, link != .ended else { return }
+    let turn = turn
     await outbox?.setOnline(true)
+    guard let backend, let left = try? await outbox?.count(), left > 0, turn == self.turn, link != .ended else { return }
+    // Something is left. When the shop is over, no wake helps it, and only the door knows that for sure.
+    do { _ = try await backend.door() } catch let error as ServerError where Outcome.shopOver.contains(error.status) {
+      if turn == self.turn { end() }
+    } catch { }
   }
   /// The app is on the screen again, so the line goes on.
   public func sendAgain() async { await outbox?.setOnline(mayGoOut) }

@@ -152,6 +152,24 @@ class LineTest {
         assertEquals(1, line.news.value.unanswered)
     }
 
+    /** The phone does not know yet that its shop is over. Its door says so, and then nothing wakes the app for it again. */
+    @Test fun `a wake for a shop that ended is the last one`() = runTest {
+        server()
+        session().enter(guest)
+        session().keep(entry())
+        answers["add_job"] = { throw OFFLINE }
+        assertFalse("the control", line().sendWaiting())
+        for (name in listOf("door", "add_job", "read_job")) answers[name] = { Reply(401, "{}") }
+        val line = line()
+        assertTrue(line.sendWaiting())
+        assertEquals(Link.Ended, line.news.value.link)
+        assertEquals(listOf(entry().id), line.news.value.mine.map { it.id })
+        assertEquals(1, line.news.value.unanswered)
+        asked.clear()
+        assertTrue(line.sendWaiting())
+        assertTrue(asked.isEmpty())
+    }
+
     @Test fun `a full phone does not promise to keep it`() = runTest {
         val line = line(null)
         keep.full = true

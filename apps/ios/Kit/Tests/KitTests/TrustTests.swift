@@ -92,6 +92,24 @@ private let invitation = "abcd-1234"
     #expect(two.station.unanswered == 1)
   }
 
+  /// The system has started the app without a screen, and the phone does not know yet that its shop is over.
+  @Test(arguments: [401, 410]) func a_wake_for_a_shop_that_ended_is_the_last_one(_ status: Int) async throws {
+    let two = try Two()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    two.instead["add_job"] = { _ in throw URLError(.networkConnectionLost) }
+    let (_, id) = try await two.save()
+    await until { two.sent().count == 1 }
+    for name in ["door", "add_job", "read_job"] { two.instead[name] = { _ in (Data(), status) } }
+    try two.world.restart()
+    await two.station.look(false)
+    await two.station.begin()
+    await two.station.sendWaiting()
+    await until { !two.station.sendsLater }
+    #expect(!two.station.sendsLater && two.station.link == .ended)
+    #expect(two.station.mine.map(\.id) == [id] && two.station.unanswered == 1)
+  }
+
   // MARK: 1. The same number never carries other words
 
   @Test func after_a_save_the_form_cannot_put_other_words_under_the_same_number() async throws {
