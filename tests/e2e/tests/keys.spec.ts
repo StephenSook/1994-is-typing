@@ -162,16 +162,20 @@ test.describe('room', () => {
     await expect(page.locator('.win[data-front]')).toHaveId('win-proof');
   });
 
-  test('Power cancels the pending drawer, so nothing opens behind its question', async ({ page, shop }) => {
-    await shop.afterExample();
-    await page.locator('[data-thing=drawer]').evaluate(el => {
-      (el as HTMLElement).click();
-      document.querySelector<HTMLElement>('[data-thing=power]')!.click();
+  // The power strip can be pressed in two places: the thing in the room, and its tape under the monitor.
+  for (const place of ['[data-thing=power]', '[data-tape=power]']) {
+    test(`Power cancels the pending drawer, so nothing opens behind its question: ${place}`, async ({ page, shop }) => {
+      await shop.afterExample();
+      await page.locator('[data-thing=drawer]').evaluate((el, power) => {
+        (el as HTMLElement).click();
+        document.querySelector<HTMLElement>(power)!.click();
+      }, place);
+      await page.waitForTimeout(500);
+      await expect(page.locator('#win-files')).toHaveCount(0);
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await expect(page.getByRole('alertdialog').getByRole('button').first()).toBeFocused();
     });
-    await page.waitForTimeout(500);
-    await expect(page.locator('#win-files')).toHaveCount(0);
-    await expect(page.getByRole('alertdialog')).toBeVisible();
-  });
+  }
 
   test('sitting down cancels the drawer and it can be opened again', async ({ page, shop }) => {
     await shop.afterExample();

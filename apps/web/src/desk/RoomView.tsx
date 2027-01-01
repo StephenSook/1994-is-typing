@@ -103,8 +103,10 @@ export default function RoomView(p: RoomViewProps) {
     setDrawer(true);
     pending.current = setTimeout(() => open('files'), room?.stats().mode === 'live' ? DRAWER_MS : 0);
   };
+  // The one way to the power question. Without it the drawer would open its window behind the question.
+  const power = p.onCut && (() => { closeDrawer(); p.onCut?.(); });
   const act: Partial<Record<RoomAction, (() => void) | undefined>> = {
-    cat: () => { room?.touchCat(); pet(); }, night: () => p.onNight(!night), power: p.onCut && (() => { closeDrawer(); p.onCut?.(); }), drawer: openDrawer,
+    cat: () => { room?.touchCat(); pet(); }, night: () => p.onNight(!night), power, drawer: openDrawer,
     receipt: () => open('proof'), papers: () => open('line'), bell: () => { room?.ring(); p.onBell(); },
     clock: () => setSays({ thing: 'clock', words: new Date().toLocaleString(said.lang, { weekday: 'long', hour: 'numeric', minute: '2-digit' }) }),
   };
@@ -125,7 +127,7 @@ export default function RoomView(p: RoomViewProps) {
         {/* On a phone the same old screen stands above the form, so nobody has to hear it twice. */}
         <div className="room-glass" aria-hidden={under || undefined} style={glassAt(at, rest, zoom)} onClick={standing && !under ? lean : undefined}>{glass}</div>
         {p.root && at.twoScreens && <Ride at={at} standing={standing} root={p.root} />}
-        {!under && <Tapes {...p} place={{ transform: `translate(${at.tapes.x}px, ${at.tapes.y}px) scale(${Math.max(1, at.tapes.height / 44)})` }} />}
+        {!under && <Tapes {...p} onCut={power} place={{ transform: `translate(${at.tapes.x}px, ${at.tapes.y}px) scale(${Math.max(1, at.tapes.height / 44)})` }} />}
         {still && standing && room?.buttons().map(({ action, box, inView }) => {
           const name = THINGS[action];
           return name && inView && (
@@ -147,7 +149,7 @@ export default function RoomView(p: RoomViewProps) {
         {...facts} width={width} height={height} night={night} view={standing ? 'desk' : 'screen'} drawer={drawer ? 'open' : 'closed'}
         onEvent={hear} onRoom={setRoom} live={under ? 'never' : 'auto'} style={{ background: 'none' }}
       >{over}</RoomBehind>
-      {under && <Tapes {...p} onLook={open} />}
+      {under && <Tapes {...p} onCut={power} onLook={open} />}
     </div>
   );
 }
