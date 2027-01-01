@@ -13,7 +13,7 @@ type Screen = {
   table: string;
 };
 
-const OVER: ReadonlySet<string> = new Set(['saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']);
+export const OVER: ReadonlySet<string> = new Set(['saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']);
 /** Was this record read before it grew too large to be told? Then that is not the present any more. */
 export const isOld = (page: Pick<Page, 'large'> | null, key: string, at = Infinity) => !!page && at < Math.max(page.large.get(key) ?? 0, page.large.get('') ?? 0);
 export const settled = (job: JobInSnapshot | undefined) => !!job && OVER.has(job.state);

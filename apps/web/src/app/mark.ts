@@ -1,4 +1,5 @@
 // What stays of a proof when its receipt has to go: that this entry was saved, or taken back, and when. No value of the book is in it.
+import { OVER } from '../phone/page';
 import type { Mine } from '../session';
 import { elsewhere, jobOf, practising, provenBy, savedBy, settled, type Now } from './now';
 
@@ -9,7 +10,8 @@ import { elsewhere, jobOf, practising, provenBy, savedBy, settled, type Now } fr
 export function markOf(now: Now, { id, taken, proven }: Mine, at: number): number | undefined {
   const job = jobOf(now, id);
   // A late answer shows nothing, but a word against the proof is in the book, and it ends the mark.
-  if (!practising(now) && (now.page?.book.get(id)?.state ?? 'saved') !== 'saved') return undefined;
+  const word = practising(now) ? undefined : now.page?.book.get(id)?.state;
+  if (word && word !== 'saved' && OVER.has(word)) return undefined;
   if (!job || practising(now)) return proven;
   if (savedBy(now, job)) return taken ? proven ?? at : proven;
   const silent = !settled(job) || (job.state === 'saved' && (provenBy(now, job) !== 'unsure' || !!job.receipt?.hidden.length || job.receipt?.restricted));

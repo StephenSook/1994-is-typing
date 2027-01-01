@@ -240,4 +240,7 @@ it('an older word takes no proof away, and a newer one does', () => {
   const at = (job: Partial<JobInSnapshot>) => markOf({ ...atRest(true, [entry], 0), page: { ...initial(SHOP), needSnapshot: false, jobs: new Map([[ID, { id: ID, kind: 'add', stateVersion: 1, ...job } as JobInSnapshot]]) } }, entry, 9);
   expect([at({ state: 'waiting' }), at({ state: 'checking', stateVersion: 3 })]).toEqual([7, 7]);
   expect([at({ state: 'undone', stateVersion: 5 }), at({ state: 'refused', stateVersion: 5 })]).toEqual([undefined, undefined]);
+  // The same when this page knows only how far it was: another tab of this browser can have heard the rest of it, and wrote down the proof.
+  const known = (state: 'waiting' | 'checking' | 'undone') => markOf({ ...atRest(true, [entry], 0), page: { ...initial(SHOP), needSnapshot: false, book: new Map([[ID, { version: 1, state }]]) } }, entry, 9);
+  expect([known('waiting'), known('checking'), known('undone')]).toEqual([7, 7, undefined]);
 });
