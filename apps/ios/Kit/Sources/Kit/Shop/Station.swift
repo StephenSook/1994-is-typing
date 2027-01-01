@@ -684,6 +684,8 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   /// Is it an entry of the shop of now? What this shop says under the same number is never about one of another shop.
   private func isHere(_ entry: Entry) -> Bool { shop != nil && entry.shopId == shop?.shopId }
+  /// Between two shops the entries of the one before still stand in the list for a moment. Their numbers are nothing for the shop of now.
+  private func isOfAnother(_ id: String) -> Bool { mine.contains { $0.id == id && $0.shopId != nil && !isHere($0) } }
   /// After every word and every answer: what is known now goes to the lists, the disk and the lock screen, and whatever is due is asked.
   private func settle() {
     sameRights()
@@ -822,8 +824,10 @@ public struct Found: Sendable, Equatable, Identifiable {
     }
   }
   private func ask(_ id: String, _ backend: Backend) {
-    let number = book.ask(id, clock.steady(), clock.now()), kind = mine.first { $0.id == id }?.kind
+    let number = book.ask(id, clock.steady(), clock.now()), kind = mine.first { $0.id == id }?.kind, session = session
     Task {
+      // It runs a moment later. The phone can be in the next shop by then, and would ask that one.
+      guard session == self.session else { return }
       do { answered(number, id, try await backend.readJob(id, kind: kind)) } catch Unclear.noSuchJob { answered(number, id, nil) } catch Unclear.damaged(let said) { answered(number, id, said) } catch {
         guard book.waits(number) else { return }
         if book.fails(number, clock.steady(), after: (error as? ServerError)?.after ?? 0) { answer(id, .failure(error)) }
@@ -858,6 +862,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// Asks about one entry as soon as the book allows it. Returns when an answer came that counts, and throws when none came.
   func question(_ id: String) async throws -> JobInSnapshot {
     guard backend != nil, shop != nil, link != .ended else { throw Misuse.noShop }
+    guard !isOfAnother(id) else { throw Misuse.anotherShop }
     // Nobody is asked without a network, and that can take hours. Whoever wanted to know hears so at once.
     guard !phone.offline || woken else { throw Self.noAnswer }
     return try await withCheckedThrowingContinuation {
@@ -879,6 +884,8 @@ public struct Found: Sendable, Equatable, Identifiable {
       Task {
         var result: Result<JobInSnapshot, any Error>, said: JobInSnapshot?
         do {
+          // It runs a moment later. What was meant for one shop never goes out to the next one.
+          guard session == self.session else { throw Misuse.anotherShop }
           said = try await run()
           result = .success(said!)
         } catch {
@@ -903,6 +910,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// "Try again" for an entry of which nobody knows the outcome. It asks with the same number, so nothing can be typed twice.
   public func ask(_ id: String) async throws {
     guard link != .ended else { throw Misuse.noShop }
+    guard !isOfAnother(id) else { throw Misuse.anotherShop }
     book.tryAgain(id, clock.steady())
     guard line[id] != nil else {
       _ = try await question(id)

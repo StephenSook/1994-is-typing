@@ -422,6 +422,26 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     await until { world.station.unanswered == 0 }
     #expect(sentTo(world) == [other.shopId])
   }
+  /// A tap can still be under way when the phone is in the next shop already, and its entries are not read yet.
+  @Test func a_shop_is_never_asked_about_an_entry_of_the_shop_before() async throws {
+    let (world, other) = try world()
+    try await world.station.openGuestShop()
+    let form = await save(world, "Maria"), id = form.shown!
+    await until { world.station.unanswered == 0 }
+    func asked(_ shop: String) -> Int { world.server.calls.count { $0.path == "read_job" && $0.body["shop_id"]?.text == shop } }
+    Task { try? await world.station.ask(id) }
+    await until { asked(world.guest.shopId) > 0 }
+    var late = 0
+    world.station.onForget = {
+      late += 1
+      Task { try? await world.station.ask(id) }
+      Task { _ = try? await world.station.isThere(id) }
+      for _ in 0..<50 { await Task.yield() }
+    }
+    try await world.station.join("abcd-1234", losing: world.station.atStake())
+    for _ in 0..<50 { await Task.yield() }
+    #expect(late == 1 && world.station.shop == other && asked(other.shopId) == 0)
+  }
   @Test func an_entry_from_before_any_shop_asks_before_it_goes_to_a_joined_one() async throws {
     let (world, other) = try world()
     let form = await save(world, "Maria")

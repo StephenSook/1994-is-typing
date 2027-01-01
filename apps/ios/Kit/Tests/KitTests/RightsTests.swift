@@ -18,10 +18,12 @@ import Testing
     print("RIGHTS runs \(runs) seen \(seen.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
     for (what, seeds) in bad.sorted(by: { $0.key < $1.key }) { Issue.record("\(what): \(seeds.count) runs, seeds \(seeds.prefix(12))") }
     guard runs >= 300 else { return }
-    for what in ["saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "asked before an answer", "said on the line", "another state in an answer", "damaged", "another state beside a damaged receipt", "unreadable",
+    for what in ["saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "said on the line", "another state in an answer", "damaged", "another state beside a damaged receipt", "unreadable",
                  "another person in the same shop", "picture of lower rights", "a no", "a no with the door under way", "values shown", "values hidden"] {
       #expect(seen[what, default: 0] > 0, "never happened: \(what)")
     }
+    // It comes about once in 250 walks, so 300 of them can be without one. The shared stories about late answers hold it every time.
+    if runs >= 3000 { #expect(seen["asked before an answer", default: 0] > 0) }
   }
 }
 
@@ -162,6 +164,7 @@ import Testing
       shops[at]!.jobs[id] = JobInSnapshot(id: id, kind: .undo, state: .waiting, stateVersion: 1, queuePosition: 0)
       answer = said(id, at)
     case "read_job":
+      if shops[at]!.jobs[text("job_id")] == nil, shops.contains(where: { $0.key != at && $0.value.jobs[text("job_id")] != nil }) { fail("G a shop is asked about an entry of another one") }
       answer = said(text("job_id"), at)
       if let old = answers[text("job_id")]?.randomElement(using: &dice), dice.chance(25) { saw("old answer"); answer = old }
       else if let now = answer, !calm, now.job.stateVersion > 1, living.chance(10) { saw("another state in an answer"); answer?.job = another(now.job) }
