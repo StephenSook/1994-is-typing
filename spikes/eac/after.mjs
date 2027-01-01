@@ -2,6 +2,7 @@
 //   pnpm exec node spikes/eac/after.mjs runs     the cash register counts something in KEYSHOP.POS at 0 and at 627: what comes after 255?
 //   pnpm exec node spikes/eac/after.mjs later    the same register: the number 10000, the day after a sale, and our entry after a sale
 //   pnpm exec node spikes/eac/after.mjs rounds   the same register after 19999 and after 32766 starts and sales
+//   POSCONFG=FILE pnpm exec node spikes/eac/after.mjs shops    the same register: long names of the shop, typed into its own setup program
 //   pnpm exec node spikes/eac/after.mjs names    Camera 3, two members with one name: does the second get its key when the first goes away?
 // Each step is kept in crates/check/tests/saves/. `from` names the save before it, and `set` the bytes that we put in ourselves before the start.
 // `sizes` has the new length of a file that grew, shrank or is new. A name that ends with a slash is a folder.
@@ -145,6 +146,46 @@ async function rounds() {
   console.log('the round after 19999:', round);
   await row('round-3', [[0, [0xce, 0x0a]], [79, [round === 2 ? 3 : round]], [627, [0xfe, 0x7f]]], [false, false]);
 }
+/** Names of a shop, typed into the setup program of the register itself. It is not in this repo, because one of its pages shows the private address
+ *  of the maker. POSCONFG=FILE names it, from the package that programs/dhpos/SOURCE.md links to. Then the register starts once. */
+async function shops() {
+  const p = register();
+  const SETUP = 'POSCONFG.EXE';
+  const setup = { ...p, fixed: [...p.fixed, [SETUP, readFileSync(process.env.POSCONFG)]] };
+  const places = (files) => ({ 'POLE.DAT 0 to 39': hex(of(files, 'POLE.DAT').subarray(0, 40)), 'KEYSHOP.POS 26 to 51': hex(of(files, 'KEYSHOP.POS').subarray(26, 52)) });
+  const texts = (files) => [of(files, 'POLE.DAT').subarray(0, 40), of(files, 'KEYSHOP.POS').subarray(26, 52)].map((b) => `[${[...b].map(toLetter).join('')}]`).join(' ');
+  for (const [id, name] of [['20', 'SAMPLE SHOP MNOPQRST'], ['21', 'SAMPLE SHOP MNOPQRSTU'], ['26', 'SAMPLE SHOP MNOPQRSTUVWXYZ'], ['space', ' SAMPLE SHOP B']]) {
+    const before = p.clean.map(([n, b]) => [n, Buffer.from(b)]);
+    let book;
+    const pc = await computer([...setup.fixed, ...before], SETUP, { toByte, toLetter });
+    try {
+      for (let i = 0; i < 7; i++) { await wait(900); await pc.still(); await pc.key('Enter'); }
+      await pc.shows('Passwords & Name');
+      for (const k of ['Right', 'Down', 'Down', 'Down', 'Tab', 'Enter', 'Enter']) { await wait(900); await pc.still(); await pc.key(k); }
+      await pc.shows('REGISTER NAME:');
+      await pc.type(name);
+      const box = line(await pc.still(), 'REGISTER NAME:');
+      await pc.key('Esc');
+      await pc.shows('Passwords & Name');
+      await wait(900);
+      const top = line(await pc.still(), 'Register name');
+      await pc.key('F1');
+      await wait(2500);
+      const end = (await pc.still()).lines.map((l) => l.trim()).filter(Boolean).slice(-2);
+      const disk = (await settled(pc)).map(([n, b]) => [n, Buffer.from(b)]);
+      console.log(texts(before), texts(disk), box, '|', top, '|', end);
+      book = keep(`dhpos-name-${id}-1`, { from: 'the clean book', did: [`the setup program of the register, page "Passwords & Name", the name "${name}" over the old one, Esc, F1`, 'the computer is switched off'], saw: [box, top] },
+        setup.fixed, before, disk, { name, before: places(before), after: places(disk) });
+    } finally { await pc.close(); }
+    const on = await open(p, book);
+    try {
+      const saw = (await on.still()).lines.filter((l) => l.includes('SAMPLE')).slice(0, 2).map((l) => l.trim());
+      const disk = (await settled(on)).map(([n, b]) => [n, Buffer.from(b)]);
+      console.log(texts(disk), saw);
+      keep(`dhpos-name-${id}-2`, { from: `dhpos-name-${id}-1`, did: [START, 'the computer is switched off'], saw }, p.fixed, book, disk, { name, before: places(book), after: places(disk) });
+    } finally { await on.close(); }
+  }
+}
 async function later() {
   const p = register();
   await rows(p)('9998', [0x0e, 0x27], [false, false, false]);
@@ -258,6 +299,6 @@ async function names() {
 }
 
 let bad = 0;
-try { await { runs, later, rounds, names }[process.argv[2]](); } catch (error) { bad++; console.log('STOPPED', error.stack); }
+try { await { runs, later, rounds, shops, names }[process.argv[2]](); } catch (error) { bad++; console.log('STOPPED', error.stack); }
 await end();
 process.exit(bad);
