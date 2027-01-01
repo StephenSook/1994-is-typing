@@ -13,8 +13,9 @@ import type { Owner } from './upload';
 export type Problem = 'tooBig' | 'twoFolders' | 'noFiles' | 'noSample' | 'cannotRead' | 'noReader' | 'notText' | 'noScreen';
 /** What came out of one drop. The files themselves are let go as soon as they are read. `sample`: it is a program of ours and not theirs. */
 export type Read<T> = { state: 'none' } | { state: 'reading'; sample?: Sample } | { state: 'problem'; problem: Problem; sample?: Sample } | { state: 'read'; name: string; n: number; bytes: number; got: T; sample?: Sample };
-/** `mine`: what the person had before a sample took its place. It comes back when the sample goes. */
-export interface Shop { folder: Read<Examined>; program?: string; answers: Answers; owner: Owner; screen: Read<Finding[]>; cleared: boolean; mine?: Shop }
+/** `mine`: what the person had before a sample took its place. It comes back when the sample goes. `left`: a folder of theirs was still being read then.
+    It is let go, but the answers were given for it and for no other one. */
+export interface Shop { folder: Read<Examined>; program?: string; answers: Answers; owner: Owner; screen: Read<Finding[]>; cleared: boolean; mine?: Shop; left?: true }
 export const sampleOf = (read: Read<unknown>) => (read.state === 'none' ? undefined : read.sample);
 
 export const nobody = (): Owner => ({ maker: '', country: '', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, drive: '' });
@@ -28,7 +29,7 @@ export function given({ answers, owner, screen }: Shop): boolean {
 
 /** A file that was still being read is let go. */
 const still = <T,>(read: Read<T>): Read<T> => (read.state === 'reading' ? { state: 'none' } : read);
-const putAway = (s: Shop): Shop => s.mine ?? { ...s, folder: still(s.folder), screen: still(s.screen), cleared: false };
+const putAway = (s: Shop): Shop => s.mine ?? { ...s, folder: still(s.folder), screen: still(s.screen), cleared: false, ...(s.folder.state === 'reading' && { left: true as const }) };
 /** What was said about a sample goes with it. That is told only when nothing of the person's own comes back. */
 const back = (s: Shop): Shop => (s.mine ? { ...s.mine, cleared: given(s) && !given(s.mine) } : s);
 
@@ -52,7 +53,8 @@ export function useShop(reader: Reader) {
     // A sample is never the person's own shop, so nothing of theirs may stand on its sheet.
     if (sample) { begin('screen'); set((s) => ({ ...empty({ state: 'reading', sample }), mine: putAway(s) })); }
     else if (shop.mine) { begin('screen'); set(back); }
-    const first = (shop.mine ?? shop).folder.state === 'none';
+    const own = shop.mine ?? shop;
+    const first = own.folder.state === 'none' && !own.left;
     if (first && !sample) change({ folder: { state: 'reading' } });
     const n = first || sample ? begin('folder') : fresh({ state: 'reading' });
     const gone = () => at.current.folder.n !== n;
