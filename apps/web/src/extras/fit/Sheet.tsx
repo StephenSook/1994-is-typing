@@ -1,0 +1,71 @@
+// The answer on one sheet of paper. This is all that gets printed.
+import { brand } from '../../words/brand';
+import { Own } from '../../setup/Own';
+import type { Key, Words } from '../../setup/words';
+import { LETTERS, type Mark, type Point } from './rules';
+import type { Answers, Row, Sheet as Weighed } from './verdict';
+
+export const POINT: Record<Point, Key> = {
+  known: 'pKnown', screen: 'pScreen', key: 'pKey', pcs: 'pPcs', own: 'pOwn', job: 'pJob', years: 'pYears', letters: 'pLetters', files: 'pFiles', keys: 'pKeys',
+  system: 'pSystem', error200: 'pError', memory: 'pMemory', serial: 'pSerial', print: 'pPrint',
+};
+/** The parts of the sheet under the answer. What stops the program stands in the answer itself. */
+const PARTS: [mark: Mark, title: Key][] = [['looked', 'saw'], ['open', 'stillOpen'], ['said', 'answered']];
+/** What no program can see from the files alone. It stands right below every answer. */
+const NEVER: Key[] = ['notFiles', 'notTables', 'notStart', 'notIndexes'];
+const HOME = 'https://github.com/StephenSook/1994-is-typing/blob/main/';
+
+function Rows({ rows, answers, words: { t, language } }: { rows: Row[]; answers: Answers; words: Words }) {
+  const answered = (point: Point) => (point === 'letters' ? answers.letters && LETTERS[answers.letters] : answers[point as 'key']);
+  const said = (point: Point) => {
+    if (point !== 'letters') return t(answers[point as 'key']!);
+    return answers.letters === 'other' ? t('other') : language(answers.letters!);
+  };
+  // One link for each file of ours in this part, at the first line that rests on it.
+  const first = new Map(rows.flatMap(({ point, lines }) => lines.map((l) => [l.rule.from.file, point] as const)).reverse());
+  return rows.map(({ point, lines }) => (
+    <li key={point} data-point={point}>
+      <b>{t(POINT[point])}</b>
+      <div>
+        {lines.map(({ rule, values }, i) => <p key={`${i} ${rule.when}`} data-when={rule.when}>{rule.when === answered(point) && <strong>{said(point)}</strong>} <Own text={t(rule.why, values)} /></p>)}
+        {[...first].filter(([, at]) => at === point).map(([file]) => <a key={file} href={HOME + file}>{t(file.startsWith('docs/spikes/') ? 'how' : 'notes')}</a>)}
+      </div>
+    </li>
+  ));
+}
+
+export interface Fact { name: string; value: string; own?: true }
+
+/** `note`: a file is still being read, or why the folder could not be read. `onAgain`: empties the whole page. */
+export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts, note, onAgain }: { sheet: Weighed; answers: Answers; words: Words; facts: Fact[]; note?: string; onAgain?: () => void }) {
+  const { t, list } = words;
+  return (
+    <section className="sheet" aria-labelledby="answer" data-verdict={verdict}>
+      <header>
+        <h2 id="answer">{t('answer')}</h2>
+        <p className="day">{words.day(new Date())}</p>
+      </header>
+      {/* One piece for a screen reader, so the answer is never heard without what we did not check. */}
+      <div role="status">
+        <p className="verdict">{t(verdict)}</p>
+        {verdict === 'onlyTry' ? <p>{t('next')}</p> : <ul className="grid" data-mark="stops"><Rows rows={rows.stops} answers={answers} words={words} /></ul>}
+        <h3>{t('notChecked')}</h3>
+        <ul className="never">{NEVER.map((key) => <li key={key}>{t(key)}</li>)}</ul>
+      </div>
+      {note && <p className="note">{note}</p>}
+      {facts.length > 0 && <dl>{facts.map(({ name, value, own }) => <div key={name}><dt>{name}</dt><dd><bdi className={own && 'own'}>{value}</bdi></dd></div>)}</dl>}
+      {PARTS.map(([mark, title]) => (rows[mark].length > 0 || (mark === 'open' && missing.length > 0)) && (
+        <section key={mark} data-mark={mark}>
+          <h3>{t(title)}</h3>
+          {mark === 'open' && missing.length > 0 && <p className="missing">{t('missing', { list: list(missing.map((p) => t(p === 'folder' ? 'folder' : POINT[p]))) })}</p>}
+          {rows[mark].length > 0 && <ul className="grid"><Rows rows={rows[mark]} answers={answers} words={words} /></ul>}
+        </section>
+      ))}
+      <footer><bdi dir="ltr">{brand}</bdi></footer>
+      <div className="print">
+        <button type="button" onClick={() => { print(); }}>{t('print')}</button>
+        {onAgain && <button type="button" onClick={onAgain}>{t('again')}</button>}
+      </div>
+    </section>
+  );
+}

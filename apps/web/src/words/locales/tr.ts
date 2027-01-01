@@ -137,6 +137,7 @@ export default {
     windowProof: "Kanıt",
     howKnow: "Nereden belli?",
     windowLimits: "Çalışmadığı durumlar",
+    fitAsk: "Dükkanımda çalışır mı?",
     windowTrash: "Çöp kutusu",
     windowRecent: "Az önce olanlar",
     windows: "Pencereler",

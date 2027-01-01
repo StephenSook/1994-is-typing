@@ -1,51 +1,22 @@
-// Two tabs, and a browser without room. The old program is a stand-in that writes one row; the book and the entries are in a real database.
+// Two tabs, a page that closes, and a browser without room. The old program is a stand-in that writes one row; the book, the checker and the
+// browser's database code are the real ones.
 import type { JobInSnapshot, LiveEvent } from '@1994/contract';
-import { expect, it, vi } from 'vitest';
-import { bookSha, type BookRow, type Checker } from '../../src/local/checker';
-import type { Computer, Computers } from '../../src/local/computer';
-import type { Plan } from '../../src/local/driver';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { bookSha, type Checker } from '../../src/local/checker';
 import { KeepError, openKeep, type Keep } from '../../src/local/keep';
 import type { Files } from '../../src/local/pc.worker';
 import { runPractice } from '../../src/local/practice';
-import { BOXES, map } from '../../src/local/sccv';
 import { initial, receive } from '../../src/phone/store';
+import { book, oldComputers, program, realChecker } from './book';
 
 const ONE = '11111111-1111-4111-8111-111111111111';
 const TWO = '22222222-2222-4222-8222-222222222222';
 const values = (name: string) => ({ name, postcode: '13010000', state: 'SP', group: 'N' });
-const code = new TextEncoder();
-const text = new TextDecoder();
-const program: Files = [['PROG.EXE', new Uint8Array([1])]];
-const book: Files = [[map.file, code.encode('[]')]];
-const rowsOf = (files: Files) => JSON.parse(text.decode(files.find(([name]) => name === map.file)![1])) as BookRow[];
 
-const checker = {
-  encode: (t: string) => code.encode(t), decode: (b: Uint8Array) => text.decode(b), rows: rowsOf,
-  check: ({ draft, parentSha }: Parameters<Checker['check']>[0]) => ({ sha: draft.sha, parentSha, unchanged: 0, receipt: draft }),
-} as unknown as Checker;
-
-/** `typing` lets a test hold the old program in the middle of an entry. */
-function computers(typing: () => Promise<void> = async () => undefined): Computers {
-  return {
-    make: () => {
-      let files: Files = [];
-      return {
-        start: async (all) => { files = all; },
-        type: async (plan: Plan) => {
-          await typing();
-          const rows = rowsOf(files);
-          const row = Object.fromEntries(BOXES.map((b, i) => [b.column, text.decode(plan.boxes[i]!.want).replace(/^ {2}\/ {2}\/$/, '')]));
-          rows.push({ number: rows.length + 1, key: text.decode(plan.code), deleted: false, values: row, bytes: {} as never });
-          rows.at(-1)!.bytes = Object.fromEntries(Object.keys(row).map((k) => [k, '']));
-          files = files.map(([name, bytes]) => [name, name === map.file ? code.encode(JSON.stringify(rows)) : bytes]);
-        },
-        open: async (plan: Plan) => ({ code: plan.code, boxes: plan.boxes.map((b) => b.want) }),
-        files: async () => files, rest: async () => undefined, end: () => undefined,
-      } satisfies Computer;
-    },
-    end: () => undefined,
-  };
-}
+let checker: Checker;
+beforeAll(async () => { checker = await realChecker(); });
+/** The customers that came after the 22 of the starting book. */
+const rowsOf = (files: Files) => checker.rows(files).slice(22);
 
 let n = 0;
 const database = () => `practice ${n++}`;
@@ -54,7 +25,7 @@ async function tab(name: string, { typing, change = (keep) => keep }: { typing?:
   const keep = change(await openKeep(name));
   let page = initial('');
   const gone = vi.fn();
-  const practice = await runPractice({ keep, checker, computers: computers(typing), program, book }, {
+  const practice = await runPractice({ keep, checker, computers: oldComputers(checker, typing), program, book }, {
     onGone: gone,
     onEvent(event: LiveEvent) { if (!page.shopId) page = initial(event.shopId); page = receive(page, event, 0); },
   });
@@ -83,53 +54,84 @@ it('the stand-in types one entry, and it is kept with its receipt', async () => 
   practice.close();
 });
 
-it('two tabs that recover the same entry keep one record and one receipt, and both say Saved', async () => {
-  const name = database();
-  // The page was closed while this one was being typed.
+/** A page that was closed while it typed this entry. */
+async function closedWhileTyping(name: string) {
   const closed = gate();
   const before = await tab(name, { typing: () => closed.shut });
   await before.practice.save(values('ANA'), ONE);
   await vi.waitFor(() => expect(before.state(ONE)).toBe('typing'));
   before.practice.close();
   closed.open();
-  const slow = gate();
-  // Both read the book before either of them types.
+}
+
+it('a page that was closed while it typed: nobody can see that computer any more, so nothing is typed until a person taps', async () => {
+  const name = database();
+  await closedWhileTyping(name);
+  for (let times = 0; times < 2; times++) {
+    const later = await tab(name);
+    await later.practice.save(values('BEA'), TWO);
+    await new Promise((done) => setTimeout(done, 30));
+    expect(later.job(ONE)).toMatchObject({ state: 'unsure', reason: 'computer_lost' });
+    expect(later.state(TWO)).toBe('waiting');
+    expect(later.practice.question()).toMatchObject({ id: ONE, files: undefined, usable: false });
+    expect(rowsOf(later.practice.files())).toEqual([]);
+    later.practice.close();
+  }
+  const last = await tab(name);
+  // The page sends an entry again by itself when it was closed too early. That is no tap, so it changes nothing.
+  expect(await last.practice.save(values('ANA'), ONE)).toEqual({ id: ONE });
+  await new Promise((done) => setTimeout(done, 30));
+  expect(last.state(ONE)).toBe('unsure');
+  await last.practice.choose('last', last.practice.question()?.number ?? '');
+  await vi.waitFor(() => expect([last.state(ONE), last.state(TWO)]).toEqual(['saved', 'saved']));
+  expect(rowsOf((await kept(name)).head!.files).map((r) => r.values.NOMCLI)).toEqual(['ANA', 'BEA']);
+  last.practice.close();
+});
+
+it('two tabs that find the same entry in doubt keep one record and one receipt', async () => {
+  const name = database();
+  await closedWhileTyping(name);
+  // Both read the book before either of them asks.
   const [both, reads] = [gate(), vi.fn()];
   const change = (keep: Keep): Keep => ({ ...keep, load: async () => { const all = await keep.load(); reads(); if (reads.mock.calls.length === 2) both.open(); await both.shut; return all; } });
-  const [second, first] = await Promise.all([tab(name, { typing: () => slow.shut, change }), tab(name, { change })]);
-  await vi.waitFor(() => expect(first.state(ONE)).toBe('saved'));
-  slow.open();
-  await vi.waitFor(() => expect(second.state(ONE)).toBe('saved'));
-  expect(second.practice.stored().has(ONE)).toBe(true);
-  expect(second.page().needSnapshot).toBe(false);
+  const [second, first] = await Promise.all([tab(name, { change }), tab(name, { change })]);
+  // Each of them asked, so there are two answers. A tap in either tab goes on with the next one.
+  for (let tap = 0; tap < 8 && !(first.practice.stored().has(ONE) && second.practice.stored().has(ONE)); tap++) {
+    const one = [first, second][tap % 2]!.practice;
+    await one.choose('last', one.question()?.number ?? '');
+    await one.save(values('ANA'), ONE);
+    await new Promise((done) => setTimeout(done, 60));
+  }
+  for (const one of [first, second]) { expect(one.state(ONE)).toBe('saved'); expect(one.practice.stored().has(ONE)).toBe(true); expect(one.page().needSnapshot).toBe(false); }
   // The tab that lost goes on from the book of the other one.
   await second.practice.save(values('BEA'), TWO);
   await vi.waitFor(() => expect(second.state(TWO)).toBe('saved'));
-  const { head, line } = await kept(name);
+  const { head, line, questions } = await kept(name);
   expect(rowsOf(head!.files).map((r) => r.values.NOMCLI)).toEqual(['ANA', 'BEA']);
   expect(line.map((e) => [e.view.id, e.view.state])).toEqual([[ONE, 'saved'], [TWO, 'saved']]);
+  expect(questions).toEqual([]);
   first.practice.close();
   second.practice.close();
 });
 
-it('a tab that stopped trying does not make a second record when another tab was still typing', async () => {
+it('a tab that is still typing keeps nothing while another tab asks about the same entry', async () => {
   const name = database();
-  const closed = gate();
-  const before = await tab(name, { typing: () => closed.shut });
-  await before.practice.save(values('ANA'), ONE);
-  await vi.waitFor(() => expect(before.state(ONE)).toBe('typing'));
-  before.practice.close();
-  closed.open();
   const slow = gate();
   const typing = await tab(name, { typing: () => slow.shut });
+  await typing.practice.save(values('ANA'), ONE);
   await vi.waitFor(() => expect(typing.state(ONE)).toBe('typing'));
   const other = await tab(name);
-  expect(other.job(ONE)).toMatchObject({ state: 'set_aside', reason: 'cut twice' });
+  expect(other.job(ONE)).toMatchObject({ state: 'unsure', reason: 'computer_lost' });
   slow.open();
-  await vi.waitFor(() => expect(typing.state(ONE)).toBe('saved'));
-  // "Try again" keeps the number.
-  expect(await other.practice.save(values('ANA'), ONE)).toEqual({ id: ONE });
+  await vi.waitFor(() => expect(typing.state(ONE)).toBe('unsure'));
+  expect(typing.practice.stored().has(ONE)).toBe(false);
+  expect(rowsOf((await kept(name)).head?.files ?? book)).toHaveLength(0);
+  await other.practice.choose('last', other.practice.question()?.number ?? '');
+  // The other tab had its own question by then or not. Each needs its answer.
+  if (other.practice.question()) await other.practice.choose('last', other.practice.question()?.number ?? '');
   await vi.waitFor(() => expect(other.state(ONE)).toBe('saved'));
+  await typing.practice.save(values('ANA'), ONE);
+  await vi.waitFor(() => expect(typing.state(ONE)).toBe('saved'));
   expect(rowsOf((await kept(name)).head!.files)).toHaveLength(1);
   typing.practice.close();
   other.practice.close();
@@ -186,7 +188,7 @@ it.each(['look', 'save', 'typing'] as const)('a tab whose book was thrown away f
   if (how === 'save') await expect(old.practice.save(values('BEA'), TWO)).rejects.toMatchObject({ why: 'open_elsewhere' });
   slow.open();
   await vi.waitFor(() => expect(old.gone).toHaveBeenCalledOnce());
-  expect(await kept(name)).toEqual({ head: undefined, line: [] });
+  expect(await kept(name)).toEqual({ head: undefined, line: [], questions: [] });
   await next.practice.check();
   expect(next.gone).not.toHaveBeenCalled();
   next.practice.close();

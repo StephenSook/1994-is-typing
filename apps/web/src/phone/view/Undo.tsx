@@ -2,6 +2,7 @@ import type { UndoPreview } from '@1994/contract';
 import { useState } from 'react';
 import type { PhoneModel } from '../../app/usePhone';
 import { useWords } from '../../words/use';
+import { Careful } from './Careful';
 
 /** Takes one entry back. First it shows what would go, from the shop's own answer. */
 export function Undo({ phone, jobId }: { phone: PhoneModel; jobId: string }) {
@@ -19,7 +20,7 @@ export function Undo({ phone, jobId }: { phone: PhoneModel; jobId: string }) {
       {asked.laterJobs > 0 && <p className="answer-line">{t('undoLater', { count: asked.laterJobs })}</p>}
       <div className="answer-pair">
         <button type="button" className="ph-second" autoFocus onClick={() => setAsked(undefined)}>{t('buttonKeep')}</button>
-        <button type="button" className="ph-second" onClick={() => { setAsked('soon'); void phone.undo(asked).then(() => setAsked(undefined)); }}>{t('buttonUndo')}</button>
+        <Careful what={`undo ${jobId}`} className="ph-second" onAnswer={() => { setAsked('soon'); void phone.undo(asked).then(() => setAsked(undefined)); }}>{t('buttonUndo')}</Careful>
       </div>
     </div>
   );

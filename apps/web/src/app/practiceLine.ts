@@ -3,32 +3,70 @@
 import type { Form } from '@1994/contract';
 import { clearPractice, openPractice, whyNot, type Practice } from '../local';
 import { forPractice } from '../local/sccv';
+import { openTricks } from '../local/tricks';
+import { wordsOf } from '../local/words';
+import { Ask } from '../phone/view/Ask';
 import { initial, receive } from '../phone/store';
-import type { Mine, Session } from '../session';
-import type { Line, NowStore } from './now';
+import { UNKNOWN, type Mine, type Session } from '../session';
+import { jobOf, type Line, type Now, type NowStore } from './now';
 import { withPage } from './withPage';
 
-interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
+interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; onError?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
+
+/** What the copy knows besides its messages: the entries that are kept with their receipt, and what a person has to decide. */
+const known = (practice: Practice, now: NowStore) => {
+  const question = practice.question();
+  const lost = practice.lost();
+  const states = (at: Now, id: string | undefined) => (id === undefined ? undefined : jobOf(at, id)?.state);
+  /** The entry that was typed when it was found. Nobody has to have been typing, and another tab can have saved that entry since. */
+  const typed = (at: Now) => (states(at, question?.id) === 'unsure' ? question?.id : undefined);
+  /** The question is about the book. So it stands under that entry, under every one that waits for the answer, and when there is no such entry, under any. */
+  const under: NonNullable<Now['question']>['under'] = (shown) => {
+    const at = now.get();
+    const id = typed(at);
+    return id === undefined || id === shown || states(at, shown) === 'waiting' ? Ask : undefined;
+  };
+  /** Not while somebody writes, or looks at an entry that waits for nothing. */
+  const up: NonNullable<Now['question']>['up'] = (at, shown, begun) => {
+    const id = typed(at) ?? at.mine.find((m) => states(at, m.id) === 'waiting')?.id;
+    return id !== shown?.id && at.mine.some((m) => m.id === id) && (shown ? typed(at) && states(at, shown.id) === 'waiting' : !begun) ? id : undefined;
+  };
+  const fate: Now['fate'] = (id, lang) => { const how = lost.get(id); return how && { title: wordsOf(lang, () => { now.set({}); })[how] }; };
+  return { stored: practice.stored(), fate, question: question && { number: question.number, kept: !!question.files, usable: question.usable, under, up } };
+};
+
+/** Before a book is open, and after it is gone, nothing is known about its records. */
+const NOTHING = { stored: undefined, fate: undefined, question: undefined };
 
 /** Changes with each new book, so that the other tabs hear of it. */
 const BOOK = 'book';
 const cannot = () => Promise.reject(Error('The practice copy cannot do this'));
 
-export async function openPracticeLine({ session, now, form: whole, newBook, onGone, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
+export async function openPracticeLine({ session, now, form: whole, newBook, onGone, onError = console.error, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
   const form = forPractice(whole);
-  now.set({ form });
+  now.set({ form, ...NOTHING });
   let practice: Practice | undefined;
   // Another tab began a new book, or this one was asleep and heard nothing of it. Then the answers here are about a book that is gone.
   const look = () => { if (document.visibilityState === 'visible') void practice?.check(); };
   const heard = ({ key }: StorageEvent) => { if (key?.endsWith(`:${BOOK}`)) void practice?.check(); };
+  const tricks = openTricks({ meddle: (id, hand) => practice?.meddle(id, hand), cut });
+  /** The list of this phone is short. An entry that a question is about must not fall out of it, or nobody could see the question. */
+  const onTheList = (from: Practice) => {
+    const { id, values } = from.question() ?? {};
+    if (!id || !values || session.mine().some((m) => m.id === id)) return;
+    session.remember({ id, shopId: from.shopId, taken: true, kind: 'add', formId: form.id, formVersion: form.version, values, send: values });
+    now.set({ mine: session.mine() });
+  };
   const stopLooking = () => { document.removeEventListener('visibilitychange', look); window.removeEventListener('storage', heard); };
   try {
     if (newBook) { await clear(); session.empty(); session.keepSetting(BOOK, crypto.randomUUID()); now.set({ mine: [] }); }
     practice = await open({
-      onGone() { stopLooking(); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
+      onGone() { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
       onEvent(event) {
         const page = receive(now.get().page ?? initial(event.shopId), event, Date.now());
-        now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && { stored: practice.stored() }) });
+        if (practice) onTheList(practice);
+        now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && known(practice, now)) });
+        tricks.hears(event);
       },
     });
   } catch (error) {
@@ -38,33 +76,66 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   document.addEventListener('visibilitychange', look);
   window.addEventListener('storage', heard);
 
-  async function send(entry: Mine) {
+  async function cut() {
+    now.set({ cut: 'asked' });
+    try { await book.cut(); now.set({ cut: 'ready' }); } catch (error) { now.set({ cut: 'failed' }); throw error; }
+  }
+  async function choose(which: 'found' | 'last', question: string) {
+    // What the phone wrote down and the book never took is looked for too: a person can have typed it by hand.
+    await book.choose(which, question, session.waiting().map(({ id, send }) => ({ id, values: send })));
+    // "It is not there" was said about the book before. Of the files that were found a person has to look again.
+    if (which !== 'found') return;
+    for (const { id, noted } of session.mine()) if (noted === 'missing') session.mark(id, { noted: undefined });
+    now.set({ mine: session.mine() });
+  }
+  /** True when the book has it, or said no to it. `looked`: the person looked at the old screen, says that the entry is not there, and wants it typed again. */
+  async function send(entry: Mine, looked = false): Promise<boolean> {
+    // The example of the page goes in by itself. A trick is only for what the visitor sends.
+    if (!entry.sample) tricks.sends(entry.id);
     try {
-      const { problem } = await book.save(entry.send, entry.id);
+      const { problem } = await book.save(entry.send, entry.id, looked);
       // The page checks the same rules before. This is the second wall, and it says no without typing.
       if (problem) now.set({ failed: new Map(now.get().failed).set(entry.id, problem.code) });
       session.sent(entry.id);
-      session.mark(entry.id, { taken: true, shopId: book.shopId });
+      session.mark(entry.id, { taken: true, shopId: book.shopId, ...(looked && { noted: undefined }) });
       now.set({ mine: session.mine(), practice: 'open' });
+      return true;
     } catch (error) {
       const why = whyNot(error);
       // The page has left this book. The entry is written down and goes into the next one.
-      if (why === 'open_elsewhere') return;
+      if (why === 'open_elsewhere') return false;
       if (why !== 'full' && why !== 'closed') throw error;
       now.set({ practice: why });
+      return false;
     }
   }
 
-  now.set({ practice: 'open', shop: true, shopId: book.shopId, stored: book.stored() });
-  // Written while it was still starting, or when the page was closed too early.
-  for (const entry of session.waiting()) await send(entry);
+  /** Nobody could tell what became of it. The copy knows by its number whether it has it. */
+  async function ask(id: string) {
+    const entry = session.mine().find((m) => m.id === id);
+    if (!entry) return;
+    if (!(await send(entry))) return;
+    const failed = new Map(now.get().failed);
+    if (failed.get(id) === UNKNOWN && failed.delete(id)) now.set({ failed });
+  }
+
+  // A question can be there from the start.
+  onTheList(book);
+  now.set({ practice: 'open', shop: true, shopId: book.shopId, ...known(book, now) });
+  // Written while it was still starting, or when the page was closed too early. They get into the line in this order, before anything that comes later.
+  // Nobody waits for them here: while the first one is typed, the page needs this line for the plug and for going away.
+  for (const entry of session.waiting()) {
+    send(entry).catch((error: unknown) => {
+      onError(error);
+      now.set({ failed: new Map(now.get().failed).set(entry.id, UNKNOWN) });
+    });
+  }
   return {
-    send, ask: cannot, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
-    async cut() {
-      now.set({ cut: 'asked' });
-      try { await book.cut(); now.set({ cut: 'ready' }); } catch (error) { now.set({ cut: 'failed' }); throw error; }
-    },
-    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, keepMine: cannot,
+    send: async (entry) => { await send(entry, entry.noted === 'missing'); }, ask, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
+    cut, tricks: tricks.face, choose,
+    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot,
+    // The same entry under its own number. The copy looks first whether it can be in the book already.
+    keepMine: async (entry) => { await send(entry); return entry.id; },
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };
 }
