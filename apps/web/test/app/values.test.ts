@@ -2,7 +2,7 @@
 import type { JobInSnapshot, ReceiptView } from '@1994/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cases from '../../../../packages/contract/stories/receipts.json';
-import { LetGo } from '../../src/app/now';
+import { atRest, inEpoch, letGo, LetGo, openNow } from '../../src/app/now';
 import { sight } from '../../src/app/sight';
 import { screen } from '../../src/draft-assets/recorded';
 import type { Mine } from '../../src/session';
@@ -198,4 +198,92 @@ it('other rights take the values away, and a wish that is on its way goes on', a
   await undo;
   expect(page.now.get().mine.find((e) => e.kind === 'undo')).toMatchObject({ taken: true });
   page.line.close();
+});
+
+describe('a right that was taken away does not come back by the side door', () => {
+  /** The newest line says something, with a number of its own. */
+  const say = (page: Awaited<ReturnType<typeof open>>, seq: number, event: object) => { const s = page.sockets.at(-1)!; s.onmessage!.call(s as unknown as WebSocket, new MessageEvent('message', { data: JSON.stringify({ ...event, shopId: page.now.get().shopId, fence: 2, seq }) })); };
+  const refused = async (page: Awaited<ReturnType<typeof open>>) => { page.database.read_job = async () => { throw no(403); }; await page.line.read(J.id).catch(quiet); page.database.read_job = async () => { throw no(503); }; };
+
+  it('a first picture with lower rights is given up with its line, and confirms nothing', async () => {
+    const page = await open();
+    await page.hear({ ...table([J, OTHERS], 8, 9), rightsVersion: 2 } as never);
+    await refused(page);
+    await vi.waitFor(() => expect(page.sockets).toHaveLength(2));
+    const old = page.sockets[1]!;
+    say(page, 1, { ...table([J, OTHERS], 8, 10), rightsVersion: 1 });
+    say(page, 2, { t: 'here' });
+    expect(page.see()).toEqual(NONE);
+    expect(old.close).toHaveBeenCalled();
+    await page.clock.pass(1000);
+    expect(page.sockets).toHaveLength(3);
+    expect(page.see()).toEqual(NONE);
+    say(page, 1, { ...table([J, OTHERS], 8, 10), rightsVersion: 2 });
+    expect(page.see()).toMatchObject({ shown: true, others: true });
+    page.line.close();
+  });
+  it('a question at the door from before the 403 opens no line, and the next one does', async () => {
+    const page = await open();
+    const doors: ((r: Response) => void)[] = [];
+    page.gate.door = () => new Promise((done) => { doors.push(done); });
+    const yes = () => Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: 'everything' });
+    page.line.again();
+    await page.clock.settle();
+    expect(doors).toHaveLength(1);
+    await refused(page);
+    await page.clock.settle();
+    expect(doors).toHaveLength(2);
+    doors[0]!(yes());
+    await page.clock.settle();
+    expect(page.sockets).toHaveLength(1);
+    doors[1]!(yes());
+    await page.clock.settle();
+    expect(page.sockets).toHaveLength(2);
+    page.line.close();
+  });
+  it('a line without its first picture draws no screen, no bytes and no record', async () => {
+    const page = await open();
+    await refused(page);
+    await vi.waitFor(() => expect(page.sockets).toHaveLength(2));
+    say(page, 1, screen('main-menu'));
+    say(page, 2, { t: 'bytes', file: 'CVBCLIEN.DBF', at: 1, hex: '53' });
+    say(page, 3, { t: 'job', headRev: 8, ...J });
+    expect(page.see()).toEqual(NONE);
+    expect([page.now.get().page!.bytes, page.now.get().typed]).toEqual([undefined, undefined]);
+    page.line.close();
+  });
+});
+
+it('a restore that was heard once takes nothing away after a restart, and one that was never heard does', async () => {
+  const S = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e99';
+  const restore = { id: S, kind: 'restore', state: 'saved', stateVersion: 4, receipt: { ...J.receipt, jobId: S, kind: 'restore', rev: 9, sameAsRev: 3, fields: [], hidden: [] } };
+  for (const heard of [true, false]) {
+    const clock = timers();
+    const all = phone({ computer: true, clock });
+    const first = all.open();
+    await clock.settle();
+    first.session.remember({ ...sent, shopId: all.opened[0] });
+    first.now.set({ mine: first.session.mine() });
+    await first.hear(table(heard ? [J, restore as never] : [J], 9));
+    const proof = () => first.session.mine()[0]!.heard!.on;
+    expect(proof()).toMatchObject({ at: clock.now() });
+    first.line.close();
+    all.database.read_job = async () => { throw no(503); };
+    const next = all.open();
+    await clock.settle();
+    await next.hear(table([J, restore as never], 9));
+    expect(typeof next.session.mine()[0]!.heard!.on === 'object', `heard before: ${heard}`).toBe(heard);
+    next.line.close();
+  }
+});
+
+it('a question from before the page let go counts for nothing, also when the page is in the same shop again', async () => {
+  const store = openNow({ ...atRest(true, [], 0), shopId: J.id });
+  let give!: (rows: string) => void;
+  const before = expect(inEpoch(store, () => new Promise<string>((done) => { give = done; }))).rejects.toThrow(LetGo);
+  store.set({ ...letGo(store.get()), shopId: undefined });
+  store.set({ shopId: J.id });
+  give('a record');
+  await before;
+  await expect(inEpoch(store, async () => 'a record')).resolves.toBe('a record');
 });

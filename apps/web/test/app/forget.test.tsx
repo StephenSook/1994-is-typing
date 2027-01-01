@@ -150,3 +150,23 @@ it('another tab that is open forgets too, and does not write its memory back', a
   expect(visits[0]!.session.wait(entry(ids[0]))).toBe(false);
   expect(await everything()).not.toContain('Ann Lee');
 });
+
+it('a 401 takes what the shop told, and the customer that is half typed waits for the same person. Somebody else does not see it', async () => {
+  // A guest has no sign-in: the same person is this browser, and another one is who comes after "Forget everything".
+  let answer = (): void => undefined;
+  const { connect } = cloud(new Promise<void>((_, fail) => { answer = () => fail(Object.assign(Error('401'), { status: 401 })); }));
+  openSession().remember(entry(ids[0]));
+  openSession().wait(entry(ids[0]));
+  await visit(connect);
+  await user.type(page.getByRole('textbox', { name: 'Name' }), 'Half A Customer');
+  await act(async () => { answer(); await new Promise((done) => { setTimeout(done, 20); }); });
+  expect(visits[0]!.store.get()).toMatchObject({ link: 'ended', page: null, valuesShown: false });
+  expect(page.getByRole('textbox', { name: 'Name' })).toHold('Half A Customer');
+  expect(visits[0]!.session.mine().map((e) => e.id)).toEqual([ids[0]]);
+  await user.click(button('Forget everything on this browser'));
+  await user.click(button('Forget everything'));
+  await waitFor(() => expect(visits).toHaveLength(2));
+  expect(page.getByRole('textbox', { name: 'Name' })).toHold('');
+  expect(visits[1]!.session.mine()).toEqual([]);
+  expect(await everything()).not.toContain('Half A Customer');
+});

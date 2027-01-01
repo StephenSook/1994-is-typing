@@ -170,3 +170,26 @@ it('a line that was closed writes nothing more about the entries that come after
   await new Promise((done) => setTimeout(done, 50));
   expect(page.session.mine().filter((e) => e.shopId)).toHaveLength(1);
 });
+
+it('a question from before the tab went quiet confirms nothing and brings nothing in, also when the same tab works again in the same shop', async () => {
+  const { a, b, opened, database } = await two();
+  await a.save(mine(undefined, { shopId: opened[0] }));
+  await settle();
+  let give!: (job: unknown) => void;
+  database.read_job = () => new Promise((done) => { give = done; });
+  void a.line().then((l) => l.read(ID)).catch(() => undefined);
+  await settle();
+  const old = give;
+  database.read_job = async () => { throw { status: 503 }; };
+  await act(async () => b.one.take());
+  await settle();
+  await act(async () => a.one.take());
+  await settle();
+  expect([a.now.get().working, a.now.get().shopId]).toEqual([true, opened[0]]);
+  const before = a.now.get();
+  expect(before.valuesShown).toBe(false);
+  await act(async () => old({ ...waitingJob({ id: ID, kind: 'add' }), state: 'refused', stateVersion: 9, queuePosition: undefined }));
+  await settle();
+  expect(a.now.get().valuesShown).toBe(false);
+  expect(a.now.get().page?.jobs.get(ID)?.stateVersion).toBe(before.page?.jobs.get(ID)?.stateVersion);
+});

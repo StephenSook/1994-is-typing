@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import type { JobInSnapshot, ReceiptView, RecordRow } from '@1994/contract';
 import type { Practise } from '../../src/app/useLine';
 import { onlyOwn } from '../../src/app/entry';
-import { atRest } from '../../src/app/now';
+import { atRest, hidden } from '../../src/app/now';
 import { customer } from '../../src/app/programs/sccv';
 import { reread } from '../../src/app/reread';
 import { plain } from '../look/see';
@@ -114,4 +114,23 @@ it('a record that had to leave the form comes back by itself, and another one un
   expect(asks.newer).toBe(other);
   // The same after it had to go a second time.
   expect(reread(onlyOwn(asks, customer.fields, reader), other, 3, how).newer).toBe(other);
+});
+
+it.each([1, 2])('the values of the shop go: the record on the form loses its own, and Save waits until it was read again (version %i)', async (next) => {
+  const { store, other, line } = await opened();
+  await act(async () => void store.set(hidden(store.get())));
+  expect([field('Address'), field('Name'), field('City')].map((box) => (box as HTMLInputElement).value)).toEqual(['2 Way', '', '']);
+  await user.click(button('Save'));
+  expect(line.send).not.toHaveBeenCalled();
+  await act(async () => void store.set({ valuesShown: true }));
+  await other(version(next, { name: 'SAMPLE, ANNA' }), 30);
+  expect(field('Address')).toHold('2 Way');
+  if (next === 1) expect(field('Name')).toHold('SAMPLE, ANNA');
+  await user.click(button('Save'));
+  if (next === 1) {
+    expect(line.send).toHaveBeenCalledWith(expect.objectContaining({ kind: 'edit', row: { key: '923', rowVersion: 1, seenHash: version(1).hash }, values: { address: '2 Way' } }));
+  } else {
+    expect(note()).toContain('Someone changed this');
+    expect(line.send).not.toHaveBeenCalled();
+  }
 });
