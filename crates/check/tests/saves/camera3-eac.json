@@ -1862,6 +1862,1313 @@
     21,
     22
    ]
+  },
+  "camera3-eac-maria": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "e555ff28592e0b1888e6e12879a341e49064ecee477b10bfe8502d33766e060a",
+   "typed": "SAMPLE, MARIA",
+   "shown": "SAMPLE, MARIA",
+   "reopened": "SAMPLE, MARIA",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "53414d504c452c204d415249412020202020202020202020202020202020202020",
+   "key": "53414d504c452c204d41524941",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    23,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-jose": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "748395c645eb257a021be4f45e014d12cc38f11ccf67d60b7d565aa13a689a95",
+   "typed": "SAMPLE, JOSÉ",
+   "shown": "SAMPLE, JOSÉ",
+   "reopened": "SAMPLE, JOSÉ",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "53414d504c452c204a4f5390202020202020202020202020202020202020202020",
+   "key": "53414d504c452c204a4f5345",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    23,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-1": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "f769b5bacde1505845e054a231968b26acb3213e42fc231c5b81209886597d4f",
+   "typed": "A.B-C,D, E/F&G(H)I[J]K{L}M  N O",
+   "shown": "A.B-C,D, E/F&G(H)I[J]K{L}M  N O",
+   "reopened": "A.B-C,D, E/F&G(H)I[J]K{L}M  N O",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "412e422d432c442c20452f462647284829495b4a5d4b7b4c7d4d20204e204f2020",
+   "key": "412e422d432c442c20452f462647284829495b4a5d4b7b4c7d4d20204e204f",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-2": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "d4a59c870d1a1d9fa2f7be5ec4c27a4f6493fa19a8f33da5b3f6eb0026b8fee2",
+   "typed": "{Z}Y  X[W]V(U)&T/S, R,Q-P.O N",
+   "shown": "{Z}Y  X[W]V(U)&T/S, R,Q-P.O N",
+   "reopened": "{Z}Y  X[W]V(U)&T/S, R,Q-P.O N",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "7b5a7d592020585b575d5628552926542f532c20522c512d502e4f204e20202020",
+   "key": "7b5a7d592020585b575d5628552926542f532c20522c512d502e4f204e",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  "camera3-eac-sign-3": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "72caac55d5df66de3819c5b9c2af19fe2d970a1213e979883037d0bae014f0c6",
+   "typed": "0A1B2C3D4E5F6G7H8I9J SAMPLE",
+   "shown": "0A1B2C3D4E5F6G7H8I9J SAMPLE",
+   "reopened": "0A1B2C3D4E5F6G7H8I9J SAMPLE",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "304131423243334434453546364737483849394a2053414d504c45202020202020",
+   "key": "304131423243334434453546364737483849394a2053414d504c45",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-4": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "51c5ea48ffb7de2135124d09a3850f2cfddfb1e695f201608cc82b56c8a99bd7",
+   "typed": "SAMPLE 9 K8L7M6N5O4P3Q2R1S0T",
+   "shown": "SAMPLE 9 K8L7M6N5O4P3Q2R1S0T",
+   "reopened": "SAMPLE 9 K8L7M6N5O4P3Q2R1S0T",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "53414d504c452039204b384c374d364e354f345033513252315330542020202020",
+   "key": "53414d504c452039204b384c374d364e354f34503351325231533054",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-5": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "6af51eb3fa7057c652500165ddf0c0803d1587b9b9b04086242b3676b1c9f40f",
+   "typed": "!A\"B#C$D%E*F+G:H;I=J?K@L\\M_N|O<P>",
+   "shown": "!A\"B#C$D%E*F+G:H;I=J?K@L\\M_N|O<P>",
+   "reopened": "!A\"B#C$D%E*F+G:H;I=J?K@L\\M_N|O<P>",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "214122422343244425452a462b473a483b493d4a3f4b404c5c4d5f4e7c4f3c503e",
+   "key": "214122422343244425452a462b473a483b493d4a3f4b404c5c4d5f4e7c4f3c503e",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-6": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "e3231997aeeabbb1902ff825086786857a47e2ffdbc759ef02d6859070b216db",
+   "typed": ">Z<Y|X_W\\V@U?T=S;R:Q+P*O%N$M#L\"K!",
+   "shown": ">Z<Y|X_W\\V@U?T=S;R:Q+P*O%N$M#L\"K!",
+   "reopened": ">Z<Y|X_W\\V@U?T=S;R:Q+P*O%N$M#L\"K!",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "3e5a3c597c585f575c5640553f543d533b523a512b502a4f254e244d234c224b21",
+   "key": "3e5a3c597c585f575c5640553f543d533b523a512b502a4f254e244d234c224b21",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-7": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "1a2da62d3741309649edc50c763d575d040bce3d7b6596cc82d5a0aa93c869f1",
+   "typed": " SAMPLE, ANA",
+   "shown": " SAMPLE, ANA",
+   "reopened": " SAMPLE, ANA",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "2053414d504c452c20414e41202020202020202020202020202020202020202020",
+   "key": "2053414d504c452c20414e41",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "presses": [
+    [
+     " ",
+     "20",
+     ""
+    ],
+    [
+     "S",
+     "53",
+     "S"
+    ],
+    [
+     "A",
+     "41",
+     "SA"
+    ],
+    [
+     "M",
+     "4d",
+     "SAM"
+    ],
+    [
+     "P",
+     "50",
+     "SAMP"
+    ],
+    [
+     "L",
+     "4c",
+     "SAMPL"
+    ],
+    [
+     "E",
+     "45",
+     "SAMPLE"
+    ],
+    [
+     ",",
+     "2c",
+     "SAMPLE,"
+    ],
+    [
+     " ",
+     "20",
+     "SAMPLE,"
+    ],
+    [
+     "A",
+     "41",
+     "SAMPLE, A"
+    ],
+    [
+     "N",
+     "4e",
+     "SAMPLE, AN"
+    ],
+    [
+     "A",
+     "41",
+     "SAMPLE, ANA"
+    ]
+   ]
+  },
+  "camera3-eac-sign-8": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "044583591e1843dbf494ec90dc64eaf7f49519d0ea9570ceb794009032f1ff23",
+   "typed": "  .SAMPLE, ANA",
+   "shown": "  .SAMPLE, ANA",
+   "reopened": "  .SAMPLE, ANA",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "20202e53414d504c452c20414e4120202020202020202020202020202020202020",
+   "key": "20202e53414d504c452c20414e41",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "presses": [
+    [
+     " ",
+     "20",
+     ""
+    ],
+    [
+     " ",
+     "20",
+     ""
+    ],
+    [
+     ".",
+     "2e",
+     "."
+    ],
+    [
+     "S",
+     "53",
+     ".S"
+    ],
+    [
+     "A",
+     "41",
+     ".SA"
+    ],
+    [
+     "M",
+     "4d",
+     ".SAM"
+    ],
+    [
+     "P",
+     "50",
+     ".SAMP"
+    ],
+    [
+     "L",
+     "4c",
+     ".SAMPL"
+    ],
+    [
+     "E",
+     "45",
+     ".SAMPLE"
+    ],
+    [
+     ",",
+     "2c",
+     ".SAMPLE,"
+    ],
+    [
+     " ",
+     "20",
+     ".SAMPLE,"
+    ],
+    [
+     "A",
+     "41",
+     ".SAMPLE, A"
+    ],
+    [
+     "N",
+     "4e",
+     ".SAMPLE, AN"
+    ],
+    [
+     "A",
+     "41",
+     ".SAMPLE, ANA"
+    ]
+   ]
+  },
+  "camera3-eac-sign-9": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "72ae16325fb708c25c5067fe5ba8fbf511951b61631d1014d1f12e16561aa96b",
+   "typed": "JOSE A. SILVA",
+   "shown": "JOSE A. SILVA",
+   "reopened": "JOSE A. SILVA",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "4a4f534520412e2053494c56412020202020202020202020202020202020202020",
+   "key": "4a4f534520412e2053494c5641",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-10": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "25beecbee5578d98c76ff8f0a926b973d249c2ae14d5a32dc3f63c9d982eb07d",
+   "typed": "ANA-MARIA SILVA",
+   "shown": "ANA-MARIA SILVA",
+   "reopened": "ANA-MARIA SILVA",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "414e412d4d415249412053494c5641202020202020202020202020202020202020",
+   "key": "414e412d4d415249412053494c5641",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-11": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "9bd3babbec10ac65095335b7e95176d031092716c6ed279f0475a652db40bfa2",
+   "typed": "VIDEO 2000",
+   "shown": "VIDEO 2000",
+   "reopened": "VIDEO 2000",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "564944454f20323030302020202020202020202020202020202020202020202020",
+   "key": "564944454f2032303030",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  "camera3-eac-sign-12": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "75ed6c257cf1b565daadb11a165355b0fc5f007a4a9d0521b3f8bfdd70f32b3c",
+   "typed": "D'AVILA, SAMPLE",
+   "shown": "DÁVILA, SAMPLE",
+   "reopened": "DÁVILA, SAMPLE",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "448656494c412c2053414d504c4520202020202020202020202020202020202020",
+   "key": "444156494c412c2053414d504c45",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "presses": [
+    [
+     "D",
+     "44",
+     "D"
+    ],
+    [
+     "'",
+     "27",
+     "D"
+    ],
+    [
+     "A",
+     "41",
+     "DÁ"
+    ],
+    [
+     "V",
+     "56",
+     "DÁV"
+    ],
+    [
+     "I",
+     "49",
+     "DÁVI"
+    ],
+    [
+     "L",
+     "4c",
+     "DÁVIL"
+    ],
+    [
+     "A",
+     "41",
+     "DÁVILA"
+    ],
+    [
+     ",",
+     "2c",
+     "DÁVILA,"
+    ],
+    [
+     " ",
+     "20",
+     "DÁVILA,"
+    ],
+    [
+     "S",
+     "53",
+     "DÁVILA, S"
+    ],
+    [
+     "A",
+     "41",
+     "DÁVILA, SA"
+    ],
+    [
+     "M",
+     "4d",
+     "DÁVILA, SAM"
+    ],
+    [
+     "P",
+     "50",
+     "DÁVILA, SAMP"
+    ],
+    [
+     "L",
+     "4c",
+     "DÁVILA, SAMPL"
+    ],
+    [
+     "E",
+     "45",
+     "DÁVILA, SAMPLE"
+    ]
+   ]
+  },
+  "camera3-eac-sign-13": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "b6466aef9da97b12e613fb832144bc4890e6c78691a2a70edb994276ec6e4bbb",
+   "typed": "SAMPLE ' X 'B''C '.'-'1'2 Y",
+   "shown": "SAMPLE  X B'C .-12 Y",
+   "reopened": "SAMPLE  X B'C .-12 Y",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "53414d504c4520205820422743202e2d3132205920202020202020202020202020",
+   "key": "53414d504c4520205820422743202e2d31322059",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "presses": [
+    [
+     "S",
+     "53",
+     "S"
+    ],
+    [
+     "A",
+     "41",
+     "SA"
+    ],
+    [
+     "M",
+     "4d",
+     "SAM"
+    ],
+    [
+     "P",
+     "50",
+     "SAMP"
+    ],
+    [
+     "L",
+     "4c",
+     "SAMPL"
+    ],
+    [
+     "E",
+     "45",
+     "SAMPLE"
+    ],
+    [
+     " ",
+     "20",
+     "SAMPLE"
+    ],
+    [
+     "'",
+     "27",
+     "SAMPLE"
+    ],
+    [
+     " ",
+     "20",
+     "SAMPLE"
+    ],
+    [
+     "X",
+     "58",
+     "SAMPLE  X"
+    ],
+    [
+     " ",
+     "20",
+     "SAMPLE  X"
+    ],
+    [
+     "'",
+     "27",
+     "SAMPLE  X"
+    ],
+    [
+     "B",
+     "42",
+     "SAMPLE  X B"
+    ],
+    [
+     "'",
+     "27",
+     "SAMPLE  X B"
+    ],
+    [
+     "'",
+     "27",
+     "SAMPLE  X B'"
+    ],
+    [
+     "C",
+     "43",
+     "SAMPLE  X B'C"
+    ],
+    [
+     " ",
+     "20",
+     "SAMPLE  X B'C"
+    ],
+    [
+     "'",
+     "27",
+     "SAMPLE  X B'C"
+    ],
+    [
+     ".",
+     "2e",
+     "SAMPLE  X B'C ."
+    ],
+    [
+     "'",
+     "27",
+     "SAMPLE  X B'C ."
+    ],
+    [
+     "-",
+     "2d",
+     "SAMPLE  X B'C .-"
+    ],
+    [
+     "'",
+     "27",
+     "SAMPLE  X B'C .-"
+    ],
+    [
+     "1",
+     "31",
+     "SAMPLE  X B'C .-1"
+    ],
+    [
+     "'",
+     "27",
+     "SAMPLE  X B'C .-1"
+    ],
+    [
+     "2",
+     "32",
+     "SAMPLE  X B'C .-12"
+    ],
+    [
+     " ",
+     "20",
+     "SAMPLE  X B'C .-12"
+    ],
+    [
+     "Y",
+     "59",
+     "SAMPLE  X B'C .-12 Y"
+    ]
+   ]
+  },
+  "camera3-eac-sign-14": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "2646a38db7ccd9240ef173160ffda5066533723dfd661cb58a2706146cf82f7a",
+   "typed": "'S'T ''  ',SAMPLE' ",
+   "shown": "ST '  ,SAMPLE",
+   "reopened": "ST '  ,SAMPLE",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "5354202720202c53414d504c452020202020202020202020202020202020202020",
+   "key": "5354202720202c53414d504c45",
+   "order": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "presses": [
+    [
+     "'",
+     "27",
+     ""
+    ],
+    [
+     "S",
+     "53",
+     "S"
+    ],
+    [
+     "'",
+     "27",
+     "S"
+    ],
+    [
+     "T",
+     "54",
+     "ST"
+    ],
+    [
+     " ",
+     "20",
+     "ST"
+    ],
+    [
+     "'",
+     "27",
+     "ST"
+    ],
+    [
+     "'",
+     "27",
+     "ST '"
+    ],
+    [
+     " ",
+     "20",
+     "ST '"
+    ],
+    [
+     " ",
+     "20",
+     "ST '"
+    ],
+    [
+     "'",
+     "27",
+     "ST '"
+    ],
+    [
+     ",",
+     "2c",
+     "ST '  ,"
+    ],
+    [
+     "S",
+     "53",
+     "ST '  ,S"
+    ],
+    [
+     "A",
+     "41",
+     "ST '  ,SA"
+    ],
+    [
+     "M",
+     "4d",
+     "ST '  ,SAM"
+    ],
+    [
+     "P",
+     "50",
+     "ST '  ,SAMP"
+    ],
+    [
+     "L",
+     "4c",
+     "ST '  ,SAMPL"
+    ],
+    [
+     "E",
+     "45",
+     "ST '  ,SAMPLE"
+    ],
+    [
+     "'",
+     "27",
+     "ST '  ,SAMPLE"
+    ],
+    [
+     " ",
+     "20",
+     "ST '  ,SAMPLE"
+    ]
+   ]
+  },
+  "camera3-eac-sign-pair-1": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "42637f2f14aee1c1127556ae39bc0c410362f866e2d5809aeeb01a27464b7f96",
+   "typed": "A. SILVA",
+   "shown": "A. SILVA",
+   "reopened": "A. SILVA",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "412e2053494c564120202020202020202020202020202020202020202020202020",
+   "key": "412e2053494c5641",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-pair-2": {
+   "on": "camera3-eac-sign-pair-1",
+   "parent": "42637f2f14aee1c1127556ae39bc0c410362f866e2d5809aeeb01a27464b7f96",
+   "sha": "e7ac39beee31866bf0cacf44c7a36d0b81f5288a4bfc7f2bc9b64ca85bf8e63a",
+   "typed": "A SILVA",
+   "shown": "A SILVA",
+   "reopened": "A SILVA",
+   "rows": 24,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 24,
+   "name": "412053494c56412020202020202020202020202020202020202020202020202020",
+   "key": "412053494c5641",
+   "order": [
+    24,
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-pair-3": {
+   "on": "the clean book",
+   "parent": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7",
+   "sha": "616b04b4c00e5b87673040d9833092a2aec597c7cd72f146244c4e092df7167c",
+   "typed": "A SILVA",
+   "shown": "A SILVA",
+   "reopened": "A SILVA",
+   "rows": 23,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 23,
+   "name": "412053494c56412020202020202020202020202020202020202020202020202020",
+   "key": "412053494c5641",
+   "order": [
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-pair-4": {
+   "on": "camera3-eac-sign-pair-3",
+   "parent": "616b04b4c00e5b87673040d9833092a2aec597c7cd72f146244c4e092df7167c",
+   "sha": "4f8fd002093cf6b35337bf11e7d2037341da78fa5d6aec471c6ec1f93e3800f9",
+   "typed": "A. SILVA",
+   "shown": "A. SILVA",
+   "reopened": "A. SILVA",
+   "rows": 24,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 24,
+   "name": "412e2053494c564120202020202020202020202020202020202020202020202020",
+   "key": "412e2053494c5641",
+   "order": [
+    23,
+    24,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-pair-5": {
+   "on": "camera3-eac-sign-10",
+   "parent": "25beecbee5578d98c76ff8f0a926b973d249c2ae14d5a32dc3f63c9d982eb07d",
+   "sha": "3b3c248215bb255670ce7e8c8053f44fd24bb573be00ef2986f1dba2f85e05e2",
+   "typed": "ANA MARIA SILVA",
+   "shown": "ANA MARIA SILVA",
+   "reopened": "ANA MARIA SILVA",
+   "rows": 24,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 24,
+   "name": "414e41204d415249412053494c5641202020202020202020202020202020202020",
+   "key": "414e41204d415249412053494c5641",
+   "order": [
+    24,
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  "camera3-eac-sign-pair-6": {
+   "on": "camera3-eac-sign-9",
+   "parent": "72ae16325fb708c25c5067fe5ba8fbf511951b61631d1014d1f12e16561aa96b",
+   "sha": "fcbded1b659e9e235969c7bf9242d0a3f0e9964bf71919975c976edfb51dd55c",
+   "typed": "JOSE A.  SILVA",
+   "shown": "JOSE A.  SILVA",
+   "reopened": "JOSE A.  SILVA",
+   "rows": 24,
+   "rule": "EAC(NOME_SOCIO)",
+   "unique": true,
+   "keys": 24,
+   "name": "4a4f534520412e202053494c564120202020202020202020202020202020202020",
+   "key": "4a4f534520412e202053494c5641",
+   "order": [
+    24,
+    23,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
   }
  }
 }

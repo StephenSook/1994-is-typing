@@ -6,7 +6,8 @@ use saves::replay;
 /// Each save on the clean book. `replay` compares the whole book before and after with its SHA-256.
 fn names() -> impl Iterator<Item = String> {
     let one = (1..=26).map(|n| format!("{n:02}"));
-    one.chain(["plain", "others", "pair-1", "pair-3", "dead-1", "dead-2", "dead-3"].map(String::from)).map(|id| format!("camera3-eac-{id}"))
+    one.chain(["plain", "others", "pair-1", "pair-3", "dead-1", "dead-2", "dead-3", "maria", "jose"].map(String::from))
+        .map(|id| format!("camera3-eac-{id}"))
 }
 
 #[test]

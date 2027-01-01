@@ -232,41 +232,38 @@ impl Frame {
         left && (row + 1..self.rows).any(|r| (col.min(COLS - 1)..COLS).any(|c| new(r, c, &['┘', '╝', '╛', '╜'])))
     }
 
-    /// Keys that the screen itself names: `OK<F10>`, `F2-print`, `[F1]=Search`, `ESC-go to main menu`. It is a hint where to look first, and a
-    /// line can be read wrong. So nothing that it says lets a key pass that a dangerous word stops.
+    /// The keys that the screen names, each with its own word: `F10=Save`, `<F10> Save`, `Save<F10>`. This is the short reading. It only
+    /// proposes keys, above all the one for a new record. What protects the person is `every_key`.
     pub fn keys(&self, table: &Table) -> Vec<Shown> {
         let mut got: Vec<Shown> = Vec::new();
         for row in 0..self.rows {
             let line = self.letters(table, row);
-            let sign = |c: &char| matches!(c, '-' | '=' | ':' | '─');
             let mut names: Vec<(usize, usize, String)> = Vec::new();
             for (at, len, key) in key_names(&line) {
                 // In `DEL-delete`, `F3=End` and `Ins Insert` the second name is the word of the first one, and no key.
                 let word = names.last().is_some_and(|(from, n, first)| {
                     let between = &line[from + n..at];
-                    between.iter().all(|c| sign(c) || *c == ' ') && (between.iter().any(sign) || *first == key)
+                    let plain = |c: &char| sign(*c) || *c == ' ';
+                    let same = *first == key && between.iter().all(|c| plain(c) || matches!(c, '>' | ')' | ']' | '}'));
+                    same || between.iter().all(plain) && between.iter().any(|c| sign(*c))
                 });
                 if !word {
                     names.push((at, len, key));
                 }
             }
-            for (i, (at, len, key)) in names.iter().cloned().enumerate() {
-                // The word of a key ends where the next key begins.
-                let end = names.get(i + 1).map_or(COLS, |next| next.0);
-                let (before, after): (String, String) = (line[..at].iter().collect(), line[at + len..end].iter().collect());
-                let closed = after.trim_start_matches([' ', '>', ')', ']', '}']);
-                let named = closed.trim_start_matches(['-', '=', ':', '─', ' ']);
-                let left = before.trim_end_matches(['<', '(', '[', '{']);
-                // Word<F10> has its word on the left, with no space before the bracket. All others have it on the right.
-                let word = if named == closed && left != before && left.ends_with(char::is_alphanumeric) {
-                    left.rsplit(|c: char| c == ' ' || border(c)).next().unwrap_or_default().to_owned()
-                } else {
-                    let whole = named.split("  ").next().unwrap_or_default();
-                    let words = whole.split(|c: char| border(c) || matches!(c, '<' | '[' | '(' | '>')).next().unwrap_or_default();
-                    words.trim().chars().take(24).collect()
-                };
+            // The word of a key ends where the next key begins. A name without a word of its own is no key: `F2=New or delete`.
+            let mut end = COLS;
+            let mut shown: Vec<(usize, String, String)> = Vec::new();
+            for (at, len, key) in names.into_iter().rev() {
+                let word: String = beside(&line, at, len, end).chars().take(24).collect();
+                if word.contains(char::is_alphabetic) {
+                    shown.push((at, word, key));
+                    end = at;
+                }
+            }
+            for (at, word, key) in shown.into_iter().rev() {
                 let one = Shown { at: (row, at), role: words::role(&word), word, key };
-                if one.word.contains(char::is_alphabetic) && !got.iter().any(|s| (&s.word, &s.key) == (&one.word, &one.key)) {
+                if !got.iter().any(|s| (&s.word, &s.key) == (&one.word, &one.key)) {
                     got.push(one);
                 }
             }
@@ -275,6 +272,51 @@ impl Frame {
         let away = |s: &Shown| matches!(s.role, Role::Danger | Role::Leave) || matches!(s.key.as_str(), "Delete" | "Backspace" | "Esc");
         let away: Vec<String> = got.iter().filter(|s| away(s)).map(|s| s.key.clone()).collect();
         got.iter_mut().filter(|s| s.role == Role::Add && away.contains(&s.key)).for_each(|s| s.role = Role::Other);
+        got
+    }
+
+    /// The wide reading, for everything that keeps a key out. Every name of a key counts, also one that is only the word of another key. Its
+    /// words go on over the next key, and keys that stand together share all their words: `F10 or Enter: OK`, `F10/Enter=OK`. So one key
+    /// can have many words, and too many are better than one too few.
+    pub fn every_key(&self, table: &Table) -> Vec<Shown> {
+        let mut got: Vec<Shown> = self.keys(table);
+        for row in 0..self.rows {
+            let line = self.letters(table, row);
+            let names = key_names(&line);
+            let mut together: Vec<Vec<usize>> = Vec::new();
+            let mut word = false; // is the name before this one the word of a key, as in `DEL-delete`?
+            for (i, (at, ..)) in names.iter().enumerate() {
+                let between = i.checked_sub(1).map(|b| &line[names[b].0 + names[b].1..*at]);
+                let joins = between.is_some_and(|b| joins(b) && !(word && b.iter().all(|c| *c == ' ')));
+                word = joins && between.is_some_and(|b| b.iter().any(|c| sign(*c)));
+                match together.last_mut().filter(|_| joins) {
+                    Some(group) => group.push(i),
+                    None => together.push(vec![i]),
+                }
+            }
+            for group in together {
+                let whole = group.iter().map(|i| beside(&line, names[*i].0, names[*i].1, COLS));
+                // Cut off as the short reading cuts it, too: so nothing that was kept out before goes in now.
+                let all: BTreeSet<String> = whole.flat_map(|w| [w.chars().take(24).collect(), w]).collect();
+                for (i, word) in
+                    group.iter().flat_map(|i| all.iter().map(move |w| (*i, w))).filter(|(_, w)| w.contains(char::is_alphabetic))
+                {
+                    got.push(Shown { at: (row, names[i].0), role: words::role(word), word: word.clone(), key: names[i].2.clone() });
+                }
+            }
+        }
+        got
+    }
+
+    /// Every key that takes something away, by one reading or the other.
+    pub fn dangerous_keys(&self, table: &Table) -> Vec<Shown> {
+        let mut got: Vec<Shown> = Vec::new();
+        for mut one in self.every_key(table).into_iter().filter(|s| s.role == Role::Danger) {
+            one.word = one.word.chars().take(24).collect();
+            if !got.iter().any(|s| (&s.word, &s.key) == (&one.word, &one.key)) {
+                got.push(one);
+            }
+        }
         got
     }
 
@@ -693,6 +735,41 @@ const NAMES: &[(&str, &str)] = &[
     ("ALTX", "AltX"),
     ("BACKTAB", "BackTab"),
 ];
+
+/// What can stand between a key and its word.
+fn sign(c: char) -> bool {
+    matches!(c, '-' | '=' | ':' | '─')
+}
+
+/// Do two keys with this between them stand together, as in `F10 or Enter`, `F10/Enter` and `<F10> <Enter>`?
+fn joins(between: &[char]) -> bool {
+    let text: String = between.iter().collect();
+    let all: Vec<String> = words::words(&text).collect();
+    all.len() <= 1
+        && all.iter().all(|w| matches!(w.as_str(), "or" | "ou" | "o" | "od" | "oder" | "and" | "e" | "y" | "et" | "und" | "u"))
+        && between.iter().all(|c| {
+            c.is_alphabetic()
+                || *c == ' '
+                || sign(*c)
+                || matches!(c, '/' | ',' | '+' | '&' | '<' | '>' | '(' | ')' | '[' | ']' | '{' | '}' | '\\' | '.' | ';')
+        })
+}
+
+/// The word of the key that stands here, read from what is left of `end`.
+fn beside(line: &[char], at: usize, len: usize, end: usize) -> String {
+    let (before, after): (String, String) = (line[..at].iter().collect(), line[at + len..end].iter().collect());
+    let closed = after.trim_start_matches([' ', '>', ')', ']', '}']);
+    let named = closed.trim_start_matches(['-', '=', ':', '─', ' ']);
+    let left = before.trim_end_matches(['<', '(', '[', '{']);
+    // Word<F10> has its word on the left, with no space before the bracket. All others have it on the right.
+    if named == closed && left != before && left.ends_with(char::is_alphanumeric) {
+        left.rsplit(|c: char| c == ' ' || border(c)).next().unwrap_or_default().to_owned()
+    } else {
+        let whole = named.split("  ").next().unwrap_or_default();
+        whole.split(|c: char| border(c) || matches!(c, '<' | '[' | '(' | '>')).next().unwrap_or_default().trim().to_owned()
+    }
+}
+
 /// Where the line names a key: the column, the length, and the name that our hands have for it.
 fn key_names(line: &[char]) -> Vec<(usize, usize, String)> {
     let mut got = Vec::new();

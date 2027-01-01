@@ -372,7 +372,8 @@ class Learner:
             self.say(f"ending {g['name']}: {f'a living row with {'all' if n == of else 'only'} {n} of {of} values' if n else two if g['rows'] > 1 else 'no record'}" + (f" ({g['stop']})" if g["stop"] else ""))
         if not best:
             asked = [g["open"] for g in self.tried_ends if g["open"]]
-            keys = [k["word"] + " = " + k["key"] for k in self.brain("look", frame=self.form, table=self.s.table)["keys"] if k["role"] != "danger"]
+            look = self.brain("look", frame=self.form, table=self.s.table)
+            keys = [k["word"] + " = " + k["key"] for k in look["keys"] if k["key"] not in {d["key"] for d in look["danger"]}]
             which = ask.question("save", keys if len(keys) > 1 else [], [b["key"] for b in self.boxes])
             two = any(g["rows"] > 1 for g in self.tried_ends)
             raise NotLearned("every ending that saved also made a second living row" if two else "no ending that we may press left a living record", [{**o, "settles": which["settles"] + ["the question"]} for o in asked] or [which])
@@ -645,7 +646,7 @@ class Learner:
         fixed = ["".join(line) for line in fixed]
         if self.private.clean(fixed) != fixed:
             raise NotLearned("a text that a person typed, or an old value of the shop, stands among the fixed words of the form, so the map would hold it")
-        danger = [dict(label=k["word"], press=dict(key=k["key"])) for k in look["keys"] if k["role"] == "danger" and k["key"] not in ("F11", "F12")]
+        danger = [dict(label=k["word"], press=dict(key=k["key"])) for k in look["danger"] if k["key"] not in ("F11", "F12")]
         name = f"{self.a.id}-{self.a.form}"
         seen = dict(formId=name, formName=self.a.name or title["text"], programId=self.a.id, language=self.a.language, table=self.s.table, tableProof=self.table_proof, keyboard=self.s.conf.get("keyboard_layout", "us"),
                     evidenceId=f"learner-{name}", provenLetters=self.proven, startKeys=self.start_steps, pathKeys=self.menu_steps, boxes=seen_boxes, names=self.names, endKeys=plan["endKeys"], leaveKeys=plan["leaveKeys"],

@@ -25,6 +25,8 @@ export type What = 'question' | 'answers' | 'window' | 'box' | 'other';
 export interface Look {
   lines: string[]; here: At | null; label: string | null; content: string | null; asks: Asks | null; letter: string | null; what: What | null;
   keys: { at: [number, number]; word: string; key: KeyName; role: 'danger' | 'save' | 'add' | 'list' | 'leave' | 'other' }[];
+  /** Every key that takes something away, by a much wider reading. */
+  danger: { word: string; key: KeyName }[];
 }
 export type Whose = 'ours' | 'letter' | 'borrowed' | 'kept' | 'empty';
 export interface Idea { value: string; whose: Whose; how: string }

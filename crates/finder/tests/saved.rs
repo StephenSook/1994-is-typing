@@ -113,6 +113,14 @@ fn m7_the_number_of_another_record_is_no_proof() {
     for bad in ["124", "245", "125", "24A", "24/12/26", "1.24", "24:10"] {
         assert_eq!(about(bad), State::NotSaved, "{bad}");
     }
+    // The house number 24 stands in the box of the address. That is no word about the member with the number 24.
+    let moved = |book: &mut BookSource| {
+        let data = book.files.get_mut("SOCIOS.DBF").expect("members");
+        let at = data.windows(18).rposition(|w| w == b"RUA DO EXEMPLO, 7 ").expect("address");
+        data[at..at + 18].copy_from_slice(b"RUA DO EXEMPLO, 24");
+    };
+    let about = |number| said_when("camera3-eac-pair-2", "camera3", number, &[("address", "RUA DO EXEMPLO, 24")], |_| {}, moved).state;
+    assert_eq!((about(Some("24")), about(None)), (State::SavedDateNotProven, State::NotSaved));
 }
 
 /// The learner does not hear which day the old computer had, so it never says that a date is right.

@@ -1,16 +1,28 @@
-//! The checker about the 37 real saves of docs/spikes/eac.md: names with accents, and two people whose names make the same key.
+//! The checker about the real saves of docs/spikes/eac.md: names with accents, digits and signs, and two people whose names make the same key.
 mod saves;
 
-use check::{NotInIndex, check};
-use saves::{ask, replay};
+use check::{Input, NotInIndex, check};
+use contract::{BookSource, Letters};
+use saves::ask;
 
 const INDEX: &str = "SOCIOS01.CDX";
+
+/// These names were typed into the program letter by letter, some of them small, to see what its index does. Our form makes
+/// capitals of them first, so here the boxes take every letter as it is.
+fn replay(id: &str) -> (Input, BookSource, BookSource) {
+    let (mut input, parent, after) = saves::replay(id);
+    input.map.boxes.iter_mut().for_each(|b| b.letters = Letters::AsTyped);
+    // Our form refuses this sign, because the box wants it pressed twice. Two saves show what the index makes of it.
+    input.map.text.proven_letters.push('\'');
+    (input, parent, after)
+}
 
 fn all() -> impl Iterator<Item = String> {
     let pairs = (1..=6).map(|n| format!("pair-{n}"));
     let dead = (1..=3).map(|n| format!("dead-{n}"));
     let rest = ["plain", "others"].map(String::from);
-    (1..=26).map(|n| format!("{n:02}")).chain(pairs).chain(dead).chain(rest).map(|id| format!("camera3-eac-{id}"))
+    let signs = (1..=14).map(|n| format!("sign-{n}")).chain((1..=6).map(|n| format!("sign-pair-{n}")));
+    (1..=26).map(|n| format!("{n:02}")).chain(signs).chain(pairs).chain(dead).chain(rest).map(|id| format!("camera3-eac-{id}"))
 }
 
 /// JOSE and JOS\u{e9} make one key, and the list has each key only once. The second one is saved, and the program finds the first.

@@ -6,9 +6,10 @@
 //! program still needs its answer: an unknown question gets none until a person read it.
 
 use super::look::{Around, Asks, At, Frame};
-use super::words::{self, Judged};
+use super::words::{self, Judged, Role};
 use contract::Rows;
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use text::Table;
 
 /// A key by its name ("Enter", "F2"), or one letter as a command, or one letter typed inside a box.
@@ -155,9 +156,22 @@ pub fn unread(frame: &Frame, table: &Table, press: &Press, around: &Around) -> O
     let mut open = all.iter().filter(|a| a.active);
     match press {
         Press::Key(name) => {
-            // A key that the screen calls OK or Yes is an answer, to the question it stands in.
-            let shown = frame.keys(table).into_iter().filter(|s| s.key == *name && words::says_yes(&s.word));
-            let named = shown.map(|s| (frame.question_at(table, around, s.at), s.word)).find_map(|(q, w)| may_answer(&q, Some(&w), around));
+            // A key that the screen calls OK or Yes, or that leaves or takes away, is an answer: to the question it stands in, and to every
+            // open one. A key can have many words, and a person answered with one of them.
+            let mut places: BTreeMap<(usize, usize), (bool, Vec<String>)> = BTreeMap::new();
+            for s in frame.every_key(table).into_iter().filter(|s| s.key == *name) {
+                let yes = words::says_yes(&s.word);
+                if yes || matches!(s.role, Role::Danger | Role::Leave) && !SAFE.contains(&name.as_str()) {
+                    let place = places.entry(s.at).or_default();
+                    place.0 |= yes;
+                    place.1.push(s.word);
+                }
+            }
+            let unsaid = |q: &Asks, all: &[String]| all.iter().map(|w| may_answer(q, Some(w), around)).min().flatten();
+            let named = places.iter().find_map(|(at, (yes, said))| {
+                let here = yes.then(|| frame.question_at(table, around, *at));
+                here.iter().chain(all.iter().filter(|a| a.active)).find_map(|q| unsaid(q, said))
+            });
             named.or_else(|| open.find_map(|a| may_answer(a, a.chosen.as_deref(), around)).filter(|_| name == "Enter"))
         }
         Press::Command(c) => open.find_map(|a| may_answer(a, Some(&c.to_string()), around)),

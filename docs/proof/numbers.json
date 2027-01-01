@@ -152,24 +152,24 @@
           "sources": [
             {
               "file": "docs/learner.md",
-              "line": 14,
+              "line": 16,
               "text": "Each saved 5 of 5 test records, then 5 of 5 new ones, and the box of the wrong value did not take its first letter."
             },
             {
               "file": "docs/learner.md",
-              "line": 15,
+              "line": 17,
               "text": "Its first try failed on every program."
             },
             {
               "file": "docs/learner.md",
-              "line": 23,
+              "line": 25,
               "text": "The four product programs passed 1 of 1."
             }
           ],
           "more": [
             {
               "file": "docs/learner.md",
-              "line": 19,
+              "line": 21,
               "text": "the three red runs stay in the list"
             }
           ],
@@ -487,7 +487,7 @@
         {
           "id": "practice",
           "asked": "Can a visitor still try the real program?",
-          "result": "Yes, in the browser itself. The download is about 0.9 MB. A save takes about 3 seconds at reading speed in Chromium, Firefox and WebKit.",
+          "result": "Yes, in the browser itself. The download is about 1 MB. A save takes about 3 seconds at reading speed in Chromium, Firefox and WebKit.",
           "tries": "9 saves in each of 3 browsers",
           "ran": "Browsers on one Mac",
           "when": {
@@ -519,11 +519,11 @@
             {
               "file": "docs/spikes/practice.md",
               "line": 45,
-              "text": "\"Start practice, 0.9 MB\""
+              "text": "\"Start practice, 1 MB\""
             }
           ],
           "counts": {
-            "megabytes": 0.9,
+            "megabytes": 1,
             "browsers": 3,
             "saves": 9,
             "seconds": 3

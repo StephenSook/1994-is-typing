@@ -64,6 +64,7 @@ const LIST: &[&str] = &[
 ];
 const LEAVE: &[&str] = &[
     "esc", "exit", "quit", "sai", "usci", "abort", "aband", "annul", "cancel", "retorn", "return", "back", "main", "go", "volta", "torna",
+    "salir", "sortir", "beend", "verlass", "abbr",
 ];
 /// Another one? Go on? The question after a save that a blank form follows.
 const MORE: &[&str] =
@@ -89,7 +90,7 @@ const TURNED_WHOLE: &[&str] = &[
 /// Leaving turns a question too. As the name of a key in a legend, or as another answer beside the chosen one, it does not.
 const LEAVING: &[&str] = &["aband", "cancel", "annul", "anul", "exit", "quit", "usci", "sair", "leave", "abort", "salir"];
 /// A word that means yes, and says nothing about to what.
-const YES: &[&str] = &["conf", "accep", "accet", "acept", "akzept"];
+const YES: &[&str] = &["conf", "accep", "accet", "aceit", "acept", "akzept"];
 const YES_WHOLE: &[&str] = &["ok", "yes", "sim", "si", "ja", "oui", "y", "s", "j", "o"];
 const NO_WHOLE: &[&str] = &["no", "nao", "non", "nein", "n"];
 

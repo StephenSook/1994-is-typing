@@ -25,6 +25,10 @@ fn postcode(asked: &str, stored: &str) -> Result<(), String> {
     file(&mut after, "CVBCLIEN.DBF")[at..at + 8].copy_from_slice(format!("{stored:>8}").as_bytes());
     let mut i = serde_json::to_value(i).expect("input");
     i["job"]["values"]["postcode"] = asked.into();
+    // A map that gives the box one place too many: the mask alone has to refuse nine digits.
+    for b in i["map"]["boxes"].as_array_mut().expect("boxes").iter_mut().filter(|b| b["key"] == "postcode" && asked.len() == 9) {
+        b["maxBytes"] = 9.into();
+    }
     for part in ["asked", "found", "screenReadback"] {
         i["draft"][part]["postcode"] = asked.into();
     }
@@ -44,7 +48,7 @@ fn a_postcode_that_begins_with_zero_is_saved() {
         assert_eq!(postcode(asked, stored), Err("found".into()), "{asked} {stored}");
     }
     for bad in ["131010A", "-310100", "131.100", "1310 00", "113101000"] {
-        assert!(postcode(bad, &bad[..bad.len().min(8)]).is_err(), "{bad}");
+        assert_eq!(postcode(bad, &bad[..bad.len().min(8)]), Err("rule".into()), "{bad}");
     }
 }
 

@@ -23,7 +23,7 @@ const field = (name: string) => page.getByRole('textbox', { name });
 const foot = () => document.querySelector<HTMLElement>('.ph-foot')!;
 /** Name and postcode. The state is a list in the copy, so it comes after the start. */
 const write = async () => { await user.type(field('Name'), 'Ann'); await user.type(field('Postcode'), '13010-000'); };
-const START = 'Start practice, 0.9 MB';
+const START = 'Start practice, 1 MB';
 
 /** Stands where the engine is. The test says what becomes of each entry. */
 function standIn() {

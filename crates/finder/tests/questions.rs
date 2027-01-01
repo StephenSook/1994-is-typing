@@ -3,7 +3,7 @@
 use finder::learn::danger::{self, Press};
 use finder::learn::look::{self, Around, Asks, Frame, Told};
 use finder::learn::private::Private;
-use finder::learn::words::{Judged, Role};
+use finder::learn::words::{Judged, Role, dangerous as dangerous_word};
 
 fn table() -> text::Table {
     text::Table::by_name("cp437").expect("cp437")
@@ -214,6 +214,152 @@ fn the_word_of_a_key_is_no_key() {
     // The same key says two things on two lines.
     assert!(add(&[(3, 2, "F5=New"), (24, 2, "F5=Delete")]).is_empty());
     assert!(add(&[(3, 2, "F5=Quit"), (24, 2, "F5=New")]).is_empty());
+}
+
+/// A question that nobody can read, and this foot line.
+fn foot(line: &str) -> Frame {
+    let mut f = screen(&[(11, 23, "Poistetaanko kaikki (K/E)"), (24, 2, line)]);
+    f.cursor = (11, 49);
+    f
+}
+
+/// Two keys with one word. Each of them is an answer.
+#[test]
+fn keys_that_stand_together_share_their_word() {
+    let out = |line: &str, key: &str| danger::unread(&foot(line), &table(), &Press::Key(key.into()), &Around::default()).is_some();
+    let words =
+        ["OK", "Yes", "Sim", "Si", "Ja", "Oui", "Confirma", "Conferma", "Confirmar", "Aceptar", "Aceitar", "Accetta", "Akzeptieren"];
+    for (word, away) in words
+        .iter()
+        .map(|w| (w, false))
+        .chain(["Delete", "Sair", "Salir", "Abbruch, exit", "Excluir", "Borrar", "Loeschen", "Quit"].iter().map(|w| (w, true)))
+    {
+        for line in [
+            format!("F10 or Enter: {word}"),
+            format!("F10/Enter={word}"),
+            format!("F10 - Enter = {word}"),
+            format!("Enter, F10 = {word}"),
+            format!("F10 ou Enter - {word}"),
+            format!("F10 o Enter: {word}"),
+            format!("F10 oder Enter: {word}"),
+            format!("<F10> <Enter> {word}"),
+            format!("[F10]/[Enter] {word}"),
+            format!("F10   Enter   {word}"),
+            format!("{word}<F10>"),
+        ] {
+            assert!(out(&line, "F10"), "F10 in {line}");
+            assert!(out(&line, "Enter") || !line.contains("Enter"), "Enter in {line}");
+            assert!(away || !out(&line, "F9"), "F9 in {line}");
+        }
+        // The same for the keys that a map names as dangerous.
+        let all: Vec<String> = foot(&format!("F5 or F6: {word}")).dangerous_keys(&table()).into_iter().map(|s| s.key).collect();
+        let both = |key: &str| all.iter().any(|k| k == key) == dangerous_word(word);
+        assert!(both("F5") && both("F6"), "{word}: {all:?}");
+    }
+    // A person answered this question with this word. Then both keys go in, and no third one.
+    let f = foot("F10 or Enter: OK  F9=Yes");
+    let text = ask(&f).text;
+    let told = [(text.as_str(), "OK")];
+    assert!(press(&f, Press::Key("F9".into()), &told).is_some());
+}
+
+/// The reading of c4fe243 and later, before the word of a key could end at the next key. It is written down here to compare with.
+fn before(line: &str) -> Vec<(String, String)> {
+    const NAMES: [(&str, &str); 12] = [
+        ("ENTER", "Enter"),
+        ("ESC", "Esc"),
+        ("END", "End"),
+        ("INS", "Insert"),
+        ("INSERT", "Insert"),
+        ("DEL", "Delete"),
+        ("DELETE", "Delete"),
+        ("F2", "F2"),
+        ("F3", "F3"),
+        ("F9", "F9"),
+        ("F10", "F10"),
+        ("HOME", "Home"),
+    ];
+    let border = |c: char| matches!(c, '─'..='▟' | '|');
+    let line: Vec<char> = line.chars().collect();
+    let (mut got, mut i) = (Vec::new(), 0);
+    while i < line.len() {
+        let at = i;
+        while i < line.len() && line[i].is_ascii_alphanumeric() {
+            i += 1;
+        }
+        let name = line[at..i].iter().collect::<String>().to_ascii_uppercase();
+        if let Some((_, key)) = NAMES.iter().find(|(n, _)| *n == name) {
+            let (before, after): (String, String) = (line[..at].iter().collect(), line[i..].iter().collect());
+            let closed = after.trim_start_matches([' ', '>', ')', ']', '}']);
+            let named = closed.trim_start_matches(['-', '=', ':', '─', ' ']);
+            let left = before.trim_end_matches(['<', '(', '[', '{']);
+            let word: String = if named == closed && left != before && left.ends_with(char::is_alphanumeric) {
+                left.rsplit(|c: char| c == ' ' || border(c)).next().unwrap_or_default().to_owned()
+            } else {
+                let whole = named.split("  ").next().unwrap_or_default();
+                let words = whole.split(|c: char| border(c) || matches!(c, '<' | '[' | '(' | '>')).next().unwrap_or_default();
+                words.trim().chars().take(24).collect()
+            };
+            got.push(((*key).to_owned(), word));
+        }
+        i += usize::from(i == at);
+    }
+    got
+}
+
+/// Invented foot lines: no key that the reading before kept out may go in now.
+#[test]
+fn the_new_reading_keeps_out_every_key_that_the_old_one_kept_out() {
+    let keys = ["F2", "F3", "F9", "F10", "Enter", "ESC", "END", "INS", "Insert", "DEL", "Delete", "Home", "<F10>", "[F2]", "(Enter)"];
+    let words = [
+        "OK",
+        "Yes",
+        "Sim",
+        "Ja",
+        "Conferma",
+        "Aceptar",
+        "delete",
+        "Excluir",
+        "Drucken",
+        "new",
+        "insert",
+        "quit",
+        "Sair",
+        "menu",
+        "go to main menu",
+        "Hilfe",
+    ];
+    let between = [" ", "  ", "   ", "-", "=", ": ", " - ", " = ", "/", ", ", " or ", " oder ", " ou ", "|", "", "<", "> "];
+    let mut seed = 0x1994_u64;
+    let mut pick = |n: usize| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(seed >> 33).expect("31 bits") % n
+    };
+    let (mut kept, mut dangerous) = (0, 0);
+    for _ in 0..2500 {
+        let mut line = String::new();
+        for _ in 0..2 + pick(8) {
+            let piece = if pick(3) < 2 { keys[pick(keys.len())] } else { words[pick(words.len())] };
+            let next = format!("{line}{piece}{}", between[pick(between.len())]);
+            if next.chars().count() > 76 {
+                break;
+            }
+            line = next;
+        }
+        let f = foot(&line);
+        let danger: Vec<String> = f.dangerous_keys(&table()).into_iter().map(|s| s.key).collect();
+        for (key, word) in before(&line) {
+            if finder::learn::words::says_yes(&word) {
+                kept += 1;
+                assert!(danger::unread(&f, &table(), &Press::Key(key.clone()), &Around::default()).is_some(), "{key} ({word}) in {line:?}");
+            }
+            if dangerous_word(&word) {
+                dangerous += 1;
+                assert!(danger.contains(&key), "{key} ({word}) in {line:?}");
+            }
+        }
+    }
+    assert!(kept > 800 && dangerous > 800, "{kept} {dangerous}: the lines say too little");
 }
 
 /// The yes of a person is for one key on one screen: every letter, every colour and the cursor.

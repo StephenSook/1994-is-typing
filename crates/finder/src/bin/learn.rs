@@ -209,6 +209,7 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
                 "here": here,
                 "label": here.and_then(|b| frame.label(&t, b)),
                 "keys": frame.keys(&t),
+                "danger": frame.dangerous_keys(&t),
                 "asks": frame.asks(&t, &around),
                 "field": here.is_some_and(|at| place::without_answers(&frame, &t, &around, at).is_some()),
                 "window": around.before.as_ref().is_some_and(|b| b.whole() && frame.window_since(&t, b)),

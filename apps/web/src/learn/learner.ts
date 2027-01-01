@@ -416,7 +416,7 @@ export class Learner {
           hint: day(x) ? `like ${this.base[x.key]}` : x.known.whose === 'borrowed' || x.pool ? 'It must be one that the program knows already' : null,
         })),
         endKeys: this.good.end, leaveKeys: this.good.leave, afterSaveAnswers: [...this.between, ...this.good.answers], title, screenPrint, maskedCells: [...this.kept, ...runs(this.outside())],
-        file: this.file, keyColumn: this.keyColumn, openRow, dangerKeys: look.keys.filter((k) => k.role === 'danger' && !['F11', 'F12'].includes(k.key)).map((k) => ({ label: k.word, press: { key: k.key } })),
+        file: this.file, keyColumn: this.keyColumn, openRow, dangerKeys: look.danger.filter((k) => !['F11', 'F12'].includes(k.key)).map((k) => ({ label: k.word, press: { key: k.key } })),
       },
       before: 'book', afters: this.pair.map((p) => p.name),
     });

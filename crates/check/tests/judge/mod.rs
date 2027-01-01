@@ -71,6 +71,30 @@ fn filled(c: &Cell, stock: bool, text: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// The first column of this DBF line that holds what no number, no yes or no and no word can be.
+fn cannot_hold(data: &[u8], line: &[u8], letters: text::Table) -> Option<String> {
+    let mut at = 1;
+    for f in data[32..].chunks(32).take_while(|f| f[0] != 13) {
+        let cell = line[at..at + usize::from(f[16])].trim_ascii();
+        at += usize::from(f[16]);
+        let digits = cell.strip_prefix(b"-").or(cell.strip_prefix(b"+")).unwrap_or(cell);
+        let (whole, part) = digits.split_at(digits.iter().position(|b| *b == b'.').unwrap_or(digits.len()));
+        let part = part.strip_prefix(b".").unwrap_or(part);
+        let long = part.iter().rposition(|b| *b != b'0').map_or(0, |n| n + 1);
+        let number = whole.len() + part.len() > 0 && whole.iter().chain(part).all(u8::is_ascii_digit) && long <= usize::from(f[17]);
+        let fine = match f[11] {
+            b'N' | b'F' => cell.is_empty() || number,
+            b'C' => cell.iter().all(|b| letters.letter(*b).is_some()),
+            b'L' => cell.is_empty() || b"?TtFfYyNn".contains(&cell[0]),
+            _ => true,
+        };
+        if !fine {
+            return Some(f[..11].iter().take_while(|b| **b != 0).map(|&b| char::from(b)).collect());
+        }
+    }
+    None
+}
+
 /// A whole number without a zero or a sign in front, as every old program here writes one.
 fn plain(n: &[u8]) -> bool {
     n == b"0" || (!n.is_empty() && n[0] != b'0' && n.iter().all(u8::is_ascii_digit))
@@ -142,6 +166,10 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
             let same = before[0] == after[0] && before[8..old_lines] == after[8..old_lines] && before.last() == after.last();
             if !same || !more.is_multiple_of(width) || number(&after[4..8]) != rows + more / width {
                 return Err(format!("{name}: an old line"));
+            }
+            let letters = text::Table::by_name(&new.storage_table).expect("letters");
+            if let Some(column) = after[old_lines..after.len() - 1].chunks(width).find_map(|line| cannot_hold(after, line, letters)) {
+                return Err(format!("{name}: no value for {column}"));
             }
             if before[1..4] != after[1..4] && ![[26, 12, 31], [126, 12, 31]].contains(&[after[1], after[2], after[3]]) {
                 return Err(format!("{name}: the day"));

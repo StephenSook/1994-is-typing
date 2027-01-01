@@ -595,7 +595,7 @@ class Fixed(unittest.TestCase):
             k.boxes, k.kinds, k.base = [dict(key="name", column="N", at=[0, 16, 10], required=True, capitals=False, whose="ours", how=0, guess={})], dict(N=dict(type="C")), dict(name="x")
             k.good, k.form_opened, k.columns = dict(plan=dict(maskedCells=[], endKeys=[], leaveKeys=[], afterSaveAnswers=[]), after=""), "form", dict(key="N")
             k.table_proof, k.proven, k.start_steps, k.menu_steps, k.names, k.file, k.pair = "", "", [], [], [], "A.DBF", ()
-            k.brain_new = lambda op, line=line, asked=asked, **_: asked.append(op) or dict(title=dict(title=dict(text="T")), look=dict(lines=[line], keys=[]), print=dict(print="0"), build=dict(problems=[]))[op]
+            k.brain_new = lambda op, line=line, asked=asked, **_: asked.append(op) or dict(title=dict(title=dict(text="T")), look=dict(lines=[line], keys=[], danger=[]), print=dict(print="0"), build=dict(problems=[]))[op]
             if where == "box":
                 k.build({})
                 self.assertIn("build", asked)
@@ -666,7 +666,7 @@ class Ends(unittest.TestCase):
         k.s, k.answers, k.end, k.tail, k.form = types.SimpleNamespace(table="cp437", home="", idle=[]), dict(save=None), "a file changed", [], None
         k.w, k.boxes, k.tried, k.said_lines, k.file = types.SimpleNamespace(over=None), [dict(key="a")], [], [], None
         k.record, k.say = (lambda *_: dict(a="x")), k.said_lines.append
-        k.brain = lambda op, **_: dict(keys=[])
+        k.brain = lambda op, **_: dict(keys=[], danger=[])
         k.each, k.shorten = (lambda jobs: [f(*rest) for f, *rest in jobs]), lambda: None
 
         def try_ending(self_one, values):

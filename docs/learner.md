@@ -105,6 +105,8 @@ All keys go through one function in Rust, on our computer and in the browser pag
 
 It does not try to find out which key the word belongs to. So it asks too often. `@ASKS@`
 
+The key names on a screen are read in two ways. A short reading finds the key that opens a new record. There, the word of a key ends at the next key, and the second name in `DEL-delete` is a word and no key. A key that deletes or leaves is never taken for a new record. All checks that keep a key out use a wide reading instead. Every key name counts there, its words go on to the end of the line, and keys that stand together share their words. So in `F10 or Enter: OK` both keys are an answer.
+
 The yes and the no stand in `allowed.json` in the private folder. `python3 -B learn/allow.py <private folder>` shows each open screen and asks. With `--wait <seconds>` the learner waits for that answer. Without an answer it does not press the key, and the report says which keys are open. Nobody can say yes to all at once.
 
 Some screens can show a text that a person typed on the way, like a password. A yes for such a screen holds for one run only, and for this screen with every cell as it was. The next run asks again. The same is true for a key that is such a text. When the learner starts again after an answer, that is a new run.

@@ -283,6 +283,7 @@ impl Rules {
                     "label": here.and_then(|b| frame.label(&t, b)),
                     "content": here.map(|b| walk::content(&frame, &t, b)),
                     "keys": frame.keys(&t),
+                    "danger": frame.dangerous_keys(&t),
                     "letter": asks.as_ref().and_then(|a| walk::letter(a, &around)),
                     "what": last.map(|l| what(&frame, &t, &around, &l)),
                     "asks": asks,

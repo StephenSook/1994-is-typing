@@ -1,18 +1,15 @@
 // What does Camera 3 itself do with accented letters in its index by name, EAC(NOME_SOCIO)? This saves invented members in the
 // unchanged program, each on a copy of the clean book, and keeps every byte that changed.
 //   pnpm exec node spikes/eac/run.mjs control            the save that is kept in crates/check/tests/saves/camera3.json, once more, to the byte
-//   pnpm exec node spikes/eac/run.mjs write [id ...]     all saves, or only these, into crates/check/tests/saves/
+//   pnpm exec node spikes/eac/run.mjs write [id ...]     all saves, or only these, into crates/check/tests/saves/,
+//                                                        and the screens of two of them into crates/mobile/tests/recorded/
 /* eslint-disable no-console */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { computer, end, root } from './old.mjs';
 
-const root = fileURLToPath(new URL('../..', import.meta.url));
 const saves = join(root, 'crates/check/tests/saves');
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const here = join(root, 'programs/camera3');
@@ -48,85 +45,38 @@ add('pair-4', 'SAMPLE, JOSE ABACATE', { on: 'camera3-eac-pair-3', cpf: '11122240
 // The same pair with a small letter, and the same name twice, to see what else the index leaves out.
 add('pair-5', 'SAMPLE, JOSé ABACATE', { on: 'camera3-eac-pair-1', cpf: '11122240090' });
 add('pair-6', 'SAMPLE, JOSE ABACATE', { on: 'camera3-eac-pair-1', cpf: '11122240090' });
+// What somebody writes as Maria and as José comes from our form in capitals. Each screen is kept too, for the test of the phone's gate.
+add('maria', 'SAMPLE, MARIA', { film: true });
+add('jose', 'SAMPLE, JOSÉ', { film: true });
+// Signs and digits, each at two different places at least, and the letters around them differ so that each byte of the key has its place.
+add('sign-1', 'A.B-C,D, E/F&G(H)I[J]K{L}M  N O');
+add('sign-2', '{Z}Y  X[W]V(U)&T/S, R,Q-P.O N');
+add('sign-3', '0A1B2C3D4E5F6G7H8I9J SAMPLE');
+add('sign-4', 'SAMPLE 9 K8L7M6N5O4P3Q2R1S0T');
+add('sign-5', '!A"B#C$D%E*F+G:H;I=J?K@L\\M_N|O<P>');
+add('sign-6', '>Z<Y|X_W\\V@U?T=S;R:Q+P*O%N$M#L"K!');
+add('sign-7', undefined, { typed: ' SAMPLE, ANA' });
+add('sign-8', undefined, { typed: '  .SAMPLE, ANA' });
+add('sign-9', 'JOSE A. SILVA');
+add('sign-10', 'ANA-MARIA SILVA');
+add('sign-11', 'VIDEO 2000');
+add('sign-12', undefined, { typed: "D'AVILA, SAMPLE" });
+// Can the box hold an apostrophe at all? Before a space, before letters that take no accent, twice, before a sign and a digit.
+add('sign-13', undefined, { typed: "SAMPLE ' X 'B''C '.'-'1'2 Y" });
+add('sign-14', undefined, { typed: "'S'T ''  ',SAMPLE' " });
+// Names that differ only in a sign, one after the other in one book.
+const SECOND = '11122240090';
+add('sign-pair-1', 'A. SILVA');
+add('sign-pair-2', 'A SILVA', { on: 'camera3-eac-sign-pair-1', cpf: SECOND });
+add('sign-pair-3', 'A SILVA');
+add('sign-pair-4', 'A. SILVA', { on: 'camera3-eac-sign-pair-3', cpf: SECOND });
+add('sign-pair-5', 'ANA MARIA SILVA', { on: 'camera3-eac-sign-10', cpf: SECOND });
+add('sign-pair-6', 'JOSE A.  SILVA', { on: 'camera3-eac-sign-9', cpf: SECOND });
 // The four signs that wait for the next letter. `typed` is what is pressed, and the name is what the box shows after it.
 add('dead-1', undefined, { typed: "SAMPLE 'a'e'i'o'u'c'A'E'I'O'U'C X" });
 add('dead-2', undefined, { typed: 'SAMPLE `a`A^a^e^o^A^E^O~a~o~A~O X' });
 add('dead-3', undefined, { typed: 'SAMPLE "u"U^u~n X' });
 
-// ---------- the old computer ----------
-const { chromium } = createRequire(join(root, 'tests/e2e/package.json'))('@playwright/test');
-const { build } = await import(pathToFileURL(createRequire(join(root, 'apps/web/package.json')).resolve('vite')).href);
-const out = mkdtempSync(join(tmpdir(), 'eac-'));
-await build({ configFile: false, root: join(root, 'spikes/eac'), base: './', publicDir: false, logLevel: 'error', worker: { format: 'es' }, build: { target: 'es2022', outDir: out, assetsInlineLimit: 0 } });
-const server = createServer((req, res) => {
-  const name = new URL(req.url, 'http://x').pathname;
-  try {
-    const body = readFileSync(join(out, name === '/' ? 'index.html' : name));
-    res.writeHead(200, { 'content-type': { '/': 'text/html', js: 'text/javascript' }[name === '/' ? '/' : name.split('.').at(-1)] ?? 'application/octet-stream' }).end(body);
-  } catch { res.writeHead(404).end(); }
-});
-await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
-const browser = await chromium.launch();
-// The maths chip of this emulator is not exact enough: with it the program calls the tax number 111.222.399-12 wrong, which it took in the
-// other emulator. NO87 is a name that the program itself looks for. It then counts without the chip.
-const conf = `[dosbox]
-machine=svga_s3
-memsize=16
-[cpu]
-cycles=fixed 20000
-[mixer]
-nosound=true
-[sblaster]
-sbtype=none
-[autoexec]
-@echo off
-mount c book
-c:
-date 12-31-2026
-config -securemode
-set CLIPPER=F40
-set NO87=1
-CAM3.EXE
-`;
-const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
-const KEYS = { Enter: [13, 0x1c], Right: [0, 0x4d], Down: [0, 0x50] };
-const ROWS = ['1234567890-=', 'qwertyuiop[]', "asdfghjkl;'`", '\\zxcvbnm,./'];
-const SCANS = Object.fromEntries(ROWS.flatMap((row, r) => [...row].map((c, i) => [c, [0x02, 0x10, 0x1e, 0x2b][r] + i])));
-SCANS[' '] = 0x39;
-const SHIFT = Object.fromEntries([...'!@#$%^&*()_+{}:"~|<>?'].map((c, i) => [c, "1234567890-=[];'`\\,./"[i]]));
-const scanOf = (c) => SCANS[SHIFT[c] ?? c.toLowerCase()] ?? 0; // a letter above 126 has none
-
-/** One computer with the program on a copy of `book`, as far as its password question. */
-async function computer(book) {
-  const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  await page.waitForFunction(() => document.title === 'ready');
-  await page.evaluate(([f, c]) => window.start(f, c), [[...fixed, ...book].map(([n, b]) => [n, b.toString('base64')]), conf]);
-  const look = () => page.evaluate(() => window.look());
-  /** The screen, after nothing moved on it for 300 ms. */
-  const still = async () => {
-    let last = '';
-    let since = 0;
-    for (const end = performance.now() + 60000; performance.now() < end; await wait(20)) {
-      const now = await look();
-      const say = JSON.stringify(now && [now.cells, now.cursor, now.waiting]);
-      if (!now || now.waiting || say !== last) { last = say; since = performance.now(); } else if (performance.now() - since > 300) {
-        return { ...now, lines: Array.from({ length: 25 }, (_, r) => now.cells.slice(r * 80, r * 80 + 80).map(toLetter).join('')) };
-      }
-    }
-    throw new Error('the screen did not stand still');
-  };
-  const shows = async (words) => {
-    for (let i = 0; i < 40; i++) { const s = await still(); if (s.lines.some((l) => l.includes(words))) return s; }
-    throw new Error(`waited for ${words}:\n${(await still()).lines.join('\n')}`);
-  };
-  const press = async (letter, scan) => { await page.evaluate(([l, s]) => window.press(l, s), [letter, scan]); };
-  const type = async (text) => { for (const c of text) { await press(toByte(c), scanOf(c)); await still(); } };
-  return {
-    still, shows, type, close: () => page.close(), key: (name) => press(...KEYS[name]),
-    files: async () => (await page.evaluate(() => window.files())).map(([n, b]) => [n, Buffer.from(b, 'base64')]),
-  };
-}
 const steps = async (pc, list) => {
   for (const { press, waitFor } of list) {
     if (waitFor) await pc.shows(waitFor); else await pc.still();
@@ -199,21 +149,50 @@ function keysOf(d) {
   return { rule: words, unique: !!(d[tag.row + 14] & 1), keys: all(d.readUInt32LE(tag.row), d.readUInt16LE(tag.row + 12)) };
 }
 
-async function one({ id, values, typed, on }, done) {
+/** Writes down each key after the start, as the phone's gate would send it, and the whole screen that came after it. */
+function recorder(pc) {
+  const list = [];
+  let box;
+  const add = async (key) => {
+    const s = await pc.still();
+    const last = list.at(-1);
+    if (key?.text && last?.key?.text && last.box === box) list.pop(), key = { text: last.key.text + key.text };
+    list.push({ key, box, cells: s.cells, colours: s.colours });
+  };
+  const { key, type } = pc;
+  return {
+    begin: async () => {
+      await add(undefined);
+      pc.key = async (name) => { await key(name); await add({ key: name }); };
+      pc.type = async (text) => { await type(text); await add({ text }); };
+    },
+    at: (name) => { box = name; },
+    /** Only the lines that changed, as letters and colours. */
+    told: () => list.map((now, i) => ({ ...(now.key && { key: now.key }), rows: Object.fromEntries(Array.from({ length: 25 }, (_, r) => [r, ['cells', 'colours'].map((k) => hex(now[k].slice(r * 80, r * 80 + 80)))]).filter(([r, [cells, colours]]) => !i || cells !== hex(list[i - 1].cells.slice(r * 80, r * 80 + 80)) || colours !== hex(list[i - 1].colours.slice(r * 80, r * 80 + 80)))) })),
+  };
+}
+async function one({ id, values, typed, on, film }, done) {
   const book = on ? done.get(on) ?? kept(on) : clean;
   const began = performance.now();
-  const pc = await computer(book);
+  const pc = await computer([...fixed, ...book], manifest.start.command, { toByte, toLetter });
   try {
-    await steps(pc, [...map.startKeys, ...map.pathKeys]);
+    await steps(pc, map.startKeys);
+    const recorded = film && recorder(pc);
+    await pc.shows(map.pathKeys[0].waitFor);
+    await recorded?.begin();
+    await steps(pc, map.pathKeys);
     let s = await pc.shows(map.expectTitle.text);
+    let stands = ''; // the name with the spaces in front of it
     let steady; // the cursor and the letters after each press of the name
     for (const box of map.boxes) {
       const want = values[box.key];
+      recorded?.at(box.key);
       for (let i = 0; i < 9 && !(s.cursor[0] === box.at[0] && s.cursor[1] >= box.at[1] && s.cursor[1] < box.at[1] + box.at[2]); i++) { await pc.key('Enter'); s = await pc.still(); }
-      if (box.key === 'name') {
+      if (box.key === 'name' && !film) {
         steady = [];
         for (const c of typed ?? want) { await pc.type(c); const now = await pc.still(); steady.push([c, toByte(c).toString(16), trimmed(cellsOf(now, box.at)).map(toLetter).join('')]); }
         values.name = trimmed(cellsOf(await pc.still(), box.at)).map(toLetter).join('');
+        stands = cellsOf(await pc.still(), box.at).map(toLetter).join('').trimEnd();
         if (!typed && values.name !== want) console.log(`${id}: the box shows ${values.name}, typed was ${want}`);
       } else if (want) await pc.type(want);
       s = await pc.still();
@@ -221,6 +200,7 @@ async function one({ id, values, typed, on }, done) {
       s = await pc.still();
       assert.equal(shownIn(s, box), values[box.key], `${id} ${box.key}, cursor ${s.cursor}\n${s.lines.join('\n')}`);
     }
+    recorded?.at('end');
     await steps(pc, map.endKeys);
     // The program may say something here that it never said before, so the screen is kept when the question does not come.
     s = await pc.shows(map.afterSaveAnswers[0].whenShown);
@@ -228,6 +208,10 @@ async function one({ id, values, typed, on }, done) {
     await steps(pc, map.openRow.keys);
     s = await pc.still();
     const again = Object.fromEntries(map.boxes.map((b) => [b.key, shownIn(s, b)]));
+    // A space in front belongs to the name.
+    if (/^ /.test(typed ?? values.name)) again.name = cellsOf(s, map.boxes[0].at).map(toLetter).join('').trimEnd();
+    if (film) writeFileSync(join(root, 'crates/mobile/tests/recorded', `${id.replace('-eac', '')}.json`), `${JSON.stringify({ values, screens: recorded.told() })}\n`);
+    if (/^ /.test(typed ?? values.name)) values.name = stands;
     const ms = Math.round(performance.now() - began);
     const disk = await pc.files();
     for (const [name, bytes] of fixed) assert(disk.find(([n]) => n === name)[1].equals(bytes), `${name} is changed`);
@@ -260,7 +244,7 @@ try {
     if (save.sha !== kept.sha) { bad++; console.log(JSON.stringify([save.changes, kept.changes])); }
   } else if (what === 'write') {
     const done = new Map();
-    const told = only.length ? json(join(saves, 'camera3-eac.json')) : { made: 'spikes/eac/run.mjs', saves: {} };
+    const told = { made: 'spikes/eac/run.mjs', saves: {} };
     for (const job of jobs.filter((j) => !only.length || only.includes(j.id.replace('camera3-eac-', '')))) {
       try {
         const { save, steady, extra } = await one(job, done);
@@ -269,7 +253,9 @@ try {
         console.log('kept', job.id, save.run.values.name, '|', extra.name, '|', extra.key ?? 'NO KEY', extra.keys, 'keys of', extra.rows, 'rows');
       } catch (error) { bad++; told.saves[job.id] = { stopped: error.message.split('\n')[0] }; console.log('STOPPED', job.id, error.message); }
     }
+    // Read only now: two runs side by side each put their own saves in.
+    if (only.length) told.saves = { ...json(join(saves, 'camera3-eac.json')).saves, ...told.saves };
     writeFileSync(join(saves, 'camera3-eac.json'), `${JSON.stringify(told, null, 1)}\n`);
   } else { bad++; console.log('control or write'); }
-} finally { await browser.close(); server.close(); rmSync(out, { recursive: true }); }
+} finally { await end(); }
 process.exit(bad ? 1 : 0);
