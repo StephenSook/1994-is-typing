@@ -4,7 +4,7 @@ import { act, useMemo, useState, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import '../../src/phone/view/later';
 import { openLine } from '../../src/app/line';
-import { atRest, openNow, practising, versionOf, type Line, type NowStore } from '../../src/app/now';
+import { atRest, jobOf, openNow, practising, savedBy, versionOf, type Line, type NowStore } from '../../src/app/now';
 import { oneTab, type OneTab } from '../../src/app/oneTab';
 import { customer, sccv } from '../../src/app/programs/sccv';
 import { useLine, type Connect, type Practise } from '../../src/app/useLine';
@@ -44,7 +44,8 @@ export interface Tab {
   hinted: Map<string, number>;
   /** How many answers about each entry counted here, and how many of them before the last time that something was lost. */
   counted: Map<string, number>;
-  atLoss: Map<string, number>;
+  /** Told by the machine, because the page is what is tested here. Nothing: no loss since the last picture that the page took. */
+  atLoss?: Map<string, number>;
   /** How many receipts of each entry this tab was told, and how many of them when the page began to doubt it. */
   news: Map<string, number>;
   doubted: Map<string, number>;
@@ -58,6 +59,9 @@ class Wire {
   open = true;
   /** It began with an old picture. The machine tells the newer one when it has caught up. */
   behind = false;
+  /** Something of it was lost, and the page has not seen the gap yet. And: the page has heard something on this line. */
+  missed = false;
+  heard = false;
   constructor(readonly shop: Shop, private readonly slow: () => boolean, readonly blind: boolean, readonly rights: number) {}
   send(text: string) {
     if (!this.open || this.shop.over) return;
@@ -77,6 +81,11 @@ class Wire {
 }
 /** Everything in a receipt that a person could read. The order of the boxes says nothing. */
 export const saysOf = ({ jobId, rev, hidden, fields }: ReceiptView) => JSON.stringify([jobId, rev, hidden, fields.map(({ key, asked, shown, found }) => JSON.stringify([key, asked, shown, found])).sort()]);
+/** After something was lost only an answer to a later question, or the next picture, is a proof. */
+export function lossOf({ now: { get }, atLoss, counted }: Tab): string[] {
+  const now = get();
+  return atLoss && now.working && !practising(now) ? now.mine.filter(({ id }) => savedBy(now, jobOf(now, id)) && (counted.get(id) ?? 0) <= (atLoss.get(id) ?? 0)).map(({ id }) => `A: saved, something was lost, and nobody was asked since then: ${id}`) : [];
+}
 /** What goes to somebody who may not see every box: the same words without the address. A receipt that proves nothing stays as it is, so that it still proves nothing. */
 const lessOf = (shop: Shop, blind: boolean, moment = shop.moment) => function less<T>(job: T): T {
   const { id, receipt } = (job ?? {}) as Partial<JobInSnapshot>;
@@ -231,7 +240,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   function drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } }
 
   function open(): Tab {
-    const tab = { dead: false, heard: new Map(), named: new Map(), hinted: new Map(), counted: new Map(), atLoss: new Map(), news: new Map(), doubted: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
+    const tab = { dead: false, heard: new Map(), named: new Map(), hinted: new Map(), counted: new Map(), news: new Map(), doubted: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
     if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
     tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
     const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });
@@ -334,8 +343,6 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       }
     }
     Object.assign(tab, { session, now });
-    let losses = 0;
-    now.subscribe(() => { const { page } = now.get(); if (page && Number.isNaN(page.toldRev) && page.forAll !== losses) { losses = page.forAll; tab.atLoss = new Map(tab.counted); } });
     let starts = true;
     const connect: Connect = async (options) => tab.line = openLine({ ...options, addresses: { url: '', key: '', gate: 'https://gate.example' }, rpc, request, Socket, clock });
     const nothing = async () => undefined;
@@ -391,12 +398,19 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       for (const { receipt } of words) if (receipt) { receipted.add(receipt.jobId); tells(tab, receipt, wire.rights); }
       stirs++;
       wire.seq++;
-      if (world.faults && by.luck(5)) continue;
+      if (world.faults && by.luck(5)) { wire.missed = true; continue; }
+      // The machine knows that one did not arrive, and the page sees it at the next one. Before the first word of a line there is nothing to miss.
+      if (wire.missed && wire.heard) tab.atLoss = new Map(tab.counted);
+      [wire.missed, wire.heard] = [false, true];
       for (const job of words) names(tab, job);
       const ids = about === 'all' ? [...wire.shop.jobs.keys()] : about;
       for (const id of ids) tab.heard.set(id, Math.max(moment, tab.heard.get(id) ?? 0));
       wire.onmessage?.call(wire as unknown as WebSocket, new MessageEvent('message', { data: JSON.stringify({ ...event, shopId: wire.shop.id, fence: 2, seq: wire.seq }) }));
       const { page } = tab.now.get();
+      // It took the picture, and that one told it all again.
+      if (whole.jobs && page && !page.needSnapshot) tab.atLoss = undefined;
+      // The picture that it asks for now is often here within the same step. So this one rule looks at once.
+      wrongs.push(...lossOf(tab));
       if (two && page && !page.needSnapshot && page.eventNo === whole.eventNo && page.lineRights === wire.rights) tab.torn.set(two.id, two.stateVersion);
     }
   }

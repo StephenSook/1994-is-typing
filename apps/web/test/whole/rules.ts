@@ -8,7 +8,7 @@ import { receiptIds } from '../../src/desk/roomFacts';
 import { wordOf } from '../../src/app/word';
 import { copiesOf } from '../../src/look/desktop/copies';
 import type { Said } from '../../src/words/use';
-import { saysOf, type Browser } from './browser';
+import { lossOf, saysOf, type Browser } from './browser';
 
 /** What one person wanted to have in the book once. */
 export interface Wish {
@@ -57,6 +57,7 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
     // The practice copy has its own book, and its own tests.
     if (practising(now)) continue;
     for (const m of written()) if (!m.taken && !tab.session.mine().some((e) => e.id === m.id)) say('D', `this browser keeps an entry, and the page does not know it: ${m.id}`);
+    all.push(...lossOf(tab));
     const receipts = receiptIds(now);
     const copies = new Set(copiesOf(now).map((r: ReceiptView) => r.jobId));
     // E. Nothing of another shop is on this page.
@@ -92,8 +93,6 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
       if (key === 'undone' && !(shopOf(id)?.jobs.get(id)?.state === 'undone' || job?.kind === 'undo')) say('B', `undone, and the shop has it: ${id}`);
       if (receipts.has(id) && !proof) say('A', `the printer has a paper for ${id} and the form says ${key}`);
       if (copies.has(id) && !proof && jobOf(now, id)?.state === 'saved') say('A', `the copies name ${id} and the form says ${key}`);
-      // After something was lost only an answer to a later question, or the next picture, is a proof.
-      if (proof && now.page?.needSnapshot && Number.isNaN(now.page.toldRev) && (tab.counted.get(id) ?? 0) <= (tab.atLoss.get(id) ?? 0)) say('A', `saved, something was lost, and nobody was asked since then: ${id}`);
       if (tab.phone.entry?.id === id && tab.phone.status?.key !== key && tab.phone.now === now) say('A', `the form and the list differ: ${tab.phone.status?.key} and ${key}`);
       // B. Saved is true at the newest moment that this page was told about.
       if ((saved || proof) && !shopOf(id)?.holds(id, tab.heard.get(id) ?? 0)) say('B', `saved, and the shop does not hold these words: ${id}`);
