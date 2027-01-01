@@ -1,5 +1,5 @@
 // One browser of the random test: its storage, its network with all its faults, and its tabs. Each tab is the real session, line, outbox and phone.
-import type { JobInSnapshot, ReceiptView } from '@1994/contract';
+import type { JobAnswer, JobInSnapshot, ReceiptView } from '@1994/contract';
 import { act, useMemo, useState, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import '../../src/phone/view/later';
@@ -40,6 +40,8 @@ export interface Tab {
   heard: Map<string, number>;
   /** The highest version of each entry that a picture, a message or an answer in time named to this tab. */
   named: Map<string, number>;
+  /** How many answers about each entry counted here. */
+  counted: Map<string, number>;
 }
 class Wire {
   onmessage: WebSocket['onmessage'] = null;
@@ -223,7 +225,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   function drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } }
 
   function open(): Tab {
-    const tab = { dead: false, heard: new Map(), named: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
+    const tab = { dead: false, heard: new Map(), named: new Map(), counted: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
     if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
     tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
     const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });
@@ -244,12 +246,17 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const run = (): Answer => { try { const data = ask(own, name, args); return { data: own && !Array.isArray(data) ? under(lessOf(own, world.blind)(data)) : data, error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
       const doubts = tabs.map((each) => [each, each.doubts.get(id!)] as const);
       if (name === 'request_undo' && now.get().page?.headRev !== heads.get(args.preview_id as string)) wrongs.push(`H: a yes to a preview of an older book went out for ${id}`);
-      const pictures = now.get().page?.pictures ?? 0;
+      const pictures = () => now.get().page?.pictures ?? 0;
+      /** What was said of it up to now. Only the answer to a send is not older than the messages about it, because they come from the same send. */
+      const words = () => pictures() + (name === 'read_job' ? (now.get().page?.words.get(id!) ?? 0) + (tab.counted.get(id!) ?? 0) : 0);
+      const [before, head] = [words(), now.get().page?.headRev ?? 0];
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
-        // It was asked for before the newest picture came in. So it proves nothing and ends no doubt, and the page has to ask again.
-        if (id && !answer.error && name !== 'preview_undo' && pictures !== (now.get().page?.pictures ?? 0)) { happened.add('an answer from before a picture'); return done(answer); }
+        // It was asked for before the newest word came in. So it proves nothing and ends no doubt, and the page has to ask again.
+        if (id && !answer.error && name !== 'preview_undo' && before !== words()) { happened.add(now.get().page?.pictures ? 'an answer from before a newer word' : 'an old answer and no picture'); return done(answer); }
+        const own = answer.data as JobAnswer | null;
+        if (id && !answer.error && name !== 'preview_undo' && !(own && own.rightsVersion < (now.get().page?.rights ?? 0)) && !(own?.state === 'saved' && head !== (now.get().page?.headRev ?? 0))) tab.counted.set(id, (tab.counted.get(id) ?? 0) + 1);
         if (name === 'preview_undo' && answer.data) { const { previewId, expectedHead } = answer.data as { previewId: string; expectedHead: number }; heads.set(previewId, expectedHead); }
         // An answer to a question from before the doubt does not end it. Every tab reads the same note about the entry, so it ends for all of them.
         if (!answer.error && answer.data && id) for (const [each, doubt] of doubts) if (each.doubts.get(id) === doubt) each.doubts.delete(id);

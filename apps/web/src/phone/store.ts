@@ -72,6 +72,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const gap = e.seq !== base.seq + 1;
   const needFullScreen = base.needFullScreen || (gap && !!base.screen);
   const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now, needFullScreen };
+  if (e.t === 'job') next.words = new Map(page.words).set(e.id, (page.words.get(e.id) ?? 0) + 1);
   const book = new Map(page.book);
   // A message about one entry has one word.
   const damaged = e.t === 'job' ? unread?.values().next().value : undefined;

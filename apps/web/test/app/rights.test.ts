@@ -411,6 +411,46 @@ it.each([['one version', [J]], ['two contents', [J, { ...J, ...U4, receipt: unde
   page.line.close();
 });
 
+const reads = async (page: Awaited<ReturnType<typeof open>>) => {
+  const waits: ((job: object | null) => void)[] = [];
+  page.database.read_job = () => new Promise((done) => { waits.push(done as never); });
+  return { waits, asked: async (n: number) => { void page.line.read(J.id).catch(quiet); await vi.waitFor(() => expect(waits).toHaveLength(n)); } };
+};
+const typing = { t: 'job', ...bareJ, state: 'typing', stateVersion: 2 };
+it.each([
+  ['a higher version', { ...U5, rightsVersion: 1 }, typing, 'typing'],
+  ['no such entry', null, typing, 'typing'],
+  ['more rights', { ...U5, rightsVersion: 2 }, typing, 'typing'],
+  ['a higher version after a word that was said before', { ...U5, rightsVersion: 1 }, { ...typing, state: 'waiting', stateVersion: 1, queuePosition: 0 }, 'waiting'],
+  ['a higher version after a word that nobody can read', { ...U5, rightsVersion: 1 }, { ...typing, state: 'saved' }, 'unsure'],
+])('an answer that is older than a message about its entry proves nothing: %s', async (_, old, word, key) => {
+  const page = await open();
+  await page.picture([{ ...bareJ, state: 'waiting', stateVersion: 1, queuePosition: 0 }]);
+  const { waits, asked } = await reads(page);
+  await asked(1);
+  await page.hear({ headRev: 8, ...word } as never);
+  waits[0]!(old);
+  await vi.waitFor(() => expect(waits.length).toBeGreaterThan(1));
+  expect(page.key()).toBe(key);
+  expect(page.now.get().page!.rights).toBe(1);
+  page.line.close();
+});
+it('of two questions on their way only the one that is answered first counts, also when the shop has no such entry', async () => {
+  const page = await open();
+  await page.picture([J]);
+  const { waits, asked } = await reads(page);
+  await asked(1);
+  await asked(2);
+  waits[0]!(null);
+  await vi.waitFor(() => expect(page.key()).toBe('unsure'));
+  waits[1]!({ ...J, rightsVersion: 1 });
+  await vi.waitFor(() => expect(waits).toHaveLength(3));
+  expect(page.key()).toBe('unsure');
+  waits[2]!({ ...J, rightsVersion: 1 });
+  await vi.waitFor(() => expect(page.key()).toBe('saved'));
+  page.line.close();
+});
+
 it('a picture with more entries than a shop can have is one that nobody can read', () => {
   const many = (n: number) => JSON.stringify({ shopId: S, fence: 1, seq: 1, ...table(Array.from({ length: n }, (_, at) => ({ id: crypto.randomUUID(), kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: at })) as JobInSnapshot[], 8) });
   const page = initial(S);

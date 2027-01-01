@@ -13,11 +13,13 @@ import { story } from './story';
 const FIRST = Number(process.env.WHOLE_SEED ?? 1);
 const RUNS = Number(process.env.WHOLE_RUNS ?? 200);
 /** Stories that were wrong once. The plain run plays them too: a quiet page that came from the practice copy, a version that was forgotten there, and an old "waiting" that took a proof away. */
-const ONCE_WRONG = process.env.WHOLE_SEED ? [] : [1814, 1952, 50037, 51301, 101420, 101500, 105641, 105645, 105794, 200602, 204612, 206414, 208170, 306034, 402091, 402288, 501942, 506342, 509882, 606079, 438, 701785, 711299, 723736, 726604, 729331, 800082, 910226, 920659, 930883];
+const ONCE_WRONG = process.env.WHOLE_SEED ? [] : [1814, 1952, 50037, 51301, 101420, 101500, 105641, 105645, 105794, 200602, 204612, 206414, 208170, 306034, 402091, 402288, 501942, 506342, 509882, 606079, 438, 701785, 711299, 723736, 726604, 729331, 800082, 910226, 920659, 930883, 959294];
+/** Stories in which something happens that is rare. The plain run plays them too, so that it does not depend on luck. */
+const RARE = process.env.WHOLE_SEED ? [] : [950031, 950035, 950047, 951856, 952684];
 const words = await loadWords('en');
 const other = await loadWords('fr');
 /** What has to happen in some of the stories. */
-const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'an answer from before a picture', 'a damaged entry with another state', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays', 'looked in the middle of an entry', 'typed old words again', 'thrown away', 'a no after an earlier send', 'an answer before the first picture', 'an old picture after a gap', 'an undo after a wait', 'a shop that did not find it', 'another language', 'saved in the practice copy', 'back from the practice copy', 'an old tab wrote', 'a number that is somebody else now', 'the same yes after a reload', 'opened again', 'without the screen'];
+const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'an answer from before a newer word', 'a damaged entry with another state', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays', 'looked in the middle of an entry', 'typed old words again', 'thrown away', 'a no after an earlier send', 'an answer before the first picture', 'an old picture after a gap', 'an undo after a wait', 'a shop that did not find it', 'another language', 'saved in the practice copy', 'back from the practice copy', 'an old tab wrote', 'a number that is somebody else now', 'the same yes after a reload', 'opened again', 'without the screen'];
 let leave: () => void;
 
 beforeAll(() => {
@@ -36,7 +38,7 @@ it(`${RUNS} random stories, and after every step nothing is said that the shop d
   /** The first story in which it happened. */
   const first = new Map<string, number>();
   try {
-    for (const seed of [...Array.from({ length: RUNS }, (_, i) => FIRST + i), ...ONCE_WRONG]) {
+    for (const seed of [...Array.from({ length: RUNS }, (_, i) => FIRST + i), ...ONCE_WRONG, ...RARE]) {
       // Numbers and the time of day are part of the story too, so that it can be played again.
       const numbers = chance(-seed);
       vi.spyOn(crypto, 'randomUUID').mockImplementation(() => numbers.uuid() as ReturnType<typeof crypto.randomUUID>);

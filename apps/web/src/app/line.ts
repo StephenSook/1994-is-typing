@@ -110,14 +110,20 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   const head = () => now.get().page?.headRev ?? 0;
   const pictures = () => now.get().page?.pictures ?? 0;
+  /** How many answers about an entry counted. */
+  const answers = new Map<string, number>();
+  /** How many words about an entry came in, whoever said them. Each picture is one about every entry. */
+  const words = (id: string) => pictures() + (now.get().page?.words.get(id) ?? 0) + (answers.get(id) ?? 0);
   /** A good answer that was on its way while the book changed can be out of date, and so can one that was asked for before the last doubt. Then the database is asked again. */
-  async function fresh(id: string, ask: () => Promise<JobAnswer>): Promise<JobAnswer> {
+  async function fresh(id: string, ask: () => Promise<JobAnswer>, isRead = true): Promise<JobAnswer> {
     for (let next = ask; ; next = () => api.readJob(id)) {
-      const [before, asked, seen] = [head(), entryOf(id)?.asked, pictures()];
+      const [before, asked, seen, heard] = [head(), entryOf(id)?.asked, pictures(), words(id)];
       const job = await next().catch((error: unknown) => { if (!(error instanceof NoSuchJob)) throw error; return error; });
-      // A picture came in meanwhile, so this can be from before it. It proves nothing, and its rights are no news.
-      if (seen !== pictures()) continue;
+      // Somebody said something newer meanwhile, so this can be from before it. It proves nothing, and its rights are no news. Only the answer to
+      // a send is not older than the messages about it: those come because of the same send.
+      if (next === ask && !isRead ? seen !== pictures() : heard !== words(id)) continue;
       if (job instanceof NoSuchJob) {
+        answers.set(id, (answers.get(id) ?? 0) + 1);
         // What was heard of this number is over, also that two things were said about it. The next job under it begins at its first version.
         const { page } = now.get();
         const since = Math.max(versionOf(now.get(), id), entryOf(id)?.since ?? 0);
@@ -128,13 +134,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       }
       // It was written for what this person could see before. So it says nothing now, and somebody asks again.
       if (job.rightsVersion < (now.get().page?.rights ?? 0)) throw new UnclearAnswer();
-      if ((job.state !== 'saved' || before === head()) && asked === entryOf(id)?.asked) return job;
+      if ((job.state !== 'saved' || before === head()) && asked === entryOf(id)?.asked) { answers.set(id, (answers.get(id) ?? 0) + 1); return job; }
     }
   }
   /** Sends one job. When the shop has answered it once, trouble with the next question is no answer to the send. */
   async function sent(id: string, send: () => Promise<JobAnswer>) {
     let had = false;
-    try { return await fresh(id, async () => { const job = await send(); had = true; return job; }); } catch (error) {
+    try { return await fresh(id, async () => { const job = await send(); had = true; return job; }, false); } catch (error) {
       throw had && !(error instanceof LetGo) ? new UnclearAnswer() : error;
     }
   }
