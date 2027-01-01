@@ -114,7 +114,7 @@ public enum Words {
   public static var cameraNone: String { String(localized: "cameraNone", table: "Words", bundle: .module) }
   /// The camera is off for this app.
   public static var cameraOff: String { String(localized: "cameraOff", table: "Words", bundle: .module) }
-  /// {program} only has capitals.
+  /// {program} turns plain letters into capitals.
   public static func capitals(program: String) -> String { String(localized: "capitals \(apart(program))", table: "Words", bundle: .module) }
   /// Shop cat
   public static var cat: String { String(localized: "cat", table: "Words", bundle: .module) }
@@ -236,6 +236,8 @@ public enum Words {
   public static var findLabel: String { String(localized: "findLabel", table: "Words", bundle: .module) }
   /// Nothing found.
   public static var findNone: String { String(localized: "findNone", table: "Words", bundle: .module) }
+  /// Will it work for my shop?
+  public static var fitAsk: String { String(localized: "fitAsk", table: "Words", bundle: .module) }
   /// No box can hold this.
   public static var fitsNothing: String { String(localized: "fitsNothing", table: "Words", bundle: .module) }
   /// Forget everything on this browser

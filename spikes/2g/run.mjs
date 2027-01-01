@@ -10,10 +10,13 @@ const binary = (process.env.CARGO_TARGET_DIR || 'target') + '/debug/examples/two
 const sample = JSON.parse(execFileSync(binary,['sample']));
 const tests = cases(sample);
 const calls = tests.map(({c})=>packet('check',sample,c));
-for (const next of generated(sample)) {
+const books = [...generated(sample)];
+for (const {files:next} of books) {
   calls.push(packet('read_book',sample,{next}),packet('compare',sample,{parent:sample.files,next}));
 }
-if (tests.length < 200 || calls.length !== tests.length+256) throw Error('missing cases');
+// The records of a whole book, as the server asks for them.
+for (const {c} of tests) calls.push(packet('records',sample,{next:c.next,map:c.map,list:c.list}));
+if (tests.length < 200 || calls.length !== 2*tests.length+256) throw Error('missing cases');
 const accepted = tests.filter(t=>!t.code).length;
 const codes = new Set(tests.map(t=>t.code).filter(Boolean));
 for (const file of readdirSync('crates/check/src').filter(f=>f.endsWith('.rs'))) {
@@ -22,9 +25,9 @@ for (const file of readdirSync('crates/check/src').filter(f=>f.endsWith('.rs')))
     if (!codes.has(code)) throw Error('untested refusal '+code);
   }
 }
-if (!accepted || !codes.size) throw Error('missing positive or negative cases');
+if (!accepted || !codes.size || !books.some(b=>b.twins)) throw Error('missing positive or negative cases');
 console.log('checks',accepted,'accepted,',tests.length-accepted,'refused,',
-  codes.size,'codes, 128 reads and 128 comparisons');
+  codes.size,'codes, 128 reads, 128 comparisons and',tests.length,'lists of records');
 for (const pkg of ['node','web']) {
   const wasm = readFileSync('crates/web/pkg-'+pkg+'/web_bg.wasm');
   console.log(pkg,wasm.length,'bytes,',gzipSync(wasm,{level:9}).length,'gzip');
@@ -47,13 +50,23 @@ function native(batch) {
 function verify(lines) {
   for (const [i,line] of lines.entries()) {
     const value = JSON.parse(line);
+    if (calls[i].op==='records') {
+      const {label,code} = tests[i-tests.length-256];
+      if (!code && !value.Ok?.length) throw Error(label+' has no records');
+      continue;
+    }
     if (i>=tests.length) {
+      const {twins} = books[(i-tests.length)>>1];
+      if (twins && calls[i].op==='read_book') {
+        if (value.Err?.detail!=='two records have the same key') throw Error('equal keys were read at '+i);
+        continue;
+      }
       if (!value.Ok) throw Error('generated read failed at '+i);
       if (calls[i].op==='read_book') {
         const [dbf,fixed] = value.Ok;
         if (dbf.rows.length!==fixed.rows.length || dbf.rows.some((r,j)=>r.key!==fixed.rows[j].key ||
             r.values.NAME!==fixed.rows[j].values.NAME)) throw Error('generated row mismatch at '+i);
-      } else if (value.Ok.rowsBefore!==3 || value.Ok.rowsAfter!==JSON.parse(lines[i-1]).Ok
+      } else if (value.Ok.rowsBefore!==3 || !twins && value.Ok.rowsAfter!==JSON.parse(lines[i-1]).Ok
         .flatMap(t=>t.rows).filter(r=>!r.deleted).length) throw Error('generated count mismatch at '+i);
       continue;
     }

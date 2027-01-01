@@ -14,7 +14,7 @@ export function Others({ tried, words: { t, lang } }: { tried: Tried[]; words: W
           <li key={p.id} data-learned={p.learned}>
             <h3><bdi dir="ltr">{p.home ? <a href={p.home}>{p.name}</a> : p.name}</bdi></h3>
             <p className="where">{[p.country && country.of(CODES[p.country] ?? p.country), p.year].filter(Boolean).join(', ')}</p>
-            <p className="verdict">{t(p.learned ? 'learned' : 'notLearned')}</p>
+            <p className="verdict">{t(!p.learned ? 'notLearned' : p.unsure ? 'unproven' : 'learned')}</p>
             {/* Without bytes the row stays, so the cards keep standing level. */}
             {!p.bytes ? <div /> : (
               <div className="amount">

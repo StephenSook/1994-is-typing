@@ -1,0 +1,21 @@
+[
+  {"file": "ABERTAS.DBF", "role": "table", "columns": "CODCLI C7, NRODOC C8, NPARCE N2, DTAABT D8, VALORAP N12.2, DTAVCM D8, CODHIS N4"},
+  {"file": "ABERTAS.NTX", "role": "index", "of": "ABERTAS.DBF", "tags": [{"rule": "ABT->CODCLI + ABT->NRODOC", "head": "891fc84cd14b42ebd7339cbe50ab2a55a0db76adfd95e89ca18bd3d099eb095b"}]},
+  {"file": "ABTDAT.NTX", "role": "index", "of": "ABERTAS.DBF", "tags": [{"rule": "dtoc(abt->dtaabt)", "head": "cc6318292cd68229551ec98bb67b78e01ff0ebd4a2bbaf777ea9459d7dc3f262"}], "why": "its keys are dates, and no real book has shown us a filled one"},
+  {"file": "BANCO.DBF", "role": "table", "columns": "NCONTA N10, BANCO C30, AGENC N5, SALINI N12.2, SALATU N12.2, DTA D8"},
+  {"file": "BANCONT.NTX", "role": "index", "of": "BANCO.DBF", "tags": [{"rule": "BAN->BANCO", "head": "092975011b5e64116dd1e31611e93333d68eaca840aa5f4c935c9ff57c9f0a37"}]},
+  {"file": "BANNRO.NTX", "role": "index", "of": "BANCO.DBF", "tags": [{"rule": "str(BAN->NCONTA,10,0)", "head": "7b51e5e791224436a58bce3f83a76f604bb13a3626624b098aa6934f1cb45282"}]},
+  {"file": "CLICOD.NTX", "role": "index", "of": "CLIFOR.DBF", "tags": [{"rule": "str(cli->CODIGO,6,0) + cli->tipocf", "head": "7e2f6aa390bde0d99d4686535ae9cfa2316cf14851d06fa27587605573ed3a9d"}]},
+  {"file": "CLIFOR.DBF", "role": "table", "columns": "CODIGO N6, TIPOCF C1, NOME C30, RG C12, CIC C14, ENDER C40, CIDADE C20, ESTADO C2, CEP C10, FONE C17, DTAINS D8, OBS C40"},
+  {"file": "CLINOM.NTX", "role": "index", "of": "CLIFOR.DBF", "tags": [{"rule": "CLI->NOME", "head": "d66e25b962e5977fc8e144b810fc6a72e44e466a511351e1afc4b19aa401041f"}]},
+  {"file": "CODHIS.NTX", "role": "index", "of": "HISTORIC.DBF", "tags": [{"rule": "str(HIS->CODIGO,4,0)", "head": "f3bb4e66e82f4ce7425901efd9306c3110d96f4f5121d9e5f755d57e1b798262"}]},
+  {"file": "DESHIS.NTX", "role": "index", "of": "HISTORIC.DBF", "tags": [{"rule": "HIS->DESCRI", "head": "b40f830a3fb568105b76d9960bd91e5842ae00bccbbebdda5d88dcfaeed4173a"}]},
+  {"file": "HISTORIC.DBF", "role": "table", "columns": "CODIGO N4, DESCRI C30, TIPO C1"},
+  {"file": "IMPRESS.DBF", "role": "kept", "why": "codes for two printers, from the maker. Its head counts three rows, and the third one begins with the end mark of the file, so it is no whole table"},
+  {"file": "MOVCOD.NTX", "role": "index", "of": "MOVIMENT.DBF", "tags": [{"rule": "str(mov->CODmov,6,0)", "head": "77611ca5dcaa8f161aea11cca2de1222107e2c008ed4fc8ad0f5e03702a9287a"}]},
+  {"file": "MOVDTA.NTX", "role": "index", "of": "MOVIMENT.DBF", "tags": [{"rule": "dtoc(MOV->dtamov)", "head": "842c64beb4473c4c2849b27a1b1ea92b3eaab43467bd767782d7c58ac9aa2b5b"}], "why": "its keys are dates, and no real book has shown us a filled one"},
+  {"file": "MOVIMENT.DBF", "role": "table", "columns": "CODMOV N6, NCONTA N10, CODHIS N4, VALOR N12.2, DTAMOV D8"},
+  {"file": "PAGAS.DBF", "role": "table", "columns": "NDUPLI N8, NRODOC C8, CLIFOR C7, NPPAGA N2, NPAPAG N2, DTAPAG D8, VALORPG N12.2, VALORAP N12.2, DTAABT D8, DTAVCM D8, CODHIS N4"},
+  {"file": "PAGAS.NTX", "role": "index", "of": "PAGAS.DBF", "tags": [{"rule": "str(PAG->NDUPLI,8,0)", "head": "ceb066117d447de5a7583cecfac53109ec58e916bfba93e4de29bd37727fa07a"}]},
+  {"file": "PGDTA.NTX", "role": "index", "of": "PAGAS.DBF", "tags": [{"rule": "dtoc(pag->dtapag)", "head": "ad7bdeb315b9871aa241903084861a44ca28461ae0db771dc2b2984509fe5ebb"}], "why": "its keys are dates, and no real book has shown us a filled one"}
+]

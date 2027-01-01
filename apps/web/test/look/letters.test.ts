@@ -4,7 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GLYPHS, LETTERS, letterTable, missingLetters, TABLE_NAMES } from '../../src/look/crt/letters.ts';
-import { fontRows, REPO } from './spleen-files.ts';
+import { readAtlas } from '../../src/look/crt/atlas.ts';
+import { atlasFile, fontRows, REPO } from './spleen-files.ts';
 
 /** The tables of the Rust side, from its own source. */
 function rustTables(): Map<string, (string | null)[]> {
@@ -55,7 +56,7 @@ describe('letter tables', () => {
   });
 });
 
-describe('every letter has a picture or is on the missing list', () => {
+describe('every defined letter has a picture', () => {
   it('in all 24 tables', () => {
     const lacking = new Set<string>();
     for (const name of TABLE_NAMES) {
@@ -63,19 +64,59 @@ describe('every letter has a picture or is on the missing list', () => {
       for (let b = 0; b < 256; b++) if (t.letters[b] !== undefined && t.glyphs[b] === 0) lacking.add(t.letters[b]!);
     }
     expect([...lacking].sort()).toEqual([...LETTERS.missing].sort());
-    // only the Arabic letters are missing
-    expect(TABLE_NAMES.filter((n) => missingLetters(n).length > 0)).toEqual(['cp864', 'cp864-dosbox']);
-    expect(LETTERS.missing).toMatch(/^[\u0600-\u06ff\ufe70-\ufeff]{94}$/);
+    expect(TABLE_NAMES.filter((n) => missingLetters(n).length > 0)).toEqual([]);
+    expect(LETTERS.missing).toBe('');
   });
-  it('a missing letter is really in no font file, and our own letters are not in Spleen', () => {
-    const rows = fontRows(8, 16);
-    for (const c of LETTERS.missing) expect(rows.has(c), c).toBe(false);
+  it.each([8, 12, 16])('has source rows for every picture at width %i', (w) => {
+    const rows = fontRows(w, w * 2);
     for (const c of LETTERS.letters) expect(rows.has(c), c).toBe(true);
-    expect(LETTERS.own).toHaveLength(76);
+    expect(LETTERS.own).toHaveLength(76 + 94);
   });
   it('knows its picture numbers: the first letter is picture 1, 0 is the empty box', () => {
     expect(GLYPHS.get(LETTERS.letters[0]!)).toBe(1);
     expect(GLYPHS.size).toBe(LETTERS.letters.length);
+  });
+});
+
+describe('Arabic in both versions of cp864', () => {
+  const arabic = new Set(['cp864', 'cp864-dosbox'].flatMap((name) =>
+    letterTable(name).letters.filter((c): c is string => !!c && /[\u0600-\u06ff\ufe70-\ufeff]/.test(c))));
+  // In screen order the start of a word is on the right. Its stroke goes left.
+  const initial = [0xfe8b, 0xfe91, 0xfe97, 0xfe9b, 0xfe9f, 0xfea3, 0xfea7, 0xfeb3, 0xfeb7, 0xfebb, 0xfebf,
+    0xfecb, 0xfecf, 0xfed3, 0xfed7, 0xfedb, 0xfedf, 0xfee3, 0xfee7, 0xfeeb, 0xfef3];
+  const final = [0xfe82, 0xfe84, 0xfe88, 0xfe8e, 0xfeca, 0xfece, 0xfef0, 0xfef2, 0xfef6, 0xfef8, 0xfefa, 0xfefc];
+  const both = [0x0640, 0xfe7d, 0xfecc, 0xfed0, 0xfeec];
+
+  it('adds the Arabic pictures after the old ones so their numbers stay put', () => {
+    expect(arabic.size).toBe(94);
+    expect(LETTERS.letters.endsWith([...arabic].sort().join(''))).toBe(true);
+    for (const c of arabic) expect(LETTERS.own).toContain(c);
+  });
+
+  it.each([8, 12, 16])('meets the next cell at the height of tatweel at width %i', async (w) => {
+    const atlas = await readAtlas(atlasFile(w, w * 2), w, w * 2);
+    const edge = (dots: Uint8Array, x: number) => dots.filter((_, i) => i % w === x).join('');
+    const bar = atlas.dots(GLYPHS.get('\u0640')!);
+    const stroke = edge(bar, 0);
+    expect(stroke).toMatch(/^0+1+0+$/);
+    for (let x = 1; x < w; x++) expect(edge(bar, x)).toBe(stroke);
+    const blank = '0'.repeat(w * 2);
+    const pictures = new Set<string>();
+    for (const c of arabic) {
+      const code = c.charCodeAt(0);
+      const label = 'U+' + code.toString(16);
+      const dots = atlas.dots(GLYPHS.get(c)!);
+      expect(dots.includes(1), label).toBe(true);
+      expect(dots, label).not.toEqual(atlas.dots(0));
+      expect(edge(dots, 0), label).toBe(initial.includes(code) || both.includes(code) ? stroke : blank);
+      expect(edge(dots, w - 1), label).toBe(final.includes(code) || both.includes(code) ? stroke : blank);
+      // The two tables encode the same isolated shadda differently at byte F1.
+      if (code !== 0xfe7c) {
+        expect(pictures.has(dots.join('')), label).toBe(false);
+        pictures.add(dots.join(''));
+      }
+    }
+    expect(atlas.dots(GLYPHS.get('\ufe7c')!)).toEqual(atlas.dots(GLYPHS.get('\u0651')!));
   });
 });
 

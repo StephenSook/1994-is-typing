@@ -97,6 +97,10 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     return () => { left = true; clearTimeout(timer); };
   }, [lost, line]);
 
+  // The practice copy types nothing before a person answers, so the entry that it asks with can come up by itself.
+  const up = now.question?.up(now, entry, begun);
+  if (up) { setShown(up); setMoves((n) => n + 1); }
+
   const status = entry && statusOf(now, entry.id, words, program);
   const ended = !!entry && shopEnded(now, entry);
 
@@ -180,6 +184,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     draft, checks, ask, trouble, entry, run, moves, elsewhere: elsewhere(), twice: !!entry && twice === entry.id,
     sample: !!entry?.sample, practising: practising(now),
     status,
+    /** What the practice copy asks, with one of the entries. */
     job: entry && jobOf(now, entry.id),
     phases: phasesOf(now, entry?.id ?? ''),
     change(key: string, value: string) {
@@ -283,7 +288,7 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
     return { ...said, key: 'dropped' as const, title: t('dropped'), more };
   }
   if (practising(now)) {
-    if (job) return said;
+    if (job) return { ...said, ...now.fate?.(id, words.lang) };
     if (now.practice === 'full' || now.practice === 'closed') return { ...said, key: 'set_aside' as const, title: t('set_aside'), more: t(now.practice === 'full' ? 'practiceNoRoom' : 'practiceClosed') };
     return { ...said, key: 'machine_starting' as const, title: t('practiceStarting'), more: t('waits') };
   }

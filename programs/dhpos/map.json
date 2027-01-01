@@ -361,6 +361,16 @@
       "note": "the register's own totals and time"
     },
     {
+      "file": "NULL1",
+      "kind": "counter",
+      "note": "the totals of the day, printed anew with each start"
+    },
+    {
+      "file": "NULL2",
+      "kind": "counter",
+      "note": "the same page once more"
+    },
+    {
       "file": "POLE.DAT",
       "kind": "counter",
       "note": "the words for the price sign on the counter"

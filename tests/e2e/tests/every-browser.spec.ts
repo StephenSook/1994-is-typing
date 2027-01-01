@@ -1,4 +1,5 @@
 // These two lean on what a browser can do: 3D drawing, WebAssembly, workers and storage. So they run in Chromium, Firefox and WebKit.
+import type { Page } from '@playwright/test';
 import { expect, NO_ADDRESS, test } from './shop.ts';
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -50,6 +51,25 @@ test('the real old program runs in this browser, and says so', async ({ page, sh
   await expect(await shop.window('Shop files')).toContainText('24');
 });
 
+/** Acts in the same moment in which the page says "is typing". On a slow computer a look from outside can miss the whole entry. */
+const whileTyping = (page: Page, act: 'cut' | 'reload') => page.evaluate((what) => new Promise<void>((done) => {
+  const press = (words: string) => {
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === words && !b.disabled && b.ariaDisabled !== 'true');
+    button?.click();
+    return !!button;
+  };
+  let asked = false;
+  const look = () => {
+    if (!asked && !document.querySelector('.ph-foot [role=status]')?.textContent.includes('is typing')) return;
+    if (what === 'reload') { seen.disconnect(); done(); location.reload(); return; }
+    asked ||= press('Power strip');
+    if (asked && press('Cut it')) { seen.disconnect(); done(); }
+  };
+  const seen = new MutationObserver(look);
+  seen.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  look();
+}), act);
+
 test('the power strip cuts the real program in this browser, and the entry is typed again from clean files', async ({ page, shop }) => {
   test.setTimeout(120000);
   const workers: string[] = [];
@@ -64,20 +84,21 @@ test('the power strip cuts the real program in this browser, and the entry is ty
   await shop.save.click();
   // Twice, because an entry that fails twice by itself is set aside. A person who pulls the plug takes no try away.
   for (const time of [1, 2]) {
-    await expect(shop.answer).toContainText('is typing', { timeout: 40000 });
     const before = workers.length;
-    await shop.button('Power strip').click();
-    await shop.button('Cut it').click();
+    await whileTyping(page, 'cut');
     await expect(shop.answer).toContainText('Power is off');
     await expect(shop.button('Power strip')).toBeDisabled();
     // The computer itself is gone, and another one comes. This is no picture of a cut.
     await expect.poll(() => workers.length, { message: `a new computer after cut ${time}`, timeout: 40000 }).toBe(before + 1);
   }
-  // Now the page itself goes away in the middle. Only this one counts as a try, so there is one more.
-  await expect(shop.answer).toContainText('is typing', { timeout: 40000 });
-  await page.reload();
+  // Now the page itself goes away in the middle. Nobody can look at that computer any more, so nothing is typed before the person taps.
+  // The reload can be faster than the answer of `whileTyping`. The load event is what shows that it came.
+  const gone = (error: Error) => { if (!error.message.includes('Execution context was destroyed')) throw error; };
+  await Promise.all([page.waitForEvent('load'), whileTyping(page, 'reload').catch(gone)]);
   await shop.button(/^Start practice/).click();
-  await expect(page.locator('.last')).toContainText('Saved in this browser', { timeout: 40000 });
+  await expect(shop.answer).toContainText('Could not tell', { timeout: 40000 });
+  await shop.button('Try again').click();
+  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
   await shop.sitDown();
   // 22 old rows and this one: typed four times, and in the file once.
   await expect(await shop.window('Shop files')).toContainText('23');
@@ -89,6 +110,8 @@ test('a second tab leaves the practice book alone, and a tab whose book is gone 
   await page.goto(NO_ADDRESS);
   await shop.button(/^Start practice/).click();
   await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  // The example leaves by itself after some seconds, and the second tab can take longer. A key keeps it on the page.
+  await page.keyboard.press('Shift');
   const other = await context.newPage();
   await other.goto(NO_ADDRESS);
   await other.getByRole('button', { name: /^Start practice/ }).click();
