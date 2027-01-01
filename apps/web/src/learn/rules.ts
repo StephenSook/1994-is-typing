@@ -101,7 +101,7 @@ export interface Rules {
   forget(folder: string): void;
 }
 
-export async function loadRules(wasm: Uint8Array<ArrayBuffer>): Promise<Rules> {
+export async function loadRules(wasm: Uint8Array<ArrayBuffer> | WebAssembly.Module): Promise<Rules> {
   await init({ module_or_path: wasm });
   return {
     ask: (op, question) => JSON.parse(ask(JSON.stringify({ op, ...question }))) as never,
