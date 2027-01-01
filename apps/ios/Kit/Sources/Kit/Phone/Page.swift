@@ -70,6 +70,11 @@ public struct Page: Sendable, Equatable {
     return page
   }
 
+  /// The shop's values go. What is known about the entries stays.
+  mutating func hide() {
+    needFullScreen = needFullScreen || screen != nil
+    (screen, bytes) = (nil, nil)
+  }
   /// The shop has no such job. So no version and no contradiction of it counts any more, and the same number can begin again at version 1.
   mutating func ended(_ id: String) {
     proofs.ended(id)

@@ -16,12 +16,14 @@ struct Story: Sendable, CustomTestStringConvertible {
 
 @MainActor @Suite struct StoryTests {
   /// A file with fewer stories than it had is not a file that we agree with.
-  private let stories = 80
-  private let keys: Set = ["name", "about", "words", "send", "steps", "say", "counts", "asks", "sends", "form", "leftOut", "notWithout"]
-  private let stepKeys: Set = ["do", "hears", "seq", "headRev", "eventNo", "rightsVersion", "jobs", "job", "shop", "words", "text", "hiddenFor", "question"]
-  private let steps: Set = ["save", "send", "send_starts", "send_ends", "read", "read_starts", "read_ends", "snapshot", "event", "noise", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again", "form"]
+  private let stories = 170
+  private let keys: Set = ["name", "about", "words", "send", "steps", "say", "counts", "asks", "sends", "lines", "questions", "atOnce", "at", "values", "records", "tryAgain", "form", "leftOut", "notWithout"]
+  private let stepKeys: Set = ["do", "hears", "seq", "headRev", "eventNo", "rightsVersion", "jobs", "job", "shop", "words", "text", "hiddenFor", "question", "seconds", "line", "entry"]
+  private let steps: Set = ["save", "list", "undo", "here", "find_starts", "find_ends", "wait", "breaks", "send", "send_starts", "send_ends", "read", "read_starts", "read_ends", "snapshot", "event", "noise", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again", "form"]
   /// What a story can need that not every client has. This app asks before it leaves a shop, and then the entries of that shop go.
   private let hasNot: Set = ["old_shops"]
+  /// Every word that the file has about an entry.
+  private let words: Set = ["waiting_here", "sent_no_answer", "in_line", "typing", "checking", "saved", "saved_at", "undone_at", "checking_again", "refused", "dropped", "unsure", "set_aside", "undone"]
   /// The states of this phone in the words of the file.
   private let says: [Status.Name: String] = [
     .waiting_on_phone: "waiting_here", .waiting: "in_line", .typing: "typing", .checking: "checking", .saved: "saved", .refreshing: "checking_again",
@@ -36,8 +38,8 @@ struct Story: Sendable, CustomTestStringConvertible {
       for step in story.all["steps"]?.list ?? [] { #expect(step.keys.subtracting(stepKeys) == [] && steps.contains(step["do"]?.text ?? ""), "\(story.name)") }
       // What is not asked has a reason, and each story asks something.
       if story.all["say"] == nil || story.all["counts"] == nil { #expect(story.all["leftOut"]?.text?.isEmpty == false, "\(story.name)") }
-      if let say = story.all["say"] { #expect(says.values.contains(say.text!) || say.text == "sent_no_answer", "\(story.name)") }
-      #expect(!story.all.keys.isDisjoint(with: ["say", "asks", "sends"]), "\(story.name)")
+      if let say = story.all["say"] { #expect(words.contains(say.text!), "\(story.name)") }
+      #expect(!story.all.keys.isDisjoint(with: ["say", "asks", "sends", "lines", "values"]), "\(story.name)")
       if let without = story.all["notWithout"] { #expect(hasNot.contains(without["has"]?.text ?? "") && without["why"]?.text?.isEmpty == false, "\(story.name)") }
     }
   }
@@ -50,7 +52,9 @@ struct Story: Sendable, CustomTestStringConvertible {
 
   @MainActor private final class Played {
     let own: StoryPhone, story: JSON, says: [Status.Name: String], typed: Vals
-    var id = ""
+    /// The entries of the story, the first one first.
+    var ids: [String] = []
+    var id: String { ids.first ?? "" }
     /// The shop has another form by now than this app.
     var oldForm = false
     init(_ own: StoryPhone, _ story: JSON, _ says: [Status.Name: String]) { (self.own, self.story, self.says, typed) = (own, story, says, story["words"]!.vals!) }
@@ -59,7 +63,8 @@ struct Story: Sendable, CustomTestStringConvertible {
     var filled: Vals { form.values.filter { !$0.value.isEmpty } }
     /// The number of the entry in the place of its name.
     func real(_ value: JSON) throws -> [String: JSON] {
-      let text = String(decoding: try Contract.write(value), as: UTF8.self).replacing("id:J", with: id)
+      var text = String(decoding: try Contract.write(value), as: UTF8.self)
+      for (n, id) in ids.enumerated().reversed() { text = text.replacing(n == 0 ? "id:J" : "id:J\(n + 1)", with: id) }
       return try JSONDecoder().decode([String: JSON].self, from: Data(text.utf8))
     }
 
@@ -100,32 +105,51 @@ struct Story: Sendable, CustomTestStringConvertible {
     func play(_ step: JSON) async throws {
       switch step["do"]!.text! {
       case "save":
+        if let entry = step["entry"]?.number {
+          if entry != ids.count + 1 { throw StoryError("entry \(entry) after \(ids.count)") }
+          form.another()
+          await own.quiet()
+        }
         await type(typed)
         await save()
         guard let shown = form.shown, let entry = form.entry else { throw StoryError("it was not taken, \(form.ask ?? "") \(String(describing: form.trouble))") }
-        id = shown
+        ids.append(shown)
         #expect(entry.send == story["send"]!.vals!, "what has to go out")
       case "send": try await own.send(.object(real(step["hears"]!)))
       case "send_starts": try await own.sendStarts()
       case "send_ends": try await own.sendEnds(.object(real(step["hears"]!)))
       case "read":
-        if try await !own.read(.object(real(step["hears"]!))) { print("STORY read not asked on this phone: \(story["name"]!.text!). The picture of the shop had told it the same.") }
-      case "read_starts": try await own.readStarts(id)
+        try await own.read(.object(real(step["hears"]!)))
+      case "read_starts": try await own.readStarts()
       case "read_ends":
         let question = if case .number(let n)? = step["question"] { Int(n) } else { 1 }
         try await own.readEnds(.object(real(step["hears"]!)), question)
       case "snapshot":
         var event = try real(step)
-        event["do"] = nil
+        (event["do"], event["line"]) = (nil, nil)
         if event["rightsVersion"] == nil { event["rightsVersion"] = .number(1) }
         (event["t"], event["power"], event["paused"]) = (.text("snapshot"), .text("on"), .bool(false))
-        try await own.machine(event, other: false)
+        try await own.machine(event, other: false, line: step["line"]?.number)
       case "noise": try await own.noise(step["text"]!.text!)
       case "event":
         if let shop = step["shop"], shop.text != "other" { throw StoryError("A shop that this runner does not know: \(shop)") }
         var event = try real(step["job"]!)
         (event["t"], event["seq"], event["headRev"]) = (.text("job"), step["seq"], step["headRev"])
-        try await own.machine(event, other: step["shop"] != nil)
+        try await own.machine(event, other: step["shop"] != nil, line: step["line"]?.number)
+      case "here": try await own.machine(["t": .text("here"), "seq": step["seq"]!], other: false, line: step["line"]?.number)
+      case "wait": await own.wait(step["seconds"]!.number!)
+      case "breaks": try await own.breaks()
+      case "find_starts": try await own.findStarts()
+      case "find_ends": try await own.answer("find_records", step["hears"]!)
+      case "undo":
+        if form.shown != id { await look() }
+        if !form.mayUndo { throw StoryError("there is no such button, \(station.said(id).status.name)") }
+        await own.does { [form] in await form.askUndo() }
+        try await own.answer("preview_undo", step["hears"]!)
+      case "list":
+        form.another()
+        await own.quiet()
+        #expect(ids.allSatisfy { id in station.mine.contains { $0.id == id } }, "all of them are in the list")
       case "shop_ends": try await own.end()
       case "close": await own.close()
       case "open": try await own.open()
@@ -159,13 +183,20 @@ struct Story: Sendable, CustomTestStringConvertible {
         // The list and the lock screen know nothing of a saved entry when the form does not.
         // After a picture that was dropped it is the Saved that was known before, with its time.
         #expect((station.job(id)?.state == .saved || right == "saved" && said.known?.state == .saved) == (right == "saved"), "the list")
-        if right == "saved" { #expect(own.news.last.map { TypingState($0).shown } == .saved, "the lock screen") }
+        if right == "saved" { #expect(own.news.last?.shown == .saved, "the lock screen") }
         // It was Saved once in these, and the lock screen said so. Its last word may not be that one.
-        else if story["name"]!.text!.hasPrefix("saved, and then") || Self.savedOnce.contains(where: story["name"]!.text!.hasPrefix), right != "checking_again" { #expect(own.news.last?.state != .saved, "the lock screen") }
-        else if right != "undone", right != "checking_again" { #expect(!own.news.contains { $0.state == .saved }, "the lock screen") }
+        else if story["name"]!.text!.hasPrefix("saved, and then") || Self.savedOnce.contains(where: story["name"]!.text!.hasPrefix), right != "checking_again" { #expect(own.news.last?.shown != .saved, "the lock screen") }
+        else if right != "undone", right != "checking_again" { #expect(!own.news.contains { $0.shown == .saved }, "the lock screen") }
       }
       if let c = story["counts"] { #expect(try await station.atStake() == Stake(never: c["never"]!.number!, unknown: c["unknown"]!.number!, refused: c["refused"]!.number!), "it counts") }
       if let sends = story["sends"]?.number { #expect(own.sent.count == sends, "it went out so often") }
+      if let at = story["at"]?.number { #expect(own.questions.count >= at && station.said(id).known?.at == own.questions[at - 1], "the time of its proof") }
+      if let values = story["values"]?.bool { #expect(station.mayShow == values, "the shop's values") }
+      if let records = story["records"]?.number { #expect(own.records == records, "the records of the search") }
+      if let again = story["tryAgain"]?.bool { #expect(station.said(id).asks == again, "the shop does not answer, try again") }
+      if let atOnce = story["atOnce"]?.number { #expect(own.atOnce == atOnce, "questions at one time") }
+      if let questions = story["questions"]?.number { #expect(own.questions.count == questions, "it asked about a number so often") }
+      if let lines = story["lines"]?.number { #expect(own.lines == lines, "it opened a live line so often") }
       if let words = story["form"]?.vals { #expect(filled == words, "in the form") }
       for one in own.sent { #expect(one == story["send"]!.vals!, "what went out") }
       if let asks = story["asks"]?.bool {

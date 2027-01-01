@@ -10,7 +10,7 @@ struct FindView: View {
 
   var body: some View {
     List {
-      if broken { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
+      if broken, station.mayShow { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
       ForEach((rows ?? []).filter(station.shows)) { found in
         let row = found.row
         Button {
@@ -29,7 +29,9 @@ struct FindView: View {
     }
     .listStyle(.plain)
     .overlay {
-      if rows?.isEmpty == true, !broken { ContentUnavailableView(Words.findNone, systemImage: "magnifyingglass") }
+      // Without a word of the shop in the last half minute nobody may see what was found.
+      if !station.mayShow, rows != nil || broken { ContentUnavailableView(Words.lostLine, systemImage: "wifi.slash") }
+      else if rows?.isEmpty == true, !broken { ContentUnavailableView(Words.findNone, systemImage: "magnifyingglass") }
       else if rows == nil, !broken { ContentUnavailableView(Words.findLabel, systemImage: "magnifyingglass") }
     }
     .navigationTitle(Words.find)
@@ -63,11 +65,11 @@ struct EntriesView: View {
         HStack(spacing: 12) {
           VStack(alignment: .leading, spacing: 3) {
             Text(form.fields.lazy.compactMap { entry.values[$0.key] }.first { !$0.isEmpty } ?? (entry.kind == .undo ? Words.buttonUndo : Words.another)).font(.body.weight(.medium)).foregroundStyle(Paint.text)
-            Text(said.known.map { Words.title($0, form.program) + ", " + $0.at.formatted(date: .omitted, time: .shortened) } ?? saying.title)
+            Text(said.known.map { Words.title($0, form.program) + ", " + $0.at.told() } ?? saying.title)
               .font(.subheadline).foregroundStyle(said.known != nil && said.status.name != .saved ? Paint.muted : said.status.name == .saved ? Paint.good : said.tone == .plain ? Paint.muted : said.tone.ink)
           }
           Spacer(minLength: 8)
-          Text(entry.at.formatted(date: Calendar.current.isDateInToday(entry.at) ? .omitted : .abbreviated, time: .shortened)).font(.footnote).foregroundStyle(Paint.muted)
+          Text(entry.at.told()).font(.footnote).foregroundStyle(Paint.muted)
         }
         .padding(.vertical, 4).contentShape(.rect)
       }
@@ -94,7 +96,7 @@ struct SettingsView: View {
         Section {
           if let shop = station.shop {
             LabeledContent(station.joined ? Words.shopJoined : Words.yourShop) { Text(verbatim: station.joinedMark ?? form.program.called) }
-            if let ends = moment(shop.endsAt) { LabeledContent(Words.endsAt, value: ends.formatted(date: Calendar.current.isDateInToday(ends) ? .omitted : .abbreviated, time: .shortened)) }
+            if let ends = moment(shop.endsAt) { LabeledContent(Words.endsAt, value: ends.told()) }
           } else { Text(Words.why(station.link) ?? Words.openShopHint).foregroundStyle(Paint.muted) }
           if station.link != .off { Button(Words.join, action: join).accessibilityIdentifier("join") }
         }

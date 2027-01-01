@@ -25,7 +25,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
 @MainActor final class World {
   let server = FakeServer(), timers = Timers(), drawer = Drawer()
   let folder = FileManager.default.temporaryDirectory.appending(path: "1994-" + newNumber())
-  var sockets: [FakeSocket] = [], errors: [any Error] = [], news: [JobInSnapshot] = []
+  var sockets: [FakeSocket] = [], errors: [any Error] = [], news: [TypingState] = []
   var jobs: [String: JobInSnapshot] = [:]
   var door = "aws"
   var guest = Recorded.read(GuestShop.self, "requests/guest-shop")
@@ -41,10 +41,10 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   }
   func restart(connected: Bool = true) throws {
     let backend = connected ? Backend(BackendTests.there, later: timers.later, send: server.send) : nil
-    station = Station(storage: try Storage(folder.appending(path: "line-2.db")), backend: backend, keeper: drawer, device: Device(folder.appending(path: "device")), clock: timers.clock,
+    station = Station(storage: try Storage(folder.appending(path: "line-3.db")), backend: backend, keeper: drawer, device: Device(folder.appending(path: "device")), clock: timers.clock,
                       connect: { self.sockets.append(FakeSocket($0)); return self.sockets.last! })
     station.onError = { self.errors.append($0) }
-    station.onNews = { self.news.append($0) }
+    station.onNews = { self.news.append(TypingState($0, at: $1)) }
   }
   private func answer(_ call: FakeServer.Call) throws -> (Data, Int) {
     guard case .object(let body) = call.body else { return (Data(), 400) }
@@ -128,7 +128,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     let told = world.news.count
     world.say(.job(.init(headRev: 42, job: job)), 5)
     #expect(world.station.said(id).status.name == .saved && world.news.count == told)
-    #expect(world.news.last.map { TypingState($0).shown } == .saved, "what the lock screen says")
+    #expect(world.news.last?.shown == .saved, "what the lock screen says")
     #expect(world.station.mine[0].last?.state == .saved)
   }
   /// The system wakes the app when the server answers. The phone may still think that it has no signal.
@@ -198,7 +198,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     fill(form, "Maria")
     await form.save()
     await until { world.station.unanswered == 0 }
-    world.server.answer = { _ in (Data(), 404) }
+    world.server.answer = { _ in (Data(), 410) }
     world.sockets.last!.onClose?()
     await world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
     #expect(world.station.link == .ended)
@@ -299,7 +299,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(world.drawer.shop != nil && world.station.unanswered >= 2)
 
     var state = "", told = 0
-    world.station.onNews = { _ in told += 1 }
+    world.station.onNews = { _, _ in told += 1 }
     world.station.onForget = { state = "\(world.station.shop == nil) \(world.station.outbox == nil) \(world.station.page == nil)" }
     world.server.answer = usual
     await form.deleteEverything()
@@ -578,7 +578,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     world.server.answer = { call in
       guard call.path == "door", case .object(let body) = call.body, body["shopId"] == .text(world.guest.shopId) else { return try await usual(call) }
       await gate.wait()
-      return (Data(), 404)
+      return (Data(), 410)
     }
     let open = Task { try await world.station.openGuestShop() }
     await until { world.server.paths.contains("door") }
@@ -631,6 +631,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   }
   @Test func of_an_old_record_only_the_changed_boxes_go() async throws {
     let (world, form) = try await shopForm()
+    world.snapshot()
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
     form.open(Found(row: row, shopId: world.station.shop!.shopId, turn: world.station.turn))
@@ -786,17 +787,38 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(Scanned("1m8gdm9axkp042788", form: form, fields: form.fields, reader: reader, site: nil) == .fills(form.fields[2], "1M8GDM9AXKP042788"))
     #expect(Scanned("1M8GDM9A1KP042788", form: form, fields: form.fields, reader: reader, site: nil) == .doubtful(VIN("1M8GDM9A1KP042788")!, [form.fields[2]]))
   }
+  private static let then = Date(timeIntervalSince1970: 1_800_000_000)
+  /// Nobody asks the shop from the lock screen. So Saved and Undone stand there with their time, and nothing else does.
+  @Test func the_lock_screen_says_saved_only_with_its_time() {
+    var state = TypingState(Recorded.event("job-saved").job.job, at: Self.then)
+    #expect(state.time == Self.then)
+    state.kind = .undo
+    #expect(state.time == Self.then)
+    state.rev = nil
+    #expect(state.time == nil, "without a proof there is nothing to give a time to")
+    for other in [JobState.waiting, .typing, .checking, .unsure, .refused] {
+      state.state = other
+      #expect(state.time == nil)
+    }
+  }
+  @Test func a_time_of_another_day_has_its_day() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "America/Sao_Paulo")!
+    func told(_ hours: Double) -> String { Self.then.told(now: Self.then + hours * 3600, calendar, Locale(identifier: "en_GB")) }
+    #expect(told(0) == "5:00" && told(18) == "5:00", "the same day")
+    #expect(told(20) == "15 Jan 2027 at 5:00" && told(-6) == "15 Jan 2027 at 5:00")
+  }
   @Test func the_lock_screen_never_goes_back() {
     func state(_ s: JobState, _ v: Int, _ q: Int? = nil) -> TypingState {
-      TypingState(JobInSnapshot(id: "a", kind: .add, state: s, stateVersion: v, queuePosition: q, reason: nil, receipt: nil))
+      TypingState(JobInSnapshot(id: "a", kind: .add, state: s, stateVersion: v, queuePosition: q, reason: nil, receipt: nil), at: Self.then)
     }
     #expect(TypingState.latest(state(.saved, 4), state(.typing, 2)) == state(.saved, 4))
     #expect(TypingState.latest(state(.saved, 4), state(.refused, 4)) == state(.saved, 4))
     #expect(TypingState.latest(state(.waiting, 1, 3), state(.waiting, 1, 2)) == state(.waiting, 1, 2))
     #expect(TypingState.latest(state(.typing, 2), state(.saved, 4)) == state(.saved, 4))
     #expect(state(.saved, 4).shown == .checking && !state(.saved, 4).isOver) // no receipt, so it is not called saved
-    #expect(TypingState(Recorded.event("job-saved").job.job).shown == .saved)
-    var undo = TypingState(Recorded.event("job-saved").job.job)
+    #expect(TypingState(Recorded.event("job-saved").job.job, at: Self.then).shown == .saved)
+    var undo = TypingState(Recorded.event("job-saved").job.job, at: Self.then)
     undo.kind = .undo
     #expect(undo.shown == .undone && undo.isOver)
     undo.rev = nil
@@ -804,7 +826,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   }
   @Test func the_lock_screen_speaks_about_the_entry_that_is_typed() {
     func state(_ id: String, _ s: JobState, _ v: Int = 1) -> TypingState {
-      TypingState(JobInSnapshot(id: id, kind: .add, state: s, stateVersion: v, queuePosition: nil, reason: nil, receipt: nil))
+      TypingState(JobInSnapshot(id: id, kind: .add, state: s, stateVersion: v, queuePosition: nil, reason: nil, receipt: nil), at: Self.then)
     }
     #expect(TypingState.next(state("a", .typing), state("b", .waiting)).id == "a")
     #expect(TypingState.next(state("a", .waiting), state("b", .typing)).id == "b")
@@ -814,7 +836,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   }
   /// What goes to Apple for the lock screen holds no word of the entry.
   @Test func the_lock_screen_payload_has_only_these_keys() throws {
-    guard case .object(let keys) = try JSONDecoder().decode(JSON.self, from: json(TypingState(Recorded.event("job-saved").job.job))) else { return }
-    #expect(Set(keys.keys) == ["id", "kind", "state", "stateVersion", "rev"])
+    guard case .object(let keys) = try JSONDecoder().decode(JSON.self, from: json(TypingState(Recorded.event("job-saved").job.job, at: Self.then))) else { return }
+    #expect(Set(keys.keys) == ["id", "kind", "state", "stateVersion", "rev", "at"])
   }
 }

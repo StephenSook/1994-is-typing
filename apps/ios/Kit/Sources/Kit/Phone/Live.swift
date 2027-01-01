@@ -16,6 +16,8 @@ import Foundation
   public private(set) var page: Page
   public private(set) var badMessages = 0
   private let shopId: String, door: () async throws -> DoorAnswer, connect: (Door) -> any LiveSocket, clock: Clock
+  /// Called for each message of this line that could be read, from its first picture on.
+  private let onWord: () -> Void
   private let onPage: (Page) -> Void, onDoor: (DoorAnswer) -> Void, onError: (any Error) -> Void
 
   private var socket: (any LiveSocket)?
@@ -27,6 +29,8 @@ import Foundation
   /// When the machine last said a word.
   private var heardAt: TimeInterval = 0
   private var askedFullScreen = false
+  /// This line has brought a picture.
+  private var pictured = false
   private var failures = 0, generation = 0
   private var cancel: Cancel?, cancelConnect: Cancel?, cancelHere: Cancel?
   /// Set while a new snapshot is on its way.
@@ -36,10 +40,10 @@ import Foundation
 
   /// `known` = what the connection before knew of the same shop. Without it an old snapshot would bring old states back.
   public init(shopId: String, known: Page? = nil, seen: Bool = true, clock: Clock = .real, words: WordCount = WordCount(), door: @escaping () async throws -> DoorAnswer, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) },
-              onPage: @escaping (Page) -> Void = { _ in }, onDoor: @escaping (DoorAnswer) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
+              onWord: @escaping () -> Void = {}, onPage: @escaping (Page) -> Void = { _ in }, onDoor: @escaping (DoorAnswer) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
     page = known.flatMap { $0.shopId == shopId ? $0.reconnected() : nil } ?? Page(shopId: shopId)
     (self.shopId, self.seen, self.clock, self.door, self.connect, self.onPage, self.onDoor, self.onError) = (shopId, seen, clock, door, connect, onPage, onDoor, onError)
-    self.words = words
+    (self.words, self.onWord) = (words, onWord)
   }
 
   public func open() async {
@@ -150,6 +154,8 @@ import Foundation
     if next == page { return }
     heardAt = clock.steady()
     words.message(event)
+    if case .snapshot = event.body { pictured = true }
+    if pictured { onWord() }
     update(next)
     guard socket === current else { return }
     // A machine that is going down cannot answer. Ask the door for the next one.
@@ -165,17 +171,22 @@ import Foundation
     if !next.needFullScreen { askedFullScreen = false } else if !askedFullScreen { askedFullScreen = send(.need_full_screen) }
   }
 
+  func hide() { page.hide() }
+  /// The shop said no to something else, so this line counts no more. The next one begins with its own question at the door.
+  func giveUp() {
+    if socket != nil { retry() }
+  }
   /// This person may see more or less than before, so what they were shown goes.
   func letGo(_ answers: [String: JobInSnapshot]) { page = page.emptied(answers) }
   /// An answer of the database, for the same book. So an older picture cannot bring back what was before it.
   func weigh(_ job: JobInSnapshot, _ answer: JobInSnapshot?) { _ = page.weigh(job, answer) }
   func ended(_ id: String) { page.ended(id) }
   func note(_ job: JobInSnapshot) { page.note(job) }
-  /// The database named higher rights before the machine did.
+  /// The database named higher rights before the machine did. What this line says is from before them.
   func raise(to rights: Int) {
     guard rights > page.rights else { return }
     page = page.raised(to: rights)
-    if page.seq > 0 { askSnapshot() }
+    giveUp()
   }
 
   private func askSnapshot() {
@@ -207,7 +218,7 @@ import Foundation
     generation += 1
     for stop in [cancel, cancelAsk, cancelConnect, cancelHere] { stop?() }
     (cancel, cancelAsk, cancelConnect, cancelHere) = (nil, nil, nil, nil)
-    askedFullScreen = false
+    (askedFullScreen, pictured) = (false, false)
     let old = socket
     socket = nil
     old?.close()

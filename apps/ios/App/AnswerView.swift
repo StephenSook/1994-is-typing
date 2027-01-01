@@ -45,12 +45,12 @@ struct AnswerView: View {
         if said.status.name == .waiting_on_phone { BatteryLine() }
         // Nobody can be asked now. So this is what was known, with its time. The line to the old computer speaks for itself.
         if let known = said.known, [.saved, .undone].contains(said.status.name) {
-          Text(known.at.formatted(date: .omitted, time: .shortened)).font(.subheadline).foregroundStyle(Paint.text)
+          Text(known.at.told()).font(.subheadline).foregroundStyle(Paint.text)
           Text(station.phone.offline ? Words.offline : Words.why(station.link) ?? Words.refreshing).font(.subheadline).foregroundStyle(Paint.muted).accessibilityIdentifier("line")
         } else if station.phone.offline, [.saved, .undone].contains(said.status.name) {
           Text(Words.offline).font(.subheadline).foregroundStyle(Paint.muted).accessibilityIdentifier("line")
         } else if let known = said.known {
-          Text("\(Words.title(known, form.program)), \(known.at.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(Paint.muted)
+          Text("\(Words.title(known, form.program)), \(known.at.told())").font(.subheadline).foregroundStyle(Paint.muted)
         }
       }
       .fixedSize(horizontal: false, vertical: true)
@@ -58,11 +58,11 @@ struct AnswerView: View {
     .accessibilityElement(children: .combine)
     if said.status.name == .checking { Reading() }
     // The old program's own words, as it said them. A code of ours is not for the person.
-    if said.status.name == .refused, let reason = job?.reason, reason.wholeMatch(of: /[a-z0-9_]+/) == nil {
+    if said.status.name == .refused, station.mayShow, let reason = job?.reason, reason.wholeMatch(of: /[a-z0-9_]+/) == nil {
       PixelText(reason, Paint.oldWhite, size: reason.count > 22 ? 8 : 10).padding(.horizontal, 12).padding(.vertical, 9).background(Paint.oldBlack)
         .accessibilityElement(children: .combine)
     }
-    if said.status.name == .saved, let receipt = job?.receipt, ReceiptChecks(receipt, form.form).tells {
+    if said.status.name == .saved, let receipt = station.receipt(entry.id), ReceiptChecks(receipt, form.form).tells {
       Button { proof = true } label: { Text(Words.receipt) }.buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("checks").padding(.vertical, -8)
     }
     if entry.noted != nil, said.status.name == .unsure { Text(Words.noted).font(.subheadline).foregroundStyle(Paint.text) }

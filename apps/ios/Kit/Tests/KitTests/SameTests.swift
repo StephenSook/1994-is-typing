@@ -15,7 +15,7 @@ import Testing
   }
   private func firstPicture(_ two: Two, head: Int = 43) { two.world.say(.snapshot(.init(headRev: head, eventNo: 300, power: .on, paused: false, jobs: [])), 1) }
   private func theShopEnds(_ two: Two) async {
-    two.world.server.answer = { _ in (Data(), 404) }
+    two.world.server.answer = { _ in (Data(), 410) }
     two.world.sockets.last!.onClose?()
     await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
     #expect(two.station.link == .ended, "the control")
@@ -140,7 +140,7 @@ import Testing
     #expect(try await two.station.atStake() == Stake(unknown: 1))
     if closed {
       two.instead = [:]
-      two.world.server.answer = { call in if call.path == "door" { return (Data(), 404) }; throw URLError(.timedOut) }
+      two.world.server.answer = { call in if call.path == "door" { return (Data(), 410) }; throw URLError(.timedOut) }
       try two.world.restart()
       await two.station.begin()
       await until { two.station.link == .ended }
@@ -412,17 +412,17 @@ import Testing
     form.open(try await two.station.find("customer", "MARIA")[0])
     form.change(name, to: "EVE")
     #expect(await form.hold())
-    #expect(two.station.mine.map { $0.record?.values["address"] } == [secret, secret] && two.world.onDisk(secret), "the control")
+    #expect(two.station.mine.map { $0.record?.values["address"] } == [secret, secret] && !two.world.onDisk(secret), "only ever in memory")
     if closed {
       try two.world.restart()
       await two.station.begin()
       form = FormModel(two.station)
       await form.restore()
-      #expect(form.values["address"] == secret, "the control")
+      #expect(form.values == ["name": "EVE"], "the record is read again when the shop says that this person may see it")
     }
     rows.row = nil
     picture(closed ? 1 : 2, rights: 2)
-    await until { !two.world.onDisk(secret) && form.trouble != nil }
+    await until { form.trouble != nil }
     #expect(!two.world.onDisk(secret) && two.station.mine.allSatisfy { $0.record?.values == [:] } && two.station.mine.count == 2)
     #expect(two.station.mine.first { $0.id == waits }?.send == ["name": "BOB"])
     #expect(form.values == ["name": "EVE"] && form.row?.values.isEmpty == true && form.writing == .change && form.trouble == .failed)
@@ -450,15 +450,17 @@ import Testing
     await until { form.shown == nil }
     #expect(form.values["address"] == "NEW STREET" && form.values["name"] == "ANN" && form.row?.rowVersion == 1)
   }
-  /// There is no room on the phone while the rights go up. The copies go from memory at once, and from the disk at the next picture with room.
-  @Test func a_full_phone_wipes_at_the_next_picture_that_finds_room() async throws {
+  /// There is no room on the phone while the rights go up. What the book gave goes from memory at once, and it never was on the disk. Only
+  /// the number of the new rights is owed, and the next picture with room writes it.
+  @Test func a_full_phone_writes_the_new_rights_at_the_next_picture_that_finds_room() async throws {
     let (two, secret) = (try Two(), "HIDDEN STREET 9")
     try await two.station.openGuestShop()
     func picture(_ seq: Int, rights: Int) {
       two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + seq, rightsVersion: rights, power: .on, paused: false, jobs: [])), seq)
     }
+    func written() async throws -> Int { try await two.station.storage.all(shop: two.world.guest.shopId).rights }
     picture(1, rights: 1)
-    _ = await two.station.draft()
+    await until { (try? await written()) == 1 }
     let form = FormModel(two.station)
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values["address"] = secret
@@ -467,21 +469,20 @@ import Testing
     await form.save()
     let id = try #require(form.shown)
     await two.taken(id)
-    #expect(two.station.mine.map(\.record) == [row] && two.world.onDisk(secret), "the control")
+    #expect(two.station.mine.map(\.record) == [row] && !two.world.onDisk(secret), "only ever in memory")
     var raises = 0
-    two.station.onLetGo.append { raises += $0 ? 1 : 0 }
+    two.station.onLetGo.append { raises += 1 }
 
     await two.station.storage.full(true)
     let errors = two.world.errors.count
     picture(2, rights: 2)
     await until { two.world.errors.count > errors }
-    for _ in 0..<5 { _ = await two.station.draft() }
-    #expect(two.world.errors.count > errors && two.world.onDisk(secret), "the control")
-    #expect(two.station.mine.count == 1 && two.station.mine[0].record?.values == [:])
+    #expect(two.world.errors.count > errors && two.station.mine.count == 1 && two.station.mine[0].record?.values == [:])
     await two.station.storage.full(false)
+    #expect(try await written() == 1, "the control: it is owed")
     picture(3, rights: 2)
-    await until { !two.world.onDisk(secret) }
-    #expect(!two.world.onDisk(secret) && two.station.mine[0].record?.values == [:])
+    await until { (try? await written()) == 2 }
+    #expect(try await written() == 2 && two.station.mine[0].record?.values == [:] && !two.world.onDisk(secret))
     #expect(raises == 1, "the open form is asked once")
   }
   /// The number of an undo is remembered without the record of the entry that it takes back.

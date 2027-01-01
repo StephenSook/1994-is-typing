@@ -5,8 +5,12 @@ public struct TypingState: Codable, Sendable, Hashable {
   public var id: String, kind: JobKind, state: JobState, stateVersion: Int, queuePosition: Int?
   /// The revision of the receipt. Without it nothing is called saved.
   public var rev: Int?
+  /// The time of what it says. Nobody asks the shop from the lock screen, so Saved stands there only with its time.
+  public var at: Date
 
-  public init(_ job: JobInSnapshot) { (id, kind, state, stateVersion, queuePosition, rev) = (job.id, job.kind, job.state, job.stateVersion, job.queuePosition, job.receipt?.rev) }
+  public init(_ job: JobInSnapshot, at: Date) { (id, kind, state, stateVersion, queuePosition, rev, self.at) = (job.id, job.kind, job.state, job.stateVersion, job.queuePosition, job.receipt?.rev, at) }
+  /// The time beside Saved and Undone. The other states go on, or are over with a word that does not grow old.
+  public var time: Date? { [.saved, .undone].contains(shown) ? at : nil }
 
   /// What may be said. A push that says saved and has no receipt behind it is still being checked.
   /// An undo that is in the file took an entry back, so it never says saved.
@@ -19,7 +23,7 @@ public struct TypingState: Codable, Sendable, Hashable {
     if old.stateVersion == next.stateVersion, next.state == .unsure { return next }
     // Its proof came, or a late word spoke against it.
     if old.stateVersion == next.stateVersion, old.state == .saved, next.state == .saved, (old.rev == nil) != (next.rev == nil) { return next }
-    return old.stateVersion == next.stateVersion && old.state == .waiting && next.state == .waiting ? next : old
+    return old.stateVersion == next.stateVersion && old.state == .waiting && next.state == .waiting && old.queuePosition != next.queuePosition ? next : old
   }
 
   /// Which entry the one place on the lock screen speaks about. The one that is being typed goes first, and one that is over makes room.

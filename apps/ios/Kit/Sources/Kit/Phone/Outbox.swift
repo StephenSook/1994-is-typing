@@ -16,7 +16,9 @@ public enum Outcome: Sendable {
   ]
 
   /// The shop does not know this phone any more. That tells nothing about an entry which went out before.
-  static let shopOver: Set<Int> = [401, 403, 404, 410]
+  static let shopOver: Set<Int> = [401, 410]
+  /// The shop says that this person may not ask for this now. A 404 comes from something in between, and the others say that nobody had time.
+  static func isNo(_ status: Int) -> Bool { (400..<500).contains(status) && !shopOver.contains(status) && ![404, 408, 429].contains(status) }
 
   /// The meaning of an error for one job. `step` = how far the job was before this try.
   public init(_ error: any Error, step: Step) {
@@ -34,8 +36,8 @@ public enum Outcome: Sendable {
 
   private static func permanentReason(_ error: any Error) -> String? {
     guard let error = error as? ServerError else { return nil }
-    // 401: the sign-in ran out. The jobs wait on the phone until the person signs in again.
-    if error.status >= 500 || [0, 401, 408, 429].contains(error.status) { return nil }
+    // 401: the sign-in ran out. The jobs wait on the phone until the person signs in again. The shop has no 404, so that one is from something in between.
+    if error.status >= 500 || [0, 401, 404, 408, 429].contains(error.status) { return nil }
     if let code = error.code, !code.isEmpty { return temporary.contains(code) || code.hasPrefix("08") ? nil : code }
     return error.status >= 400 ? String(error.status) : nil
   }

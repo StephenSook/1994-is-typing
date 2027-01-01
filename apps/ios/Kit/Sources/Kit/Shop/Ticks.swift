@@ -19,3 +19,12 @@ public struct Ticks: TimelineSchedule {
     return (mode == .lowFrequency ? count...count : first...count).map { since.addingTimeInterval(Double($0) * every) }
   }
 }
+
+extension Date {
+  /// A time as the person reads it here. On another day the day stands with it, or nobody could tell which one it was.
+  public func told(now: Date = Date(), _ calendar: Calendar = .current, _ locale: Locale = .current) -> String {
+    var style = FormatStyle(date: calendar.isDate(self, inSameDayAs: now) ? .omitted : .abbreviated, time: .shortened, locale: locale, calendar: calendar)
+    style.timeZone = calendar.timeZone
+    return formatted(style)
+  }
+}

@@ -143,7 +143,7 @@ import Testing
     let row = Recorded.read(RecordRow.self, "shapes/record-row")
     two.instead["find_records"] = { _ in (json([row]), 200) }
     let early = try await two.station.find("customer", "MARIA")
-    #expect(two.station.shows(early[0]), "the control")
+    #expect(!two.station.shows(early[0]), "the shop has not said yet that this person may see it")
     two.world.snapshot()
     #expect(!two.station.shows(early[0]), "nobody knew the rights when it was asked for")
     let found = try await two.station.find("customer", "MARIA")
@@ -182,7 +182,7 @@ import Testing
       #expect(two.station.shop?.shopId == shop && next.values["name"] == (joins ? nil : "PRIVATE NAME"))
       // At every moment of the change the phone is in one shop, and the draft in the same one.
       for copy in stops.lock.withLock({ stops.copies }) {
-        let storage = try Storage(copy.folder.appending(path: "line-2.db"))
+        let storage = try Storage(copy.folder.appending(path: "line-3.db"))
         let place = try await storage.place(), draft = try await storage.draft()
         #expect(draft == nil || draft?.shopId == place?.shopId)
       }
@@ -194,7 +194,7 @@ import Testing
       try await two.station.openGuestShop()
       form.change(form.fields.first { $0.key == "name" }!, to: "Ann")
       let usual = two.world.server.answer
-      two.world.server.answer = { _ in (Data(), 404) }
+      two.world.server.answer = { _ in (Data(), 410) }
       two.world.sockets.last!.onClose?()
       await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
       two.world.server.answer = usual
@@ -345,12 +345,12 @@ import Testing
       try two.world.restart()
       await two.station.begin()
     } else {
-      two.instead["door"] = { _ in (Data(), 404) }
+      two.instead["door"] = { _ in (Data(), 410) }
       await two.station.again()
     }
     await until { two.station.link == .ended }
     #expect(two.station.link == .ended)
-    if why == "the server says so too" { two.instead["end_guest_shop"] = { _ in (Data(), 404) } }
+    if why == "the server says so too" { two.instead["end_guest_shop"] = { _ in (Data(), 410) } }
     if !reached { two.instead["end_guest_shop"] = { _ in throw URLError(.notConnectedToInternet) } }
     let done: Bool
     do { try await two.station.deleteEverything(); done = true } catch { done = false }
@@ -438,7 +438,7 @@ import Testing
     await until { two.said(second) == .waiting }
     settle(two, second, .refused, 3)
     form.changeIt()
-    two.instead["door"] = { _ in (Data(), 404) }
+    two.instead["door"] = { _ in (Data(), 410) }
     await two.station.again()
     await until { two.station.link == .ended }
     two.instead["door"] = nil
@@ -455,7 +455,7 @@ import Testing
     // While the shop is open it is asked, and the words stay where they are.
     form.changeIt()
     #expect(form.shown == first)
-    two.instead["door"] = { _ in (Data(), 404) }
+    two.instead["door"] = { _ in (Data(), 410) }
     await two.station.again()
     await until { two.station.link == .ended }
     two.instead["door"] = nil
@@ -516,7 +516,7 @@ import Testing
     two.instead["door"] = { _ in
       asks += 1
       if asks == 1 { await gate.wait(); throw URLError(.timedOut) }
-      return (Data(), 404)
+      return (Data(), 410)
     }
     let slow = Task { await two.station.again() }
     await until { asks == 1 }
@@ -588,7 +588,7 @@ import Testing
     two.instead["door"] = { _ in
       asks += 1
       if asks == 1 { await gate.wait() }
-      return (Data(), 404)
+      return (Data(), 410)
     }
     let slow = Task { await two.station.again() }
     await until { asks == 1 }

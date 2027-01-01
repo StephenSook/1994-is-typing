@@ -12,7 +12,7 @@ import Testing
     /// Answers to the next sends and reads. After them everything is accepted.
     var sends: [@MainActor (CloudJob) async throws -> JobInSnapshot] = [], reads: [@MainActor (String) async throws -> JobInSnapshot] = []
   }
-  var file: URL { folder.appending(path: "line-2.db") }
+  var file: URL { folder.appending(path: "line-3.db") }
 
   func job(_ id: String = newNumber()) -> CloudJob {
     var job = Recorded.add.job
@@ -374,6 +374,6 @@ import Testing
     }
     let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil), shop: Recorded.shopId), as: UTF8.self)
     #expect(outcome(good, 200) == "answer" && outcome("", 0) == "retry" && outcome("<html>", 200) == "read")
-    #expect(outcome("null", 200, .ask) == "again" && outcome("", 404, .ask) == "retry" && outcome("", 404, .again) == "retry" && outcome("null", 200, .sent) == "again" && outcome(#"{"code":"23505"}"#, 400, .again) == "doubted" && outcome("", 404) == "404" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
+    #expect(outcome("null", 200, .ask) == "again" && outcome("", 404, .ask) == "retry" && outcome("", 404, .again) == "retry" && outcome("null", 200, .sent) == "again" && outcome(#"{"code":"23505"}"#, 400, .again) == "doubted" && outcome("", 404) == "retry" && outcome("", 410) == "410" && outcome("", 403) == "403" && outcome("", 403, .again) == "doubted" && outcome("", 410, .again) == "retry" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
   }
 }

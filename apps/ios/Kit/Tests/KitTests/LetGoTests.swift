@@ -23,7 +23,7 @@ import Testing
     #expect(!two.station.sees)
   }
   private func isOver(_ two: Two) async {
-    two.instead["door"] = { _ in (Data(), 404) }
+    two.instead["door"] = { _ in (Data(), 401) }
     await two.station.again()
     await until { two.station.link == .ended }
   }
@@ -40,7 +40,6 @@ import Testing
     if how == "less" { await seesLess(two) } else { await isOver(two) }
     #expect(form.values == ["city": "Olinda"] && form.row?.values == [:] && form.row?.key == ann.key, "\(form.values)")
     #expect(two.station.page?.jobs == [:] && two.station.answers == [:])
-    await until { !two.world.onDisk("RECIFE") }
     #expect(!two.world.onDisk("RECIFE"))
     // What is proven about the person's own entry is the word, with its time.
     let said = two.station.said(id)
@@ -49,6 +48,7 @@ import Testing
   @Test func a_row_from_before_cannot_be_opened_any_more() async throws {
     let two = try Two()
     _ = try await two.open()
+    two.world.snapshot()
     let rows = [ann], form = FormModel(two.station)
     two.instead["find_records"] = { _ in (json(rows), 200) }
     let found = try #require(try await two.station.find("customer", "ann").first)
@@ -163,8 +163,8 @@ import Testing
     #expect(two.station.mine.first { $0.id == id }?.record?.values == [:])
     await two.station.storage.full(false)
   }
-  /// What could not be erased is never shown again, whatever becomes of the line or of the app, and it goes as soon as there is room.
-  @Test(arguments: ["less", "over"]) func an_erase_that_found_no_room_is_still_owed_after_the_next_start(_ how: String) async throws {
+  /// What came out of a book is only ever in memory. So a start after the app was closed shows none of it, and a full disk owes nothing.
+  @Test func nothing_of_the_book_is_ever_on_the_disk() async throws {
     let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))
     try await two.station.openGuestShop()
     two.world.snapshot()
@@ -177,26 +177,13 @@ import Testing
     await form.hold()
     func shows(_ form: FormModel) async -> Bool { "\(two.station.mine) \(String(describing: await two.station.draft())) \(form.values) \(String(describing: form.row))".contains("RECIFE") }
     #expect(await shows(form), "the control")
-    await two.station.storage.full(true)
-    if how == "less" { await seesLess(two) } else { await isOver(two) }
-    #expect(await !shows(form))
-    // The line comes back, and the phone is still full.
-    two.instead["door"] = nil
-    await two.station.again()
-    await until { false }
-    #expect(await !shows(form), "the line is back")
+    #expect(!two.world.onDisk("RECIFE"))
     try two.world.restart()
-    await two.station.storage.full(true)
     await two.station.begin()
     let next = FormModel(two.station, reader: Reader(order: .dmy))
     await next.restore()
     #expect(await !shows(next), "the app started again")
     #expect(next.values == ["name": "Anna"] && two.station.mine.first { $0.id == id }?.values == ["city": "Olinda"], "the person's own words stay")
-    await two.station.storage.full(false)
-    #expect(two.world.onDisk("RECIFE"), "the control: it was owed")
-    await two.station.again()
-    await until { !two.world.onDisk("RECIFE") }
-    #expect(!two.world.onDisk("RECIFE"), "there is room")
   }
   /// The shop is asked about the first try, and while it answers this person may see less.
   @Test func a_record_that_was_read_before_a_wait_is_not_written_after_the_right_is_gone() async throws {
@@ -214,44 +201,164 @@ import Testing
     let entry = try #require(two.station.mine.first { $0.id == id }), other = seen
     two.instead["keep_mine"] = { _ in throw URLError(.timedOut) }
     await #expect(throws: (any Error).self) { try await two.station.keepMine(entry, over: other) }
-    #expect(two.world.onDisk("NATAL"), "the control")
+    #expect("\(two.station.mine)".contains("NATAL"), "the control")
     two.instead["read_job"] = { _ in await gate.wait(); return (Data("null".utf8), 200) }
     let slow = Task { try? await two.station.keepMine(entry, over: other) }
     await until { false }
     await seesLess(two)
     gate.release()
     _ = await slow.value
-    await until { !two.world.onDisk("NATAL") && !two.world.onDisk("RECIFE") }
     for word in ["NATAL", "RECIFE"] { #expect(!"\(two.station.mine)".contains(word) && !two.world.onDisk(word), "\(word)") }
   }
-  /// A write can stand in line behind the end of the right. What it holds of the book was read before, so it goes in without it.
-  @Test func a_late_write_brings_nothing_of_the_book_back() async throws {
-    let storage = try Storage(nil), before = storage.sight.turn
-    let draft = Draft(values: ["name": "Anna"], record: ann, replaces: nil, shopId: "shop")
-    var entry = Entry(id: "one", kind: .edit, formId: "customer", formVersion: 1, values: ["city": "Olinda"], send: ["city": "OLINDA"], record: ann, at: Date())
-    entry.shopId = "shop"
-    /// Which of the three places show the city of the record.
-    func shown() async throws -> [String] {
-      let (mine, unsent, draft) = (try await storage.mine(), try await storage.unsent(), try await storage.draft())
-      return (mine + unsent).filter { $0.record?.values.isEmpty == false }.map(\.id) + (draft?.record?.values.isEmpty == false ? ["draft"] : [])
+
+  // MARK: Half a minute
+
+  /// A phone with a record in the form, a row in the list and a receipt behind Saved.
+  private func full() async throws -> (two: Two, form: FormModel, id: String, found: Found, began: Int) {
+    let two = try Two(), (_, id) = try await two.open(), rows = [ann], form = FormModel(two.station, reader: Reader(order: .dmy))
+    await two.taken(id)
+    let began = two.world.timers.all.count
+    two.world.snapshot(2, [two.good(id, version: 4)])
+    two.instead["find_records"] = { _ in (json(rows), 200) }
+    let found = try #require(try await two.station.find("customer", "ann").first)
+    form.open(found)
+    form.change(box(form, "city"), to: "Olinda")
+    #expect(two.station.mayShow && two.station.shows(found) && two.station.receipt(id) != nil && form.values["name"] == "ANN", "the control")
+    return (two, form, id, found, began)
+  }
+  private func isBare(_ two: Two, _ form: FormModel, _ id: String, _ found: Found) -> Bool {
+    !two.station.mayShow && !two.station.shows(found) && two.station.receipt(id) == nil && two.station.page?.screen == nil && form.values == ["city": "Olinda"] && form.bare
+  }
+  @Test func without_a_word_of_the_shop_its_values_go_after_half_a_minute() async throws {
+    let (two, form, id, found, _) = try await full(), timers = two.world.timers
+    two.world.sockets.last!.onClose?()
+    timers.now += 29
+    two.station.lookAtRight()
+    #expect(two.station.mayShow)
+    timers.now += 1
+    await timers.all.last { !$0.cancelled && $0.seconds == 1 && $0.due <= timers.now }!.run()
+    #expect(isBare(two, form, id, found))
+    #expect(two.station.mine.first { $0.id == id }?.send.isEmpty == false && form.row?.key == ann.key, "the person's own words stay, and which record it is")
+  }
+  /// A word of the line with no change in it is a word too.
+  @Test func each_word_of_the_line_gives_another_half_minute() async throws {
+    let (two, form, id, found, _) = try await full()
+    for n in 3...5 {
+      two.world.timers.now += 20
+      two.world.say(.here, n)
+      two.station.lookAtRight()
+      #expect(two.station.mayShow)
     }
-    try await storage.keep(entry, life: 0, turn: 1, seen: before)
-    try await storage.hold(draft, life: 0, turn: 2, seen: before)
-    #expect(try await shown() == ["one", "one", "draft"], "the control")
-    storage.sight.end()
-    #expect(try await shown() == [], "at once")
-    try await storage.hold(draft, life: 0, turn: 3, seen: before)
-    entry.id = "two"
-    try await storage.remember(entry, life: 0, seen: before)
-    #expect(!storage.sight.may && storage.sight.turn == before + 1)
-    // What is read from now on may be kept, and what had to go does not come back with it.
-    entry.id = "three"
-    try await storage.remember(entry, life: 0, seen: before + 1)
-    #expect(try await shown() == ["three"])
-    entry.id = "four"
-    try await storage.remember(entry, life: 0, seen: before)
-    #expect(try await shown() == ["three"], "what was read before stays out, also now")
-    #expect(try await storage.draft()?.values == ["name": "Anna"], "the person's own words stay")
+    two.world.timers.now += 30
+    two.station.lookAtRight()
+    #expect(isBare(two, form, id, found))
+  }
+  /// A timer of a sleeping phone comes too late. So it is looked at before anything is drawn.
+  @Test func whoever_comes_back_after_half_a_minute_sees_nothing_of_the_shop_before_it_speaks() async throws {
+    let (two, form, id, found, _) = try await full()
+    await two.station.look(false)
+    two.world.timers.now += 31
+    let back = Task { await two.station.look(true) }
+    await back.value
+    #expect(isBare(two, form, id, found))
+  }
+  @Test func the_record_is_read_again_when_the_shop_speaks_again() async throws {
+    let (two, form, id, _, _) = try await full()
+    two.world.timers.now += 30
+    two.station.lookAtRight()
+    #expect(form.bare)
+    two.world.snapshot(3, [two.good(id, version: 4)])
+    await until { !form.bare }
+    #expect(form.values["name"] == "ANN" && form.values["city"] == "Olinda" && form.row?.rowVersion == ann.rowVersion)
+  }
+
+  // MARK: A no
+
+  @Test(arguments: [400, 403]) func a_no_to_a_question_takes_the_values_and_the_line(_ status: Int) async throws {
+    for path in ["read_job", "find_records"] {
+      let (two, form, id, found, _) = try await full()
+      let rows = [ann]
+      two.instead[path] = { _ in (Data("{}".utf8), status) }
+      if path == "read_job" { try? await two.station.read(id) } else { _ = try? await two.station.find("customer", "x") }
+      #expect(isBare(two, form, id, found) && two.station.link != .ended, "\(path)")
+      #expect(two.world.sockets.last!.closed == 1, "the line is given up")
+      // What was found before the no does not come back, also when the shop speaks again.
+      two.instead["find_records"] = { _ in (json(rows), 200) }
+      two.instead["read_job"] = nil
+      await two.station.again()
+      await until { two.world.sockets.last!.closed == 0 }
+      #expect(!two.station.mayShow, "the door alone says nothing")
+      two.world.snapshot(1, [two.good(id, version: 4)])
+      await until { two.station.mayShow }
+      #expect(two.station.mayShow && !two.station.shows(found))
+    }
+  }
+  @Test(arguments: [401, 410]) func the_end_of_the_session_takes_them_for_good(_ status: Int) async throws {
+    let (two, form, id, found, _) = try await full()
+    two.instead["read_job"] = { _ in (Data("{}".utf8), status) }
+    try? await two.station.read(id)
+    #expect(isBare(two, form, id, found) && two.station.link == .ended)
+  }
+  /// Nobody had time, or something in between answered. That says nothing about what this person may see.
+  @Test(arguments: [0, 404, 408, 429, 500, 503]) func no_answer_changes_nothing(_ status: Int) async throws {
+    let (two, form, id, found, _) = try await full()
+    two.instead["read_job"] = { _ in (Data("{}".utf8), status) }
+    try? await two.station.read(id)
+    #expect(two.station.mayShow && two.station.shows(found) && two.station.receipt(id) != nil && form.values["name"] == "ANN" && two.station.link == .open)
+  }
+  /// The answer to a question from before the no comes after it.
+  @Test func an_answer_from_before_the_no_confirms_nothing() async throws {
+    let (two, _, id, _, _) = try await full(), gate = Gate(), good = two.good(id, version: 4)
+    var n = 0
+    two.instead["read_job"] = { _ in
+      n += 1
+      if n == 1 { await gate.wait() }
+      return n == 1 ? (json(good), 200) : (json(good), 200)
+    }
+    let slow = Task { try? await two.station.read(id) }
+    await until { n == 1 }
+    two.instead["find_records"] = { _ in (Data("{}".utf8), 403) }
+    _ = try? await two.station.find("customer", "x")
+    two.instead["read_job"] = { _ in throw URLError(.timedOut) }
+    gate.release()
+    await slow.value
+    #expect(!two.station.mayShow)
+  }
+
+  // MARK: Whose entries
+
+  /// Two sessions in one shop are two people. What the first one wrote waits for a yes to go away, and never goes out for the second one.
+  @Test func another_session_in_the_same_shop_neither_sees_nor_sends_the_entries_of_the_first() async throws {
+    let two = try Two()
+    try await two.station.openGuestShop()
+    two.instead["add_job"] = { _ in throw URLError(.timedOut) }
+    two.instead["read_job"] = { _ in throw URLError(.timedOut) }
+    let (_, id) = try await two.save()
+    await until { two.sent().count == 1 }
+    let first = two.world.guest
+    two.other.shopId = first.shopId
+    #expect(two.other.guestCredential != first.guestCredential, "the control")
+    await #expect(throws: WouldLose.self) { try await two.station.join("abcd-1234") }
+    #expect(two.station.mine.map(\.id) == [id], "nothing goes without a yes")
+    try await two.station.join("abcd-1234", losing: two.station.atStake())
+    #expect(two.station.shop == two.other && two.station.mine.isEmpty)
+    two.instead = [:]
+    await two.station.sendAgain()
+    await until { false }
+    #expect(two.sent().count == 1 && !two.world.onDisk(id))
+    // The key of the first one is gone too.
+    #expect(two.world.drawer.shops.map(\.shop) == [two.other])
+  }
+  /// The key that the phone has must be the one of the person whose entries stand here.
+  @Test func a_key_of_another_session_opens_nothing_of_this_one() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await two.taken(id)
+    var key = try #require(two.world.drawer.shop)
+    key.shop.guestCredential += "x"
+    two.world.drawer.shop = key
+    try two.world.restart()
+    await two.station.begin()
+    #expect(two.station.link == .ended && two.world.drawer.shops.isEmpty, "as without a key")
   }
 
   // MARK: The line is not the entry

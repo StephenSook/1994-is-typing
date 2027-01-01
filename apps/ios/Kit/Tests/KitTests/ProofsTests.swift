@@ -157,41 +157,40 @@ import Testing
 
   // MARK: The disk
 
-  private func file() -> URL { FileManager.default.temporaryDirectory.appending(path: "1994-" + newNumber()).appending(path: "line-2.db") }
+  private func file() -> URL { FileManager.default.temporaryDirectory.appending(path: "1994-" + newNumber()).appending(path: "line-3.db") }
 
-  /// The right went on a phone that could not erase, and then the disk fails at any statement of the next step. The mark that lets the book be seen
-  /// stands outside of the step, so it may not stay behind when the step is taken back.
-  @Test(arguments: ["hear", "finish", "keep", "hold"]) func a_step_that_fails_after_the_erase_brings_nothing_of_the_book_back(_ way: String) async throws {
+  /// The disk fails at any statement of a step, and the steps after it go on. Nothing that came out of a book is ever written, so nothing of it can stay.
+  @Test(arguments: ["keep", "remember", "hold", "hear"]) func no_way_to_the_disk_takes_anything_of_a_book_along(_ way: String) async throws {
     var failed = 0
-    for n in 0..<24 {
+    for n in 0..<12 {
       let file = file(), storage = try Storage(file), shop = Recorded.read(GuestShop.self, "requests/guest-shop").shopId
       defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
       var row = Recorded.read(RecordRow.self, "shapes/record-row")
       row.values = ["address": "HIDDEN STREET"]
-      func entry(_ record: RecordRow?) -> Entry {
-        var one = Entry(id: newNumber(), kind: .edit, formId: "customer", formVersion: Form.sccvCustomer.version, values: ["name": "ANN"], send: ["name": "ANN"], record: record, at: Date())
-        one.shopId = shop
-        return one
+      var one = Entry(id: newNumber(), kind: .edit, formId: "customer", formVersion: Form.sccvCustomer.version, values: ["name": "ANN"], send: ["name": "ANN"], record: row, at: Date())
+      one.shopId = shop
+      let said = JobInSnapshot(id: one.id, kind: .edit, state: .refused, stateVersion: 3, reason: "HIDDEN LINE")
+      func step() async throws {
+        switch way {
+        case "keep": try await storage.keep(one, life: 0)
+        case "remember": try await storage.remember(one, life: 0)
+        case "hold": try await storage.hold(Draft(values: ["name": "ANN", "address": "HIDDEN STREET"], record: row, replaces: nil, shopId: shop), life: 0, turn: n + 1)
+        default:
+          try await storage.remember(one, life: 0)
+          _ = try await storage.hear(said, at: Date())
+        }
       }
-      let one = entry(row)
-      try await storage.remember(one, life: 0)
-      #expect(storage.sight.may, "the control")
-      storage.sight.end()
-      await storage.stumble(at: 0)
-      try? await storage.erase()
       await storage.stumble(at: n)
-      let said = JobInSnapshot(id: one.id, kind: .edit, state: .refused, stateVersion: 3, reason: "the line of the old screen")
       let before = await storage.stumbled
-      switch way {
-      case "hear": _ = try? await storage.hear(said, at: Date())
-      case "finish": try? await storage.finish(1, said, at: Date())
-      case "keep": try? await storage.keep(entry(row), life: 0)
-      default: try? await storage.hold(Draft(values: ["name": "EVE"], record: row, replaces: nil, shopId: shop), life: 0, turn: 9)
-      }
-      if await storage.stumbled > before { failed += 1 }
+      try? await step()
+      failed += await storage.stumbled - before
       await storage.stumble(at: nil)
-      let kept = try await Storage(file).mine().first { $0.id == one.id }
-      #expect(kept != nil && kept?.record?.values.isEmpty != false, "\(way) \(n)")
+      try? await step()
+      let (mine, draft) = (try await Storage(file).mine(), try await Storage(file).draft())
+      #expect(way == "hold" ? draft?.values == ["name": "ANN"] : mine.map(\.values) == [["name": "ANN"]], "the person's own words, \(way) \(n)")
+      for one in try FileManager.default.contentsOfDirectory(at: file.deletingLastPathComponent(), includingPropertiesForKeys: nil) {
+        #expect(try Data(contentsOf: one).range(of: Data("HIDDEN".utf8)) == nil, "\(way) \(n) \(one.lastPathComponent)")
+      }
     }
     #expect(failed > 0, "the control")
   }

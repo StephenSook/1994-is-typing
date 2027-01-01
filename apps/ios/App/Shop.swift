@@ -37,7 +37,7 @@ import UIKit
     // An app from before kept bodies with the key here, for the system to send.
     try? FileManager.default.removeItem(at: folder.appending(path: "sending"))
     station.onError = { Self.log.error("\(String(describing: type(of: $0)), privacy: .public)") }
-    station.onNews = { [lock] in lock.news($0) }
+    station.onNews = { [lock] in lock.news($0, $1) }
     station.onForget = { [lock, sender] in
       await lock.forget()
       await sender?.stop()

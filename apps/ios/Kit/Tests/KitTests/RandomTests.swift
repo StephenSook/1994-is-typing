@@ -105,7 +105,7 @@ import Testing
     }
   }
   private func start() throws {
-    let fuse = Fuse(), storage = try Storage(folder.appending(path: "line-2.db"))
+    let fuse = Fuse(), storage = try Storage(folder.appending(path: "line-3.db"))
     (self.fuse, self.storage, socket, dead) = (fuse, storage, nil, false)
     (pictured, missed) = (false, true)
     // On the main actor, so a request counts from the moment it is handed over. Else `rest` can end while one is on its way.
@@ -119,7 +119,7 @@ import Testing
       return next
     }
     let station = station!
-    station.onNews = { job in
+    station.onNews = { job, _ in
       if fuse.dead { return }
       if job.state == .saved, let why = self.wrongSaved(job.id, job.stateVersion) { self.fail("A the lock screen said saved: " + why) }
     }
@@ -214,7 +214,7 @@ import Testing
       return (json(guest), 200, nil)
     case "door":
       rung += 1
-      guard let shop = shops[text("shopId")], !shop.over else { return (Data(), 404, nil) }
+      guard let shop = shops[text("shopId")], !shop.over else { return (Data(), 410, nil) }
       guard case .object(var door) = Recorded.value("requests/door-answer-aws") else { fatalError() }
       door["endsAt"] = .text(ISO8601DateFormatter().string(from: timers.now + 100_000))
       return (json(JSON.object(door)), 200, nil)
@@ -229,7 +229,7 @@ import Testing
     if shop.over {
       // To a first try this is a clear no.
       if call.path == "add_job", case .object(let job)? = body["job"], case .text(let id)? = job["id"], shop.work[id] == nil { refused.insert(id) }
-      return (Data(), 404, nil)
+      return (Data(), 410, nil)
     }
     switch call.path {
     case "add_job":
@@ -888,7 +888,7 @@ import Testing
     if gone, !fuse.dead, let was, !was.over { fail("the key still works on the server after everything was deleted") }
     if fuse.dead {
       // It is one write. So there is all of it or nothing.
-      if let fresh = try? Storage(folder.appending(path: "line-2.db")), let mine = try? await fresh.mine(), mine.isEmpty { wishes = [:]; draft = nil }
+      if let fresh = try? Storage(folder.appending(path: "line-3.db")), let mine = try? await fresh.mine(), mine.isEmpty { wishes = [:]; draft = nil }
       return
     }
     if gone { wishes = [:]; draft = nil; if !form.isEmpty { fail("E words stay in the form after everything was deleted") } }

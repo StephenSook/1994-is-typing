@@ -19,8 +19,10 @@ struct TypingWidget: Widget {
       } compactLeading: {
         Mark(look: look, size: 18).padding(.leading, 2)
       } compactTrailing: {
-        PixelText(context.attributes.program.called, Paint.oldWhite, size: 8).dynamicTypeSize(.large)
-      } minimal: { Mark(look: look, size: 18) }
+        if let time = context.state.time { Time(at: time) } else { PixelText(context.attributes.program.called, Paint.oldWhite, size: 8).dynamicTypeSize(.large) }
+      } minimal: {
+        if let time = context.state.time { VStack(spacing: 0) { Mark(look: look, size: 12); Time(at: time) } } else { Mark(look: look, size: 18) }
+      }
       .keylineTint(look.typing ? Color(hex: 0xffe23d) : nil)
     }
   }
@@ -47,7 +49,7 @@ private struct Words1 {
   var title: String, more: String?
   init(_ state: TypingState, _ program: Program, stale: Bool) {
     if stale, !state.isOver { (title, more) = (Words.refreshing, nil); return }
-    title = Words.title(state.shown, program)
+    title = Words.title(state.shown, program) + (state.time.map { ", " + $0.told() } ?? "")
     more = switch state.shown {
     case .waiting: state.queuePosition.flatMap { $0 > 0 ? Words.queue(count: $0) : Words.next }
     case .typing: Words.putDown
@@ -57,6 +59,12 @@ private struct Words1 {
     default: nil
     }
   }
+}
+
+/// The small places have room for the hour only. They are gone two minutes after the last word.
+private struct Time: View {
+  var at: Date
+  var body: some View { Text(at, style: .time).font(.caption2.monospacedDigit()).minimumScaleFactor(0.6).lineLimit(1).foregroundStyle(Paint.oldWhite) }
 }
 
 private struct Mark: View {

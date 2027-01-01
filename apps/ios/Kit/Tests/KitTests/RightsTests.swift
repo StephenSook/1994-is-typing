@@ -65,7 +65,7 @@ import Testing
   // MARK: The phone
 
   private func start() throws {
-    let fuse = Fuse(), storage = try Storage(folder.appending(path: "line-2.db"))
+    let fuse = Fuse(), storage = try Storage(folder.appending(path: "line-3.db"))
     (self.fuse, self.storage, socket, last) = (fuse, storage, nil, (0, 0))
     let backend = Backend(BackendTests.there, later: timers.later) { @MainActor request in
       if fuse.dead { throw URLError(.cancelled) }
@@ -409,16 +409,7 @@ import Testing
     let now = "\(here) \(rights) \(disk())"
     if now == looked { return }
     if onDisk("DEVICE-", 0) != [] { fail("B a receipt is on the disk") }
-    // "SECRET-", the shop, and the rights under which it was read.
-    func older() -> Bool { onDisk("SECRET-\(here.prefix(4))-r", 4).contains { Int($0.prefix { $0.isNumber }) ?? 0 < rights } }
-    // On a busy computer the last write can still be under way. One that never comes is a failure.
-    var tries = 0
-    while tries < 200, !shaky, older() {
-      tries += 1
-      try? await Task.sleep(for: .milliseconds(10))
-    }
-    // When the disk failed the words can still be there. Then the mark says that they may never be shown, and it is gone.
-    if older(), !shaky || FileManager.default.fileExists(atPath: folder.appending(path: "line-2.db.shows").path) { fail("B a record of older rights is on the disk") }
+    if onDisk("SECRET-", 0) != [] { fail("B a record is on the disk") }
     looked = now
   }
   private func files() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted() }

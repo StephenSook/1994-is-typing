@@ -251,7 +251,7 @@ import Testing
     #expect(one.questions == [0] && !one.form.preparing && one.form.preview == nil)
 
     let two = try await Taking(), over = await two.tap()
-    two.world.server.answer = { call in call.path == "door" ? (Data(), 404) : (Data("null".utf8), 200) }
+    two.world.server.answer = { call in call.path == "door" ? (Data(), 410) : (Data("null".utf8), 200) }
     await two.world.station.again()
     await until { two.world.station.link == .ended }
     await two.ends(over)

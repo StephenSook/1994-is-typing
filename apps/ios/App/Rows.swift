@@ -119,8 +119,8 @@ struct SentRow: View {
   }
   /// What the receipt found in the file for this box. Only from a job that is saved.
   private var found: ReceiptView.Line? {
-    guard let job = station.job(entry.id), job.state == .saved else { return nil }
-    return job.receipt?.fields.first { $0.key == field.key }
+    guard station.job(entry.id)?.state == .saved else { return nil }
+    return station.receipt(entry.id)?.fields.first { $0.key == field.key }
   }
 
   var body: some View {

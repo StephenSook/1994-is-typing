@@ -9,8 +9,8 @@ import Kit
   private var last: Task<Void, Never>?
 
   /// Every newer state of an entry of this phone. An older one changes nothing.
-  func news(_ job: JobInSnapshot) {
-    let next = TypingState.next(state, TypingState(job))
+  func news(_ job: JobInSnapshot, _ at: Date) {
+    let next = TypingState.next(state, TypingState(job, at: at))
     guard next != state else { return }
     takeBack(next)
     // An entry that is over before anybody saw it typed needs no lock screen.

@@ -67,19 +67,20 @@ import Observation
     (self.station, self.form, self.program, self.reader, self.site, self.now) = (station, form, program, reader, site, now)
     self.numbers = numbers ?? JobNumbers()
     fields = form.fields(for: .guest)
-    station.onLetGo.append { [weak self] in self?.letGo($0) }
+    station.onLetGo.append { [weak self] in self?.letGo() }
+    station.onShow.append { [weak self] in
+      guard let self, self.bare else { return }
+      Task { await self.readAgain() }
+    }
   }
   /// What came out of the book goes, at the moment when this person may not see it any more. Their own words stay.
-  /// `raised` = their rights went up, so the record can be read again.
-  private func letGo(_ raised: Bool) {
-    keepIt()
+  /// The record is read again when the shop says that they may.
+  private func letGo() {
+    (preview, theirs) = (nil, nil)
     guard let old = row, !old.values.isEmpty else { return }
     values = values.filter { key, text in fields.contains { $0.key == key && differs(text, $0, of: old, form, reader) } }
     row?.values = [:]
-    Task {
-      if held || raised { await hold() }
-      if raised { await readAgain() }
-    }
+    Task { if held { await hold() } }
   }
   /// Reads the record that is open here again, with what the person typed on top. It stays the version that they opened, so the shop can
   /// still tell when somebody else changed it. When nobody can be asked, the form says so and stays as it is.
@@ -392,12 +393,13 @@ import Observation
   }
   private func prepare(_ id: String) async {
     undos += 1
-    let mine = undos
+    let mine = undos, turn = station.turn
     (preparing, trouble) = (true, nil)
     do {
       let found = try await station.previewUndo(id)
       guard mine == undos else { return }
-      preview = found
+      // Between the answer and this line the right to see it can have gone.
+      preview = turn == station.turn && station.mayShow ? found : nil
     } catch {
       guard mine == undos else { return }
       if let why = error as? UndoTrouble { trouble = why == .slow ? .undoSlow : .undoCannot } else {
