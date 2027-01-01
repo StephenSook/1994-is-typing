@@ -12,7 +12,7 @@ import { loadRules, type Frame, type Rules } from '../../src/learn/rules';
 let rules: Rules;
 beforeAll(async () => {
   const wasm = new Uint8Array(gunzipSync(readFileSync(resolve(import.meta.dirname, '../../src/learn/rules/watch_bg.wasm.pack'))));
-  rules = await loadRules(await WebAssembly.compile(wasm));
+  rules = await loadRules(wasm);
 });
 
 const NAME = { key: 'name', at: [3, 12, 10] as [number, number, number] };

@@ -3,7 +3,9 @@
 // menu of one program, so it cannot start a program that nobody knows yet. This one knows no program at all.
 import type { Files } from './rules';
 
-export interface Power { engine: string; wasm: WebAssembly.Module }
+/** A program for the browser that is not compiled yet. Each worker compiles its own: see kit.ts. */
+export type Code = Uint8Array<ArrayBuffer>;
+export interface Power { engine: string; wasm: Code }
 export interface Screen { mode: number; cells: Uint8Array; colours: Uint8Array; cursor: [number, number] }
 
 interface Engine {
@@ -75,7 +77,7 @@ export class Emulator {
     this.M = await load({
       postMessage: (name: string) => { if (name === 'ws-ready') ready(); },
       instantiateWasm: (imports: WebAssembly.Imports, done: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) => {
-        void WebAssembly.instantiate(power.wasm, imports).then((instance) => done(instance, power.wasm));
+        void WebAssembly.instantiate(power.wasm, imports).then(({ instance, module }) => done(instance, module));
         return {};
       },
     });

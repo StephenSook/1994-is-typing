@@ -35,7 +35,7 @@ function screen(lines: string[]): Frame {
 
 beforeAll(async () => {
   const wasm = new Uint8Array(gunzipSync(readFileSync(resolve(web, 'src/learn/rules/watch_bg.wasm.pack'))));
-  rules = await loadRules(await WebAssembly.compile(wasm));
+  rules = await loadRules(wasm);
   const same = { CODCLI: '   51', NOMCLI: 'SAMPLE OLIVE 65', CIDCLI: 'OLIVE SAMPLETON' };
   rules.keep('book', 'cp860', book);
   rules.keep('one', 'cp860', withRecord(same));

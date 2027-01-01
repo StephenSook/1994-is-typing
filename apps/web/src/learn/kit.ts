@@ -26,9 +26,11 @@ function split(all: Uint8Array): Files {
   return out;
 }
 
+/** The two programs stay as they are here, and each worker compiles its own. Compiled once for all, they shared the table in which Safari's
+ *  engine keeps the machine code that it makes in the background, and WebKit sometimes ended the whole page over that table. */
 export async function loadKit(): Promise<Kit> {
   const [wasm, rules, book] = await Promise.all([
-    unpacked(engineWasm).then((b) => WebAssembly.compile(b)), unpacked(rulesWasm).then((b) => WebAssembly.compile(b)), unpacked(pack).then(split),
+    unpacked(engineWasm), unpacked(rulesWasm), unpacked(pack).then(split),
   ]);
   return { power: { engine: new URL(engine, document.baseURI).href, wasm }, rules, book };
 }

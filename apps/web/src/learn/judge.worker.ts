@@ -1,8 +1,9 @@
 // Compares files, away from the page, so that the page never stands still. The answers come from the Rust rules.
+import type { Code } from './emulator';
 import { loadRules, type Files, type Rules } from './rules';
 
 export type JudgeAsk =
-  | { t: 'plug'; rules: WebAssembly.Module }
+  | { t: 'plug'; rules: Code }
   | { t: 'keep'; folder: string; letters: string; files: Files }
   | { t: 'forget'; folder: string }
   | { t: 'ask'; id: number; op: string; question: object };

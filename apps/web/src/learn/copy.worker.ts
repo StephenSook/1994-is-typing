@@ -2,7 +2,7 @@
 // Each job gets a new computer with new memory and a new disk, and ends with its files.
 import type { KeyStep, Vals } from '@1994/contract';
 import { Copy, Stuck, type Learned, type Note, type Plan, type Sent, type Setup, type Typed, type Walked } from './copy';
-import { Emulator, say, type Power } from './emulator';
+import { Emulator, say, type Code, type Power } from './emulator';
 import { loadRules, type Files, type Frame, type Rules } from './rules';
 
 export type Job =
@@ -19,7 +19,7 @@ export interface Stop { why: string; ask?: { question: string; answers: string[]
 export type Outcome<K extends Job['op']> = { got?: Results[K]; stop?: Stop; /** what each box did with its value */ sent?: Record<string, Sent>; files: Files };
 
 export type Ask =
-  | { t: 'plug'; power: Power; rules: WebAssembly.Module; book: Files; letters: string }
+  | { t: 'plug'; power: Power; rules: Code; book: Files; letters: string }
   | { t: 'job'; id: number; job: Job; setup: Setup; today: string; /** in place of the book: the files of another copy */ files?: Files }
   | { t: 'pause'; on: boolean };
 export type Answer =

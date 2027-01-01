@@ -1,4 +1,5 @@
 // The page's side of the worker that compares files.
+import type { Code } from './emulator';
 import type { JudgeAnswer, JudgeAsk } from './judge.worker';
 import type { Files, Questions } from './rules';
 
@@ -9,7 +10,7 @@ export interface Judge {
   end(): void;
 }
 
-export function judge(rules: WebAssembly.Module, letters: string, book: Files): Judge {
+export function judge(rules: Code, letters: string, book: Files): Judge {
   const worker = new Worker(new URL('./judge.worker.ts', import.meta.url), { type: 'module', name: 'rules' });
   const waits = new Map<number, { done: (got: never) => void; fail: (e: Error) => void }>();
   let last = 0;

@@ -2,11 +2,11 @@
 // a new worker takes its place and does the same job once more, and the page is told.
 import type { Answer, Ask, Job, Outcome } from './copy.worker';
 import type { Setup } from './copy';
-import type { Power } from './emulator';
+import type { Code, Power } from './emulator';
 import type { Files } from './rules';
 
 export type Seen = Extract<Answer, { t: 'screen' | 'note' }>;
-export interface Kit { power: Power; rules: WebAssembly.Module; book: Files }
+export interface Kit { power: Power; rules: Code; book: Files }
 export interface Watcher<W> {
   /** This copy starts this work. */
   begin(lane: number, work: W): void;
