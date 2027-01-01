@@ -14,6 +14,10 @@ export function withPage(before: Now, said: Page, form: Form): Partial<Now> {
   // The machine can be behind the database. What it says of an entry that is known to be further is not shown, and that entry is asked about.
   const heard = highest(before.heard ?? new Map(), had.values());
   const page = { ...said, jobs: new Map(said.jobs), omitted: new Map(said.omitted) };
+  if (!before.sees) {
+    delete page.screen;
+    delete page.bytes;
+  }
   for (const [id, version] of heard) {
     if ((page.jobs.get(id)?.stateVersion ?? 0) >= version) continue;
     page.jobs.delete(id);

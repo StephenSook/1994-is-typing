@@ -41,7 +41,13 @@ export function OldKeys({ state }: { state: DeskState }) {
     e.preventDefault();
     press({ key: name as NamedKey });
   };
-  const button = (key: NamedKey, words?: string) => <button key={key} type="button" onClick={() => { press({ key }); field.current?.focus(); }}{...(key in TURN && { 'aria-label': key })}>{key in TURN ? <svg width="14" height="14" viewBox="0 0 7 7" shapeRendering="crispEdges" fill="currentColor" aria-hidden="true" style={{ rotate: `${TURN[key]}deg` }}><path d="M3 0h1v7H3zM2 1h3v1H2zM1 2h5v1H1z" /></svg> : <kbd>{key}</kbd>}{words && <span lang={state.form.oldLanguage}>{words}</span>}</button>;
+  const names = {
+    Up: 'keyUp', Down: 'keyDown', Left: 'keyLeft', Right: 'keyRight',
+    Enter: 'keyEnter', Tab: 'keyTab', Esc: 'keyEsc', Insert: 'keyInsert', Delete: 'keyDelete',
+    PageUp: 'keyPageUp', PageDown: 'keyPageDown',
+  } as const;
+  const label = (key: NamedKey) => key in names ? t(names[key as keyof typeof names]) : t('keyFunction') + ' ' + key;
+  const button = (key: NamedKey, words?: string) => <button key={key} type="button" onClick={() => { press({ key }); field.current?.focus(); }} aria-label={words ? label(key) + ' ' + words : label(key)}>{key in TURN ? <svg width="14" height="14" viewBox="0 0 7 7" shapeRendering="crispEdges" fill="currentColor" aria-hidden="true" style={{ rotate: `${TURN[key]}deg` }}><path d="M3 0h1v7H3zM2 1h3v1H2zM1 2h5v1H1z" /></svg> : <kbd>{key}</kbd>}{words && <span lang={state.form.oldLanguage}>{words}</span>}</button>;
   return (
     <div className="old-keys" data-old-keyboard data-in-use={inUse || undefined} role="group" aria-label={t('screenKeys')}>
       {/* It stays empty: every letter goes to the old program at once, and only the old screen shows it. */}
