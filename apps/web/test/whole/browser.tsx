@@ -46,6 +46,10 @@ export interface Tab {
   counted: Map<string, number>;
   /** Told by the machine, because the page is what is tested here. Nothing: no loss since the last picture that the page took. */
   atLoss?: Map<string, number>;
+  /** When somebody said last that this person may see the values of the shop, how many times the shop said no, and the line that was open at the last no. */
+  sure: number;
+  noes: number;
+  refused?: Wire;
   /** How many receipts of each entry this tab was told, and how many of them when the page began to doubt it. */
   news: Map<string, number>;
   doubted: Map<string, number>;
@@ -237,10 +241,12 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     return { jobs: beside(other), two: one };
   }
 
+  /** This person may not read, says the shop. */
+  function refuses(tab: Tab) { happened.add('a 403'); Object.assign(tab, { sure: -Infinity, noes: tab.noes + 1, refused: tab.socket }); }
   function drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } }
 
   function open(): Tab {
-    const tab = { dead: false, heard: new Map(), named: new Map(), hinted: new Map(), counted: new Map(), news: new Map(), doubted: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
+    const tab = { dead: false, sure: -Infinity, noes: 0, heard: new Map(), named: new Map(), hinted: new Map(), counted: new Map(), news: new Map(), doubted: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
     if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
     tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
     const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });
@@ -264,7 +270,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       /** What was said of it up to now. */
       const words = () => (now.get().page?.forAll ?? 0) + (now.get().page?.words.get(id!) ?? 0) + (tab.counted.get(id!) ?? 0);
       const [before, head] = [words(), now.get().page?.headRev ?? 0];
-      const went = Date.now();
+      const [went, noes] = [Date.now(), tab.noes];
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
@@ -274,6 +280,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         // It was asked for before the newest word came in. So it proves nothing and ends no doubt, and the page has to ask again.
         if (id && !answer.error && name !== 'preview_undo' && (over || before !== words())) { happened.add(now.get().page?.forAll ? 'an answer from before a newer word' : 'an old answer and no picture'); const late = answer.data as JobAnswer | null; if (late) tab.hinted.set(id, Math.max(late.stateVersion, tab.hinted.get(id) ?? 0)); return done(answer); }
         const own = answer.data as JobAnswer | null;
+        if (name === 'read_job' && !answer.error && noes === tab.noes) tab.sure = Math.max(tab.sure, went);
+        if (answer.error?.code === '42501') refuses(tab);
         if (id && !answer.error && name !== 'preview_undo' && !(own && own.rightsVersion < (now.get().page?.rights ?? 0)) && !(own?.state === 'saved' && head !== (now.get().page?.headRev ?? 0))) tab.counted.set(id, (tab.counted.get(id) ?? 0) + 1);
         if (name === 'preview_undo' && answer.data) { const { previewId, expectedHead } = answer.data as { previewId: string; expectedHead: number }; heads.set(previewId, expectedHead); }
         // An answer to a question from before the doubt does not end it. Every tab reads the same note about the entry, so it ends for all of them.
@@ -293,11 +301,12 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const known = versionOf(now.get(), id!);
       if (name === 'read_job' && own?.jobs.has(id!) && named?.taken && named.of === undefined && (world.forgets || (world.faults && by.luck(6)))) {
         happened.add('a shop that did not find it');
+        tab.sure = Date.now();
         proven.delete(id!); tab.torn.delete(id!); tab.doubts.set(id!, Math.max(known, tab.doubts.get(id!) ?? 0));
         stirs++;
         return done({ data: null, error: null });
       }
-      const how = world.loseAnswers && goes ? 'answerLost' : world.faults ? by.pick({ good: 60 / bad, lost: 8, answerLost: 9, late: 6, held: 5, strange: 1, no: goes ? (sends.get(id!)! > 1 ? 8 : 1) : 0 }) : 'good';
+      const how = world.loseAnswers && goes ? 'answerLost' : world.faults ? by.pick({ good: 60 / bad, lost: 8, answerLost: 9, late: 6, held: 5, strange: 1, refused: name === 'read_job' || name === 'find_records' ? 2 : 0, no: goes ? (sends.get(id!)! > 1 ? 8 : 1) : 0 }) : 'good';
       if (how === 'lost') return give(BROKEN);
       if (how === 'answerLost') { run(); return give(BROKEN); }
       if (how === 'strange') {
@@ -307,6 +316,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         happened.add('an answer of another shop');
         return done({ data: { ...data, shopId: by.uuid() }, error: null });
       }
+      // This person may not read at the moment. That says nothing about the entry.
+      if (how === 'refused') return give({ data: null, error: { code: '42501' }, status: 403 });
       if (how === 'no') return give({ data: null, error: { code: 'P0001' }, status: 400 });
       // The request itself is slow, or the shop answered at once and that answer is slow.
       if (how === 'held') return void late.push({ tab, name, run: () => { const answer = run(); give(answer); } });
@@ -322,6 +333,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (tab.dead || world.offline || (world.faults && by.luck(8 * bad))) throw new TypeError('Failed to fetch');
       if (shops.get(shopId)!.over) return new Response(null, { status: 410 });
       if (!url.endsWith('/door')) return Response.json({ state: 'starting' }, { status: 202 });
+      if (world.faults && by.luck(3)) { refuses(tab); return new Response(null, { status: 403 }); }
       // Before its first door a page takes it that the person may see everything.
       if (!!tab.blind !== world.blind) tab.told.clear();
       tab.blind = world.blind;
@@ -403,6 +415,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (wire.missed && wire.heard) tab.atLoss = new Map(tab.counted);
       [wire.missed, wire.heard] = [false, true];
       for (const job of words) names(tab, job);
+      if (wire !== tab.refused) tab.sure = Date.now();
       const ids = about === 'all' ? [...wire.shop.jobs.keys()] : about;
       for (const id of ids) tab.heard.set(id, Math.max(moment, tab.heard.get(id) ?? 0));
       wire.onmessage?.call(wire as unknown as WebSocket, new MessageEvent('message', { data: JSON.stringify({ ...event, shopId: wire.shop.id, fence: 2, seq: wire.seq }) }));

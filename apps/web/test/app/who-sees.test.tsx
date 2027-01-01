@@ -7,7 +7,7 @@ import { machineOf } from '../../src/desk/machine';
 import { OldComputer } from '../../src/desk/OldComputer';
 import { whatNow } from '../../src/desk/whatNow';
 import { markOf } from '../../src/app/mark';
-import { atRest, jobOf, LetGo, versionOf, type Now } from '../../src/app/now';
+import { atRest, jobOf, versionOf, type Now } from '../../src/app/now';
 import { sccv, customer } from '../../src/app/programs/sccv';
 import { startPractice } from '../../src/app/startPractice';
 import { statusOf } from '../../src/app/usePhone';
@@ -76,22 +76,21 @@ it('an answer that was given to somebody who might see more is asked for again',
   const { now, line, gate, newSocket, database, session, calls } = await open();
   let answer = (_: unknown) => {};
   database.read_job = () => new Promise((done) => { answer = done; });
-  const reading = expect(line.read(ID)).rejects.toThrow(LetGo);
+  const reading = line.read(ID);
   await vi.waitFor(() => expect(calls.some(([name]) => name === 'read_job')).toBe(true));
   gate.door = door('no_screen');
   await newSocket();
   database.read_job = async () => saved(less);
   answer(saved(whole));
+  // The same question goes out once more by itself, and only that answer counts.
   await reading;
-  expect(told(now.get())).not.toContain(SECRET);
-  // The page asks again by itself.
-  await line.read(ID);
+  expect(calls.filter(([name]) => name === 'read_job').length).toBeGreaterThan(1);
   expect(told(now.get())).not.toContain(SECRET);
   expect(session.mine()[0]!.taken).toBe(true);
   line.close();
 });
 
-it.each([401, 403, 404, 410])('a shop that ends with %i leaves nothing of itself on the page, and what was proven is saved all the same, with its time', async (status) => {
+it.each([401, 410])('a shop that ends with %i leaves nothing of itself on the page, and what was proven is saved all the same, with its time', async (status) => {
   const { now, line, gate, is, session } = await open();
   gate.door = async () => new Response(null, { status });
   line.again();

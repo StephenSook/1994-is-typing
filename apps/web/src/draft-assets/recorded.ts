@@ -21,7 +21,7 @@ export function machine(store: NowStore) {
   return (...events: Bare[]) => {
     for (const event of events) {
       page = receive(page, LiveEvent.parse({ ...event, shopId: SHOP, fence: 2, seq: ++seq }), Date.now());
-      store.set(withPage(store.get(), page, customer));
+      store.set({ ...withPage(store.get(), page, customer), valuesShown: true });
     }
   };
 }

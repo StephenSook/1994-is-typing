@@ -195,7 +195,7 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
     const had = found.get(tab);
     if (had?.rows.length && !tab.phone.entry && !Object.values(tab.phone.draft.values).some(Boolean)) {
       found.delete(tab);
-      const counts = had.shopId === tab.now.get().shopId && had.epoch === tab.now.get().epoch;
+      const counts = had.shopId === tab.now.get().shopId && had.gone === tab.now.get().gone;
       if (counts) opened.set(tab, had.shopId);
       const row = by.of(had.rows);
       if (counts) person.set(tab, row.values.name!);

@@ -56,6 +56,11 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
     }
     // The practice copy has its own book, and its own tests.
     if (practising(now)) continue;
+    // V. The values of the shop stand here only when somebody said in the last 30 seconds that this person may see them. Else there are none at all.
+    if (now.valuesShown && Date.now() - tab.sure >= 30000) say('V', `the values of the shop are there, and nobody said for ${Date.now() - tab.sure} ms that this person may see them`);
+    if (!now.valuesShown && (shown.length || now.page?.screen || now.page?.bytes || now.typed || Object.keys(draft.row?.values ?? {}).length || draft.newer)) say('V', 'a value of the shop is there, and the page says that there is none');
+    if (!now.valuesShown) for (const id of now.page?.jobs.keys() ?? []) if (!now.mine.some((m) => m.id === id)) say('V', `an entry of somebody else is there without the right to see it: ${id}`);
+    if (tab.refused?.open) say('V', 'a line from before the 403 is still open');
     for (const m of written()) if (!m.taken && !tab.session.mine().some((e) => e.id === m.id)) say('D', `this browser keeps an entry, and the page does not know it: ${m.id}`);
     all.push(...lossOf(tab));
     const receipts = receiptIds(now);

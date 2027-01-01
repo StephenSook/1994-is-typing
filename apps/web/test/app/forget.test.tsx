@@ -28,10 +28,9 @@ function cloud(hold: Promise<void>) {
     request: async (url) => (url.endsWith('/door') ? Response.json({ source: 'practice', reason: 'full' }, { status: 503 }) : Response.json({ state: 'starting' }, { status: 202 })),
     async rpc(name, args) {
       if (name === 'open_guest_shop') { opened++; return { data: { shopId: crypto.randomUUID(), guestCredential: 'x'.repeat(24), endsAt: '2099-01-01T00:00:00Z' }, error: null }; }
-      const { job, shop_id } = args as { job: (typeof sent)[number]; shop_id: string };
-      sent.push(job);
-      await hold;
-      return { data: { shopId: shop_id, rightsVersion: 1, id: job.id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 0 }, error: null };
+      const { job, job_id, shop_id } = args as { job?: (typeof sent)[number]; job_id: string; shop_id: string };
+      if (job) { sent.push(job); await hold; }
+      return { data: { shopId: shop_id, rightsVersion: 1, id: job?.id ?? job_id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 0 }, error: null };
     },
   });
   return { connect, sent, opened: () => opened };

@@ -79,7 +79,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && isEmpty(phone.draft) && button(t('buttonReload'), () => location.reload(), true)}
       {/* Only an entry that was added can be taken back. While it waits the line can break, and that does not end it. What the page let go of is over. */}
-      {(undoing ? key === 'saved' || key === 'saved_at' || key === 'refreshing' : key === 'saved' && !link) && !sample && !marked && entry.kind === 'add' && <Undo key={`${entry.id} ${phone.now.epoch}`} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
+      {(undoing ? key === 'saved' || key === 'saved_at' || key === 'refreshing' : key === 'saved' && !link) && !sample && !marked && entry.kind === 'add' && <Undo key={`${entry.id} ${phone.now.gone}`} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
     </div>
   );
 }

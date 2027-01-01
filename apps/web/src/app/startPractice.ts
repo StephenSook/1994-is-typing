@@ -24,7 +24,7 @@ export function startPractice({ now, session, practise, newBook, leave, open, cl
   const left = practising(now.get()) ? now.get().left : { page: page && emptied(page), shopId };
   const blank = { page: null, shopId: undefined, askedAt: undefined, quietFrom: undefined, typed: undefined, cut: undefined, lostAt: undefined, form: undefined, stored: undefined };
   leave();
-  now.set({ ...atRest(true, own.mine(), 0), ...letGo(now.get()), ...blank, left, link: 'opening', phone: { mode: 'practice' }, practice: 'starting', askedAt: Date.now() });
+  now.set({ ...atRest(true, own.mine(), 0), ...letGo(now.get()), ...blank, left, link: 'opening', phone: { mode: 'practice' }, practice: 'starting', valuesShown: true, askedAt: Date.now() });
   // It did not start, or its book is gone. Either way nothing that it said stays on the page.
   const onGone = (error: unknown) => {
     console.warn(error);

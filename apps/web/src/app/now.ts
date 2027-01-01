@@ -18,8 +18,12 @@ export interface Now {
   shopId?: string;
   /** What the machine and the database said. Nothing until the shop is open. */
   page: Page | null;
-  /** Goes up each time that the page lets go of what it was told: another shop, the end of one, another right to see, another tab. What was asked for before counts no more. */
+  /** Goes up each time that the page lets go of its shop: another shop, the end of one, the practice copy, another tab. What was asked for before counts no more. */
   epoch: number;
+  /** Goes up each time that the values of the shop leave the page. Whatever holds one of them for itself lets go of it then. */
+  gone: number;
+  /** The shop confirmed the right to see them a moment ago: sight.ts. */
+  valuesShown: boolean;
   /** False: another tab of this browser works. This one is quiet. */
   working: boolean;
   phone: Phone;
@@ -83,14 +87,18 @@ export interface Line {
 }
 
 export const atRest = (connected: boolean, mine: readonly Mine[], waiting: number): Now => ({
-  link: connected ? 'resting' : 'off', shop: false, page: null, epoch: 0, working: true, failed: new Map(), phone: { mode: 'cloud' }, waiting, mine, sees: true,
+  link: connected ? 'resting' : 'off', shop: false, page: null, epoch: 0, gone: 0, valuesShown: false, working: true, failed: new Map(), phone: { mode: 'cloud' }, waiting, mine, sees: true,
 });
 
+/** What is left of a page without the values of the shop: the versions, and how far the entries of this person are. */
+export const bare = (page: Page, { mine }: Pick<Now, 'mine'>) => emptied(page, {}, (id) => mine.some((e) => e.id === id));
+/** The values of the shop go. Everything that is on its way goes on. */
+export const hidden = (now: Now) => ({ gone: now.gone + 1, valuesShown: false, page: now.page && bare(now.page, now), typed: undefined } satisfies Partial<Now>);
 /**
- * The one place where a page lets go of a shop: another shop, the end of it, the practice copy, another tab, or a person who may see more or less than
- * before. Nothing that it was told stays, and no answer to a question from before comes in any more.
+ * The one place where a page lets go of a shop: another shop, the end of it, the practice copy or another tab. Nothing that it was told stays, and no
+ * answer to a question from before comes in any more.
  */
-export const letGo = (now: Now) => ({ epoch: now.epoch + 1, page: now.page && emptied(now.page), typed: undefined, cut: undefined } satisfies Partial<Now>);
+export const letGo = (now: Now) => ({ ...hidden(now), page: now.page && emptied(now.page), epoch: now.epoch + 1, cut: undefined } satisfies Partial<Now>);
 
 /** The page let go meanwhile. That is no fault, so nobody is told. */
 export class LetGo extends Error {}

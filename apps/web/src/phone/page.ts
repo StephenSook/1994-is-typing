@@ -65,8 +65,9 @@ export function initial(shopId: string): Page {
 
 /**
  * The page of a shop after it let go of everything that it was told. What is known of the versions stays, so an older word is not believed later.
- * `now`: what this person may see from here on.
+ * `now`: what this person may see from here on. `keeps`: the entries whose state stays as long as it is no Saved and no Undone. Those two need a receipt.
  */
-export const emptied = (page: Page, now: Partial<Pick<Page, 'sees' | 'rights'>> = {}): Page => ({
+export const emptied = (page: Page, now: Partial<Pick<Page, 'sees' | 'rights'>> = {}, keeps = (_id: string) => false): Page => ({
   ...initial(page.shopId), sees: page.sees, rights: page.rights, forAll: page.forAll, words: page.words, floors: page.floors, floor: page.floor, ...now, fence: page.fence, headRev: page.headRev, eventNo: page.eventNo, power: page.power, book: raise(page.book),
+  jobs: new Map([...page.jobs].filter(([id, job]) => keeps(id) && !settled(job))),
 });

@@ -12,9 +12,14 @@ afterEach(() => vi.restoreAllMocks());
 
 /** A shop with one entry, and what it says to each question. The last answer counts for all that follow. */
 async function open(...answers: ((head: number) => unknown)[]) {
-  const clock = timers();
-  const all = phone({ computer: true, clock });
+  const time = timers();
+  const all = phone({ computer: true, clock: time });
   const page = all.open();
+  /** While the time goes on the machine says every few seconds that it is there, as the real one does. */
+  const clock = { ...time, async pass(ms: number) {
+    for (let left = ms; left > 9000; left -= 9000) { await time.pass(9000); if (page.now.get().link === 'open') await page.hear({ t: 'here' } as never); }
+    await time.pass(ms % 9000 || Math.min(ms, 9000));
+  } };
   await page.hear(table([], 7));
   await page.save(mine());
   await clock.settle();
@@ -226,7 +231,6 @@ it('nobody who comes back after the preview has run out starts a new one', async
 
 it.each<[string, (o: Awaited<ReturnType<typeof open>>) => unknown]>([
   ['the shop says that it has ended', ({ others }) => { others.preview_undo = async () => { throw no('shop_ended', 410); }; }],
-  ['this person may see less than before', ({ page, gate }) => { gate.door = async () => Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: 'no_screen' }); page.line.again(); }],
   ['the page goes away', ({ page }) => page.line.close()],
 ])('it ends when %s, and a late answer changes nothing', async (_, happens) => {
   const all = await open(() => null);
@@ -243,6 +247,18 @@ it.each<[string, (o: Awaited<ReturnType<typeof open>>) => unknown]>([
   expect(all.calls.filter(([name]) => name === 'preview_undo')).toHaveLength(count);
   expect(rings).toHaveLength(rung);
   if (_ === 'the shop says that it has ended') expect(page.now.get().link).toBe('ended');
+  page.line.close();
+});
+
+it('when this person may see less than before the waiting goes on, and a preview that was asked for before is not shown', async () => {
+  let give = () => {};
+  const { ask, clock, heads, page } = await open((head) => new Promise((done) => { give = () => done(previewAt(head)); }), () => null);
+  const end = ask();
+  await clock.settle();
+  await page.hear({ ...table([savedJob(mine(), 7)], 7, 9), rightsVersion: 2 } as never);
+  give();
+  await clock.pass(2000);
+  expect([heads.length, end]).toEqual([2, {}]);
   page.line.close();
 });
 

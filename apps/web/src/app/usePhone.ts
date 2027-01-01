@@ -39,12 +39,12 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const fields = useMemo(() => fieldsFor(form, 'guest'), [form]);
   /** A record of the shop is not in the practice book, so there its words can only be a new entry. When the copy does not start, they are still what they were. */
   const inPlace = (was: Draft): Draft => readBy(practising(store.get()) ? { ...asNew(was), shopId: undefined } : was, form, fields, reader);
-  // The page let go of what it was told, so the form does too. What the person wrote stays.
-  const [epoch, setEpoch] = useState(now.epoch);
+  // The values of the shop went, so those in the form go too. What the person wrote stays.
+  const [gone, setGone] = useState(now.gone);
   // The same when its record grew too large to be told: what stands here of it is not the present. It is read again below, and that answer has the words for it.
   const old = !!kept.row && kept.shopId === now.shopId && isOld(now.page, kept.row.key, kept.at);
-  const own = epoch === now.epoch && !old ? kept : onlyOwn(kept, fields, reader);
-  if (epoch !== now.epoch) setEpoch(now.epoch);
+  const own = gone === now.gone && !old ? kept : onlyOwn(kept, fields, reader);
+  if (gone !== now.gone) setGone(now.gone);
   if (own !== kept) setDraft(own);
   const draft = inPlace(own);
   // The practice book is open, so the change of the real record is over. From here on the words belong to practice, also after it.
@@ -118,7 +118,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   // The book went on while a record of it is open, or only the words of the person are here. So that record is read again.
   const { row, at } = draft;
-  const rev = row && draft.shopId === now.shopId && now.link === 'open' && !now.page?.needSnapshot ? now.page?.headRev : undefined;
+  const rev = row && draft.shopId === now.shopId && now.valuesShown && !now.page?.needSnapshot ? now.page?.headRev : undefined;
   const key = row?.key;
   const how = useMemo(() => ({ fields, reader, name: fields[0]!.key }), [fields, reader]);
   useEffect(() => {
@@ -127,11 +127,12 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     void Promise.all([laterParts(), line().then((l) => l.find(form.id, key!))])
       .then(([{ reread }, rows]) => { if (!left) setDraft((was) => reread(was, rows.find((r) => r.key === key), rev, how)); }).catch((error: unknown) => { console.warn(error); const { says } = error as Partial<Refused>; if (says && !left) setTrouble(says); });
     return () => { left = true; };
-  }, [rev, at, key, epoch, line, form, how]);
+  }, [rev, at, key, gone, line, form, how]);
 
   const known = !!entry && !!jobOf(now, entry.id) && !unread(now, entry.id);
+  // Without a line this also keeps the values of the shop on the page, because each answer says that this person may see them.
   // The machine lists only the last jobs. One that fell out of its list is read from the database, and so is one of which its word was damaged.
-  const lost = entry?.taken && !known && now.shop && now.link !== 'opening' ? entry.id : undefined;
+  const lost = entry?.taken && (!known || !now.valuesShown) && now.shop && now.link !== 'opening' ? entry.id : undefined;
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     let left = false;
@@ -140,7 +141,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     const read = () => void line().then((l) => l.read(lost!)).catch((error: unknown) => { console.warn(error); if (!left) timer = setTimeout(read, waitAfter(failures++)); });
     if (lost) read();
     return () => { left = true; clearTimeout(timer); };
-  }, [lost, line, epoch]);
+  }, [lost, line, gone]);
 
   const status = entry && statusOf(now, entry.id, words, program);
   const ended = !!entry && shopEnded(now, entry);

@@ -131,7 +131,9 @@ export function receive(page: Page, e: LiveEvent, now: number, unread?: Unread):
 function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   if (e.shopId !== before.shopId || e.fence < before.fence) return before;
   if (e.fence === before.fence && e.seq <= before.seq) return before;
-  const page = e.t === 'snapshot' ? under(before, Math.max(before.rights, e.rightsVersion)) : before;
+  // It was made for what this person could see before, so it says nothing. Its line is given up: live.ts.
+  if (e.t === 'snapshot' && e.rightsVersion < before.rights) return before;
+  const page = e.t === 'snapshot' ? under(before, e.rightsVersion) : before;
   const base = e.fence > page.fence ? reconnect(page) : page;
   const gap = e.seq !== base.seq + 1;
   const needFullScreen = base.needFullScreen || (gap && !!base.screen);
@@ -144,11 +146,6 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const state = e.t === 'job' && !damaged ? e.state : damaged?.state;
   if (e.t === 'record' && e.op === 'too_large') next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
   if (e.t === 'snapshot') {
-    // It was made for what this person could see before, so each entry in it is a late word. As long as it knows of no newer book, the rest stays.
-    if (e.rightsVersion < page.rights) {
-      const late = { ...e.jobs.reduce<Page>((all, job) => lateWord(all, job, unread?.has(job) ? unread.get(job)!.state : job.state, false, e.headRev), next), needSnapshot: true };
-      return e.headRev > next.toldRev ? lost(late) : late;
-    }
     if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...lost(next), needSnapshot: true };
     // A job that the picture does not name is as it was. Only when the book went on, or the job was still on its way, nobody knows: then its version stays, and it is asked about.
     const stateOf = (job: JobInSnapshot) => (unread?.has(job) ? unread.get(job)!.state : job.state);
@@ -168,7 +165,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
       ...next, floor: floors.floor, floors: floors.floors, forAll: next.forAll + 1, lineRights: e.rightsVersion, headRev: e.headRev, toldRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
       lineReason: undefined, boxes: new Map(), jobs, book, needSnapshot: false,
     };
-    return old.reduce<Page>((all, job) => lateWord(all, job, stateOf(job), !unread?.has(job) && e.rightsVersion === page.rights, e.headRev), seen);
+    return old.reduce<Page>((all, job) => lateWord(all, job, stateOf(job), !unread?.has(job), e.headRev), seen);
   }
   if (base.needSnapshot || gap) {
     const late = { ...next, needSnapshot: true, needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' };

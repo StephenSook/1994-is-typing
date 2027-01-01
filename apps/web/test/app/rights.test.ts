@@ -553,29 +553,29 @@ it('on a line without a picture a message brings its version and its state, and 
   expect(page.key()).toBe('saved');
   page.line.close();
 });
-it('a picture under older rights is a late word about each entry that it names', async () => {
+it('a picture under older rights says nothing, and its line is given up', async () => {
   const page = await open();
   await page.picture([J], { rights: 2 });
-  await page.picture([J], { rights: 1 });
-  expect(page.key()).toBe('saved');
   await page.picture([U5], { rights: 1 });
-  expect(page.key()).toBe('refreshing');
-  expect(page.now.get().page!.book.get(J.id)).toMatchObject({ version: 5, state: 'undone' });
+  expect(page.sockets.at(-1)!.close).toHaveBeenCalled();
+  expect(page.now.get().page!.book.get(J.id)).toMatchObject({ version: 4, state: 'saved' });
+  await page.newSocket();
   await page.picture([J], { rights: 2 });
-  expect(page.key()).not.toBe('saved');
+  expect(page.key()).toBe('saved');
   page.line.close();
 });
-it('higher rights in an answer bring one new line at once, and that one is left alone until its first picture', async () => {
+it('higher rights in an answer bring one new line at once, and that one is left alone until its first picture, or until it speaks for older rights', async () => {
   const page = await open();
   await page.picture([J]);
   const before = page.sockets.length;
   await page.answer({ ...J, rightsVersion: 2 });
   await vi.waitFor(() => expect(page.sockets).toHaveLength(before + 1));
   await page.answer({ ...J, rightsVersion: 2 });
-  await page.picture([J], { rights: 1 });
-  await page.picture([J], { rights: 1 });
   expect(page.sockets).toHaveLength(before + 1);
-  expect(page.key()).not.toBe('saved');
+  await page.picture([J], { rights: 1 });
+  expect(page.sockets.at(-1)!.close).toHaveBeenCalled();
+  expect(page.now.get().page!.needSnapshot).toBe(true);
+  await page.newSocket();
   await page.picture([J], { rights: 2 });
   expect(page.key()).toBe('saved');
   page.line.close();

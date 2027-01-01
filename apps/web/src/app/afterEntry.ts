@@ -9,8 +9,8 @@ import type { Refused } from './preview';
 import { jobOf, practising, type Line, type Now, type NowStore } from './now';
 import { mayBeIn } from './twice';
 
-/** What a search found, with the shop it is in, the version that its book had before, and when the page let go last. */
-export interface Found { shopId: string; epoch: number; rows: readonly RecordRow[]; at?: number }
+/** What a search found, with the shop it is in, the version that its book had before, and when the values of the shop went last. */
+export interface Found { shopId: string; gone: number; rows: readonly RecordRow[]; at?: number }
 
 /** What the phone lends for it. */
 export interface Lent {
@@ -81,12 +81,12 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
       noExample();
     },
     async find(query: string): Promise<Found | undefined> {
-      const { shopId, page, epoch } = store.get();
+      const { shopId, page, gone } = store.get();
       const rows = await run((l) => l.find(form.id, query));
-      return rows && shopId ? { shopId, epoch, rows, at: page?.headRev } : undefined;
+      return rows && shopId ? { shopId, gone, rows, at: page?.headRev } : undefined;
     },
-    /** A record is only opened in its own shop, and only until the page lets go of what it was told. */
-    open(row: RecordRow, { shopId, epoch, at }: Found) { if (store.get().shopId === shopId && store.get().epoch === epoch) fresh({ values: { ...row.values }, row, shopId, at, unsure: [] }); },
+    /** A record is only opened in its own shop, and only until the values of the shop go. */
+    open(row: RecordRow, { shopId, gone, at }: Found) { if (store.get().shopId === shopId && store.get().gone === gone) fresh({ values: { ...row.values }, row, shopId, at, unsure: [] }); },
     /** Nothing, when there is none. Then the page has said why, or the person did not want to wait. */
     previewUndo: (jobId: string, signal?: AbortSignal) => run((l) => l.previewUndo(jobId, signal).catch((error): undefined => { if (!signal?.aborted) throw error; })),
     undo: (preview: UndoPreview) => run((l) => l.undo(preview)),

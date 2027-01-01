@@ -21,7 +21,7 @@ export function Extras({ phone, onLanguage }: Props) {
       {tool('paste', t('buttonPaste'))}
       {open === 'paste' && <Paste phone={phone} />}
       {!phone.practising && tool('find', t('find'))}
-      {open === 'find' && <Find key={phone.now.epoch} phone={phone} onDone={() => setOpen(undefined)} />}
+      {open === 'find' && <Find key={phone.now.gone} phone={phone} onDone={() => setOpen(undefined)} />}
       <label className="tool tool-language">
         <span>{t('language')}</span>
         <select value={lang} onChange={(e) => onLanguage(e.target.value as Language)}>

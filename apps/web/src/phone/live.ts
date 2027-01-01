@@ -153,6 +153,7 @@ export function live(options: Options) {
       return;
     }
     if (!event) return;
+    if (event.t === 'snapshot' && event.rightsVersion < page.rights && socket === current) return retry();
     const next = receive(page, event, steady(), unread);
     if (next === page) return;
     update(next);
@@ -214,7 +215,7 @@ export function live(options: Options) {
     get badMessages() { return badMessages; },
     send,
     /** What the shop gave goes, because nobody could confirm the right to see it. The next picture brings it back. */
-    letGo() { page = emptied(page); },
+    letGo(keeps?: (id: string) => boolean) { page = emptied(page, {}, keeps); },
     /** The database does not have this job. */
     forget(id: string) { const next = forget(page, id); if (next !== page) update(next); },
     /** The database said something about a job. */
