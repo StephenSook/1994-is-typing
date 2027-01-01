@@ -1,5 +1,6 @@
 import { practising } from '../../app/now';
 import type { DeskState } from '../../desk/types';
+import { whyEmpty } from '../../desk/whatNow';
 import { useWords } from '../../words/use';
 import { copiesOf, lastProof } from './copies';
 import { PixelPicture } from './PixelPicture';
@@ -27,7 +28,7 @@ export function ProofWindow({ state: { now, form } }: { state: DeskState }) {
             ))}
           </tbody>
         </table></div>
-      ) : <p className="win-empty">{t(hidden ? 'proofHidden' : 'proofEmpty')}</p>}
+      ) : <p className="win-empty">{whyEmpty({ now }, hidden ? 'proofHidden' : 'proofEmpty', t)}</p>}
       {receipt && !practising(now) && <p className="win-note">{t('ownCheck')}</p>}
       {/* The three parts are three machines in the cloud. The practice copy has none of them. */}
       {practising(now) ? <p className="win-note">{receipt && <>{t('ownCheck')} </>}{t('practiceReceipt')}</p> : <ul className="parts">{PARTS.map((p) => <li key={p.icon}><PixelPicture name={p.icon} />{t(p.words)}</li>)}</ul>}

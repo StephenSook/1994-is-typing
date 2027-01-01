@@ -1,6 +1,7 @@
 import type { JobInSnapshot } from '@1994/contract';
 import { statusOf } from '../../app/usePhone';
 import type { DeskState } from '../../desk/types';
+import { whyEmpty } from '../../desk/whatNow';
 import { useWords } from '../../words/use';
 
 const LIVE = new Set(['typing', 'checking', 'waiting']);
@@ -12,7 +13,7 @@ export function LineWindow({ state: { now, program } }: { state: DeskState }) {
   const order = (j: JobInSnapshot) => (j.state === 'waiting' ? 1 + (j.queuePosition ?? 0) : 0);
   const live = jobs.filter((j) => LIVE.has(j.state)).sort((a, b) => order(a) - order(b));
   const done = jobs.filter((j) => !LIVE.has(j.state)).reverse().slice(0, 4 - Math.min(live.length, 3));
-  if (!jobs.length) return <p className="win-empty">{t('lineEmpty')}</p>;
+  if (!jobs.length) return <p className="win-empty">{whyEmpty({ now }, 'lineEmpty', t)}</p>;
   return (
     <ol className="slips-list">
       {[...live, ...done].map((job) => {

@@ -4,6 +4,7 @@ import { Question } from '../../desk/Question';
 import { practising } from '../../app/now';
 import { seenNow, type Seen } from '../../app/seen';
 import type { DeskState } from '../../desk/types';
+import { whyEmpty } from '../../desk/whatNow';
 import { useWords } from '../../words/use';
 import { copiesOf } from './copies';
 
@@ -20,7 +21,7 @@ export function FilesWindow({ state }: { state: DeskState }) {
   const { restore, download } = state.act;
   const file = local ? copies[0]?.file : undefined;
   const rev = copies.find((c) => c.rev === picked)?.rev ?? copies[0]?.rev;
-  if (rev === undefined) return <p className="win-empty">{t('filesEmpty')}</p>;
+  if (rev === undefined) return <p className="win-empty">{whyEmpty(state, 'filesEmpty', t)}</p>;
   const change = ({ kind, rowsBefore, rowsAfter }: ReceiptView) => {
     const n = rowsBefore === undefined || rowsAfter === undefined ? 0 : rowsAfter - rowsBefore;
     return n ? `${n > 0 ? '+' : '-'}${number(Math.abs(n))}` : kind === 'edit' ? '=' : '';
