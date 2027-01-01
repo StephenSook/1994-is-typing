@@ -209,9 +209,10 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
-    "saved": true,
-    "why": "A count that is not there says nothing against it."
+    "saved": false,
+    "why": "CONTRACT.md, \"What an entry has to show\". The two counts of rows are always there, for every role. Without them nothing says that one row came in."
   },
   {
     "name": "the receipt of another job",
@@ -852,6 +853,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "A receipt without boxes proves nothing about the words."
@@ -1212,6 +1214,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "For a fixed box all three values have to agree. The screen shows an empty text."
@@ -2030,7 +2033,7 @@
     },
     "headRev": 8,
     "saved": false,
-    "why": "Also a receipt with something hidden has to say which record it is.",
+    "why": "The box with the key is hidden from nobody, and the contract refuses a form that says so. A client that gets one all the same does not say Saved without the number.",
     "hiddenFor": {"code": ["guest"]}
   },
   {
@@ -2617,6 +2620,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "Then nothing was added."
@@ -2669,6 +2673,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "Then something else was added too."
@@ -2700,6 +2705,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "A change adds nothing."
@@ -4462,6 +4468,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "The number has to stand on the screen."
@@ -4514,6 +4521,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "The number has to stand on the screen."
@@ -6673,8 +6681,8 @@
       }
     },
     "headRev": 8,
-    "saved": true,
-    "why": "What was sent has its evidence. The rest is only named as a part that cannot be seen."
+    "saved": false,
+    "why": "CONTRACT.md, `restricted: true`. Each box that was sent is there to see, so this person changed no part that is hidden. Then the receipt is about another change."
   },
   {
     "name": "a change, and all that was sent is hidden now",
@@ -6792,6 +6800,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "Nothing says what was changed."
@@ -7241,6 +7250,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "notSeenOnScreen excuses a picture that is missing, and never another one."
@@ -7293,9 +7303,10 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
-    "saved": true,
-    "why": "All three values agree, so there is nothing to excuse."
+    "saved": false,
+    "why": "CONTRACT.md, \"What was asked, shown and found\". A box that the screen cannot show has no `shown`. A receipt with both contradicts itself."
   },
   {
     "name": "the fixed box, and the screen shows something else",
@@ -7345,6 +7356,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "For a fixed box all three values have to agree. N was asked for, and S is on the screen."
@@ -7396,6 +7408,7 @@
         "hidden": []
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "The database filled this box with an empty text, so all three values have to be empty."
@@ -7701,6 +7714,7 @@
         "hidden": ["phone"]
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "The list names a hidden box, so a part was changed that this person cannot see. The receipt has to say so."
@@ -7762,6 +7776,7 @@
         "hidden": ["phone"]
       }
     },
+    "contract": "refuses",
     "headRev": 8,
     "saved": false,
     "why": "The list names a hidden box, so a part was changed that this person cannot see. The receipt has to say so."
@@ -7794,5 +7809,171 @@
     "headRev": 8,
     "saved": true,
     "why": "The receipt says that a part was changed which this person cannot see."
+  },
+  {
+    "name": "a new customer, and the count of rows before is missing",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "contract": "refuses",
+    "headRev": 8,
+    "saved": false,
+    "why": "CONTRACT.md, \"What an entry has to show\". Both counts are there."
+  },
+  {
+    "name": "a new customer, and the count of rows after is missing",
+    "sent": {
+      "kind": "add",
+      "values": {
+        "name": "ANN SAMPLE",
+        "address": "RUA 1, N. 2-B",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "00195550101",
+        "rg": "123456789",
+        "cic": "11122233399099",
+        "birthday": "05/06/62"
+      }
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "ms": 7420,
+        "fields": [
+          {"key": "code", "shown": "23", "found": "23"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "CAMPINAS", "shown": "CAMPINAS", "found": "CAMPINAS"},
+          {"key": "rg", "asked": "123456789", "shown": "123456789", "found": "123456789"},
+          {"key": "cic", "asked": "11122233399099", "shown": "11122233399099", "found": "11122233399099"},
+          {"key": "birthday", "asked": "05/06/62", "shown": "05/06/62", "found": "05/06/62"}
+        ],
+        "hidden": []
+      }
+    },
+    "contract": "refuses",
+    "headRev": 8,
+    "saved": false,
+    "why": "CONTRACT.md, \"What an entry has to show\". Both counts are there."
+  },
+  {
+    "name": "a change without the counts of rows",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}, {"key": "phone", "asked": "", "shown": "", "found": ""}],
+        "hidden": []
+      }
+    },
+    "contract": "refuses",
+    "headRev": 8,
+    "saved": false,
+    "why": "CONTRACT.md, \"What an entry has to show\". A change shows both counts too, and they are equal."
+  },
+  {
+    "name": "a change, and one row less",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 23,
+        "rowsAfter": 22,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}, {"key": "phone", "asked": "", "shown": "", "found": ""}],
+        "hidden": []
+      }
+    },
+    "contract": "refuses",
+    "headRev": 8,
+    "saved": false,
+    "why": "CONTRACT.md, \"What an entry has to show\". A change leaves as many rows as there were."
   }
 ]

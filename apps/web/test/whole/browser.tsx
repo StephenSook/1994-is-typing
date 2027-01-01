@@ -268,7 +268,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const known = versionOf(now.get(), id!);
       if (name === 'read_job' && own?.jobs.has(id!) && named?.taken && named.of === undefined && (world.forgets || (world.faults && by.luck(6)))) {
         happened.add('a shop that did not find it');
-        proven.delete(id!); tab.torn.delete(id!); tab.named.delete(id!); tab.doubts.set(id!, Math.max(known, tab.doubts.get(id!) ?? 0));
+        proven.delete(id!); tab.torn.delete(id!); tab.doubts.set(id!, Math.max(known, tab.doubts.get(id!) ?? 0));
         stirs++;
         return done({ data: null, error: null });
       }

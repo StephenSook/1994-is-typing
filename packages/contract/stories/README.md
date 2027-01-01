@@ -9,7 +9,7 @@ May this device say Saved? A list of cases.
 | Key | What it is |
 |---|---|
 | `sent` | What this device sent under the number of the job: `kind`, `values`, for a change the `row`, for an undo `undo`: the entry that the person took back (`targetJobId`) and the record that goes (`goneRowKey`), and for a restore `restore`: the revision that the person chose. `null`: another device sent it |
-| `hiddenFor` | Boxes that the form keeps from a role in this case, like `{"city": ["guest"]}`. Such a box is never in `fields`. Every other box is as in the form. The person who reads the receipt is a `guest` |
+| `hiddenFor` | Boxes that the form keeps from a role in this case, like `{"city": ["guest"]}`. Such a box is never in `fields`. One case hides the `code`, the box of the key. `Form` refuses such a form, and a client that gets it all the same does not say Saved. Every other box is as in the form. The person who reads the receipt is a `guest` |
 | `formWithout` | Boxes that the form of now does not have any more |
 | `job` | The job as the server gives it, with its receipt |
 | `contract` | `refuses`: the job does not fit `JobInSnapshot`. Every other one does. A runner checks that, and then asks the client all the same |
@@ -31,7 +31,7 @@ What does an answer of the database say about the entry that this device asked f
 
 ## previews.json
 
-What does an answer of `preview_undo` say? A list of cases. `asked` is the call. `of` is the saved add that the person takes back: the `file` and the `changedRowKey` of its receipt. `answer` is what came back, or `refused` with the `status` and the word in `details`.
+What does an answer of `preview_undo` say? A list of cases. `asked` is the call. `of` is the saved add that the person takes back: the `file` and the `changedRowKey` of its receipt. `program` is the folder in `programs/` with the form, and it is `sccv` when it is left out. A form without a box for the key has only the values to tell one record from another, so there `of` has the `fields` of the receipt too. `answer` is what came back, or `refused` with the `status` and the word in `details`.
 
 | `gives` | Meaning |
 |---|---|

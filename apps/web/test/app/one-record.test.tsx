@@ -21,7 +21,7 @@ const version = (rowVersion: number, values: Record<string, string> = {}, rev = 
 /** Somebody else's job in this shop: what it was and which version of the book it made. */
 const made = (kind: 'add' | 'edit' | 'restore', rev: number): JobInSnapshot => {
   const id = crypto.randomUUID();
-  return { id, kind, state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind, rev, device: 'phone', ms: 1, fields: [], hidden: ['name'], file: 'CVBCLIEN.DBF', ...(kind === 'restore' ? { sameAsRev: rev - 1, hidden: [] } : { changedRowKey: '923' }), ...(kind === 'edit' && { restricted: true }) } as ReceiptView };
+  return { id, kind, state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind, rev, device: 'phone', ms: 1, fields: [{ key: 'code', shown: '923', found: '923' }], hidden: ['name'], file: 'CVBCLIEN.DBF', rowsBefore: 23, rowsAfter: kind === 'add' ? 24 : 23, ...(kind === 'restore' ? { sameAsRev: rev - 1, hidden: [], fields: [] } : { changedRowKey: '923' }), ...(kind === 'edit' && { restricted: true }) } as ReceiptView };
 };
 
 async function opened(practise?: Practise) {
@@ -87,7 +87,7 @@ it('words that were written in the practice copy never become a change in the sh
     return { close: () => undefined } as never;
   });
   await act(async () => store.set({ link: 'busy' }));
-  await user.click(button('Start practice, 0.9 MB'));
+  await user.click(button('Start practice, 1 MB'));
   await waitFor(() => expect(store.get().practice).toBe('open'));
   expect(page.queryByRole('heading', { name: 'Change a record' })).toBeNull();
   await user.clear(field('Address'));

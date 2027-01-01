@@ -105,7 +105,7 @@ export class Shop {
     if (!this.wished.has(`${of} ${head}`)) { this.wished.add(`${of} ${head}`); return null; }
     const previewId = this.by.uuid();
     this.previews.set(previewId, { of, head });
-    return { previewId, targetJobId: of, expectedHead: head, gone: [{ file: FILE, rowNumber: 23, key: row.key, before: { ...row.values }, after: null, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
+    return { previewId, targetJobId: of, expectedHead: head, gone: [{ file: FILE, rowNumber: 23, key: row.key, before: { code: row.key, ...row.values }, after: null, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
   }
   undo(id: string, previewId: string): JobAnswer {
     this.open();
@@ -217,7 +217,7 @@ export class Shop {
     this.rows.set(key, { key, values, version: row.version + 1, rev: ++this.headRev });
     this.names.set(`${key} ${row.version + 1}`, values.name);
     this.jobs.set(id, { id, kind: 'add', state: 'checking', stateVersion: 3, send: {}, others: true, good: [] });
-    this.set(this.jobs.get(id)!, 'saved', { receipt: { jobId: id, place: 'cloud', kind: 'add', rev: this.headRev, device: 'phone', ms: 5, hidden: [], rowsBefore: this.rows.size - 1, rowsAfter: this.rows.size, fields: [] } });
+    this.set(this.jobs.get(id)!, 'saved', { receipt: { jobId: id, place: 'cloud', kind: 'add', rev: this.headRev, device: 'phone', ms: 5, hidden: [], rowsBefore: this.rows.size - 1, rowsAfter: this.rows.size, changedRowKey: key, file: FILE, fields: [{ key: 'code', shown: key, found: key }] } });
   }
 
   /** Did the book ever hold them, and did a check say so? */

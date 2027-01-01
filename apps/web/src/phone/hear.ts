@@ -58,5 +58,8 @@ export function hear(data: unknown, page: Page): Heard {
   }
   const unread = damaged.map((one) => noWord(fields(one), page, jobs));
   if (!unread.every((job) => job !== undefined)) return { lost: true };
-  return { event: { ...frame, jobs: [...jobs, ...unread] }, unread: new Map(unread.map((job, n) => [job, left(fields(damaged[n]))])) };
+  // Each entry can be read, and the picture is refused: it names more of them than a shop can have. So nobody can tell which ones are right.
+  const all = { ...frame, jobs: [...jobs, ...unread] };
+  if (!damaged.length || !LiveEvent.safeParse(all).success) return { lost: true };
+  return { event: all, unread: new Map(unread.map((job, n) => [job, left(fields(damaged[n]))])) };
 }

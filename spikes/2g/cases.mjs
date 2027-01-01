@@ -220,13 +220,12 @@ export function cases(sample) {
   test('extra decimal','rule',c=>formatted(c,'N','9,50','9.505'));
   test('lost cent','found',c=>formatted(c,'N','9,51','9.50'));
   test('unproven letter','rule',c=>c.map.text.provenLetters='A');
-  test('hidden on screen',null,c=>{
-    c.draft.notSeenOnScreen=['name'];
-    c.draft.screenReadback.name='**';
-  });
+  // A box that the screen could not show has no value: docs/plan/CONTRACT.md, "What was asked, shown and found".
+  const unseen = (c) => { c.draft.notSeenOnScreen=['name']; delete c.draft.screenReadback.name; };
+  test('hidden on screen',null,unseen);
+  test('hidden on screen, and a value for it','screen',c=>{ c.draft.notSeenOnScreen=['name']; c.draft.screenReadback.name='**'; });
   test('hidden still needs bytes','bytes',c=>{
-    c.draft.notSeenOnScreen=['name'];
-    c.draft.screenReadback.name='**';
+    unseen(c);
     c.draft.askedBytes.name='ff';
   });
   test('undo of a changed record','conflict',c=>c.undoes.rowVersion++,'undo');

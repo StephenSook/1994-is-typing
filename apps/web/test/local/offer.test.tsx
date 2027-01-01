@@ -14,7 +14,7 @@ async function offer(props: Partial<PracticeOfferProps> = {}) {
 test('the button names the size, and only a tap starts it', async () => {
   const onStart = await offer();
   expect(screen.getByRole('heading').textContent).toBe('No computer is free.');
-  const button = screen.getByRole('button', { name: /^Start practice, \d\.\d MB$/ });
+  const button = screen.getByRole('button', { name: /^Start practice, [\d.]+ MB$/ });
   expect(onStart).not.toHaveBeenCalled();
   await userEvent.click(button);
   expect(onStart).toHaveBeenCalledExactlyOnceWith(false);

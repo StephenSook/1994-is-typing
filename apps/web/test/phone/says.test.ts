@@ -79,13 +79,13 @@ it('Saved needs a receipt that agrees with it', () => {
     return says(page, add.id, { mode: place, stored: new Set([add.id]), ...(change.hidden && { form }) }).key;
   };
   expect(said({})).toBe('saved');
-  expect(said({ rowsBefore: undefined, rowsAfter: undefined })).toBe('saved');
   expect(said({ rowsAfter: whole.rowsBefore }, 'edit')).toBe('saved');
   expect(said({ fields: [{ ...name!, shown: undefined, notSeenOnScreen: true }, ...rest] })).toBe('saved');
   // A role that may not see a field still learns that its entry is in the file.
   expect(said({ hidden, fields: number })).toBe('saved');
   for (const [what, change, kind] of [
     ['no new row', { rowsAfter: whole.rowsBefore }],
+    ['no counts of rows', { rowsBefore: undefined, rowsAfter: undefined }],
     ['two new rows', { rowsAfter: whole.rowsBefore! + 2 }],
     ['a change that made a row', {}, 'edit'],
     ['other letters in the file', { fields: [{ ...name!, found: 'MARIA EXAMPL' }, ...rest] }],

@@ -211,7 +211,7 @@ const under = (rightsVersion: number, picture: Bare) => ({ ...picture, rightsVer
 
 it.each(WAYS)('7. by %s: an open list of what an undo takes away goes with the right to see it', async (way) => {
   const all = browser();
-  const preview: UndoPreview = { previewId: '5fa9664a-42b8-4e89-b572-0000000000aa', targetJobId: ID, expectedHead: 8, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '901', before: { name: 'SECRET, BOB' }, after: null, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER } as never;
+  const preview: UndoPreview = { previewId: '5fa9664a-42b8-4e89-b572-0000000000aa', targetJobId: ID, expectedHead: 8, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '901', before: { code: '901', name: 'SECRET, BOB' }, after: null, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER } as never;
   all.others.preview_undo = async () => preview;
   const page = await proven(all);
   await page.tap('Undo');

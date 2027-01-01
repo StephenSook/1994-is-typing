@@ -49,8 +49,8 @@ export const shownRight = (f: Box, form: Told = customer) => {
 export const foundRight = (f: Box, form: Told = customer) => f.found !== undefined && f.found === wanted(f, form);
 /** All three values are there and agree. Nothing is excused. */
 const allThree = (f: Box, form: Told) => foundRight(f, form) && shownRight(f, form);
-/** The whole evidence for one box. Where the screen cannot show it, `shown` may be missing, but it may never say something else. */
-const proves = (f: Box, form: Told) => allThree(f, form) || (foundRight(f, form) && f.shown === undefined && f.notSeenOnScreen === true);
+/** The whole evidence for one box. Where the screen cannot show it, `shown` is missing. A box with both contradicts itself. */
+const proves = (f: Box, form: Told) => (f.notSeenOnScreen ? foundRight(f, form) && f.shown === undefined : allThree(f, form));
 
 /** The box with the key names the record that changed, in the file and on the screen. Nothing may be hidden here. */
 function namesItsRecord(f: Box, { kind, changedRowKey }: ReceiptView, form: Told): boolean {
@@ -82,7 +82,7 @@ export function agrees(receipt: ReceiptView, form: Told = customer): boolean {
   // A new record tells of every box. A change tells of one at least, or says that it is about a part that this person cannot see. It says that
   // also when it names a hidden box.
   const whole = kind === 'add' ? form.fields.every((f) => there.has(f.key)) : restricted || (!hidden.length && fields.some((f) => f.key !== form.rowKey.box));
-  return whole === true && there.size === fields.length + hidden.length && (rows === undefined || rows === (kind === 'add' ? 1 : 0))
+  return whole === true && there.size === fields.length + hidden.length && rows === (kind === 'add' ? 1 : 0)
     && fields.every(right) && hidden.every((key) => isHidden(key, form));
 }
 
@@ -95,10 +95,13 @@ export function isFor(receipt: ReceiptView, sent: Sent, form: Told = customer): 
   if (kind !== 'add' && kind !== 'edit') return true;
   const own = Object.entries(sent.send);
   if (!own.length || (kind === 'edit' && changedRowKey !== sent.row?.key)) return false;
+  // A part that this person cannot see is one of the boxes that were sent. Else the receipt is about another change.
+  const gone = (key: string) => !form.fields.some((f) => f.key === key);
+  if (restricted && !own.some(([key]) => hidden.includes(key) || gone(key))) return false;
   const same = ([key, value]: [string, string]) => {
     // `agrees` has looked if this box may be hidden. A box that left the form is not in the receipt of a new record, and nothing names it. In a
     // change it is a part that this person cannot see.
-    if (hidden.includes(key) || ((kind === 'add' || restricted) && !form.fields.some((f) => f.key === key))) return true;
+    if (hidden.includes(key) || ((kind === 'add' || restricted) && gone(key))) return true;
     const said = fields.find((f) => f.key === key);
     // The practice copy writes the marks of a pattern into the request. The cloud keeps it letter by letter.
     return said?.asked !== undefined && (said.asked === value || (place === 'practice' && bare(key, said.asked, form) === bare(key, value, form)));
@@ -111,8 +114,9 @@ export function isFor(receipt: ReceiptView, sent: Sent, form: Told = customer): 
   return own.every(same) && fields.every(known);
 }
 
-/** The preview of an undo names the record that the add made: its file and its key, and the box with the key says the same. */
-export const previewFits = ({ gone }: UndoPreview, { file, changedRowKey }: Pick<ReceiptView, 'file' | 'changedRowKey'>, { rowKey }: Told = customer) =>
-  gone.every((g) => g.file === file && g.key === changedRowKey && (!rowKey.box || (g.before[rowKey.box] ?? g.key) === g.key));
+/** The preview of an undo names the record that the add made: its file and its key, and the box with the key says the same. A form without such a box has only the values: each one is there, and it is the one in the file. */
+export const previewFits = ({ gone }: UndoPreview, { file, changedRowKey, fields }: Pick<ReceiptView, 'file' | 'changedRowKey' | 'fields'>, { rowKey }: Told = customer) =>
+  gone.every((g) => g.file === file && g.key === changedRowKey && (rowKey.box !== undefined ? g.before[rowKey.box] === g.key
+    : Object.keys(g.before).length === fields.length && fields.every((f) => f.found !== undefined && g.before[f.key] === f.found)));
 
 judge.fits = (receipt, sent, form) => agrees(receipt, form) && (!sent || isFor(receipt, sent, form));

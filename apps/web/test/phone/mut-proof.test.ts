@@ -41,9 +41,9 @@ it('a saved answer outside the snapshot stops proving anything after an undo', (
   expect(proofOf(saved, { page: after, mode: 'cloud' })).toBeUndefined();
 });
 
-it('a missing receipt waits for evidence and an uncounted receipt invents no row count', () => {
+it('a missing receipt waits for evidence and one without the count of the rows proves nothing', () => {
   expect(proofOf({ ...saved, receipt: undefined }, { page: page({}), mode: 'cloud' })).toBeUndefined();
-  expect(says(page({ rowsBefore: undefined, rowsAfter: undefined }), add.id).line).toEqual({ key: 'add' });
+  expect(says(page({ rowsBefore: undefined, rowsAfter: undefined }), add.id).key).toBe('unsure');
 });
 
 it('an unexpected populated field outside the form prevents Saved', () => {

@@ -189,8 +189,56 @@ fn odd_cases_get_the_same_answer_as_on_every_other_side() {
             wrong.push(format!("{}: {:?}", case["name"], got.err()));
         }
     }
-    assert!(ran >= 250, "walked only {ran}");
+    assert!(ran >= 400, "walked only {ran}");
     assert!(wrong.is_empty(), "{} of {ran}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// The same cases as in `test/wire.test.ts`.
+#[test]
+fn a_number_has_digits_only() {
+    for (at, good) in [
+        ("8.0", false),
+        ("8e0", false),
+        ("8E0", false),
+        ("1e-333", false),
+        ("22.0000000000000001", false),
+        ("2147483647.00000001", false),
+        ("-0", false),
+        ("-0.0", false),
+        ("1e400", false),
+        ("0", true),
+        ("8", true),
+        ("2147483647", true),
+    ] {
+        let text = format!(r#"{{"step":"start","at":{at},"tries":0}}"#);
+        assert_eq!(contract::read::<Phase>(&text).is_ok(), good, "{at}");
+    }
+}
+
+#[test]
+fn a_picture_holds_so_many_entries() {
+    let mut picture: Value = serde_json::from_str(include_str!("../../recorded/events/snapshot.json")).unwrap();
+    for (open, settled, good) in [(61, 0, true), (62, 0, false), (0, 50, true), (0, 51, false), (61, 50, true)] {
+        let waiting = (0..open).map(|n| {
+            serde_json::json!({"id": format!("0c6a1d8e-3f57-4c9b-8a61-{n:012}"), "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": n})
+        });
+        let refused = (0..settled).map(
+            |n| serde_json::json!({"id": format!("1c6a1d8e-3f57-4c9b-8a61-{n:012}"), "kind": "add", "state": "refused", "stateVersion": 1}),
+        );
+        picture["value"]["jobs"] = waiting.chain(refused).collect();
+        assert_eq!(contract::read::<LiveEvent>(&picture["value"].to_string()).is_ok(), good, "{open} open, {settled} settled");
+    }
+}
+
+#[test]
+fn a_message_has_so_many_bytes() {
+    let text = |letter: &str, letters: usize| format!(r#"{{"step":"start","at":0,"tries":0,"x":"{}"}}"#, letter.repeat(letters));
+    let around = text("", 0).len();
+    let why = |text: &str| contract::read::<Phase>(text).unwrap_err();
+    // Every one of them has a key too many. A message that is too large is not even looked at.
+    assert!(!why(&text("x", 1_048_576 - around)).contains("too large"));
+    assert!(why(&text("x", 1_048_577 - around)).contains("message is too large"));
+    assert!(why(&text("\u{e9}", 1_048_576 / 2)).contains("message is too large"));
 }
 
 /// What the checker gave back for real saves of five programs. The same file runs in TypeScript.

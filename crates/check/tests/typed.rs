@@ -117,7 +117,11 @@ fn the_words_of_the_runner_are_checked_one_by_one() {
     // The old screen hides a letter, the runner says so, and the file holds it.
     let mut hidden = good.clone();
     hidden.0["draft"]["notSeenOnScreen"] = json!(["name"]);
+    // Then it has no value for it, not even the right one: docs/plan/CONTRACT.md, "What was asked, shown and found".
+    assert_eq!(answer(&hidden), Err("screen"));
     hidden.0["draft"]["screenReadback"]["name"] = json!("X");
+    assert_eq!(answer(&hidden), Err("screen"));
+    hidden.0["draft"]["screenReadback"].as_object_mut().expect("boxes").remove("name");
     assert_eq!(answer(&hidden), Ok(()));
 }
 

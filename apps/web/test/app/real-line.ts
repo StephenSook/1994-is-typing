@@ -127,9 +127,9 @@ export const KEY = '901';
 /** The entry of a new record, saved, with its receipt. */
 export const savedJob = (entry: Pick<Mine, 'id' | 'send'>, rev = 8): JobInSnapshot => ({ id: entry.id, kind: 'add', state: 'saved', stateVersion: 4, receipt: { ...receiptFor(entry.id, entry.send), rev } });
 /** The receipt of a change tells only of the boxes that somebody asked for, and of the record. */
-export const ofChange = (whole: ReceiptView, send: object): ReceiptView => ({ ...whole, kind: 'edit', rowsBefore: undefined, rowsAfter: undefined, fields: whole.fields.filter((f) => f.key in send || f.key === 'code') });
+export const ofChange = (whole: ReceiptView, send: object): ReceiptView => ({ ...whole, kind: 'edit', rowsAfter: whole.rowsBefore, fields: whole.fields.filter((f) => f.key in send || f.key === 'code') });
 /** The record that an undo of that entry takes out. */
-export const goneRow = { file: 'CVBCLIEN.DBF', rowNumber: 23, key: KEY, before: {}, after: null, beforeBytes: null, afterBytes: null };
+export const goneRow = { file: 'CVBCLIEN.DBF', rowNumber: 23, key: KEY, before: { code: KEY }, after: null, beforeBytes: null, afterBytes: null };
 export const table = (jobs: JobInSnapshot[], headRev: number, eventNo = headRev): Bare => ({ t: 'snapshot', headRev, eventNo, rightsVersion: 1, power: 'on', paused: false, jobs });
 
 /** All rows of the line to a shop, as this browser keeps them. */

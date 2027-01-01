@@ -29,7 +29,7 @@ async function opened() {
     const { rev, formId, key, rowVersion, hash, values } = row;
     // The receipt of that change. It is what proves that the record is still the same one.
     const id = crypto.randomUUID();
-    const job = { id, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'edit', rev, device: 'phone', ms: 1, fields: [], hidden: ['name'], restricted: true, file: 'CVBCLIEN.DBF', changedRowKey: '923' } as ReceiptView } as const;
+    const job = { id, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'edit', rev, device: 'phone', ms: 1, fields: [], hidden: ['name'], restricted: true, file: 'CVBCLIEN.DBF', changedRowKey: '923', rowsBefore: 23, rowsAfter: 23 } as ReceiptView } as const;
     if (how === 'missed') return all.hear({ t: 'snapshot', headRev: rev, eventNo: rev, rightsVersion: 1, power: 'on', paused: false, jobs: [job] });
     await all.hear({ t: 'record', op: 'upsert', rev, formId, key, rowVersion, hash, values }, { t: 'job', headRev: rev, ...job });
   };

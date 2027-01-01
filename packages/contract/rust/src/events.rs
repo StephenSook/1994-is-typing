@@ -182,19 +182,24 @@ pub fn base64_len(s: &str) -> Option<usize> {
     ok.then(|| s.len() / 4 * 3 - pad)
 }
 
+/// The one list of what a job carries in each state, for a picture, an answer and a message. `docs/plan/CONTRACT.md`, "What a state carries".
+#[allow(clippy::too_many_arguments)]
 fn job_rules(
     r: &mut Rules,
     id: &str,
     kind: JobKind,
     state: JobState,
     place: Option<u32>,
+    reason: Option<&String>,
     receipt: Option<&ReceiptView>,
     too_large: Option<bool>,
 ) {
-    r.need(state != JobState::Saved || receipt.is_some() || too_large.is_some(), "saved needs its receipt")
+    r.reason(reason)
+        .need(state != JobState::Saved || reason.is_none(), "nothing went wrong, so there is no reason")
+        .need(state != JobState::Saved || receipt.is_some() || too_large.is_some(), "saved needs its receipt")
         .need(too_large.is_none_or(|yes| yes && receipt.is_none() && !state.is_open()), "it has its receipt, or the receipt was too large")
         .need(!state.is_open() || receipt.is_none(), "an open job has no receipt")
-        .need(state != JobState::Waiting || place.is_some(), "waiting needs its place in line");
+        .need((state == JobState::Waiting) == place.is_some(), "a waiting job, and no other one, has its place in line");
     if let Some(v) = receipt {
         r.need(v.job_id == id && v.kind == kind, "receipt belongs to another job or kind").also(v.problems());
     }
@@ -203,8 +208,17 @@ fn job_rules(
 impl Checked for JobInSnapshot {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.uuid(&self.id).need(self.state_version > 0, "versions start at 1").reason(self.reason.as_ref());
-        job_rules(&mut r, &self.id, self.kind, self.state, self.queue_position, self.receipt.as_ref(), self.receipt_too_large);
+        r.uuid(&self.id).need(self.state_version > 0, "versions start at 1");
+        job_rules(
+            &mut r,
+            &self.id,
+            self.kind,
+            self.state,
+            self.queue_position,
+            self.reason.as_ref(),
+            self.receipt.as_ref(),
+            self.receipt_too_large,
+        );
         r.done()
     }
 }
@@ -218,7 +232,9 @@ impl Checked for LiveEvent {
         }
         match &self.said {
             Said::Snapshot { jobs, head_rev, rights_version, .. } => {
-                r.need(*rights_version > 0, "rights versions start at 1");
+                let open = jobs.iter().filter(|j| j.state.is_open()).count();
+                r.need(*rights_version > 0, "rights versions start at 1")
+                    .need(open <= 61 && jobs.len() - open <= 50, "at most 61 open jobs and 50 settled ones");
                 for j in jobs {
                     r.need(j.receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
                     r.also(j.problems());
@@ -252,14 +268,10 @@ impl Checked for LiveEvent {
                 r.uuid(job_id).field_key(key);
             }
             Said::Job { id, kind, state, state_version, queue_position, reason, receipt, receipt_too_large, head_rev } => {
-                let waits = *state == JobState::Waiting;
                 r.uuid(id)
                     .need(*state_version > 0, "versions start at 1")
-                    .need(waits || queue_position.is_none(), "only a waiting job has a place in line")
-                    .need(!(waits || *state == JobState::Saved) || reason.is_none(), "nothing went wrong, so there is no reason")
                     .need(receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
-                r.reason(reason.as_ref());
-                job_rules(&mut r, id, *kind, *state, *queue_position, receipt.as_deref(), *receipt_too_large);
+                job_rules(&mut r, id, *kind, *state, *queue_position, reason.as_ref(), receipt.as_deref(), *receipt_too_large);
             }
             Said::Record { op, rev, form_id, key, row_version, hash, values } => {
                 let whole_form = *op == RecordOp::TooLarge && key.is_none() && row_version.is_none();

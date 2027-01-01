@@ -112,7 +112,7 @@ pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<
         return Err(reason("asked", "asked", "the approved fields differ from the request"));
     }
     if !typed.reopened_same
-        || !asked.keys().eq(typed.screen_readback.keys())
+        || !asked.keys().filter(|k| !typed.not_seen_on_screen.contains(k)).eq(typed.screen_readback.keys())
         || typed.not_seen_on_screen.iter().any(|k| !asked.contains_key(k))
     {
         return Err(reason("screen", "screenReadback", "missing or unexpected screen evidence"));

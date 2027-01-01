@@ -238,11 +238,11 @@ it('H8. a change goes out on the version that the person saw, and not on a newer
   page.line.close();
 });
 
-it.each([['another record', { key: '24' }], ['another file', { file: 'OTHER.DBF' }]])('H9. a list of what an undo takes away that names %s is not shown and not sent', async (_, wrong) => {
+it.each([['another record', { key: '24', before: { code: '24' } }], ['no number in its boxes', { before: {} }], ['another file', { file: 'OTHER.DBF' }]])('H9. a list of what an undo takes away that names %s is not shown and not sent', async (_, wrong) => {
   const page = await open();
   await page.picture([J]);
-  const preview = { previewId: crypto.randomUUID(), targetJobId: J.id, expectedHead: 8, gone: [{ ...goneRow, key: '23' }], laterJobs: 0, endsAt: LATER };
-  const bad = { ...preview, gone: [{ ...goneRow, key: '23', ...wrong }] };
+  const preview = { previewId: crypto.randomUUID(), targetJobId: J.id, expectedHead: 8, gone: [{ ...goneRow, key: '23', before: { code: '23' } }], laterJobs: 0, endsAt: LATER };
+  const bad = { ...preview, gone: [{ ...goneRow, key: '23', before: { code: '23' }, ...wrong }] };
   page.others.preview_undo = async () => preview;
   await expect(page.line.previewUndo(J.id)).resolves.toMatchObject({ gone: [{ key: '23' }] });
   page.others.preview_undo = async () => bad;
@@ -409,4 +409,11 @@ it.each([['one version', [J]], ['two contents', [J, { ...J, ...U4, receipt: unde
   await page.picture([{ ...J, stateVersion: 2 }]);
   expect(page.key()).toBe('saved');
   page.line.close();
+});
+
+it('a picture with more entries than a shop can have is one that nobody can read', () => {
+  const many = (n: number) => JSON.stringify({ shopId: S, fence: 1, seq: 1, ...table(Array.from({ length: n }, (_, at) => ({ id: crypto.randomUUID(), kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: at })) as JobInSnapshot[], 8) });
+  const page = initial(S);
+  expect(hear(many(61), page)).toHaveProperty('event');
+  expect(hear(many(62), page)).toEqual({ lost: true });
 });

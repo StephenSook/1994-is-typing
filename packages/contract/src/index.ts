@@ -115,7 +115,7 @@ export const Field = z.strictObject({
   hint: z.string().optional(),
   kind: z.enum(['text', 'number', 'date', 'choice']),
   box: BoxRule,
-  hiddenFor: z.array(Role),
+  hiddenFor: z.array(Role), // never the box of the key, because every receipt names the key
   fixed: letters(1, 2000).optional(), // what the server puts into this box of every new record. Nobody is asked for it and no client sends it
 });
 export type Field = z.infer<typeof Field>;
@@ -134,6 +134,7 @@ export const Form = z.strictObject({
 }).superRefine((form, ctx) => {
   const key = form.rowKey.box;
   if (key === undefined ? !form.rowKey.picked : !form.fields.some((f) => f.key === key && f.fixed === undefined)) ctx.addIssue({ code: 'custom', message: 'the key has a box that somebody fills, or the program picks it', path: ['rowKey', 'box'] });
+  if (form.fields.some((f) => f.key === key && f.hiddenFor.length > 0)) ctx.addIssue({ code: 'custom', message: 'the box of the key is hidden from nobody', path: ['rowKey', 'box'] });
   const keys = form.fields.map((f) => f.key);
   if (new Set(keys).size !== keys.length) ctx.addIssue({ code: 'custom', message: 'two fields have the same key', path: ['fields'] });
   form.fields.forEach((f, i) => {
@@ -319,11 +320,11 @@ const typed = {
   fileRowKey: z.string().min(1),
   screenRowKey: z.string().min(1),
   asked: Vals, // as the file must hold it: capitals, pattern and letters already applied and approved
-  screenReadback: Vals, // what the reopened screen showed, with the box's readBack rule taken off
+  screenReadback: Vals, // what the reopened screen showed, with the box's readBack rule taken off. A field of notSeenOnScreen is not here
   found: Vals, // what the file holds, without the spaces that fill the column
   askedBytes: mapOf(FieldKey, Hex),
   foundBytes: mapOf(FieldKey, Hex),
-  notSeenOnScreen: z.array(z.string()), // fields with a character the old screen hides
+  notSeenOnScreen: z.array(z.string()), // fields that the old screen could not show
   reopenedSame: z.literal(true),
   rowsBefore: Count,
   rowsAfter: Count,
@@ -341,12 +342,15 @@ export function receiptProblems(r: TypedPart): Issue[] {
   if (keys.length === 0) out.push({ message: 'nothing was asked', path: ['asked'] });
   for (const part of ['screenReadback', 'found', 'askedBytes', 'foundBytes'] as const) {
     const have = Object.keys(r[part]);
-    for (const k of keys) if (!Object.hasOwn(r[part], k)) out.push({ message: 'a field is missing', path: [part, k] });
+    for (const k of keys) {
+      const unseen = part === 'screenReadback' && r.notSeenOnScreen.includes(k);
+      if (Object.hasOwn(r[part], k) === unseen) out.push({ message: unseen ? 'the screen could not show it, so it has no value' : 'a field is missing', path: [part, k] });
+    }
     for (const k of have) if (!Object.hasOwn(r.asked, k)) out.push({ message: 'a field nobody asked for', path: [part, k] });
   }
   for (const k of r.notSeenOnScreen) if (!Object.hasOwn(r.asked, k)) out.push({ message: 'a field nobody asked for', path: ['notSeenOnScreen'] });
   for (const k of keys) {
-    if (r.screenReadback[k] !== undefined && r.screenReadback[k] !== r.asked[k] && !r.notSeenOnScreen.includes(k)) out.push({ message: 'the screen shows something else', path: ['screenReadback', k] });
+    if (r.screenReadback[k] !== undefined && r.screenReadback[k] !== r.asked[k]) out.push({ message: 'the screen shows something else', path: ['screenReadback', k] });
     if (r.asked[k] !== '' && r.askedBytes[k] === '') out.push({ message: 'a value without its bytes', path: ['askedBytes', k] });
     if (r.found[k] !== undefined && r.found[k] !== r.asked[k]) out.push({ message: 'the file holds something else', path: ['found', k] });
     if (r.foundBytes[k] !== undefined && r.foundBytes[k] !== r.askedBytes[k]) out.push({ message: 'the bytes are not the same', path: ['foundBytes', k] });
@@ -389,7 +393,8 @@ export type ReceiptDraft = z.infer<typeof ReceiptDraft>;
 /**
  * What a visitor may see. Never used as proof. place says where it was typed: a practice receipt is never called saved.
  * An add and an edit name the record that changed, and its file. An undo names the entry it took back, the record that is gone and its file.
- * A restore names the revision that the book is equal to now. Only the camera in front of a shop's own old computer sees neither key nor file.
+ * A restore names the revision that the book is equal to now. Only the camera in front of a shop's own old computer sees neither key nor file nor the number of rows.
+ * docs/plan/CONTRACT.md, "What an entry has to show".
  */
 export const ReceiptView = z.strictObject({
   jobId: Uuid,
@@ -415,9 +420,14 @@ export const ReceiptView = z.strictObject({
 }).superRefine((r, ctx) => {
   const wrong = (message: string, path: string) => ctx.addIssue({ code: 'custom', message, path: [path] });
   const typed = r.kind === 'add' || r.kind === 'edit';
-  if (typed && r.changedRowKey === undefined && r.place !== 'old_pc') wrong('it names the record that changed', 'changedRowKey');
+  const whole = typed && r.place !== 'old_pc';
+  if (whole && r.changedRowKey === undefined) wrong('it names the record that changed', 'changedRowKey');
   if (!typed && r.changedRowKey !== undefined) wrong('only an add or an edit changes one record', 'changedRowKey');
-  if (r.file === undefined && (r.kind === 'undo' || (typed && r.place !== 'old_pc'))) wrong('it names the file', 'file');
+  if (r.file === undefined && (r.kind === 'undo' || whole)) wrong('it names the file', 'file');
+  if (whole && (r.rowsBefore === undefined || r.rowsAfter !== r.rowsBefore + (r.kind === 'add' ? 1 : 0))) wrong('an add makes one row more, and an edit none', 'rowsAfter');
+  if (whole && !r.fields.length && !r.restricted) wrong('it shows a box of the entry', 'fields');
+  if (whole && r.kind === 'edit' && r.hidden.length > 0 && !r.restricted) wrong('a change of a hidden box says that a part is hidden', 'restricted');
+  if (r.fields.some((f) => f.notSeenOnScreen && f.shown !== undefined)) wrong('the screen could not show it, so it has no value', 'fields');
   if ((r.sameAsRev !== undefined) !== (r.kind === 'restore')) wrong('a restore, and nothing else, names the revision that it is equal to', 'sameAsRev');
   if (r.sameAsRev !== undefined && r.sameAsRev >= r.rev) wrong('a restore is equal to an older revision', 'sameAsRev');
   if (new Set([...r.hidden, ...r.fields.map((f) => f.key)]).size !== r.hidden.length + r.fields.length) wrong('a box is there once, or hidden once', 'hidden');
@@ -451,26 +461,22 @@ const Cursor = z.tuple([Count.max(49), Count.max(79)]); // row, column, both fro
 export const Rows = z.union([z.literal(25), z.literal(43), z.literal(50)]);
 export type Rows = z.infer<typeof Rows>;
 
-function receiptMatches(job: { id: string; kind: JobKind; receipt?: ReceiptView }) {
-  return !job.receipt || (job.receipt.jobId === job.id && job.receipt.kind === job.kind);
-}
-
 /** Nothing is decided yet. Such an entry carries no receipt and no value, so a picture has room for all of them. */
 const OPEN = new Set<JobState>(['waiting', 'typing', 'checking']);
-type WithReceipt = { state: JobState; receipt?: ReceiptView; receiptTooLarge?: true };
+type JobPart = { id: string; kind: JobKind; state: JobState; queuePosition?: number; reason?: string; receipt?: ReceiptView; receiptTooLarge?: true };
 /** Instead of a receipt that does not fit into a message. Nobody can tell from it what is in the file, so no client says Saved or Undone over it. */
 const TooLarge = z.literal(true).optional();
-const noRoom = (j: WithReceipt) => !j.receiptTooLarge || (!j.receipt && !OPEN.has(j.state));
-const tooEarly = (j: WithReceipt) => OPEN.has(j.state) && !!j.receipt;
-const TOO_EARLY = { message: 'an open job has no receipt', path: ['receipt'] };
-const NO_ROOM = { message: 'it has its receipt, or the receipt was too large', path: ['receiptTooLarge'] };
 
-function jobRules(j: WithReceipt & { id: string; kind: JobKind; queuePosition?: number }, ctx: z.RefinementCtx) {
-  if (!noRoom(j)) ctx.addIssue({ code: 'custom', ...NO_ROOM });
-  if (tooEarly(j)) ctx.addIssue({ code: 'custom', ...TOO_EARLY });
-  if (j.state === 'saved' && !j.receipt && !j.receiptTooLarge) ctx.addIssue({ code: 'custom', message: 'saved needs its receipt', path: ['receipt'] });
-  if (j.state === 'waiting' && j.queuePosition === undefined) ctx.addIssue({ code: 'custom', message: 'waiting needs its place in line', path: ['queuePosition'] });
-  if (!receiptMatches(j)) ctx.addIssue({ code: 'custom', message: 'receipt belongs to another job or kind', path: ['receipt'] });
+/** The one list of what a job carries in each state, for a picture, an answer and a message. docs/plan/CONTRACT.md, "What a state carries". */
+function jobRules(j: JobPart, ctx: z.RefinementCtx) {
+  const wrong = (message: string, path: keyof JobPart) => ctx.addIssue({ code: 'custom', message, path: [path] });
+  const open = OPEN.has(j.state);
+  if ((j.state === 'waiting') !== (j.queuePosition !== undefined)) wrong('a waiting job, and no other one, has its place in line', 'queuePosition');
+  if (j.state === 'saved' && j.reason !== undefined) wrong('nothing went wrong, so there is no reason', 'reason');
+  if (j.state === 'saved' && !j.receipt && !j.receiptTooLarge) wrong('saved needs its receipt', 'receipt');
+  if (open && j.receipt) wrong('an open job has no receipt', 'receipt');
+  if (j.receiptTooLarge && (open || j.receipt)) wrong('it has its receipt, or the receipt was too large', 'receiptTooLarge');
+  if (j.receipt && (j.receipt.jobId !== j.id || j.receipt.kind !== j.kind)) wrong('receipt belongs to another job or kind', 'receipt');
 }
 
 export const JobInSnapshot = z.strictObject({
@@ -487,23 +493,13 @@ export type JobInSnapshot = z.infer<typeof JobInSnapshot>;
 
 /**
  * How every database function gives back a job: with its shop, with the draft it was made from, and with the rights of the person who asks.
- * rightsVersion goes up when what this person may see or do changes. Nothing that was read under another number may be compared or kept. An answer about another shop is
- * refused. When two phones send one draft, both get the one job that was accepted, so its id can be the other phone's.
+ * rightsVersion goes up when what this person may see or do changes. Then no value that was read before is kept. The highest stateVersion, the state and a
+ * contradiction between two words about it stay. An answer about another shop is refused. When two phones send one draft, both get the one job that was accepted, so its id can be the other phone's.
  */
 export const JobAnswer = z.strictObject({ ...JobInSnapshot.shape, shopId: Uuid, rightsVersion: Int.min(1), draftId: Uuid.optional() }).superRefine(jobRules);
 export type JobAnswer = z.infer<typeof JobAnswer>;
 
-const jobEvent = { ...wire, t: z.literal('job'), id: Uuid, kind: JobKind, stateVersion: Int.min(1), headRev: Count };
-const other = { reason: Reason.optional(), receipt: ReceiptView.optional(), receiptTooLarge: TooLarge };
-
-const JobEvent = z.discriminatedUnion('state', [
-  z.strictObject({ ...jobEvent, state: z.literal('saved'), receipt: ReceiptView.optional(), receiptTooLarge: TooLarge }),
-  z.strictObject({ ...jobEvent, state: z.literal('waiting'), queuePosition: Count }),
-  z.strictObject({ ...jobEvent, state: z.enum(['typing', 'checking', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']), ...other }),
-]).refine(receiptMatches, { message: 'receipt belongs to another job or kind', path: ['receipt'] })
-  .refine((j) => j.state !== 'saved' || !!j.receipt || !!j.receiptTooLarge, { message: 'saved needs its receipt', path: ['receipt'] })
-  .refine((j) => j.state === 'waiting' || noRoom(j), NO_ROOM)
-  .refine((j) => !tooEarly(j), TOO_EARLY);
+const JobEvent = z.strictObject({ ...wire, t: z.literal('job'), ...JobInSnapshot.shape, headRev: Count }).superRefine(jobRules);
 
 const FullScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(true), frame: Int.min(1), rows: Rows, cols: z.literal(80), cells: Base64, colours: Base64, cursor: Cursor, table: z.string().min(1) });
 const PartScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(false), frame: Int.min(1), baseFrame: Int.min(1), changed: z.array(z.strictObject({ row: Count.max(49), cells: Base64, colours: Base64 })), cursor: Cursor });
@@ -533,7 +529,11 @@ export const LiveEvent = z.union([
   z.strictObject({ ...wire, t: z.literal('line'), paused: z.boolean(), reason: Reason.optional() }),
   z.strictObject({ ...wire, t: z.literal('here') }), // the answer to a page's `here`
 ]).superRefine((e, ctx) => {
-  const receipts = e.t === 'snapshot' ? e.jobs.map((j) => j.receipt) : e.t === 'job' && 'receipt' in e ? [e.receipt] : [];
+  if (e.t === 'snapshot') {
+    const open = e.jobs.filter((j) => OPEN.has(j.state)).length;
+    if (open > 61 || e.jobs.length - open > 50) ctx.addIssue({ code: 'custom', message: 'at most 61 open jobs and 50 settled ones', path: ['jobs'] });
+  }
+  const receipts = e.t === 'snapshot' ? e.jobs.map((j) => j.receipt) : e.t === 'job' ? [e.receipt] : [];
   if ('headRev' in e) for (const r of receipts) if (r && r.rev > e.headRev) ctx.addIssue({ code: 'custom', message: 'a receipt from after the head', path: ['headRev'] });
   if (e.t !== 'screen') return;
   // one letter and one colour byte for each cell
@@ -664,17 +664,24 @@ export type ScreenEvidence = z.infer<typeof ScreenEvidence>;
 
 // ---------- from the wire ----------
 
-/** Digits only: no point, no exponent, no zero in front, and no minus before a zero. */
-const DIGITS = /^(0|-?[1-9][0-9]*)$/;
+const MOST_BYTES = 1048576;
+const TEXTS = /"[^"\\]*(?:\\.[^"\\]*)*"/g;
+/** A point or an exponent after a digit, or a minus before a zero. Outside of its texts good JSON has these only in a number that is not written with digits only. */
+const ODD_NUMBER = /\d[.eE]|-0/;
+const HALF = /\p{Surrogate}/u;
 /**
- * The one way from text to a value, the same as `contract::read` in Rust. It throws on a number that is not written with digits only, on half of a
- * letter and on the name __proto__. Some platforms do not show how a number was written. There 8.0 looks like 8, and this is the one exception.
+ * The one way from text to a value, the same as `contract::read` in Rust. It throws on a message that is too large, on a number that is not written
+ * with digits only, on half of a letter and on the name __proto__. It looks at the text itself, because not every platform shows how a number was written.
  */
-export const fromText = (text: string): unknown => JSON.parse(text, ((key: string, value: unknown, how?: { source?: string }) => {
-  const good = typeof value === 'number' ? (how?.source === undefined ? Number.isInteger(value) : DIGITS.test(how.source)) : typeof value !== 'string' || !/\p{Surrogate}/u.test(value);
-  if (!good || key === '__proto__' || /\p{Surrogate}/u.test(key)) throw new SyntaxError(`not in the contract: ${key}`);
-  return value;
-}) as (key: string, value: unknown) => unknown);
+export const fromText = (text: string): unknown => {
+  if (new TextEncoder().encode(text).length > MOST_BYTES) throw new SyntaxError('the message is too large');
+  const all: unknown = JSON.parse(text, (key, value: unknown) => {
+    if (key === '__proto__' || HALF.test(key) || (typeof value === 'string' && HALF.test(value))) throw new SyntaxError(`not in the contract: ${key}`);
+    return value;
+  });
+  if (ODD_NUMBER.test(text.replace(TEXTS, ''))) throw new SyntaxError('a number with more than digits');
+  return all;
+};
 
 /** Every schema by name. The tests and the Rust side walk this list, so nothing can be left out. */
 export const SCHEMAS = {

@@ -168,14 +168,14 @@ pub struct Typed {
     pub screen_row_key: String,
     /// As the file must hold it: capitals, pattern and letters already applied and approved.
     pub asked: Vals,
-    /// What the reopened screen showed, with the box's read-back rule taken off.
+    /// What the reopened screen showed, with the box's read-back rule taken off. A field of `not_seen_on_screen` is not here.
     pub screen_readback: Vals,
     /// What the file holds, without the spaces that fill the column.
     pub found: Vals,
     /// Bytes as hex.
     pub asked_bytes: Vals,
     pub found_bytes: Vals,
-    /// Fields with a character the old screen hides.
+    /// Fields that the old screen could not show.
     pub not_seen_on_screen: Vec<String>,
     pub reopened_same: bool,
     pub rows_before: u32,
@@ -193,18 +193,12 @@ impl Typed {
             .need(!self.asked.is_empty(), "nothing was asked")
             .need(!self.file.is_empty(), "which file")
             .need(self.rows_after == self.rows_before + more, "the number of rows is wrong");
-        for (name, part) in [
-            ("screenReadback", &self.screen_readback),
-            ("found", &self.found),
-            ("askedBytes", &self.asked_bytes),
-            ("foundBytes", &self.found_bytes),
-        ] {
+        for (name, part) in [("found", &self.found), ("askedBytes", &self.asked_bytes), ("foundBytes", &self.found_bytes)] {
             r.need(part.keys().eq(self.asked.keys()), &format!("{name} does not hold exactly the fields that were asked"));
         }
-        let hidden = |k: &String| self.not_seen_on_screen.contains(k);
         r.need(self.not_seen_on_screen.iter().all(|k| self.asked.contains_key(k)), "a hidden field nobody asked for")
             .need(
-                self.asked.iter().all(|(k, v)| hidden(k) || self.screen_readback.get(k).is_none_or(|s| s == v)),
+                self.asked.iter().filter(|(k, _)| !self.not_seen_on_screen.contains(k)).eq(&self.screen_readback),
                 "the screen shows something else",
             )
             .need(
@@ -381,14 +375,26 @@ impl Checked for ReceiptView {
         let mut once = BTreeSet::new();
         r.need(self.fields.iter().map(|f| &f.key).chain(&self.hidden).all(|k| once.insert(k)), "a box is there once, or hidden once");
         let named = |key: &Option<String>| key.as_ref().is_some_and(|k| !k.is_empty());
-        match self.kind {
-            JobKind::Add | JobKind::Edit => r.need(
-                named(&self.changed_row_key) || (self.place == Place::OldPc && self.changed_row_key.is_none()),
-                "it names the record that changed",
-            ),
-            _ => r.need(self.changed_row_key.is_none(), "only an add or an edit changes one record"),
+        let typed = matches!(self.kind, JobKind::Add | JobKind::Edit);
+        // Only the camera in front of a shop's own old computer sees less.
+        let whole = typed && self.place != Place::OldPc;
+        let part = self.restricted == Some(true);
+        let more = u32::from(self.kind == JobKind::Add);
+        r.need(
+            !whole || (self.rows_before.is_some() && self.rows_after == self.rows_before.map(|n| n + more)),
+            "an add makes one row more, and an edit none",
+        )
+        .need(!whole || !self.fields.is_empty() || part, "it shows a box of the entry")
+        .need(!whole || self.kind != JobKind::Edit || self.hidden.is_empty() || part, "a change of a hidden box says that a part is hidden")
+        .need(
+            self.fields.iter().all(|f| f.not_seen_on_screen != Some(true) || f.shown.is_none()),
+            "the screen could not show it, so it has no value",
+        );
+        match typed {
+            true => r.need(named(&self.changed_row_key) || (!whole && self.changed_row_key.is_none()), "it names the record that changed"),
+            false => r.need(self.changed_row_key.is_none(), "only an add or an edit changes one record"),
         };
-        let needs_file = self.kind == JobKind::Undo || (self.place != Place::OldPc && matches!(self.kind, JobKind::Add | JobKind::Edit));
+        let needs_file = self.kind == JobKind::Undo || whole;
         r.need(self.file.as_ref().map_or(!needs_file, |f| !f.is_empty()), "it names the file")
             .need(
                 self.same_as_rev.is_some() == (self.kind == JobKind::Restore),
@@ -460,7 +466,8 @@ impl Checked for RecordRow {
 }
 
 /// How every database function gives back a job: with its shop, with the draft it was made from, and with the rights of the person who asks.
-/// `rights_version` goes up when what this person may see or do changes. Nothing that was read under another number may be compared or kept.
+/// `rights_version` goes up when what this person may see or do changes. Then no value that was read before is kept. The highest `state_version`,
+/// the state and a contradiction between two words about it stay.
 /// When two phones send one draft, both get the one job that was accepted, so its id can be the other phone's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
