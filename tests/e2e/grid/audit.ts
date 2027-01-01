@@ -93,8 +93,14 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
       for (const canvas of document.querySelectorAll<HTMLCanvasElement>('.pixel-text canvas')) {
         if (!canvas.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
         const { width, height } = canvas;
-        const pixels = canvas.getContext('2d')?.getImageData(0, 0, width, height).data;
         const label = name(canvas);
+        // At box_started no letter has arrived yet. A zero-sized bitmap
+        // with nonempty source text is a fault, and cannot be read back.
+        if (!width || !height) {
+          if (canvas.parentElement?.textContent?.trim()) failures.add('empty canvas ' + label);
+          continue;
+        }
+        const pixels = canvas.getContext('2d')?.getImageData(0, 0, width, height).data;
         if (!pixels) { failures.add('empty canvas ' + label); continue; }
         const box = canvas.getBoundingClientRect();
         let left = width, right = 0, top = height, bottom = 0;

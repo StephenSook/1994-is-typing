@@ -1,17 +1,26 @@
+import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
 import { JobState, LiveEvent, WakeAnswer } from '@1994/contract';
 import { door, doors, cuts, power } from './gate.ts';
 import { audit, listen, openProof, requestedError } from './audit.ts';
 
 export const languages = 'en pt-BR es fr de it nl pl cs hu tr el ru uk bg sr he ar fa hi'.split(' ');
-const widths = [390, 320, 360, 768, 1100, 1440];
-export const variants = widths.flatMap(width => [false, true].flatMap(reduce => [false, true].flatMap(forced =>
-  [100, 200].map(scale => ({ width, reduce, forced, scale })))));
+const views = [
+  ...[390, 320, 360, 768, 1100, 1440, 844].map(width => ({ width, height: width === 844 ? 390 : 844, seated: false })),
+  { width: 1440, height: 844, seated: true },
+];
+export const variants = views.flatMap(view => [false, true].flatMap(reduce => [false, true].flatMap(forced =>
+  [100, 200].map(scale => ({ ...view, visualHeight: view.height, reduce, forced, scale })))));
+variants.push({ ...variants[0]!, visualHeight: 490 });
+export function forState(state: string) {
+  return variants.filter(v => (!v.seated || !['learn', 'proof'].includes(state)) &&
+    (v.visualHeight === v.height || state === 'idle'));
+}
 const baseURL = 'https://localhost:' + (process.env.PORT ?? 4194);
 const out = process.env.GRID ?? '/tmp/grid';
-mkdirSync(out, { recursive: true });
+
 const jobs = ['idle', ...JobState.options, 'keyboard_taken', 'line_paused', 'stop_asked', 'stopped', 'starting'];
 const groups = { jobs, learn: ['learn'], proof: ['proof'] };
 type Group = keyof typeof groups;
@@ -96,6 +105,8 @@ async function snapshot(page: Page, state: string, version: number) {
 
 async function run(index: number) {
   const { lang, group, states } = plans[index]!;
+  const { build } = JSON.parse(readFileSync(out + '/build.json', 'utf8')) as { build: string };
+  if (!/^[0-9a-f]{40}$/.test(build)) throw Error('Invalid build');
   const browser = await chromium.launch({ executablePath: process.env.CHROME });
   const context = await browser.newContext({ baseURL, locale: lang, ignoreHTTPSErrors: true,
     viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "Accept-Encoding": "identity", 'x-world': randomUUID() } });
@@ -140,23 +151,62 @@ async function run(index: number) {
         const key = await snapshot(page, state, 100 + i);
         await page.locator('.answer[data-key=' + key + ']').waitFor();
       }
-      for (const [v, variant] of variants.entries()) {
-        const { width, scale, reduce, forced } = variant;
-        if (v % 8 === 0) await page.setViewportSize({ width, height: 844 });
+      for (const [v, variant] of forState(state).entries()) {
+        const { width, height, visualHeight, scale, reduce, forced, seated } = variant;
+        if (v % 8 === 0) await page.setViewportSize({ width, height });
         // On entering the wide room React briefly renders the still header
         // while the room module loads. Wait for the real controls, even if
         // this is the first wide variant of a new visit.
         if (v % 8 === 0 && width >= 1100 && group !== 'learn' && group !== 'proof')
           await page.locator('.desk[data-layout=room] .room-place:not(header)').first().waitFor();
         if (v % 2 === 0) await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference', forcedColors: forced ? 'active' : 'none' });
+        if (seated && v % 8 === 0) {
+          await page.locator('[data-tape=sit]').click();
+          await page.locator('.desk[data-layout=flat]:not(:has(.room-place:not([data-away]))) .program-glass').waitFor();
+        }
+        const keyboard = visualHeight < height;
+        if (keyboard) {
+          await page.locator('input[name=state]').focus();
+          await page.evaluate(h => {
+            Object.defineProperty(visualViewport!, 'height', { configurable: true, value: h });
+            visualViewport!.dispatchEvent(new Event('resize'));
+          }, visualHeight);
+        }
         const faults = await audit(page, lang, scale, state);
         if (state === 'no_screen') {
+          if (seated) {
+            const fits = await page.locator('.program-glass .old-card').evaluateAll(cards =>
+              cards.some(c => c.clientHeight > 0 && c.clientHeight >= c.scrollHeight && c.querySelectorAll('li[data-done]').length === 3));
+            if (!fits) faults.push('steps collapsed');
+          }
           if (await page.locator('.wake:visible').count()) faults.push('wake after no_screen snapshot');
           if (!await page.locator('.old-card li[data-done]:visible').count()) faults.push('steps missing');
           if (await page.locator('.crt canvas:visible,.crt-words:not(:empty)').count()) faults.push('picture on no_screen');
         }
         if (state === 'saved' && v < 2) await page.screenshot({ path: out + '/' + lang + scale + '.png' });
-        appendFileSync(out + '/' + index + '.jsonl', JSON.stringify({ state, v, faults, errors: [...new Set(errors)].filter(message => !requestedError(message, state)) }) + '\n');
+        const observed = await page.evaluate(() => ({
+          lang: document.documentElement.lang,
+          build: document.querySelector<HTMLMetaElement>('meta[name=commit]')?.content,
+          variant: { width: innerWidth, height: innerHeight, visualHeight: visualViewport!.height,
+            seated: !!document.querySelector('.desk[data-layout=flat]'),
+            scale: parseFloat(getComputedStyle(document.documentElement).fontSize) * 100 / 16,
+            reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+            forced: matchMedia('(forced-colors: active)').matches },
+          active: document.activeElement?.getAttribute('name'),
+        }));
+        if (observed.build !== build || !isDeepStrictEqual(variant, observed.variant) || observed.lang !== lang)
+          throw Error('Unexpected page ' + JSON.stringify({ lang, variant, observed }));
+        if (keyboard && observed.active !== 'state') faults.push('focus lost');
+        appendFileSync(out + '/' + index + '.jsonl', JSON.stringify({ build, shard: index, group, lang: observed.lang,
+          variant: observed.variant, state, v, faults, errors: [...new Set(errors)].filter(message => !requestedError(message, state)) }) + '\n');
+        if (seated && v % 8 === 7) {
+          await page.locator('.bar-stand').click();
+          await page.locator('.desk[data-layout=room] .phone-slot:not([data-rides])').waitFor();
+        }
+        if (keyboard) await page.evaluate(() => {
+          Reflect.deleteProperty(visualViewport!, 'height');
+          visualViewport!.dispatchEvent(new Event('resize'));
+        });
       }
     }
   } catch (e) { console.error(index, lang, group); throw e; } finally {
