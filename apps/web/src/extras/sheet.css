@@ -4,7 +4,7 @@
 @keyframes x-up { from { transform: translateY(24px); opacity: 0; } }
 .x-in { display: grid; gap: 14px; padding: 0 20px max(20px, env(safe-area-inset-bottom)); }
 .x header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 4px; margin: 0 -20px; padding: 10px 20px 6px; background: #fff; }
-.x header > div { flex: 1; min-width: 0; }
+.x header > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .x h2 { margin: 0; font-size: 1.375rem; line-height: 1.75rem; font-weight: 640; letter-spacing: -0.018em; text-wrap: balance; outline: 0; }
 .x header small { display: block; color: var(--muted); font-size: 0.8125rem; line-height: 1.125rem; }
 .x .x-back { display: grid; place-items: center; width: 48px; height: 48px; margin-inline-start: -14px; border-radius: 10px; }
