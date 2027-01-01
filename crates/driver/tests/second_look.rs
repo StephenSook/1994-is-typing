@@ -85,3 +85,44 @@ fn files_are_checked_only_at_a_screen_that_we_know() {
     unsure(&w.until(&gone), "the form did not close");
     assert_eq!(left().0.until(&menu("dhpos", "File Maintenance").put(9, 9, "1. Sales")), Action::CheckFiles);
 }
+
+/// DRAWN list of the cash register. The line and the list are masked in its map, so the print of the form is right here too.
+#[test]
+fn nothing_is_typed_over_another_record() {
+    let (mut w, page) = drawn_start("cloud", "dhpos", &sample("dhpos"));
+    let taken = page.clone().put(4, 0, "12345").put(4, 15, "BIRTHDAY CARD").put(4, 40, "1").put(4, 47, "2.50").put(4, 55, "0.00").at(4, 13);
+    // It may still be drawing, so it gets some time before the end.
+    for _ in 0..50 {
+        assert_eq!(w.see(&taken), Action::Wait);
+    }
+    unsure(&w.until(&taken), "not empty");
+    // The zeros of an empty number are nothing.
+    let (mut w, _) = drawn_start("cloud", "dhpos", &sample("dhpos"));
+    assert_eq!(w.until(&page.put(4, 41, "0").put(4, 47, "0.00").at(4, 13)), Action::Key(text("900099")));
+}
+
+/// The real form of the cash book with DRAWN values. It proposes the next account number by itself (CADBAN.PRG).
+#[test]
+fn only_a_proposed_number_may_stand_in_an_empty_form() {
+    let begin = |page: &dyn Fn(Page) -> Page| {
+        let (mut w, form) = drawn_start("cloud", "fluxo", &sample("fluxo"));
+        w.until(&page(form))
+    };
+    assert_eq!(begin(&|form| form.put(9, 35, "         8")), Action::Key(text("1001")));
+    unsure(&begin(&|form| form.put(9, 35, "         8").put(10, 35, "BANCO")), "account");
+    unsure(&begin(&|form| form.put(9, 35, "      8 OK")), "number");
+}
+
+/// DRAWN. The time of the cash register is on a line that its map masks from end to end.
+#[test]
+fn a_clock_on_a_masked_line_is_no_answer_to_a_key() {
+    let (mut w, page) = drawn_start("cloud", "dhpos", &sample("dhpos"));
+    assert_eq!(w.until(&page), Action::Key(text("900099")));
+    for second in 10..14 {
+        let ticking = page.clone().put(0, 60, &format!("12:30:{second}"));
+        for _ in 0..50 {
+            assert_eq!(w.see(&ticking), Action::Wait);
+        }
+    }
+    assert_eq!(w.until(&page.put(4, 0, "900099").at(4, 6)), Action::Key(ENTER));
+}

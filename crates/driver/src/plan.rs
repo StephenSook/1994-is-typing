@@ -13,7 +13,7 @@ pub(crate) struct Plan {
     pub file_check: bool,
 }
 
-/// A mask over a part of a line hides a clock or a date. One over a whole line hides a list behind the form.
+/// A mask over a part of a line hides a clock or a date. One over a whole line can hide a list or a menu too.
 pub(crate) fn is_clock((_, _, len): (u8, u8, u8)) -> bool {
     usize::from(len) < Rows::COLS
 }

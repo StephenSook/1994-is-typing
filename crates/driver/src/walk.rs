@@ -121,7 +121,11 @@ fn next(page: &Page, now: Phase) -> Next {
         Step::Start => start(page, at.place, Step::Start, &map.path_keys[0], phase(Step::Path, 0)),
         Step::Path => path(page, at.place),
         Step::Form => match page.cursor_box() {
-            Some(_) if page.is_the_form() => Go(phase(Step::Fill, 0)),
+            // What stands there can be another record. Or the program is still drawing, and then it goes away.
+            Some(_) if page.is_the_form() => match page.first_taken() {
+                None => Go(phase(Step::Fill, 0)),
+                Some(i) => Later(unsure(format!("the form is not empty: something stands in the box {}", name(page, i)))),
+            },
             Some(0) => Soon(Action::NeedsPerson("the form does not look the way the map knows it, so nothing was typed".into())),
             _ => Later(unsure("the form did not open")),
         },

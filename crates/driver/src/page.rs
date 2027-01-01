@@ -2,7 +2,7 @@
 use crate::plan::{Plan, is_clock};
 use crate::window::{self, Area, Cell};
 use crate::words::{locate, mentions, squeezed};
-use contract::{BoxSeen, KeyStep, QuestionLine, ReadBack, Rows, ScreenEvidence};
+use contract::{BoxSeen, FormMap, KeyStep, QuestionLine, ReadBack, Rows, ScreenEvidence};
 use screen::Screen;
 
 type At = (u8, u8, u8);
@@ -72,13 +72,8 @@ impl<'a> Page<'a> {
         (col..col + len).map(|c| self.now.letter_at(row, c).unwrap_or(' ')).collect()
     }
 
-    fn title(&self) -> String {
-        let t = &self.plan.map.expect_title;
-        (usize::from(t.col)..).zip(t.text.chars()).filter_map(|(c, _)| self.now.letter_at(t.row, u8::try_from(c).ok()?)).collect()
-    }
-
     pub fn has_title(&self) -> bool {
-        self.title() == self.plan.map.expect_title.text
+        has_title(&self.plan.map, self.now)
     }
 
     /// The whole form as the map knows it, every fixed word. True only while the cursor stands in the first box:
@@ -112,6 +107,28 @@ impl<'a> Page<'a> {
 
     pub fn holds(&self, i: usize) -> bool {
         self.shown(i).as_ref() == Some(&self.plan.asked[i])
+    }
+
+    /// Nothing stands in the box but the marks of its pattern, the strokes of a date or the zeros of a number.
+    fn empty(&self, i: usize) -> bool {
+        let b = &self.plan.map.boxes[i];
+        let zero = b.number.is_some() || b.choices.iter().flatten().any(|c| c == "0");
+        let mut marks = b.mask.iter().flat_map(|m| m.chars());
+        self.cells(b.at).into_iter().all(|c| {
+            let mark = marks.next() == Some(c);
+            c == ' ' || mark || (b.date.is_some() && !c.is_alphanumeric()) || (zero && matches!(c, '0' | '.' | ','))
+        })
+    }
+
+    /// The first box that is not empty when the form opens. The cash book proposes the next account number in its key box
+    /// (CADBAN.PRG: `NCONTA := ban->nconta + 1`) while every other box is empty. We type over that one.
+    pub fn first_taken(&self) -> Option<usize> {
+        let proposed = |i: usize| {
+            let whole = self.plan.map.boxes[i].number.as_ref().is_some_and(|n| n.places == 0);
+            let shown = self.cells(self.plan.map.boxes[i].at).into_iter().collect::<String>();
+            self.plan.opens_by == Some(i) && whole && shown.trim().chars().all(|c| c.is_ascii_digit())
+        };
+        (0..self.plan.asked.len()).find(|&i| !self.empty(i) && !proposed(i))
     }
 
     pub fn first_wrong(&self) -> Option<usize> {
@@ -298,7 +315,7 @@ impl<'a> Page<'a> {
     pub fn evidence(&self) -> ScreenEvidence {
         let boxes = self.plan.map.boxes.iter().enumerate();
         ScreenEvidence {
-            title: self.title(),
+            title: title(&self.plan.map, self.now),
             boxes: boxes
                 .map(|(i, b)| BoxSeen {
                     key: b.key.clone(),
@@ -317,6 +334,15 @@ impl<'a> Page<'a> {
         let bytes: Vec<u8> = (col..col + len).filter_map(|c| self.now.byte_at(row, c)).collect();
         text::raw_hex(bytes.trim_ascii())
     }
+}
+
+fn title(map: &FormMap, screen: &Screen) -> String {
+    let t = &map.expect_title;
+    (usize::from(t.col)..).zip(t.text.chars()).filter_map(|(c, _)| screen.letter_at(t.row, u8::try_from(c).ok()?)).collect()
+}
+
+pub(crate) fn has_title(map: &FormMap, screen: &Screen) -> bool {
+    title(map, screen) == map.expect_title.text
 }
 
 /// 1.234,56 is 1234,56. A mark in any other place stays, so a shifted number still differs.

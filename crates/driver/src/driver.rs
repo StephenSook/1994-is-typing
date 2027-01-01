@@ -1,5 +1,5 @@
 //! The memory that `step` does not have: the last look, the empty form, and the screen on which the last key was pressed.
-use crate::page::Memory;
+use crate::page::{self, Memory};
 use crate::plan::{Plan, is_clock};
 use crate::walk::{self, DONE, PATIENCE, decide};
 use crate::{Action, BEGIN};
@@ -127,8 +127,20 @@ impl Driver {
 
     /// Something else than a clock changed. A list can move by its colour alone.
     fn moved(&self, before: &Screen, now: &Screen) -> bool {
-        let clocks: Vec<_> = self.plan.map.masked_cells.iter().filter(|&&m| is_clock(m)).collect();
-        let clock = |r: u8, c: u8| clocks.iter().any(|&&(row, col, len)| r == row && c >= col && c - col < len);
-        before.cursor() != now.cursor() || before.changed_cells(now).into_iter().any(|(r, c)| !clock(r, c))
+        before.cursor() != now.cursor() || before.changed_cells(now).into_iter().any(|cell| !self.says_nothing(before, now, cell))
+    }
+
+    /// A masked cell without a box. The cash register masks whole lines, and its menus stand on the same lines. So while it is
+    /// not in its form, only the digits of a clock say nothing there.
+    fn says_nothing(&self, before: &Screen, now: &Screen, (r, c): (u8, u8)) -> bool {
+        let map = &self.plan.map;
+        let holds = |&(row, col, len): &(u8, u8, u8)| r == row && c >= col && c - col < len;
+        if map.boxes.iter().any(|b| holds(&b.at)) {
+            return false;
+        }
+        let in_the_form = || [before, now].into_iter().all(|s| page::has_title(map, s));
+        let digit = |s: &Screen| s.letter_at(r, c).is_some_and(|l| l.is_ascii_digit() || " :/.-".contains(l));
+        let ticks = || digit(before) && digit(now) && before.colour_at(r, c) == now.colour_at(r, c);
+        map.masked_cells.iter().filter(|m| holds(m)).any(|&m| is_clock(m) || ticks() || in_the_form())
     }
 }
