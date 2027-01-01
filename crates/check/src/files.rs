@@ -159,11 +159,12 @@ impl Line {
     }
 }
 
-const NO_NAME: &str = "cannot say: the name of the shop is empty or longer than its place here";
+const NO_NAME: &str = "cannot say: the name of the shop is empty or begins with a space, and the program keeps no such name";
 const TWO_NAMES: &str = "cannot say: the book had two names of the shop before this job";
 
 /// All that the program can write here. The name of the shop comes from the book before the job, where no job may change it, and
-/// it has to be the one that stood here, if one stood here.
+/// it has to be the one that stood here, if one stood here. Of a name that is longer than its place the program writes the end
+/// (docs/spikes/eac.md).
 fn words(i: &Input, r: &Range, before: &View, old: &[u8]) -> Result<Vec<Line>, Reason> {
     let as_they_are = || r.words.iter().map(|w| Line { text: w.as_bytes().to_vec(), name: 0..0 }).collect();
     let Some(n) = &r.name else { return Ok(as_they_are()) };
@@ -180,7 +181,8 @@ fn words(i: &Input, r: &Range, before: &View, old: &[u8]) -> Result<Vec<Line>, R
             continue;
         };
         let to = from + w[from..].iter().take_while(|b| **b == b'~').count();
-        let Some(space) = (to - from).checked_sub(name.len()) else { return no(NO_NAME) };
+        let name = &name[name.len().saturating_sub(to - from)..];
+        let space = to - from - name.len();
         let other = old.len() == w.len() && old[..from] == w[..from] && old[to..] == w[to..];
         w[from..from + space].fill(b' ');
         w[from + space..to].copy_from_slice(name);

@@ -23,19 +23,19 @@ const SIGN: &str = "POLE.DAT";
 const SLIP: &str = "WLSDFKJN.DRY";
 const ITEMS: &str = "KEYSHOP.TBL";
 
-/// The real save in a shop with another name. The program writes the name to the right over the second line of the sign.
+/// The real save in a shop with another name. The program writes the last 20 letters to the right over the second line of the sign.
 fn shop(name: &str) -> (Input, BookSource, BookSource) {
     let (i, mut before, mut after) = replay("dhpos");
     for book in [&mut before, &mut after] {
         file(book, TOTALS)[26..52].copy_from_slice(format!("{name:<26}").as_bytes());
     }
-    file(&mut after, SIGN)[20..40].copy_from_slice(format!("{name:>20}").as_bytes()[..20].as_ref());
+    file(&mut after, SIGN)[20..40].copy_from_slice(&format!("{name:>20}").as_bytes()[name.len().saturating_sub(20)..]);
     (i, before, after)
 }
 
 #[test]
 fn a_shop_with_another_name_can_save() {
-    for name in ["SAMPLE SHOP", "MARIAS SHOP", "A", "TWENTY LETTERS SHOP1"] {
+    for name in ["SAMPLE SHOP", "MARIAS SHOP", "A", "TWENTY LETTERS SHOP1", "A NAME THAT IS TOO LONG"] {
         let (i, before, good) = shop(name);
         assert_eq!(code(ask(&i, &before, &good, None)), Ok(()), "{name}");
         // These were refused before as well. Another name on the sign, or a new one in the totals, is no work of this job.
@@ -46,8 +46,8 @@ fn a_shop_with_another_name_can_save() {
         file(&mut other, TOTALS)[26] ^= 1;
         assert_eq!(code(ask(&i, &before, &other, None)), Err("side"), "{name}: the totals");
     }
-    // No real save shows what the program does with such a name.
-    for name in ["", "A NAME THAT IS TOO LONG"] {
+    // The setup program keeps no space in front of a name.
+    for name in ["", " SAMPLE SHOP", " A NAME THAT IS TOO LONG"] {
         let (i, before, after) = shop(name);
         assert_eq!(code(ask(&i, &before, &after, None)), Err("side"), "{name:?}");
     }

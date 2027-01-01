@@ -155,6 +155,25 @@ fn our_save_makes_one_run() {
     assert_eq!(code(&desk("dhpos", &(before, two), &[])), Ok(()));
 }
 
+/// The sign has room for 20 letters. The program writes the last 20 of a longer name, also when the first of them is a space.
+#[test]
+fn the_sign_holds_the_end_of_a_long_name() {
+    for (id, name) in
+        [("20", "SAMPLE SHOP MNOPQRST"), ("21", "SAMPLE SHOP MNOPQRSTU"), ("26", "SAMPLE SHOP MNOPQRSTUVWXYZ"), ("space", "SAMPLE SHOP B")]
+    {
+        let real = step(&format!("dhpos-name-{id}-2"));
+        assert_eq!(real.0.files[TOTALS][26..52].trim_ascii_end(), name.as_bytes(), "{id}");
+        assert_eq!(code(&desk("dhpos", &real, &[])), Ok(()), "{id}: a start at the desk");
+        let add = replay("dhpos").0;
+        let mut ours = and_our_item(&real.1);
+        assert_eq!(code(&ask(&add, &real.0, &ours, None)), Ok(()), "{id}: our save");
+        if name.len() > 20 {
+            ours.files.get_mut("POLE.DAT").expect("sign")[20..40].copy_from_slice(&name.as_bytes()[..20]);
+            assert!(ask(&add, &real.0, &ours, None).is_err(), "{id}: the first 20 letters");
+        }
+    }
+}
+
 /// A book whose register did not count is a mix of two books: the program never ran on it, or this file did not come back.
 #[test]
 fn a_save_without_a_run_is_refused() {
@@ -216,7 +235,9 @@ fn an_empty_file_of_a_sale_is_a_change() {
         };
         assert_eq!(code(&ask(&add, &with(&before), &with(&good), None)), Ok(()), "{name}");
         for (was, now) in [(before.clone(), with(&good)), (with(&before), good.clone())] {
-            assert!(code(&ask(&add, &was, &now, None)).expect_err(name).contains("with a sale at the desk"), "{name}");
+            assert!(ask(&add, &was, &now, None).is_err(), "{name}: an add");
+            let said = code(&desk("dhpos", &(was, now), &["900099"])).expect_err(name);
+            assert!(said.contains("with a sale at the desk"), "{name}: {said}");
         }
     }
 }

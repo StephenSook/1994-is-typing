@@ -106,6 +106,12 @@ const MAY_PASS: &[(&str, &[Where], &[&str], &str)] = &[
     ("place that the program writes", &[Child], &ALL, "another time, another number of the run, or the byte that nobody can explain"),
     ("place that the program writes", &[Both], &ALL, "it was so before the job"),
     ("counter of one length file: kept from before", &[Child], &["desk"], "a visit can end without a start of the program"),
+    (
+        "index file: kept from before",
+        &[Child],
+        &["import"],
+        "a list of different names may leave out a record of the new book, and the answer names that record",
+    ),
     ("words of one length file: kept from before", &[Child], &["add", "undo", "desk"], "the same for the price sign"),
     ("page file: kept from before", &[Child], &["add", "undo", "desk"], "the same for what it printed"),
     // A page is written anew as a whole, so after the job all of it is proven.
