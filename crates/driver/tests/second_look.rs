@@ -544,6 +544,13 @@ fn fill_signs_around_a_value_are_blanks() {
         };
         unsure(&w.until(&page), "stock");
     }
+    // The same where the value has a blank.
+    let (mut w, page) = start();
+    let page = page.put(4, 8, "100077");
+    assert_eq!(w.until(&page), Action::Key(ENTER));
+    let page = page.at(4, 15);
+    assert_eq!(w.until(&page), Action::Key(text("SAMPLE NOTE BOARD")));
+    unsure(&w.until(&page.put(4, 15, "SAMPLE NOTE BOARD").fill(4, 21, 1, 0x16)), "description");
     // A frame in a box at the start can be a window over the list, so nothing is typed.
     let (mut w, page) = drawn_start("cloud", "dhpos", &values);
     unsure(&w.until(&page.put(4, 0, "──────────────")), "not empty");
