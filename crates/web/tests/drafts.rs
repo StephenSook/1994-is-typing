@@ -51,12 +51,17 @@ fn the_checker_gives_what_the_contract_says_and_takes_nothing_that_it_refuses() 
     assert_eq!(given.as_object().expect("a draft").len(), recorded.as_object().expect("a draft").len());
 
     type Wrong = (&'static str, fn(&mut Value));
-    let wrong: [Wrong; 7] = [
+    let wrong: [Wrong; 8] = [
         ("draft", |m| m["input"]["draft"]["extra"] = json!(false)),
         ("draft", |m| m["input"]["draft"]["ms"] = json!(2_147_483_648_u32)),
         ("draft", |m| m["input"]["draft"]["restored"] = Value::Null),
         ("job", |m| m["input"]["job"]["extra"] = json!(1)),
         ("map", |m| m["input"]["map"]["extra"] = json!(1)),
+        ("map", |m| {
+            let boxes = m["input"]["map"]["boxes"].as_array_mut().expect("boxes");
+            let date = boxes.iter_mut().find_map(|b| b.get_mut("date")?.as_object_mut()).expect("a box with a date");
+            assert!(date.remove("century").is_some());
+        }),
         ("tables", |m| m["tables"][0]["extra"] = json!(1)),
         ("allowed", |m| m["allowed"] = json!([{ "file": "X", "extra": 1 }])),
     ];

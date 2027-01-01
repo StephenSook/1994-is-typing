@@ -103,6 +103,8 @@ pub struct Century {
 pub struct DateRule {
     pub order: DateOrder,
     pub year_digits: u8,
+    /// `null` is an answer too, so the key is always there.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub century: Option<Century>,
     pub calendar: Calendar,
 }

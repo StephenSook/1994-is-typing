@@ -19,18 +19,23 @@ struct Metadata {
     map: Option<Value>,
 }
 
-/// What the contract describes is read by the reader of the contract. So a word that nobody knows, or a number that
+/// What the contract describes is checked by the rules of the contract. So a word that nobody knows, or a number that
 /// another side cannot hold, is refused here, and not later by the database or a phone.
-fn strict<T: DeserializeOwned + Serialize + Checked>(about: &str, value: &Value) -> Result<T, String> {
-    contract::read(&value.to_string()).map_err(|e| format!("{about}: {e}"))
+fn strict<T: DeserializeOwned + Serialize + Checked>(about: &str, value: &Value) -> Result<(), String> {
+    contract::read_value::<T>(value).map(drop).map_err(|e| format!("{about}: {e}"))
+}
+
+/// The same for a type that knows all its keys by itself. Without the way back into JSON this stays small.
+fn plain<T: DeserializeOwned + Checked>(about: &str, value: &Value) -> Result<T, String> {
+    contract::read_plain(value).map_err(|e| format!("{about}: {e}"))
 }
 
 fn input(value: Value) -> Result<Input, String> {
-    strict::<Job>("job", &value["job"])?;
-    strict::<FormMap>("map", &value["map"])?;
+    plain::<Job>("job", &value["job"])?;
     strict::<ReceiptDraft>("draft", &value["draft"])?;
+    plain::<FormMap>("map", &value["map"])?;
     for field in value["fields"].as_array().into_iter().flatten() {
-        strict::<Field>("fields", field)?;
+        plain::<Field>("fields", field)?;
     }
     serde_json::from_value(value).map_err(|e| e.to_string())
 }
@@ -47,8 +52,8 @@ pub struct Packet {
 impl Packet {
     pub fn read(meta: &str, mut bytes: &[u8]) -> Result<Self, String> {
         let m: Metadata = serde_json::from_str(meta).map_err(|e| e.to_string())?;
-        let tables = m.tables.iter().map(|t| strict::<BookTable>("tables", t)).collect::<Result<Vec<_>, _>>()?;
-        let allowed = m.allowed.iter().map(|a| strict::<SideChange>("allowed", a)).collect::<Result<_, _>>()?;
+        let tables = m.tables.iter().map(|t| plain::<BookTable>("tables", t)).collect::<Result<Vec<_>, _>>()?;
+        let allowed = m.allowed.iter().map(|a| plain::<SideChange>("allowed", a)).collect::<Result<_, _>>()?;
         let source = |files| BookSource { files, tables: tables.clone(), storage_table: m.storage_table.clone() };
         let mut take = |dir: Directory| -> Result<Files, String> {
             let mut files = Files::new();
@@ -73,7 +78,7 @@ impl Packet {
             target,
             input: m.input.map(input).transpose()?,
             allowed,
-            map: m.map.as_ref().map(|map| strict("map", map)).transpose()?,
+            map: m.map.as_ref().map(|map| plain("map", map)).transpose()?,
         })
     }
 }
