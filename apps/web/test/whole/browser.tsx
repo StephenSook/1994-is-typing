@@ -72,9 +72,9 @@ class Wire {
 /** Everything in a receipt that a person could read. The order of the boxes says nothing. */
 export const saysOf = ({ jobId, rev, hidden, fields }: ReceiptView) => JSON.stringify([jobId, rev, hidden, fields.map(({ key, asked, shown, found }) => JSON.stringify([key, asked, shown, found])).sort()]);
 /** What goes to somebody who may not see every box: the same words without the address. A receipt that proves nothing stays as it is, so that it still proves nothing. */
-const lessOf = (shop: Shop, blind: boolean) => function less<T>(job: T): T {
+const lessOf = (shop: Shop, blind: boolean, moment = shop.moment) => function less<T>(job: T): T {
   const { id, receipt } = (job ?? {}) as Partial<JobInSnapshot>;
-  return blind && receipt && receipt.kind !== 'undo' && shop.holds(id!, shop.moment) ? { ...job, receipt: { ...receipt, hidden: ['address'], ...(receipt.kind === 'edit' && { restricted: true as const }), fields: receipt.fields.filter((f) => f.key !== 'address') } } : job;
+  return blind && receipt && receipt.kind !== 'undo' && shop.holds(id!, moment) ? { ...job, receipt: { ...receipt, hidden: ['address'], ...(receipt.kind === 'edit' && { restricted: true as const }), fields: receipt.fields.filter((f) => f.key !== 'address') } } : job;
 };
 
 /** The time of the story. The line keeps the clock of the computer otherwise, and then the time of day goes on while a story stands still. */
@@ -247,13 +247,13 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const doubts = tabs.map((each) => [each, each.doubts.get(id!)] as const);
       if (name === 'request_undo' && now.get().page?.headRev !== heads.get(args.preview_id as string)) wrongs.push(`H: a yes to a preview of an older book went out for ${id}`);
       /** What was said of it up to now. */
-      const words = () => (now.get().page?.pictures ?? 0) + (now.get().page?.words.get(id!) ?? 0) + (tab.counted.get(id!) ?? 0);
+      const words = () => (now.get().page?.forAll ?? 0) + (now.get().page?.words.get(id!) ?? 0) + (tab.counted.get(id!) ?? 0);
       const [before, head] = [words(), now.get().page?.headRev ?? 0];
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
         // It was asked for before the newest word came in. So it proves nothing and ends no doubt, and the page has to ask again.
-        if (id && !answer.error && name !== 'preview_undo' && before !== words()) { happened.add(now.get().page?.pictures ? 'an answer from before a newer word' : 'an old answer and no picture'); return done(answer); }
+        if (id && !answer.error && name !== 'preview_undo' && before !== words()) { happened.add(now.get().page?.forAll ? 'an answer from before a newer word' : 'an old answer and no picture'); return done(answer); }
         const own = answer.data as JobAnswer | null;
         if (id && !answer.error && name !== 'preview_undo' && !(own && own.rightsVersion < (now.get().page?.rights ?? 0)) && !(own?.state === 'saved' && head !== (now.get().page?.headRev ?? 0))) tab.counted.set(id, (tab.counted.get(id) ?? 0) + 1);
         if (name === 'preview_undo' && answer.data) { const { previewId, expectedHead } = answer.data as { previewId: string; expectedHead: number }; heads.set(previewId, expectedHead); }
@@ -370,7 +370,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     const wire = tab.socket;
     for (let n = 0; n < most && !tab.dead && wire?.open && wire.pipe.length; n++) {
       const { moment, about, event: whole } = wire.pipe.shift()!;
-      const less = lessOf(wire.shop, wire.blind);
+      const less = lessOf(wire.shop, wire.blind, moment);
       // The machine sees that the ticket is about other rights, and ends the line. What it said before that was for the old ones.
       if (whole.t === 'over') return drop(tab);
       const { jobs, two } = spoiled(((whole.jobs as JobInSnapshot[] | undefined) ?? []).map((job) => shuffled(less(job))));

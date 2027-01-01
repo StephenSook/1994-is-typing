@@ -147,7 +147,7 @@ export function live(options: Options) {
     if (!event || unread) badMessages++;
     if (lost) {
       // What it said can be anything, so nothing good is said any more until the machine has told it all again.
-      update({ ...page, needSnapshot: true, away: false });
+      update({ ...page, forAll: page.forAll + 1, needSnapshot: true, away: false });
       if (socket === current) askSnapshot();
       return;
     }
@@ -215,8 +215,8 @@ export function live(options: Options) {
     /** The database does not have this job. */
     forget(id: string) { const next = forget(page, id); if (next !== page) update(next); },
     /** The database said something about a job. */
-    answer(job: JobAnswer) {
-      const next = answer(page, job);
+    answer(job: JobAnswer, late?: boolean) {
+      const next = answer(page, job, late);
       if (next === page) return;
       const ask = next.needSnapshot && !page.needSnapshot;
       update(next);

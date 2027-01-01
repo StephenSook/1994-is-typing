@@ -31,8 +31,8 @@ export interface Page {
   book: Proofs;
   /** The number of what this person may see and do here. Nothing that was said under another one stands on the page. 0: nobody named it yet. */
   rights: number;
-  /** How many pictures came in, and how many messages about each entry. An answer to a question from before the newest word is an old answer. */
-  pictures: number;
+  /** How many words came in that can be about every entry: the pictures, and what nobody could read. And how many about each one. An answer to a question from before the newest word is late. */
+  forAll: number;
   words: ReadonlyMap<string, number>;
   /** Under which one the machine talks on this line. It says so in each picture and nowhere else. */
   lineRights: number;
@@ -58,7 +58,7 @@ export interface Page {
 export function initial(shopId: string): Page {
   return {
     shopId, fence: 0, seq: 0, headRev: 0, toldRev: 0, eventNo: 0, jobs: new Map(), boxes: new Map(),
-    book: new Map(), large: new Map(), rights: 0, lineRights: 0, pictures: 0, words: new Map(), paused: false, needSnapshot: true, needFullScreen: false,
+    book: new Map(), large: new Map(), rights: 0, lineRights: 0, forAll: 0, words: new Map(), paused: false, needSnapshot: true, needFullScreen: false,
   };
 }
 
@@ -67,5 +67,5 @@ export function initial(shopId: string): Page {
  * `now`: what this person may see from here on.
  */
 export const emptied = (page: Page, now: Partial<Pick<Page, 'sees' | 'rights'>> = {}): Page => ({
-  ...initial(page.shopId), sees: page.sees, rights: page.rights, pictures: page.pictures, words: page.words, ...now, fence: page.fence, headRev: page.headRev, eventNo: page.eventNo, power: page.power, book: raise(page.book),
+  ...initial(page.shopId), sees: page.sees, rights: page.rights, forAll: page.forAll, words: page.words, ...now, fence: page.fence, headRev: page.headRev, eventNo: page.eventNo, power: page.power, book: raise(page.book),
 });

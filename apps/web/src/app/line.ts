@@ -53,12 +53,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const server = backend(rpc ? { ...place, rpc, session: who(kept) } : { ...place, url: addresses.url, publishableKey: addresses.key, session: who(kept) });
   /** When each answer was asked for. It can lie in the line to the shop for a while before the page hears of it. */
   const bornIn = new WeakMap<object, number>();
+  /** How many words about its entry had come in when each question went out. */
+  const heardAt = new WeakMap<object, number>();
   // Every question to the shop and the door goes through the one gate, and so does every answer.
   const api = new Proxy(server, { get(of, name: keyof typeof server) {
     const ask = of[name] as (...args: unknown[]) => unknown;
     return name === 'enter' || name === 'stopWakes' ? ask : async (...args: unknown[]) => {
       const id = args[0] && typeof args[0] === 'object' && 'id' in args[0] ? String(args[0].id) : String(args[0]);
       const here = shop?.shopId;
+      let heard = 0;
       const said = await inEpoch(now, async () => {
         // The shop cannot say that it does not have a job that is still on its way there.
         if (name === 'readJob' && onItsWay.has(id)) {
@@ -66,12 +69,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
           await onItsWay.get(id)!.catch(() => undefined);
           if (epoch() !== began || !now.get().working) throw new LetGo();
         }
+        heard = words(id);
         const going = Promise.resolve(ask(...args));
         if (!SENDS.has(name)) return going;
         onItsWay.set(id, going);
         return going.finally(() => { if (onItsWay.get(id) === going) onItsWay.delete(id); });
-      }).catch((error) => { if (name !== 'door') overBy(error, here); throw error; });
-      if (said && typeof said === 'object') bornIn.set(said, epoch());
+      }).catch((error) => { if (error instanceof NoSuchJob) heardAt.set(error, heard); if (name !== 'door') overBy(error, here); throw error; });
+      if (said && typeof said === 'object') { bornIn.set(said, epoch()); heardAt.set(said, heard); }
       return said;
     };
   } });
@@ -95,9 +99,10 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (bornIn.get(job) !== epoch()) return;
     learn(job.id, { it: 'answer' });
     mine();
-    if (socket) socket.answer(job); else onPage(answer(now.get().page ?? initial(shop!.shopId), job));
+    weigh(job);
     keepMarks();
   };
+  const weigh = (job: JobAnswer, late?: boolean) => { if (socket) socket.answer(job, late); else onPage(answer(now.get().page ?? initial(shop!.shopId), job, late)); };
   /** That an entry was proven is a fact of this phone. Its receipt is not, and goes with the right to see it. */
   function keepMarks() {
     const all = now.get();
@@ -111,16 +116,16 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const head = () => now.get().page?.headRev ?? 0;
   /** How many answers about an entry counted. */
   const answers = new Map<string, number>();
-  /** How many words about an entry came in, whoever said them. Each picture is one about every entry. */
-  const words = (id: string) => (now.get().page?.pictures ?? 0) + (now.get().page?.words.get(id) ?? 0) + (answers.get(id) ?? 0);
+  /** How many words about an entry came in, whoever said them. */
+  const words = (id: string) => (now.get().page?.forAll ?? 0) + (now.get().page?.words.get(id) ?? 0) + (answers.get(id) ?? 0);
   /** A good answer that was on its way while the book changed can be out of date, and so can one that was asked for before the last doubt. Then the database is asked again. */
   async function fresh(id: string, ask: () => Promise<JobAnswer>): Promise<JobAnswer> {
     for (let next = ask; ; next = () => api.readJob(id)) {
-      const [before, asked, heard] = [head(), entryOf(id)?.asked, words(id)];
+      const [before, asked] = [head(), entryOf(id)?.asked];
       const job = await next().catch((error: unknown) => { if (!(error instanceof NoSuchJob)) throw error; return error; });
-      // Somebody said something newer meanwhile, so this can be from before it. It proves nothing, and its rights are no news. A clear no to the
-      // call itself is no such answer: that one is thrown, and it counts.
-      if (heard !== words(id)) continue;
+      // Somebody said something newer meanwhile, so this can be from before it. It proves nothing. A clear no to the call itself is no such
+      // answer: that one is thrown, and it counts.
+      if (heardAt.get(job) !== words(id)) { if (!(job instanceof NoSuchJob)) weigh(job, true); continue; }
       if (job instanceof NoSuchJob) {
         answers.set(id, (answers.get(id) ?? 0) + 1);
         // What was heard of this number is over, also that two things were said about it. The next job under it begins at its first version.

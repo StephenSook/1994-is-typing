@@ -4,7 +4,7 @@ import { ReceiptView, type Form, type JobInSnapshot } from '@1994/contract';
 import undone from '@1994/contract/recorded/shapes/receipt-view-undo.json';
 import { afterEach, expect, it, vi } from 'vitest';
 import cases from '../../../../packages/contract/stories/receipts.json';
-import { LetGo, type Now } from '../../src/app/now';
+import { LetGo, unread, type Now } from '../../src/app/now';
 import { customer, sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { screen } from '../../src/draft-assets/recorded';
@@ -351,7 +351,7 @@ it('a line that opens asks the browser if there is a network, because nobody tol
   again.line.close();
 });
 
-it.each([['an older word', { ...U5, rightsVersion: 2 }], ['that there is no such entry', null]])('an answer to a question from before the newest picture proves nothing and raises nothing: %s', async (_, old) => {
+it.each([['an older word', { ...U5, stateVersion: 1, rightsVersion: 1 }], ['that there is no such entry', null]])('an answer to a question from before the newest picture proves nothing and raises nothing: %s', async (_, old) => {
   const page = await open();
   const waits: ((job: object | null) => void)[] = [];
   page.database.read_job = () => new Promise((done) => { waits.push(done as never); });
@@ -420,7 +420,6 @@ const typing = { t: 'job', ...bareJ, state: 'typing', stateVersion: 2 };
 it.each([
   ['a higher version', { ...U5, rightsVersion: 1 }, typing, 'typing'],
   ['no such entry', null, typing, 'typing'],
-  ['more rights', { ...U5, rightsVersion: 2 }, typing, 'typing'],
   ['a higher version after a word that was said before', { ...U5, rightsVersion: 1 }, { ...typing, state: 'waiting', stateVersion: 1, queuePosition: 0 }, 'waiting'],
   ['a higher version after a word that nobody can read', { ...U5, rightsVersion: 1 }, { ...typing, state: 'saved' }, 'unsure'],
 ])('an answer that is older than a message about its entry proves nothing: %s', async (_, old, word, key) => {
@@ -433,6 +432,77 @@ it.each([
   await vi.waitFor(() => expect(waits.length).toBeGreaterThan(1));
   expect(page.key()).toBe(key);
   expect(page.now.get().page!.rights).toBe(1);
+  page.line.close();
+});
+/** Saved, a question on its way, and then a word that says nothing new. So the answer to that question is late. */
+const late = async (job: object | null, word: object = { t: 'job', ...J }) => {
+  const page = await open();
+  await page.picture([J]);
+  expect(page.key()).toBe('saved');
+  const { waits, asked } = await reads(page);
+  await asked(1);
+  await page.hear({ headRev: 8, ...word } as never);
+  waits[0]!(job);
+  await vi.waitFor(() => expect(waits.length).toBeGreaterThan(1));
+  return { ...page, waits };
+};
+it.each([
+  ['a higher version', { ...U5, rightsVersion: 1 }],
+  ['a higher version that is Saved as well', { ...J, stateVersion: J.stateVersion + 1, rightsVersion: 1 }],
+  ['another state under the same version', { ...U5, stateVersion: J.stateVersion, rightsVersion: 1 }],
+])('a late answer takes Saved away and gives nothing, and nothing of it is kept: %s', async (_, job) => {
+  const page = await late(job);
+  expect(page.key()).toBe('refreshing');
+  expect(page.now.get().page!.book.get(J.id)).toMatchObject({ version: J.stateVersion, state: 'saved' });
+  page.waits[1]!({ ...J, rightsVersion: 1 });
+  await vi.waitFor(() => expect(page.key()).toBe('saved'));
+  page.line.close();
+});
+it('what a late answer made doubtful is asked about again, also when the next question gets no answer', async () => {
+  const page = await late({ ...U5, rightsVersion: 1 });
+  expect(unread(page.now.get(), J.id)).toBe(true);
+  page.waits[1]!({ ...J, rightsVersion: 1 });
+  await vi.waitFor(() => expect(unread(page.now.get(), J.id)).toBe(false));
+  page.line.close();
+});
+it.each([
+  ['the same one', { ...J, rightsVersion: 1 }], ['an older one', { ...U5, stateVersion: 1, rightsVersion: 1 }], ['no such entry', null],
+])('a late answer that says nothing newer takes nothing away: %s', async (_, job) => {
+  const page = await late(job);
+  expect(page.key()).toBe('saved');
+  page.line.close();
+});
+it('a higher number of rights counts in a late answer too, and the rest of that answer does not', async () => {
+  const page = await late({ ...U5, rightsVersion: 2 });
+  expect(page.now.get().page).toMatchObject({ rights: 2, needSnapshot: true });
+  expect(page.now.get().page!.jobs.size).toBe(0);
+  expect(page.now.get().page!.book.get(J.id)!.version).toBe(J.stateVersion);
+  page.line.close();
+});
+it('a question begins when it goes out, and not while it waits for a send that is on its way', async () => {
+  const page = await open();
+  let landed = (_: object) => {};
+  page.database.add_job = () => new Promise((done) => { landed = done; });
+  const entry = { ...sent, id: crypto.randomUUID(), shopId: page.opened[0], taken: undefined, tried: undefined };
+  page.session.remember(entry); page.session.wait(entry); page.now.set({ mine: page.session.mine() });
+  void page.line.send(entry).catch(quiet);
+  await vi.waitFor(() => expect(page.session.mine().find((e) => e.id === entry.id)?.tried).toBe(true));
+  const answers = [null];
+  let asked = 0;
+  page.database.read_job = async () => { asked++; if (!answers.length) throw Error('no network'); return answers.pop()!; };
+  const read = page.line.read(entry.id).catch(quiet);
+  const other = { id: entry.id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 0 };
+  await page.picture([J, other]);
+  landed({ ...other, rightsVersion: 1 });
+  await read;
+  // The answer to the send was late, so the send asks as well. Both went out after the picture, so the first no counts and nobody asks a third time.
+  expect(asked).toBe(2);
+  expect(page.session.mine().find((e) => e.id === entry.id)).toMatchObject({ gone: true });
+  page.line.close();
+});
+it('a message that nobody can read can be about every entry, so each answer on its way is late', async () => {
+  const page = await late({ ...J, rightsVersion: 1 }, { t: 'from_next_year' });
+  expect(page.key()).not.toBe('saved');
   page.line.close();
 });
 it('of two questions on their way only the one that is answered first counts, also when the shop has no such entry', async () => {

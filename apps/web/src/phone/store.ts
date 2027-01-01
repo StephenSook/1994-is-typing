@@ -38,10 +38,19 @@ function screenUpdate(page: Page, e: EventOf<'screen'>): Page {
   return { ...page, screen: { ...prior, frame, cursor, cells, colours } };
 }
 
-/** An answer of the database goes into the same list as what the machine says. One from before this person could see more or less says nothing. */
-export function answer(page: Page, job: JobAnswer): Page {
+/**
+ * An answer of the database goes into the same list as what the machine says. One from before this person could see more or less says nothing.
+ * A late one, which was on its way while a newer word came, can take Saved away and never give it. Nothing of it is kept but the number of the rights.
+ */
+export function answer(page: Page, job: JobAnswer, late = false): Page {
   if (job.shopId !== page.shopId || job.rightsVersion < page.rights) return page;
   const now = under(page, job.rightsVersion);
+  if (late) {
+    const [known, shown] = [now.book.get(job.id), now.jobs.get(job.id)];
+    const newer = !known || job.stateVersion > known.version || (job.stateVersion === known.version && job.state !== known.state);
+    // Saved without its receipt is "checking again", until the next word or the next answer.
+    return newer && shown?.state === 'saved' ? { ...now, jobs: new Map(now.jobs).set(job.id, { ...shown, receipt: undefined }) } : now;
+  }
   const book = new Map(now.book);
   const word = note(book, job);
   return word ? { ...now, book, jobs: new Map(now.jobs).set(job.id, word) } : now;
@@ -90,7 +99,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
       if (word) jobs.set(job.id, word);
     }
     return {
-      ...next, pictures: page.pictures + 1, lineRights: e.rightsVersion, headRev: e.headRev, toldRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
+      ...next, forAll: page.forAll + 1, lineRights: e.rightsVersion, headRev: e.headRev, toldRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
       lineReason: undefined, boxes: new Map(), jobs, book, needSnapshot: false, away: undefined,
     };
   }
