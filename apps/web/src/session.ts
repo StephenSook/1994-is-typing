@@ -33,6 +33,8 @@ export interface Mine {
   torn?: number;
   /** When this entry of this phone was proven saved in its shop. Nothing out of the book stands here. Only `markOf` says what it is. */
   proven?: number;
+  /** Saved was taken away after that, and nobody has proven it again. Until then the page does not speak of the proof. */
+  doubt?: true;
   /** The preview that a person said yes to, and until when its request can still arrive. */
   preview?: string;
   until?: number;

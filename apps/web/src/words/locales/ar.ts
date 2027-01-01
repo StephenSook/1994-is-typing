@@ -10,6 +10,8 @@ export default {
     typing: "البرنامج القديم يكتب",
     checking: "جار فحص الملف",
     saved: "تم الحفظ",
+    saved_at: "تم الحفظ في الساعة {time}",
+    saved_on: "تم الحفظ في {date} في الساعة {time}",
     refused: "رفض البرنامج القديم الإدخال",
     conflict: "غيّر شخص آخر هذا السجل",
     unsure: "تعذر التأكد",

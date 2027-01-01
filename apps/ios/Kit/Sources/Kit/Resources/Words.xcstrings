@@ -32447,6 +32447,131 @@
     }
    }
   },
+  "saved_at %@": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "تم الحفظ في الساعة %1$@"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Записано в %1$@"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Uloženo v %1$@"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Gespeichert um %1$@"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Αποθηκεύτηκε στις %1$@"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Saved at %1$@"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Guardado a las %1$@"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "در ساعت %1$@ ذخیره شد"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Enregistré à %1$@"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "נשמר בשעה %1$@"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "%1$@ पर सहेजा गया"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Mentve ekkor: %1$@"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Salvato alle %1$@"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Opgeslagen om %1$@"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Zapisano o %1$@"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Salvo às %1$@"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Сохранено в %1$@"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Сачувано у %1$@"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "%1$@ saatinde kaydedildi"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Збережено о %1$@"
+     }
+    }
+   }
+  },
   "saved_in_browser": {
    "extractionState": "manual",
    "localizations": {
@@ -32568,6 +32693,131 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Збережено в цьому браузері"
+     }
+    }
+   }
+  },
+  "saved_on %@ %@": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "تم الحفظ في %1$@ في الساعة %2$@"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Записано на %1$@ в %2$@"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Uloženo %1$@ v %2$@"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Gespeichert am %1$@ um %2$@"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Αποθηκεύτηκε στις %1$@, ώρα %2$@"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Saved on %1$@ at %2$@"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Guardado el %1$@ a las %2$@"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "در %1$@ ساعت %2$@ ذخیره شد"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Enregistré le %1$@ à %2$@"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "נשמר ב-%1$@ בשעה %2$@"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "%1$@ को %2$@ पर सहेजा गया"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Mentve ekkor: %1$@, %2$@"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Salvato il %1$@ alle %2$@"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Opgeslagen op %1$@ om %2$@"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Zapisano %1$@ o %2$@"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Salvo em %1$@ às %2$@"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Сохранено %1$@ в %2$@"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Сачувано %1$@ у %2$@"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "%1$@ tarihinde %2$@ saatinde kaydedildi"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Збережено %1$@ о %2$@"
      }
     }
    }

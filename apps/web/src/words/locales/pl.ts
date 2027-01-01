@@ -10,6 +10,8 @@ export default {
     typing: "Stary program wpisuje dane",
     checking: "Sprawdzanie pliku",
     saved: "Zapisano",
+    saved_at: "Zapisano o {time}",
+    saved_on: "Zapisano {date} o {time}",
     refused: "Stary program odmówił",
     conflict: "Ktoś zmienił ten wpis",
     unsure: "Nie udało się potwierdzić",

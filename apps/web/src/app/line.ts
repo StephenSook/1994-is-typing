@@ -13,7 +13,7 @@ import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';
 import { after, type Happened, NEW } from './job';
-import { markOf, tornAt } from './mark';
+import { doubtOf, markOf, tornAt } from './mark';
 import { inEpoch, jobOf, letGo, LetGo, savedBy, settled, versionOf, type Line, type Now, type NowStore } from './now';
 import { previews, Refused, waitForPreview } from './preview';
 import { stands } from './seen';
@@ -125,8 +125,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const all = now.get();
     let changed = false;
     for (const entry of all.mine) {
-      const marks = { proven: markOf(all, entry, clock.now()), torn: tornAt(all, entry) };
-      if (marks.proven !== entry.proven || marks.torn !== entry.torn) { session.know(entry.id, marks); changed = true; }
+      const marks = { proven: markOf(all, entry, clock.now()), doubt: doubtOf(all, entry), torn: tornAt(all, entry) };
+      if (marks.proven !== entry.proven || marks.doubt !== entry.doubt || marks.torn !== entry.torn) { session.know(entry.id, marks); changed = true; }
     }
     if (changed) mine();
   }

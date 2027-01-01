@@ -54,10 +54,10 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
-      {(key === 'saved' || key === 'saved_in_browser') && !marked && job?.receipt && <Proof receipt={job.receipt as ReceiptView} form={phone.form} sent={entry.send} />}
+      {(key === 'saved' || key === 'saved_at' || key === 'saved_in_browser') && !marked && job?.receipt && <Proof receipt={job.receipt as ReceiptView} form={phone.form} sent={entry.send} />}
       {entry.noted && unclear && <p className="answer-line">{t('noted')}</p>}
 
-      {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
+      {(key === 'saved' || key === 'saved_at' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
       {sample && key === 'typing' && next}
       {!sample && (key === 'dropped' || key === 'unknown') && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
       {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
@@ -75,11 +75,11 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         </div>
       )}
       {!sample && sees && key === 'unsure' && entry.noted && !twice && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
-      {!sample && !['typing', 'saved', 'undone', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
+      {!sample && !['typing', 'saved', 'saved_at', 'undone', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && isEmpty(phone.draft) && button(t('buttonReload'), () => location.reload(), true)}
       {/* Only an entry that was added can be taken back. While it waits the line can break, and that does not end it. What the page let go of is over. */}
-      {(undoing ? key === 'saved' || key === 'refreshing' : key === 'saved' && !link) && !sample && !marked && entry.kind === 'add' && <Undo key={`${entry.id} ${phone.now.epoch}`} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
+      {(undoing ? key === 'saved' || key === 'saved_at' || key === 'refreshing' : key === 'saved' && !link) && !sample && !marked && entry.kind === 'add' && <Undo key={`${entry.id} ${phone.now.epoch}`} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
     </div>
   );
 }

@@ -10,6 +10,8 @@ export default {
     typing: "Das alte Programm tippt",
     checking: "Datei wird geprüft",
     saved: "Gespeichert",
+    saved_at: "Gespeichert um {time}",
+    saved_on: "Gespeichert am {date} um {time}",
     refused: "Das alte Programm hat abgelehnt",
     conflict: "Jemand hat den Eintrag geändert",
     unsure: "Keine Bestätigung möglich",

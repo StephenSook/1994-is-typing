@@ -510,8 +510,12 @@ public enum Words {
   public static var safe: String { String(localized: "safe", table: "Words", bundle: .module) }
   /// Saved
   public static var saved: String { String(localized: "saved", table: "Words", bundle: .module) }
+  /// Saved at {time}
+  public static func saved_at(time: String) -> String { String(localized: "saved_at \(apart(time))", table: "Words", bundle: .module) }
   /// Saved in this browser
   public static var saved_in_browser: String { String(localized: "saved_in_browser", table: "Words", bundle: .module) }
+  /// Saved on {date} at {time}
+  public static func saved_on(date: String, time: String) -> String { String(localized: "saved_on \(apart(date)) \(apart(time))", table: "Words", bundle: .module) }
   /// Scan
   public static var scan: String { String(localized: "scan", table: "Words", bundle: .module) }
   /// Hold a barcode or a code in front of the camera.

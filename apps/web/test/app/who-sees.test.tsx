@@ -99,10 +99,11 @@ it.each([401, 403, 404, 410])('a shop that ends with %i leaves nothing of itself
   expect(now.get().page).toBeNull();
   expect(told(now.get())).not.toContain(SECRET);
   expect(machineOf(now.get())).toBe('none');
-  const at = session.mine()[0]!.proven!;
+  const at = new Date(session.mine()[0]!.proven!);
   const said = statusOf(now.get(), ID, words, sccv);
-  expect(said).toMatchObject({ key: 'saved', title: 'Saved', marked: true });
-  expect(said.more).toBe(`${words.date(new Date(at), { dateStyle: 'medium', timeStyle: 'short' })}. Its details can no longer be shown here.`);
+  // The mark begins in this test, so its day is today.
+  expect(said).toMatchObject({ key: 'saved_at', title: words.t('saved_at', { time: words.date(at, { timeStyle: 'short' }) }), marked: true });
+  expect(said.more).toBe('Its details can no longer be shown here.');
   line.close();
 });
 
@@ -135,7 +136,7 @@ it('a mark begins with a proof, goes with a newer word, and comes with no value 
 
 it('a change stays saved when the box that it changed is hidden from this person later', async () => {
   const all = phone({ computer: true });
-  const { hear, session, now, line, newSocket } = all.open();
+  const { hear, session, now, line, newSocket, skip } = all.open();
   const { gate } = all;
   await hear(table([], 1));
   session.remember(mine(undefined, { shopId: all.opened[0], tried: true, kind: 'edit', row: { key: '901', rowVersion: 1, seenHash: 'a'.repeat(64) } }));
@@ -146,6 +147,12 @@ it('a change stays saved when the box that it changed is hidden from this person
   gate.door = door('no_screen');
   await newSocket();
   await hear({ ...table([{ ...saved({ ...edit, hidden: ['name'], restricted: true, fields: edit.fields.filter((f) => f.key !== 'name') }), kind: 'edit' }], 8), eventNo: 9 } as never);
+  expect(statusOf(now.get(), ID, words, sccv)).toMatchObject({ key: 'saved', marked: true });
+  // Something was lost, so it is in doubt. The next picture with the same few boxes is enough to end that.
+  skip();
+  await hear({ t: 'here' } as never);
+  expect(said(now)).toBe('refreshing');
+  await hear({ ...table([{ ...saved({ ...edit, hidden: ['name'], restricted: true, fields: edit.fields.filter((f) => f.key !== 'name') }), kind: 'edit' }], 8), eventNo: 10 } as never);
   expect(statusOf(now.get(), ID, words, sccv)).toMatchObject({ key: 'saved', marked: true });
   line.close();
 });

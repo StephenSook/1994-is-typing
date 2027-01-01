@@ -52,7 +52,7 @@ it('a shop that has ended says so: nothing of it stays on the page, and what was
   await expect(page.line.read(ID)).rejects.toThrow();
   expect(page.now.get().link).toBe('ended');
   expect(page.now.get().page).toBeNull();
-  expect(said(page)).toMatchObject({ key: 'saved', title: 'Saved', marked: true });
+  expect(said(page)).toMatchObject({ key: 'saved_at', marked: true });
   expect(page.session.mine().find((e) => e.id === ID)).not.toMatchObject({ refused: true });
   page.line.close();
 });

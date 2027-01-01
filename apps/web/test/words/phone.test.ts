@@ -11,7 +11,7 @@ const program = { name: 'KASSE', year: 1988, yearProof: 'manual' };
 
 it('saved_only_for_a_checked_cloud_job', () => {
   expect(Object.entries(en).filter(([, line]) => /\bsaved\b/i.test(JSON.stringify(line))).map(([key]) => key).sort())
-    .toEqual(['saved', 'saved_in_browser']);
+    .toEqual(['saved', 'saved_at', 'saved_in_browser', 'saved_on']);
   expect(en.saved).toBe('Saved');
   expect(en.saved_in_browser).toBe('Saved in this browser');
   expect(en.read_back).toBe('Read back on the screen');

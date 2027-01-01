@@ -63,13 +63,16 @@ function browser() {
       await act(async () => { for (const e of events) sockets.at(-1)?.onmessage?.call(null as never, new MessageEvent('message', { data: JSON.stringify({ ...e, shopId: store.get().shopId, fence: 2, seq: ++seq }) })); });
       await settle();
     };
+    /** A frame is lost on the way, or nobody can read it. */
+    const skip = () => { seq++; };
+    const raw = async (data: string) => { await act(async () => { sockets.at(-1)?.onmessage?.call(null as never, new MessageEvent('message', { data })); }); await settle(); };
     const again = async () => { seq = 0; await act(async () => line!.again()); await settle(); };
     const tap = async (name: string | RegExp) => { const button = page.queryAllByRole('button', { name }).at(-1); if (button) await user.click(button); await settle(); return !!button; };
     const box = (name: string) => page.queryByRole('textbox', { name }) as HTMLInputElement | null;
     const type = async (name: string, text: string) => { const el = box(name); if (!el) return; await user.clear(el); await user.type(el, text); };
     const answer = () => view.container.querySelector<HTMLElement>('.answer')?.dataset.key;
     const end = async () => { all.gate.door = async () => new Response(null, { status: 410 }); await again(); };
-    const one = { ...all, lag, view, page, store, session, hear, again, tap, box, type, answer, end, line: () => line!, show: () => tap(/SAMPLE|Sample/) };
+    const one = { ...all, lag, view, page, store, session, hear, skip, raw, again, tap, box, type, answer, end, line: () => line!, show: () => tap(/SAMPLE|Sample/) };
     if (began) await hear(table([], 1), screen('main-menu'));
     return one;
   };
@@ -302,7 +305,8 @@ it('12. a tap on "Load it again" does not take away what is written after it', a
 it('13. what was proven stays Saved while the phone is offline and while the line comes back', async () => {
   const page = await proven();
   await act(async () => void window.dispatchEvent(new Event('offline')));
-  expect(page.answer()).toBe('saved');
+  // Without a line it speaks of the time of its proof.
+  expect(page.answer()).toBe('saved_at');
   await act(async () => void window.dispatchEvent(new Event('online')));
   await page.again();
   expect(page.answer()).toBe('saved');
@@ -490,11 +494,15 @@ it('without the door the details of a saved entry stay for half a minute, and it
   const title = () => all.view.container.querySelector('.answer')!.textContent;
   const receipt = () => all.store.get().page?.jobs.get(ID)?.receipt;
   await pass(25);
-  expect([all.answer(), !!receipt()]).toEqual(['saved', true]);
-  expect(title()).toMatch(/Saved.{0,24}10:32/);
+  expect([all.answer(), !!receipt()]).toEqual(['saved_at', true]);
+  expect(title()).toMatch(/^Saved at .?10:32/);
+  // It speaks of then, so it does not look like the Saved of now, and nothing can be taken back without a line.
+  const box = all.view.container.querySelector('.answer')!;
+  expect([box.getAttribute('data-tone'), box.querySelector('.answer-say > svg')]).toEqual(['plain', null]);
+  expect(all.view.queryByRole('button', { name: 'Undo' })).toBeNull();
   await pass(8);
-  expect([all.answer(), !!receipt()]).toEqual(['saved', false]);
-  expect(title()).toMatch(/Saved.{0,24}10:32/);
+  expect([all.answer(), !!receipt()]).toEqual(['saved_at', false]);
+  expect(title()).toMatch(/^Saved at .?10:32/);
   // It comes back with the signal.
   all.gate.door = door('everything');
   await pass(31);
@@ -517,7 +525,7 @@ it('without the door the values of an open record go after half a minute, and th
   expect(form()).not.toMatch(/SAMPLE|RECIFE|50010/);
 });
 it.each([
-  ['nothing came', undefined, 'saved'],
+  ['nothing came', undefined, 'saved_at'],
   ['it was undone', undone, 'refreshing'],
   ['it did not fit', { id: ID, kind: 'add', state: 'conflict', stateVersion: 5 }, 'refreshing'],
   ['the same version has two contents', saved(4, { receipt: { ...whole, rev: 7 } }), 'refreshing'],
@@ -534,5 +542,37 @@ it.each([
   await pass(40);
   expect(all.answer()).toBe(want);
   // What this phone wrote down says the same after a reload.
-  expect(all.session.mine().find((e) => e.id === ID)?.proven !== undefined).toBe(want === 'saved');
+  expect(all.session.mine().find((e) => e.id === ID)?.proven !== undefined).toBe(want === 'saved_at');
+});
+it.each([
+  ['a gap', async (all: Awaited<ReturnType<typeof proven>>) => { all.skip(); await all.hear({ t: 'here' } as Bare); }],
+  ['a frame that nobody can read', async (all: Awaited<ReturnType<typeof proven>>) => all.raw('{')],
+])('a Saved that was taken away by %s does not come back because the door is away, and not by a reload', async (_, loss) => {
+  const all = await proven();
+  all.database.read_job = async () => { throw new TypeError('Failed to fetch'); };
+  await loss(all);
+  expect(all.answer()).toBe('refreshing');
+  const pass = await noDoor(all, all);
+  for (const seconds of [5, 20, 20]) { await pass(seconds); expect(all.answer()).toBe('refreshing'); }
+  expect(all.session.mine().find((e) => e.id === ID)?.doubt).toBe(true);
+});
+it('a page without a mark of its own never says when it was saved', async () => {
+  const all = browser();
+  const nothing = async () => { throw new TypeError('Failed to fetch'); };
+  all.database.read_job = nothing;
+  const page = await all.open((shopId) => [mine(undefined, { shopId, tried: true, taken: true })]);
+  await page.view.findAllByRole('button');
+  const pass = await noDoor(all, page);
+  for (const seconds of [0, 20, 20]) {
+    await pass(seconds);
+    const words = [...page.view.container.querySelectorAll('.last li button')].map((el) => (el as HTMLElement).dataset.key);
+    expect(words).toEqual(['refreshing']);
+  }
+});
+it('on another day the date stands beside the time', async () => {
+  const all = await proven();
+  all.session.know(ID, { proven: Date.parse('2027-01-02T10:32:00') });
+  act(() => all.store.set({ mine: all.session.mine() }));
+  await noDoor(all, all);
+  expect(all.view.container.querySelector('.answer-title')!.textContent!.replace(/[\u2068\u2069\u202f]/g, ' ').replace(/ +/g, ' ')).toMatch(/^Saved on Jan 2, 2027 at 10:32/);
 });

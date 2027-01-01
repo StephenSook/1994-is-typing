@@ -10,6 +10,8 @@ export default {
     typing: "El programa antiguo está escribiendo",
     checking: "Comprobando el archivo",
     saved: "Guardado",
+    saved_at: "Guardado a las {time}",
+    saved_on: "Guardado el {date} a las {time}",
     refused: "El programa antiguo lo rechazó",
     conflict: "Alguien cambió este registro",
     unsure: "No se pudo confirmar",

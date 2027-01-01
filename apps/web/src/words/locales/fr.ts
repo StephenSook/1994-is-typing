@@ -10,6 +10,8 @@ export default {
     typing: "L'ancien logiciel saisit le texte",
     checking: "Vérification du fichier",
     saved: "Enregistré",
+    saved_at: "Enregistré à {time}",
+    saved_on: "Enregistré le {date} à {time}",
     refused: "L'ancien logiciel a refusé",
     conflict: "Quelqu'un a modifié cette fiche",
     unsure: "On ne sait pas",

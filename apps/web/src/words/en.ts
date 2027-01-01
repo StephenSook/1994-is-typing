@@ -9,6 +9,8 @@ export const en = {
   typing: "The old program is typing",
   checking: "Checking the file",
   saved: "Saved",
+  saved_at: "Saved at {time}",
+  saved_on: "Saved on {date} at {time}",
   refused: "The old program said no",
   conflict: "Someone changed this",
   unsure: "Could not tell",

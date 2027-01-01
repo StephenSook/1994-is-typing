@@ -67,24 +67,28 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
       if (versionOf(now, id) > Math.max(inTime, tab.hinted.get(id) ?? 0)) say('P', `a version that nobody named: ${id}`);
       if (versionOf(now, id) > inTime && jobOf(now, id)?.receipt) say('P', `a receipt, and only a late answer named this version: ${id}`);
     }
-    for (const { id, kind, proven: mark } of now.mine) {
+    for (const { id, kind, proven: mark, doubt } of now.mine) {
       const { key, marked } = statusOf(now, id, words, sccv);
       // N. Two things were said under one version, and nothing newer came. So nobody can tell, whatever this person may see now.
       // A page that was just loaded knows no version yet. Then only the mark of this phone may say it, and L looks where that came from.
-      if (key === 'saved' && now.link !== 'ended' && versionOf(now, id) <= (tab.torn.get(id) ?? (marked ? -1 : 0))) say('N', `saved, and the machine said two things under this version: ${id}`);
+      if ((key === 'saved' || key === 'saved_at') && now.link !== 'ended' && versionOf(now, id) <= (tab.torn.get(id) ?? (key === 'saved_at' ? -1 : 0))) say('N', `saved, and the machine said two things under this version: ${id}`);
       // L. A mark comes only after a proof, and a proven entry does not become "could not tell" because its receipt had to go.
       if (mark !== undefined && !(receipted.has(id) && shopOf(id)?.held(id))) say('L', `a mark without a proof before it: ${id}`);
+      // "Saved at" speaks of a proof of this phone, so the phone has to have written one down. And a doubt does not turn into it: only an answer or a picture ends a doubt.
+      if (key === 'saved_at' && mark === undefined) say('L', `saved at a time that nobody wrote down: ${id}`);
+      const before = tab.doubted.get(id);
+      if (key === 'refreshing' && (mark === undefined || doubt)) tab.doubted.set(id, tab.news.get(id) ?? 0); else if (key === 'saved_at' && before !== undefined && before === (tab.news.get(id) ?? 0)) say('L', `it was in doubt, nobody was asked, and the page says when it was saved: ${id}`); else if (key === 'saved' || key === 'saved_at' || key === 'undone') tab.doubted.delete(id);
       if (marked && mark === undefined && !(key === 'undone' && now.mine.some((m) => m.of === id && m.proven !== undefined))) say('L', `saved without a proof and without a mark: ${id}`);
-      if (proven.has(id) && ['unknown', 'unsure', 'dropped'].includes(key) && !live().some((t) => t.doubts.has(id)) && !unclear.has(id) && !hurt.has(id) && shopOf(id)?.holds(id, Math.max(0, ...live().map((t) => t.heard.get(id) ?? 0)))) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
+      /* In doubt, and then the shop is over: nobody can be asked any more, so nobody can tell. */ if (proven.has(id) && ['unknown', 'unsure', 'dropped'].includes(key) && !(now.link === 'ended' && key !== 'dropped' && live().some((t) => t.doubted.has(id))) && !live().some((t) => t.doubts.has(id)) && !unclear.has(id) && !hurt.has(id) && shopOf(id)?.holds(id, Math.max(0, ...live().map((t) => t.heard.get(id) ?? 0)))) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
       if (marked) { /* The shop can hide a box before the page hears of it from the door. */ if (now.link !== 'ended' && now.link !== 'lost' && !now.phone.offline && now.sees && !world.blind) say('L', `the details are there and the page says that they are gone: ${id}`); continue; }
       const proof = savedBy(now, jobOf(now, id));
       // An undo that is saved in the book is called undone.
-      const saved = key === (kind === 'undo' ? 'undone' : 'saved');
+      const saved = kind === 'undo' ? key === 'undone' : key === 'saved' || key === 'saved_at';
       // A. Every part of the page says the same, and nothing says Saved while the page waits for a new picture.
       if (saved !== !!proof) say('A', `the form says ${key} and the rule says ${proof ? 'saved' : 'not saved'}: ${id}`);
       if (proof) proven.add(id);
       const job = jobOf(now, id);
-      if (job && ['saved', 'undone', 'refused', 'conflict', 'unsure'].includes(wordOf(job, now)) && wordOf(job, now) !== key) say('A', `the desk says ${wordOf(job, now)} and the phone says ${key}: ${id}`);
+      if (job && ['saved', 'undone', 'refused', 'conflict', 'unsure'].includes(wordOf(job, now)) && wordOf(job, now) !== (key === 'saved_at' ? 'saved' : key)) say('A', `the desk says ${wordOf(job, now)} and the phone says ${key}: ${id}`);
       if (key === 'undone' && !(shopOf(id)?.jobs.get(id)?.state === 'undone' || job?.kind === 'undo')) say('B', `undone, and the shop has it: ${id}`);
       if (receipts.has(id) && !proof) say('A', `the printer has a paper for ${id} and the form says ${key}`);
       if (copies.has(id) && !proof && jobOf(now, id)?.state === 'saved') say('A', `the copies name ${id} and the form says ${key}`);

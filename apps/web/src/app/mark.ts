@@ -16,6 +16,12 @@ export function markOf(now: Now, { id, taken, proven }: Mine, at: number): numbe
   return silent ? proven : undefined;
 }
 
+/** Saved was taken away, and only the next word with a receipt gives it back: not the time, not a lost line and not a reload. */
+export function doubtOf(now: Now, { id, doubt }: Mine): true | undefined {
+  const job = jobOf(now, id);
+  return job?.state !== 'saved' ? doubt : job.receipt ? undefined : true;
+}
+
 /** The version of it that has two contents, as long as nobody names a higher one. It outlives a reload, because the next picture shows only one of the two. */
 export function tornAt(now: Now, { id, shopId, torn }: Mine): number | undefined {
   const known = elsewhere(now, { shopId }) ? undefined : now.page?.book.get(id);

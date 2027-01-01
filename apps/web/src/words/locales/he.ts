@@ -10,6 +10,8 @@ export default {
     typing: "התוכנה הישנה מקלידה",
     checking: "בדיקת הקובץ",
     saved: "נשמר",
+    saved_at: "נשמר בשעה {time}",
+    saved_on: "נשמר ב-{date} בשעה {time}",
     refused: "התוכנה הישנה סירבה",
     conflict: "מישהו שינה את הרשומה",
     unsure: "לא ניתן לדעת",

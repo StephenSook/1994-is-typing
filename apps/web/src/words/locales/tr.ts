@@ -10,6 +10,8 @@ export default {
     typing: "Eski program yazıyor",
     checking: "Dosya kontrol ediliyor",
     saved: "Kaydedildi",
+    saved_at: "{time} saatinde kaydedildi",
+    saved_on: "{date} tarihinde {time} saatinde kaydedildi",
     refused: "Eski program reddetti",
     conflict: "Birisi bu kaydı değiştirdi",
     unsure: "Doğrulanamadı",

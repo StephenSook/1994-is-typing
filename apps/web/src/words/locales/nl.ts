@@ -10,6 +10,8 @@ export default {
     typing: "Het oude programma typt",
     checking: "Bestand controleren",
     saved: "Opgeslagen",
+    saved_at: "Opgeslagen om {time}",
+    saved_on: "Opgeslagen op {date} om {time}",
     refused: "Het oude programma weigerde",
     conflict: "Iemand heeft dit gewijzigd",
     unsure: "Niet te bevestigen",

@@ -10,6 +10,8 @@ export default {
     typing: "برنامه قدیمی در حال تایپ است",
     checking: "در حال بررسی فایل",
     saved: "ذخیره شد",
+    saved_at: "در ساعت {time} ذخیره شد",
+    saved_on: "در {date} ساعت {time} ذخیره شد",
     refused: "برنامه قدیمی نپذیرفت",
     conflict: "کسی این مورد را تغییر داد",
     unsure: "مشخص نشد",

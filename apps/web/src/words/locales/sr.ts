@@ -10,6 +10,8 @@ export default {
     typing: "Стари програм куца",
     checking: "Провера датотеке",
     saved: "Сачувано",
+    saved_at: "Сачувано у {time}",
+    saved_on: "Сачувано {date} у {time}",
     refused: "Стари програм је одбио унос",
     conflict: "Неко је изменио унос",
     unsure: "Није могуће потврдити",

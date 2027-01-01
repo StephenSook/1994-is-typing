@@ -10,6 +10,8 @@ export default {
     typing: "Starý program píše",
     checking: "Kontrola souboru",
     saved: "Uloženo",
+    saved_at: "Uloženo v {time}",
+    saved_on: "Uloženo {date} v {time}",
     refused: "Starý program záznam odmítl",
     conflict: "Někdo změnil záznam",
     unsure: "Nelze potvrdit",

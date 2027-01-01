@@ -10,6 +10,8 @@ export default {
     typing: "A régi program gépel",
     checking: "Fájl ellenőrzése",
     saved: "Mentve",
+    saved_at: "Mentve ekkor: {time}",
+    saved_on: "Mentve ekkor: {date}, {time}",
     refused: "A régi program elutasította",
     conflict: "Valaki módosította a bejegyzést",
     unsure: "Nem sikerült megállapítani",

@@ -10,6 +10,8 @@ export default {
     typing: "O programa antigo está digitando",
     checking: "Conferindo o arquivo",
     saved: "Salvo",
+    saved_at: "Salvo às {time}",
+    saved_on: "Salvo em {date} às {time}",
     refused: "O programa antigo recusou",
     conflict: "Alguém alterou este registro",
     unsure: "Não deu para confirmar",

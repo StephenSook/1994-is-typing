@@ -45,6 +45,9 @@ export interface Tab {
   /** How many answers about each entry counted here, and how many of them before the last time that something was lost. */
   counted: Map<string, number>;
   atLoss: Map<string, number>;
+  /** How many receipts of each entry this tab was told, and how many of them when the page began to doubt it. */
+  news: Map<string, number>;
+  doubted: Map<string, number>;
 }
 class Wire {
   onmessage: WebSocket['onmessage'] = null;
@@ -197,7 +200,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   const under = (data: unknown) => (data && typeof data === 'object' && 'stateVersion' in data ? shuffled({ ...data, rightsVersion: world.rights } as object as JobInSnapshot) : data);
   /** The ticket of each tab: what the person could see when the door gave it. */
   const rightsOf = new WeakMap<Tab, number>();
-  const tells = (tab: Tab, receipt: ReceiptView, rights: number) => { const says = saysOf(receipt); tab.told.set(says, Math.max(rights, tab.told.get(says) ?? 0)); };
+  const tells = (tab: Tab, receipt: ReceiptView, rights: number) => { const says = saysOf(receipt); tab.told.set(says, Math.max(rights, tab.told.get(says) ?? 0)); /* Two tabs of one browser have one list. */ for (const each of tabs) each.news.set(receipt.jobId, (each.news.get(receipt.jobId) ?? 0) + 1); };
   const names = (tab: Tab, { id, stateVersion }: JobInSnapshot) => { tab.named.set(id, Math.max(stateVersion, tab.named.get(id) ?? 0)); };
   /** The boxes of a receipt come in any order. */
   const shuffled = (job: JobInSnapshot): JobInSnapshot => (job.receipt && by.luck(20) ? { ...job, receipt: { ...job.receipt, fields: job.receipt.fields.toReversed() } } : job);
@@ -228,7 +231,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   function drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } }
 
   function open(): Tab {
-    const tab = { dead: false, heard: new Map(), named: new Map(), hinted: new Map(), counted: new Map(), atLoss: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
+    const tab = { dead: false, heard: new Map(), named: new Map(), hinted: new Map(), counted: new Map(), atLoss: new Map(), news: new Map(), doubted: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
     if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
     tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
     const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });

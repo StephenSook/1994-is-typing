@@ -10,6 +10,8 @@ export default {
     typing: "Старата програма пише",
     checking: "Проверка на файла",
     saved: "Записано",
+    saved_at: "Записано в {time}",
+    saved_on: "Записано на {date} в {time}",
     refused: "Старата програма отказа",
     conflict: "Някой промени записа",
     unsure: "Няма потвърждение",

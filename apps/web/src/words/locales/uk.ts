@@ -10,6 +10,8 @@ export default {
     typing: "Стара програма вводить дані",
     checking: "Перевіряємо файл",
     saved: "Збережено",
+    saved_at: "Збережено о {time}",
+    saved_on: "Збережено {date} о {time}",
     refused: "Стара програма відмовила",
     conflict: "Хтось змінив запис",
     unsure: "Не вдалося підтвердити",

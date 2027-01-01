@@ -277,7 +277,7 @@ export type PhoneModel = ReturnType<typeof usePhone>;
 
 /** What the phone says about one entry. Only the store and the database's own answers decide it. */
 export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed): Omit<ReturnType<Said['status']>, 'key'> & {
-  key: ReturnType<Said['status']>['key'] | 'unknown' | 'dropped'; /** Saved or undone, and its receipt can no longer be shown. */ marked?: boolean;
+  key: ReturnType<Said['status']>['key'] | 'unknown' | 'dropped' | /** It was, when this phone heard of it last. */ 'saved_at'; /** Saved or undone, and its receipt can no longer be shown. */ marked?: boolean;
   /** What is wrong with the connection, next to a result that it changes nothing about. */ link?: string;
 } {
   const { t, status } = words;
@@ -297,17 +297,21 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   const said = { ...from, ...(from.key === 'unsure' && { more: unsureHint }), ...(OVER.has(from.key) && { link }) };
   // It was proven while the shop was open. Now its receipt is gone, or this person may not see all of it, and it is saved all the same.
   // The same when it was taken back: then the undo has the proof.
-  // Without a line nobody knows if it is saved at this moment. So the word has the time of its proof beside it, and that stays true.
-  const silent = !!link && !job;
-  const back = ended || silent ? (entry?.kind === 'undo' ? entry : now.mine.find((m) => m.kind === 'undo' && m.of === id))?.proven : undefined;
-  const proven = back ?? entry?.proven;
-  const when = proven === undefined ? '' : words.date(new Date(proven), { ...(new Date(proven).toDateString() !== new Date().toDateString() && { dateStyle: 'medium' }), timeStyle: 'short' });
-  if (proven !== undefined && !practising(now) && (ended || silent ? !job : from.key === 'saved' && !savedBy(now, job))) {
-    const key = back === undefined ? 'saved' as const : 'undone' as const;
-    if (silent && !ended) return { ...said, key, title: `${t(key)} · ${when}`, marked: true, more: undefined, link };
-    return { ...said, key, title: t(key), marked: true, more: `${words.date(new Date(proven), { dateStyle: 'medium', timeStyle: 'short' })}. ${t('noDetails')}` };
+  const silent = ended || (!!link && !job);
+  const certain = (m?: Mine) => (m?.doubt ? undefined : m?.proven);
+  const back = silent ? certain(entry?.kind === 'undo' ? entry : now.mine.find((m) => m.kind === 'undo' && m.of === id)) : undefined;
+  const proven = back ?? certain(entry);
+  // Without a line nobody knows if it is saved at this moment. So the words speak of the time of its proof, and without one they say nothing.
+  if (from.key === 'saved' && link && proven === undefined) return { ...said, key: 'refreshing' as const, title: t('refreshing') };
+  if (proven !== undefined && !practising(now) && (silent ? !job : from.key === 'saved' && (link || !savedBy(now, job)))) {
+    const when = new Date(proven);
+    const date = words.date(when, { dateStyle: 'medium' });
+    const time = words.date(when, { timeStyle: 'short' });
+    const gone = ended || !link ? { marked: true, more: t('noDetails') } : { marked: !savedBy(now, job), more: job && said.more };
+    if (back !== undefined) return { ...said, ...gone, key: 'undone' as const, title: t('undone'), link, more: [`${date}, ${time}`, gone.more].filter(Boolean).join('. ') };
+    if (!silent && !link) return { ...said, ...gone, more: `${date}, ${time}. ${gone.more}` };
+    return { ...said, ...gone, key: 'saved_at' as const, title: when.toDateString() === new Date().toDateString() ? t('saved_at', { time }) : t('saved_on', { date, time }), link };
   }
-  if (when && link && from.key === 'saved') return { ...said, title: `${said.title} · ${when}` };
   if (entry?.gone && !job && !ended) return { ...said, key: 'unsure' as const, title: t('unsure'), more: unsureHint };
   if (!settled(job) && (why !== undefined || ended)) {
     const more = ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined;

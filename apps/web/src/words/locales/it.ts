@@ -10,6 +10,8 @@ export default {
     typing: "Il vecchio programma scrive",
     checking: "Controllo del file",
     saved: "Salvato",
+    saved_at: "Salvato alle {time}",
+    saved_on: "Salvato il {date} alle {time}",
     refused: "Il vecchio programma ha detto di no",
     conflict: "Qualcuno ha modificato questa scheda",
     unsure: "Impossibile confermare",
