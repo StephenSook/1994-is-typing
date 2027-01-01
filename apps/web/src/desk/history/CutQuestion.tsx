@@ -12,15 +12,20 @@ export default function CutQuestion({ now, onNo, onYes }: { now: Now; onNo: () =
   const say = useSay();
   const self = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
-  const [wanted, setWanted] = useState<When>('now');
+  const [wanted, setWanted] = useState<{ when: When; jobId?: string } | undefined>({ when: 'now' });
   useEffect(() => { const back = document.activeElement; first.current?.focus(); return () => { if (back instanceof HTMLElement) back.focus(); }; }, []);
   const free = (when: When) => when === 'now' || !!entryFor(when, now);
-  // The entry can go past the chosen moment while the person thinks.
-  const when = free(wanted) ? wanted : 'now';
+  // The entry can go past the chosen moment while the person thinks. Then nothing is chosen, and the person says it again.
+  const counts = !wanted || entryFor(wanted.when, now) === wanted.jobId;
+  if (!counts) setWanted(undefined);
+  const chosen = counts ? wanted : undefined;
+  const cut = () => { if (chosen) onYes(chosen.when, chosen.jobId); else self.current?.querySelector<HTMLElement>('input:enabled')?.focus(); };
+  // A moment that had the keyboard can be over. The keyboard stays with the question.
+  useEffect(() => { if (document.activeElement === document.body) first.current?.focus(); });
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { e.stopPropagation(); onNo(); }
     if (e.key !== 'Tab') return;
-    const all = [...self.current!.querySelectorAll<HTMLElement>('input:checked, button')];
+    const all = [...self.current!.querySelectorAll<HTMLElement>(chosen ? 'input:checked, button' : 'input:enabled, button')];
     e.preventDefault();
     const at = all.indexOf(document.activeElement as HTMLElement);
     all[(at + (e.shiftKey ? all.length - 1 : 1)) % all.length]?.focus();
@@ -31,10 +36,11 @@ export default function CutQuestion({ now, onNo, onYes }: { now: Now; onNo: () =
       <p id="ask-line">{t('confirmHint')}</p>
       <fieldset className="cut-when">
         <legend className="sr-only">{say('when')}</legend>
-        {MOMENTS.map((m) => <label key={m} data-off={!free(m) || undefined}><input type="radio" name="when" checked={m === when} disabled={!free(m)} onChange={() => setWanted(m)} />{say(WHENS[m])}</label>)}
+        <p role="status">{!chosen && say('when')}</p>
+        {MOMENTS.map((m) => <label key={m} data-off={!free(m) || undefined}><input type="radio" name="when" checked={m === chosen?.when} disabled={!free(m)} onChange={() => setWanted({ when: m, jobId: entryFor(m, now) })} />{say(WHENS[m])}</label>)}
         {MOMENTS.some((m) => !free(m)) && <small>{say('needsEntry')}</small>}
       </fieldset>
-      <div><button type="button" ref={first} onClick={onNo}>{t('buttonLeave')}</button><button type="button" onClick={() => onYes(when, entryFor(when, now))}>{t('buttonCut')}</button></div>
+      <div><button type="button" ref={first} onClick={onNo}>{t('buttonLeave')}</button><button type="button" aria-disabled={!chosen} onClick={cut}>{t('buttonCut')}</button></div>
     </div>
   );
 }
