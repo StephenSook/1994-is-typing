@@ -71,6 +71,7 @@ pub fn whole_book((before, parent): (&View, &BookSource), (after, child): (&View
         if !new.iter().enumerate().all(stays) {
             return Err(reason("rows", &a.file, "a deleted record changed"));
         }
+        // Every text here can be read, also behind a deleted row. `look` has refused the book otherwise.
         let text = |b, row| book::texts_of(b, &a.file, &a.columns, row);
         for (at, p) in new.iter().enumerate().filter(|(_, p)| !p.lives) {
             let quiet = old.get(at).is_some_and(|was| {

@@ -164,7 +164,8 @@ fn a_typed_text_is_never_taken_for_another_kind() {
 }
 
 /// The other direction. A FoxPro table with the texts of dBASE III or dBASE IV in it, with blocks of 64 and of 512 bytes. The head
-/// of the memo file says FoxPro too, so a typed text has to begin with the kind of a FoxPro text, and it does not.
+/// of the memo file says FoxPro too, so a typed text has to begin with the kind of a FoxPro text, and it does not. The reader refused
+/// this before as well. Only the words are new.
 #[test]
 fn a_foxpro_table_does_not_take_the_texts_of_another_kind() {
     for size in [64, 512] {
@@ -210,6 +211,76 @@ fn a_dbase_4_table_is_not_judged() {
         assert_eq!(said(&i, &before, &after), Ok(()));
         for (name, at) in [(TABLE, 98), (TEXTS, 512), (TEXTS, 530)] {
             assert!(said(&i, &before, &harmed(&after, name, at)).is_err(), "{name} {at}");
+        }
+    }
+}
+
+/// Nobody can say either what stands behind a deleted row, so the whole book is refused. No note is lost: there is no answer.
+#[test]
+fn a_text_of_another_form_behind_a_deleted_row_is_refused_too() {
+    for block in [FOXPRO, DBASE4] {
+        let (mut i, mut before, mut after) = save(0x83, block);
+        for book in [&mut before, &mut after] {
+            book.files.get_mut(TABLE).expect("table")[97] = b'*';
+        }
+        let why = Err(format!("file {TEXTS}: {ANOTHER}"));
+        for book in [&after, &harmed(&after, TEXTS, 530)] {
+            assert_eq!(said(&i, &before, book), why);
+        }
+        for kind in ["desk", "import"] {
+            for book in [&before, &harmed(&before, TEXTS, 530)] {
+                i = saves::job_on_the_book(kind, &i, &before, book, &[]);
+                assert_eq!(said(&i, &before, book), why, "{kind}");
+            }
+        }
+    }
+}
+
+/// dBASE IV and FoxPro have blocks of other sizes too. A pointer then leads to another place than the one that we look at, and
+/// an end mark can stand there by chance. The head of the file tells: it counts the blocks up to the end of the file, and with
+/// blocks of 512 bytes that is another number.
+#[test]
+fn a_memo_file_with_blocks_of_another_size_is_refused() {
+    let file = |len: usize, head: [u8; 4], parts: &[(usize, &[u8])]| {
+        let mut d = vec![0; len];
+        d[..4].copy_from_slice(&head);
+        parts.iter().for_each(|(at, part)| d[*at..at + part.len()].copy_from_slice(part));
+        d
+    };
+    let text: &[u8] = b"\xff\xff\x08\0\x09\0\0\0A";
+    let fox: &[u8] = b"\0\0\0\x01\0\0\0\x01A";
+    let cases = [
+        ("dBASE IV, 1024, cut behind its text", 1, 1032, file(1033, [2, 0, 0, 0], &[(20, &[0, 4]), (512, b"\x1a"), (1024, text)])),
+        ("dBASE IV, 1024", 1, 1032, file(2048, [2, 0, 0, 0], &[(20, &[0, 4]), (512, b"\x1a"), (1024, text)])),
+        ("dBASE IV, 1024, nothing said of the size", 1, 1032, file(2048, [2, 0, 0, 0], &[(512, b"\x1a"), (1024, text)])),
+        ("FoxPro, 64", 9, 584, file(5120, [0, 0, 0, 80], &[(7, &[64]), (576, fox), (4608, b"\x1a")])),
+        ("FoxPro, 1024", 1, 1032, file(2048, [0, 0, 0, 2], &[(6, &[4]), (512, b"\x1a"), (1024, fox)])),
+    ];
+    for (name, pointer, at, data) in cases {
+        for (version, texts) in [(0x83, TEXTS), (0xfb, TEXTS), (0xf5, FOXTEXTS)] {
+            // Under the FoxPro name this is about a file that says no size. With a size it is read as a FoxPro file.
+            if version == 0xf5 && data[6..8] != [0, 0] {
+                continue;
+            }
+            let (mut i, mut before, mut after) = save(0x83, b"WORD\x1a\x1a");
+            i.map.side_changes.last_mut().expect("texts").file = texts.into();
+            for book in [&mut before, &mut after] {
+                let mut table = notes(version);
+                *table.iter_mut().rev().nth(1).expect("pointer") = b'0' + pointer;
+                book.files.remove(TEXTS);
+                book.files.extend([(TABLE.into(), table), (texts.into(), data.clone())]);
+            }
+            // The list is made from a file without a text, which can be read.
+            let mut good = before.clone();
+            let whole = good.files.get_mut(texts).expect("texts");
+            whole.truncate(512);
+            whole[..8].copy_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0]);
+            *good.files.get_mut(TABLE).expect("table").iter_mut().rev().nth(1).expect("pointer") = b' ';
+            saves::as_another(&mut i, &[&good]);
+            for book in [&after, &harmed(&after, texts, at)] {
+                let why = "cannot say: the head of the memo file counts other blocks than the file has, so nobody knows where its long texts stand";
+                assert_eq!(said(&i, &before, book), Err(format!("file {texts}: {why}")), "{name}, {version:x}");
+            }
         }
     }
 }

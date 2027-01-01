@@ -201,14 +201,11 @@ pub fn texts_of<'a>(source: &'a BookSource, file: &str, columns: &[Column], row:
     all
 }
 
-/// FoxPro keeps the block size in the memo file, and the kind and length before each text. All big end first.
+/// FoxPro keeps the block size in the memo file (`memo_of` has seen that it is not zero), and the kind and length before each text. All big end first.
 fn fox_memo(file: String, data: &[u8], block: usize, in_header: impl Fn() -> FileError) -> Result<Memo<'_>, FileError> {
     let name = file.as_str();
     let number = |at: usize| data.get(at..at + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize);
     let size = data.get(6..8).map(|b| usize::from(u16::from_be_bytes([b[0], b[1]]))).ok_or_else(|| short(name, data.len()))?;
-    if size == 0 {
-        return Err(bad(name, 6, "the memo block size is zero"));
-    }
     let start = block.checked_mul(size).filter(|s| *s < data.len()).ok_or_else(|| short(name, data.len()))?;
     // The header takes 512 bytes, also when the blocks are smaller than that.
     if start < 512 {
