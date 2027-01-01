@@ -288,7 +288,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       if (!entry || twice !== entry.id) return;
       setTwice(undefined);
       const origin = originOf(entry);
-      post({ ...entry, ...origin, id: numbers.start('add_another'), of: undefined, taken: undefined, tried: undefined, refused: undefined, noted: undefined, sample: undefined }, parts.twice!.mayBeIn(store.get(), session, origin));
+      post({ ...entry, ...origin, id: numbers.start('add_another'), of: undefined, taken: undefined, proven: undefined, tried: undefined, refused: undefined, noted: undefined, sample: undefined }, parts.twice!.mayBeIn(store.get(), session, origin));
     },
     /** Asks what became of it. The number stays, so it can never go in twice. */
     askAgain: () => entry && void run((l) => l.ask(entry.id)),
@@ -328,12 +328,14 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 export type PhoneModel = ReturnType<typeof usePhone>;
 
 /** What the phone says about one entry. Only the store and the database's own answers decide it. */
-export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed) {
+export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed): Omit<ReturnType<Said['status']>, 'key'> & { key: ReturnType<Said['status']>['key'] | 'unknown' | 'dropped'; /** Saved, and its receipt can no longer be shown. */ marked?: boolean } {
   const { t, status } = words;
   const job = jobOf(now, id);
   const page = now.page ?? withAnswers(initial(''), now.answers);
   const entry = now.mine.find((m) => m.id === id);
-  const why = now.failed.get(id) ?? (entry?.refused ? 'refused' : undefined);
+  const failed = now.failed.get(id);
+  // A question that failed takes nothing away from an entry that was proven. It is asked again.
+  const why = failed === UNKNOWN && entry?.proven !== undefined ? undefined : failed ?? (entry?.refused ? 'refused' : undefined);
   const ended = !!entry && shopEnded(now, entry);
   const went = !!(entry?.tried || entry?.taken);
   // Only an entry that never left this phone waits on it.
@@ -342,6 +344,10 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   // Who may not see the old screen cannot look there.
   const unsureHint = now.sees ? t('unsureHint') : t('unsureElse');
   const said = told.key === 'unsure' ? { ...told, more: unsureHint } : told;
+  // It was proven while the shop was open. Now its receipt is gone, or this person may not see all of it, and it is saved all the same.
+  if (entry?.proven !== undefined && !practising(now) && (ended ? !job : told.key === 'unsure' && job?.state === 'saved')) {
+    return { ...said, key: 'saved' as const, title: t('saved'), marked: true, more: `${words.date(new Date(entry.proven), { dateStyle: 'medium', timeStyle: 'short' })}. ${t('noDetails')}` };
+  }
   if (entry?.gone && !job && !ended) return { ...said, key: 'unsure' as const, title: t('unsure'), more: unsureHint };
   if (!settled(job) && (why !== undefined || ended)) {
     const more = ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined;

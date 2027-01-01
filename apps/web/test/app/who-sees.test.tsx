@@ -24,6 +24,7 @@ const saved = (receipt: ReceiptView): JobInSnapshot => ({ id: ID, kind: 'add', s
 const door = (sees: 'everything' | 'no_screen') => async () => Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees });
 /** The person's own words stay, and everything that the shop told is looked at. */
 const told = ({ page: p, answers, typed }: Now) => JSON.stringify([[...p?.jobs.values() ?? []], [...answers.values()], typed, p?.screen && [...p.screen.cells], p?.bytes]);
+const said = (now: { get: () => Now }) => statusOf(now.get(), ID, words, sccv).key;
 const bytes = { t: 'bytes', file: 'CVBCLIEN.DBF', at: 1, hex: '53' } as const;
 
 async function open() {
@@ -83,15 +84,61 @@ it('an answer that was given to somebody who might see more is asked for again',
   line.close();
 });
 
-it.each([401, 403, 404, 410])('a shop that ends with %i leaves nothing of itself on the page, and its entry is "could not tell"', async (status) => {
-  const { now, line, gate, is } = await open();
+it.each([401, 403, 404, 410])('a shop that ends with %i leaves nothing of itself on the page, and what was proven is saved all the same, with its time', async (status) => {
+  const { now, line, gate, is, session } = await open();
   gate.door = async () => new Response(null, { status });
   line.again();
   await is('ended');
   expect(now.get().page).toBeNull();
   expect(told(now.get())).not.toContain(SECRET);
   expect(machineOf(now.get())).toBe('none');
-  expect(statusOf(now.get(), ID, words, sccv).title).toBe('Could not tell');
+  const at = session.mine()[0]!.proven!;
+  const said = statusOf(now.get(), ID, words, sccv);
+  expect(said).toMatchObject({ key: 'saved', title: 'Saved', marked: true });
+  expect(said.more).toBe(`${words.date(new Date(at), { dateStyle: 'medium', timeStyle: 'short' })}. Its details can no longer be shown here.`);
+  line.close();
+});
+
+it('a mark begins with a proof, goes with a newer word, and comes with no value of the book', async () => {
+  const all = phone({ computer: true });
+  const { hear, session, now, line } = all.open();
+  const { gate } = all;
+  await hear(table([], 1));
+  session.remember(mine(undefined, { shopId: all.opened[0], tried: true }));
+  now.set({ mine: session.mine() });
+  const proven = () => session.mine()[0]!.proven;
+  // Saved by the machine's word, and its receipt is about other words.
+  await hear(table([saved({ ...whole, fields: whole.fields.map((f) => (f.key === 'name' ? { ...f, asked: 'X', found: 'X', shown: 'X' } : f)) })], 8));
+  expect([proven(), said(now)]).toEqual([undefined, 'unsure']);
+  await hear({ ...table([saved(whole)], 8), eventNo: 9 } as never);
+  expect(proven()).toBeTypeOf('number');
+  const { values, send, ...rest } = session.mine()[0]!;
+  expect(JSON.stringify([values, send])).toContain('MARIA');
+  expect(JSON.stringify(rest)).not.toContain('MARIA');
+  // Now it was taken back at the desk, and then the shop ends.
+  await hear({ ...table([{ ...saved(whole), state: 'undone', stateVersion: 5 }], 9), eventNo: 10 } as never);
+  expect([proven(), said(now)]).toEqual([undefined, 'undone']);
+  gate.door = async () => new Response(null, { status: 410 });
+  line.again();
+  await vi.waitFor(() => expect(now.get().link).toBe('ended'));
+  expect(said(now)).toBe('unknown');
+  line.close();
+});
+
+it('a change stays saved when the box that it changed is hidden from this person later', async () => {
+  const all = phone({ computer: true });
+  const { hear, session, now, line, newSocket } = all.open();
+  const { gate } = all;
+  await hear(table([], 1));
+  session.remember(mine(undefined, { shopId: all.opened[0], tried: true, kind: 'edit' }));
+  now.set({ mine: session.mine() });
+  const edit = { ...whole, kind: 'edit' as const, rowsBefore: undefined, rowsAfter: undefined };
+  await hear(table([{ ...saved(edit), kind: 'edit' }], 8));
+  expect(said(now)).toBe('saved');
+  gate.door = door('no_screen');
+  await newSocket();
+  await hear({ ...table([{ ...saved({ ...edit, hidden: true, fields: edit.fields.filter((f) => f.key !== 'name') }), kind: 'edit' }], 8), eventNo: 9 } as never);
+  expect(statusOf(now.get(), ID, words, sccv)).toMatchObject({ key: 'saved', marked: true });
   line.close();
 });
 

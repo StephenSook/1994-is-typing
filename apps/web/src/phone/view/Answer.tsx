@@ -30,7 +30,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const { status, job, entry, sample } = phone;
   const [undoing, setUndoing] = useState(false);
   if (!status || !entry) return null;
-  const { key, title, more } = status;
+  const { key, title, more, marked } = status;
   const reason = job?.reason;
   // The browser is full. A new practice book is the only thing here that makes room.
   const unclear = key === 'unsure' || key === 'set_aside';
@@ -60,7 +60,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
-      {(key === 'saved' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} sent={entry.send} />}
+      {(key === 'saved' || key === 'saved_in_browser') && !marked && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} sent={entry.send} />}
       {entry.noted && unclear && <p className="answer-line">{t('noted')}</p>}
 
       {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
@@ -85,7 +85,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && button(t('buttonReload'), () => location.reload(), true)}
       {/* Only an entry that was added can be taken back. While it waits, the machine can start or the line can break, and that does not end it. */}
-      {(key === 'saved' || (undoing && PAUSES.has(key))) && !sample && entry.kind === 'add' && <Undo key={entry.id} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
+      {(key === 'saved' || (undoing && PAUSES.has(key))) && !sample && !marked && entry.kind === 'add' && <Undo key={entry.id} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
     </div>
   );
 }

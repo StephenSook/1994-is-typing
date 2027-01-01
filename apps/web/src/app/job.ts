@@ -21,12 +21,12 @@ const hadIt = (e: Mine, known = 0) => known > 0 || !!e.taken || !!e.gone || e.si
  * names it ends the doubt. `since` stays until then: a receipt up to that version was seen before the doubt, and is no answer to it.
  */
 export function after(e: Mine, what: Happened): Partial<Mine> {
-  const doubt = (known: number): Partial<Mine> => ({ gone: true, tried: true, refused: undefined, since: Math.max(e.since ?? 0, known) });
+  const doubt = (known: number): Partial<Mine> => ({ gone: true, tried: true, proven: undefined, refused: undefined, since: Math.max(e.since ?? 0, known) });
   switch (what.it) {
     case 'goes': return { tried: true };
     case 'answer': return { taken: true, refused: undefined, gone: undefined, since: undefined };
     case 'no': return hadIt(e, what.known) ? doubt(what.known) : { taken: undefined, tried: undefined, refused: true };
     case 'missing': return { asked: (e.asked ?? 0) + 1, ...(hadIt(e, what.known) ? doubt(what.known) : { taken: undefined, tried: undefined, refused: true }) };
-    case 'retry': return { asked: (e.asked ?? 0) + 1, taken: undefined, tried: true, refused: undefined, gone: undefined, ...(hadIt(e) && { since: Math.max(e.since ?? 0, what.known) }) };
+    case 'retry': return { asked: (e.asked ?? 0) + 1, taken: undefined, proven: undefined, tried: true, refused: undefined, gone: undefined, ...(hadIt(e) && { since: Math.max(e.since ?? 0, what.known) }) };
   }
 }

@@ -103,6 +103,9 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   /** The book that each preview was made from. */
   const heads = new Map<string, number>();
   const wrongs: string[] = [];
+  /** Entries whose receipt came to this browser, and the ones that a page showed as Saved with a proof and nothing newer. */
+  const receipted = new Set<string>();
+  const proven = new Set<string>();
   /** Some lines are bad and some are good. */
   const bad = by.of([0.2, 1, 2]);
   const world = { full: false, blind: false, forgets: false, offline: false, faults: true, dying: 0, writes: 0, tellTabs: false, loseAnswers: false };
@@ -177,7 +180,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         // An answer to a question from before the doubt does not end it.
         if (!answer.error && answer.data && id && tab.doubts.get(id) === doubt) tab.doubts.delete(id);
         const said = answer.data as { id?: string; receipt?: ReceiptView } | null;
-        if (said?.receipt && may === !!tab.blind) tab.told.add(saysOf(said.receipt));
+        if (said?.receipt) { receipted.add(said.receipt.jobId); if (may === !!tab.blind) tab.told.add(saysOf(said.receipt)); }
         if (!answer.error && said?.id) tab.heard.set(said.id, Math.max(moment, tab.heard.get(said.id) ?? 0));
         if (name === 'read_job' && !answer.error && answer.data === null) out.set(id!, 'not there');
         // A no to a later send says nothing about the one before.
@@ -191,7 +194,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const known = Math.max(0, page?.jobs.get(id!)?.stateVersion ?? 0, page?.omitted.get(id!) ?? 0, answers.get(id!)?.stateVersion ?? 0, heard?.get(id!) ?? 0);
       if (name === 'read_job' && own?.jobs.has(id!) && named?.taken && named.of === undefined && (world.forgets || (world.faults && by.luck(6)))) {
         happened.add('a shop that did not find it');
-        tab.doubts.set(id!, Math.max(known, tab.doubts.get(id!) ?? 0));
+        proven.delete(id!); tab.doubts.set(id!, Math.max(known, tab.doubts.get(id!) ?? 0));
         stirs++;
         return done({ data: null, error: null });
       }
@@ -288,7 +291,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const { moment, about, event: whole } = wire.pipe.shift()!;
       const less = lessOf(wire.shop, wire.blind);
       const event = less(whole.jobs ? { ...whole, jobs: (whole.jobs as JobInSnapshot[]).map(less) } : whole);
-      for (const { receipt } of [event as unknown as JobInSnapshot, ...(event.jobs as JobInSnapshot[] | undefined) ?? []]) if (receipt) tab.told.add(saysOf(receipt));
+      for (const { receipt } of [event as unknown as JobInSnapshot, ...(event.jobs as JobInSnapshot[] | undefined) ?? []]) if (receipt) { receipted.add(receipt.jobId); tab.told.add(saysOf(receipt)); }
       stirs++;
       wire.seq++;
       if (world.faults && by.luck(5)) continue;
@@ -299,7 +302,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   }
 
   return {
-    world, shops, tabs, kept, late, out, happened, wrongs, live, open, quiet, hear, newShop, die,
+    world, receipted, proven, shops, tabs, kept, late, out, happened, wrongs, live, open, quiet, hear, newShop, die,
     drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } },
     /** Every entry that is in a line to a shop, as text. Only the number of one that was sent stays there, without its words. */
     async lines(): Promise<string[]> {

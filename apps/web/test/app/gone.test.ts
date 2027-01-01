@@ -46,13 +46,13 @@ it('a living shop that no longer knows a saved entry: nobody says Saved, and nob
   next.line.close();
 });
 
-it('a shop that has ended says so: nothing of it stays on the page, and what it had is "could not tell" and not a no', async () => {
+it('a shop that has ended says so: nothing of it stays on the page, and what was proven is saved all the same', async () => {
   const { page, database } = await saved();
   database.read_job = async () => { throw { status: 410, code: 'SHOP_ENDED' }; };
   await expect(page.line.read(ID)).rejects.toThrow();
   expect(page.now.get().link).toBe('ended');
   expect(page.now.get().page).toBeNull();
-  expect(said(page).title).toBe('Could not tell');
+  expect(said(page)).toMatchObject({ key: 'saved', title: 'Saved', marked: true });
   expect(page.session.mine().find((e) => e.id === ID)).not.toMatchObject({ refused: true });
   page.line.close();
 });

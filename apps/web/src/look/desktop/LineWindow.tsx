@@ -17,7 +17,7 @@ const place = (job: JobInSnapshot, mine: boolean, t: Said['t'], year: number | u
 /** The same word as on the phone: Saved only over a receipt that agrees. */
 const wordOf = (job: JobInSnapshot, now: Now): JobInSnapshot['state'] | 'saved_in_browser' | 'read_back' | 'refreshing' => {
   if (job.state !== 'saved') return job.state;
-  if (!savedBy(now, job)) return provenBy(now, job) === 'unsure' ? 'unsure' : 'refreshing';
+  if (!savedBy(now, job)) return provenBy(now, job) !== 'unsure' ? 'refreshing' : now.mine.some((m) => m.id === job.id && m.proven !== undefined) ? 'saved' : 'unsure';
   if (practising(now)) return now.stored?.has(job.id) ? 'saved_in_browser' : 'checking';
   return now.phone.mode === 'old_pc' ? 'read_back' : 'saved';
 };

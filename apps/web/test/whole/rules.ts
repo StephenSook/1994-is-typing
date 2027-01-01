@@ -32,7 +32,7 @@ export const GONE = new Set(['refused', 'undone', 'dropped', 'conflict']);
 /** Words that stand over Saved when the page has something more urgent to say. */
 const LOUDER = new Set(['offline', 'power_cut', 'machine_starting', 'machine_wait', 'refreshing', 'database_asleep']);
 
-export function broken({ shops, live, out, wrongs, written, waits }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
+export function broken({ shops, live, out, wrongs, written, waits, receipted, proven }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
   const all = [...wrongs];
   const say = (rule: string, what: string) => all.push(`${rule}: ${what}`);
   const shopOf = (id: string) => [...shops.values()].find((s) => s.jobs.has(id));
@@ -52,12 +52,18 @@ export function broken({ shops, live, out, wrongs, written, waits }: Browser, wi
     const copies = new Set(copiesOf(now).map((r: ReceiptView) => r.jobId));
     // E. Nothing of another shop is on this page.
     for (const id of new Set([...now.page?.jobs.keys() ?? [], ...now.answers.keys()])) if (!shops.get(now.shopId ?? '')?.jobs.has(id)) say('E', `an entry of another shop is on the page: ${id}`);
-    for (const { id } of now.mine) {
-      const { key } = statusOf(now, id, words, sccv);
+    for (const { id, proven: mark } of now.mine) {
+      const { key, marked } = statusOf(now, id, words, sccv);
+      // L. A mark comes only after a proof, and a proven entry does not become "could not tell" because its receipt had to go.
+      if (mark !== undefined && !(receipted.has(id) && shopOf(id)?.held(id))) say('L', `a mark without a proof before it: ${id}`);
+      if (marked && mark === undefined) say('L', `saved without a proof and without a mark: ${id}`);
+      if (proven.has(id) && ['unknown', 'unsure', 'dropped'].includes(key) && !live().some((t) => t.doubts.has(id)) && shopOf(id)?.holds(id, Math.max(0, ...live().map((t) => t.heard.get(id) ?? 0)))) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
+      if (marked) { if (now.link !== 'ended' && now.sees) say('L', `the details are there and the page says that they are gone: ${id}`); continue; }
       const proof = savedBy(now, jobOf(now, id));
       const saved = key === 'saved';
       // A. Every part of the page says the same, and nothing says Saved while the page waits for a new picture.
       if (saved !== !!proof && !(proof && LOUDER.has(key))) say('A', `the form says ${key} and the rule says ${proof ? 'saved' : 'not saved'}: ${id}`);
+      if (proof) proven.add(id);
       if (receipts.has(id) && !proof) say('A', `the printer has a paper for ${id} and the form says ${key}`);
       if (copies.has(id) && !proof && jobOf(now, id)?.state === 'saved') say('A', `the copies name ${id} and the form says ${key}`);
       if (proof && (!now.page || now.page.needSnapshot)) say('A', `saved while a new picture is needed: ${id}`);

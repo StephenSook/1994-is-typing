@@ -211,6 +211,8 @@ export class Shop {
     this.set(this.jobs.get(id)!, 'saved', { receipt: { jobId: id, place: 'cloud', kind: 'add', rev: this.headRev, device: 'phone', ms: 5, hidden: true, rowsBefore: this.rows.size - 1, rowsAfter: this.rows.size, fields: [] } });
   }
 
+  /** Did the book ever hold them, and did a check say so? */
+  held(id: string) { return !!this.jobs.get(id)?.good.some(([, yes]) => yes); }
   /** Did the book hold exactly these words, and did a check say so, at that moment? */
   holds(id: string, moment: number) {
     return this.jobs.get(id)?.good.findLast(([from]) => from <= moment)?.[1] ?? false;

@@ -37,6 +37,7 @@ export default {
     offlineHint: "Vous pouvez remplir le formulaire.",
     unsureHint: "Regardez l'écran. Est-ce affiché ?",
     unsureElse: "Une personne qui voit l'écran doit regarder.",
+    noDetails: "Les détails ne peuvent plus être affichés ici.",
     practiceHint: "Cette copie reste dans le navigateur.",
     practiceCopy: "Copie d'essai dans votre navigateur",
     practiceOffer: "Le vrai ancien logiciel tourne aussi dans ce navigateur. Aucun magasin ne reçoit votre saisie.",

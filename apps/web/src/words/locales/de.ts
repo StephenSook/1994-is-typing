@@ -37,6 +37,7 @@ export default {
     offlineHint: "Sie können das Formular weiter ausfüllen.",
     unsureHint: "Bitte auf den Bildschirm schauen. Steht es dort?",
     unsureElse: "Jemand, der den Bildschirm sieht, muss nachschauen.",
+    noDetails: "Die Einzelheiten können hier nicht mehr gezeigt werden.",
     practiceHint: "Diese Kopie bleibt im Browser.",
     practiceCopy: "Übungskopie in Ihrem Browser",
     practiceOffer: "Das echte alte Programm kann auch in diesem Browser laufen. Kein Laden bekommt, was Sie schreiben.",

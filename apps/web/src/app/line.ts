@@ -11,6 +11,7 @@ import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';
 import { after, type Happened } from './job';
+import { markOf } from './mark';
 import { jobOf, letGo, settled, versionOf, type Line, type NowStore } from './now';
 import { previews, waitForPreview } from './preview';
 import { OtherRecord, sameRecord } from './reread';
@@ -66,7 +67,18 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     mine();
     const { answers } = now.get();
     if (job.stateVersion >= (answers.get(job.id)?.stateVersion ?? 0)) now.set({ answers: new Map(answers).set(job.id, job) });
+    keepMarks();
   };
+  /** That an entry was proven is a fact of this phone. Its receipt is not, and goes with the right to see it. */
+  function keepMarks() {
+    const all = now.get();
+    let changed = false;
+    for (const entry of all.mine) {
+      const proven = markOf(all, entry, clock.now());
+      if (proven !== entry.proven) { session.know(entry.id, { proven }); changed = true; }
+    }
+    if (changed) mine();
+  }
   const head = () => now.get().page?.headRev ?? 0;
   /** A good answer that was on its way while the book changed can be out of date, and so can one that was asked for before the last doubt. Then the database is asked again. */
   async function fresh(id: string, ask: () => Promise<JobInSnapshot>): Promise<JobInSnapshot> {
@@ -109,6 +121,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (!taken && job.stateVersion > since) { learn(id, { it: 'answer' }); more = true; }
     }
     if (more) mine();
+    keepMarks();
   };
 
   function onDoor(answer: DoorAnswer) {

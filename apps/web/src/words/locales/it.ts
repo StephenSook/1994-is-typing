@@ -37,6 +37,7 @@ export default {
     offlineHint: "Puoi compilare il modulo.",
     unsureHint: "Guarda lo schermo. C'è?",
     unsureElse: "Deve guardare qualcuno che vede lo schermo.",
+    noDetails: "I dettagli non si possono più mostrare qui.",
     practiceHint: "Questa copia resta nel browser.",
     practiceCopy: "Copia di prova nel tuo browser",
     practiceOffer: "Il vero vecchio programma gira anche in questo browser. Nessun negozio riceve ciò che scrivi.",
