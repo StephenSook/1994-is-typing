@@ -9,6 +9,8 @@ use screen::Screen;
 pub(crate) const PATIENCE: u32 = 100;
 /// Looks before we believe that something is wrong. A slow computer can still be drawing.
 const SETTLE: u32 = 8;
+/// The one number `Phase::tries`, taken apart: 1 for each look at this step, and 1,000 for each look at this same wrong screen.
+pub(crate) const SAME: u32 = 1_000;
 /// So often a question may come back at one place.
 const AGAIN: usize = 5;
 
@@ -88,19 +90,20 @@ pub(crate) fn decide(plan: &Plan, memory: &Memory, screen: &Screen, from: Phase)
     let mut now = from;
     // Every `Go` goes forward, so this ends.
     for _ in 0..16 {
-        let (limit, end) = match next(&page, now) {
+        let (looks, same) = (now.tries % SAME, now.tries / SAME);
+        let (same, end) = match next(&page, now) {
             Go(then) => {
                 now = then;
                 continue;
             }
             Do(action, then) => return (action, then),
-            Later(end) => (PATIENCE, end),
-            Soon(end) => (SETTLE, end),
+            Later(end) => (0, end),
+            Soon(end) => (same + 1, end),
         };
-        if now.tries >= limit {
+        if looks >= PATIENCE || same > SETTLE {
             return (not_a_refusal(&page, end, now), DONE);
         }
-        return (Action::Wait, Phase { tries: now.tries + 1, ..now });
+        return (Action::Wait, Phase { tries: looks + 1 + SAME * same, ..now });
     }
     (unsure("the driver lost its way"), DONE)
 }

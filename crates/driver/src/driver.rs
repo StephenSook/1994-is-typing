@@ -1,7 +1,7 @@
 //! The memory that `step` does not have: the last look, the empty form, and the screen on which the last key was pressed.
 use crate::page::{self, Memory};
 use crate::plan::{Plan, is_clock};
-use crate::walk::{self, DONE, PATIENCE, decide};
+use crate::walk::{self, DONE, PATIENCE, SAME, decide};
 use crate::{Action, BEGIN};
 use contract::{FormMap, Job, Phase, Step};
 use screen::Screen;
@@ -23,6 +23,8 @@ pub struct Driver {
     looks: Vec<Screen>,
     /// The screen on which the last key was pressed. The same screen never gets a second key.
     pressed: Option<Screen>,
+    /// The screen of the last decision.
+    seen: Option<Screen>,
     /// Milliseconds that somebody really looked.
     clock: u64,
     last_ms: Option<u64>,
@@ -41,6 +43,7 @@ impl Driver {
             memory: Memory::default(),
             looks: Vec::with_capacity(2),
             pressed: None,
+            seen: None,
             clock: 0,
             last_ms: None,
             still_since: 0,
@@ -80,6 +83,10 @@ impl Driver {
     fn decide(&mut self, screen: &Screen) -> Action {
         if let Some(read) = walk::read_right(&self.plan, &self.memory, screen, self.phase) {
             self.memory.good = Some((screen.clone(), read));
+        }
+        // On another screen the program went on, so the looks at the wrong one begin again. The looks at the step go on.
+        if self.seen.replace(screen.clone()).is_some_and(|before| self.moved(&before, screen)) {
+            self.phase.tries %= SAME;
         }
         let (action, then) = decide(&self.plan, &self.memory, screen, self.phase);
         // The form was accepted in this very look.

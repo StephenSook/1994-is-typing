@@ -266,3 +266,35 @@ fn no_reason_holds_what_a_person_typed() {
         assert!(reason(&end).contains("ja existe. outro (s/n)?"), "{end:?}");
     }
 }
+
+/// Recorded pages. A slow computer shows the form for a while, and then it draws the question letter by letter.
+#[test]
+fn a_half_drawn_question_gets_its_time() {
+    let mut w = Watch::sccv();
+    w.walk(&to_the_save_question()[..2]);
+    // More than a second in which nothing is wrong: the program looks for the number in its book.
+    let searching = recorded(1605).at(24, 0);
+    for _ in 0..150 {
+        assert_eq!(w.see(&searching), Action::Wait);
+    }
+    // Half of the question, with the cursor behind it. It stands still for a moment.
+    let half = recorded(1831).put(23, 27, &" ".repeat(40)).at(23, 27);
+    for _ in 0..15 {
+        assert_eq!(w.see(&half), Action::Wait);
+    }
+    assert_eq!(w.until(&recorded(1831)), Action::Key(text("S")));
+
+    // Two wrong screens in turns do not keep it for ever.
+    let mut w = Watch::sccv();
+    w.walk(&to_the_save_question()[..2]);
+    let since = w.now;
+    let other = half.clone().put(23, 15, "ada").at(23, 27);
+    let mut end = Action::Wait;
+    for i in 0..5_000 {
+        end = w.see(if i / 20 % 2 == 0 { &half } else { &other });
+        if end != Action::Wait {
+            break;
+        }
+    }
+    assert!(matches!(end, Action::Refuse(_)) && w.now - since < 40_000, "{end:?} {}", w.now - since);
+}
