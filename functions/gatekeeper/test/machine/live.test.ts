@@ -1,6 +1,7 @@
 // The whole way with the real old program. It needs Docker with the image `1994-machine` (machine/build.sh), PostgreSQL 17 and
 // `make wasm`: `pnpm --filter gatekeeper test:machine`.
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { DoorAnswer, LiveEvent } from '@1994/contract';
 import { unpack } from '@1994/lambda/copy';
 import { database, type Database } from '../real/walk.ts';
 import { here } from './here.ts';
@@ -46,6 +47,43 @@ test('one_customer: from the phone of a guest into the file of the old program',
   await shop.wake(two[0]!);
   expect((await Promise.all(two.map((i) => shop.ends(i)))).map((j) => [j.state, j.receipt?.changedRowKey])).toEqual([['saved', '24'], ['saved', '25']]);
   expect(h.made.length).toBe(1);
+}, 300_000);
+
+test('an open page sees the old screen while it types, and then Saved', async () => {
+  const shop = await h.guest();
+  let door = await shop.door();
+  for (const until = Date.now() + 60_000; door.status === 202 && Date.now() < until; door = await shop.door()) await new Promise((r) => setTimeout(r, 300));
+  const at = DoorAnswer.parse(door.body);
+  if (at.source !== 'aws') throw Error(at.source);
+  const line = new WebSocket(at.url.replace('wss:', 'ws:'), ['lambda-microvms']);
+  const events: LiveEvent[] = [];
+  const wrong: unknown[] = [];
+  line.onmessage = ({ data }) => {
+    // This needs the contract of the branch `lane/rules`: `rightsVersion` and the newer receipt.
+    const read = LiveEvent.safeParse(JSON.parse(String(data)));
+    if (read.success) events.push(read.data); else wrong.push(JSON.stringify(read.error.issues).slice(0, 300));
+  };
+  await new Promise((done, no) => { line.onopen = done; line.onerror = no; });
+  const id = await shop.add('SAMPLE, IRIS INGA');
+  line.send(JSON.stringify({ t: 'look' }));
+  await shop.ends(id);
+  await new Promise((r) => setTimeout(r, 1500));
+  expect(wrong).toEqual([]);
+  expect(h.ended).toEqual([]);
+  expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
+  const states = events.flatMap((e) => (e.t === 'snapshot' ? e.jobs.filter((j) => j.id === id).map((j) => j.state) : []));
+  expect(states.filter((s, i) => s !== states[i - 1])).toEqual(['waiting', 'typing', 'checking', 'saved'].slice(-new Set(states).size));
+  expect(states.at(-1)).toBe('saved');
+  const screens = events.flatMap((e) => (e.t === 'screen' && e.full ? [Buffer.from(e.cells, 'base64').toString('latin1')] : []));
+  expect(screens.some((s) => s.includes('SAMPLE, IRIS INGA'))).toBe(true);
+  // Box by box while it types, and not only the full form at the end. The letters of one box come faster than we look.
+  expect(screens.some((s) => s.includes('SAMPLE, IRIS INGA') && !s.includes('RUA DO EXEMPLO'))).toBe(true);
+
+  const gone = new Promise((done) => { line.onclose = done; });
+  const hook = h.docker('port', h.made.at(-1)!, '9000/tcp').split(':').at(-1);
+  await fetch(`http://127.0.0.1:${hook}/aws/lambda-microvms/runtime/v1/terminate`, { method: 'POST' });
+  await gone;
+  expect(events.at(-1)).toMatchObject({ t: 'power', state: 'stopped' });
 }, 300_000);
 
 test('reply_lost_after_publish_makes_one_row', async () => {

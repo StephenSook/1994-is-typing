@@ -42,7 +42,9 @@ export async function here(db: Database) {
     if (path.startsWith('/data/')) {
       if (/give_up|report_failure/.test(path)) ended.push(`${path.split('/').at(-1)}: ${JSON.parse(body.toString()).reason}`);
       const r = await fetch(`${db.url}/${path.slice(6)}`, { method: 'POST', headers: { apikey: String(req.headers.apikey), 'content-type': 'application/json' }, body });
-      return say(r.status, await r.text());
+      const text = await r.text();
+      if (!r.ok) ended.push(`${path.split('/').at(-1)}: ${r.status} ${text}`);
+      return say(r.status, text);
     }
     const r = path.startsWith('/checker') ? await c.checker(JSON.parse(body.toString())) : await c.gate(path.replace(/^\/gate/, ''), JSON.parse(body.toString()));
     return say(r.status, JSON.stringify(r.body));
