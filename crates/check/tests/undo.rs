@@ -21,6 +21,7 @@ const REAL: [&str; 19] = [
 type Answer = Result<String, &'static str>;
 /// What is wrong, and how to say it in the input.
 type Wrong<'a> = (&'a str, &'a dyn Fn(&mut Value));
+type Harm<'a> = (&'a str, &'a dyn Fn(&mut BookSource));
 
 /// The undo of the add in `add`, which left the book `published`. The head came `later` revisions after it.
 fn undo(add: &Input, published: &BookSource, head: &BookSource, undone: &BookSource, later: u32, change: impl Fn(&mut Value)) -> Answer {
@@ -50,7 +51,10 @@ fn undo(add: &Input, published: &BookSource, head: &BookSource, undone: &BookSou
         .map(|a| {
             assert!(a.row_changes.added.is_empty() && a.row_changes.changed.is_empty());
             assert_eq!((a.row_changes.deleted.len(), a.diff.rows_before - a.diff.rows_after), (1, 1));
-            a.row_changes.deleted[0].key.clone()
+            assert!(a.records.added.is_empty() && a.records.changed.is_empty());
+            let [gone] = &a.records.deleted[..] else { panic!("one record") };
+            assert_eq!((&gone.key, &gone.values), (&typed.file_row_key, &typed.asked));
+            gone.key.clone()
         })
         .map_err(|e| e[0].code)
 }
@@ -244,7 +248,7 @@ fn an_undo_leaves_the_rows_of_every_other_table_alone() {
     // The memo file may change. The texts in it that a row points to may not.
     add.map.side_changes.push(allow("SAMPLE.DBT", SideKind::Memo));
     assert_eq!(undo(&add, &published, &head, &undone, 4, as_it_is), Ok("23".into()));
-    let changes: [(&str, &dyn Fn(&mut BookSource)); 6] = [
+    let changes: [Harm; 6] = [
         ("a changed row", &|b| file(b, sample::DBF)[134] = b'S'),
         ("a deleted row is back", &|b| file(b, sample::DBF)[170] = b' '),
         ("another word in a deleted row", &|b| file(b, sample::DBF)[174] = b'G'),

@@ -1,6 +1,6 @@
 //! Replay just the changed ranges of the captured files on the clean books.
 //! Both hashes and the expected field bytes came from the captures, independently of the reader.
-use check::{Input, book_sha, check};
+use check::{Answer, Input, book_sha, check};
 use contract::{BookSource, ProgramManifest, Vals};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -136,25 +136,36 @@ pub fn edit_of(id: &str, field: &str, old: &str, new: &str) -> (Input, BookSourc
 }
 
 /// A job about the whole book, with the rows that changed: first the new ones, then the ones that are gone.
+/// A restore goes back to `after`, which was revision 0 as well.
 #[allow(dead_code)]
-pub fn whole_book(kind: &str, input: &Input, before: &BookSource, after: &BookSource, keys: &[&str]) -> Result<(), &'static str> {
+pub fn on_the_book(kind: &str, input: &Input, before: &BookSource, after: &BookSource, keys: &[&str]) -> Result<Answer, &'static str> {
     let mut i = serde_json::to_value(input).expect("input");
     let sha = book_sha(&after.files);
     let others: Vec<_> = after.files.iter().filter(|(n, b)| **n != input.map.file && before.files[*n] != **b).map(|(n, _)| n).collect();
     let job = i["job"].as_object_mut().expect("job");
     job.retain(|k, _| ["id", "deviceId", "shopId", "place", "placeVersion"].contains(&k.as_str()));
     let version = job["placeVersion"].as_u64().expect("version");
-    let more = if kind == "desk" { json!({"sessionId": "visit"}) } else { json!({"uploadSha": sha, "expectedHead": 0}) };
+    let (more, proof) = match kind {
+        "desk" => (json!({"sessionId": "visit"}), json!({"changedRowKeys": keys})),
+        "restore" => (json!({"targetRev": 0, "expectedHead": 0}), json!({"sameAsRev": 0})),
+        _ => (json!({"uploadSha": sha, "expectedHead": 0}), json!({"changedRowKeys": keys, "newPlaceVersion": version + 1})),
+    };
     job.extend(more.as_object().expect("object").clone());
     job.insert("kind".into(), kind.into());
     let mut draft = json!({
-        "kind": kind, "jobId": job["id"], "place": job["place"], "parentRev": 0, "ms": 1,
-        "sha": sha, "otherFilesChanged": others, "changedRowKeys": keys
+        "kind": kind, "jobId": job["id"], "place": job["place"], "parentRev": 0, "ms": 1, "sha": sha, "otherFilesChanged": others
     });
-    if kind == "import" {
-        draft["newPlaceVersion"] = (version + 1).into();
-    }
+    draft.as_object_mut().expect("draft").extend(proof.as_object().expect("proof").clone());
     i["draft"] = draft;
     i["parentSha"] = book_sha(&before.files).into();
-    check(&serde_json::from_value(i).expect("input"), before, after, None).map(drop).map_err(|e| e[0].code)
+    let target = (kind == "restore").then_some(&after.files);
+    if target.is_some() {
+        i["targetRev"] = 0.into();
+    }
+    check(&serde_json::from_value(i).expect("input"), before, after, target).map_err(|e| e[0].code)
+}
+
+#[allow(dead_code)]
+pub fn whole_book(kind: &str, input: &Input, before: &BookSource, after: &BookSource, keys: &[&str]) -> Result<(), &'static str> {
+    on_the_book(kind, input, before, after, keys).map(drop)
 }

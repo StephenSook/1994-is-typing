@@ -2,11 +2,13 @@
 mod indexes;
 mod keys;
 mod own;
+mod records;
 mod rows;
 mod typed;
 mod undo;
 mod values;
 pub use own::MachineDays;
+pub use records::{FormRecord, Record, Records, records};
 pub use undo::Undoes;
 pub use values::{display, fits};
 
@@ -51,6 +53,8 @@ pub struct Answer {
     pub unchanged: u32,
     pub diff: Diff,
     pub row_changes: rows::Changes,
+    /// The same rows by the fields of the form. For the server only, because hidden fields are in here too.
+    pub records: Records,
     pub receipt: ReceiptDraft,
 }
 
@@ -203,6 +207,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         table_sha: map.text.storage.table_sha.clone(),
         unchanged,
         diff,
+        records: records::of_changes(map, &row_changes),
         row_changes,
         receipt,
     })
