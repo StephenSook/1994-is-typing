@@ -197,6 +197,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       pc = ready ?? await computer(parent.files);
       await pc.type(plan);
       const files = await take(pc, parent.files);
+      const machineDays = await pc.days();
       pc.end();
       pc = undefined;
       powered();
@@ -208,7 +209,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       const draft = draftFor(job, parent, files, sha, shown, Math.round(performance.now() - started));
       const strange = draft.otherFilesChanged.find((name) => !allowed.has(name));
       if (strange) throw new Refusal('files', strange, 'this file must not change');
-      const verdict = checker.check({ job, map, parentRev: parent.rev, parentSha: parent.sha, draft }, parent.files, files);
+      const verdict = checker.check({ job, map, parentRev: parent.rev, parentSha: parent.sha, machineDays, draft }, parent.files, files);
       if (verdict.sha !== sha) throw new Refusal('sha', map.file, 'the checker counted another book');
 
       const rev = parent.rev + 1;

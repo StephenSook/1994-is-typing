@@ -5,8 +5,8 @@
 import { onMenu, openCustomer, Stop, typeCustomer, type Frame, type Pc, type Plan, type Tell } from './driver';
 
 export type Files = [name: string, bytes: Uint8Array][];
-export interface Start { engine: string; wasm: WebAssembly.Module; files: Files; today: string }
-export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' } | { op: 'rest' } | { op: 'off' };
+export interface Start { engine: string; wasm: WebAssembly.Module; files: Files; today: string; seconds: number }
+export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' } | { op: 'nights' } | { op: 'rest' } | { op: 'off' };
 export type Answer =
   | { t: 'frame'; cells: Uint8Array; colours: Uint8Array; cursor: [number, number] }
   | { t: 'tell'; step: Parameters<Tell>[0] }
@@ -61,10 +61,21 @@ const sleepers = new Set<{ until: number; wake: () => void }>();
 function tick() {
   const now = performance.now();
   for (const s of sleepers) if (now >= s.until) { sleepers.delete(s); s.wake(); }
+  watchClock();
   if (filming && now - shownAt >= 33) { shownAt = now; show(); }
 }
 const sleep = (ms: number) => new Promise<void>((wake) => { sleepers.add({ until: performance.now() + ms, wake }); setTimeout(tick, ms + 1); });
 const word = (at: number) => M.HEAPU8[base + at]! | (M.HEAPU8[base + at + 1]! << 8);
+
+/** How often midnight came for the old computer. Its clock counts up from midnight, 18.2 times a second, and goes back to 0. */
+let nights = 0;
+let clock = 0;
+function watchClock() {
+  if (!video) return;
+  const now = word(0x46c) + word(0x46e) * 65536;
+  if (now < clock) nights++;
+  clock = now;
+}
 
 /** The engine's file knows three ways to be loaded. This is the second one, and it leaves the file as it is. */
 async function loadEngine(url: string): Promise<Load> {
@@ -79,10 +90,11 @@ async function loadEngine(url: string): Promise<Load> {
   return load;
 }
 
-async function start({ engine, wasm, files, today }: Start) {
+async function start({ engine, wasm, files, today, seconds }: Start) {
   const load = await (engineOnce ??= loadEngine(engine));
   const own = session = `practice ${++count}`;
-  base = video = 0;
+  base = video = nights = 0;
+  clock = Math.max(0, seconds - 10) * 18.2; // so a midnight while it starts counts too
   // A computer that was switched off gets no answer any more, so it sleeps for good and its memory is given back.
   loop.port2.onmessage = (e: MessageEvent<{ sessionId: string }>) => {
     if (e.data.sessionId !== session) return;
@@ -191,6 +203,7 @@ const jobs = {
   type: (ask: Extract<Ask, { op: 'type' }>) => typeCustomer(pc, ask.plan, (step) => { say({ t: 'tell', step }); }),
   open: (ask: Extract<Ask, { op: 'open' }>) => openCustomer(pc, ask.plan),
   files: async (): Promise<Files> => M.FS.readdir(BOOK).filter((n) => !/^\.\.?$/.test(n)).map((n) => [n, M.FS.readFile(`${BOOK}/${n}`)]),
+  nights: async () => { watchClock(); return nights; },
   off: async () => { session = ''; filming = resting = false; },
   rest: async () => { resting = true; tell('wc-pause'); },
 };
