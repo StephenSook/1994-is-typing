@@ -64,6 +64,7 @@ pub fn again<T>(longest: Duration, mut ask: impl FnMut() -> Result<T, Fail>) -> 
     }
 }
 
+#[derive(Clone)]
 pub struct Https {
     orders: Orders,
     runner: u32,

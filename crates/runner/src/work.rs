@@ -6,6 +6,8 @@ use crate::book::{self, BookError};
 use crate::cloud::{Cloud, Fail, again};
 use crate::draft::{self, Saved};
 use crate::emulator::{Emulator, Starter, Web};
+use crate::keyboard::{self, Frame};
+use crate::live::Show;
 use crate::typist::{Steps, Stopped, drive};
 use check::Files;
 use contract::{FormMap, Job, ProgramManifest, ReceiptDraft, ScreenEvidence};
@@ -14,6 +16,7 @@ use jiff::{Timestamp, tz::TimeZone};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// A lost answer is asked for again this long. The entry stays held, and the next machine goes on if this one never hears more.
@@ -86,12 +89,15 @@ struct Loaded {
     manifest: ProgramManifest,
     fixed: Files,
     book: Files,
+    /// The table that the screen is written in, for somebody who draws it.
+    letters: String,
     old: Emulator,
 }
 
 pub struct Machine<C> {
     cloud: C,
     place: Place,
+    show: Arc<Show>,
     reservation_id: String,
     /// Nothing was typed into it yet.
     clean: Option<Loaded>,
@@ -106,8 +112,8 @@ pub enum Line {
 }
 
 impl<C: Cloud> Machine<C> {
-    pub fn new(cloud: C, place: Place, reservation_id: String) -> Self {
-        Self { cloud, place, reservation_id, clean: None }
+    pub fn new(cloud: C, place: Place, show: Arc<Show>, reservation_id: String) -> Self {
+        Self { cloud, place, show, reservation_id, clean: None }
     }
 
     /// Loads the book, starts the old program and says so. The database gives out no entry before that.
@@ -122,6 +128,15 @@ impl<C: Cloud> Machine<C> {
                 Err(e) => return Err(e.into()),
                 Ok(_) => return Ok(()),
             }
+        }
+    }
+
+    /// One look at the program that waits at its menu, for the pages that are open.
+    pub fn glance(&mut self) {
+        if let Some(l) = &mut self.clean
+            && let Ok(frame) = keyboard::look(&mut l.old.web)
+        {
+            self.show.screen(&frame, &l.letters);
         }
     }
 
@@ -144,9 +159,11 @@ impl<C: Cloud> Machine<C> {
                 eprintln!("claim: not read");
                 break;
             };
+            self.show.changed();
             if let Err(why) = self.entry(&claim) {
                 self.end(&claim, &why);
             }
+            self.show.changed();
             // The next one waits for this start, and a person sees the screen of a program that is ready.
             self.clean = None;
             if self.load() == Err(Stopped::NotOurs) {
@@ -168,7 +185,8 @@ impl<C: Cloud> Machine<C> {
         let object = again(PATIENCE, || self.cloud.read(&head.object))?;
         let book = book::unpack_known(&object, &head.sha)?;
         let old = open(&self.place, &self.place.work.join("book"), &manifest, &fixed, &book, &head.time_zone)?;
-        self.clean = Some(Loaded { head, manifest, fixed, book, old });
+        let letters = letters(&manifest);
+        self.clean = Some(Loaded { head, manifest, fixed, book, letters, old });
         Ok(())
     }
 
@@ -197,7 +215,7 @@ impl<C: Cloud> Machine<C> {
             _ => Stopped::Entry("the driver did not begin".into()),
         })?;
         let (began, start) = (Instant::now(), day(&loaded.head.time_zone)?);
-        let mut a_try = Try { cloud: &self.cloud, place: &self.place, claim, loaded, kept: None };
+        let mut a_try = Try { cloud: &self.cloud, place: &self.place, show: &self.show, claim, loaded, kept: None };
         let seen = drive(&map, &mut driver, &mut a_try)?;
         let (l, Some((files, end))) = (a_try.loaded, a_try.kept) else { return Err(Stopped::Entry("the files were never kept".into())) };
         // The second program is not needed any more, and it gives its memory back.
@@ -266,6 +284,12 @@ fn day(zone: &str) -> Result<String, Stopped> {
     Ok(Timestamp::now().to_zoned(zone).strftime("%Y%m%d").to_string())
 }
 
+/// A keyboard setting names the letters too: `po 860` is the Portuguese keyboard with table 860.
+fn letters(manifest: &ProgramManifest) -> String {
+    let number = manifest.start.keyboard.split_whitespace().find(|w| w.bytes().all(|b| b.is_ascii_digit()));
+    format!("cp{}", number.unwrap_or("437"))
+}
+
 fn program(programs: &Path, head: &Head) -> Result<(ProgramManifest, Files), Stopped> {
     let missing = || Stopped::Ours("no_such_program".into());
     let folder = programs.join(&head.program_id);
@@ -296,6 +320,7 @@ fn open(place: &Place, folder: &Path, manifest: &ProgramManifest, fixed: &Files,
 struct Try<'a, C> {
     cloud: &'a C,
     place: &'a Place,
+    show: &'a Show,
     claim: &'a Claim,
     loaded: Loaded,
     /// The files that go to the checker, and the day on which they were taken.
@@ -306,9 +331,13 @@ impl<C: Cloud> Steps for Try<'_, C> {
     fn old(&mut self) -> &mut Web {
         &mut self.loaded.old.web
     }
+    fn shown(&mut self, frame: &Frame) {
+        self.show.screen(frame, &self.loaded.letters);
+    }
     fn start_checking(&mut self) -> Result<(), Stopped> {
         let steps = with(&json!({ "steps": ["open", "fill", "save"] }), self.claim);
         again(PATIENCE, || self.cloud.ask("start_checking", steps.clone()))?;
+        self.show.changed();
         Ok(())
     }
     fn freeze(&mut self) -> Result<(), Stopped> {
@@ -364,7 +393,7 @@ mod tests {
     }
     fn machine(told: Told) -> Machine<Told> {
         let starter = Starter { command: vec![], owner: None, log: PathBuf::new() };
-        Machine::new(told, Place { programs: PathBuf::new(), work: PathBuf::new(), starter }, "r".into())
+        Machine::new(told, Place { programs: PathBuf::new(), work: PathBuf::new(), starter }, Arc::default(), "r".into())
     }
     fn names(m: &Machine<Told>) -> Vec<String> {
         m.cloud.said.borrow().iter().map(|(n, _)| n.clone()).collect()

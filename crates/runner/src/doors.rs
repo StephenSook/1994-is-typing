@@ -23,12 +23,22 @@ impl Asked {
     }
 }
 
+/// Linux can interrupt a read, for example when an emulator ends. That says nothing about the line.
+fn until_heard(mut read: impl FnMut() -> io::Result<usize>) -> io::Result<usize> {
+    loop {
+        match read() {
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            end => return end,
+        }
+    }
+}
+
 /// One plain request. None for anything else, also for one that is too long.
 fn read(line: &mut impl Read) -> Option<Asked> {
     let mut all = Vec::new();
     let mut part = [0; 4096];
     let mut more = |all: &mut Vec<u8>| {
-        let n = line.read(&mut part).ok().filter(|n| *n > 0 && all.len() <= MOST)?;
+        let n = until_heard(|| line.read(&mut part)).ok().filter(|n| *n > 0 && all.len() <= MOST)?;
         all.extend(&part[..n]);
         Some(())
     };
@@ -50,6 +60,24 @@ fn read(line: &mut impl Read) -> Option<Asked> {
     Some(Asked { method, path, body: all[end + 4..end + 4 + length].to_vec() })
 }
 
+/// Does this line want the live pages? It only looks, so whoever serves it still reads the whole request.
+fn wants_live(line: &TcpStream) -> bool {
+    let mut first = [0; 9];
+    // The head comes in one piece, and who sends it in crumbs is no page of ours.
+    line.set_read_timeout(Some(Duration::from_secs(5))).is_ok()
+        && matches!(until_heard(|| line.peek(&mut first)), Ok(9))
+        && first == *b"GET /live"
+}
+
+/// The port of the page: a live line goes to `live`, everything else gets an answer.
+pub fn page(
+    port: u16,
+    live: impl Fn(TcpStream) + Send + Sync + 'static,
+    answer: impl Fn(Asked) -> u16 + Send + Sync + 'static,
+) -> io::Result<u16> {
+    each(port, move |line| if wants_live(&line) { live(line) } else { drop(serve(line, &answer)) })
+}
+
 fn serve(mut line: TcpStream, answer: &impl Fn(Asked) -> u16) -> io::Result<()> {
     line.set_read_timeout(Some(Duration::from_secs(5)))?;
     line.set_write_timeout(Some(Duration::from_secs(5)))?;
@@ -57,15 +85,19 @@ fn serve(mut line: TcpStream, answer: &impl Fn(Asked) -> u16) -> io::Result<()> 
     write!(line, "HTTP/1.1 {status} \r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}")
 }
 
-/// Listens from now on. Each request has its own thread, so a slow one holds up nobody.
 pub fn listen(port: u16, answer: impl Fn(Asked) -> u16 + Send + Sync + 'static) -> io::Result<u16> {
+    each(port, move |line| drop(serve(line, &answer)))
+}
+
+/// Listens from now on. Each line has its own thread, so a slow one holds up nobody.
+fn each(port: u16, take: impl Fn(TcpStream) + Send + Sync + 'static) -> io::Result<u16> {
     let here = TcpListener::bind(("0.0.0.0", port))?;
     let port = here.local_addr()?.port();
-    let answer = Arc::new(answer);
+    let take = Arc::new(take);
     std::thread::spawn(move || {
         for line in here.incoming().flatten() {
-            let answer = answer.clone();
-            std::thread::spawn(move || serve(line, &*answer));
+            let take = take.clone();
+            std::thread::spawn(move || take(line));
         }
     });
     Ok(port)

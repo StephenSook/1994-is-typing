@@ -7,6 +7,7 @@ pub mod doors;
 pub mod draft;
 pub mod emulator;
 pub mod keyboard;
+pub mod live;
 pub mod ticket;
 pub mod typist;
 pub mod work;

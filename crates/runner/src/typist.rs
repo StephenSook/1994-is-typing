@@ -1,6 +1,6 @@
 //! Looks at the old screen, asks the driver for the next key and presses it. What a key is for, only the driver knows.
 
-use crate::keyboard::{self, Memory, OldError};
+use crate::keyboard::{self, Frame, Memory, OldError};
 use contract::{FormMap, Key, ScreenEvidence};
 use driver::{Action, Driver};
 use screen::ScreenError;
@@ -17,6 +17,8 @@ const LOOK: Duration = Duration::from_millis(15);
 pub trait Steps {
     type Old: Memory;
     fn old(&mut self) -> &mut Self::Old;
+    /// Every look at the old screen, for the pages that are open.
+    fn shown(&mut self, frame: &Frame);
     /// Right after the save key.
     fn start_checking(&mut self) -> Result<(), Stopped>;
     /// The form is gone. Keep the files as they are now.
@@ -60,10 +62,15 @@ pub fn drive(map: &FormMap, driver: &mut Driver, steps: &mut impl Steps) -> Resu
             return Err(Stopped::Entry("the old program took too long".into()));
         }
         std::thread::sleep(LOOK);
-        let screen = match keyboard::look(steps.old())?.screen(&letters.screen) {
-            Ok(screen) => screen,
+        let frame = match keyboard::look(steps.old()) {
+            Ok(frame) => frame,
             // A picture, or half a change of the mode. The driver gives up by itself when the text does not come.
-            Err(ScreenError::UnknownMode { .. }) => continue,
+            Err(OldError::Screen(ScreenError::UnknownMode { .. })) => continue,
+            Err(e) => return Err(e.into()),
+        };
+        steps.shown(&frame);
+        let screen = match frame.screen(&letters.screen) {
+            Ok(screen) => screen,
             Err(e) => return Err(OldError::Screen(e).into()),
         };
         match driver.see(&screen, began.elapsed().as_millis() as u64) {
