@@ -268,10 +268,13 @@ fn reason(end: &Action) -> String {
 /// The real form of Alankar with DRAWN windows. Danger is what the window says, and not what a person typed beside it.
 #[test]
 fn only_the_window_can_be_dangerous() {
-    let values = sample_with("alankar", &[("address", "7 Post Office Road"), ("name", "ERASE, MARIA"), ("phone", "erase")]);
+    let values = sample_with("alankar", &[("address", "Post Office Road"), ("name", "ERASE, MARIA"), ("phone", "erase")]);
     let (mut w, full) = drawn_form("alankar", &values);
     assert_eq!(w.until(&save_window(&full, 0)), Action::Key(RIGHT));
     // The same words inside the window, over boxes that were read right.
+    let (mut w, _) = drawn_form("alankar", &values);
+    let end = w.until(&window(&full, (9, 18), 44, "- Confirm", &["Delete ERASE, MARIA ?", "", "[Save]  [Cancel]", ""]));
+    assert!(reason(&end).contains("delete ... ?"), "{end:?}");
     for words in ["Delete this record ?", "Post it now ?"] {
         let (mut w, _) = drawn_form("alankar", &values);
         let end = w.until(&window(&full, (9, 18), 44, "- Confirm", &[words, "", "[Save]  [Cancel]", ""]));
@@ -339,7 +342,7 @@ fn a_half_drawn_question_gets_its_time() {
             break;
         }
     }
-    assert!(matches!(end, Action::Refuse(_)) && w.now - since < 40_000, "{end:?} {}", w.now - since);
+    assert!(matches!(end, Action::Refuse(_)) && (8_000..40_000).contains(&(w.now - since)), "{end:?} {}", w.now - since);
 }
 
 /// DRAWN list of the cash register. Its empty line shows zeros, and a zero typed over a zero changes nothing.
@@ -386,6 +389,10 @@ fn a_number_that_exists_is_not_taken() {
     let end = w.until(&other(form));
     assert!(matches!(&end, Action::Refuse(why) if why.contains("does not take the value in the box 'number'")), "{end:?}");
     assert!(!reason(&end).contains("banco do exemplo"));
+    // What stands in a box can be about another person. It is never told, also when the program writes beside it.
+    let (mut w, form) = typed();
+    let end = w.until(&other(form).put(10, 2, "Erro"));
+    assert!(reason(&end).contains("erro") && !reason(&end).contains("banco do exemplo"), "{end:?}");
     // Only numbers stand there. Some programs fill those by themselves, so this is no sure refusal.
     let (mut w, form) = typed();
     unsure(&w.until(&form.put(11, 35, "  7").at(14, 45)), "does not take the value in the box 'number'");
