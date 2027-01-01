@@ -19,9 +19,37 @@ describe('what_really_happened_after_a_cut', () => {
     const story = run(shot('asked', busy('typing', 2)), shot('stopped', busy('typing', 2), off), shot('ready', busy('typing', 3)), shot('ready', busy('checking', 4)), shot('ready', saved(5)));
     expect(story).toMatchObject({ at: 'back', end: 'again', book: { rev: 2, rows: 23 }, after: { rev: 3, rows: 24 } });
   });
-  it('checked again and never typed again: the finished file was used', () => {
-    expect(run(shot('asked', busy('checking', 3)), shot('stopped', busy('checking', 3), off), shot('ready', busy('checking', 4)), shot('ready', saved(5))).end).toBe('kept');
+  it('the next machine took it over while it was being checked: the finished file was used', () => {
+    expect(run(shot('asked', busy('checking', 3)), shot('stopped', busy('checking', 3), off), shot('ready', busy('checking', 4), { fence: 2 }), shot('ready', saved(5), { fence: 2 })).end).toBe('kept');
   });
+  it('a finished file is claimed only when the next machine was seen to take it over', () => {
+    // Saved by the first machine right before it stopped, and heard only after the start.
+    expect(run(shot('asked', busy('checking', 3)), shot('stopped', busy('checking', 3), off), shot('ready', saved(4), { fence: 2 })).end).toBe('later');
+    expect(run(shot('asked', busy('checking', 3)), shot('stopped', busy('checking', 3), off), shot('ready', saved(5), { fence: 2 })).end).toBe('later');
+    // From typing to checking is the usual way, also for the first machine.
+    expect(run(shot('asked', busy('typing', 2)), shot('stopped', busy('typing', 2), off), shot('ready', busy('checking', 3), { fence: 2 }), shot('ready', saved(4), { fence: 2 })).end).toBe('later');
+  });
+  const told = () => run(shot('asked', busy('typing', 2)), shot('stopped', busy('typing', 2), off), shot('ready', busy('typing', 3)), shot('ready', saved(5)));
+  it('an entry that was taken back later is no longer said to be in the file', () => {
+    const undone = { ...saved(6), state: 'undone' } as JobInSnapshot;
+    const story = follow(told(), shot('ready', undone, { headRev: 4 }), form)!;
+    expect(story).toMatchObject({ end: 'undone', after: { rev: 4 } });
+    // Put back once more: the old sentence is wrong again, and this page has no better one.
+    expect(follow(story, shot('ready', saved(7), { headRev: 5 }), form)).toMatchObject({ over: true });
+    expect(follow(told(), shot('ready', undefined, { headRev: 9 }), form)).toMatchObject({ over: true });
+  });
+  it('a story ends with its shop, and only a new cut begins another', () => {
+    const other = { ...shot('ready', undefined), shopId: id(77) };
+    const over = follow(told(), other, form)!;
+    expect(over).toMatchObject({ over: true });
+    expect(follow(over, { ...other, page: null }, form)).toMatchObject({ over: true });
+    expect(follow(over, { ...shot('asked', busy('typing', 2)), shopId: id(77) }, form)).toMatchObject({ at: 'asked', seen: { job: { id: id(3) } } });
+    expect(follow(over, { ...shot('asked', busy('typing', 2)), shopId: id(77) }, form)?.over).toBeUndefined();
+    // The request was for the first shop. The second one has nothing to wait for.
+    const armed = run(shot('asked', busy('typing', 2)));
+    expect(follow(armed, { ...shot('asked', undefined), shopId: id(77) }, form)).toMatchObject({ over: true });
+  });
+  it('without having seen the time before the cut nothing is told', () => { expect(run(shot('stopped', undefined, off), shot('ready', undefined))).toBeUndefined(); });
   it('in the book before the power stopped', () => {
     expect(run(shot('asked', busy('checking', 3)), shot('stopped', saved(4), off)).end).toBe('already');
   });

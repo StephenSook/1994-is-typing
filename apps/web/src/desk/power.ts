@@ -30,7 +30,7 @@ export interface Seen {
 export interface Book { rev: number; rows?: number }
 
 /**
- * again = thrown away and typed once more. kept = not typed again, because it was complete. already = in the book before the power
+ * again = thrown away and typed once more. kept = the next machine was seen to go on with the finished copy. already = in the book before the power
  * stopped. later = it is in the book, and this page did not see how. nothing = no entry was in the machine. Else the state it ended in.
  */
 export type End = 'again' | 'kept' | 'already' | 'later' | 'nothing' | 'unsure' | Exclude<JobInSnapshot['state'], 'saved' | 'waiting' | 'typing' | 'checking'>;
@@ -41,6 +41,10 @@ export interface Story {
   book?: Book;
   /** The entry was typed after the cut. So what stood on the screen before is gone. */
   thrown: boolean;
+  /** The next machine was seen to take the entry over while it was being checked. */
+  taken?: true;
+  /** The machine that lost its power. */
+  fence?: number;
   end?: End;
   /** The book after the end. */
   after?: Book;
@@ -81,9 +85,6 @@ export function look(before: Seen, { page }: Now, form: Form): Seen {
   return { ...here, boxes };
 }
 
-/** The database counts every change of an entry. Typed again it takes three to "saved": typing, checking, saved. With fewer the finished copy was used. */
-const NOT_TYPED_AGAIN = 2;
-
 const IN_FILE: ReadonlySet<End> = new Set(['again', 'kept', 'already', 'later']);
 /** A finished story is about its own moment. When its entry goes another way later, the old sentence must not stay. */
 function later(story: Story, now: Now): Story {
@@ -110,7 +111,7 @@ export function follow(was: Story | undefined, now: Now, form: Form): Story | un
   if (story.end) return later(story, now);
   if (story.at === 'asked') {
     const off = machineOf(now) === 'off' || ['stopped', 'starting', 'ready'].includes(now.cut);
-    if (!off) return { ...story, seen: look(story.seen, now, form), book: bookOf(now) ?? story.book };
+    if (!off) return { ...story, seen: look(story.seen, now, form), book: bookOf(now) ?? story.book, fence: now.page?.fence ?? story.fence };
     story.at = 'dark';
   }
   if (now.cut === 'ready' && machineOf(now) === 'on' && now.page && !now.page.needSnapshot) story.at = 'back';
@@ -121,12 +122,16 @@ export function follow(was: Story | undefined, now: Now, form: Form): Story | un
   if (!is || is.stateVersion <= job.stateVersion) return story;
   // Back in the line says nothing yet: the next computer looks first whether the finished copy is good.
   if (is.state === 'typing') return { ...story, thrown: true };
+  // The database hands an entry to the next machine as "checking" only when the finished copy is good. A new machine and one step
+  // from checking to checking are both needed: from typing to checking is the usual way.
+  if (is.state === 'checking' && job.state === 'checking' && is.stateVersion === job.stateVersion + 1 && now.page && story.fence !== undefined && now.page.fence > story.fence) return { ...story, taken: true };
   if (!settled(is) || now.page?.needSnapshot) return story;
   if (is.state === 'saved') {
     if (!savedBy(now, is)) return story;
     if (story.thrown) return done('again');
     if (now.cut === 'stopped') return done('already');
-    return done(is.stateVersion - job.stateVersion <= NOT_TYPED_AGAIN ? 'kept' : 'later');
+    // One step from there to saved. With more it could have been typed again in between.
+    return done(story.taken && is.stateVersion === job.stateVersion + 2 ? 'kept' : 'later');
   }
   return done(is.state as End);
 }
