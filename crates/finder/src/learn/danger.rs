@@ -41,23 +41,27 @@ pub fn needs_a_yes(frame: &Frame, table: &Table, press: &Press, around: &Around,
     if let Some((r, c, n)) = at.filter(|b| b.0 < frame.rows && b.1 + b.2 <= Rows::COLS) {
         theirs.cells[r * Rows::COLS + c..r * Rows::COLS + c + n].fill(b' ');
     }
-    let word = (0..frame.rows).find_map(|r| words::anywhere(&theirs.line(table, r)))?;
+    let word = |f: &Frame| (0..f.rows).find_map(|r| words::anywhere(&f.line(table, r)));
+    let found = word(&theirs)?;
     let name = press.name();
     let safe = matches!(press, Press::Key(k) if SAFE.contains(&k.as_str()));
     let said = || {
         let screen = screen(frame, table, around, at);
-        around.told.iter().any(|t| t.question == screen && t.answer.split(' ').any(|a| a == name))
+        around.told.iter().any(|t| t.question == screen && t.answer == name)
     };
-    (!safe && !said()).then_some(word)
+    // The word itself can be a part of what a person typed.
+    (!safe && !said()).then(|| word(&around.private.frame(&theirs, table)).map_or("a word on a hidden place".into(), |_| found))
 }
 
-/// The name of exactly this screen: every cell, every colour and the cursor. Only our own values in their boxes and a clock are left out.
+/// The name of exactly this screen: every cell, every colour and the cursor. Only our own values in their boxes, a clock and what a person
+/// typed are left out: a name that is made from a password could be used to find the password.
 pub fn screen(frame: &Frame, table: &Table, around: &Around, at: Option<At>) -> String {
+    let frame = &around.private.frame(frame, table);
     let (mut cells, mut cursor) = (frame.cells.clone(), frame.cursor);
     for i in frame.clock(table, around) {
         cells[i] = b' ';
     }
-    for (r, c, n) in around.ours.iter().copied().chain(at).filter(|b| b.0 < frame.rows && b.1 + b.2 <= Rows::COLS) {
+    for (r, c, n) in around.ours.iter().chain(&around.private.places).copied().chain(at).filter(|b| b.0 < frame.rows && b.1 + b.2 <= Rows::COLS) {
         cells[r * Rows::COLS + c..r * Rows::COLS + c + n].fill(b' ');
         if cursor.0 == r && (c..=c + n).contains(&cursor.1) {
             cursor.1 = c;

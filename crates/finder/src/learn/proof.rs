@@ -128,7 +128,7 @@ fn opened(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<(Vals,
     let last = run.last.as_ref().ok_or("the second start did not come to its end")?;
     let (shift, values) =
         shown(last, &table, map, asked).ok_or("after a new start the screen did not show all values of the record in the places of the form")?;
-    let empty = |b: &BoxRule| [0, shift].into_iter().all(|s| read_box(form, &table, b, s).is_none_or(|v| bare(&v) != bare(&asked[&b.key])));
+    let empty = |b: &BoxRule| [0, shift].into_iter().all(|s| read_box(form, &table, b, s).is_some_and(|v| bare(&v) != bare(&asked[&b.key])));
     let full: Vec<(&BoxRule, Option<usize>)> =
         map.boxes.iter().filter(|b| !bare(&asked[&b.key]).is_empty()).map(|b| (b, typed_at(run, &asked[&b.key]))).collect();
     let own: Vec<&BoxRule> = full.iter().filter(|(b, t)| t.is_none() && b.column != map.key_column && empty(b)).map(|f| f.0).collect();
@@ -209,7 +209,7 @@ fn typed(map: &FormMap, rule: &BoxRule, value: &str, run: &Run, table: &text::Ta
     if last.cursor.0 == r && (c..=c + n).contains(&last.cursor.1) && line(last) == line(&key.on) {
         return Ok("all of it was typed, and the program stayed in the box".into());
     }
-    if line(next) == line(&key.on) && read_box(next, table, rule, 0).is_none_or(|v| bare(&v) != bare(value)) {
+    if line(next) == line(&key.on) && read_box(next, table, rule, 0).is_some_and(|v| bare(&v) != bare(value)) {
         return Ok("all of it was typed, and the box did not keep it".into());
     }
     let mut left = map.end_keys.iter().map(|k| &k.press).peekable();
@@ -238,6 +238,12 @@ fn stayed(raw: &Raw, rule: &BoxRule, value: &str, letters: &text::Table) -> Resu
     if !old.iter().any(|t| t.file == raw.map.file) {
         return Err((Fate::CannotSay, "nobody could read the file before the run".into()));
     }
+    // A file that should be a table, that the run changed, and that nobody can read before or after: it can hold anything.
+    let table = |n: &str| n.to_ascii_uppercase().ends_with(".DBF") || given(raw.before).iter().any(|t| t.file == n);
+    let known = |n: &str| old.iter().chain(&new).any(|t| t.file == n);
+    if raw.before.keys().chain(raw.after.keys()).any(|n| table(n) && !known(n) && raw.before.get(n) != raw.after.get(n)) {
+        return Err((Fate::CannotSay, "the run changed a table that nobody can read".into()));
+    }
     let mut left: Option<Vec<String>> = None;
     for file in old.iter().chain(&new).map(|t| &t.file).collect::<std::collections::BTreeSet<_>>() {
         let find = |all: &[Table]| all.iter().find(|t| t.file == *file).cloned();
@@ -261,11 +267,20 @@ fn stayed(raw: &Raw, rule: &BoxRule, value: &str, letters: &text::Table) -> Resu
     let wrong: Vec<u8> = value.chars().filter_map(|c| letters.byte(c)).map(|b| b.to_ascii_uppercase()).collect();
     let times = |d: &[u8]| d.windows(wrong.len().max(1)).filter(|w| w.eq_ignore_ascii_case(&wrong)).count();
     let read = |n: &String| n == LAYOUTS || new.iter().any(|t| t.file == *n);
-    let kept = |(n, d): (&String, &Vec<u8>)| !read(n) && times(d) > raw.before.get(n).map_or(0, |b| times(b));
-    if wrong.len() > 2 && raw.after.iter().any(kept) {
-        return Err((Fate::CannotSay, "the wrong value stands in another file, and nobody can read that one".into()));
+    // So short a value is everywhere. Then any change of such a file is enough.
+    let kept = |(n, d): (&String, &Vec<u8>)| {
+        let was = raw.before.get(n);
+        !read(n) && if wrong.len() > 2 { times(d) > was.map_or(0, |b| times(b)) } else { was != Some(d) }
+    };
+    if raw.after.iter().any(kept) {
+        return Err((Fate::CannotSay, "the wrong value can stand in another file, and nobody can read that one".into()));
     }
     Ok(left)
+}
+
+/// The layouts that a person gave.
+fn given(files: &Files) -> Vec<BookTable> {
+    files.get(LAYOUTS).and_then(|j| serde_json::from_slice(j).ok()).unwrap_or_default()
 }
 
 /// Does this column hold the wrong value? In its own column a part of it is enough.
@@ -287,10 +302,11 @@ fn differ(old: &Table, new: &Table) -> Result<Vec<Filled>, Gone> {
     Ok(new.live().filter(|r| was(r).is_none()).map(filled).collect())
 }
 
-/// A table that could be read before and cannot be read now. When only places without a living row changed, they are the unfinished rows.
+/// A table that could be read before and cannot be read now. The unfinished rows that explain it, and never an empty list: every other reason
+/// is no answer. So everything that is not one of these rows has to be as it was.
 fn torn(raw: &Raw, old: &Table, letters: &text::Table) -> Result<Vec<Filled>, Gone> {
     let cannot = || (Fate::CannotSay, "nobody could read the file after that".to_owned());
-    let given: Vec<BookTable> = raw.before.get(LAYOUTS).and_then(|j| serde_json::from_slice(j).ok()).unwrap_or_default();
+    let given = given(raw.before);
     let (a, b) = raw.before.get(&old.file).zip(raw.after.get(&old.file)).ok_or_else(cannot)?;
     let two = |i: usize| a.get(i..i + 2).map(|x| usize::from(u16::from_le_bytes([x[0], x[1]])));
     let fixed = given.iter().find(|t| t.file == old.file).and_then(|t| t.layout.as_ref());
@@ -298,15 +314,28 @@ fn torn(raw: &Raw, old: &Table, letters: &text::Table) -> Result<Vec<Filled>, Go
         Some(l) => (l.header_bytes as usize, l.record_bytes as usize, 0),
         None => two(8).zip(two(10)).map(|(h, w)| (h, w, 1)).ok_or_else(cannot)?,
     };
-    // A dBase file counts its rows in its head, so only the head of a fixed file has to stay as it was.
-    let heads = b.get(..head).is_some() && (fixed.is_none() || a.get(..head) == b.get(..head));
-    if width == 0 || !heads || b.len() < a.len() || (fixed.is_some() && !(b.len() - head).is_multiple_of(width)) {
+    let (Some(was), Some(now)) = (a.get(..head), b.get(..head)) else { return Err(cannot()) };
+    // Only the date and the number of rows may change in the head of a dBase file.
+    let same = was.iter().zip(now).enumerate().all(|(i, (x, y))| x == y || (fixed.is_none() && (1..8).contains(&i)));
+    if width == 0 || !same || b.len() < a.len() || !beside(raw, &old.file) {
+        return Err(cannot());
+    }
+    let cut = (b.len() - head) / width * width;
+    let (rows, rest) = (b[head..head + cut].chunks(width).collect::<Vec<_>>(), &b[head + cut..]);
+    let whole = match fixed {
+        Some(_) => rest.is_empty(),
+        None => matches!(rest, [] | [26]) && now.get(4..8).is_some_and(|n| n == (rows.len() as u32).to_le_bytes()),
+    };
+    // With the old bytes in the place of the new ones it has to be readable, beside all other files as they are now. Then only the rows explain it.
+    let mut others = raw.after.clone();
+    others.insert(old.file.clone(), a.clone());
+    let readable = tables(&others, letters.name()).iter().any(|t| t.file == old.file && t.live().eq(old.live()));
+    if !whole || !readable {
         return Err(cannot());
     }
     let mut got = Vec::new();
-    for (i, now) in b[head..].chunks(width).enumerate() {
-        // The one byte behind the last row of a dBase file is its end mark.
-        if a[head..].chunks(width).nth(i) == Some(now) || (fixed.is_none() && now == [26]) {
+    for (i, now) in rows.iter().enumerate() {
+        if a[head..].chunks(width).nth(i) == Some(now) {
             continue;
         }
         if old.live().any(|r| r.number as usize == i + 1) {
@@ -323,5 +352,11 @@ fn torn(raw: &Raw, old: &Table, letters: &text::Table) -> Result<Vec<Filled>, Go
         }
         got.push(row);
     }
-    Ok(got)
+    if got.is_empty() { Err(cannot()) } else { Ok(got) }
+}
+
+/// Are all files that share the name of this table still there, like the one with its long texts?
+fn beside(raw: &Raw, file: &str) -> bool {
+    let stem = |n: &str| n.rsplit_once('.').map_or(n, |x| x.0).to_ascii_uppercase();
+    raw.before.keys().filter(|n| stem(n) == stem(file)).all(|n| raw.after.contains_key(n))
 }

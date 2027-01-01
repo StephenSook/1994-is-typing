@@ -2,6 +2,7 @@
 
 use contract::{BookSource, BookTable, FormMap, Reader, Vals};
 use finder::learn::{danger, evidence, gate, invent, look, map, names, place, proof, question, saved};
+use finder::learn::private::Private;
 use finder::table;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -37,6 +38,11 @@ enum Ask {
         table: String,
         at: look::At,
         typed: String,
+    },
+    /// The same lines without what a person typed on the way.
+    Hide {
+        lines: Vec<String>,
+        texts: Vec<String>,
     },
     Value {
         want: invent::Want,
@@ -273,6 +279,10 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
         }
         Ask::Borrow { folder, table, label, slots } => {
             json!({ "values": evidence::borrow(&evidence::tables(&files(&folder)?, &table), &label, slots) })
+        }
+        Ask::Hide { lines, texts } => {
+            let private = Private { texts, ..Private::default() };
+            json!({ "lines": lines.iter().map(|l| private.line(l)).collect::<Vec<_>>() })
         }
         Ask::Old { folder, table, texts } => json!({ "old": evidence::old_values(&evidence::tables(&files(&folder)?, &table), &texts) }),
         Ask::Mine { before, after, table, file, row } => {

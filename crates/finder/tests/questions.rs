@@ -2,6 +2,7 @@
 
 use finder::learn::danger::{self, Press};
 use finder::learn::look::{Around, Asks, Frame, Told};
+use finder::learn::private::Private;
 use finder::learn::words::Judged;
 
 fn table() -> text::Table {
@@ -119,12 +120,42 @@ fn a_dangerous_word_anywhere_keeps_every_key_out() {
     }
 }
 
+/// What a person typed is hidden on the screen and in its name. All the rest of the screen still counts.
+#[test]
+fn a_text_of_a_person_is_hidden_and_the_rest_is_not() {
+    let private = |texts: &[&str]| Private { texts: texts.iter().map(|t| (*t).to_owned()).collect(), ..Private::default() };
+    let p = private(&["Hunter2x", "my dog", "Q"]);
+    for (line, hidden) in [
+        ("Welcome HUNTER2X!", "Welcome *********"),
+        ("User hunt", "User ****"),
+        ("the hunter's", "the ********"),
+        ("[ter2x] Hun", "******* ***"),
+        ("H-u-n-t-e-r-2-x", "***************"),
+        ("my dog", "** ***"),
+        ("Hundred mysteries of a dogma, Quit Q", "Hundred mysteries of a ****** Quit Q"),
+    ] {
+        assert_eq!(p.line(line), hidden);
+    }
+    assert_eq!(private(&["Jos\u{e9}"]).line("JOSE jos\u{e9}"), "**** ****");
+    let at = |words: &str, cursor| Frame { cursor, ..screen(&[(3, 5, "Name:"), (3, 12, words), (23, 4, "F2=Delete")]) };
+    let around = |texts: &[&str]| Around { private: Private { places: vec![(3, 12, 10)], ..private(texts) }, ..Around::default() };
+    let name = |f: &Frame, a: &Around| danger::screen(f, &table(), a, None);
+    let (one, two) = (name(&at("hunter2x", (3, 20)), &around(&["hunter2x"])), name(&at("ok", (3, 14)), &around(&["ok"])));
+    assert_eq!(one, two, "the name of a screen cannot be used to find the text");
+    let mut other = at("hunter2x", (3, 20));
+    other.cells[23 * 80 + 20] = b'!';
+    assert_ne!(one, name(&other, &around(&["hunter2x"])));
+    // A dangerous word inside such a text still counts, and nobody writes down which one it was.
+    let f = screen(&[(3, 5, "Name:"), (9, 12, "delete99")]);
+    assert_eq!(refused(&f, &table(), &Press::Key("F2".into()), &around(&["delete99"])).as_deref(), Some("a word on a hidden place"));
+}
+
 /// The yes of a person is for one key on one screen: every letter, every colour and the cursor.
 #[test]
 fn a_person_allows_one_key_on_one_screen() {
     let f = screen(&[(3, 5, "Name:"), (23, 4, "F2=Delete  F3=Save"), (0, 70, "12:30:05")]);
     let told = |f: &Frame, keys: &str, around: &Around| {
-        vec![Told { question: danger::screen(f, &table(), around, None), answer: keys.into() }]
+        keys.split(' ').map(|key| Told { question: danger::screen(f, &table(), around, None), answer: key.into() }).collect::<Vec<_>>()
     };
     let may = |now: &Frame, key: Press, around: Around| refused(now, &table(), &key, &around).is_none();
     let f3 = || Press::Key("F3".into());

@@ -49,8 +49,9 @@ pub struct Text {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "why")]
 pub enum No {
-    /// This dangerous word stands on the screen, and no person allowed this key here. `screen` is the name of exactly this screen.
-    Allow { word: String, screen: String },
+    /// This dangerous word stands on the screen, and no person allowed this key here. `screen` is the name of exactly this screen. `lines` and
+    /// `cursor` are for the list of open keys: what a person typed is hidden there.
+    Allow { word: String, screen: String, lines: Vec<String>, cursor: (usize, usize) },
     /// The key answers this question, and no person read it yet.
     Question(String),
     /// The form is over, and this place belongs to another screen.
@@ -112,7 +113,9 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
 pub fn asked(frame: &Frame, table: &Table, press: &Press, around: &Around, at: Option<At>, going: bool) -> Result<(), No> {
     let ours = at.filter(|_| going);
     if let Some(word) = danger::needs_a_yes(frame, table, press, around, ours) {
-        return Err(No::Allow { word, screen: danger::screen(frame, table, around, ours) });
+        let shown = around.private.frame(frame, table);
+        let lines = (0..shown.rows).map(|r| shown.line(table, r)).collect();
+        return Err(No::Allow { word, screen: danger::screen(frame, table, around, ours), lines, cursor: shown.cursor });
     }
     let mut others = frame.clone();
     if let Some((r, c, n)) = ours {

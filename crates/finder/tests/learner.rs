@@ -139,7 +139,7 @@ fn published_only_after_all_tests() {
     let no = |change: &dyn Fn(&mut Vec<Try>), why: &str| {
         let mut t = tries();
         change(&mut t);
-        assert!(!publish(&t, &[]).published, "{why}");
+        assert!(!publish(&t, std::slice::from_ref(&first)).published, "{why}");
     };
     no(&|t| t[2].state = State::NotSaved, "a test record is missing");
     no(&|t| t[2].opened_again = false, "it was not seen again");
@@ -156,6 +156,7 @@ fn published_only_after_all_tests() {
     // A copy that only looked around typed it already. That is no new record either.
     let typed_before = tries()[8].values.clone();
     assert!(!publish(&tries(), &[typed_before]).published);
+    assert!(!publish(&tries(), &[]).published, "nobody said what was typed before");
 }
 
 #[test]

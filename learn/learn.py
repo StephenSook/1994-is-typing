@@ -11,7 +11,7 @@ import ask
 from allow import Allowed
 from fetch import fetch
 from follow import asks_for, open_again, type_record
-from one import LAST_KEYS, REPO, Asked, Brain, Copy, Danger, Gone, NotLearned, Stuck, bare, cells, placeholders
+from one import LAST_KEYS, REPO, Asked, Brain, Copy, Danger, Gone, NotLearned, Stuck, bare, cells, clean, placeholders
 from texts import from_command
 from walk import Walk
 
@@ -89,6 +89,7 @@ class Learner:
         a.letters = self.answers["letters"] or a.letters
         a.show = self.answers["show"] or a.show or []  # an answer corrects what stood on the command line
         a.start, a.menu, a.show = (placeholders(w, getattr(a, w), self.texts) for w in ("start", "menu", "show"))
+        self.brain, self.file = Brain(), None  # once it is known, every try is read from the file of the record and no other
         self.log = open(self.work / "learn.log", "w", encoding="utf8")
         for name, real in self.texts.items():
             try:
@@ -97,8 +98,7 @@ class Learner:
                 raise SystemExit(f"{name} has a letter that is not in the table {a.letters}") from None
         home, encode = self.stage(), f"cp{a.letters}"
         self.s = argparse.Namespace(folder=str(home), home=str(home), lines=a.run.split(";"), number=a.letters, table=encode, conf=dict(x.split("=", 1) for x in a.conf), idle=[],
-                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=self.told, allowed=Allowed(a.out, a.wait), seen=[], gaps=[], secret=set(), texts=self.texts, byte=lambda ch: ch.encode(encode)[0])
-        self.brain, self.file = Brain(), None  # once it is known, every try is read from the file of the record and no other
+                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=self.told, allowed=Allowed(a.out, a.wait, begins=True), seen=[], gaps=[], secret=set(), texts=self.texts, byte=lambda ch: ch.encode(encode)[0])
         self.pool = concurrent.futures.ThreadPoolExecutor(AT_ONCE)
 
     def said(self, kind, **words):
@@ -108,8 +108,11 @@ class Learner:
         except ask.BadAnswer as e:
             raise ask.BadAnswer(f"the answer to {ask.QUESTIONS[kind][0].format(**words)}: {e}") from None
 
+    def clean(self, thing):
+        return clean(self.brain, self.texts.values(), thing)
+
     def say(self, text):
-        line = f"[{time.time() - self.t0:6.1f}] {text}"
+        line = f"[{time.time() - self.t0:6.1f}] {self.clean(text)}"
         print(line, flush=True)
         self.log.write(line + "\n")
         self.log.flush()
@@ -260,7 +263,7 @@ class Learner:
         found = [p.strip() for a, b in zip(now, was) for p in re.split(r"[\u2500-\u259f|]| {2,}", a) if p.strip() and p.strip() not in b]
         typed = [bare(v) for v in self.texts.values() if len(v) > 1]
         found = [p for p in found if len(re.findall(r"[^\W\d_]", p)) >= 5 and not re.search(r"\d", p) and not any(t in bare(p) for t in typed)]
-        return max((f for f, h in zip(found, self.old(found)) if not h), key=len, default=None)
+        return max((f for f, h, c in zip(found, self.old(found), self.clean(found)) if not h and f == c), key=len, default=None)
 
     def plan(self, end, after, leave):
         inside = {r * 80 + c + i for r, c, n in [b["at"] for b in self.boxes] + self.kept_boxes for i in range(n)}
@@ -725,8 +728,9 @@ class Learner:
         tries = [("test", self.record(s)) for s in range(11, 16)]
         bad, self.bad_note = self.bad_record()
         got = self.each([(one, *t) for t in tries + ([("bad", bad)] if bad else [])])
-        keys = {tuple(x["at"]): x["key"] for x in self.boxes}
-        earlier = [{key: seen.get(at, "") for at, key in keys.items()} for seen in list(self.s.seen)]  # every copy so far, the walks too
+        keys = {tuple(x["at"][:2]): x["key"] for x in self.boxes}  # where a box begins: its width was not always known
+        before = [{at[:2]: text for at, text in seen.items()} for seen in list(self.s.seen)]  # every copy so far, the walks too
+        earlier = [{key: seen.get(at, "") for at, key in keys.items()} for seen in before]
         # Made only now, after the map is fixed and the test records are done.
         got += self.each([(one, "unseen", self.record(s)) for s in range(self.a.unseen, self.a.unseen + 5)])
         for g in got:
@@ -780,12 +784,13 @@ class Learner:
         for g in get("tries", []):
             differ = g["said"].get("differences", [])
             tries.append(dict({k: g[k] for k in ("part", "state", "openedAgain", "bad")}, why=None if g["state"] == "saved" and g["openedAgain"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
-        return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=one, verdict=verdict,
+        why, one, tries, endings, reopens = self.clean([str(fail) if fail else "; ".join(verdict["why"]) or None, one, tries, [self.ending(g) for g in get("tried_ends", [])], [dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])]])
+        return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=why, ask=one, verdict=verdict,
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
                        answers=self.s.told, allowed=self.s.allowed.count(), names=bool(a.fixes), layout=bool(a.layout)),
                     boxes=boxes, leftAlone=[list(b) for b in get("kept_boxes", [])], filledByProgram=by_itself, noise=sorted(get("causes", {}).get("noise", [])),
                     stoppedAt=get("end"), refusedValues={str(list(at)): len(what) for at, what in (self.w.broke if get("w") else {}).items()},
-                    endings=[self.ending(g) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
+                    endings=endings, reopen=reopens,
                     badRecord=get("bad_note"), tries=tries, understood=under, letterTable=get("found_table"), shas=get("shas"), ownFiles=get("own_files", []), copies=self.copies,
                     longestGapMs=round(1000 * max(self.s.gaps, default=0.0), 2),
                     seconds=round(time.time() - self.t0), staged=dict(files=len(self.given), sha=hashlib.sha256(json.dumps(self.given, sort_keys=True).encode()).hexdigest(), answerFiles=sum(pathlib.Path(f).name.lower() in ANSWERS for f in self.given)),
@@ -913,6 +918,8 @@ def once(given, top):
     a.out.mkdir(parents=True, exist_ok=True)
     a.out.chmod(0o700)
     k = Learner(a)
+    for path in k.s.allowed.old():
+        k.say(f"an earlier learner wrote whole screens into {path}. A text that you typed can stand in it. Please delete it")
     built, fail = None, None
     try:
         built = k.go()

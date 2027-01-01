@@ -120,6 +120,24 @@ def real_text(text, texts):
     return texts[name[1]]
 
 
+def clean(brain, texts, thing):
+    """The same thing to write down, without the texts of a person in any of its words. What counts as such a text is decided in Rust."""
+    texts, found = [t for t in texts if len(t) > 1], []
+    if not texts:
+        return thing
+
+    def each(x, do):
+        if isinstance(x, str):
+            return do(x)
+        if isinstance(x, dict):
+            return {k: each(v, do) for k, v in x.items()}
+        return [each(v, do) for v in x] if isinstance(x, (list, tuple)) else x
+
+    each(thing, found.append)
+    left = iter(brain("hide", lines=found, texts=texts)["lines"])
+    return each(thing, lambda _: next(left))
+
+
 bare = lambda t: re.sub(r"[\W_]", "", t).upper()
 cells = lambda f: bytes.fromhex(f["cells"])
 KINDS = dict(ended=Ended, differs=Differs)
@@ -140,6 +158,7 @@ class Copy:
 
     def __init__(self, setup, out):
         self.s, self.out, self.brain, self.idle, self.keys, self.t0, self.typed = setup, out, Brain(), set(setup.idle), [], time.time(), []
+        self.hidden, self.borrowed = {}, []  # where a text went in that nobody may write down, with what stood in front of it, and old values
         self.entered, self.run = {}, []  # the last text of each place, and every key with the screen it went in on: for the proof
         setup.seen.append(self.entered)
         self.form, self.ours, self.shown, self.stood, self.tried, self.split, self.path = None, {}, {}, {}, None, 0, 0
@@ -158,8 +177,23 @@ class Copy:
         self.trail.close()
 
     def note(self, what, **more):
-        self.trail.write(json.dumps({"t": round(time.time() - self.t0, 2), "what": what, **more}, ensure_ascii=False) + "\n")
+        self.trail.write(json.dumps({"t": round(time.time() - self.t0, 2), "what": what, **self.clean(more)}, ensure_ascii=False) + "\n")
         self.trail.flush()
+
+    # ---- what nobody may write down ----
+    def texts(self):
+        return [*self.s.texts.values(), *self.borrowed]
+
+    def clean(self, thing):
+        return clean(self.brain, self.texts(), thing)
+
+    def before(self, at):
+        """What stands in front of a place in its line, without a clock. As long as it is the same, the place is the same."""
+        line = cells(self.f)[at[0] * 80 : at[0] * 80 + at[1]]
+        return bytes(0 if at[0] * 80 + i in self.idle else b for i, b in enumerate(line))
+
+    def hide(self, at):
+        self.hidden[tuple(at)] = self.before(at)
 
     # ---- look ----
     def still(self, quiet=0.1, limit=6.0):
@@ -173,13 +207,15 @@ class Copy:
         if SCREENS:
             with open(self.out / "screens.txt", "a", encoding="utf8") as s:
                 rows = self.brain("look", frame=f, table=self.s.table)["lines"]
+                rows = self.clean(rows)
                 s.write(f"[{time.time() - self.t0:.1f}] cursor {f['cursor']}\n" + "\n".join(f"{n:2d}|{x.rstrip()}" for n, x in enumerate(rows) if x.strip()) + "\n")
         return f
 
     def around(self):
         """What the gate has to know besides the screen: the form, our own values that still stand in it, the clock, what a person said."""
         ours = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
-        return dict(before=self.form, ours=ours, moving=sorted(self.idle), told=[*self.s.told, *self.s.allowed.told()])
+        return dict(before=self.form, ours=ours, moving=sorted(self.idle), told=[*self.s.told, *self.s.allowed.told(self.s.texts)],
+                    private=dict(places=[list(at) for at, was in self.hidden.items() if self.before(at) == was], texts=[t for t in self.texts() if len(t) > 1]))
 
     def raw(self, at):
         r, c, n = at
@@ -199,7 +235,7 @@ class Copy:
                 if len(re.findall(r"[^\W\d_]", piece)) >= 5 and not re.search(r"\d", piece) and (before is self.f or piece not in b) and not self.has_typed(piece):
                     found.append(piece)
         hides = self.brain("old", folder=self.s.home, table=self.s.table, texts=found)["old"]
-        return max((f for f, h in zip(found, hides) if not h), key=len, default=None)
+        return max((f for f, h, c in zip(found, hides, self.clean(found)) if not h and f == c), key=len, default=None)
 
     def has_typed(self, piece):
         return any(bare(v) in bare(piece) or bare(piece) in bare(v) for v in self.typed if len(bare(v)) > 2)
@@ -225,9 +261,9 @@ class Copy:
             return no and no["kind"]
         self.note("not pressed", key=name, kind=no["kind"])
         if no["kind"] == "allow":
-            [(kind, what)], want = press.items(), no["why"]
-            key = dict(key=what, command=f"={what}", typed="text")[kind]
-            if self.s.allowed.ask(want["screen"], key, want["word"], self.look()["lines"], self.f["cursor"]):
+            [kind], want = press, no["why"]
+            key = dict(key=name, command=f"={name}", typed="text")[kind]  # never the letter itself when a person gave it
+            if self.s.allowed.ask(want["screen"], key, want["word"], want["lines"], want["cursor"], (self.look()["lines"], self.f["cursor"])):
                 return self._gate(press, name, text)
             raise Danger(f"{name} stays out: {want['word']!r} stands on the screen, and nobody allowed this key there")
         if no["kind"] == "question":
@@ -283,6 +319,8 @@ class Copy:
         """One letter as an answer or a choice of a menu. `name` stands for it in every record when a person gave it."""
         if self.answering:
             self.steps.append((f"={letter}", self.f))
+        if name:
+            self.hide([*self.f["cursor"], 1])
         self._send(lambda: self._yes({"command": letter}, name or letter), "key", {"command": letter}, byte=self.s.byte(letter))
         self.keys.append(f"={name or letter}")
         self.note("answer", letter=name or letter)
@@ -322,6 +360,9 @@ class Copy:
         learner finds out which letters a box takes) it goes on without that letter."""
         self.note("typed", at=list(at), **({"value": text} if ours else {"value": "not written down"}))
         self.typed.append(text)
+        if given or source in self.s.secret:
+            self.hide(at)
+            self.borrowed += [] if given else [text]
         self.entered[tuple(at)] = text
         self.ours.pop(tuple(at), None)
         start, took, silent, last, looks, marks = None, "", [], b"", 0, 0

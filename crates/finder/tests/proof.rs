@@ -304,3 +304,116 @@ fn a_letter_beside_the_box_is_no_letter_for_the_box() {
         assert_eq!(got.bad.expect("a wrong value").fate, fate, "column {col}");
     }
 }
+
+/// A dBase table with a name, a code and a long text in its own file. The mark `x` is none that the format knows, so a table with such a row
+/// cannot be read.
+fn dbf(rows: &[(&str, &str, u32, char)]) -> Vec<u8> {
+    let mut got = vec![0x83, 126, 12, 31];
+    got.extend((rows.len() as u32).to_le_bytes());
+    got.extend([129u16.to_le_bytes(), 26u16.to_le_bytes()].concat());
+    got.resize(32, 0);
+    for (name, kind, len) in [("NAME", b'C', 10), ("CODE", b'C', 5), ("NOTE", b'M', 10)] {
+        let mut field = name.as_bytes().to_vec();
+        field.resize(11, 0);
+        field.extend([kind, 0, 0, 0, 0, len]);
+        field.resize(32, 0);
+        got.extend(field);
+    }
+    got.push(13);
+    for (name, code, note, mark) in rows {
+        got.extend(format!("{mark}{name:<10}{code:<5}{:>10}", if *note == 0 { String::new() } else { note.to_string() }).bytes());
+    }
+    got.push(26);
+    got
+}
+
+/// What nobody can read is no refusal, and never "nothing was left". Only an unfinished row that explains it is an answer.
+#[test]
+fn a_dbase_file_that_nobody_can_read_is_an_answer_only_when_its_new_rows_explain_it() {
+    let mut map = map();
+    map.file = "D.DBF".into();
+    map.boxes[3].column = "CODE".into();
+    let shop = [("Pike", "10001", 1, ' '), ("Tench", "10002", 0, ' ')];
+    let memo = [vec![0; 512], b"an old note\x1a".to_vec()].concat();
+    let before = Files::from([("D.DBF".into(), dbf(&shop)), ("D.DBT".into(), memo.clone())]);
+    assert_eq!(tables(&before, "cp437").len(), 1, "the reader knows this file");
+    let fate = |after: &Files| {
+        let steps = type_into(3, &mut ["Marlin", "312", "7", ""].map(str::to_owned), "A", Some("code"));
+        let steps = [steps.clone(), steps].concat();
+        let run = Run { last: Some(steps[0].on.clone()), steps };
+        let asked = asked(["Marlin", "312", "7", "ABCDE"]);
+        prove(&Raw { map: &map, before: &before, after, asked: &asked, run: &run, again: None, bad: Some("code") }).bad.expect("a wrong value")
+    };
+    let with = |file: &str, bytes: Vec<u8>| {
+        let mut f = before.clone();
+        f.insert(file.into(), bytes);
+        f
+    };
+    let changed = |rows: &[(&str, &str, u32, char)], at: usize, by: u8| {
+        let mut d = dbf(rows);
+        d[at] = d[at].wrapping_add(by);
+        with("D.DBF", d)
+    };
+    assert_eq!(fate(&before).fate, Fate::Refused);
+    assert_eq!(fate(&changed(&shop, 3, 1)).fate, Fate::Refused, "another date, and everything can be read");
+    let unfinished = [shop[0], shop[1], ("Marlin", "", 0, 'x')];
+    for (at, by) in [(0, 0), (1, 1), (3, 1)] {
+        let got = fate(&changed(&unfinished, at, by));
+        assert_eq!((got.fate, got.left), (Fate::Unfinished, vec!["NAME".to_owned()]), "byte {at}");
+    }
+    assert_eq!(fate(&with("D.DBF", dbf(&[shop[0], shop[1], ("Marlin", "ABC", 0, 'x')]))).fate, Fate::Accepted);
+    assert_eq!(fate(&with("D.DBF", dbf(&[shop[0], ("Tench", "ABCDE", 0, 'x')]))).fate, Fate::Changed);
+    // Each group of bytes in the head, alone and together with an unfinished row: version, number of rows, size of the head and of a row, what
+    // is reserved, the fields, the end of the fields. What the reader does not look at is no reason to call the file unreadable when it stands alone.
+    for (at, alone) in [(0, true), (4, true), (5, true), (8, true), (10, true), (43, true), (48, true), (128, true), (14, false), (28, false), (60, false)] {
+        for by in [1, 255] {
+            if alone {
+                assert_eq!(fate(&changed(&shop, at, by)).fate, Fate::CannotSay, "only byte {at}");
+            }
+            assert_eq!(fate(&changed(&unfinished, at, by)).fate, Fate::CannotSay, "byte {at} and a row");
+        }
+    }
+    // The long texts: changed so that nobody can read them, cut off, gone. Alone, and beside an unfinished row.
+    for rows in [&shop[..], &unfinished[..]] {
+        let mut gone = with("D.DBF", dbf(rows));
+        gone.remove("D.DBT");
+        let mut all = vec![gone];
+        for bytes in [memo[..512].to_vec(), memo[..memo.len() - 1].to_vec(), Vec::new()] {
+            all.push(with("D.DBF", dbf(rows)));
+            all.last_mut().expect("files").insert("D.DBT".into(), bytes);
+        }
+        for (n, after) in all.iter().enumerate() {
+            assert_eq!(fate(after).fate, Fate::CannotSay, "{n} with {} rows", rows.len());
+        }
+    }
+    // A table that nobody could read before the run either.
+    let mut odd = with("E.DBF", b"none".to_vec());
+    assert_eq!(fate(&odd).fate, Fate::CannotSay);
+    odd.remove("E.DBF");
+    odd.remove("D.DBF");
+    assert_eq!(fate(&odd).fate, Fate::CannotSay, "the table is gone");
+}
+
+/// A short value cannot be looked for in a file that nobody can read. And an empty form that nobody can read does not show that it was empty.
+#[test]
+fn what_nobody_can_read_says_nothing() {
+    let mut map = map();
+    let same = files(&old());
+    let values = asked(["Marlin", "312", "AB", "40519"]);
+    let steps = type_into(2, &mut ["Marlin", "312", "", ""].map(str::to_owned), "A", Some("crew"));
+    let run = Run { last: Some(steps[0].on.clone()), steps: [steps.clone(), steps].concat() };
+    let mut after = same.clone();
+    let fate = |after: &Files| prove(&Raw { map: &map, before: &same, after, asked: &values, run: &run, again: None, bad: Some("crew") }).bad.expect("bad").fate;
+    assert_eq!(fate(&after), Fate::Refused);
+    after.insert("WORK.TMP".into(), b"1".to_vec());
+    assert_eq!(fate(&after), Fate::CannotSay);
+
+    let again = Run { steps: vec![press(&empty(), "End")], last: Some(shown(GOOD)) };
+    let (after, good) = (with(good()), asked(GOOD));
+    map.boxes.iter_mut().for_each(|b| b.required = false);
+    let short = Frame { rows: 2, cells: vec![32; 160], colours: vec![7; 160], cursor: (0, 0) };
+    for (form, opened) in [(empty(), true), (short, false)] {
+        let got = prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again: Some((&again, &form)), bad: None });
+        assert_eq!(got.opened_again, opened);
+    }
+}

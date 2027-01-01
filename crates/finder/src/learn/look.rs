@@ -54,6 +54,8 @@ pub struct Around {
     pub moving: Vec<usize>,
     /// What a person said, each for the full text of one question.
     pub told: Vec<Told>,
+    /// What a person typed on the way, and where.
+    pub private: super::private::Private,
 }
 
 #[derive(Debug, Clone, Deserialize)]

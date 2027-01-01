@@ -77,6 +77,7 @@ pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
     let tested = || part(Part::Test).chain(part(Part::Bad)).map(|t| &t.values);
     let repeated = part(Part::Unseen).any(|u| earlier.iter().chain(tested()).any(|e| same(&u.values, e)));
     need(!repeated, "a record of the last test was typed before".into());
+    need(!earlier.is_empty(), "nobody said what was typed before the last test".into());
     let maps: BTreeSet<&str> = tries.iter().map(|t| t.map.as_str()).collect();
     need(maps.len() <= 1, "the map changed between the tests".into());
     Verdict { published: why.is_empty(), why, test, bad, unseen, fate: part(Part::Bad).next().and_then(|t| t.fate) }

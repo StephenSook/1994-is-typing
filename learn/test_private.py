@@ -2,7 +2,7 @@
 
 It needs no old program and no container: the two other sides are played by small stand-ins.
 """
-import concurrent.futures, contextlib, io, json, os, pathlib, pty, subprocess, sys, tempfile, types, unittest
+import concurrent.futures, contextlib, io, json, os, pathlib, pty, re, subprocess, sys, tempfile, types, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ask, learn, one, texts
@@ -30,14 +30,16 @@ class Stand:
             return dict(ask=None)
         if op == "shows":
             return dict(shows=True)
+        if op == "hide":
+            return dict(lines=[re.sub("|".join(map(re.escape, ask["texts"])), "*", line, flags=re.I) for line in ask["lines"]])
         raise AssertionError(op)
 
 
 def copy(lines, texts):
     c = one.Copy.__new__(one.Copy)
-    c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0, gaps=[])
+    c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0, gaps=[], secret=set())
     c.brain, c.f, c.form, c.ours, c.idle, c.typed, c.keys, c.steps, c.t0 = Stand(), dict(lines=lines, cells="", cursor=[0, 0], print="p", whole="p", rows=25), None, {}, set(), [], [], [], 0
-    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run = [], [], {}, {}, None, (), (), {}, []
+    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run, c.hidden, c.borrowed = [], [], {}, {}, None, (), (), {}, [], {}, []
     c.note = lambda what, **more: c.log.append(dict(what=what, **more))
     c._gate = lambda *_, **__: None
     c.still = lambda *_, **__: c.f
@@ -152,8 +154,12 @@ class Texts(unittest.TestCase):
             made = [s["press"] for s in k.start_steps + k.menu_steps]
             self.assertEqual(made, [{"text": "{start-1}"}, {"text": "{start-2}"}, {"text": "3"}])
             k.log.flush()
-            fail = one.NotLearned("x")
-            written = json.dumps([k.report(None, fail), made, k.menu_steps, k.start_steps]) + (top / "learn.log").read_text()
+            fail = one.NotLearned(f"waited for WELCOME {SECRET.upper()}", [learn.ask.question("program", [], ["all"], words=f"Is {SECRET} right?")])
+            k.say(str(fail)), k.log.flush()
+            k.brain = lambda op, **more: dict(ask=more["open"][0]) if op == "question" else Stand()(op, **more)
+            report = k.report(None, fail)
+            written = json.dumps([report, made, k.menu_steps, k.start_steps]) + learn.page(report, None) + "".join(p.read_text("utf8") for p in top.rglob("*") if p.is_file())
+            self.assertNotIn(SECRET.upper(), written)
             self.assertNotIn(SECRET, written)
             self.assertNotIn('"=k"', written)
             self.assertNotIn('"=9"', written)
@@ -396,7 +402,7 @@ class Map(unittest.TestCase):
                     learn.once(a, top)
             finally:
                 learn.Brain, learn.Learner.go, learn.page = real
-            return sorted(p.name for p in (top / "out").glob("*.json") if p.name != "allow.json")
+            return sorted(p.name for p in (top / "out").glob("*.json"))
 
     def test_a_map_that_failed_its_test_is_not_written(self):
         self.assertEqual(self.once(False), ["report.json"])
@@ -410,9 +416,9 @@ class Map(unittest.TestCase):
         self.assertEqual(asked, ["B.DBF"] * 3)
 
     def test_a_record_of_any_earlier_copy_is_told_to_the_rule(self):
-        """The copy that only looked around typed Anna. So Anna is no new record later."""
+        """The copy that only looked around typed Anna, when nobody knew yet how wide the box is. So Anna is no new record later."""
         k, told = learn.Learner.__new__(learn.Learner), {}
-        k.s, k.a = types.SimpleNamespace(seen=[{(3, 10, 10): "Anna"}]), types.SimpleNamespace(unseen=1)
+        k.s, k.a = types.SimpleNamespace(seen=[{(3, 10, 24): "Anna"}]), types.SimpleNamespace(unseen=1)
         k.boxes, k.say = [dict(key="name", at=[3, 10, 10])], lambda *_: None
         k.record, k.bad_record, k.each = lambda s: dict(name=f"S{s}"), lambda: (None, None), lambda jobs: [dict(part=p, values=v, map="m", state="saved", openedAgain=True, fate=None, bad=None) for _, p, v in jobs]
         k.brain = lambda op, **more: told.update(more) or dict(published=False)

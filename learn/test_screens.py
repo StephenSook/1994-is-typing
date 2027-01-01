@@ -125,7 +125,7 @@ class Nobody(Allowed):
     def __init__(self):
         self.all, self.asked = {}, []
 
-    def ask(self, screen, key, word, lines, cursor):
+    def ask(self, screen, key, word, lines, cursor, whole=None):
         self.asked.append((screen, key, word))
         return False
 
@@ -440,6 +440,113 @@ class Keys(Case):
         with self.assertRaises(one.Danger, msg="one letter more is another screen"):
             c.press("Enter")
         self.assertEqual((p.keys(), Allowed(top.name).count()), (["Enter"], dict(screens=2, yes=1, no=1, open=1)))
+
+    def written(self, c=None):
+        """Every file that the learner wrote, without one exception."""
+        return {str(p): p.read_text("utf8") for p in pathlib.Path(self.top.name).rglob("*") if p.is_file()}
+
+    def hides(self, given, start, secret, react, lines, parts):
+        """Types the text on the way, and then asks for a key on the screen that came. No part of the text may stand in any file."""
+        p = Program(lines, (), (3, 15), react)
+        c = self.copy(p, opened=False, allowed=given, start=start, texts={"start-1": secret})
+        with self.assertRaises(one.Danger):
+            c.go(start)
+            c.press("F2")
+        c.note("stopped", why=f"waited for {secret}")
+        all = self.written()
+        self.assertIn(pathlib.Path(self.top.name) / "allowed.json", map(pathlib.Path, all))
+        for name, text in all.items():
+            for part in parts:
+                self.assertNotIn(part.lower(), text.lower(), name)
+        return p, [one for one in given.all.values()]
+
+    def test_what_a_person_typed_stands_in_no_file(self):
+        """In a box that shows it, in a box that hides it, and beside both: in capitals, cut off, and inside another word."""
+        def shows(p, key):
+            if key == "Enter":
+                return p.draw([(3, 5, "Password:"), (3, 15, "hunter2x"), (9, 5, "WELCOME HUNTER2X"), (10, 5, "User hunte"), (11, 5, "(ter2x)"), (12, 5, "me=Hunter2x!"), (20, 5, "Delete")], (), (9, 21))
+            p.write(key)
+
+        def stars(p, key):
+            if key == "Enter":
+                return p.draw([(3, 5, "Password:"), (3, 15, "ABCDEFGH"), (20, 5, "Delete")], (), (3, 23))
+            row, col = p.cursor_at
+            p.put_words(row, col, "*")
+            p.cursor_at = (row, col + 1)
+
+        for react, parts in ((shows, ("hunte", "ter2x")), (stars, ("hunter2x", "ABCDEFG"))):
+            given = Allowed(self.top.name, begins=True)
+            _, asked = self.hides(given, ["={start-1}", "Enter"], "hunter2x", react, [(3, 5, "Password:")], parts)
+            self.assertEqual(asked[-1]["keys"], dict(F2=None))
+            self.assertEqual((asked[-1]["lines"][3][:14], asked[-1]["lines"][20].strip(), asked[-1]["word"]), ("     Password:", "Delete", "delete"))
+            self.assertEqual(asked[-1]["cursor"], [9, 13] if react is shows else [3, 15], "the cursor does not tell how long it is")
+            pathlib.Path(self.top.name, "allowed.json").unlink()
+
+    def test_the_name_of_a_screen_says_nothing_about_the_text(self):
+        names = []
+        for secret in ("hunter2x", "sesame44"):
+            given = Allowed(self.top.name, begins=True)
+            self.hides(given, ["={start-1}", "Enter"], secret, lambda p, key, s=secret: p.draw([(3, 5, "Password:"), (9, 5, s), (20, 5, "Delete")], (), (9, 13)) if key == "Enter" else p.write(key), [(3, 5, "Password:")], (secret,))
+            names.append(list(given.all))
+            pathlib.Path(self.top.name, "allowed.json").unlink()
+        self.assertEqual(names[0], names[1])
+
+    def test_a_letter_of_a_person_has_only_its_name(self):
+        """One letter as a command. The yes is for the name, it lets the letter in, and it holds for this run only."""
+        lines = [(3, 5, "Your secret choice:"), (20, 5, "Delete")]
+        start, texts = ["={start-1}"], {"start-1": "Q"}
+        echo = lambda p, key: (p.put_words(3, 25, key), setattr(p, "cursor_at", (3, 26)))
+        p, given = Program(lines, (), (3, 25), echo), Allowed(self.top.name, begins=True)
+        for _ in range(2):
+            with self.assertRaises(one.Danger):
+                self.copy(p, opened=False, allowed=given, texts=texts).go(start)
+        [(screen, asked)] = given.all.items()
+        self.assertEqual(asked["keys"], {"={start-1}": None})
+        given.say(screen, "={start-1}", True)
+        c = self.copy(p, opened=False, allowed=given, texts=texts)
+        c.go(start)
+        self.assertEqual(p.letters(), "Q")
+        with self.assertRaises(one.Danger):
+            c.press("F2")
+        for name, text in self.written().items():
+            self.assertNotRegex(text, r"(?<![A-Za-z])Q(?![A-Za-z])", name)
+        self.assertNotIn(True, [v for o in Allowed(self.top.name, begins=True).all.values() for v in o["keys"].values()], "the next run can have another letter")
+
+    def test_the_terminal_shows_all_and_the_file_does_not(self):
+        import allow
+        seen, real = [], (allow.at_terminal, allow.sys)
+        allow.sys = types.SimpleNamespace(stdin=types.SimpleNamespace(isatty=lambda: True), stdout=types.SimpleNamespace(isatty=lambda: True))
+        allow.at_terminal = lambda one, key, whole=None: seen.append(whole[0][9].strip()) or False
+        try:
+            self.hides(Allowed(self.top.name, begins=True), ["={start-1}", "Enter"], "hunter2x", lambda p, key: p.draw([(9, 5, "hunter2x"), (20, 5, "Delete")], (), (9, 13)) if key == "Enter" else p.write(key), [(3, 5, "Password:")], ("hunte",))
+        finally:
+            allow.at_terminal, allow.sys = real
+        self.assertEqual(seen, ["hunter2x"])
+
+    def test_a_list_of_an_earlier_learner_is_named_and_stays(self):
+        old = pathlib.Path(self.top.name) / "allow.json"
+        old.write_text('{"s": {"lines": ["hunter2x"]}}')
+        given = Allowed(self.top.name, begins=True)
+        self.assertEqual((given.old(), given.all, old.read_text()), ([str(old)], {}, '{"s": {"lines": ["hunter2x"]}}'))
+
+    def test_an_old_value_of_the_shop_is_hidden_like_a_text_of_a_person(self):
+        p = Program([(3, 5, "Customer:"), (20, 5, "F2 Post")], [[3, 15, 10]], (3, 15))
+        given = Allowed(self.top.name, begins=True)
+        c = self.copy(p, allowed=given, secret={"name"})
+        c.begin([3, 15, 10])
+        with self.assertRaises((one.Danger, one.Stuck)):
+            c.type([3, 15, 10], "Marlowe", ours=False, source="name")
+        [(screen, asked)] = given.all.items()
+        given.say(screen, "text", True)
+        p.cursor_at = (3, 15)
+        c = self.copy(p, allowed=given, secret={"name"})
+        c.begin([3, 15, 10])
+        c.type([3, 15, 10], "Marlowe", ours=False, source="name")
+        with self.assertRaises(one.Danger):
+            c.press("F2")
+        self.assertIn("Marlowe", p.text())
+        for name, text in self.written().items():
+            self.assertNotIn("marlo", text.lower(), name)
 
     def test_nobody_there_is_a_no_and_waits_once(self):
         with tempfile.TemporaryDirectory() as top:
