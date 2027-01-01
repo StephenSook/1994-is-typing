@@ -4,12 +4,13 @@ import { Refused } from '@1994/lambda/database';
 import { guarded } from '@1994/lambda/web';
 import type { Rust } from '../src/judge.ts';
 import { work } from '../src/work.ts';
-import { bench, savedCustomer } from './saved.ts';
+import { bench, machineDays, savedCustomer } from './saved.ts';
 
 const save = savedCustomer();
 const records = { added: [], changed: [], deleted: [] };
+const raw = { added: [{ file: 'CVBCLIEN.DBF', rowNumber: 23 }], changed: [], deleted: [] };
 const says = (result: unknown): Rust => ({ check: () => JSON.stringify(result) });
-const good = says({ Ok: { parentSha: save.held.parentSha, sha: save.draft.sha, mapVersion: save.held.mapVersion, diff: {}, records, receipt: save.draft } });
+const good = says({ Ok: { parentSha: save.held.parentSha, sha: save.draft.sha, mapVersion: save.held.mapVersion, diff: {}, rowChanges: raw, records, otherRows: {}, grew: {}, deletedPlaces: ['a'], receipt: save.draft } });
 const run = (b: ReturnType<typeof bench>, body?: unknown) => guarded(() => work(b.post(body), b.tools));
 
 test('a good copy is written down with the version that was read', async () => {
@@ -18,8 +19,9 @@ test('a good copy is written down with the version that was read', async () => {
   expect([r.statusCode, JSON.parse(r.body)]).toEqual([200, { ok: true, receipt: save.draft }]);
   expect(b.verdict()).toMatchObject({
     ok: true, parentRev: 0, sha: save.draft.sha, object: objectOf(save.held.request.shopId, save.draft.sha), objectVersion: 'v1',
-    requestHash: save.held.requestHash, rowChanges: records, proof: save.draft,
+    requestHash: save.held.requestHash, rowChanges: raw, records, otherRows: {}, grew: {}, deletedPlaces: ['a'], proof: save.draft,
   });
+  expect(b.said.find((x) => x.name === 'write_check')?.args.machine_days).toEqual(machineDays);
 });
 
 test('Rust gets the parent, the new copy and the request from the database', async () => {
@@ -27,7 +29,7 @@ test('Rust gets the parent, the new copy and the request from the database', asy
   let length = 0;
   const b = bench({ check: (m, bytes) => { meta = JSON.parse(m); length = bytes.length; return JSON.stringify({ Err: [] }); } }, save);
   await run(b);
-  expect(meta.input).toMatchObject({ job: save.held.request, parentRev: 0, parentSha: save.held.parentSha, targetRev: null, draft: save.draft });
+  expect(meta.input).toMatchObject({ job: save.held.request, parentRev: 0, parentSha: save.held.parentSha, targetRev: null, machineDays, draft: save.draft });
   expect((meta.parent as unknown[]).length).toBe(save.held.manifest.bookFiles.length);
   const size = (files: Record<string, Uint8Array>) => Object.values(files).reduce((n, f) => n + f.length, 0);
   expect(length).toBe(size(save.before) + size(save.after));

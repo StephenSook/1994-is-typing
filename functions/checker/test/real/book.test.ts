@@ -33,7 +33,10 @@ test('the real saved customer is accepted', async () => {
 
 test('the records go to the database by the fields of the form', async () => {
   const { verdict, save } = await judged();
-  expect(verdict?.rowChanges).toEqual({ added: [{ formId: 'customer', key: '23', values: save.held.request.kind === 'add' && save.held.request.values, other: [] }], changed: [], deleted: [] });
+  const values: Record<string, string> = { code: '23', ...(save.held.request.kind === 'add' && save.held.request.values) };
+  expect(verdict?.records).toMatchObject({ added: [{ formId: 'customer', key: '23', values }], changed: [], deleted: [] });
+  expect(verdict?.rowChanges).toMatchObject({ added: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, after: { NOMCLI: values.name } }] });
+  expect(verdict).toMatchObject({ otherRows: {}, grew: {} });
 });
 
 test('a real stored book with the wrong customer in it is refused', async () => {
@@ -77,4 +80,11 @@ test('a head that is not the one in the database stops everything', async () => 
   const b = bench(rust, save);
   expect((await guarded(() => work(b.post(), b.tools))).statusCode).toBe(500);
   expect(b.verdict()).toBeUndefined();
+});
+
+test('a save on another day than the one of its computer is refused', async () => {
+  const save = savedCustomer();
+  const b = bench(rust, save);
+  const r = await guarded(() => work(b.post({ ...b.ask, machineDays: { start: '20270103', end: '20270103' } }), b.tools));
+  expect(JSON.parse(r.body)).toMatchObject({ ok: false, reasons: [{ code: 'day' }] });
 });

@@ -8,6 +8,7 @@ guards:
 	python3 scripts/guards.py --selftest
 	python3 scripts/guards.py
 	python3 spikes/js-dos/build.py check
+	python3 -B spikes/js-dos/test_build.py
 	python3 -B learn/test_fetch.py
 	python3 -B learn/test_private.py
 	python3 -B learn/test_share.py
@@ -51,3 +52,11 @@ spec:
 
 sql:
 	./tests/sql/run.sh
+
+# The plain typer beside ours, about 15 minutes. Its own tests come first.
+.PHONY: prove
+prove:
+	pnpm install --frozen-lockfile
+	pnpm --filter e2e exec playwright install chromium
+	pnpm exec vitest run bench/twin
+	pnpm exec node bench/twin/run.mjs

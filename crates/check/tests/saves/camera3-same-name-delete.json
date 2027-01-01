@@ -1,0 +1,121 @@
+{
+  "from": "camera3-eac-pair-6",
+  "did": [
+    "SOCIOS, Exclusões",
+    "23, Enter: member 23 comes",
+    "Confirma a Exclusão: S",
+    "any key, back to the list of jobs"
+  ],
+  "saw": [
+    "search for SAMPLE, JOSE ABACATE: NOME : SAMPLE, JOSE ABACATE NUMERO: 00024",
+    "list by name: SAMPLE, JOSE ABACATE 00024 555-0199 05/06"
+  ],
+  "index": {
+    "before": {
+      "rows": 24,
+      "members": [
+        "21 SAMPLE, URSULA UMBUZEIRO",
+        "22 SAMPLE, VITOR VIDEIRAL",
+        "23 SAMPLE, JOSE ABACATE",
+        "24 SAMPLE, JOSE ABACATE"
+      ],
+      "byName": 23,
+      "jose": [
+        {
+          "row": 23,
+          "member": 23,
+          "bytes": "53414d504c452c204a4f53452041424143415445",
+          "text": "SAMPLE, JOSE ABACATE"
+        }
+      ],
+      "byNumber": [
+        [
+          21,
+          21
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          23,
+          23
+        ],
+        [
+          24,
+          24
+        ]
+      ]
+    },
+    "after": {
+      "rows": 23,
+      "members": [
+        "21 SAMPLE, URSULA UMBUZEIRO",
+        "22 SAMPLE, VITOR VIDEIRAL",
+        "24 SAMPLE, JOSE ABACATE"
+      ],
+      "byName": 23,
+      "jose": [
+        {
+          "row": 23,
+          "member": 24,
+          "bytes": "53414d504c452c204a4f53452041424143415445",
+          "text": "SAMPLE, JOSE ABACATE"
+        }
+      ],
+      "byNumber": [
+        [
+          21,
+          21
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          23,
+          24
+        ]
+      ]
+    }
+  },
+  "parent": "0fcd9ab71d745908d40ea2ec51b95f539811fcde29cd3aa9556dfd1167bbd9fb",
+  "sha": "196147544127bd7767f8bd9956b099875fc4accb016c8e020073ed1618fe8757",
+  "sizes": {
+    "SOCIOS.DBF": 7510
+  },
+  "changes": {
+    "SOCIOS.DBF": [
+      [
+        4,
+        "17"
+      ],
+      [
+        7214,
+        "34"
+      ],
+      [
+        7361,
+        "3430302d3930"
+      ],
+      [
+        7509,
+        "1a"
+      ]
+    ],
+    "SOCIOS02.CDX": [
+      [
+        2562,
+        "17"
+      ],
+      [
+        2572,
+        "8b"
+      ],
+      [
+        3048,
+        "38"
+      ]
+    ]
+  }
+}

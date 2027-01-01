@@ -30,16 +30,26 @@ interface Answer {
   sha: string;
   mapVersion: number;
   diff: unknown;
+  /** The raw rows, by the columns of the file. */
+  rowChanges: { added: unknown[]; changed: unknown[]; deleted: unknown[] };
+  /** The same rows by the boxes of the form. Only these are published. */
   records: { added: RecordChange[]; changed: RecordChange[]; deleted: RecordChange[] };
+  otherRows: Record<string, string>;
+  grew: Record<string, number>;
   receipt: ReceiptDraft;
+  // What it found and did not refuse. Left out when there was nothing.
+  repaired?: unknown; changedNotRead?: unknown; deletedPlaces?: unknown; notInIndex?: unknown;
 }
+/** What the database keeps of the answer as it is. An undo needs some of it later, and nobody can find it out then. */
+const KEPT = ['diff', 'rowChanges', 'records', 'otherRows', 'grew', 'repaired', 'changedNotRead', 'deletedPlaces', 'notInIndex'] as const;
+export interface MachineDays { start: string; end: string }
 
 /** The argument of `write_check`. */
 export type Verdict =
   | {
       ok: true; parentRev: number; parentSha: string; sha: string; object: string; objectVersion: string | null; mapVersion: number;
-      requestHash: string; diff: unknown; rowChanges: Answer['records']; proof: ReceiptDraft; evidence: ScreenEvidence | null;
-    }
+      requestHash: string; proof: ReceiptDraft; evidence: ScreenEvidence | null;
+    } & Pick<Answer, (typeof KEPT)[number]>
   | { ok: false; sha: string; object: string; reasons: Reason[] };
 
 /** The book in the store is not the one the database knows. That is our fault, so no entry may be blamed for it. */
@@ -55,7 +65,7 @@ function join(copies: Copy[]): Uint8Array {
   return all;
 }
 
-export function judge(rust: Rust, held: Held, books: Books, draft: ReceiptDraft, evidence: ScreenEvidence | null): Verdict {
+export function judge(rust: Rust, held: Held, books: Books, draft: ReceiptDraft, evidence: ScreenEvidence | null, machineDays: MachineDays): Verdict {
   const { parent, next, target } = books;
   const list = (c?: Copy): Directory | undefined => c?.directory;
   const meta = {
@@ -66,7 +76,7 @@ export function judge(rust: Rust, held: Held, books: Books, draft: ReceiptDraft,
     target: list(target),
     input: {
       job: held.request, map: held.map, fields: held.fields, parentRev: held.parentRev, parentSha: held.parentSha,
-      rowVersion: held.rowVersion, targetRev: held.target?.rev ?? null, draft,
+      rowVersion: held.rowVersion, targetRev: held.target?.rev ?? null, machineDays, draft,
     },
   };
   // Rust reads the three books in this order.
@@ -79,6 +89,7 @@ export function judge(rust: Rust, held: Held, books: Books, draft: ReceiptDraft,
   if (a.mapVersion !== held.mapVersion) throw new DamagedStore();
   return {
     ok: true, parentRev: held.parentRev, parentSha: a.parentSha, sha: a.sha, object: next.object, objectVersion: next.version,
-    mapVersion: a.mapVersion, requestHash: held.requestHash, diff: a.diff, rowChanges: a.records, proof: a.receipt, evidence,
+    mapVersion: a.mapVersion, requestHash: held.requestHash, proof: a.receipt, evidence,
+    ...(Object.fromEntries(KEPT.filter((k) => a[k] !== undefined).map((k) => [k, a[k]])) as Pick<Answer, (typeof KEPT)[number]>),
   };
 }

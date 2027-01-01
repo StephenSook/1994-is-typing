@@ -10,7 +10,7 @@
 It starts its own PostgreSQL in a temporary folder, without a network port, and never touches one that runs already.
 The migrations run as a plain owner and not as a superuser, because that is how Amplify runs them.
 """
-import concurrent.futures as cf, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile
+import concurrent.futures as cf, difflib, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 import races
 
@@ -93,8 +93,10 @@ def up_down_up(pg, files):
         shapes.append(pg.shape(BASE))
     for n, f in reversed(list(enumerate(files))):
         pg.sql(BASE, "-1", "-f", HERE / "down" / f.name, user=OWNER)
-        if pg.shape(BASE) != shapes[n]:
-            sys.exit(f"down/{f.name} leaves something behind, or takes too much")
+        now = pg.shape(BASE)
+        if now != shapes[n]:
+            lines = difflib.unified_diff(shapes[n].split("\n"), now.split("\n"), "before", "after", n=2, lineterm="")
+            sys.exit(f"down/{f.name} leaves something behind, or takes too much\n" + "\n".join(list(lines)[:60]))
     for f in files:
         pg.sql(BASE, "-1", "-f", f, user=OWNER)
     if pg.shape(BASE) != shapes[-1]:
@@ -110,8 +112,13 @@ def lit(value):
 def fixtures():
     """The real form and map of SCCV. The tests must not run on a form that is easier than the real one."""
     p = ROOT / "programs" / "sccv"
-    return "\n".join(f"insert into t.given values ({lit(k)}, {lit(json.loads((p / f).read_text(encoding='utf-8')))}::jsonb);"
-                     for k, f in {"manifest": "manifest.json", "form": "form.json", "map": "map.json"}.items())
+    given = {k: json.loads((p / f).read_text(encoding="utf-8")) for k, f in {"manifest": "manifest.json", "form": "form.json", "map": "map.json"}.items()}
+    # Until the forms on `main` say it themselves: which file they change, who finds the key, and what nobody is asked for.
+    given["form"] = {"file": given["map"]["file"], "rowKey": {"box": "code", "picked": True}, **given["form"]}
+    for field in given["form"]["fields"]:
+        if field["key"] == "group":
+            field.setdefault("fixed", "N")
+    return "\n".join(f"insert into t.given values ({lit(k)}, {lit(v)}::jsonb);" for k, v in given.items())
 
 
 def platform(pg, db):

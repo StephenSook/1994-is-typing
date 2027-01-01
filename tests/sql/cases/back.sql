@@ -212,6 +212,7 @@ begin
   c := t.claim(m);
   perform t.checking(m, c), t.check(m, c, t.bulk(c, repeat('0', 64), t.rows(), '{"sameAsRev": 1}'));
   return next throws_ok(format('select t.publish(%L::t.machine, %L, %L)', m, c, t.bulk(c, repeat('0', 64), t.rows(), '{"sameAsRev": 1}')), 'PT409', null, 'another copy than the one that was asked for');
+  m := t.again(m);
   c := t.claim(m);
   perform t.check(m, c, t.bulk(c, repeat('7', 64), t.rows(), '{"sameAsRev": 0}'));
   return next throws_ok(format('select t.publish(%L::t.machine, %L, %L)', m, c, t.bulk(c, repeat('7', 64), t.rows(), '{"sameAsRev": 0}')), 'PT409', null, 'other bytes than those of the copy');
@@ -292,7 +293,7 @@ begin
   ask := format('select public.request_undo(%L, %%L, %%L)', t.id(2));
   return next throws_ok(format(ask, t.id(9), a.key), 'PT409', null, 'a preview that is not there');
   return next throws_ok(format(ask, v, a.key), 'PT409', null, 'one that is still being made');
-  perform public.preview_made(m.shop, m.fence, m.secret, v, jsonb_build_object('sha', repeat('5', 64), 'object', 'x', 'diff', '{"deleted": []}'::jsonb));
+  perform public.preview_made(m.shop, m.fence, m.secret, m.runner, v, jsonb_build_object('sha', repeat('5', 64), 'object', 'x', 'diff', '{"deleted": []}'::jsonb));
   return next throws_ok(format(ask, v, a.key), 'PT409', null, 'one that nobody has looked at');
   perform public.preview_undo(t.id(1), 1, a.key);
   return next throws_ok(format(ask, v, b.key), 'PT409', null, 'one of another shop');
@@ -314,9 +315,10 @@ begin
   perform public.request_undo(t.id(3), (p ->> 'previewId')::uuid, a.key);
   for b in select * from (values ('other files', null), ('another row is gone', t.rows(deleted => jsonb_build_array(t.row('5')))), ('two are gone', t.rows(deleted => jsonb_build_array(t.row('4'), t.row('5')))),
       ('something else changed too', t.rows(deleted => jsonb_build_array(t.row('4')), changed => jsonb_build_array(t.row('1')))), ('nothing is gone', t.rows())) x(why, rows) loop
+    m := t.again(m);
     c := t.claim(m);
     v := t.undo_verdict(c, '4');
-    if b.rows is null then v := t.bulk(c, repeat('8', 64), v -> 'rowChanges', '{"goneRowKey": "4", "laterJobsSame": true}'); else v := v || jsonb_build_object('rowChanges', b.rows); end if;
+    if b.rows is null then v := t.bulk(c, repeat('8', 64), v -> 'records', '{"goneRowKey": "4", "laterJobsSame": true}'); else v := v || jsonb_build_object('records', b.rows); end if;
     perform t.checking(m, c), t.check(m, c, v);
     return next throws_ok(format('select t.publish(%L::t.machine, %L, %L)', m, c, v), 'PT409', 'this check does not prove this entry', b.why);
   end loop;
@@ -355,7 +357,7 @@ declare
   m t.machine := t.boot(a.id);
 begin
   perform t.add(a, t.id(1), 'ONE'), t.save(m), public.preview_undo(t.id(1), 1, a.key);
-  perform public.preview_made(m.shop, m.fence, m.secret, (public.next_preview(m.shop, m.fence, m.secret) ->> 'previewId')::uuid, '{"reason": "step 3 cannot be done again"}');
+  perform public.preview_made(m.shop, m.fence, m.secret, m.runner, (public.next_preview(m.shop, m.fence, m.secret, m.runner) ->> 'previewId')::uuid, '{"reason": "step 3 cannot be done again"}');
   return next throws_ok(format('select public.preview_undo(%L, 1, %L)', t.id(1), a.key), 'PT409', 'step 3 cannot be done again', 'the step has a name');
-  return next is(public.next_preview(m.shop, m.fence, m.secret), null, 'and it is not tried for ever');
+  return next is(public.next_preview(m.shop, m.fence, m.secret, m.runner), null, 'and it is not tried for ever');
 end $$;

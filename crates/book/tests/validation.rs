@@ -81,6 +81,7 @@ fn a_moved_memo_is_never_silent() {
     let memo = source.files.get_mut("SAMPLE.DBT").expect("memo");
     memo.resize(1024, 0);
     memo.extend(b"sample\x1a");
+    memo[0] = 3;
     let before = read_book(&source).expect("sample");
     source.files.get_mut(DBF).expect("table")[149] = b'2';
     let after = read_book(&source).expect("moved");

@@ -152,8 +152,8 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | 3 | Screen reader and file reader | `crates/text/`, `crates/screen/`, `crates/book/`, `crates/dbf/`, `crates/fixed/` | Claude | ✅ | 1 | One row added and the old rows are the same, on real files | The runner, the browser and the checker use this same code. Done Wed Dec 30, 11:08 PM EST: 40 of 42 real files read, 9,833 random edits all reported. |
 | 4 | The old programs: rights, clean sample books, maps | `programs/` | Claude, **Stephen** checks the rights | 🟡 | 3 for the maps | No original person's name is left in any byte. Each program has its licence and source | Started Wed Dec 30, 11:08 PM EST. |
 | 5 | **Tables, access rules, the line, the save rules** | `migrations/`, `tests/sql/`, `docs/design/` | **Deem** | 🟡 | 2e, 2f to finish | Every test named in Task 5 passes | Start on day one with the six small tables in `docs/design/`. Started Thu Dec 31, 5:39 PM EST. |
-| 6 | **The driver** | `crates/driver/` | **Deem** | 🟡 | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens. Started Thu Dec 31, 5:39 PM EST. |
-| 7a | **The machine: start, load, save, recover** | `crates/runner/`, `machine/` | **Deem** | ⬜ | 2a, 2b, 5, 6 | One customer goes in live. A second process downloads the file and finds the row | Passes together with 8a |
+| 6 | **The driver** | `crates/driver/` | **Deem** | 🟡 | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens. Started Thu Dec 31, 5:39 PM EST. Dec 31: a review found 12 faults, 6 of them serious, and none is fixed yet. It must not type into a real book before that. |
+| 7a | **The machine: start, load, save, recover** | `crates/runner/`, `machine/` | **Deem** | 🟡 | 2a, 2b, 5, 6 | One customer goes in live. A second process downloads the file and finds the row | Passes together with 8a. Started Thu Dec 31, 6:48 PM EST. |
 | 7b | **The machine: keyboard restart and the 7 hour change-over** | `crates/runner/` | **Deem** | ⬜ | 11a | A swap at the age limit loses nothing |  |
 | 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | 🟡 | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files. Started Thu Dec 31, 6:14 PM EST. |
 | 8b | **Limits, cleaning, full house** | `functions/gatekeeper/`, `functions/cleaner/` | **Deem** | ⬜ | 7a, 8a | Ten visitors on one network. Guest data is gone within 24 hours |  |
@@ -207,10 +207,10 @@ They never take time from 7a, 11a or 13.
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | M1 | Six one-hour phone tests | `spikes/mobile/` | **Stephen** | ⬜ | H7 | The pass marks in `docs/plan/MOBILE.md` |  |
-| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess | Started Wed Dec 30, 11:19 PM EST. The shared core builds for both phones and passes on a simulator and an emulator, with drawn pictures. No camera photo yet. See `docs/spikes/mobile-core.md`. |
+| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess. **Not met:** with faint dots it reads a wrong letter and is certain (`docs/spikes/eye.md`), so the camera reader is out of the product | Started Wed Dec 30, 11:19 PM EST. The shared core builds for both phones and passes on a simulator and an emulator, with drawn pictures. No camera photo yet. See `docs/spikes/mobile-core.md`. |
 | M3 | iPhone app | `apps/ios/` | **Stephen** | 🟡 | 1, H7, H8 | Sign in, fill, scan, send later, lock screen | Started Wed Dec 30, 11:58 PM EST. |
 | M4 | Android app | `apps/android/` | **Stephen** | 🟡 | 1, H8 | The same, as a signed file on GitHub Releases | Started Wed Dec 30, 11:58 PM EST. |
-| M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved |  |
+| M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved | Taken out. The last check still found a wrong letter read as certain. See `docs/plan/MOBILE.md` |
 | M6 | **Lock-screen sender** | `functions/notifier/` | **Deem** | ⬜ | 1 to start, 5 and H8 to finish | One message per change of state. An old message is ignored |  |
 
 ### Phase 7: finish (Mon Jan 11 to Wed Jan 13)
@@ -235,9 +235,9 @@ They never take time from 7a, 11a or 13.
 | H4 | Deem builds and tests in an AWS account of their own, with two-step sign-in. The code comes through this repo, and the public site is deployed from the project account | **Deem** | when 7a starts | ⬜ |
 | H5 | Two-step sign-in on GitHub and AWS, both of us | everyone | Thu Dec 31 | ⬜ |
 | H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ✅ |
-| H7 | An iPhone, and a Pixel or Samsung, on the desk for tests. The Pixel 10 is here, the iPhone is still missing | **Stephen** | Thu Dec 31 | 🟡 |
-| H8 | Apple push key, Google ID check, Firebase project | **Stephen** | Sat Jan 2 | ⬜ |
-| H9 | The keyboard board and its adapter, $15 to $40 (ESTIMATE) | **Stephen** | Sat Jan 2 | ⬜ |
+| H7 | An iPhone, and a Pixel or Samsung, on the desk for tests. The Pixel 10 and an iPhone 17 Pro are here | **Stephen** | Thu Dec 31 | ✅ |
+| H8 | Apple push key, Google ID check, Firebase project. Done Jan 1: the Firebase project with the Android app in it, and Google asks for no further ID check. The Apple app id with pushes and a push key that works for this app alone, for apps installed from a developer's Mac (an app from TestFlight or the store needs a second key). The Android signing key. Keys are in Stephen's Keychain only. The app record in the Play Console is a draft, nothing is published | **Stephen** | Sat Jan 2 | ✅ |
+| H9 | Not needed any more: the keyboard bridge is out of the product | n/a | n/a | n/a |
 | H10 | Read the phone's words in Portuguese, Spanish and German on a real phone, 20 minutes each | people Stephen finds | Fri Jan 8 | ⬜ |
 | H11 | Make the repo public | **Stephen** | Wed Dec 30 | ✅ |
 | H12 | Publish the project | **Stephen** | Tue Jan 12, 7 PM | ⬜ |
@@ -331,6 +331,9 @@ None yet.
     - While it waits, the person reads "This takes a moment." and can say no. After 2 minutes it stops and says that nothing was changed. A new tap goes on with the same preview, because yours counts for 10 minutes
     - We read the word in `details` of the 409, so please keep those words. `book_moved` is asked again with the new head, `cannot_rebuild` and `changed_later` say that this entry cannot be undone
     - Found on the way: our three pages also offered Undo on an edit, which `why_no_undo` rightly refuses. We take that button away
+- [ ] **Q6, for rows 5, 7a, 8a and 17:** Deem, `docs/plan/SQL_DIFFERENCES.md` lists 32 places where your SQL at 43dbd53 and `CONTRACT.md` or `DATABASE.md` say different things, the most harmful first. A `T` marks what touches the tables, so it is cheaper before the first deploy
+  - The last table there has five places where the new text asks more than our answers of Dec 31. Say no where it does not fit, and we talk about it
+  - It also has a proposal which tests have to be green for which step. Your tasks and dates are not changed
 - [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
   - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
@@ -361,7 +364,7 @@ How to build and test: [`AGENTS.md`](AGENTS.md).
 
 ## Not doing
 
-A chatbot. A dashboard. Typing whole sentences to an AI. Rebuilding an old program. App Store and Play Store releases. A browser extension. A second product.
+A chatbot. A dashboard. Typing whole sentences to an AI. Rebuilding an old program. App Store and Play Store releases. A browser extension. A second product. Typing into a real old computer (M5).
 
 ## Definition of Done
 

@@ -91,18 +91,18 @@ class Web(http.server.ThreadingHTTPServer):
 
 
 def main():
-    read = lambda p: json.loads((run.ROOT / p).read_text(encoding="utf-8"))
     with run.Server() as pg:
         run.platform(pg, run.BASE)
         for f in run.migrations():
             pg.sql(run.BASE, "-1", "-f", f, user=run.OWNER)
         run.tools(pg, run.BASE)
-        # The clean book of SCCV. Its 22 records are the three invented ones of helpers.sql, until crates/web can list the real ones.
-        start = {"sha": read("crates/check/tests/saves/sccv.json")["parent"], "object": "programs/sccv/start"}
-        pg.sql(run.BASE, "-c", "select t.program(), t.keys()", "-c", f"update private.programs set start_sha = {run.lit(start['sha'])}")
+        # The clean book of SCCV with its 22 records, as our own reader finds them.
+        seed = run.subprocess.run(["node", str(run.ROOT / "functions/shared/seed.ts"), "sccv"], capture_output=True, text=True, check=True).stdout
+        start = json.loads(seed)["start"]
+        pg.sql(run.BASE, "-c", f"select private.put_program(t.given('manifest'), t.given('form'), t.given('map'), {run.lit(start)}::jsonb), t.keys()")
         web = Web(pg)
         threading.Thread(target=web.serve_forever, daemon=True).start()
-        print(json.dumps({"url": f"http://127.0.0.1:{web.server_port}", "gatekeeper": GATE, "checker": CHECK, **start}), flush=True)
+        print(json.dumps({"url": f"http://127.0.0.1:{web.server_port}", "gatekeeper": GATE, "checker": CHECK, "sha": start["sha"], "object": start["object"]}), flush=True)
         sys.stdin.read()
         web.shutdown()
 

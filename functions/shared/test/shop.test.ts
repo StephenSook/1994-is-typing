@@ -96,11 +96,11 @@ test('no machine lives longer than its shop, or than 8 hours', async () => {
 test('a shop that is over gets nothing', async () => {
   const b = bench();
   b.tools.call = async () => ({ over: true });
-  await expect(oneMachine(shop, b.tools)).rejects.toEqual(new Stop(404, 'not_found'));
+  await expect(oneMachine(shop, b.tools)).rejects.toEqual(new Stop(410, 'gone'));
 });
 
 test('a ticket has one form, and each machine its own key', () => {
-  const ticket = { session: 's', role: 'guest', sees: 'everything', until: 1 } as const;
+  const ticket = { session: 's', rightsVersion: 1, sees: 'everything', until: 1 } as const;
   const key = ticketKey('ours', 'r1');
   expect(key).toMatch(/^[0-9a-f]{64}$/);
   expect(ticketKey('ours', 'r2')).not.toBe(key);
@@ -108,5 +108,5 @@ test('a ticket has one form, and each machine its own key', () => {
   expect(JSON.parse(Buffer.from(body!, 'base64url').toString())).toEqual(ticket);
   expect(mark).toMatch(/^[0-9a-f]{64}$/);
   // crates/runner reads this very text in its own test.
-  expect(sign('00'.repeat(32), ticket)).toBe('eyJzZXNzaW9uIjoicyIsInJvbGUiOiJndWVzdCIsInNlZXMiOiJldmVyeXRoaW5nIiwidW50aWwiOjF9.2a28cf972b6eb625be65b128f34418cf9081491ee842610b319456a9a21d4b7d');
+  expect(sign('00'.repeat(32), ticket)).toBe('eyJzZXNzaW9uIjoicyIsInJpZ2h0c1ZlcnNpb24iOjEsInNlZXMiOiJldmVyeXRoaW5nIiwidW50aWwiOjF9.55191889d06717da50254c2c0d6a61a8794d4ea91f45eb05d339761431de5816');
 });

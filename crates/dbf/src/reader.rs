@@ -1,8 +1,13 @@
-use crate::{Book, BookSource, BookTable, FileError, FileProblem, Folder, Reader, Table, error, field, read_tables};
+use crate::{Book, BookSource, BookTable, FileError, FileProblem, Folder, Reader, Room, Table, error, field, read_tables};
 use contract::{Column, Vals};
 use std::collections::BTreeSet;
 
 pub struct Dbf;
+
+/// What the owner of the shop can read in an answer.
+const NO_TEXTS: &str = "cannot say: the table says that it has no long texts, and it has a column for them";
+const OTHER_TEXTS: &str =
+    "cannot say: a long text stands here in another form than the table says, so nobody can see if a word of it changed";
 
 /// Text that one table may hold beyond the length of its own memo files. Many rows can point at the same text.
 const SHARED: usize = 16 << 20;
@@ -13,15 +18,15 @@ pub(crate) fn known_version(version: u8) -> bool {
 
 impl Book for Dbf {
     fn read(source: &BookSource) -> Result<Folder, FileError> {
-        read_tables(source, read)
+        Ok(Folder { tables: read_tables(source, &source.tables, read)?, files: source.files.clone() })
     }
 }
 
-fn bad(file: &str, at: usize, why: &str) -> FileError {
+pub(crate) fn bad(file: &str, at: usize, why: &str) -> FileError {
     error(file, FileProblem::BadHeader, Some(at), why)
 }
 
-fn short(file: &str, at: usize) -> FileError {
+pub(crate) fn short(file: &str, at: usize) -> FileError {
     error(file, FileProblem::CutShort, Some(at), "the file ends early")
 }
 
@@ -59,7 +64,7 @@ fn columns(file: &str, header: &[u8], letters: &text::Table) -> Result<Vec<Colum
     Ok(columns)
 }
 
-pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: &text::Table) -> Result<Table, FileError> {
+pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: &text::Table, room: &mut Room) -> Result<Table, FileError> {
     let file = &spec.file;
     if spec.reader != Reader::Dbf {
         return Err(error(file, FileProblem::NoLayout, None, "expected a DBF table"));
@@ -75,6 +80,14 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     let width = u16::from_le_bytes([data[10], data[11]]) as usize;
     let header = data.get(..start).ok_or_else(|| short(file, data.len()))?;
     let columns = columns(file, header, letters)?;
+    // Each kind of table keeps its texts in another way, and 0x03 says that there are none. We do not guess their form.
+    if data[0] == 0x03 && columns.iter().any(|c| c.kind == "M") {
+        return Err(bad(file, 0, NO_TEXTS));
+    }
+    // Byte 14 is a change that never ended, and byte 15 says that the rows are in secret writing.
+    if header[14..16] != [0, 0] {
+        return Err(bad(file, 14, "the table is locked, or a change of it never ended"));
+    }
     if 1 + columns.iter().map(|c| c.len as usize).sum::<usize>() != width {
         return Err(bad(file, 10, "the row size does not match the fields"));
     }
@@ -90,6 +103,7 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     if !matches!(&data[end..], [] | [26]) {
         return Err(bad(file, 4, "the file has extra bytes after the stated row count"));
     }
+    room.take(file, u64::from(count), columns.len())?;
     let mut left = SHARED + source.files.values().map(Vec::len).sum::<usize>();
     let mut rows = Vec::new();
     for (index, record) in data[start..end].chunks_exact(width).enumerate() {
@@ -126,10 +140,26 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     Ok(Table { file: file.clone(), columns, rows })
 }
 
-/// The memo file, the place of the text in it, and the text as raw bytes.
-type Memo<'a> = (String, usize, &'a [u8]);
+/// The file where the texts of this table stand. Another one beside it, like an old .FPT beside a .DBT, is read by nobody.
+pub fn memo_name(file: &str, table: &[u8]) -> String {
+    let (stem, _) = crate::split_extension(file);
+    format!("{stem}.{}", if table.first() == Some(&0xf5) { "FPT" } else { "DBT" })
+}
 
-fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]) -> Result<Memo<'a>, FileError> {
+/// The memo file of a table, and whether its blocks are of the FoxPro kind.
+pub(crate) fn memo_of<'a>(source: &'a BookSource, file: &str) -> Result<(&'a String, &'a Vec<u8>, bool), FileError> {
+    let table = source.files.get(file).map_or(&[][..], Vec::as_slice);
+    let (name, foxpro) = (memo_name(file, table), table.first() == Some(&0xf5));
+    let found = source.files.iter().find(|(path, _)| path.eq_ignore_ascii_case(&name));
+    let (name, data) = found.ok_or_else(|| error(&name, FileProblem::Missing, None, "the memo file is missing"))?;
+    // Some Clipper programs write the dBase kind of memo under the FoxPro name. Its block size reads as zero.
+    Ok((name, data, foxpro && data.get(6..8) != Some(&[0, 0])))
+}
+
+/// The memo file, the place of the text in it, and the text as raw bytes.
+pub(crate) type Memo<'a> = (String, usize, &'a [u8]);
+
+pub(crate) fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]) -> Result<Memo<'a>, FileError> {
     if raw == [0; 10] {
         return Ok((String::new(), 0, &[]));
     }
@@ -145,37 +175,51 @@ fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]) -> Result
     if block == 0 {
         return Ok((String::new(), 0, &[]));
     }
-    let (stem, _) = crate::split_extension(file);
-    let foxpro = source.files.get(file).and_then(|d| d.first()) == Some(&0xf5);
-    let name = format!("{stem}.{}", if foxpro { "FPT" } else { "DBT" });
-    let (name, data) = source
-        .files
-        .iter()
-        .find(|(path, _)| path.eq_ignore_ascii_case(&name))
-        .ok_or_else(|| error(&name, FileProblem::Missing, None, "the memo file is missing"))?;
-    // Some Clipper programs write the dBase kind of memo under the FoxPro name. Its block size reads as zero.
-    if foxpro && data.get(6..8) != Some(&[0, 0]) {
-        return fox_memo(name.clone(), data, block);
+    let (name, data, foxpro) = memo_of(source, file)?;
+    if foxpro {
+        return fox_memo(name.clone(), data, block, || bad(file, at, "the memo block is inside the header of the memo file"));
     }
     let start = block.checked_mul(512).ok_or_else(|| bad(file, at, "the memo block is out of range"))?;
     let rest = data.get(start..).ok_or_else(|| short(name, data.len()))?;
+    // FoxPro writes a kind and a length before the text, and the kind begins with 00 00 00. dBASE IV writes ff ff 08 00. The length
+    // can hold the byte that ends a text here, and then the rest of the text would not be looked at. A 00 is no letter, so a
+    // typed text does not begin like one of these.
+    if rest.starts_with(&[0, 0, 0]) || rest.starts_with(&[0xff, 0xff, 8, 0]) {
+        return Err(bad(name, start, OTHER_TEXTS));
+    }
     let end = rest.iter().position(|&b| b == 26).ok_or_else(|| short(name, data.len()))?;
     Ok((name.clone(), start, &rest[..end]))
 }
 
-/// FoxPro keeps the block size in the memo file, and the kind and length before each text. All big end first.
-fn fox_memo(file: String, data: &[u8], block: usize) -> Result<Memo<'_>, FileError> {
+/// The texts that the memo columns of one raw row lead to, also of a deleted row. None where nothing readable stands there:
+/// after a row is deleted its block can belong to another text.
+pub fn texts_of<'a>(source: &'a BookSource, file: &str, columns: &[Column], row: &[u8]) -> Vec<Option<&'a [u8]>> {
+    let mut at = 1;
+    let mut all = Vec::new();
+    for c in columns {
+        let end = at + c.len as usize;
+        if c.kind == "M" {
+            all.push(row.get(at..end).and_then(|raw| Some(memo(source, file, at, raw).ok()?.2)));
+        }
+        at = end;
+    }
+    all
+}
+
+/// FoxPro keeps the block size in the memo file (`memo_of` has seen that it is not zero), and the kind and length before each text. All big end first.
+fn fox_memo(file: String, data: &[u8], block: usize, in_header: impl Fn() -> FileError) -> Result<Memo<'_>, FileError> {
     let name = file.as_str();
     let number = |at: usize| data.get(at..at + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize);
     let size = data.get(6..8).map(|b| usize::from(u16::from_be_bytes([b[0], b[1]]))).ok_or_else(|| short(name, data.len()))?;
-    if size == 0 {
-        return Err(bad(name, 6, "the memo block size is zero"));
-    }
     let start = block.checked_mul(size).filter(|s| *s < data.len()).ok_or_else(|| short(name, data.len()))?;
+    // The header takes 512 bytes, also when the blocks are smaller than that.
+    if start < 512 {
+        return Err(in_header());
+    }
     let kind = number(start).ok_or_else(|| short(name, data.len()))?;
     let len = number(start + 4).ok_or_else(|| short(name, data.len()))?;
     if kind != 1 {
-        return Err(error(name, FileProblem::UnknownType, Some(start), "this memo is not text"));
+        return Err(error(name, FileProblem::UnknownType, Some(start), OTHER_TEXTS));
     }
     let text = data.get(start + 8..).and_then(|d| d.get(..len)).ok_or_else(|| short(name, data.len()))?;
     Ok((file, start + 8, text))

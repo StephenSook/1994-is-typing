@@ -19,7 +19,7 @@ export interface Tools extends Helpers {
 
 /** `may_open`. */
 interface MayOpen {
-  shopId: string; role: Ticket['role']; session: string; kind: 'guest' | 'shop'; place: 'cloud' | 'old_pc'; sees: Ticket['sees']; endsAt?: string; work: boolean;
+  shopId: string; role: 'owner' | 'staff' | 'guest'; rightsVersion: number; session: string; kind: 'guest' | 'shop'; place: 'cloud' | 'old_pc'; sees: Ticket['sees']; endsAt?: string; work: boolean;
 }
 
 /** A page asks again after this long. A machine is there after about 4 seconds (spike 2b). */
@@ -58,7 +58,7 @@ async function door(event: WebEvent, tools: Tools): Promise<WebAnswer> {
   const now = (tools.now ?? Date.now)();
   const until = Math.min(now + KEY_MINUTES * 60_000, may.endsAt ? Date.parse(may.endsAt) : Infinity);
   const token = await tools.machines.key(machine.id, Math.max(1, Math.ceil((until - now) / 60_000)));
-  const ticket = sign(ticketKey(await tools.key(), machine.reservationId), { session: may.session, role: may.role, sees: may.sees, until });
+  const ticket = sign(ticketKey(await tools.key(), machine.reservationId), { session: may.session, rightsVersion: may.rightsVersion, sees: may.sees, until });
   return say(200, {
     source: 'aws', url: `wss://${machine.url.replace(/^https:\/\//, '').replace(/\/$/, '')}/live?ticket=${ticket}`, token, port: PORT, sees: may.sees, endsAt: new Date(until).toISOString(),
   });
@@ -79,15 +79,16 @@ async function wake(event: WebEvent, tools: Tools): Promise<WebAnswer> {
 }
 
 /** A machine has no key of AWS. It shows the secret of its shop, and gets an address that is good for one file and a few minutes. */
+const machine = { shopId: z.uuid(), fence: z.int().min(1), secret: z.string().regex(/^[0-9a-f]{64}$/), runner: z.int().min(1) };
 export const CopyRequest = z.union([
-  z.strictObject({ shopId: z.uuid(), fence: z.int().min(1), secret: z.string().regex(/^[0-9a-f]{64}$/), read: z.string().min(1).max(300) }),
-  z.strictObject({ shopId: z.uuid(), fence: z.int().min(1), secret: z.string().regex(/^[0-9a-f]{64}$/), write: z.string().regex(/^[0-9a-f]{64}$/) }),
+  z.strictObject({ ...machine, read: z.string().min(1).max(300) }),
+  z.strictObject({ ...machine, write: z.string().regex(/^[0-9a-f]{64}$/) }),
 ]);
 
 async function copy(event: WebEvent, tools: Tools): Promise<WebAnswer> {
   const asked = read(CopyRequest, event);
   const { object, objectVersion } = (await tools.call('machine_copy', {
-    shop_id: asked.shopId, fence: asked.fence, secret: asked.secret, caller_key: await tools.key(),
+    shop_id: asked.shopId, fence: asked.fence, secret: asked.secret, runner: asked.runner, caller_key: await tools.key(),
     ...('read' in asked ? { object: asked.read } : { new_sha: asked.write }),
   })) as { object: string; objectVersion: string | null };
   return answer(200, 'read' in asked ? { url: await tools.links.read(object, objectVersion) } : await tools.links.write(object));

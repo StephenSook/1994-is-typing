@@ -14,5 +14,5 @@ for caller in gatekeeper checker; do
     rm -f "$file"
   fi
   hash=$(aws ssm get-parameter --name "$name" --with-decryption --query Parameter.Value --output text | tr -d '\n' | openssl dgst -sha256 -r | cut -d' ' -f1)
-  echo "insert into private.callers (name, key_hash) values ('$caller', '$hash') on conflict (name) do update set key_hash = excluded.key_hash;"
+  echo "select private.put_caller('$caller', '$hash');"
 done

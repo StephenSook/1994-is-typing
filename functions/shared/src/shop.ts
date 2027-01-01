@@ -39,7 +39,7 @@ export async function oneMachine(shopId: string, { call, machines, key, house, n
   for (let round = 0; round < 2; round++) {
     const secret = randomBytes(32).toString('hex');
     const r = (await call('reserve_machine', { shop_id: shopId, secret_hash: createHash('sha256').update(secret).digest('hex'), caller_key })) as Reserved;
-    if (r.over) throw new Stop(404, 'not_found');
+    if (r.over) throw new Stop(410, 'gone');
     if (r.mustStart) {
       const left = r.endsAt ? Math.ceil((Date.parse(r.endsAt) - now()) / 1000) + 60 : LONGEST;
       let started;
