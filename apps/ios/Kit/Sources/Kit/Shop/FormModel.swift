@@ -103,14 +103,12 @@ import Observation
       (ask, asks) = (bad.key, asks + 1)
       return
     }
-    // What nobody is asked for goes only into a new record.
-    var written: Vals = [:], send = row == nil ? program.fixed : [:]
+    var written: Vals = [:], send: Vals = [:]
     for field in sends {
       let raw = values[field.key] ?? ""
-      // An emptied box of an old record is a change too. An empty box of a new one is nothing.
-      if raw.trimmed.isEmpty, row == nil { continue }
-      written[field.key] = raw
+      // Every box goes out, also an empty one, so that the shop knows that the person left it empty. In the list of words it is nothing.
       send[field.key] = checked(field)?.send ?? ""
+      if row != nil || !raw.trimmed.isEmpty { written[field.key] = raw }
     }
     if row != nil, send.isEmpty {
       (nothingChanged, asks) = (true, asks + 1)

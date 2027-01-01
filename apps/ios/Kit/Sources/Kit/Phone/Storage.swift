@@ -28,6 +28,8 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   public var replaces: String?
   /// The entry that this one takes back or insists on. So a second tap finds the first try, also under another number.
   public var over: String?
+  /// The key of the record that goes away with the entry it takes back, from the preview that the person said yes to.
+  public var goneRow: String?
   /// The first entry with these words, and every number under which they may be in a book. Set when they were taken up again.
   public var kin: String?
   public var heirs: [String]?

@@ -7,6 +7,9 @@ public struct JobInSnapshot: Contracted, Equatable {
   /// 0 = next.
   public var queuePosition: Int?
   public var reason: String?, receipt: ReceiptView?
+  /// Nobody could read what the machine said of it last, and this names that one time. This app puts it there. It goes into no message and onto no disk.
+  public var unread: UUID?
+  private enum CodingKeys: CodingKey { case id, kind, state, stateVersion, queuePosition, reason, receipt }
   public func check() throws {
     try Rule.uuid(id, "id")
     try Rule.positive(stateVersion, "stateVersion")
@@ -15,6 +18,31 @@ public struct JobInSnapshot: Contracted, Equatable {
     try need(receipt.map { $0.jobId == id && $0.kind == kind } ?? true, "the receipt of another job or kind")
     try need(state != .saved || receipt != nil, "saved needs its receipt")
     try need(state != .waiting || queuePosition != nil, "waiting needs its place in line")
+  }
+}
+
+/// How every database function gives back a job: with its shop, and with the draft it was made from.
+/// When two phones send one draft, both get the one job that was accepted, so its id can be the other phone's.
+public struct JobAnswer: Contracted, Equatable {
+  public var job: JobInSnapshot, shopId: String, draftId: String?
+  private enum Keys: CodingKey { case shopId, draftId }
+  public init(job: JobInSnapshot, shopId: String, draftId: String? = nil) { (self.job, self.shopId, self.draftId) = (job, shopId, draftId) }
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: Keys.self)
+    shopId = try box.decode(String.self, forKey: .shopId)
+    draftId = try box.decodeIfPresent(String.self, forKey: .draftId)
+    job = try JobInSnapshot(from: decoder)
+  }
+  public func encode(to encoder: any Encoder) throws {
+    var box = encoder.container(keyedBy: Keys.self)
+    try box.encode(shopId, forKey: .shopId)
+    try box.encodeIfPresent(draftId, forKey: .draftId)
+    try job.encode(to: encoder)
+  }
+  public func check() throws {
+    try Rule.uuid(shopId, "shopId")
+    if let draftId { try Rule.uuid(draftId, "draftId") }
+    try job.check()
   }
 }
 

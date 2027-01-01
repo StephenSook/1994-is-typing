@@ -22,12 +22,16 @@ public struct ServerError: Error, Equatable {
 }
 public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed }
 
-/// Reads what the database said about one job, and believes it only when it is about this job.
-public func cloudAnswer(_ data: Data, id: String, kind: JobKind? = nil) throws -> JobInSnapshot {
+/// Reads what the database said about one job, and believes it only when it is about this job in this shop.
+/// Only a draft can be known under another number: when two phones send it, both get the one job that was accepted first.
+public func cloudAnswer(_ data: Data, id: String, shopId: String, kind: JobKind? = nil, draftId: String? = nil) throws -> JobInSnapshot {
   if String(decoding: data, as: UTF8.self).trimmed == "null" { throw Unclear.noSuchJob }
-  guard let answer = try? Contract.read(JobInSnapshot.self, from: data), answer.id == id, kind == nil || answer.kind == kind else { throw Unclear.answer("Wrong job answer") }
-  if let receipt = answer.receipt, receipt.place != .cloud || receipt.jobId != id || receipt.kind != answer.kind { throw Unclear.answer("Wrong receipt") }
-  return answer
+  guard let answer = try? Contract.read(JobAnswer.self, from: data) else { throw Unclear.answer("Wrong job answer") }
+  let job = answer.job
+  let same = job.id == id ? draftId == nil || answer.draftId == nil || answer.draftId == draftId : draftId != nil && answer.draftId == draftId
+  guard same, answer.shopId == shopId, kind == nil || job.kind == kind else { throw Unclear.answer("Wrong job answer") }
+  if let receipt = job.receipt, receipt.place != .cloud { throw Unclear.answer("Wrong receipt") }
+  return job
 }
 
 public typealias Later = @MainActor (_ seconds: TimeInterval, _ run: @escaping @MainActor () async -> Void) -> Cancel
@@ -85,8 +89,10 @@ public struct Clock {
   /// Also used for a send in the background, so that both ways ask in the same words.
   public func request(_ name: String, _ args: [String: JSON]) throws -> URLRequest {
     var args = args
+    // Every question names its shop. Only somebody who asks for a new one has none yet.
     if name != "open_guest_shop" {
       guard let session else { throw Misuse.noShop }
+      args["shop_id"] = .text(session.shopId)
       if let guest = session.guestCredential { args["guest_credential"] = .text(guest) }
     }
     return try bare(name, args)
@@ -120,9 +126,10 @@ public struct Clock {
     do { return try await send(request) } catch let error as ServerError { throw error } catch { throw ServerError(status: 0) }
   }
 
-  private func job(_ name: String, _ args: [String: JSON], _ id: String, _ kind: JobKind? = nil) async throws -> JobInSnapshot {
+  private func job(_ name: String, _ args: [String: JSON], _ id: String, _ kind: JobKind? = nil, draftId: String? = nil) async throws -> JobInSnapshot {
+    guard let shopId = session?.shopId else { throw Misuse.noShop }
     let now = generation
-    let answer = try cloudAnswer(try await call(name, args), id: id, kind: kind)
+    let answer = try cloudAnswer(try await call(name, args), id: id, shopId: shopId, kind: kind, draftId: draftId)
     // A failed wake must not put an accepted job back on the phone. A job whose first answer
     // was lost is only seen here by reading it back, and it needs the machine just as much.
     if now == generation, answer.state == .waiting { wakeQuietly(id) }
@@ -156,7 +163,7 @@ public struct Clock {
 
   /// Ends a session that this phone got and will not use. It runs out by itself when the server cannot be reached.
   public func end(_ guest: GuestShop) async {
-    guard let request = try? bare("end_guest_session", ["guest_credential": .text(guest.guestCredential)]) else { return }
+    guard let request = try? bare("end_guest_session", ["shop_id": .text(guest.shopId), "guest_credential": .text(guest.guestCredential)]) else { return }
     _ = try? await reach(request)
   }
 
@@ -168,7 +175,7 @@ public struct Clock {
 
   /// The guest's shop ends now, not only when its time is over. It needs only the key, also when this phone is in no shop any more.
   public func endGuestSession(_ guest: GuestShop) async throws {
-    let (data, status) = try await reach(bare("end_guest_session", ["guest_credential": .text(guest.guestCredential)]))
+    let (data, status) = try await reach(bare("end_guest_session", ["shop_id": .text(guest.shopId), "guest_credential": .text(guest.guestCredential)]))
     _ = try Self.body(data, status)
   }
 
@@ -178,15 +185,14 @@ public struct Clock {
   public func addJob(_ job: CloudJob) async throws -> JobInSnapshot {
     try job.check()
     guard job.job.shopId == session?.shopId else { throw Misuse.wrongShop }
-    return try await self.job("add_job", Self.addArguments(job), job.job.id, job.job.kind)
+    return try await self.job("add_job", Self.addArguments(job), job.job.id, job.job.kind, draftId: job.job.draftId)
   }
   public func readJob(_ id: String, shopId: String? = nil) async throws -> JobInSnapshot {
     guard let session, shopId == nil || shopId == session.shopId else { throw Misuse.wrongShop }
     return try await job("read_job", ["job_id": .text(id)], id)
   }
   public func findRecords(_ formId: String, _ query: String) async throws -> [RecordRow] {
-    guard let session else { throw Misuse.noShop }
-    let rows = try Contract.read([RecordRow].self, from: try await call("find_records", ["shop_id": .text(session.shopId), "form_id": .text(formId), "query": .text(query)]))
+    let rows = try Contract.read([RecordRow].self, from: try await call("find_records", ["form_id": .text(formId), "query": .text(query)]))
     guard rows.allSatisfy({ $0.formId == formId }) else { throw Misuse.wrongForm }
     return rows
   }

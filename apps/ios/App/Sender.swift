@@ -5,7 +5,7 @@ import Kit
 
 @MainActor final class Sender: NSObject {
   /// Written on the task, so that a new start of the app knows what the answer is about.
-  private struct Note: Codable { var place: Int64, shop: String, id: String, kind: JobKind, step: Step }
+  private struct Note: Codable { var place: Int64, shop: String, id: String, kind: JobKind, step: Step, draft: String? }
 
   private let backend: Backend, folder: URL
   private var answers: [Int: Data] = [:], done: (() -> Void)?
@@ -40,7 +40,7 @@ import Kit
   func sendNext(of outbox: Outbox, after wait: TimeInterval = 0) async {
     let turn = turn
     guard let (waiting, job) = try? await outbox.next(), turn == self.turn, var request = try? Outbox.request(waiting, job, backend), let body = request.httpBody,
-          let note = try? JSONEncoder().encode(Note(place: waiting.place, shop: job.job.shopId, id: job.job.id, kind: job.job.kind, step: waiting.step)) else { return }
+          let note = try? JSONEncoder().encode(Note(place: waiting.place, shop: job.job.shopId, id: job.job.id, kind: job.job.kind, step: waiting.step, draft: job.job.draftId)) else { return }
     request.httpBody = nil
     let file = folder.appending(path: job.job.id)
     do {
@@ -60,7 +60,7 @@ import Kit
     if (failure as? URLError)?.code == .cancelled { return }
     let turn = turn
     guard let outbox = Shop.shared.station.outbox, Shop.shared.station.shop?.shopId == note.shop else { return }
-    let outcome = Outbox.outcome(data, status, failure, id: note.id, kind: note.kind, step: note.step)
+    let outcome = Outbox.outcome(data, status, failure, id: note.id, shopId: note.shop, kind: note.kind, draftId: note.draft, step: note.step)
     let goOn = (try? await outbox.settle(Waiting(place: note.place, body: Data(), step: note.step), outcome, id: note.id)) ?? false
     if turn == self.turn { await sendNext(of: outbox, after: goOn ? 0 : outbox.pause) }
   }

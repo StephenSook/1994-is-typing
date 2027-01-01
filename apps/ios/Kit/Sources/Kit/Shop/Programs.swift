@@ -4,34 +4,26 @@ import Foundation
 
 public struct Program: Sendable, Equatable {
   public var id: String, name: String, year: Int?, yearProof: String
-  /// What goes into boxes of a new record that nobody is asked for.
-  public var fixed: Vals = [:]
-  /// The key column of the map. No phone sends it, so a receipt shows what the machine found and nothing that was asked.
-  public var byMachine: Set<String> = []
   /// The old program goes by its year, but only when its own files prove that year.
   public var provenYear: Int? { yearProof.trimmed.isEmpty ? nil : year }
   public var called: String { provenYear.map(String.init) ?? name }
 
   /// From programs/sccv/manifest.json.
   public static let sccv = Program(id: "sccv", name: "S.C.C.V.", year: 1994,
-                                   yearProof: "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". 34 of its source files carry a date in 1994 at the top, such as 20/05/94 in CVMTCLI.PRG", fixed: ["group": "N"], byMachine: ["code"])
+                                   yearProof: "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". 34 of its source files carry a date in 1994 at the top, such as 20/05/94 in CVMTCLI.PRG")
 }
 
 extension Form {
   /// programs/sccv/form.json, read from the running program and proven there. A test holds the two files against each other.
   static let sccvFile = Bundle.module.url(forResource: "sccv", withExtension: "json")
-  /// Two boxes that nobody is asked for. The number of a new customer is the next free one, and only the machine that types can see it.
-  /// S for the savings group opens a second form that no map types yet, so N goes in.
-  private static let notAsked: Set<String> = ["code", "group"]
-
   public static let sccvCustomer: Form = {
-    guard let file = sccvFile, let data = try? Data(contentsOf: file), var form = try? Contract.read(Form.self, from: data) else { fatalError("the app has no form") }
-    for at in form.fields.indices where notAsked.contains(form.fields[at].key) { form.fields[at].hiddenFor = [.owner, .staff, .guest] }
+    guard let file = sccvFile, let data = try? Data(contentsOf: file), let form = try? Contract.read(Form.self, from: data) else { fatalError("the app has no form") }
     return form
   }()
 
-  /// What this person may see. A guest never gets a box that the owner hides.
-  public func fields(for role: Role) -> [Field] { fields.filter { !$0.hiddenFor.contains(role) } }
+  /// The boxes that this person fills. A guest never gets a box that the owner hides, and nobody is asked for a fixed value or for a key that
+  /// the program picks: of SCCV the number of a new customer, and the savings group, where S opens a second form that no map types yet.
+  public func fields(for role: Role) -> [Field] { fields.filter { !$0.hiddenFor.contains(role) && $0.fixed == nil && !picks($0.key) } }
 }
 
 extension [Field] {
