@@ -1,17 +1,27 @@
-import { JobInSnapshot, type JobKind } from '@1994/contract';
+import { JobAnswer, type CloudJob, type JobKind } from '@1994/contract';
 
 // A bad reply does not tell us whether the database accepted the job.
 export class UnclearAnswer extends Error {}
 /** The database has no job with this number in this shop. */
 export class NoSuchJob extends UnclearAnswer {}
 
-export function cloudAnswer(data: unknown, id: string, kind?: JobKind) {
+/** The entry that was asked about. draftId: only for one that was made from a draft. */
+export interface Asked { id: string; shopId: string; kind?: JobKind; draftId?: string }
+
+/**
+ * What the shop says about this entry. The answer of another shop, kind or entry says nothing.
+ * Only a draft can be known under another number: when two phones send it, both get the one job that was accepted first.
+ */
+export function cloudAnswer(data: unknown, { id, shopId, kind, draftId }: Asked): JobAnswer {
   if (data === null) throw new NoSuchJob('No such job');
-  const answer = JobInSnapshot.safeParse(data).data;
-  if (!answer || answer.id !== id || (kind && answer.kind !== kind)) throw new UnclearAnswer('Wrong job answer');
-  const { receipt } = answer;
-  if (receipt && (receipt.place !== 'cloud' || receipt.jobId !== id || receipt.kind !== answer.kind)) {
-    throw new UnclearAnswer('Wrong receipt');
-  }
+  const answer = JobAnswer.safeParse(data).data;
+  if (!answer) throw new UnclearAnswer('Wrong job answer');
+  const draft = answer.draftId;
+  const same = answer.id === id ? !draftId || !draft || draft === draftId : !!draftId && draft === draftId;
+  if (!same || answer.shopId !== shopId || (kind && answer.kind !== kind)) throw new UnclearAnswer('Wrong job answer');
+  if (answer.receipt && answer.receipt.place !== 'cloud') throw new UnclearAnswer('Wrong receipt');
   return answer;
 }
+
+/** The draft that an entry was made from. */
+export const draftOf = (job: CloudJob) => ('draft' in job ? job.draft?.id : undefined);

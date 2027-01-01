@@ -120,11 +120,8 @@ export function withAnswers(page: Page, answers: Now['answers']): Page {
 }
 
 type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form'>;
-/** The words of this phone behind a number, and the form of the boxes they went into. */
-export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => {
-  const entry = mine.find((m) => m.id === id);
-  return { sent: entry?.kind, send: entry?.send, boxes: form?.fields };
-};
+/** The entry of this phone behind a number, and the form that it was written in. */
+export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => ({ sent: mine.find((m) => m.id === id), form });
 /** The one rule about a receipt, for the phone, the desk and the room. */
 export const provenBy = (now: Known, job: JobInSnapshot): ReceiptView | 'unsure' | undefined =>
   now.page ? proofOf(job, { page: now.page, mode: now.phone.mode, ...wordsBehind(now, job.id) }) : undefined;

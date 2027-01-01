@@ -1,5 +1,5 @@
-import { ClientMessage, DoorAnswer, LiveEvent, type Door, type Key } from '@1994/contract';
-import { MOST } from './limit';
+import { ClientMessage, DoorAnswer, type Door, type Key } from '@1994/contract';
+import { hear } from './hear';
 import { initial, receive, reconnect, signalAge, type Page } from './store';
 
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
@@ -37,15 +37,6 @@ const ownSight: NonNullable<Options['sight']> = {
 /** AWS reads the key and the port from the socket's protocol list, so neither is ever in an address or a log. */
 function open8080(Socket: SocketClass, { url, token, port }: Door) {
   return new Socket(url, ['lambda-microvms', `lambda-microvms.authentication.${token}`, `lambda-microvms.port.${port}`]);
-}
-
-function parse(data: unknown) {
-  if (typeof data !== 'string' || data.length > MOST) return;
-  try {
-    return LiveEvent.safeParse(JSON.parse(data)).data;
-  } catch {
-    return;
-  }
 }
 
 export function live(options: Options) {
@@ -136,12 +127,16 @@ export function live(options: Options) {
   }
 
   function message(current: Socket, data: unknown) {
-    const event = parse(data);
-    if (!event || event.shopId !== options.shopId) {
-      badMessages++;
+    const { event, unread, lost } = { event: undefined, unread: undefined, lost: undefined, ...hear(data, page) };
+    if (!event || unread) badMessages++;
+    if (lost) {
+      // What it said can be anything, so nothing good is said any more until the machine has told it all again.
+      update({ ...page, needSnapshot: true });
+      if (socket === current) askSnapshot();
       return;
     }
-    const next = receive(page, event, clock.now());
+    if (!event) return;
+    const next = receive(page, event, clock.now(), unread);
     if (next === page) return;
     update(next);
     if (socket !== current) return;

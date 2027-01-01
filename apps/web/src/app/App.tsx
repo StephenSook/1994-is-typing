@@ -59,7 +59,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const unsent = unsentWords(session.unsent(), t);
   const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten, forget, unsent });
   // In the practice copy the person's own words go first: they asked for it, and one entry takes a while.
-  useSample({ now, store, session: own, line, form: learned, fields: phone.fields, fixed: sccv.fixed, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
+  useSample({ now, store, session: own, line, form: learned, fields: phone.fields, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
   const sounds = useSounds(store);
 
   useEffect(() => words.apply(), [words]);

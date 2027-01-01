@@ -61,5 +61,6 @@ export function firstBoxes(fields: readonly Field[]): readonly Field[] {
   return fields.filter((f) => f.box.required || free-- > 0);
 }
 
-/** What this person may see. A guest never gets a box that the owner hides. */
-export const fieldsFor = (form: Form, role: 'owner' | 'staff' | 'guest') => form.fields.filter((f) => !f.hiddenFor.includes(role));
+/** The boxes that this person fills. A guest never gets a box that the owner hides. Nobody is asked for a fixed value or for a key that the program picks, and a phone never sends them. */
+export const fieldsFor = ({ fields, rowKey }: Form, role: 'owner' | 'staff' | 'guest') =>
+  fields.filter((f) => !f.hiddenFor.includes(role) && f.fixed === undefined && !(rowKey.picked && f.key === rowKey.box));

@@ -26,6 +26,8 @@ export interface Mine {
   refused?: boolean;
   /** What a job without a form of its own is about: an entry to take back, a copy to put back. The same wish keeps the same number. */
   of?: string;
+  /** The key of the record that goes away with the entry it takes back, from the preview that the person said yes to. */
+  goneRow?: string;
   /** The first entry that had these words. All that were made from it share its number here. */
   kin?: string;
   /** The numbers under which these words may be in the book. */

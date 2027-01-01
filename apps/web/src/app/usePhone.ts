@@ -159,7 +159,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const save = (sure = false) => {
     // Another tab can have gone to another shop since the page was drawn. Then it is drawn again, with the question.
     if (elsewhere()) return setAsk((was) => ({ n: was.n + 1 }));
-    const next = ready(draft, form, fields, checks, numbers.save(), program.fixed);
+    const next = ready(draft, form, fields, checks, numbers.save());
     setDoubt(false);
     if ('entry' in next) {
       const { heirs } = draft;

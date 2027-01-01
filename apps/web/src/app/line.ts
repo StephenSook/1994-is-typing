@@ -1,6 +1,6 @@
 // The line to the old computer: the visitor's shop, the door, the socket and the entries that go out.
 // Loaded after the first screen. It writes what it hears into the one store and invents nothing.
-import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobInSnapshot } from '@1994/contract';
+import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type JobInSnapshot } from '@1994/contract';
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
 import { eraseRows, openOutbox } from '../phone/outbox';
@@ -61,7 +61,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   };
   const head = () => now.get().page?.headRev ?? 0;
   /** A good answer that was on its way while the book changed can be out of date, so the database is asked again. */
-  async function fresh(id: string, ask: () => Promise<JobInSnapshot>): Promise<JobInSnapshot> {
+  async function fresh(id: string, ask: () => Promise<JobAnswer>): Promise<JobAnswer> {
     for (let next = ask; ; next = () => api.readJob(id)) {
       const before = head();
       const job = await next();
@@ -269,7 +269,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
 
   /** A job that went out without the form and got no answer. Null: the shop does not have it. */
-  async function known(entry: Pick<Mine, 'id' | 'shopId'>): Promise<JobInSnapshot | null> {
+  async function known(entry: Pick<Mine, 'id' | 'shopId'>): Promise<JobAnswer | null> {
     try { return await fresh(entry.id, () => api.readJob(entry.id, entry.shopId)); } catch (error) {
       if (error instanceof NoSuchJob) return null;
       throw error;
@@ -291,7 +291,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
    * A job that this page asked for without the form. It is remembered under its own number before it goes.
    * The same wish again, after an answer that was lost, is the same number: the shop is asked about it before it goes once more.
    */
-  async function asked(kind: Mine['kind'], of: string, run: (id: string) => Promise<JobInSnapshot>, from?: Mine): Promise<string> {
+  async function asked(kind: Mine['kind'], of: string, run: (id: string) => Promise<JobAnswer>, from?: Partial<Mine>): Promise<string> {
     const here = shop!.shopId;
     // What was taken back or kept in the meantime is not done a second time.
     const done = (job: JobInSnapshot | undefined) => settled(job) && !(job?.state === 'saved' && (kind === 'undo' || kind === 'edit'));
@@ -386,7 +386,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     },
     async undo(preview) {
       inThisShop(entryOf(preview.targetJobId)?.shopId);
-      await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId));
+      await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId), { goneRow: preview.gone.find((r) => r.file === form.file)?.key });
     },
     async restore(rev) { inThisShop(shop?.shopId); await asked('restore', String(rev), (id) => api.restoreCopy(id, rev, head())); },
     async keepMine(entry) {

@@ -7,7 +7,7 @@ import type { Computer, Computers, Seen } from './computer';
 import { Stop, type Plan } from './driver';
 import { KeepError, type Entry, type Head, type Keep, type Shop } from './keep';
 import type { Files } from './pc.worker';
-import { approve, BOXES, columnFor, keysFor, map, readBox, readColumn, shownFor, type Approved } from './sccv';
+import { approve, BOXES, columnFor, KEY, keysFor, map, readBox, readColumn, shownFor, type Approved } from './sccv';
 
 type Pictures = Parameters<Seen['frame']>[0];
 type Body<T> = T extends unknown ? Omit<T, 'shopId' | 'fence' | 'seq'> : never;
@@ -282,8 +282,13 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   }
 
   const view = (r: Extract<ReceiptDraft, { kind: 'add' }>, rev: number): ReceiptView => ({
-    jobId: r.jobId, place: 'practice', kind: 'add', rev, device: DEVICE, file: r.file, rowsBefore: r.rowsBefore, rowsAfter: r.rowsAfter, ms: r.ms,
-    fields: BOXES.map(({ key }) => ({ key, asked: r.asked[key], shown: r.screenReadback[key], found: r.found[key] })), hidden: false,
+    jobId: r.jobId, place: 'practice', kind: 'add', rev, device: DEVICE, file: r.file, changedRowKey: r.changedRowKey, rowsBefore: r.rowsBefore, rowsAfter: r.rowsAfter, ms: r.ms,
+    fields: [
+      // The copy picks the number like the program in a shop does, so nobody asked for it.
+      { key: KEY, shown: r.screenRowKey, found: r.fileRowKey },
+      ...BOXES.map(({ key }) => ({ key, asked: r.asked[key], shown: r.screenReadback[key], found: r.found[key] })),
+    ],
+    hidden: false,
   });
 
   /** The bytes of the customer file that are new, in pieces. Two pieces with fewer than 8 old bytes between them are one. */
