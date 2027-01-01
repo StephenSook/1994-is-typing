@@ -9743,6 +9743,76 @@
     "questions": 3
   },
   {
+    "name": "the shop does not have another entry",
+    "about": "The answer about the other entry names no rights, so it confirms nothing. The client asks about the saved one, and that answer does not come. So the values go 30 seconds after the last confirmation.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {"do": "read", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {
+        "do": "snapshot",
+        "seq": 1,
+        "headRev": 7,
+        "eventNo": 7,
+        "jobs": [{"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}]
+      },
+      {"do": "event", "seq": 2, "headRev": 8, "job": {"id": "id:J", "kind": "add", "state": "saved", "stateVersion": 4}},
+      {
+        "do": "read",
+        "hears": {
+          "answer": "job",
+          "job": {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": []
+            }
+          }
+        }
+      },
+      {"do": "save", "entry": 2},
+      {"do": "send_starts"},
+      {"do": "wait", "seconds": 12},
+      {"do": "send_ends", "hears": {"answer": "none"}},
+      {"do": "read_starts"},
+      {"do": "read_ends", "hears": {"answer": "null"}},
+      {"do": "list"},
+      {"do": "wait", "seconds": 20}
+    ],
+    "say": "saved_at",
+    "counts": {"never": 0, "unknown": 1, "refused": 0},
+    "questions": 4,
+    "at": 2,
+    "values": false
+  },
+  {
     "name": "refused, and then another reason under the same version",
     "about": "The reason is a part of the content of a version.",
     "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
