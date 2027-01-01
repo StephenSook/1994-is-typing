@@ -385,10 +385,11 @@ it.each(SPOILED)('another state after one whose receipt was %s is torn too', asy
   expect(page.key()).toBe('undone');
   page.line.close();
 });
-it.each(SPOILED)('the state counts also when the receipt beside it is %s', async (_, spoiled) => {
+it.each(SPOILED)('the state counts also when the receipt beside it is %s', async (what, spoiled) => {
   const page = await open();
   await page.picture([spoiled]);
-  expect(page.key()).toBe('unsure');
+  // The server may leave it out of a picture. That says nothing against the entry.
+  expect(page.key()).toBe(what === 'missing' ? 'refreshing' : 'unsure');
   // Only the receipt may become readable again under the same version.
   await page.picture([J]);
   expect(page.key()).toBe('saved');

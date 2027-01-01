@@ -18,10 +18,12 @@ export function note(book: Map<string, Proof>, job: JobInSnapshot, damaged?: Dam
   const same = old?.version === version ? old : undefined;
   if (same?.torn) return neither(job);
   // Nobody could read its receipt, or that one did not fit. Then only the state is compared, and what was read of this version before stays for the next one.
-  const whole = !damaged && !job.receiptTooLarge;
+  const read = !damaged && !job.receiptTooLarge;
+  // In a message and in a picture the server may leave the receipt out. That is no other content.
+  const whole = read && (state !== 'saved' || !!receipt);
   const rest = whole && under ? JSON.stringify([reason, plain(receipt)]) : same?.rest;
   const torn = same?.state !== undefined && state !== undefined && (same.state !== state || (same.rest !== undefined && same.rest !== rest));
   const known = state ?? same?.state;
   book.set(id, torn ? { version, torn } : { version, ...(known && { state: known }), ...(rest !== undefined && { rest }) });
-  return torn || !whole ? neither(job) : job;
+  return torn || !read ? neither(job) : job;
 }
