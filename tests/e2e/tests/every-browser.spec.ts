@@ -61,13 +61,15 @@ const whileTyping = (page: Page, act: 'cut' | 'reload') => page.evaluate((what) 
   let asked = false;
   const look = () => {
     if (!asked && !document.querySelector('.ph-foot [role=status]')?.textContent.includes('is typing')) return;
-    if (what === 'reload') { seen.disconnect(); done(); location.reload(); return; }
+    if (what === 'reload') { seen.disconnect(); setTimeout(() => location.reload(), 100); return; }
     asked ||= press('Power strip');
     if (asked && press('Cut it')) { seen.disconnect(); done(); }
   };
   const seen = new MutationObserver(look);
   seen.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
   look();
+  // A page that goes away cannot answer any more, so it answers before. The test sees the reload by the new load.
+  if (what === 'reload') done();
 }), act);
 
 test('the power strip cuts the real program in this browser, and the entry is typed again from clean files', async ({ page, shop }) => {
