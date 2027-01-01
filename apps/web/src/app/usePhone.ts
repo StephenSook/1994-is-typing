@@ -14,9 +14,6 @@ import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
 import { shopEnded } from './whichShop';
 
-/** How long the finished example stays before the empty form comes back by itself. */
-const EXAMPLE_STAYS = 6000;
-
 interface Options {
   store: NowStore; now: Now; form: Form; program: ProgramNamed; words: Said;
   /** Keeps the entries of the shop in the cloud, or those of the practice copy. */
@@ -63,17 +60,20 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const begun = !!shown || !isEmpty(draft);
   if (example === 'before' && typing) setExample(begun ? 'gone' : 'shown');
   const over = example === 'shown' && settled(sampleJob);
+  /** A hand was seen in this visit: a pointer, a touch or a wheel. Who only listens has none, and the example waits for them. */
+  const hand = useRef(false);
   useEffect(() => {
-    // Somebody is in the answer already, or comes there. The keys of a screen reader do not reach the page, but the focus that they move does.
-    const inPhone = (el: EventTarget | null) => !!(el as Element | null)?.closest?.('.ph');
-    if (!over || inPhone(document.activeElement)) return;
-    const back = setTimeout(() => setExample('gone'), EXAMPLE_STAYS);
-    const stay = () => clearTimeout(back);
-    const come = (e: FocusEvent) => { if (inPhone(e.target)) stay(); };
-    window.addEventListener('pointerdown', stay, { once: true });
-    window.addEventListener('keydown', stay, { once: true });
-    window.addEventListener('focusin', come);
-    return () => { stay(); window.removeEventListener('pointerdown', stay); window.removeEventListener('keydown', stay); window.removeEventListener('focusin', come); };
+    const saw = () => { hand.current = true; };
+    const kinds = ['pointermove', 'pointerdown', 'wheel'];
+    for (const kind of kinds) window.addEventListener(kind, saw, { once: true, passive: true });
+    return () => { for (const kind of kinds) window.removeEventListener(kind, saw); };
+  }, []);
+  useEffect(() => {
+    if (!over) return;
+    let left = false;
+    let stop = () => { left = true; };
+    void import('../phone/view/later').then(({ exampleLeaves }) => { if (!left) stop = exampleLeaves(hand.current, () => setExample('gone')); }, console.warn);
+    return () => stop();
   }, [over]);
 
   const id = shown ?? (example === 'shown' ? sampleId ?? undefined : undefined);

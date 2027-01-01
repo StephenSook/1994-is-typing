@@ -1,9 +1,10 @@
 // What a screen reader is told. It speaks the status element when that changes, and nothing around it.
 import { act, fireEvent, screen as page, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { box, job, receiptFor } from '../../src/draft-assets/recorded';
+import { box, job, receiptFor, screen, screenNames } from '../../src/draft-assets/recorded';
 import { ID, maria, mine, openPage } from './open-page';
 
+const OTHER = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03';
 const foot = () => document.querySelector<HTMLElement>('.ph-foot')!;
 const spoken = () => within(foot()).getByRole('status');
 
@@ -40,43 +41,105 @@ it('an empty box that must be filled says so, and is called wrong only after our
   expect(must[0]!.getAttribute('aria-invalid')).toBe('true');
 });
 
-describe('the example leaves 6 seconds after it is saved', () => {
+describe('the example leaves 6 seconds after it is saved and a hand was seen', () => {
   afterEach(() => vi.useRealTimers());
   const open = async () => {
-    const { hear } = await openPage({ entries: [mine(maria, { sample: true })] });
-    await hear(job(ID, 'typing'), box(ID, 'name', 'started'));
+    const opened = await openPage({ entries: [mine(maria, { sample: true })] });
+    await opened.hear(job(ID, 'typing'), box(ID, 'name', 'started'));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    return () => hear(job(ID, 'saved', { receipt: receiptFor(ID, mine(maria).send) }));
+    return { ...opened, saved: () => opened.hear(job(ID, 'saved', { receipt: receiptFor(ID, mine(maria).send) })) };
   };
-  const pass = () => act(async () => { await vi.advanceTimersByTimeAsync(7000); });
+  const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   const turn = () => page.queryByRole('button', { name: 'Your turn' });
+  const HANDS = { 'a pointer that moves': fireEvent.pointerMove, 'a wheel': fireEvent.wheel };
 
-  it('when nobody is there', async () => {
-    const saved = await open();
+  it.each(Object.entries(HANDS))('%s before it was saved', async (_, hand) => {
+    const { saved } = await open();
+    hand(document.body);
     await saved();
+    await pass(5900);
     expect(turn()).not.toBeNull();
-    await pass();
+    await pass(200);
+    expect(turn()).toBeNull();
+    expect(page.getByRole('button', { name: 'Save' })).toBeSeen();
+  });
+  it('a touch before it was saved', async () => {
+    const { saved } = await open();
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+    await saved();
+    await pass(6100);
     expect(turn()).toBeNull();
   });
+  it('a hand that comes much later starts the 6 seconds, and more of it does not start them again', async () => {
+    const { saved } = await open();
+    await saved();
+    await pass(60000);
+    expect(turn()).not.toBeNull();
+    fireEvent.pointerMove(document.body);
+    await pass(3000);
+    fireEvent.pointerMove(document.body);
+    await pass(3100);
+    expect(turn()).toBeNull();
+  });
+  it('without a hand it stays until "Your turn", also when the page scrolls by itself', async () => {
+    const { saved } = await open();
+    await saved();
+    fireEvent.scroll(document.querySelector('.ph')!);
+    await pass(600000);
+    expect(spoken()).toRead(/Saved/);
+    fireEvent.click(turn()!);
+    expect(page.getByRole('button', { name: 'Save' })).toBeSeen();
+  });
+  it('a tap on it holds it for good', async () => {
+    const { saved } = await open();
+    await saved();
+    fireEvent.pointerDown(foot(), { pointerType: 'touch' });
+    fireEvent.pointerMove(document.body);
+    await pass(60000);
+    expect(turn()).not.toBeNull();
+  });
   it('not when the focus comes into the answer, which is how a screen reader arrives', async () => {
-    const saved = await open();
+    const { saved } = await open();
+    fireEvent.pointerMove(document.body);
     await saved();
     act(() => turn()!.focus());
-    await pass();
+    await pass(60000);
     expect(turn()).toHaveKeyboard();
   });
   it('not when the focus was in the answer already', async () => {
-    const saved = await open();
-    act(() => document.querySelector<HTMLElement>('.ph-foot')!.focus());
+    const { saved } = await open();
+    fireEvent.pointerMove(document.body);
+    act(() => foot().focus());
     await saved();
-    await pass();
+    await pass(60000);
     expect(turn()).not.toBeNull();
   });
   it('a focus somewhere else on the page does not hold it', async () => {
-    const saved = await open();
+    const { saved } = await open();
+    fireEvent.pointerMove(document.body);
     await saved();
     act(() => document.querySelector<HTMLElement>('.bar button')!.focus());
-    await pass();
+    await pass(6100);
     expect(turn()).toBeNull();
+  });
+  it('while it stays, the old computer goes on with the entry of somebody else, and the phone does not mix them', async () => {
+    const { saved, hear, store } = await open();
+    await saved();
+    const desk = () => [...document.querySelector('.desk')!.children].filter((el) => !el.matches('.phone-slot')).map((el) => el.outerHTML).join('');
+    await hear(screen('main-menu'));
+    const before = desk();
+    await hear(job(OTHER, 'typing'), box(OTHER, 'name', 'started'), screen(screenNames.find((name) => name !== 'main-menu')!));
+    // The desk goes on, and the phone still tells of the example alone. That the glass itself changes is a picture, which a test without a browser cannot see.
+    expect(desk()).not.toBe(before);
+    expect(store.get().page!.jobs.get(OTHER)!.state).toBe('typing');
+    expect(spoken()).toRead(/^Example\. .*Saved/);
+    expect(document.querySelectorAll('.ph [data-phase="started"]')).toHaveLength(0);
+  });
+  it('it does not hide that its shop has ended', async () => {
+    const { saved, store } = await open();
+    await saved();
+    act(() => store.set({ link: 'ended', mine: [] }));
+    expect(turn()).toBeNull();
+    expect(page.getByText('This copy of the shop has ended.')).toBeSeen();
   });
 });
