@@ -71,7 +71,9 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const damaged = e.t === 'job' ? unread?.values().next().value : undefined;
   if (e.t === 'record' && e.op === 'too_large') next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
   if (e.t === 'snapshot') {
-    if (e.rightsVersion < page.rights || e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...next, needSnapshot: true };
+    // It was made for what this person could see before. It is dropped, and as long as it knows of no newer book, what was known stays.
+    if (e.rightsVersion < page.rights) return { ...next, needSnapshot: true, away: !gap && (!base.needSnapshot || base.away) && e.headRev <= page.toldRev };
+    if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...next, needSnapshot: true };
     // A job that the picture does not name is as it was. Only when the book went on, or the job was still on its way, nobody knows: then its version stays, and it is asked about.
     const same = e.headRev === page.toldRev;
     const named = new Set(e.jobs.map((j) => j.id));
