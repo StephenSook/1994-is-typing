@@ -15,8 +15,8 @@ import { ofChange } from '../app/real-line';
 const words = await loadWords('en');
 function open(receipt: ReceiptView, entry = mine(undefined, { shopId: 's', taken: true }), form = customer) {
   const job = { id: ID, kind: receipt.kind, state: 'saved', stateVersion: 4, receipt } as JobInSnapshot;
-  const now = openNow({ ...atRest(true, [entry], 0), link: 'open', shopId: 's', phone: { mode: 'cloud' }, page: { ...initial('s'), headRev: 8, needSnapshot: false, power: 'on', jobs: new Map([[ID, job]]) } }).get();
-  const { container } = render(<WordsContext value={words}><ProofWindow state={{ now, form } as never} /></WordsContext>);
+  const now = openNow({ ...atRest(true, [entry], 0), link: 'open', shopId: 's', phone: { mode: 'cloud' }, page: { ...initial('s'), headRev: 8, live: true, needSnapshot: false, proofs: new Map([[ID, { at: 1, plain: true }]]), power: 'on', jobs: new Map([[ID, job]]) } }).get();
+  const { container } = render(<WordsContext value={words}><ProofWindow state={{ now, form, act: {} } as never} /></WordsContext>);
   return { container, cells: (key: string) => [...[...container.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th')!.textContent === (customer.fields.find((f) => f.key === key)?.label ?? key))?.querySelectorAll('td') ?? []].map((td) => td.textContent) };
 }
 const whole = (): ReceiptView => ({ ...receiptFor(ID, mine().send), rev: 8 });

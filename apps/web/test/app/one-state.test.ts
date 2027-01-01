@@ -1,6 +1,10 @@
 // What is known of one job: sent, seen saved, gone, tried again, taken back. Each word about it stands on an answer that came after the question.
 import { expect, it, vi } from 'vitest';
-import type { UndoPreview } from '@1994/contract';
+import type { JobAnswer, UndoPreview } from '@1994/contract';
+import { told } from '../../src/app/now';
+import { fits } from '../../src/phone/match';
+import { initial } from '../../src/phone/page';
+import { answer } from '../../src/phone/store';
 import { sccv } from '../../src/app/programs/sccv';
 import { mayBeIn } from '../../src/app/twice';
 import { originOf } from '../../src/app/again';
@@ -30,7 +34,8 @@ async function saved() {
 }
 
 it('an entry that was Saved and is missing later is "could not tell", also when the newest list no longer names it, and its words are not new ones', async () => {
-  const { page } = await saved();
+  const { page, database } = await saved();
+  database.read_job = async () => null;
   await page.hear(table([], 9));
   expect(await page.line.read(ID)).toBe(false);
   expect(key(page)).toBe('unsure');
@@ -41,6 +46,7 @@ it('an entry that was Saved and is missing later is "could not tell", also when 
 
 it('a new try does not bring the old receipt back', async () => {
   const { page, database, job } = await saved();
+  database.read_job = async () => null;
   await page.line.read(ID);
   expect(key(page)).toBe('unsure');
   let answer: (job: unknown) => void = () => undefined;
@@ -50,7 +56,7 @@ it('a new try does not bring the old receipt back', async () => {
   await vi.waitFor(() => expect(key(page)).toBe('refreshing'));
   // The machine only says again what it said before the question.
   await page.hear(table([job], 8, 9));
-  expect(key(page)).toBe('refreshing');
+  expect(key(page)).toBe('checking');
   await vi.waitFor(() => expect(asked).toBe(1));
   answer(job);
   await vi.waitFor(() => expect(key(page)).toBe('saved'));
@@ -58,7 +64,8 @@ it('a new try does not bring the old receipt back', async () => {
 });
 
 it('a browser that cannot write it down still says what it knows', async () => {
-  const { page, full } = await saved();
+  const { page, full, database } = await saved();
+  database.read_job = async () => null;
   full.of = (name) => name.startsWith('1994:');
   await page.line.read(ID);
   expect(key(page)).toBe('unsure');
@@ -73,7 +80,7 @@ it('an undo whose answer got lost keeps its number over a reload, so the same pr
   const first = preview(8);
   await expect(page.line.undo(first)).rejects.toBeTruthy();
   page.line.close();
-  database.read_job = async () => null;
+  database.read_job = async (id) => (id === ID ? job : null);
   const next = open();
   await next.hear(table([job], 8, 10));
   await next.look();
@@ -118,7 +125,8 @@ it('an undo is only Undone when its receipt is about that entry, its record, and
   const page = all.open();
   const said = (change: object) => {
     const job = { ...waitingJob({ id: ID, kind: 'undo' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt: { ...right, ...change } } as never;
-    page.now.set({ mine: [undo], phone: { mode: 'cloud' }, page: { ...page.now.get().page!, shopId: '1994', headRev: 8, jobs: new Map([[ID, job]]), book: new Map(), boxes: new Map(), needSnapshot: false } as never });
+    page.now.set({ mine: [undo], phone: { mode: 'cloud' }, page: { ...initial('1994'), live: true } });
+    page.now.set({ page: answer(page.now.get().page!, { ...(job as JobAnswer), shopId: '1994', rightsVersion: 1 }, { at: 1, fits: fits(job, told(page.now.get())) }) });
     return key(page);
   };
   expect(said({})).toBe('undone');

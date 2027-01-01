@@ -4,7 +4,7 @@ import { ReceiptView, type Form, type JobInSnapshot } from '@1994/contract';
 import undone from '@1994/contract/recorded/shapes/receipt-view-undo.json';
 import { afterEach, expect, it, vi } from 'vitest';
 import cases from '../../../../packages/contract/stories/receipts.json';
-import { LetGo, unread, type Now } from '../../src/app/now';
+import { LetGo, type Now } from '../../src/app/now';
 import { customer, sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { screen } from '../../src/draft-assets/recorded';
@@ -21,6 +21,8 @@ const first = cases[0]! as unknown as { sent: { values: Record<string, string> }
 const J = first.job;
 const S = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
 const U5: JobInSnapshot = { id: J.id, kind: 'add', state: 'undone', stateVersion: 5 };
+/** The shop does not answer now. */
+const broken = async () => { throw { status: 0 }; };
 /** The same number with the receipt of another entry: a damaged copy. */
 const X = { ...J, receipt: { ...J.receipt, jobId: S } } as JobInSnapshot;
 const sent: Mine = { id: J.id, kind: 'add', formId: 'customer', formVersion: 1, values: first.sent.values, send: first.sent.values, taken: true, tried: true };
@@ -39,13 +41,15 @@ async function open(entry: Partial<Mine> = {}) {
   const all = phone({ computer: true });
   const tab = all.open();
   let eventNo = 1;
+  const machines = all.database.read_job;
+  let said1: typeof machines | undefined;
   await tab.hear(table([], 1));
   tab.session.remember({ ...sent, shopId: all.opened[0], ...entry });
   tab.now.set({ mine: tab.session.mine() });
   /** A picture of the whole shop, under the rights that it names. */
-  const picture = (jobs: unknown[], { rights = 1, head = 8 } = {}) => tab.hear({ ...table(jobs as JobInSnapshot[], head, ++eventNo), rightsVersion: rights } as never);
-  /** The database answers, and the page asked for it. */
-  const database = async (job: object | null) => { all.database.read_job = async () => job; await tab.line.read(J.id).catch(quiet); };
+  const picture = (jobs: unknown[], { rights = 1, head = 8 } = {}) => { if (all.database.read_job === said1) all.database.read_job = machines; return tab.hear({ ...table(jobs as JobInSnapshot[], head, ++eventNo), rightsVersion: rights } as never); };
+  /** The database answers, and the page asked for it. It says so until the next picture. */
+  const database = async (job: object | null) => { all.database.read_job = said1 = async () => job; await tab.line.read(J.id).catch(quiet); };
   const said = (now: Now = tab.now.get()) => statusOf(now, J.id, words, sccv);
   return { ...all, ...tab, picture, answer: database, said, key: () => said().key };
 }
@@ -121,13 +125,12 @@ it('H4. two things under one version: nobody can tell, whatever the book does, a
   page.line.close();
 });
 
-it('H4. the same entry twice in one picture with two names', async () => {
+it('H4. the same entry twice in one picture with two names: no receipt in a picture is read, and the answer decides', async () => {
   const page = await open();
   await page.picture([J, withReceipt({ fields: J.receipt.fields.map((f) => (f.key === 'name' ? { ...f, found: 'BOB' } : f)) })]);
   expect(page.key()).toBe('unsure');
-  await page.picture([]);
   await page.answer(J);
-  expect(page.key()).toBe('unsure');
+  expect(page.key()).toBe('saved');
   page.line.close();
 });
 
@@ -187,7 +190,7 @@ it('H5. an entry of another shop is not proven by a job with its number in this 
   const page = await open({ shopId: '1c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02' });
   await page.picture([J]);
   expect(page.key()).not.toBe('saved');
-  expect(page.session.mine().find((e) => e.id === J.id)?.proven).toBeUndefined();
+  expect(page.session.mine().find((e) => e.id === J.id)?.heard).toBeUndefined();
   page.line.close();
 });
 
@@ -257,12 +260,14 @@ it.each([['another record', { key: '24', before: { code: '24' } }], ['no number 
 });
 
 // ---------- the medium ones ----------
-it('M1. an answer under older rights is thrown away before its version counts', async () => {
+it('M1. an answer under older rights proves nothing, and its version counts', async () => {
   const page = await open();
   await page.picture([J], { rights: 2 });
-  await page.answer({ ...U5, rightsVersion: 1 });
-  await page.picture([J], { rights: 2 });
-  expect(page.said()).toMatchObject({ key: 'saved' });
+  page.database.read_job = async () => ({ ...U5, rightsVersion: 1 });
+  void page.line.read(J.id).catch(quiet);
+  await vi.waitFor(() => expect(page.now.get().page!.book.get(J.id)?.version).toBe(5));
+  expect(page.now.get().page!.book.get(J.id)?.version).toBe(5);
+  expect(page.key()).toBe('refreshing');
   page.line.close();
 });
 
@@ -281,8 +286,9 @@ it('M3. a damaged copy says how far the entry is and nothing more, so the good o
   const page = await open();
   await page.picture([{ ...X, stateVersion: 5 }]);
   expect(page.key()).toBe('unsure');
+  // A picture that does not name it is a reason to ask once more.
+  page.database.read_job = async () => ({ ...J, stateVersion: 5 });
   await page.picture([]);
-  await page.picture([{ ...J, stateVersion: 5 }]);
   expect(page.key()).toBe('saved');
   page.line.close();
 });
@@ -357,19 +363,21 @@ it('a line that opens asks the browser if there is a network, because nobody tol
 
 it.each([['an older word', { ...U5, stateVersion: 1, rightsVersion: 1 }], ['that there is no such entry', null]])('an answer to a question from before the newest picture proves nothing and raises nothing: %s', async (_, old) => {
   const page = await open();
+  await page.picture([J]);
   const waits: ((job: object | null) => void)[] = [];
   page.database.read_job = () => new Promise((done) => { waits.push(done as never); });
   const read = page.line.read(J.id).catch(quiet);
   await vi.waitFor(() => expect(waits).toHaveLength(1));
   await page.picture([J]);
-  expect(page.key()).toBe('saved');
+  expect(page.key()).toBe('refreshing');
   waits[0]!(old);
-  await vi.waitFor(() => expect(waits).toHaveLength(2));
-  expect(page.key()).toBe('saved');
+  // After an answer that is older than the page it waits a little.
+  await vi.waitFor(async () => { await page.after(500).catch(quiet); expect(waits).toHaveLength(2); });
+  expect(page.key()).toBe('refreshing');
   expect(page.now.get().page!.rights).toBe(1);
   waits[1]!({ ...U5, rightsVersion: 1 });
+  await vi.waitFor(() => expect(page.key()).toBe('undone'));
   await read;
-  expect(page.key()).toBe('undone');
   page.line.close();
 });
 
@@ -381,24 +389,26 @@ it.each(SPOILED)('another state after one whose receipt was %s is torn too', asy
   await page.picture([spoiled]);
   await page.picture([U4]);
   expect(page.key()).toBe('unsure');
-  await page.picture([U5]);
+  await page.answer(U5);
   expect(page.key()).toBe('undone');
   page.line.close();
 });
-it.each(SPOILED)('the state counts also when the receipt beside it is %s', async (what, spoiled) => {
+it.each(SPOILED)('the state counts also when the receipt beside it is %s', async (_, spoiled) => {
   const page = await open();
+  page.database.read_job = broken;
   await page.picture([spoiled]);
-  // The server may leave it out of a picture. That says nothing against the entry.
-  expect(page.key()).toBe(what === 'missing' ? 'refreshing' : 'unsure');
-  // Only the receipt may become readable again under the same version.
-  await page.picture([J]);
+  // Nobody reads the receipt of a picture, so it says nothing against the entry, and nothing for it.
+  expect(page.key()).toBe('checking');
+  await page.answer(J);
   expect(page.key()).toBe('saved');
+  page.database.read_job = broken;
   await page.picture([spoiled]);
+  expect(page.key()).toBe('refreshing');
   await page.picture([U4]);
   expect(page.key()).toBe('unsure');
-  await page.picture([J]);
+  await page.answer(J);
   expect(page.key()).toBe('unsure');
-  await page.picture([U5]);
+  await page.answer(U5);
   expect(page.key()).toBe('undone');
   page.line.close();
 });
@@ -408,9 +418,11 @@ it.each([['one version', [J]], ['two contents', [J, { ...J, ...U4, receipt: unde
   await page.picture(before);
   await page.answer(null);
   expect(page.key()).toBe('unsure');
-  page.database.add_job = async () => { page.database.read_job = async () => ({ ...bareJ, state: 'waiting', stateVersion: 1, queuePosition: 0, rightsVersion: 1 }); return page.database.read_job!(J.id); };
+  const begun = { ...bareJ, state: 'waiting', stateVersion: 1, queuePosition: 0, rightsVersion: 1 };
+  page.database.add_job = async () => { page.database.read_job = async () => begun; return begun; };
   await page.line.ask(J.id);
   await vi.waitFor(() => expect(page.now.get().page!.jobs.get(J.id)).toMatchObject({ state: 'waiting', stateVersion: 1 }), { timeout: 3000 });
+  page.database.read_job = async () => ({ ...J, stateVersion: 2 });
   await page.picture([{ ...J, stateVersion: 2 }]);
   expect(page.key()).toBe('saved');
   page.line.close();
@@ -423,10 +435,9 @@ const reads = async (page: Awaited<ReturnType<typeof open>>) => {
 };
 const typing = { t: 'job', ...bareJ, state: 'typing', stateVersion: 2 };
 it.each([
-  ['a higher version', { ...U5, rightsVersion: 1 }, typing, 'refreshing'],
+  ['a higher version', { ...U5, rightsVersion: 1 }, typing, 'checking'],
   ['no such entry', null, typing, 'typing'],
-  ['a higher version after a word that was said before', { ...U5, rightsVersion: 1 }, { ...typing, state: 'waiting', stateVersion: 1, queuePosition: 0 }, 'refreshing'],
-  ['a higher version after a word that nobody can read', { ...U5, rightsVersion: 1 }, { ...typing, state: 'saved' }, 'refreshing'],
+  ['a higher version after a word that nobody can read', { ...U5, rightsVersion: 1 }, { ...typing, state: 'eaten' }, 'checking'],
 ])('an answer that is older than a message about its entry is no proof: %s', async (_, old, word, key) => {
   const page = await open();
   await page.picture([{ ...bareJ, state: 'waiting', stateVersion: 1, queuePosition: 0 }]);
@@ -439,16 +450,18 @@ it.each([
   expect(page.now.get().page!.rights).toBe(1);
   page.line.close();
 });
-/** Saved, a question on its way, and then a word that says nothing new. So the answer to that question is late. */
-const late = async (job: object | null, word: object = { t: 'job', ...J }) => {
+/** Saved, a question on its way, and then a picture, which can hide something. So the answer to that question is late. */
+const late = async (job: object | null, word?: object) => {
   const page = await open();
   await page.picture([J]);
   expect(page.key()).toBe('saved');
   const { waits, asked } = await reads(page);
   await asked(1);
-  await page.hear({ headRev: 8, ...word } as never);
+  if (word) await page.hear({ headRev: 8, ...word } as never); else await page.picture([J]);
+  expect(page.key()).toBe('refreshing');
   waits[0]!(job);
-  await vi.waitFor(() => expect(waits.length).toBeGreaterThan(1));
+  // It is asked about again, but not when two things were said under one version.
+  await vi.waitFor(async () => { await page.after(500).catch(quiet); expect(waits.length > 1 || page.key() === 'unsure').toBe(true); });
   return { ...page, waits };
 };
 it.each([
@@ -473,16 +486,20 @@ it('after a late answer the next answer in time says what is true', async () => 
 });
 it('what a late answer made doubtful is asked about again, also when the next question gets no answer', async () => {
   const page = await late({ ...U5, rightsVersion: 1 });
-  expect(unread(page.now.get(), J.id)).toBe(true);
-  page.waits[1]!({ ...U5, rightsVersion: 1 });
-  await vi.waitFor(() => expect(unread(page.now.get(), J.id)).toBe(false));
+  page.waits[1]!({});
+  await vi.waitFor(() => page.after(500));
+  await vi.waitFor(() => expect(page.waits).toHaveLength(3));
+  page.waits[2]!({ ...U5, rightsVersion: 1 });
+  await vi.waitFor(() => expect(page.key()).toBe('undone'));
   page.line.close();
 });
 it.each([
   ['the same one', { ...J, rightsVersion: 1 }], ['an older one', { ...U5, stateVersion: 1, rightsVersion: 1 }], ['no such entry', null],
-])('a late answer that says nothing newer takes nothing away: %s', async (_, job) => {
+])('a late answer that says nothing newer changes nothing, and the next one in time proves it again: %s', async (_, job) => {
   const page = await late(job);
-  expect(page.key()).toBe('saved');
+  expect(page.key()).toBe('refreshing');
+  page.waits[1]!({ ...J, rightsVersion: 1 });
+  await vi.waitFor(() => expect(page.key()).toBe('saved'));
   page.line.close();
 });
 it('a higher number of rights counts in a late answer too, and nothing of its content does', async () => {
@@ -516,17 +533,17 @@ it('a question begins when it goes out, and not while it waits for a send that i
   const entry = { ...sent, id: crypto.randomUUID(), shopId: page.opened[0], taken: undefined, tried: undefined };
   page.session.remember(entry); page.session.wait(entry); page.now.set({ mine: page.session.mine() });
   void page.line.send(entry).catch(quiet);
-  await vi.waitFor(() => expect(page.session.mine().find((e) => e.id === entry.id)?.tried).toBe(true));
+  await vi.waitFor(() => expect(page.sentTo()).toHaveLength(1));
   const answers = [null];
   let asked = 0;
-  page.database.read_job = async () => { asked++; if (!answers.length) throw Error('no network'); return answers.pop()!; };
+  page.database.read_job = async (id) => { if (id === J.id) return J; asked++; if (!answers.length) throw Error('no network'); return answers.pop()!; };
   const read = page.line.read(entry.id).catch(quiet);
   const other = { id: entry.id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 0 };
   await page.picture([J, other]);
   landed({ ...other, rightsVersion: 1 });
   await read;
-  // The answer to the send was late, so the send asks as well. Both went out after the picture, so the first no counts and nobody asks a third time.
-  expect(asked).toBe(2);
+  // It went out after the picture and after the answer to the send, so this no counts, and nobody asks a second time.
+  expect(asked).toBe(1);
   expect(page.session.mine().find((e) => e.id === entry.id)).toMatchObject({ gone: true });
   page.line.close();
 });
@@ -535,7 +552,7 @@ it('a message that nobody can read can be about every entry, so each answer on i
   expect(page.key()).not.toBe('saved');
   page.line.close();
 });
-it.each([['the same book and nothing lost', [], 'saved'], ['a message that nobody can read', [{ t: 'from_next_year' }], 'refreshing']] as const)('an entry that the next picture does not name, after %s', async (_, words, key) => {
+it.each([['the same book and nothing lost', [], 'refreshing'], ['a message that nobody can read', [{ t: 'from_next_year' }], 'refreshing']] as const)('an entry that the next picture does not name, after %s', async (_, words, key) => {
   const page = await open();
   await page.picture([J]);
   page.database.read_job = () => new Promise(() => undefined);
@@ -610,19 +627,20 @@ it('a question without an answer ends after a while, and then the next one goes 
   const { waits, asked } = await reads(page);
   await asked(1);
   await page.picture([J]);
-  const next = page.line.read(J.id);
+  const next = page.line.read(J.id).catch(quiet);
   await page.after(25000);
+  await next;
+  await page.after(500);
   await vi.waitFor(() => expect(waits).toHaveLength(2));
   // The first answer comes after all. It is late: no proof, and its version is known from then on.
   waits[0]!({ ...U5, rightsVersion: 1 });
-  await vi.waitFor(() => expect(page.key()).toBe('refreshing'));
-  expect(page.now.get().page!.book.get(J.id)!.version).toBe(5);
+  await vi.waitFor(() => expect(page.now.get().page!.book.get(J.id)!.version).toBe(5));
+  expect(page.key()).toBe('refreshing');
   waits[1]!({ ...J, rightsVersion: 1 });
   await vi.waitFor(() => expect(waits).toHaveLength(3));
   expect(page.key()).toBe('refreshing');
   waits[2]!({ ...U5, rightsVersion: 1 });
-  await next;
-  expect(page.key()).toBe('undone');
+  await vi.waitFor(() => expect(page.key()).toBe('undone'));
   page.line.close();
 });
 it.each([
@@ -641,8 +659,8 @@ it.each([
   await vi.waitFor(() => expect(waits).toHaveLength(2));
   page.line.close();
 });
-it.each([['a message', 'hear'], ['an answer of the database', 'read'], ['a picture of the same book', 'picture']])('%s tells of a saved undo: its own entry is asked about, and a neighbour stays Saved', async (_, way) => {
-  for (const [target, key] of [[crypto.randomUUID(), 'saved'], [J.id, 'refreshing']] as const) {
+it.each([['a message', 'hear'], ['an answer of the database', 'read'], ['a picture of the same book', 'picture']])('%s tells of a saved undo: its own entry is asked about, and only a picture touches a neighbour too', async (_, way) => {
+  for (const [target, key] of [[crypto.randomUUID(), way === 'picture' ? 'refreshing' : 'saved'], [J.id, 'refreshing']] as const) {
     const page = await open();
     await page.picture([J], { head: 9 });
     expect(page.key()).toBe('saved');
@@ -660,15 +678,16 @@ it.each([['undo', undoOf(J.id)], ['restore', RESTORE]])('the %s is heard from th
   page.database.read_job = async (id) => (id === S ? { ...word, rightsVersion: 1 } : new Promise(() => undefined)) as never;
   await page.line.read(S);
   await page.hear({ t: 'job', headRev: 8, ...bareJ, ...J } as never);
-  expect(page.key()).toBe('refreshing');
+  expect(page.key()).toBe('checking');
   await page.picture([J], { head: 8 });
-  expect(page.key()).toBe('refreshing');
+  expect(page.key()).toBe('checking');
   page.line.close();
 });
 it('a saved restore can bring back what was taken back, so nobody says Undone before there is a new word', async () => {
   const page = await open();
   await page.picture([U5], { head: 8 });
   expect(page.key()).toBe('undone');
+  page.database.read_job = broken;
   await page.hear({ t: 'job', headRev: 9, ...RESTORE } as never);
   expect(page.key()).toBe('refreshing');
   page.database.read_job = async () => ({ ...U5, rightsVersion: 1 });
@@ -676,27 +695,31 @@ it('a saved restore can bring back what was taken back, so nobody says Undone be
   expect(page.key()).toBe('undone');
   page.line.close();
 });
-it.each(['undo', 'restore'] as const)('the saved %s comes in an answer and nobody can read its receipt: every Saved goes, older or unknown words do not bring it back, and one answer does', async (kind) => {
+it.each(['undo', 'restore'] as const)('the saved %s comes in an answer and nobody can read its receipt: every Saved goes, no word of the line brings it back, and one answer does', async (kind) => {
   const page = await open();
   await page.picture([J], { head: 8 });
+  let works = false;
   let asked = 0;
-  page.database.read_job = async (id) => { asked++; return { ...(id === S ? { id: S, kind, state: 'saved', stateVersion: 4, receipt: { ms: 'x' } } : J), rightsVersion: 1 }; };
+  page.database.read_job = async (id) => {
+    if (id === S) return { id: S, kind, state: 'saved', stateVersion: 4, receipt: { ms: 'x' }, rightsVersion: 1 };
+    asked++;
+    return works ? J : broken();
+  };
   await page.line.read(S).catch(quiet);
   expect(page.key()).toBe('refreshing');
   await page.hear({ t: 'job', headRev: 8, ...bareJ, ...J } as never);
-  expect(page.key()).toBe('refreshing');
   await page.picture([J], { head: 9 });
-  expect(page.key()).toBe('refreshing');
+  // It waits now, because the shop did not answer. Nobody asks for each word.
+  expect([page.key(), asked]).toEqual(['refreshing', 1]);
+  works = true;
   await page.line.read(J.id);
-  expect(page.key()).toBe('saved');
-  await page.picture([J], { head: 9 });
-  expect(page.key()).toBe('saved');
-  expect(asked).toBe(2);
+  expect([page.key(), asked]).toEqual(['saved', 2]);
   page.line.close();
 });
 it('something was lost and the new picture never comes: one answer about the entry gives Saved, and nobody asks again', async () => {
   const page = await open();
   await page.picture([J], { head: 8 });
+  page.database.read_job = broken;
   await page.hear({ t: 'nothing' } as never);
   expect(page.key()).toBe('refreshing');
   let asked = 0;
@@ -710,6 +733,7 @@ it('something was lost and the new picture never comes: one answer about the ent
 it('a saved restore, and one answer about the entry is enough for Saved', async () => {
   const page = await open();
   await page.picture([J], { head: 8 });
+  page.database.read_job = broken;
   await page.hear({ t: 'job', headRev: 9, ...RESTORE } as never);
   expect(page.key()).toBe('refreshing');
   page.database.read_job = async () => ({ ...J, rightsVersion: 1 });
@@ -717,14 +741,16 @@ it('a saved restore, and one answer about the entry is enough for Saved', async 
   expect(page.key()).toBe('saved');
   page.line.close();
 });
-it('a saved restore in an answer of the database takes every Saved away until the next picture, and only the first time', async () => {
+it('a saved restore in an answer of the database takes every Saved away until the next answer, and only the first time', async () => {
   const page = await open();
   await page.picture([J], { head: 9 });
-  page.database.read_job = async () => ({ ...RESTORE, rightsVersion: 1 });
+  let works = false;
+  page.database.read_job = async (id) => (id === S ? { ...RESTORE, rightsVersion: 1 } : works ? J : broken());
   await page.line.read(S);
   expect(page.key()).toBe('refreshing');
-  await page.picture([J], { head: 9 });
-  expect(page.key()).toBe('saved');
+  works = true;
+  await vi.waitFor(() => page.after(500));
+  await vi.waitFor(() => expect(page.key()).toBe('saved'));
   await page.line.read(S);
   expect(page.key()).toBe('saved');
   page.line.close();

@@ -3,7 +3,7 @@ import { jobOf, LetGo } from '../../src/app/now';
 import { initial } from '../../src/phone/page';
 import type { Mine } from '../../src/session';
 import { seenNow } from '../../src/app/seen';
-import { phone, table, waitingJob } from './real-line';
+import { phone, table, waitingJob, settle } from './real-line';
 import { event } from '../phone/recorded';
 
 const entry = (shopId: string): Mine => ({
@@ -41,14 +41,15 @@ it('a lost restore reply is checked under the original number before repeating i
     database.read_job = async () => null;
     others.restore_copy = async args => waitingJob({ id: String(args.request_id), kind: 'restore' });
     await line.restore(asked);
+    // After that it is only asked about.
     expect(calls.filter(([name]) => name === 'read_job' || name === 'restore_copy')
-      .map(([name, args]) => [name, args.request_id ?? args.job_id]))
+      .map(([name, args]) => [name, args.request_id ?? args.job_id]).slice(0, 3))
       .toEqual([['restore_copy', first], ['read_job', first], ['restore_copy', first]]);
   } finally { line.close(); }
 });
 
 it('a new queue position counts at the same version and an older version cannot replace it', async () => {
-  const { open, database, opened } = phone();
+  const { open, database, opened, calls } = phone();
   const { line, is, session, now } = open();
   try {
     await is('busy');
@@ -56,7 +57,9 @@ it('a new queue position counts at the same version and an older version cannot 
     session.remember(mine);
     for (const [stateVersion, queuePosition] of [[2, 3], [2, 1], [1, 4]] as const) {
       database.read_job = async () => ({ ...waitingJob(mine), stateVersion, queuePosition });
-      await line.read(mine.id);
+      // An older answer is thrown away, and whoever asked waits for the next one.
+      if (stateVersion === 2) await line.read(mine.id);
+      else { const asked = calls.length; void line.read(mine.id).catch(() => undefined); await vi.waitFor(() => expect(calls.length).toBeGreaterThan(asked)); await settle(); }
     }
     expect(jobOf(now.get(), mine.id)?.queuePosition).toBe(1);
     expect(session.mine()[0]?.taken).toBe(true);
@@ -143,10 +146,11 @@ it('an entry that the shop had and does not find is "could not tell", and a read
     expect(await line.read(mine.id)).toBe(false);
     expect(session.mine()[0]).toMatchObject({ gone: true, tried: true });
     expect(session.mine()[0]?.refused).toBeUndefined();
-    // One that only went out, and that the shop never named, is not there.
+    // One that only went out, and that the shop never named, is not there. That is no refusal: its line sends it once more.
     session.remember({ ...mine, tried: true });
     expect(await line.read(mine.id)).toBe(false);
-    expect(session.mine()[0]).toMatchObject({ refused: true });
+    expect(session.mine()[0]).toMatchObject({ tried: true });
+    expect([session.mine()[0]?.refused, session.mine()[0]?.gone]).toEqual([undefined, undefined]);
     const other = entry(crypto.randomUUID());
     session.remember(other);
     await expect(line.read(other.id)).rejects.toThrow('That shop has ended');

@@ -6,15 +6,15 @@ import { OldScreen } from '../../src/look/crt';
 import { machineOf } from '../../src/desk/machine';
 import { OldComputer } from '../../src/desk/OldComputer';
 import { whatNow } from '../../src/desk/whatNow';
-import { markOf } from '../../src/app/mark';
-import { atRest, jobOf, versionOf, type Now } from '../../src/app/now';
+import { atRest, jobOf, type Now } from '../../src/app/now';
 import { sccv, customer } from '../../src/app/programs/sccv';
 import { startPractice } from '../../src/app/startPractice';
 import { statusOf } from '../../src/app/usePhone';
-import { initial } from '../../src/phone/page';
+import { initial, seeded } from '../../src/phone/page';
 import { job, receiptFor, screen } from '../../src/draft-assets/recorded';
 import { loadWords } from '../../src/words';
 import { WordsContext } from '../../src/words/use';
+import { answered } from '../phone/recorded';
 import { ID, mine, openPage } from './open-page';
 import { LATER, ofChange, phone, table } from './real-line';
 
@@ -29,6 +29,8 @@ const door = (sees: 'everything' | 'no_screen') => async () => Response.json({ s
 /** The person's own words stay, and everything that the shop told is looked at. */
 const told = ({ page: p, typed }: Now) => JSON.stringify([[...p?.jobs.values() ?? []], typed, p?.screen && [...p.screen.cells], p?.bytes]);
 const said = (now: { get: () => Now }) => statusOf(now.get(), ID, words, sccv).key;
+/** The form of somebody who may not see this box. */
+const without = (key: string) => ({ ...customer, fields: customer.fields.map((f) => (f.key === key ? { ...f, hiddenFor: ['guest' as const] } : f)) });
 const bytes = { t: 'bytes', file: 'CVBCLIEN.DBF', at: 1, hex: '53' } as const;
 
 async function open() {
@@ -37,6 +39,8 @@ async function open() {
   await tab.hear(table([], 1));
   tab.session.remember(mine(undefined, { shopId: all.opened[0], tried: true }));
   tab.now.set({ mine: tab.session.mine() });
+  // Each place where somebody reads the entry says so, and the database answers with what this person may see.
+  all.database.read_job = async () => saved(whole);
   await tab.hear(table([saved(whole)], 8), screen('main-menu'), bytes);
   expect(told(tab.now.get())).toContain(SECRET);
   expect(tab.now.get().page!.screen).toBeTruthy();
@@ -44,31 +48,38 @@ async function open() {
 }
 
 it('a picture under other rights, with fewer boxes in a receipt of the same version, is taken as it is', async () => {
-  const { hear, now, line } = await open();
+  const { hear, now, line, database } = await open();
+  database.read_job = async () => ({ ...saved(less), rightsVersion: 2 });
+  now.set({ form: without('cic') });
   await hear({ ...table([saved(less)], 8), eventNo: 9, rightsVersion: 2 } as never);
+  await line.read(ID);
   expect(told(now.get())).not.toContain(SECRET);
   expect(jobOf(now.get(), ID)?.receipt?.fields).toEqual(less.fields);
   line.close();
 });
 
 it('with the right to see the screen everything goes at once, and nothing of it comes back with the right', async () => {
-  const { hear, now, line, gate, newSocket } = await open();
+  const { hear, now, line, gate, newSocket, database } = await open();
+  database.read_job = async () => ({ ...saved(less), rightsVersion: 2 });
+  now.set({ form: without('cic') });
   gate.door = door('no_screen');
   await newSocket();
   const gone = () => { expect([now.get().page?.screen, now.get().page?.bytes, now.get().typed]).toEqual([undefined, undefined, undefined]); expect(told(now.get())).not.toContain(SECRET); };
   gone();
   expect(now.get().sees).toBe(false);
   // A machine that sends them by mistake changes nothing.
-  await hear({ ...table([saved(less)], 8), eventNo: 9 } as never, screen('main-menu'), bytes);
+  await hear({ ...table([saved(less)], 8), eventNo: 9, rightsVersion: 2 } as never, screen('main-menu'), bytes);
+  await line.read(ID);
   gone();
   expect(jobOf(now.get(), ID)?.receipt?.fields).toEqual(less.fields);
   gate.door = door('everything');
+  database.read_job = async () => { throw { status: 503 }; };
   await newSocket();
   gone();
-  expect(jobOf(now.get(), ID)).toBeUndefined();
+  expect(jobOf(now.get(), ID)?.receipt).toBeUndefined();
   // An older picture is not believed either, because the page still knows how far the entry was.
-  await hear({ ...table([{ ...saved(whole), state: 'checking', stateVersion: 3, receipt: undefined }], 8), eventNo: 9 } as never);
-  expect(jobOf(now.get(), ID)).toBeUndefined();
+  await hear({ ...table([{ ...saved(whole), state: 'checking', stateVersion: 3, receipt: undefined }], 8), eventNo: 9, rightsVersion: 3 } as never);
+  expect(jobOf(now.get(), ID)).toMatchObject({ state: 'saved', stateVersion: 4 });
   line.close();
 });
 
@@ -98,7 +109,7 @@ it.each([401, 410])('a shop that ends with %i leaves nothing of itself on the pa
   expect(now.get().page).toBeNull();
   expect(told(now.get())).not.toContain(SECRET);
   expect(machineOf(now.get())).toBe('none');
-  const at = new Date(session.mine()[0]!.proven!);
+  const at = new Date((session.mine()[0]!.heard!.on as { at: number }).at);
   const said = statusOf(now.get(), ID, words, sccv);
   // The mark begins in this test, so its day is today.
   expect(said).toMatchObject({ key: 'saved_at', title: words.t('saved_at', { time: words.date(at, { timeStyle: 'short' }) }), marked: true });
@@ -113,19 +124,21 @@ it('a mark begins with a proof, goes with a newer word, and comes with no value 
   await hear(table([], 1));
   session.remember(mine(undefined, { shopId: all.opened[0], tried: true }));
   now.set({ mine: session.mine() });
-  const proven = () => session.mine()[0]!.proven;
-  // Saved by the machine's word, and its receipt is about other words.
-  await hear(table([saved({ ...whole, fields: whole.fields.map((f) => (f.key === 'name' ? { ...f, asked: 'X', found: 'X', shown: 'X' } : f)) })], 8));
+  const proven = () => { const on = session.mine()[0]!.heard?.on; return typeof on === 'object' ? on.at : undefined; };
+  const database = async (job: object) => { all.database.read_job = async () => job; await line.read(ID).catch(() => undefined); };
+  // Saved by the word of the database, and its receipt is about other words.
+  await database(saved({ ...whole, fields: whole.fields.map((f) => (f.key === 'name' ? { ...f, asked: 'X', found: 'X', shown: 'X' } : f)) }));
   expect([proven(), said(now)]).toEqual([undefined, 'unsure']);
   // The same version cannot say two things. A newer one counts.
-  await hear({ ...table([{ ...saved(whole), stateVersion: 5 }], 8), eventNo: 9 } as never);
+  await database({ ...saved(whole), stateVersion: 5 });
   expect(proven()).toBeTypeOf('number');
   const { values, send, ...rest } = session.mine()[0]!;
   expect(JSON.stringify([values, send])).toContain('MARIA');
   expect(JSON.stringify(rest)).not.toContain('MARIA');
   // Now it was taken back at the desk, and then the shop ends.
+  all.database.read_job = async () => { throw { status: 503 }; };
   await hear({ ...table([{ ...saved(whole), state: 'undone', stateVersion: 6 }], 9), eventNo: 10 } as never);
-  expect([proven(), said(now)]).toEqual([undefined, 'undone']);
+  expect([proven(), said(now)]).toEqual([undefined, 'refreshing']);
   gate.door = async () => new Response(null, { status: 410 });
   line.again();
   await vi.waitFor(() => expect(now.get().link).toBe('ended'));
@@ -141,18 +154,26 @@ it('a change stays saved when the box that it changed is hidden from this person
   session.remember(mine(undefined, { shopId: all.opened[0], tried: true, kind: 'edit', row: { key: '901', rowVersion: 1, seenHash: 'a'.repeat(64) } }));
   now.set({ mine: session.mine() });
   const edit = ofChange(whole, mine().send);
+  const few = { ...saved({ ...edit, hidden: ['name'], restricted: true, fields: edit.fields.filter((f) => f.key !== 'name') }), kind: 'edit' as const };
+  all.database.read_job = async () => ({ ...saved(edit), kind: 'edit' });
   await hear(table([{ ...saved(edit), kind: 'edit' }], 8));
   expect(said(now)).toBe('saved');
   gate.door = door('no_screen');
+  all.database.read_job = async () => ({ ...few, rightsVersion: 2 });
+  now.set({ form: without('name') });
   await newSocket();
-  await hear({ ...table([{ ...saved({ ...edit, hidden: ['name'], restricted: true, fields: edit.fields.filter((f) => f.key !== 'name') }), kind: 'edit' }], 8), eventNo: 9 } as never);
-  expect(statusOf(now.get(), ID, words, sccv)).toMatchObject({ key: 'saved', marked: true });
-  // Something was lost, so it is in doubt. The next picture with the same few boxes is enough to end that.
+  await hear({ ...table([few], 8), eventNo: 9, rightsVersion: 2 } as never);
+  await line.read(ID);
+  expect(statusOf(now.get(), ID, words, sccv)).toMatchObject({ key: 'saved', marked: false });
+  // Something was lost, so it is in doubt. The next answer with the same few boxes is enough to end that.
+  all.database.read_job = async () => { throw { status: 503 }; };
   skip();
   await hear({ t: 'here' } as never);
   expect(said(now)).toBe('refreshing');
-  await hear({ ...table([{ ...saved({ ...edit, hidden: ['name'], restricted: true, fields: edit.fields.filter((f) => f.key !== 'name') }), kind: 'edit' }], 8), eventNo: 10 } as never);
-  expect(statusOf(now.get(), ID, words, sccv)).toMatchObject({ key: 'saved', marked: true });
+  all.database.read_job = async () => ({ ...few, rightsVersion: 2 });
+  await hear({ ...table([few], 8), eventNo: 10, rightsVersion: 2 } as never);
+  await line.read(ID);
+  expect(statusOf(now.get(), ID, words, sccv)).toMatchObject({ key: 'saved', marked: false });
   line.close();
 });
 
@@ -166,9 +187,9 @@ it('the practice copy begins without the shop, and the shop begins without the p
   now.set({ page: { ...initial('practice'), jobs: new Map([[ID, saved(whole)]]) } });
   gone(Error('The book is gone'));
   // Only the versions stay, for the way back. No word and no picture.
-  await vi.waitFor(() => expect(now.get().page?.jobs.size ?? 0).toBe(0));
+  await vi.waitFor(() => expect([...now.get().page?.jobs.values() ?? []].filter((j) => j.receipt)).toEqual([]));
   expect([now.get().page?.screen, now.get().page?.bytes, now.get().left]).toEqual([undefined, undefined, undefined]);
-  expect(versionOf(now.get(), ID)).toBe(4);
+  expect(session.mine().find((e) => e.id === ID)?.heard?.version).toBe(4);
   expect(told(now.get())).not.toContain(SECRET);
 });
 
@@ -236,11 +257,9 @@ it('the glass says that the old computer is on to somebody who may not see its s
 });
 
 it('an older word takes no proof away, and a newer one does', () => {
-  const entry = mine(undefined, { shopId: SHOP, tried: true, taken: true, proven: 7 });
-  const at = (job: Partial<JobInSnapshot>) => markOf({ ...atRest(true, [entry], 0), page: { ...initial(SHOP), needSnapshot: false, jobs: new Map([[ID, { id: ID, kind: 'add', stateVersion: 1, ...job } as JobInSnapshot]]) } }, entry, 9);
+  const entry = mine(undefined, { shopId: SHOP, tried: true, taken: true, heard: { version: 4, state: 'saved', on: { at: 7 } } });
+  const start = seeded({ ...initial(SHOP), live: true, needSnapshot: false }, [entry]);
+  const at = (job: Partial<JobInSnapshot>) => { const on = answered(start, { id: ID, kind: 'add', stateVersion: 1, ...job } as JobInSnapshot, { late: true }).proofs.get(ID); return typeof on === 'object' ? on.at : undefined; };
   expect([at({ state: 'waiting' }), at({ state: 'checking', stateVersion: 3 })]).toEqual([7, 7]);
   expect([at({ state: 'undone', stateVersion: 5 }), at({ state: 'refused', stateVersion: 5 })]).toEqual([undefined, undefined]);
-  // The same when this page knows only how far it was: another tab of this browser can have heard the rest of it, and wrote down the proof.
-  const known = (state: 'waiting' | 'checking' | 'undone') => markOf({ ...atRest(true, [entry], 0), page: { ...initial(SHOP), needSnapshot: false, book: new Map([[ID, { version: 1, state }]]) } }, entry, 9);
-  expect([known('waiting'), known('checking'), known('undone')]).toEqual([7, 7, undefined]);
 });

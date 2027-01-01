@@ -14,11 +14,12 @@ import { WordsContext } from '../../src/words/use';
 const words = await loadWords('en');
 const [A, B] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02'];
 const { send } = mine();
+const idOf = (rev: number) => `0000000${rev}-0000-4000-8000-000000000000`;
 const shop = (shopId: string, revs: number[]): Now => ({
   ...atRest(true, [], 0), shopId, link: 'open',
   page: {
-    ...initial(shopId), needSnapshot: false, headRev: 99,
-    jobs: new Map(revs.map((rev) => { const id = `0000000${rev}-0000-4000-8000-000000000000`; return [id, { id, kind: 'add', state: 'saved', stateVersion: 4, receipt: { ...receiptFor(id, send), rev } } as JobInSnapshot]; })),
+    ...initial(shopId), live: true, needSnapshot: false, proofs: new Map(revs.map((rev) => [idOf(rev), { at: 1, plain: true }])), headRev: 99,
+    jobs: new Map(revs.map((rev) => { const id = idOf(rev); return [id, { id, kind: 'add', state: 'saved', stateVersion: 4, receipt: { ...receiptFor(id, send), rev } } as JobInSnapshot]; })),
   },
 });
 

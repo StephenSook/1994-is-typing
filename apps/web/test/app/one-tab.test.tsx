@@ -35,8 +35,9 @@ it('the second tab asks for no shop and no door, and "Use it here" turns the two
   await act(async () => b.one.take());
   await settle();
   expect(works(a, b)).toEqual([false, true]);
-  // The one that lost it holds nothing of the shop, and the other one has the entry.
-  expect(a.now.get().page?.jobs.size).toBe(0);
+  // The one that lost it holds no value of the shop, and the other one has the entry.
+  expect([...a.now.get().page!.jobs.values()].filter((job) => job.receipt || job.id !== ID)).toEqual([]);
+  expect([a.now.get().valuesShown, a.now.get().page!.screen]).toEqual([false, undefined]);
   expect(b.now.get().mine.map((e) => e.id)).toEqual([ID]);
   expect([opened.length, b.now.get().shopId]).toEqual([1, opened[0]]);
   // Nothing goes out of the quiet one, whatever is tapped there.

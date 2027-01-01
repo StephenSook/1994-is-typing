@@ -46,9 +46,9 @@ it('validates every message and requests a full screen for a missing frame', asy
   expect(socket.protocol).toEqual(['lambda-microvms', 'lambda-microvms.authentication.' + aws.token, 'lambda-microvms.port.8080']);
   expect(socket.url).not.toContain(aws.token);
   socket.message(snapshot);
-  // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
+  // Nobody can read what it says about this entry. So nothing good is said of it any more, and at once, and the shop is asked about it.
   socket.message({ ...event('job-saved', 'job'), seq: 2, state: 'eaten' });
-  expect(client.page.jobs.get(add.id)?.state).toBe('unsure');
+  expect([client.page.jobs.get(add.id)?.state, client.page.asks.has(add.id)]).toEqual(['checking', true]);
   expect(client.page.needSnapshot).toBe(false);
   socket.message(null);
   socket.onmessage?.call(socket as unknown as WebSocket, new MessageEvent('message', { data: '{' }));
@@ -58,7 +58,7 @@ it('validates every message and requests a full screen for a missing frame', asy
   expect(socket.send.mock.calls).toEqual([[JSON.stringify({ t: 'need_snapshot' })]]);
   // An older word about it than the one that nobody could read changes nothing. A newer one does.
   socket.message({ ...snapshot, seq: 5, headRev: 8 });
-  expect(client.page.jobs.get(add.id)?.state).toBe('unsure');
+  expect(client.page.jobs.get(add.id)?.state).toBe('checking');
   socket.message({ ...snapshot, seq: 6, headRev: 8, jobs: snapshot.jobs.map((job) => (job.id === add.id ? { ...job, stateVersion: 5 } : job)) });
   expect(client.page.jobs.get(add.id)?.state).toBe('waiting');
   socket.message({ ...event('screen-part', 'screen'), seq: 7 });
@@ -141,7 +141,7 @@ it('asks once for a snapshot after a gap and keeps the line', async () => {
   expect(socket.send.mock.calls).toEqual([[JSON.stringify({ t: 'need_snapshot' })]]);
   expect(socket.close).not.toHaveBeenCalled();
   const wait = timers.at(-1)!;
-  socket.message({ ...snapshot, seq: snapshot.seq + 7 });
+  socket.message({ ...snapshot, seq: snapshot.seq + 7, headRev: 8 });
   expect(client.page.needSnapshot).toBe(false);
   expect(wait.cancel).toHaveBeenCalled();
   client.close();

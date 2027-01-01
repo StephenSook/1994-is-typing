@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { initial, receive } from '../../src/phone/store';
-import { add, event, snapshot } from '../phone/recorded';
+import { add, answered, event, snapshot } from '../phone/recorded';
 import { en } from '../../src/words/en';
 import { loadWords, isolate, chooseLanguage, browserLanguage, oldScreen, oldWords, input } from '../../src/words';
 
 const base = receive(initial(add.shopId), snapshot, 0);
-const page = receive(base, { ...event('job-saved', 'job'), seq: 2 }, 1);
+const page = answered(base, event('job-saved', 'job'));
 const english = await loadWords('en');
 const program = { name: 'KASSE', year: 1988, yearProof: 'manual' };
 
@@ -21,25 +21,25 @@ it('saved_only_for_a_checked_cloud_job', () => {
   expect(status(page, add.id, { offline: true })).toMatchObject({ title: 'Saved', offline: true });
   for (const mode of ['cloud', 'old_pc', 'practice'] as const) {
     const receipt = { ...job.receipt!, place: mode };
-    const next = { ...page, jobs: new Map([[add.id, { ...job, receipt }]]) };
+    const next = answered(base, { ...job, receipt }, { reading: { mode } });
     const shown = status(next, add.id, { mode, stored: new Set([add.id]) });
     expect(shown.title).toBe({ cloud: en.saved, practice: en.saved_in_browser, old_pc: en.read_back }[mode]);
     if (mode !== 'cloud') {
       if (mode === 'old_pc') expect(shown.more).toBeUndefined();
       expect(shown.more ?? '').not.toContain(en.add);
-      expect(status(next, add.id).title).not.toBe(en.saved);
+      expect(status(answered(base, { ...job, receipt }), add.id).title).toBe(en.unsure);
     }
     if (mode === 'practice') expect(status(next, add.id, { mode }).title).toBe(en.practice);
   }
-  for (const receipt of [undefined, { ...job.receipt!, jobId: 'different' }, { ...job.receipt!, rev: page.headRev + 1 }]) {
-    expect(status({ ...page, jobs: new Map([[add.id, { ...job, receipt }]]) }, add.id).title).toBe(en.refreshing);
-  }
+  // A message says it and no answer did, and then an answer with the receipt of something else.
+  expect(status(receive(base, { ...event('job-saved', 'job'), seq: 2 }, 1), add.id).title).toBe(en.checking);
+  expect(status(answered(base, { ...job, receipt: { ...job.receipt!, jobId: crypto.randomUUID() } }), add.id).title).toBe(en.unsure);
 });
 
 it('uses receipt counts and only a proven year', () => {
   const job = page.jobs.get(add.id)!;
   const receipt = { ...job.receipt!, rowsBefore: 23, rowsAfter: 24 };
-  const saved = { ...page, jobs: new Map([[add.id, { ...job, receipt }]]) };
+  const saved = answered(base, { ...job, receipt });
   expect(english.status(saved, add.id).more).toBe("Found in the shop's file. 1 new row. 23 old rows the same.");
   const typing = receive(base, { ...event('job-typing', 'job'), seq: 2 }, 1);
   const title = (yearProof: string) => english.status(typing, add.id, {}, { name: 'KASSE', year: 1988, yearProof }).title;

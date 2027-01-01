@@ -23,10 +23,14 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
   const opened: string[] = [];
   const over = new Set<string>();
   const calls: [string, Record<string, unknown>][] = [];
+  /** The last word of the machine about each entry. */
+  const heard = new Map<string, unknown>();
+  let rights = 1;
   /** What the database answers. A test puts its own answer here. */
   const database = {
     add_job: async (job: Job): Promise<unknown> => waitingJob(job),
-    read_job: async (_id: string): Promise<unknown> => null,
+    /** The machine writes an entry into the database before it says a word about it. A test that wants another answer puts it here. */
+    read_job: async (id: string): Promise<unknown> => heard.get(id) ?? null,
   };
   /** Any other call of the database, by its name. */
   const others: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {};
@@ -43,7 +47,8 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
       const data = name === 'add_job' ? await database.add_job(args.job as Job) : name === 'read_job' ? await database.read_job(args.job_id as string) : others[name] ? await others[name]!(args) : [];
       // Every job that the shop gives back names its shop, and the rights of the person who asks.
       const isJob = !!data && typeof data === 'object' && 'stateVersion' in data;
-      return { data: isJob ? { shopId: args.shop_id, rightsVersion: 1, ...data } : data, error: null };
+      if (isJob && name !== 'read_job' && !heard.has((data as JobInSnapshot).id)) heard.set((data as JobInSnapshot).id, data);
+      return { data: isJob ? { shopId: args.shop_id, rightsVersion: rights, ...data } : data, error: null };
     } catch (error) { return failure(error); }
   };
   /** Every ring at the gate, with the job that it was for. */
@@ -62,6 +67,11 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
   function open() {
     const session = openSession(() => store);
     const now = openNow(atRest(true, session.mine(), session.waiting().length));
+    // Every entry of this browser is drawn, as in the open list. Only about those the shop is asked.
+    const see = () => now.see('list', now.get().mine.map((m) => m.id));
+    let drawn = '';
+    now.subscribe(() => { const ids = now.get().mine.map((m) => m.id).join(); if (ids !== drawn) { drawn = ids; see(); } });
+    see();
     const sockets: Socket[] = [];
     class Socket {
       onmessage: WebSocket['onmessage'] = null;
@@ -72,8 +82,11 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
       constructor() { sockets.push(this); }
     }
     const waits: { ms: number; run: () => Promise<void> }[] = [];
+    // Time stands still here until a test lets it go on.
+    const began = Date.now();
+    let gone = 0;
     const line = openLine({
-      ...stand, session, now, form: customer, Socket, clock: clock ?? { now: Date.now, later(ms, run) { const one = { ms, run }; waits.push(one); return () => { if (waits.includes(one)) waits.splice(waits.indexOf(one), 1); }; } },
+      ...stand, session, now, form: customer, Socket, clock: clock ?? { now: () => began + gone, later(ms, run) { const one = { ms, run }; waits.push(one); return () => { if (waits.includes(one)) waits.splice(waits.indexOf(one), 1); }; } },
     });
     const is = (link: string) => vi.waitFor(() => expect(now.get().link).toBe(link));
     /** What the page does with a tap on Save. */
@@ -84,7 +97,11 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     const hear = async (...events: Bare[]) => {
       await vi.waitFor(() => expect(sockets.at(-1)?.onmessage).toBeTruthy());
       const socket = sockets.at(-1)!;
+      for (const event of events) if (event.t === 'snapshot') rights = Math.max(rights, event.rightsVersion);
+      for (const event of events) for (const job of event.t === 'snapshot' ? event.jobs : event.t === 'job' ? [event] : []) heard.set(job.id, Object.fromEntries(Object.entries(job).filter(([key]) => key !== 't' && key !== 'headRev')));
       for (const event of events) socket.onmessage!.call(socket as unknown as WebSocket, new MessageEvent('message', { data: JSON.stringify({ ...event, shopId: now.get().shopId, fence: 2, seq: ++seq }) }));
+      // The shop is asked about what was said, and its answer is there.
+      await settle();
     };
     /** The next socket counts from one again. */
     /** A frame is lost on the way. */
@@ -93,18 +110,19 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     /** The time goes on until the page looks for what other tabs left. */
     const look = () => after(15000);
     /** The time goes on until that what waits for so long is due. */
-    const after = async (ms: number) => { const at = waits.findIndex((w) => w.ms === ms); if (at < 0) throw Error(`Nothing waits for ${ms}: ${waits.map((w) => w.ms).join()}`); await waits.splice(at, 1)[0]!.run(); };
+    const after = async (ms: number) => { const at = waits.findIndex((w) => w.ms === ms); if (at < 0) throw Error(`Nothing waits for ${ms}: ${waits.map((w) => w.ms).join()}`); gone += ms; await waits.splice(at, 1)[0]!.run(); };
     return { look, after, session, now, line, is, save, end, hear, newSocket, skip, sockets };
   }
   const sentTo = () => calls.filter(([name]) => name === 'add_job').map(([, { job }]) => { const { id, shopId, kind } = job as Job; return { id, shopId, kind }; });
   return { gate, rings, open, opened, calls, sentTo, database, others, full, over, all, store, stand };
 }
 
+export const settle = async () => { for (let i = 0; i < 8; i++) await new Promise<void>((done) => { setImmediate(done); }); };
+
 /** A clock that only goes when the test says so. */
 export function timers() {
   let time = Date.parse('2027-01-04T09:00:00Z');
   const all = new Set<{ at: number; run: () => Promise<void> }>();
-  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise<void>((done) => { setImmediate(done); }); };
   return {
     now: () => time,
     later(ms: number, run: () => Promise<void>) { const one = { at: time + ms, run }; all.add(one); return () => { all.delete(one); }; },

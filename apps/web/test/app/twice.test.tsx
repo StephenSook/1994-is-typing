@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { parts } from '../../src/app/parts';
 import type { Mine } from '../../src/session';
 import { ID, maria, mine, openPage } from './open-page';
-import { phone, waitingJob } from './real-line';
+import { phone, waitingJob, settle } from './real-line';
 
 const user = userEvent.setup();
 const [A, B, OTHER] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03'];
@@ -66,14 +66,14 @@ it.each([
 });
 
 it('the same words under a new number: what was known of the old number is not known of the new one', async () => {
-  const { line, session } = await openPage({ now: { shopId: A }, line: { read: vi.fn(async () => true) }, entries: [mine(maria, { shopId: A, tried: true, taken: true, gone: true, since: 4, noted: 'missing' })] });
+  const { line, session } = await openPage({ now: { shopId: A }, line: { read: vi.fn(async () => true) }, entries: [mine(maria, { shopId: A, tried: true, taken: true, gone: true, had: true, heard: { version: 4, state: 'saved' }, noted: 'missing' })] });
   await openOld();
   await user.click(button('Try again'));
   await user.click(await page.findByRole('button', { name: 'Save it again' }));
   const [next] = sent(line);
   expect(next!.id).not.toBe(ID);
-  for (const word of ['tried', 'taken', 'gone', 'since', 'noted'] as const) expect(next![word], word).toBeUndefined();
-  expect(session.mine().find((e) => e.id === ID)).toMatchObject({ gone: true, since: 4 });
+  for (const word of ['tried', 'taken', 'gone', 'had', 'heard', 'noted'] as const) expect(next![word], word).toBeUndefined();
+  expect(session.mine().find((e) => e.id === ID)).toMatchObject({ gone: true, had: true });
   expect(session.toGo(A)).toBe(1);
 });
 
@@ -120,10 +120,12 @@ it.each(['never sent', 'sent, and no answer came'])('a page that stays open brin
   await stays.look();
   await vi.waitFor(() => expect(stays.session.mine()[0]).toMatchObject({ id: ID, taken: true }));
   expect(sentTo()).toHaveLength(how === 'never sent' ? 1 : 0);
-  // The next look has nothing more to do.
-  const before = calls.length;
+  // The next look sends nothing more. Only the right to see the values is asked about, because there is no line here.
+  await settle();
+  const before = calls.map(([name]) => name);
   await stays.look();
-  expect(calls).toHaveLength(before);
+  expect(calls.map(([name]) => name).slice(before.length).filter((name) => name !== 'read_job')).toEqual([]);
+  expect(calls.length).toBeLessThanOrEqual(before.length + 1);
   stays.line.close();
 });
 

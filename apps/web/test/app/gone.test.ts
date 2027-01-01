@@ -26,6 +26,7 @@ async function saved() {
 
 it('a living shop that no longer knows a saved entry: nobody says Saved, and nobody says that it was not typed', async () => {
   const { page, open, database, sentTo, job } = await saved();
+  database.read_job = async () => null;
   expect(await page.line.read(ID)).toBe(false);
   expect(said(page)).toMatchObject({ key: 'unsure', title: 'Could not tell' });
   expect(page.session.unsent()).toEqual({ never: 0, unknown: 1, refused: 0 });
@@ -76,7 +77,7 @@ it('an entry that the machine named, and that the shop then does not find, does 
   next.line.close();
 });
 
-it('an entry that is still on its way when the line is changed: the shop is only asked about it after that request is over', async () => {
+it('an entry that is still on its way when the line is changed goes again only under its own number, and nobody says that it was refused', async () => {
   const { open, database, sentTo } = phone({ computer: true });
   const page = open();
   await page.hear(table([], 7));
@@ -96,7 +97,8 @@ it('an entry that is still on its way when the line is changed: the shop is only
   expect(next.session.mine().find((e) => e.id === ID)).not.toMatchObject({ refused: true });
   arrive();
   await vi.waitFor(() => expect(next.session.mine().find((e) => e.id === ID)).toMatchObject({ taken: true }));
-  expect(sentTo()).toHaveLength(1);
+  // The shop did not know it yet, so it went once more, and always under its own number.
+  expect(new Set(sentTo().map(({ id }) => id))).toEqual(new Set([ID]));
   next.line.close();
 });
 
@@ -120,16 +122,18 @@ it('the shop took it, and ends before the page asks once more: nobody knows what
 
 it('the question that would end the doubt got no answer: it is asked again after a while, and then the page says Saved', async () => {
   const { page, database, job } = await saved();
+  database.read_job = async () => null;
   expect(await page.line.read(ID)).toBe(false);
   let broken = true;
   database.read_job = async () => { if (broken) throw { code: '', status: 0 }; return job; };
   await page.newSocket();
   await page.hear(table([{ ...(job as object), stateVersion: 5 } as never], 8, 9));
   await new Promise((done) => { setTimeout(done, 20); });
-  expect(said(page).key).toBe('unsure');
+  // The machine names it again, so the shop has it. But nobody has proven it.
+  expect(said(page).key).toBe('checking');
   broken = false;
   database.read_job = async () => ({ ...(job as object), stateVersion: 5 }) as never;
-  await page.look();
+  await page.after(500);
   await vi.waitFor(() => expect(said(page).key).toBe('saved'));
   page.line.close();
 });

@@ -100,6 +100,7 @@ it('a line that says something every 10 seconds keeps them, and a silent one and
 it('without a line an answer of the database in time shows them again, from the moment of its question', async () => {
   const page = await open();
   page.gate.door = async () => new Response(null, { status: 503 });
+  page.database.read_job = async () => { throw no(503); };
   await page.clock.pass(40000);
   expect(page.see().shown).toBe(false);
   page.database.read_job = async () => J;
@@ -155,6 +156,7 @@ it.each([404, 408, 429, 500])('a %i is no answer, so nothing changes', async (st
 it.each([[403, false], [400, false], [404, true]])('a door that says %i does not end the shop', async (status, shown) => {
   const page = await open();
   page.gate.door = async () => new Response(null, { status });
+  page.database.read_job = async () => { throw no(503); };
   page.line.again();
   await page.clock.settle();
   expect(page.now.get().link).toBe('lost');

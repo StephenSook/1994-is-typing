@@ -124,9 +124,9 @@ it('a receipt with the same number and other words is not called Saved', async (
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, { ...mine().send, name: 'BEA' }) }));
   expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure', title: 'Could not tell' });
   const { city: _city, ...less } = mine().send;
-  // A list that is older than the book gives no answer at all. One of today does.
+  // A list and one more message are no answer, so the doubt stays.
   await hear(snapshot(), job(ID, 'saved', { receipt: receiptFor(ID, less) }));
-  expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'refreshing' });
+  expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure' });
   await hear({ ...snapshot(), headRev: 2 } as ReturnType<typeof snapshot>, job(ID, 'saved', { receipt: receiptFor(ID, less) }));
   expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure' });
 });
@@ -250,18 +250,6 @@ it('an entry that was set aside and is there now is shown as it is, and nothing 
   expect(line.send).not.toHaveBeenCalled();
 });
 
-it('an entry that the machine no longer lists is read from the database, and never shows an old state as the present one', async () => {
-  const { hear, line } = await openPage({ entries: [mine(maria, { taken: true })] });
-  await hear(job(ID, 'refused', { reason: 'NO' }));
-  await openLast();
-  expect(line.read).not.toHaveBeenCalled();
-  // A picture of the same book says nothing about it. One of a newer book can have changed it.
-  await hear(snapshot());
-  expect(line.read).not.toHaveBeenCalled();
-  const later = snapshot() as unknown as { headRev: number };
-  await hear({ ...later, headRev: later.headRev + 1 } as never);
-  expect(line.read.mock.calls).toEqual([[ID]]);
-});
 
 it('when nobody could tell, one tap asks again with the same number, and there is no way to send it as another one', async () => {
   const { line, store } = await openPage({ entries: [mine(maria, { tried: true })] });

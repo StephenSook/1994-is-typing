@@ -69,10 +69,10 @@ it('the first answer about an entry does not come back when the machine no longe
   await hear({ t: 'job', headRev: 8, ...job('refused', 5, { reason: 'NO' }) } as never);
   expect(known()?.state).toBe('refused');
   await hear(table([], 8, 11));
-  // The book did not go on, and the entry was over. So the picture that leaves it out changes nothing.
+  // The entry was over. So a picture that leaves it out changes nothing, also when the book went on, and the first answer does not come back.
   expect(known()?.state).toBe('refused');
   await hear(table([], 9, 12));
-  expect([known(), now.get().page!.jobs.has(ID)]).toEqual([undefined, false]);
+  expect([known()?.state, now.get().page!.jobs.get(ID)?.stateVersion]).toEqual(['refused', 5]);
   line.close();
 });
 

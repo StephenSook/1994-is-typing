@@ -98,6 +98,7 @@ async function proven(all = browser()) {
   const page = await all.open(() => []);
   page.session.remember(mine(undefined, { shopId: all.opened[0], tried: true, taken: true }));
   act(() => page.store.set({ mine: page.session.mine() }));
+  all.database.read_job = async () => saved();
   await page.hear(table([saved()], 8), screen('main-menu'));
   await user.click(page.view.container.querySelector<HTMLElement>('.last button')!);
   await settle();
@@ -151,10 +152,13 @@ it('3. a yes to an older copy is a yes over the book that was on the page, not o
   const page = await all.open();
   const other = '5fa9664a-42b8-4e89-b572-000000000002';
   const two = { ...saved(), id: other, receipt: { ...whole, jobId: other, rev: 9 } } as JobInSnapshot;
+  page.database.read_job = async (id) => (id === other ? two : saved());
   await page.hear(table([saved(), two], 9));
-  const desk = () => <WordsContext value={words}><Inside id="files" state={{ now: page.store.get(), act: { restore: (...a: [never]) => page.line().restore(...a).catch(() => undefined) } } as unknown as DeskState} /></WordsContext>;
+  const desk = () => <WordsContext value={words}><Inside id="files" state={{ now: page.store.get(), act: { see: page.store.see, restore: (...a: [never]) => page.line().restore(...a).catch(() => undefined) } } as unknown as DeskState} /></WordsContext>;
   const view = render(desk());
   close.push(view.unmount);
+  await settle();
+  view.rerender(desk());
   const files = within(view.container);
   await user.click(files.getAllByRole('radio').at(-1)!);
   await user.click(files.getByRole('button', { name: words.t('buttonRestore') }));
@@ -172,12 +176,13 @@ it('4. a tab that knows less does not bring Saved back after another one heard U
   const a = await proven(all);
   const b = await all.open();
   await b.hear(table([saved()], 8));
+  all.database.read_job = async () => undone;
   await a.hear({ t: 'job', headRev: 9, ...undone } as Bare);
   await act(async () => void window.dispatchEvent(new StorageEvent('storage', { key: '1994:mine' })));
   await b.hear({ t: 'here' } as Bare);
   await a.end();
   expect(a.answer()).not.toBe('saved');
-  expect(a.session.mine()[0]!.proven).toBeUndefined();
+  expect(a.session.mine()[0]!.heard?.state).not.toBe('saved');
 });
 
 it('5. Undone from the database before the first picture of a new line, and then the shop ends: nobody says Saved', async () => {
@@ -248,8 +253,9 @@ it('9. a receipt that lost a box does not get it back when a later picture leave
   const page = await proven();
   page.database.read_job = async () => saved();
   await act(async () => void await page.line().read(ID));
+  page.database.read_job = async () => { throw { status: 503 }; };
   const less = { ...whole, hidden: ['cic'], fields: whole.fields.filter((f) => f.key !== 'cic') };
-  await page.hear({ ...table([saved(4, { receipt: less } as never)], 8), eventNo: 9 } as Bare, { ...table([], 8), eventNo: 10 } as Bare);
+  await page.hear(under(2, { ...table([saved(4, { receipt: less } as never)], 8), eventNo: 9 } as Bare), under(2, { ...table([], 8), eventNo: 10 } as Bare));
   expect(JSON.stringify([...page.store.get().page!.jobs.values()])).not.toContain('11122233344000');
 });
 
@@ -309,6 +315,9 @@ it('13. what was proven stays Saved while the phone is offline and while the lin
   expect(page.answer()).toBe('saved_at');
   await act(async () => void window.dispatchEvent(new Event('online')));
   await page.again();
+  expect(page.answer()).toBe('saved_at');
+  // The first picture of the new line, and the answer to the question after it.
+  await page.hear(table([saved()], 8, 9));
   expect(page.answer()).toBe('saved');
 });
 
@@ -318,8 +327,10 @@ it('14. an undo that worked has one word, on the phone and on the desk', async (
   page.session.remember(mine({}, { id: undo, kind: 'undo', of: ID, goneRow: whole.changedRowKey, shopId: page.opened[0], tried: true, taken: true }));
   act(() => page.store.set({ mine: page.session.mine() }));
   const receipt = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: whole.changedRowKey, laterJobsSame: true, rowsBefore: 23, rowsAfter: 22, ms: 900, hidden: [], fields: [] };
-  await page.hear({ ...table([undone, { id: undo, kind: 'undo', state: 'saved', stateVersion: 4, receipt } as never], 9) } as Bare);
-  const desk = render(<WordsContext value={words}><LineWindow state={{ now: page.store.get(), program: { yearProof: '' } } as unknown as DeskState} /></WordsContext>);
+  const two = { id: undo, kind: 'undo', state: 'saved', stateVersion: 4, receipt };
+  page.database.read_job = async (id) => (id === undo ? two : undone);
+  await page.hear({ ...table([undone, two as never], 9) } as Bare);
+  const desk = render(<WordsContext value={words}><LineWindow state={{ now: page.store.get(), act: { see: page.store.see }, program: { yearProof: '' } } as unknown as DeskState} /></WordsContext>);
   close.push(desk.unmount);
   expect([...desk.container.querySelectorAll('li > span')].map((el) => el.textContent)).toEqual([words.t('undone'), words.t('undone')]);
 });
@@ -330,8 +341,10 @@ it('15. an undo without a receipt that fits is never called done', async () => {
   page.session.remember(mine({}, { id: undo, kind: 'undo', of: ID, goneRow: whole.changedRowKey, shopId: page.opened[0], tried: true, taken: true }));
   act(() => page.store.set({ mine: page.session.mine() }));
   const wrong = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: '999', laterJobsSame: true, rowsBefore: 23, rowsAfter: 22, ms: 900, hidden: [], fields: [] };
-  await page.hear(table([saved(), { id: undo, kind: 'undo', state: 'saved', stateVersion: 4, receipt: wrong } as never], 9) as Bare);
-  const desk = render(<WordsContext value={words}><LineWindow state={{ now: page.store.get(), program: { yearProof: '' } } as unknown as DeskState} /></WordsContext>);
+  const two = { id: undo, kind: 'undo', state: 'saved', stateVersion: 4, receipt: wrong };
+  page.database.read_job = async (id) => (id === undo ? two : saved());
+  await page.hear(table([saved(), two as never], 9) as Bare);
+  const desk = render(<WordsContext value={words}><LineWindow state={{ now: page.store.get(), act: { see: page.store.see }, program: { yearProof: '' } } as unknown as DeskState} /></WordsContext>);
   close.push(desk.unmount);
   expect([...desk.container.querySelectorAll('li')].map((el) => el.dataset.state)).toContain('unsure');
 });
@@ -463,7 +476,7 @@ it.each([['it sleeps and says nothing', () => new Promise(() => undefined)], ['e
   let [open, most, asked] = [0, 0, 0];
   // The page gives a question up after 25 seconds, so one that hangs counts for so long.
   page.database.read_job = async () => { asked++; most = Math.max(most, ++open); try { return await Promise.race([dead(), new Promise((_, no) => { setTimeout(() => no(Error('given up')), 25000); })]) as never; } finally { open--; } };
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] });
   await page.again();
   await page.hear(table([], 2));
   await act(async () => page.view.container.querySelector<HTMLElement>('.last button')!.click());
@@ -486,10 +499,13 @@ async function noDoor(all: Pick<Page, 'gate' | 'database'>, page: Pick<Page, 'he
   await page.again();
   return async (seconds: number) => { for (let n = 0; n < seconds; n++) { await act(async () => { vi.advanceTimersByTime(1000); }); await settle(); } };
 }
+/** The same, with the time of its proof. */
+async function provenAt(time: string) {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(time) });
+  return proven();
+}
 it('without the door the details of a saved entry stay for half a minute, and it says when it was saved', async () => {
-  const all = await proven();
-  all.session.know(ID, { proven: Date.parse('2027-01-04T10:32:00') });
-  act(() => all.store.set({ mine: all.session.mine() }));
+  const all = await provenAt('2027-01-04T10:32:00');
   const pass = await noDoor(all, all);
   const title = () => all.view.container.querySelector('.answer')!.textContent;
   const receipt = () => all.store.get().page?.jobs.get(ID)?.receipt;
@@ -507,6 +523,7 @@ it('without the door the details of a saved entry stay for half a minute, and it
   expect(title()).toMatch(/^Saved at .?10:32/);
   // It comes back with the signal.
   all.gate.door = door('everything');
+  all.database.read_job = async () => saved();
   await pass(31);
   await all.hear(table([saved()], 8));
   expect([all.answer(), !!receipt(), ticks()]).toEqual(['saved', true, 7]);
@@ -529,8 +546,8 @@ it('without the door the values of an open record go after half a minute, and th
 it.each([
   ['nothing came', undefined, 'saved_at'],
   ['it was undone', undone, 'refreshing'],
-  ['it did not fit', { id: ID, kind: 'add', state: 'conflict', stateVersion: 5 }, 'refreshing'],
-  ['the same version has two contents', saved(4, { receipt: { ...whole, rev: 7 } }), 'refreshing'],
+  ['it did not fit', { id: ID, kind: 'add', state: 'conflict', stateVersion: 5 }, 'conflict'],
+  ['the same version has two contents', saved(4, { receipt: { ...whole, rev: 7 } }), 'unsure'],
 ])('without the door an answer that was on its way ends the word Saved, also after the half minute: %s', async (_, word, want) => {
   const all = await proven();
   let give!: (job: unknown) => void;
@@ -544,7 +561,7 @@ it.each([
   await pass(40);
   expect(all.answer()).toBe(want);
   // What this phone wrote down says the same after a reload.
-  expect(all.session.mine().find((e) => e.id === ID)?.proven !== undefined).toBe(want === 'saved_at');
+  expect(typeof all.session.mine().find((e) => e.id === ID)?.heard?.on === 'object').toBe(want === 'saved_at');
 });
 it.each([
   ['a gap', async (all: Awaited<ReturnType<typeof proven>>) => { all.skip(); await all.hear({ t: 'here' } as Bare); }],
@@ -556,7 +573,7 @@ it.each([
   expect(all.answer()).toBe('refreshing');
   const pass = await noDoor(all, all);
   for (const seconds of [5, 20, 20]) { await pass(seconds); expect(all.answer()).toBe('refreshing'); }
-  expect(all.session.mine().find((e) => e.id === ID)?.doubt).toBe(true);
+  expect(all.session.mine().find((e) => e.id === ID)?.heard?.on).toBe('gone');
 });
 it('a page without a mark of its own never says when it was saved', async () => {
   const all = browser();
@@ -572,9 +589,7 @@ it('a page without a mark of its own never says when it was saved', async () => 
   }
 });
 it('on another day the date stands beside the time', async () => {
-  const all = await proven();
-  all.session.know(ID, { proven: Date.parse('2027-01-02T10:32:00') });
-  act(() => all.store.set({ mine: all.session.mine() }));
+  const all = await provenAt('2027-01-02T10:32:00');
   await noDoor(all, all);
   expect(all.view.container.querySelector('.answer-title')!.textContent!.replace(/[\u2068\u2069\u202f]/g, ' ').replace(/ +/g, ' ')).toMatch(/^Saved on Jan 2, 2027 at 10:32/);
 });

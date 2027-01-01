@@ -1,7 +1,7 @@
 // The database can know more than the live line does. Then every part of the page says the newer thing, and while the page
 // waits for a new picture of the shop no part of it says Saved.
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import type { JobAnswer, JobInSnapshot } from '@1994/contract';
+import type { JobInSnapshot } from '@1994/contract';
 import { beforeEach, expect, it } from 'vitest';
 import { atRest, openNow, savedBy, type Now } from '../../src/app/now';
 import { phasesOf } from '../../src/app/phases';
@@ -12,14 +12,15 @@ import { newReceipt, papersOf, receiptIds } from '../../src/desk/roomFacts';
 import { job, machine, receiptFor, snapshot } from '../../src/draft-assets/recorded';
 import { copiesOf } from '../../src/look/desktop/copies';
 import { emptyDesk } from '../../src/look/desktop/idle';
-import { answer as said, lost } from '../../src/phone/store';
+import { lost } from '../../src/phone/store';
 import { loadWords } from '../../src/words';
 import { ID, mine, openPage } from '../app/open-page';
+import { answered as told } from '../phone/recorded';
 
 const words = await loadWords('en');
 const receipt = receiptFor(ID, mine().send);
-const answer = (state: 'undone' | 'saved' | 'typing', more: Partial<JobInSnapshot> = {}) => ({ id: ID, kind: 'add', state, stateVersion: 9000, ...more, shopId: '', rightsVersion: 1 }) as JobAnswer;
-const answered = (store: ReturnType<typeof openNow>, one: JobAnswer) => store.set({ page: said(store.get().page!, { ...one, shopId: store.get().page!.shopId }) });
+const answer = (state: 'undone' | 'saved' | 'typing', more: Partial<JobInSnapshot> = {}) => ({ id: ID, kind: 'add', state, stateVersion: 9000, ...more }) as JobInSnapshot;
+const answered = (store: ReturnType<typeof openNow>, one: JobInSnapshot) => store.set({ page: told(store.get().page!, one) });
 const ring = (before: Now, after: Now) => {
   const played: string[] = [];
   hear(before, after, { play: (name) => { played.push(name); }, typed: () => undefined, machine: () => undefined });
@@ -45,7 +46,7 @@ it('an entry that the database calls undone is undone everywhere', () => {
   expect(newReceipt(now, new Set())).toBeUndefined();
   expect([...receiptIds(now)]).toEqual([]);
   expect([...phasesOf(now, ID).values()]).not.toContain('matched');
-  expect(savedBy(now, before.page!.jobs.get(ID))).toBeUndefined();
+  expect(savedBy(now, now.page!.jobs.get(ID))).toBeUndefined();
   expect(ring(before, now)).toEqual([]);
 });
 
@@ -79,7 +80,7 @@ it('the desk and the phone say the same word in the same moment', async () => {
   expect(both()).toEqual(['saved', 'saved']);
   await act(async () => store.set({ page: { ...lost(store.get().page!), needSnapshot: true } }));
   expect(both()).toEqual(['refreshing', 'refreshing']);
-  await act(async () => store.set({ page: said({ ...store.get().page!, needSnapshot: false }, { ...answer('undone'), shopId: store.get().page!.shopId }) }));
+  await act(async () => store.set({ page: told({ ...store.get().page!, needSnapshot: false }, answer('undone')) }));
   expect(both()).toEqual(['undone', 'undone']);
   expect(within(line).queryByText(/^Saved/)).toBeNull();
 });

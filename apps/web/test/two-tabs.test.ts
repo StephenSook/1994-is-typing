@@ -59,13 +59,13 @@ it('a doubt that had no room stays until the shop answers, also when another tab
   let full = false;
   const all = new Map<string, string>();
   const s = openSession(() => storeOn(all, { setItem(n, v) { if (full) throw new DOMException('no room', 'QuotaExceededError'); all.set(n, v); } }));
-  s.remember(entry('1', { shopId: 'now', taken: true, proven: 5 }));
+  s.remember(entry('1', { shopId: 'now', taken: true, heard: { version: 4, state: 'saved', on: { at: 5 } } }));
   full = true;
-  s.know('1', { gone: true, tried: true, proven: undefined, since: 4 });
+  s.know('1', { gone: true, tried: true, had: true, heard: undefined });
   s.quiet();
-  expect(s.mine()[0]).toMatchObject({ gone: true, since: 4 });
-  expect(s.mine()[0]!.proven).toBeUndefined();
-  s.know('1', { taken: true, gone: undefined, since: undefined });
+  expect(s.mine()[0]).toMatchObject({ gone: true, tried: true });
+  expect(s.mine()[0]!.heard).toBeUndefined();
+  s.know('1', { taken: true, gone: undefined, had: undefined });
   expect(s.mine()[0]!.gone).toBeUndefined();
 });
 
