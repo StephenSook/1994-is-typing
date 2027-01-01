@@ -463,7 +463,7 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
     const short = (id: string | undefined) => id?.slice(0, 4);
     const page = (tab: Tab) => {
       const now = tab.now.get();
-      return `  ${now.link} shop ${short(now.shopId)} waits ${now.waiting} form ${short(tab.phone.entry?.id) ?? JSON.stringify(tab.phone.draft.values.name ?? '')} ${tab.phone.trouble ?? ''} | ${now.mine.map((m) => `${short(m.id)}@${short(m.shopId)}${m.tried ? ' tried' : ''}${m.taken ? ' taken' : ''}${m.refused ? ' refused' : ''}${m.proven !== undefined ? ' proven' : ''}=${statusOf(now, m.id, words, sccv).key}`).join(', ')}`;
+      return `  ${now.link} shop ${short(now.shopId)} waits ${now.waiting} form ${short(tab.phone.entry?.id) ?? JSON.stringify(tab.phone.draft.values.name ?? '')} ${tab.phone.trouble ?? ''} | ${now.mine.map((m) => `${short(m.id)}@${short(m.shopId)}${m.tried ? ' tried' : ''}${m.taken ? ' taken' : ''}${m.refused ? ' refused' : ''}${m.heard ? ` heard ${m.heard.version}${m.heard.torn ? ' torn' : ''} ${m.heard.on && typeof m.heard.on === 'object' ? 'proven' : m.heard.on ?? ''}` : ''}=${statusOf(now, m.id, words, sccv).key}`).join(', ')}`;
     };
     process.stdout.write([`${what} ${world.offline ? 'offline ' : ''}${world.full ? 'full ' : ''}in ${short(b.live()[0]?.session.shop()?.shopId)}`, ...b.live().map(page), ...[...b.shops.values()].map((s) => `  = ${short(s.id)}${s.over ? ' over' : ''}${s.others ? ' others' : ''}: ${[...s.jobs.values()].map((j) => `${short(j.id)} ${j.kind} ${j.state}${j.stateVersion}`).join(', ')}`), `  kept ${b.written().map((m) => short(m.id)).join(',')} taken ${[...meant.taken].map(short).join(',')} thrown ${[...meant.thrown].map(short).join(',')} went ${[...b.out].map(([id, how]) => `${short(id)} ${how}`).join(', ')}`].join('\n') + '\n');
   }
@@ -549,14 +549,15 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
       const key = tab.phone.status?.key;
       const job = shop.jobs.get(id);
       if (!job) { if (!refused) throw Error(`end: ${id} never came to the shop, and the page says ${key}`); continue; }
-      // The shop did not find it once, and no newer picture or answer came since. Or a box that this phone sent is hidden from this person now, so nothing proves it to them.
-      // The same when two things came under one version, and nothing newer since.
-      const doubt = tab.doubts.has(id) || (b.unclear.get(id) ?? 0) >= job.stateVersion || (tab.blind && mine.some((m) => m.id === id && (m.kind === 'add' || Object.hasOwn(m.send, 'address'))));
+      // The shop did not find it once, and no newer picture or answer came since. The same when two things came under one version, and nothing newer since.
+      const doubt = tab.doubts.has(id) || (b.unclear.get(id) ?? 0) >= job.stateVersion;
       const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? ['saved', ...(doubt ? ['unsure'] : [])] : ['unsure', 'refreshing', 'unknown'])
         // An answer that the contract does not read, or with the receipt of another entry, is thrown away whole, also when it says undone.
         : job.state === 'undone' && (job.receipt?.jobId !== id || !JobInSnapshot.safeParse({ id, kind: job.kind, state: job.state, stateVersion: job.stateVersion, receipt: job.receipt }).success) ? ['undone', 'refreshing', 'unknown', 'unsure']
           // It was taken back, and the undo itself is not among the jobs that this page was told of. So nothing proves it here.
           : [job.state, ...(job.state === 'undone' || doubt ? ['unsure'] : [])];
+      // The shop said that it has no such number, a slow request came after that, and no picture was long enough to name the entry. Nobody told this page.
+      if (b.denied.has(id) && !tab.heard.has(id)) right.push('dropped');
       if (![right].flat().includes(key as never)) throw Error(`end: the shop says ${job.state}, and the page says ${key}: ${id}`);
     }
     if (tab.now.get().waiting) throw Error(`end: ${tab.now.get().waiting} still waiting`);

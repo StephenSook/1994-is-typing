@@ -4,7 +4,7 @@ import { act, useMemo, useState, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import '../../src/phone/view/later';
 import { openLine } from '../../src/app/line';
-import { atRest, jobOf, openNow, practising, savedBy, versionOf, type Line, type NowStore } from '../../src/app/now';
+import { atRest, openNow, practising, type Line, type NowStore } from '../../src/app/now';
 import { oneTab, type OneTab } from '../../src/app/oneTab';
 import { customer, sccv } from '../../src/app/programs/sccv';
 import { useLine, type Connect, type Practise } from '../../src/app/useLine';
@@ -13,6 +13,7 @@ import { openSession, outboxOf, type Mine, type Session, type Store } from '../.
 import type { Said } from '../../src/words/use';
 import { listIn } from '../map-store';
 import type { Chance } from './chance';
+import { Known, marks } from './known';
 import { LATER, no, Shop, type Typed, type Word } from './shop';
 
 type Answer = { data: unknown; error: { code?: string } | null; status?: number };
@@ -23,8 +24,8 @@ export interface Tab {
   blind?: boolean;
   /** Every receipt that this tab was told of since then, and the newest rights that it was told under. Nothing else may be on its page. */
   told: Map<string, number>;
-  /** Entries of which a picture said two things under one version, and that version. */
-  torn: Map<string, number>;
+  /** What it may say of each entry, worked out without its own code. */
+  known: Known;
   /** Says whether this tab is the one that works. */
   one: OneTab;
   dead: boolean; session: Session; now: NowStore; line: Line; phone: PhoneModel; root: Root;
@@ -38,21 +39,10 @@ export interface Tab {
   doubts: Map<string, number>;
   /** For each entry the newest moment of the shop that this tab was told about. */
   heard: Map<string, number>;
-  /** The highest version of each entry that a picture, a message or an answer in time named to this tab. */
-  named: Map<string, number>;
-  /** The same for the answers that came late. They are no proof. */
-  hinted: Map<string, number>;
-  /** How many answers about each entry counted here, and how many of them before the last time that something was lost. */
-  counted: Map<string, number>;
-  /** Told by the machine, because the page is what is tested here. Nothing: no loss since the last picture that the page took. */
-  atLoss?: Map<string, number>;
   /** When somebody said last that this person may see the values of the shop, how many times the shop said no, and the line that was open at the last no. */
   sure: number;
   noes: number;
   refused?: Wire;
-  /** How many receipts of each entry this tab was told, and how many of them when the page began to doubt it. */
-  news: Map<string, number>;
-  doubted: Map<string, number>;
 }
 class Wire {
   onmessage: WebSocket['onmessage'] = null;
@@ -63,9 +53,10 @@ class Wire {
   open = true;
   /** It began with an old picture. The machine tells the newer one when it has caught up. */
   behind = false;
-  /** Something of it was lost, and the page has not seen the gap yet. And: the page has heard something on this line. */
+  /** Something of it was lost, and the page has not seen the gap yet. And: the page has heard something on this line, and it took its first picture. */
   missed = false;
   heard = false;
+  taken = false;
   constructor(readonly shop: Shop, private readonly slow: () => boolean, readonly blind: boolean, readonly rights: number) {}
   send(text: string) {
     if (!this.open || this.shop.over) return;
@@ -76,7 +67,9 @@ class Wire {
     // A page that hears nothing for too long takes the line for dead.
     if (t === 'here') this.pipe.push({ moment: this.shop.moment, about: [], event: { t: 'here' } });
   }
-  close() { this.open = false; }
+  /** It ends, whoever ended it. */
+  ended = (): void => undefined;
+  close() { if (this.open) this.ended(); this.open = false; }
   /** A picture of the old screen. What stands on it does not matter here. */
   screen(): Word {
     const blank = btoa(' '.repeat(2000));
@@ -85,16 +78,14 @@ class Wire {
 }
 /** Everything in a receipt that a person could read. The order of the boxes says nothing. */
 export const saysOf = ({ jobId, rev, hidden, fields }: ReceiptView) => JSON.stringify([jobId, rev, hidden, fields.map(({ key, asked, shown, found }) => JSON.stringify([key, asked, shown, found])).sort()]);
-/** After something was lost only an answer to a later question, or the next picture, is a proof. */
-export function lossOf({ now: { get }, atLoss, counted }: Tab): string[] {
-  const now = get();
-  return atLoss && now.working && !practising(now) ? now.mine.filter(({ id }) => savedBy(now, jobOf(now, id)) && (counted.get(id) ?? 0) <= (atLoss.get(id) ?? 0)).map(({ id }) => `A: saved, something was lost, and nobody was asked since then: ${id}`) : [];
-}
 /** What goes to somebody who may not see every box: the same words without the address. A receipt that proves nothing stays as it is, so that it still proves nothing. */
 const lessOf = (shop: Shop, blind: boolean, moment = shop.moment) => function less<T>(job: T): T {
   const { id, receipt } = (job ?? {}) as Partial<JobInSnapshot>;
   return blind && receipt && receipt.kind !== 'undo' && shop.holds(id!, moment) ? { ...job, receipt: { ...receipt, hidden: ['address'], ...(receipt.kind === 'edit' && { restricted: true as const }), fields: receipt.fields.filter((f) => f.key !== 'address') } } : job;
 };
+
+/** The form for somebody who may not see every box. The rights of a story begin at 1 with all of them, and each change turns that around. */
+const HIDES = { ...customer, fields: customer.fields.map((f) => (f.key === 'address' ? { ...f, hiddenFor: ['guest' as const] } : f)) };
 
 /** The time of the story. The line keeps the clock of the computer otherwise, and then the time of day goes on while a story stands still. */
 const clock = { now: () => Date.now(), later: (ms: number, run: () => Promise<void>) => { const t = setTimeout(() => void run(), ms); return () => clearTimeout(t); } };
@@ -133,13 +124,10 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   /** The book that each preview was made from. */
   const heads = new Map<string, number>();
   const wrongs: string[] = [];
-  /** Entries whose receipt came to this browser, and the ones that a page showed as Saved with a proof and nothing newer. */
-  const receipted = new Set<string>();
-  const proven = new Set<string>();
+  /** What its pages wrote down about the proofs. */
+  const kept0 = marks();
   /** Entries of which two things came under one version. Until which version nobody has to be able to tell. */
   const unclear = new Map<string, number>();
-  /** Entries of which something came that nobody could read. Until a good word comes nobody has to be able to tell, and in the end somebody can. */
-  const hurt = new Set<string>();
   /** Some lines are bad and some are good. */
   const bad = by.of([0.2, 1, 2]);
   /** Some browsers have no locks for their tabs. */
@@ -148,14 +136,13 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   let held: { tab: Tab; stolen: (why: unknown) => void } | undefined;
   let worker: Tab | undefined;
   const WORKS = '1994:works';
-  const world = { moves: 0, wasFull: false, full: false, blind: false, rights: 1, forgets: false, offline: false, faults: true, dying: 0, writes: 0, tellTabs: false, loseAnswers: false };
+  const world = { moves: 0, wasFull: false, full: false, blind: false, rights: 1, forgets: false, offline: false, faults: true, crashed: false, dying: 0, writes: 0, tellTabs: false, loseAnswers: false };
 
   const live = () => tabs.filter((tab) => !tab.dead);
   const tell = (shop: Shop, word: Word) => { for (const tab of live()) if (tab.socket?.open && tab.socket.shop === shop) tab.socket.pipe.push(word); };
   const newShop = () => { const shop = new Shop(by.uuid(), by, tell); shops.set(shop.id, shop); return shop; };
 
-  // What it doubted can stand in the storage a little later, and the next tab reads it there.
-  function die(tab: Tab) { tab.dead = true; for (const id of tab.doubts.keys()) hurt.add(id); tab.line?.close(); if (held?.tab === tab) held = undefined; if (worker === tab) worker = undefined; }
+  function die(tab: Tab) { tab.dead = true; tab.line?.close(); if (held?.tab === tab) held = undefined; if (worker === tab) worker = undefined; }
   const locksOf = (tab: Tab) => ({
     async request(_: string, { steal }: LockOptions, run: (lock: Lock | null) => unknown) {
       await null;
@@ -169,13 +156,12 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     },
   }) as unknown as LockManager;
   /** A phone without power: every tab stops in the middle of what it does. */
-  const wrote = () => { world.writes++; if (world.dying && --world.dying === 0) live().forEach(die); };
+  const wrote = () => { world.writes++; if (world.dying && --world.dying === 0) { world.crashed = true; live().forEach(die); } };
   write = wrote;
   noRoom = () => world.full;
 
-  /** A mark that had no room is known to one page only, and goes with it. */
-  const forgetMarks = () => { for (const id of proven) if (listIn(kept, 'mine').find((e) => e.id === id)?.proven === undefined && world.wasFull) proven.delete(id); };
-  function took(tab: Tab) { if (worker !== tab) forgetMarks(); if (worker && worker !== tab) world.moves++; worker = tab; world.tellTabs = true; }
+  /** The one that works from here on reads what the one before wrote down. */
+  function took(tab: Tab) { for (const { id, heard } of listIn(kept, 'mine')) if (heard && heard.version > (tab.known.version.get(id) ?? 0)) tab.known.begins(id, heard.version, heard.state); if (worker && worker !== tab) { world.moves++; worker.known.every(false); } worker = tab; world.tellTabs = true; }
   const storeOf = (tab: Tab): Store => ({
     ...(!lasting && { lasting: false }),
     getItem: (name) => (tab.dead ? null : kept.get(name) ?? null),
@@ -213,14 +199,13 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   const under = (data: unknown) => (data && typeof data === 'object' && 'stateVersion' in data ? shuffled({ ...data, rightsVersion: world.rights } as object as JobInSnapshot) : data);
   /** The ticket of each tab: what the person could see when the door gave it. */
   const rightsOf = new WeakMap<Tab, number>();
-  const tells = (tab: Tab, receipt: ReceiptView, rights: number) => { const says = saysOf(receipt); tab.told.set(says, Math.max(rights, tab.told.get(says) ?? 0)); /* Two tabs of one browser have one list. */ for (const each of tabs) each.news.set(receipt.jobId, (each.news.get(receipt.jobId) ?? 0) + 1); };
-  const names = (tab: Tab, { id, stateVersion }: JobInSnapshot) => { tab.named.set(id, Math.max(stateVersion, tab.named.get(id) ?? 0)); };
+  const tells = (tab: Tab, receipt: ReceiptView, rights: number) => { const says = saysOf(receipt); tab.told.set(says, Math.max(rights, tab.told.get(says) ?? 0)); };
   /** The boxes of a receipt come in any order. */
   const shuffled = (job: JobInSnapshot): JobInSnapshot => (job.receipt && by.luck(20) ? { ...job, receipt: { ...job.receipt, fields: job.receipt.fields.toReversed() } } : job);
 
   /** A bad machine: one entry of a picture comes damaged, damaged beside the good one, or a second time with something else under the same version. */
-  function spoiled(jobs: JobInSnapshot[]): { jobs: JobInSnapshot[]; two?: JobInSnapshot } {
-    if (!world.faults || !jobs.length || !by.luck(6)) return { jobs };
+  function spoiled(jobs: JobInSnapshot[]): JobInSnapshot[] {
+    if (!world.faults || !jobs.length || !by.luck(6)) return jobs;
     const one = by.of(jobs);
     const beside = (other: JobInSnapshot) => jobs.flatMap((job) => (job !== one ? [job] : by.luck(50) ? [job, other] : [other, job]));
     // Its receipt is the one of another entry, or it is not there. The state beside it can be read, and it is the right one or another one.
@@ -229,29 +214,29 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     const bad = { ...one, state, queuePosition: undefined, receiptTooLarge: undefined, receipt } as JobInSnapshot;
     const how = by.pick({ damaged: 3, beside: 3, two: 4 });
     happened.add(`a picture with an entry that is ${how}`);
-    if (how !== 'two') hurt.add(one.id);
     // Two states under one version, and it does not matter that only one of the two receipts could be read.
     if (how !== 'two' && state !== one.state) { happened.add('a damaged entry with another state'); unclear.set(one.id, Math.max(one.stateVersion, unclear.get(one.id) ?? 0)); }
-    if (how === 'beside') return { jobs: beside(bad), ...(state !== one.state && { two: one }) };
-    if (how === 'damaged') return { jobs: jobs.map((job) => (job === one ? bad : job)), ...(state !== one.state && { two: one }) };
-    unclear.set(one.id, Math.max(one.stateVersion, unclear.get(one.id) ?? 0));
+    if (how === 'beside') return beside(bad);
+    if (how === 'damaged') return jobs.map((job) => (job === one ? bad : job));
     const fields = one.receipt?.fields ?? [];
     const other = fields.length && by.luck(50) ? { ...one, receipt: { ...one.receipt!, fields: fields.map((f, n) => (n === fields.length - 1 ? { ...f, found: 'BOB' } : f)) } }
       : { id: one.id, kind: one.kind, stateVersion: one.stateVersion, state: one.state === 'set_aside' ? 'unsure' as const : 'set_aside' as const };
-    return { jobs: beside(other), two: one };
+    // Nobody reads the receipt of a picture, so only another state is a second word.
+    if (other.state !== one.state) unclear.set(one.id, Math.max(one.stateVersion, unclear.get(one.id) ?? 0));
+    return beside(other);
   }
 
   /** This person may not read, says the shop. */
   function refuses(tab: Tab) { happened.add('a 403'); Object.assign(tab, { sure: -Infinity, noes: tab.noes + 1, refused: tab.socket }); }
-  function drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } }
+  function drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.close(); wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } }
 
   function open(): Tab {
-    const tab = { dead: false, sure: -Infinity, noes: 0, heard: new Map(), named: new Map(), hinted: new Map(), counted: new Map(), news: new Map(), doubted: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
+    const tab = { dead: false, sure: -Infinity, noes: 0, heard: new Map(), doubts: new Map(), told: new Map(), known: new Known(kept0) } as unknown as Tab;
     if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
     tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
     const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });
     // A doubt that was written down begins again with the page. With a full storage that can be one that an answer had ended.
-    for (const { id, since } of session.mine()) if (since !== undefined) tab.doubts.set(id, since);
+    for (const { id, gone, heard } of session.mine()) { if (gone) tab.doubts.set(id, 0); if (heard) tab.known.begins(id, heard.version, heard.state); }
     const now = openNow(atRest(true, session.mine(), session.toGo()));
 
     const rpc = (name: string, args: Record<string, unknown>) => new Promise<Answer>((done) => {
@@ -265,46 +250,49 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (goes && out.get(id!) === 'went') wrongs.push(`C: ${name} went out again before anybody asked about ${id}`);
       if (goes) { out.set(id!, 'went'); sends.set(id!, (sends.get(id!) ?? 0) + 1); }
       const run = (): Answer => { try { const data = ask(own, name, args); return { data: own && !Array.isArray(data) ? under(lessOf(own, world.blind)(data)) : data, error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
-      const doubts = tabs.map((each) => [each, each.doubts.get(id!)] as const);
       if (name === 'request_undo' && now.get().page?.headRev !== heads.get(args.preview_id as string)) wrongs.push(`H: a yes to a preview of an older book went out for ${id}`);
-      /** What was said of it up to now. */
-      const words = () => (now.get().page?.forAll ?? 0) + (now.get().page?.words.get(id!) ?? 0) + (tab.counted.get(id!) ?? 0);
-      const [before, head] = [words(), now.get().page?.headRev ?? 0];
+      const [before, epoch] = [tab.known.stamp(id!), now.get().epoch];
       const [went, noes] = [Date.now(), tab.noes];
-      const give = (answer: Answer, moment = own?.moment ?? 0) => {
+      const give = (answer: Answer, moment = own?.moment ?? 0, forgot = false) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
         // The page gave this question up, so the answer is late.
         const over = name === 'read_job' && Date.now() - went >= 25000;
         if (over) happened.add('an answer after its time');
-        // It was asked for before the newest word came in. So it proves nothing and ends no doubt, and the page has to ask again.
-        if (id && !answer.error && name !== 'preview_undo' && (over || before !== words())) { happened.add(now.get().page?.forAll ? 'an answer from before a newer word' : 'an old answer and no picture'); const late = answer.data as JobAnswer | null; if (late) tab.hinted.set(id, Math.max(late.stateVersion, tab.hinted.get(id) ?? 0)); return done(answer); }
-        const own = answer.data as JobAnswer | null;
-        if (name === 'read_job' && !answer.error && noes === tab.noes) tab.sure = Math.max(tab.sure, went);
         if (answer.error?.code === '42501') refuses(tab);
-        if (id && !answer.error && name !== 'preview_undo' && !(own && own.rightsVersion < (now.get().page?.rights ?? 0)) && !(own?.state === 'saved' && head !== (now.get().page?.headRev ?? 0))) tab.counted.set(id, (tab.counted.get(id) ?? 0) + 1);
+        const said = answer.data as JobAnswer | null;
+        // What was asked for in another shop, or before the page let go, does not come in.
+        if (id && !answer.error && name !== 'preview_undo' && epoch === now.get().epoch) {
+          const { known } = tab;
+          const late = over || before !== known.stamp(id);
+          if (late && name === 'read_job') happened.add('an answer from before a newer word');
+          if (!said) { if (!late && name === 'read_job' && (known.version.has(id) || session.mine().find((e) => e.id === id)?.taken)) { known.gone(id, went, Date.now()); tab.doubts.set(id, 0); } } else {
+            tab.doubts.delete(id);
+            // The form that this person works with hides the same box.
+            if (said.rightsVersion >= (now.get().page?.rights ?? 0)) now.set({ form: said.rightsVersion % 2 ? customer : HIDES });
+            const [rights, old] = [now.get().page?.rights || said.rightsVersion, known.version.get(id) ?? 0];
+            const good = name === 'read_job' && !late && rights === said.rightsVersion && said.stateVersion >= old && noes === tab.noes;
+            known.word(said);
+            if (said.rightsVersion > rights) known.every(false);
+            // Of one that was taken back the receipt is the one of its save, if there is one.
+            if (good) known.proves(said, said.state === 'undone' ? (said.receipt ? !!own?.held(id) : !said.receiptTooLarge) : !!own?.holds(id, moment), went);
+            if (name === 'read_job' && !over && rights <= said.rightsVersion && noes === tab.noes) tab.sure = Math.max(tab.sure, went);
+            if (said.receipt) tells(tab, said.receipt, said.rightsVersion);
+            tab.heard.set(id, Math.max(moment, tab.heard.get(id) ?? 0));
+          }
+        }
         if (name === 'preview_undo' && answer.data) { const { previewId, expectedHead } = answer.data as { previewId: string; expectedHead: number }; heads.set(previewId, expectedHead); }
-        // An answer to a question from before the doubt does not end it. Every tab reads the same note about the entry, so it ends for all of them.
-        if (!answer.error && answer.data && id) for (const [each, doubt] of doubts) if (each.doubts.get(id) === doubt) each.doubts.delete(id);
-        const said = answer.data as { id?: string; receipt?: ReceiptView; rightsVersion?: number } | null;
-        if (said?.receipt) { receipted.add(said.receipt.jobId); tells(tab, said.receipt, said.rightsVersion!); }
-        if (!answer.error && said?.id) names(tab, said as JobInSnapshot);
-        if (!answer.error && said?.id) tab.heard.set(said.id, Math.max(moment, tab.heard.get(said.id) ?? 0));
-        if (name === 'read_job' && !answer.error && answer.data === null) { out.set(id!, 'not there'); denied.add(id!); }
+        if (name === 'read_job' && !answer.error && answer.data === null && !forgot) { out.set(id!, 'not there'); denied.add(id!); }
         // A no to a later send says nothing about the one before.
-        if (goes && answer.error?.code) { const before = name === 'add_job' && sends.get(id!)! > 1; if (before) happened.add('a no after an earlier send'); out.set(id!, before ? 'no, but it went before' : 'not there'); }
+        if (goes && answer.error?.code) { const before = name === 'add_job' && sends.get(id!)! > 1; if (before) happened.add('a no after an earlier send'); if (out.get(id!) !== 'not there') out.set(id!, before ? 'no, but it went before' : 'not there'); }
         done(answer);
       };
       if (world.offline) return give(BROKEN);
       // A shop that does not find what it has. The page must not make "not typed in" of it, when anybody had named the entry before.
       const named = session.mine().find((e) => e.id === id);
-      const known = versionOf(now.get(), id!);
       if (name === 'read_job' && own?.jobs.has(id!) && named?.taken && named.of === undefined && (world.forgets || (world.faults && by.luck(6)))) {
         happened.add('a shop that did not find it');
-        tab.sure = Date.now();
-        proven.delete(id!); tab.torn.delete(id!); tab.doubts.set(id!, Math.max(known, tab.doubts.get(id!) ?? 0));
-        stirs++;
-        return done({ data: null, error: null });
+        return queueMicrotask(() => give({ data: null, error: null }, undefined, true));
       }
       const how = world.loseAnswers && goes ? 'answerLost' : world.faults ? by.pick({ good: 60 / bad, lost: 8, answerLost: 9, late: 6, held: 5, strange: 1, refused: name === 'read_job' || name === 'find_records' ? 2 : 0, no: goes ? (sends.get(id!)! > 1 ? 8 : 1) : 0 }) : 'good';
       if (how === 'lost') return give(BROKEN);
@@ -324,7 +312,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const answer = run();
       const moment = own?.moment;
       if (how === 'late') return void late.push({ tab, name, run: () => give(answer, moment) });
-      give(answer, moment);
+      // While the clock of the story jumps, no answer comes in. It is there when the jump is over, and then it can be too late.
+      queueMicrotask(() => give(answer, moment));
     });
 
     const request = async (url: string, init: RequestInit) => {
@@ -347,6 +336,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         stirs++;
         if (tab.dead) return;
         tab.socket = this;
+        this.ended = () => tab.known.every(false);
         // A machine that is behind can still say something old first.
         this.behind = world.faults && !!shop.old.length && by.luck(20);
         this.pipe.push(this.behind ? by.of(shop.old) : shop.picture());
@@ -404,33 +394,39 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const less = lessOf(wire.shop, wire.blind, moment);
       // The machine sees that the ticket is about other rights, and ends the line. What it said before that was for the old ones.
       if (whole.t === 'over') return drop(tab);
-      const { jobs, two } = spoiled(((whole.jobs as JobInSnapshot[] | undefined) ?? []).map((job) => shuffled(less(job))));
+      const jobs = spoiled(((whole.jobs as JobInSnapshot[] | undefined) ?? []).map((job) => shuffled(less(job))));
       const event = less(whole.jobs ? { ...whole, jobs, rightsVersion: wire.rights } : whole);
       const words = whole.jobs ? jobs : whole.t === 'job' ? [event as unknown as JobInSnapshot] : [];
-      for (const { receipt } of words) if (receipt) { receipted.add(receipt.jobId); tells(tab, receipt, wire.rights); }
       stirs++;
       wire.seq++;
       if (world.faults && by.luck(5)) { wire.missed = true; continue; }
       // The machine knows that one did not arrive, and the page sees it at the next one. Before the first word of a line there is nothing to miss.
-      if (wire.missed && wire.heard) tab.atLoss = new Map(tab.counted);
+      const missed = wire.missed && wire.heard;
       [wire.missed, wire.heard] = [false, true];
-      for (const job of words) names(tab, job);
-      if (wire !== tab.refused) tab.sure = Date.now();
-      const ids = about === 'all' ? [...wire.shop.jobs.keys()] : about;
+      // It was made for what this person could see before. It says nothing, and its line has to go.
+      const old = !!whole.jobs && wire.rights < (tab.now.get().page?.rights ?? 0);
+      const { known } = tab;
+      const higher = !!whole.jobs && wire.rights > (tab.now.get().page?.rights || wire.rights);
+      const ids = old ? [] : about === 'all' ? [...new Set([...jobs.map((job) => job.id), ...tab.heard.keys()])] : about;
       for (const id of ids) tab.heard.set(id, Math.max(moment, tab.heard.get(id) ?? 0));
       wire.onmessage?.call(wire as unknown as WebSocket, new MessageEvent('message', { data: JSON.stringify({ ...event, shopId: wire.shop.id, fence: 2, seq: wire.seq }) }));
+      // A page that died in the middle of it wrote nothing down any more.
+      if (tab.dead) return;
+      if (old) { happened.add('a picture with lower rights'); if (wire.open) wrongs.push('V: a picture with lower rights came, and its line is still open'); continue; }
       const { page } = tab.now.get();
-      // It took the picture, and that one told it all again.
-      if (whole.jobs && page && !page.needSnapshot) tab.atLoss = undefined;
-      // The picture that it asks for now is often here within the same step. So this one rule looks at once.
-      wrongs.push(...lossOf(tab));
-      if (two && page && !page.needSnapshot && page.eventNo === whole.eventNo && page.lineRights === wire.rights) tab.torn.set(two.id, two.stateVersion);
+      const took = !!whole.jobs && !!page && !page.needSnapshot && page.eventNo === whole.eventNo;
+      if (took) wire.taken = true;
+      if (missed) known.every(true);
+      if (took || higher) known.every(false);
+      for (const job of words) { known.word(job); tab.doubts.delete(job.id); }
+      // Only a line that brought its first picture says that this person may see the values, and only while it is the line of the page.
+      if (wire.taken && wire.open && wire !== tab.refused) tab.sure = Date.now();
     }
   }
 
   return {
-    worker: () => worker, world, denied, receipted, proven, shops, tabs, kept, late, out, happened, wrongs, live, open, quiet, hear, newShop, die,
-    drop, unclear, hurt,
+    worker: () => worker, world, denied, kept0, shops, tabs, kept, late, out, happened, wrongs, live, open, quiet, hear, newShop, die,
+    drop, unclear,
     /** Somebody changes what every person here may see. The machine ends each line at once, or a little later. */
     rights(now: boolean) {
       world.blind = !world.blind;
