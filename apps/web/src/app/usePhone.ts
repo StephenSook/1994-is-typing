@@ -322,7 +322,9 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
     const when = new Date(at);
     const date = words.date(when, { dateStyle: 'medium' });
     const time = words.date(when, { timeStyle: 'short' });
-    if (from.key.startsWith('undone')) return { ...said, at, key: 'undone_at', title: t('undone'), more: `${date}, ${time}` };
+    // These two have no sentence with a time in it, so it stands beside them.
+    const undone = from.key.startsWith('undone');
+    if (undone || job!.kind === 'restore') return { ...said, at, key: undone ? 'undone_at' : 'saved_at', title: from.title, more: `${date}, ${time}` };
     return { ...said, at, marked, more, key: 'saved_at', title: when.toDateString() === new Date().toDateString() ? t('saved_at', { time }) : t('saved_on', { date, time }) };
   }
   // A person at the keyboard runs in the same line too.
