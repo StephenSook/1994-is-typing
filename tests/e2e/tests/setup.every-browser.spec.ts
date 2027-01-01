@@ -1,9 +1,9 @@
 // /setup in every browser, with real old programs from this repo. The files are only read, never run.
-import { mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { answer, file, fillAll, folder, pick, repo, row, shop, stopAll, temp, verdict } from './setup-shop';
+import { answer, crash, file, fillAll, folder, pick, repo, row, shop, stopAll, temp, verdict } from './setup-shop';
 
 const ONLY = 'Only a try can tell';
 const noFaults = async (page: Page) => { expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.failureSummary}`).join()}`)).toEqual([]); };
@@ -155,6 +155,14 @@ test('a folder over 20 MB is not read', async ({ page }) => {
   await folder(page).setInputFiles(big);
   await expect(page.locator('.said').getByText(/^This folder has more than .20 MB./)).toBeVisible();
   await expect(row(page, 'files')).toHaveCount(0);
+  // What the person answers can still stop the program, and the reason stays beside it.
+  const sheet = page.locator('.sheet [role="status"]');
+  await expect(sheet.locator('.verdict')).toHaveCount(0);
+  await page.locator('.questions [data-point="screen"] input[value="pictures"]').check();
+  await expect(sheet.locator('[data-mark="stops"]')).toContainText('Pictures');
+  await expect(sheet.locator('.note')).toContainText('This folder has more than');
+  await page.getByRole('button', { name: 'Take out the folder' }).click();
+  await expect(sheet.locator('.note')).toHaveCount(0);
 });
 
 test('all of it works with the keyboard alone', async ({ page, browserName }) => {
@@ -169,6 +177,10 @@ test('all of it works with the keyboard alone', async ({ page, browserName }) =>
   await (await chooser).setFiles(shop('sccv'));
   await expect(page.getByRole('button', { name: 'Take out the folder' })).toBeVisible();
   await page.keyboard.press(tab); // take out
+  for (const name of ['S.C.C.V.', 'Fluxo de Caixa', 'DH Cash Register']) { await page.keyboard.press(tab); await expect(page.locator('.samples button', { hasText: name })).toBeFocused(); }
+  // On a phone the way to the answer comes next.
+  const jump = page.locator('.jump a');
+  if (await jump.isVisible()) { await page.keyboard.press(tab); await expect(jump).toBeFocused(); }
   await page.keyboard.press(tab); // choose text file
   for (let i = 0; i < 6; i++) { await page.keyboard.press(tab); await page.keyboard.press('Space'); }
   await expect(page.locator('.missing')).toHaveText('Still missing: \u2068Language\u2069');
@@ -244,6 +256,63 @@ test('a damaged table is named first', async ({ page }) => {
   await expect(row(page, 'files', 'open').locator('p')).toHaveText('Damaged table: \u2068BANCO.DBF, IMPRESS.DBF\u2069. Please try a fresh copy.');
   await expect(row(page, 'known')).toContainText('Not the same as in our copy of');
   await expect(verdict(page)).toHaveText(ONLY);
+});
+
+test('a file that the browser cannot open is named, and so is a table that breaks our reader. What the program tells by itself stays', async ({ page }) => {
+  await page.goto('/setup/');
+  const to = shop('fluxo', 'SHUT');
+  writeFileSync(join(to, 'AAA.DBF'), crash());
+  chmodSync(join(to, 'HISTORIC.DBF'), 0o000);
+  await folder(page).setInputFiles(to);
+  await expect(row(page, 'files', 'open')).toContainText('We could not read: \u2068AAA.DBF, HISTORIC.DBF\u2069.');
+  await expect(row(page, 'files', 'open')).toContainText('We did not check the rest');
+  await expect(row(page, 'files', 'looked')).toHaveCount(0);
+  await expect(row(page, 'system', 'looked')).toContainText('FCAIXA.EXE');
+  await expect(page.locator('.sheet')).not.toContainText('a program we tested');
+  // Now the program itself too. That is the first thing under the answer.
+  chmodSync(join(to, 'FCAIXA.EXE'), 0o000);
+  await folder(page).setInputFiles(to);
+  await expect(page.locator('.sheet .closed')).toHaveText('We could not read: \u2068FCAIXA.EXE\u2069. Please try a fresh copy.');
+  await expect(row(page, 'files', 'open')).toContainText('We did not check the rest');
+  await expect(row(page, 'files', 'looked')).toHaveCount(0);
+  // The reader still works for a screen.
+  await file(page).setInputFiles({ name: 'MENU.TXT', mimeType: 'text/plain', buffer: Buffer.from('F1 Help\r\n') });
+  await expect(row(page, 'keys')).toContainText('F1 Help');
+});
+
+test('a visitor without an old program can try one of ours', async ({ page }) => {
+  const asked = await opened(page);
+  const before = asked.length;
+  expect(asked.some(({ url }) => url.endsWith('.pack') && /sccv|fluxo|dhpos/.test(url))).toBe(false);
+  await page.getByRole('button', { name: 'Fluxo de Caixa' }).click();
+  await expect(row(page, 'files', 'open')).toContainText('IMPRESS.DBF');
+  await expect(row(page, 'known')).toContainText('a program we tested.');
+  expect(asked.slice(before).map(({ url }) => new URL(url).pathname)).toEqual([expect.stringMatching(/fluxo.*\.pack$/)]);
+  const ours = page.locator('.sheet .sample');
+  await expect(ours).toContainText('Our sample, not your program: \u2068Fluxo de Caixa\u2069.');
+  await noFaults(page);
+  // On paper too, and on one page.
+  await page.setViewportSize({ width: 703, height: 1031 });
+  await page.emulateMedia({ media: 'print' });
+  await expect(ours).toBeVisible();
+  expect(await page.locator('.sheet').evaluate((s) => s.getBoundingClientRect().height)).toBeLessThanOrEqual(1031);
+  await page.emulateMedia({ media: 'screen' });
+  await page.getByRole('button', { name: 'S.C.C.V.' }).click();
+  await expect(row(page, 'files', 'looked')).toContainText('CVBCLIEN.DBF');
+  await expect(ours).toContainText('Our sample, not your program: \u2068S.C.C.V\u2069. Wilson');
+  const large = page.getByRole('button', { name: 'DH Cash Register' });
+  await expect(large).toContainText(/\(1\.\d MB\)/);
+  await large.click();
+  await pick(page, 'POS.EXE');
+  await expect(row(page, 'known')).toContainText('a program we tested.');
+  await expect(ours).toContainText('DH Cash Register');
+  // The same files as from a folder give the same sheet.
+  const lines = () => page.locator('.sheet [data-mark] li').allInnerTexts();
+  const sample = await lines();
+  await folder(page).setInputFiles(shop('dhpos', 'MINE'));
+  await pick(page, 'POS.EXE');
+  await expect(ours).toHaveCount(0);
+  expect(await lines()).toEqual(sample);
 });
 
 test('a licence that only the owner has read is their word, not our check', async ({ page }) => {
@@ -348,3 +417,26 @@ for (const locale of ['fr', 'ru', 'ar']) {
     await context.close();
   });
 }
+
+test('on a phone a line under the folder tells the answer, and its link leads to the sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/setup/');
+  const jump = page.locator('.jump');
+  await expect(jump).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fluxo de Caixa' }).click();
+  await expect(jump).toContainText('Only a try can tell');
+  // It stands right there, and the page did not move by itself.
+  await expect(jump).toBeInViewport();
+  await expect(page.locator('#answer')).not.toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  const link = jump.getByRole('link', { name: 'The answer' });
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await noFaults(page);
+  await link.click();
+  await expect(page.locator('#answer')).toBeFocused();
+  await expect(page.locator('#answer')).toBeInViewport();
+  await expect(page.locator('.sheet .verdict')).toBeInViewport();
+  // Beside the sheet nobody needs it.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(jump).toBeHidden();
+});
