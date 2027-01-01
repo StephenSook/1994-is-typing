@@ -156,7 +156,8 @@ export function live(options: Options) {
       return;
     }
     if (!event) return;
-    if (event.t === 'snapshot' && event.rightsVersion < page.rights && socket === current) return retry();
+    // It was made for what this person could see before, so it says nothing, and its line is given up.
+    if (event.t === 'snapshot' && event.rightsVersion < page.rights) return retry();
     const next = receive(page, event, steady(), unread);
     if (next === page) return;
     update(next);

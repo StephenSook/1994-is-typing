@@ -139,8 +139,6 @@ export function receive(page: Page, e: LiveEvent, now: number, unread?: Unread):
 function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   if (e.shopId !== before.shopId || e.fence < before.fence) return before;
   if (e.fence === before.fence && e.seq <= before.seq) return before;
-  // It was made for what this person could see before, so it says nothing. Its line is given up: live.ts.
-  if (e.t === 'snapshot' && e.rightsVersion < before.rights) return before;
   const page = e.t === 'snapshot' ? under(before, e.rightsVersion) : before;
   const base = e.fence > page.fence && page.seq ? reconnect(page) : page;
   const gap = e.seq !== base.seq + 1;
