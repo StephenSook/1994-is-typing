@@ -52,6 +52,8 @@ export interface Now {
   cut?: CutStatus['state'];
   /** The shop cannot be reached since then. */
   lostAt?: number;
+  /** The last that came from the shop was a no. It was reached, so nothing here may speak of the connection: cutOff. */
+  refused: boolean;
   /** The copy in this browser: it starts, it runs, or why it did not. Nothing until somebody asked for it. */
   practice?: 'starting' | 'open' | NotStarted;
   /** Its form, when it takes less than the shop's own form. */
@@ -67,6 +69,9 @@ export interface Now {
 }
 /** damaged = the kept book is not what was kept. elsewhere = another tab has it. broken = anything else, such as a file that did not come. */
 export type NotStarted = 'damaged' | 'open_elsewhere' | 'full' | 'closed' | 'broken';
+
+/** The connection is what is missing, and not the right to see something. */
+export const cutOff = ({ link, refused }: Pick<Now, 'link' | 'refused'>) => link === 'lost' && !refused;
 
 /** True while the old computer on this page runs in this browser and not in the cloud. */
 export const practising = ({ phone }: Pick<Now, 'phone'>) => phone.mode === 'practice';
@@ -102,7 +107,7 @@ export interface Line {
 }
 
 export const atRest = (connected: boolean, mine: readonly Mine[], waiting: number): Now => ({
-  link: connected ? 'resting' : 'off', shop: false, page: null, epoch: 0, gone: 0, valuesShown: false, working: true, failed: new Map(), silent: new Set(), phone: { mode: 'cloud' }, waiting, mine, sees: true,
+  link: connected ? 'resting' : 'off', shop: false, page: null, epoch: 0, gone: 0, valuesShown: false, refused: false, working: true, failed: new Map(), silent: new Set(), phone: { mode: 'cloud' }, waiting, mine, sees: true,
 });
 
 /** The values of the shop go. Everything that is on its way goes on. */
@@ -111,7 +116,7 @@ export const hidden = (now: Now) => ({ gone: now.gone + 1, valuesShown: false, p
  * The one place where a page lets go of a shop: another shop, the end of it, the practice copy or another tab. No value that it was told stays, and no
  * answer to a question from before comes in any more.
  */
-export const letGo = (now: Now) => ({ ...hidden(now), epoch: now.epoch + 1, silent: new Set(), cut: undefined, fate: undefined, question: undefined } satisfies Partial<Now>);
+export const letGo = (now: Now) => ({ ...hidden(now), epoch: now.epoch + 1, silent: new Set(), cut: undefined, fate: undefined, question: undefined, refused: false } satisfies Partial<Now>);
 
 /** The page let go meanwhile. That is no fault, so nobody is told. */
 export class LetGo extends Error {}

@@ -8,7 +8,7 @@ import { nameOf } from '../words';
 import { readBy, withOrders } from './dates';
 import { checkAll, EMPTY, isEmpty, onlyOwn, ready, type Draft } from './entry';
 import type { Refused } from './preview';
-import { boxNow, inEpoch, jobOf, LetGo, over as isOver, pageOf, practising, told, type Line, type Now, type NowStore } from './now';
+import { boxNow, cutOff, inEpoch, jobOf, LetGo, over as isOver, pageOf, practising, told, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
@@ -296,7 +296,7 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   // Who may not see the old screen cannot look there.
   const unsureHint = now.sees ? t('unsureHint') : t('unsureElse');
   const local = practising(now);
-  const link = local || ended ? undefined : now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined;
+  const link = local || ended ? undefined : now.phone.offline ? t('offline') : now.link === 'lost' ? t(cutOff(now) ? 'lostLine' : 'noDetails') : undefined;
   // Saved and Undone say what is so at this moment. Without a network nobody knows that, so they get the time of their proof, and so they do on a line that ended.
   const at = !local && typeof on === 'object' && (link || from.key === 'saved_at' || from.key === 'undone_at') ? on.at : undefined;
   const over = OVER.has(from.key);
@@ -306,6 +306,8 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
     const marked = !job!.receipt && from.key.startsWith('saved');
     const more = marked ? t('noDetails') : from.more;
     if (at === undefined) return { ...said, at: on.at, marked, more };
+    // One sentence is enough.
+    if (more === link) said.link = undefined;
     const when = new Date(at);
     const date = words.date(when, { dateStyle: 'medium' });
     const time = words.date(when, { timeStyle: 'short' });
@@ -327,8 +329,8 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
     return { ...said, key: 'machine_starting' as const, title: t('practiceStarting'), more: t('waits') };
   }
   // It was on its way and no answer is here, so this phone cannot tell if it went out at all. Its shop is being asked, or will be as soon as there is a line.
-  if (!job && went && said.key !== 'old_app' && (!entry?.taken || said.key === 'idle')) return { ...said, key: entry?.taken ? 'checking' as const : 'refreshing' as const, title: t(entry?.taken ? 'checking' : 'checkArrived'), more: now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined };
-  const closed = { off: t('notConnected'), busy: t('full'), closed: t('off'), lost: t('lostLine') }[now.link as 'off'];
+  if (!job && went && said.key !== 'old_app' && (!entry?.taken || said.key === 'idle')) return { ...said, key: entry?.taken ? 'checking' as const : 'refreshing' as const, title: t(entry?.taken ? 'checking' : 'checkArrived'), more: now.phone.offline ? t('offline') : cutOff(now) ? t('lostLine') : undefined };
+  const closed = { off: t('notConnected'), busy: t('full'), closed: t('off'), lost: cutOff(now) ? t('lostLine') : undefined }[now.link as 'off'];
   if (said.key === 'waiting_on_phone' && closed && !now.phone.offline) return { ...said, more: closed };
   if (said.key === 'machine_wait' && now.link === 'closed') return { ...said, title: t('off'), more: t('safe') };
   return said;

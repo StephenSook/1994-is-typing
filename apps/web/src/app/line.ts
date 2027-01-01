@@ -82,7 +82,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** All of it goes at once: what the page knows, what is on its way, and who waits for a preview. */
   const drop = (more: Partial<Now> = {}) => { waits.stop(new LetGo()); right.forget(); questions.drop(); now.set({ ...letGo(now.get()), ...more }); };
   const right = sight({ steady: clock.steady ?? clock.now, later: clock.later, hide() { socket?.letGo(); now.set(hidden(now.get())); } });
-  const confirm = (asked?: Asked) => { if (right.confirm(asked) && !now.get().valuesShown) now.set({ valuesShown: true }); };
+  const confirm = (asked?: Asked) => { if (right.confirm(asked) && !now.get().valuesShown) now.set({ valuesShown: true, refused: false }); };
   /** What the page knows goes into the store here and nowhere else, so nothing that came before the right was confirmed is shown. */
   const put = (page: Page) => now.set(withPage(now.get(), now.get().valuesShown ? page : emptied(page), form));
   const epoch = () => now.get().epoch;
@@ -211,12 +211,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     } catch (error) {
       // It asked for a shop that is over by now. That says nothing about this page.
       if (error instanceof LetGo) throw error;
-      if (now.get().link !== 'ended') lost();
+      if (now.get().link !== 'ended') lost(isNo(status(error)));
       throw error;
     }
   }
 
-  const lost = () => now.set({ link: 'lost', lostAt: now.get().lostAt ?? clock.now() });
+  const lost = (refused = false) => now.set({ link: 'lost', refused, lostAt: now.get().lostAt ?? clock.now() });
 
   /** The shop of this visitor is gone. What waited for it was never typed in. */
   function ended() {
@@ -391,6 +391,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (is === 401 || is === 410) return ended();
     if (!READS.has(name) || !isNo(is)) return;
     right.refuse();
+    now.set({ refused: true });
     // The line that asked at the door comes back by itself.
     if (socket && name !== 'door') open();
   }
