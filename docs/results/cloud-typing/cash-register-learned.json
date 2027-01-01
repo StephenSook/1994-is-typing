@@ -1,0 +1,315 @@
+{
+ "afterSaveAnswers": [],
+ "boxes": [
+  {
+   "at": [
+    4,
+    0,
+    14
+   ],
+   "column": "STOCK",
+   "key": "stock-number",
+   "letters": "as_typed",
+   "maxBytes": 14,
+   "readBack": "trimmed",
+   "required": true,
+   "screen": "main"
+  },
+  {
+   "at": [
+    4,
+    15,
+    24
+   ],
+   "column": "DESC",
+   "key": "description",
+   "letters": "as_typed",
+   "maxBytes": 24,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    4,
+    41,
+    1
+   ],
+   "column": "TAX",
+   "key": "description-2",
+   "letters": "as_typed",
+   "maxBytes": 1,
+   "readBack": "trimmed",
+   "required": true,
+   "screen": "main"
+  },
+  {
+   "at": [
+    4,
+    44,
+    7
+   ],
+   "column": "PRICE",
+   "key": "r-price",
+   "letters": "as_typed",
+   "maxBytes": 7,
+   "number": {
+    "decimal": ".",
+    "places": 2,
+    "stored": "digits"
+   },
+   "readBack": "trimmed",
+   "required": true,
+   "screen": "main"
+  },
+  {
+   "at": [
+    4,
+    52,
+    7
+   ],
+   "column": "SALE",
+   "key": "s-price",
+   "letters": "as_typed",
+   "maxBytes": 7,
+   "number": {
+    "decimal": ".",
+    "places": 2,
+    "stored": "i32-le"
+   },
+   "readBack": "trimmed",
+   "required": true,
+   "screen": "main"
+  }
+ ],
+ "dangerKeys": [],
+ "endKeys": [
+  {
+   "press": {
+    "key": "Esc"
+   },
+   "waitFor": "[CTRL] + [PG DOWN] "
+  }
+ ],
+ "expectTitle": {
+  "col": 1,
+  "row": 1,
+  "text": "STOCK NUMBER,"
+ },
+ "file": "KEYSHOP.TBL",
+ "formId": "dhpos-new-record",
+ "handFixes": 0,
+ "keyColumn": "STOCK",
+ "leaveKeys": [],
+ "maskedCells": [
+  [
+   4,
+   70,
+   3
+  ],
+  [
+   4,
+   60,
+   3
+  ]
+ ],
+ "openRow": {
+  "by": "last",
+  "keys": [
+   {
+    "press": {
+     "text": "3"
+    },
+    "waitFor": "do not have a pole display connected to a COM port. OR "
+   },
+   {
+    "press": {
+     "key": "Enter"
+    },
+    "waitFor": "Developed by Dale Harris"
+   },
+   {
+    "press": {
+     "text": "2"
+    }
+   },
+   {
+    "press": {
+     "key": "Enter"
+    }
+   },
+   {
+    "press": {
+     "key": "End"
+    },
+    "waitFor": "STOCK NUMBER,"
+   },
+   {
+    "press": {
+     "key": "Down"
+    },
+    "waitFor": "GENERAL"
+   },
+   {
+    "press": {
+     "key": "End"
+    }
+   }
+  ]
+ },
+ "pathKeys": [
+  {
+   "press": {
+    "text": "3"
+   },
+   "waitFor": "do not have a pole display connected to a COM port. OR "
+  },
+  {
+   "press": {
+    "key": "Enter"
+   },
+   "waitFor": "Developed by Dale Harris"
+  },
+  {
+   "press": {
+    "text": "2"
+   }
+  },
+  {
+   "press": {
+    "key": "Enter"
+   }
+  },
+  {
+   "press": {
+    "key": "End"
+   },
+   "waitFor": "STOCK NUMBER,"
+  },
+  {
+   "press": {
+    "key": "Down"
+   },
+   "waitFor": "GENERAL"
+  }
+ ],
+ "programId": "dhpos",
+ "screenPrint": "a7981a5267c00d9b62d5c525d75c1d85d211113b70a04973a5976175d24e262d",
+ "sideChanges": [
+  {
+   "file": "KEYSHOP.IDX",
+   "kind": "index",
+   "note": "changes with each new record: a sorted list. We did not check what is in it"
+  },
+  {
+   "file": "KEYSHOP.POS",
+   "kind": "counter",
+   "note": "changes with each new record. We did not check what is in it"
+  },
+  {
+   "file": "KEYSHOP.TBL",
+   "kind": "header",
+   "note": "the date of the last change and the number of rows"
+  },
+  {
+   "file": "POLE.DAT",
+   "kind": "counter",
+   "note": "changes with each new record. We did not check what is in it"
+  },
+  {
+   "file": "WLSDFKJN.DRY",
+   "kind": "counter",
+   "note": "changes with each new record. We did not check what is in it"
+  },
+  {
+   "column": "CATEGORY",
+   "file": "KEYSHOP.TBL",
+   "kind": "counter",
+   "note": "the program fills this in itself"
+  },
+  {
+   "column": "SOLD",
+   "file": "KEYSHOP.TBL",
+   "kind": "counter",
+   "note": "the program fills this in itself"
+  },
+  {
+   "column": "VALUE",
+   "file": "KEYSHOP.TBL",
+   "kind": "counter",
+   "note": "the program fills this in itself"
+  },
+  {
+   "column": "ONHAND",
+   "file": "KEYSHOP.TBL",
+   "kind": "counter",
+   "note": "the program fills this in itself"
+  },
+  {
+   "column": "COST",
+   "file": "KEYSHOP.TBL",
+   "kind": "counter",
+   "note": "the program fills this in itself"
+  },
+  {
+   "column": "MODEL",
+   "file": "KEYSHOP.TBL",
+   "kind": "counter",
+   "note": "the program fills this in itself"
+  },
+  {
+   "column": "PACK",
+   "file": "KEYSHOP.TBL",
+   "kind": "counter",
+   "note": "the program fills this in itself"
+  }
+ ],
+ "startKeys": [
+  {
+   "press": {
+    "key": "Enter"
+   },
+   "waitFor": "This is free software and may not be sold or auctioned!"
+  },
+  {
+   "press": {
+    "key": "Enter"
+   },
+   "waitFor": "Current regular price file"
+  },
+  {
+   "press": {
+    "key": "Enter"
+   }
+  }
+ ],
+ "text": {
+  "input": {
+   "evidenceId": "learner-dhpos-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp437",
+   "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7"
+  },
+  "keyboard": "us",
+  "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{}~¡¢£¥ª«¬°±²µ·º»¼½¿ÄÅÆÇÉÑÖÜßàáâäåæçèéêëìíîïñòóôö÷ùúûüÿƒΓΘΣΦΩαδεπστφⁿ₧∙√∞∩≈≡≤≥⌐⌠⌡■",
+  "screen": {
+   "evidenceId": "learner-dhpos-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp437",
+   "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7"
+  },
+  "storage": {
+   "evidenceId": "learner-dhpos-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp437",
+   "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7"
+  }
+ },
+ "version": 1
+}

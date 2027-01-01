@@ -1,33 +1,40 @@
 # The typist of the cloud and real old programs
 
-The driver of the cloud typed one record into a fresh copy of a real program, in the closed container of the learner. Every key came from the driver. Then the file was read, the program was started again on that file, and the driver looked for the record on the screen.
+The driver that types in our cloud typed one record into a fresh copy of a real program. **This ran on a laptop, a MacBook Pro with an Apple M5 Pro, in the closed container of the learner. It did not run on AWS.** Every key came from the driver. Then the file was read, the program was started again on that file, and the driver looked for the record on the screen.
 
-It does not cover the machine of the cloud, its jobs or its pictures. Each line is one run, on 1 January 2027. All names in the records are invented, and so are the older rows that the screens show. The learned map of Alankar that typed here is [cloud-typing-alankar-map.json](cloud-typing-alankar-map.json).
+It does not cover the machine of the cloud, its jobs or its pictures. Each line is one run, on 1 January 2027. All names in the records are invented, and so are the older rows that the screens show.
 
-| Program | Map | Record | File | How it ended |
-|---|---|---|---|---|
-| Alankar | made by the learner | AARON TEST SHOP | row 23 | saved, and every box shows it again after a new start |
-| Alankar | made by the learner | ZETA TEST SHOP | row 23 | stopped: `Unsure("the record was opened again, and the box 'name' shows something else")` |
-| Alankar | corrected by a person, without the `line` of its save question | ZETA TEST SHOP | row 23 | saved, and every box shows it again after a new start |
-| Camera 3 | corrected by a person | SAMPLE, ZELIA MACIEIRA | row 23 | saved, and every box shows it again after a new start |
-| Camera 3 | corrected by a person | the same, with a wrong tax number | no new row | stopped: `Refuse("CPF Digitado é Inválido !!!                              │")` |
-| The cash register | made by the learner | stock number 100077 | no new row | stopped: `Unsure("the box 'stock-number' does not show what was typed")` |
+**Two numbers, for the two maps that the learner made itself:**
 
-Driver: commit `56cb0092` of `crates/driver`. Learner: commit `e51610d67663ef31baea5912b24994f85c821b20`.
+- Learned: 2 of 2. For Alankar and the cash register the learner found the whole way to a saved record, and the record passed our proof. A person answered 19 questions about keys for Alankar and 3 for the cash register. Alankar was done before its questions were put together into fewer.
+- Usable with the driver of the cloud: 0 of 2. In Alankar the driver saved both records, and found only the one whose name comes first in the alphabet again. In the cash register it stopped in the first box.
+
+| Program | Map | SHA-256 of the map | Record | File | How it ended |
+|---|---|---|---|---|---|
+| Alankar | [made by the learner](cloud-typing/alankar-learned.json) | `41eeb3274ebd` | AARON TEST SHOP | row 23 | saved, and every box shows it again after a new start |
+| Alankar | [made by the learner](cloud-typing/alankar-learned.json) | `41eeb3274ebd` | ZETA TEST SHOP | row 23 | stopped: `Unsure("the record was opened again, and the box 'name' shows something else")` |
+| Alankar | [corrected by a person, without the `line` of its save question](cloud-typing/alankar-person.json) | `9a4e4391be1a` | ZETA TEST SHOP | row 23 | saved, and every box shows it again after a new start |
+| Camera 3 | [corrected by a person](cloud-typing/camera3-person.json) | `238df97b0866` | SAMPLE, ZELIA MACIEIRA | row 23 | saved, and every box shows it again after a new start |
+| Camera 3 | [corrected by a person](cloud-typing/camera3-person.json) | `238df97b0866` | the same, with a wrong tax number | no new row | stopped: `Refuse("CPF Digitado é Inválido !!!                              │")` |
+| The cash register | [made by the learner](cloud-typing/cash-register-learned.json) | `e9ee0ec276e7` | stock number 100077 | no new row | stopped: `Unsure("the box 'stock-number' does not show what was typed")` |
+
+All six runs used the same code. Driver: commit `56cb00923147c5662a6c5b063dc8a19c8a34d952` of `crates/driver`. The container, the proof and the reading of the files: commit `e51610d67663ef31baea5912b24994f85c821b20`.
+
+The two learned maps were made earlier on the same day and the same laptop, by a state of the learner between two commits. The map files here are the same bytes.
 
 "Saved" means what our proof says: the record is in the file with every value, the old rows are the same, and it stood on the screen after a new start, where nobody had typed it. The date of the file could not be proven, so the word for it is `savedDateNotProven`.
 
 What these runs show:
 
-- A map that the learner made itself worked with the driver from end to end, in Alankar with the name AARON TEST SHOP. This name comes first in the alphabet.
-- With the name ZETA TEST SHOP the same map saved the record too. But after the new start the program showed another address, because its list is sorted. The driver stopped and did not say "verified". The learner now tests each such map with a name that comes first and one that comes last, and calls this map not ready.
-- The map that a person corrected finds ZETA TEST SHOP, because it asks the program for the name.
-- Camera 3 refused a record with a wrong tax number. The driver stopped with the program's own words.
-- The driver cannot type into the cash register yet. While a value goes in, that program draws bars in the free part of the box, and the driver reads them as the value. Nothing was saved. The learner knows this form, so it counts as learned and as not usable with the driver.
+- A map that the learner made itself worked with the driver from end to end, on the laptop, in Alankar with the name AARON TEST SHOP. This name comes first in the alphabet.
+- With the name ZETA TEST SHOP the same map (`41eeb3274ebd`) saved the record too. But after the new start the program showed another address, because its list is sorted. The driver stopped and did not say "verified". The learner now tests each such map with a name that comes first and one that comes last, and calls this map not ready.
+- The map that a person corrected (`9a4e4391be1a`) finds ZETA TEST SHOP, because it asks the program for the name.
+- Camera 3 refused a record with a wrong tax number. The driver stopped with the program's own words: "CPF Digitado é Inválido !!!". Nothing was saved.
+- The driver cannot type into the cash register yet. While a value goes in, that program draws bars in the free part of the box, and the driver reads them as the value. Nothing was saved. The learner knows this form, so it counts as learned and as not usable with the driver of commit `56cb0092`.
 
 ## Alankar: AARON TEST SHOP
 
-Map, SHA-256: `41eeb3274ebdcf2a549d483df484c3ec2dd708fa3f276c414baf705c425c464a`
+On the laptop, driver `56cb0092`, learner `e51610d6`. Map, SHA-256: `41eeb3274ebdcf2a549d483df484c3ec2dd708fa3f276c414baf705c425c464a`
 
 | Box | Value |
 |---|---|
@@ -138,7 +145,7 @@ The screen after the new start:
 
 ## Alankar: ZETA TEST SHOP
 
-Map, SHA-256: `41eeb3274ebdcf2a549d483df484c3ec2dd708fa3f276c414baf705c425c464a`
+On the laptop, driver `56cb0092`, learner `e51610d6`. Map, SHA-256: `41eeb3274ebdcf2a549d483df484c3ec2dd708fa3f276c414baf705c425c464a`
 
 | Box | Value |
 |---|---|
@@ -247,7 +254,7 @@ The last screen:
 
 ## Camera 3: the same, with a wrong tax number
 
-Map, SHA-256: `238df97b08667d10ef61cd314328fdb3b6732816bc7da362afb1ef79489ba829`
+On the laptop, driver `56cb0092`, learner `e51610d6`. Map, SHA-256: `238df97b08667d10ef61cd314328fdb3b6732816bc7da362afb1ef79489ba829`
 
 | Box | Value |
 |---|---|
@@ -328,7 +335,7 @@ The last screen:
 
 ## The cash register: stock number 100077
 
-Map, SHA-256: `e9ee0ec276e7d09b5b4a3e39d69140aebd6cb7e6ba745b8a81ff3de8a2378557`
+On the laptop, driver `56cb0092`, learner `e51610d6`. Map, SHA-256: `e9ee0ec276e7d09b5b4a3e39d69140aebd6cb7e6ba745b8a81ff3de8a2378557`
 
 | Box | Value |
 |---|---|
