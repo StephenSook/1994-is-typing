@@ -1,7 +1,7 @@
 import { ClientMessage, DoorAnswer, type Door, type JobAnswer, type Key } from '@1994/contract';
 import { hear } from './hear';
 import { emptied } from './page';
-import { answer, initial, receive, reconnect, signalAge, type Page } from './store';
+import { answer, forget, initial, receive, reconnect, signalAge, type Page } from './store';
 
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
 const HERE_EVERY = 20000;
@@ -212,6 +212,8 @@ export function live(options: Options) {
     get page() { return page; },
     get badMessages() { return badMessages; },
     send,
+    /** The database does not have this job. */
+    forget(id: string) { const next = forget(page, id); if (next !== page) update(next); },
     /** The database said something about a job. */
     answer(job: JobAnswer) {
       const next = answer(page, job);

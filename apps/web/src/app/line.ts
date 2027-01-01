@@ -3,7 +3,7 @@
 import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type JobInSnapshot, type UndoPreview } from '@1994/contract';
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
-import { answer, initial } from '../phone/store';
+import { answer, forget, initial } from '../phone/store';
 import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
 import type { Page } from '../phone/store';
@@ -117,7 +117,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const job = await next().catch((error: unknown) => { if (!(error instanceof NoSuchJob)) throw error; return error; });
       // A picture came in meanwhile, so this can be from before it. It proves nothing, and its rights are no news.
       if (seen !== pictures()) continue;
-      if (job instanceof NoSuchJob) throw job;
+      if (job instanceof NoSuchJob) {
+        // What was heard of this number is over, also that two things were said about it. The next job under it begins at its first version.
+        const { page } = now.get();
+        const since = Math.max(versionOf(now.get(), id), entryOf(id)?.since ?? 0);
+        if (since && entryOf(id)) session.know(id, { ended: true, torn: undefined, since });
+        mine();
+        if (socket) socket.forget(id); else if (page) now.set({ page: forget(page, id) });
+        throw job;
+      }
       // It was written for what this person could see before. So it says nothing now, and somebody asks again.
       if (job.rightsVersion < (now.get().page?.rights ?? 0)) throw new UnclearAnswer();
       if ((job.state !== 'saved' || before === head()) && asked === entryOf(id)?.asked) return job;

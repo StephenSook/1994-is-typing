@@ -27,6 +27,8 @@ export interface Mine {
   gone?: boolean;
   /** Up to this version the words of the machine about it are older than the last question, so they prove nothing any more. */
   since?: number;
+  /** The shop said that it has no such number, so the versions up to `since` are over. The next job under it begins at its first one. */
+  ended?: boolean;
   /** Two different things were said about this version of it, so nobody can tell until a higher one comes. */
   torn?: number;
   /** When this entry of this phone was proven saved in its shop. Nothing out of the book stands here. Only `markOf` says what it is. */
@@ -248,7 +250,7 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     },
     /** Another tab works from here on, and what it writes down counts. Only a doubt stays: that tab cannot know of it, and one more question ends it. */
     quiet() {
-      for (const [id, { gone, tried, since }] of unwritten) if (gone) unwritten.set(id, { gone, tried, since, proven: undefined }); else unwritten.delete(id);
+      for (const [id, { gone, tried, since, ended }] of unwritten) if (gone) unwritten.set(id, { gone, tried, since, ended, proven: undefined }); else unwritten.delete(id);
     },
     /** The same for what is known already, whether there is room or not. What the store does not take, this page remembers until it is closed. */
     know(id: string, more: Partial<Mine>) { if (!this.mark(id, more) && mayWrite()) unwritten.set(id, { ...unwritten.get(id), ...more }); },

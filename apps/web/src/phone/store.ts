@@ -47,6 +47,12 @@ export function answer(page: Page, job: JobAnswer): Page {
   return word ? { ...now, book, jobs: new Map(now.jobs).set(job.id, word) } : now;
 }
 
+/** The shop does not have this number. So nothing that was heard of it counts any more, and the next word about it is the first one. */
+export function forget(page: Page, id: string): Page {
+  const [book, jobs] = [new Map(page.book), new Map(page.jobs)];
+  return book.delete(id) || jobs.delete(id) ? (jobs.delete(id), { ...page, book, jobs }) : page;
+}
+
 /** The page under these rights. When they went up, nothing that it was told before stays, and it waits for a new picture. */
 const under = (page: Page, rights: number): Page => (page.rights && rights > page.rights ? emptied(page, { rights }) : page.rights === rights ? page : { ...page, rights });
 

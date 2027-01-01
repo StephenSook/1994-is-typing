@@ -116,7 +116,7 @@ export function openNow(first: Now) {
     if (!page || !(stale.length + torn.length)) return next;
     const [jobs, book] = [new Map(page.jobs), new Map(page.book)];
     for (const { id, torn: version } of torn) { book.set(id, { version: version!, torn: true }); const job = jobs.get(id); if (job) jobs.set(id, neither({ ...job, stateVersion: version! })); }
-    for (const { id, since } of stale) { jobs.delete(id); if (since! > versionOf(next, id)) book.set(id, { version: since! }); }
+    for (const { id, since, ended } of stale) { jobs.delete(id); if (!ended && since! > versionOf(next, id)) book.set(id, { version: since! }); }
     return { ...next, page: { ...page, jobs, book } };
   }
   let now = whole(first);

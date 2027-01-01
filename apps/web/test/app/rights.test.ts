@@ -397,3 +397,16 @@ it.each(SPOILED)('the state counts also when the receipt beside it is %s', async
   expect(page.key()).toBe('undone');
   page.line.close();
 });
+
+it.each([['one version', [J]], ['two contents', [J, { ...J, ...U4, receipt: undefined }]]])('a number that the shop does not have begins again at its first version, after %s', async (_, before) => {
+  const page = await open();
+  await page.picture(before);
+  await page.answer(null);
+  expect(page.key()).toBe('unsure');
+  page.database.add_job = async () => { page.database.read_job = async () => ({ ...bareJ, state: 'waiting', stateVersion: 1, queuePosition: 0, rightsVersion: 1 }); return page.database.read_job!(J.id); };
+  await page.line.ask(J.id);
+  await vi.waitFor(() => expect(page.now.get().page!.jobs.get(J.id)).toMatchObject({ state: 'waiting', stateVersion: 1 }), { timeout: 3000 });
+  await page.picture([{ ...J, stateVersion: 2 }]);
+  expect(page.key()).toBe('saved');
+  page.line.close();
+});
