@@ -4,7 +4,7 @@ The same meaning of a map as `programs/_tools/run_map.py`. Every key still goes 
 """
 import re, time
 
-from one import BOX, Asked, Copy, Danger, Gone, Stuck, moved
+from one import BOX, Asked, Copy, Danger, Gone, Stuck, moved, real_text
 
 
 class Stop(Exception):
@@ -65,6 +65,9 @@ class Typist(Copy):
         self.step = dict(endKeys="the save", leaveKeys="the leaving after the save").get(name)
         for n, step in enumerate(self.map["openRow"]["keys"] if name == "openRow" else self.map[name]):
             self.ask_nothing()
+            if name in ("startKeys", "pathKeys", "openRow"):
+                text = step["press"].get("text")
+                self.on_the_way(text and real_text(text, {**self.values, **self.s.texts}))
             if between:
                 between()
             if "waitFor" in step:
@@ -92,6 +95,7 @@ class Typist(Copy):
         self.first_screen()
         self.play("startKeys")
         self.play("pathKeys")
+        self.on_the_way()
         self.still(self.s.quiet)
         while self.ask_nothing():
             pass
@@ -104,7 +108,7 @@ class Typist(Copy):
                     break
                 self.still(0.12)
             holes = [b["at"] for b in self.map["boxes"]] + self.map["maskedCells"]
-            seen = self.brain("print", frame=self.f, table=self.s.table, holes=holes)["print"]
+            seen = self.brain("print", frame=self.f, table=self.s.table, holes=holes)
             if not line[t["col"] :].startswith(t["text"]) or seen != self.map["screenPrint"]:
                 raise Stop("this is not the form that the map knows")
 
@@ -141,7 +145,7 @@ class Typist(Copy):
         self.still(0.12)
         self.begin(b["at"])
         self.prove(b["at"])  # also when it stays empty: Enter alone can take a line of a menu
-        read = lambda f: self.brain("read_box", frame=f, table=self.s.table, rule=b)["shown"]
+        read = lambda f: self.brain("read_box", frame=f, table=self.s.table, rule=b)
         before = None
         if value:
             f = self.f
@@ -196,7 +200,7 @@ class Typist(Copy):
         if not title:
             return None
         form = "".join(self.lines()[title["row"] : title["row"] + 1])[title["col"] :].startswith(title["text"])
-        read = lambda b: self.brain("read_box", frame=self.f, table=self.s.table, rule=b)["shown"]
+        read = lambda b: self.brain("read_box", frame=self.f, table=self.s.table, rule=b)
         typed = all(read(b) == values.get(b["key"], "") for b in self.map["boxes"])
         here = self.look()["here"]
         # A window can have its cursor at the very place where the form has a box. So only the words around the boxes say which one it is.
@@ -209,11 +213,11 @@ class Typist(Copy):
             return ""
         if not form and (not here or any(moved(self.f, w, self.idle)[0] < 20 for w in self.way)):
             return None  # the lit line of the menu that the form came from is a place too
-        over = self.brain("title", frame=self.f, table=self.s.table, first=here or [*self.f["cursor"], 1], covered=[])["title"]
+        over = self.brain("title", frame=self.f, table=self.s.table, first=here or [*self.f["cursor"], 1], covered=[])
         if over and over["text"].split() == title["text"].split():
             return ""
         words = [" ".join(over["text"].split())] if over else []
-        old = self.brain("old", folder=self.s.home, table=self.s.table, texts=words)["old"]
+        old = self.brain("old", folder=self.s.home, table=self.s.table, texts=words)
         return next((f"the window {w!r}" for w, o, c in zip(words, old, self.s.private.clean(words)) if not o and w == c and not self.has_typed(w)), "another window")
 
 
@@ -246,7 +250,8 @@ def asks_for(steps):
 
 
 def open_again(setup, map, values, out, form):
-    """A new start of the old program on the files after the save, and the way to the record. Gives back the run, with every key and screen.
+    """A new start of the old program on the files after the save, and the way to the record. Gives back the run, with every key and screen, and
+    the files as they are then.
 
     `values`: the record that was saved, `form`: the empty form as the learner saw it open. The key goes only into its own box there."""
     boxes = {b["column"]: b for b in map["boxes"]}
@@ -259,10 +264,10 @@ def open_again(setup, map, values, out, form):
 
             def type_key():
                 here = c.cursor_box()
-                if way["by"] != "last" and not done and not named and own and here and here.get("key") == own["key"]:
+                if not done and not named and own and here and here.get("key") == own["key"]:
                     c.opened, c.form = [form], form
                     c.type(own["at"], values[own["key"]], ours=own["key"] not in c.s.secret, source=own["key"])
-                    shown = lambda b: c.brain("read_box", frame=c.f, table=c.s.table, rule=b)["shown"]
+                    shown = lambda b: c.brain("read_box", frame=c.f, table=c.s.table, rule=b)
                     if c.in_box(own["at"]) and any(shown(b) != values[b["key"]] for b in map["boxes"]):
                         c.press("Enter", quiet=0.12, at=own["at"])
                     c.opened, c.form = (), None  # from here on the keys of the map count again
@@ -277,6 +282,8 @@ def open_again(setup, map, values, out, form):
                 c.still(c.s.quiet)
             except (Stop, Stuck, Danger) as e:
                 return dict(run=None, stop=str(e))
-            return dict(run=dict(steps=c.run, last=c.f), stop=None, typed=bool(done or named), before=c.before)
+            run = dict(steps=c.run, last=c.f)
+            c.keep()
+            return dict(run=run, files=out / "after", stop=None, typed=bool(done or named), before=c.before)
     except (Gone, RuntimeError) as e:
         return dict(run=None, stop=f"the emulator: {e}")

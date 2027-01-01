@@ -1,116 +1,43 @@
-"""Writes docs/results/finder.json from the private reports of the learner. It counts, and it judges nothing.
+"""The table of one round of the learner. It counts, and it judges nothing. Every word in it is from this file.
 
-    python3 -B learn/results.py <runs.json> [--after <finder.json>]
+    python3 -B learn/results.py <folder with one folder for each program>
 
-With --after the runs come behind the ones that this older result file lists, and the old lines stay as they are. So nobody has to keep
-or read the private reports of runs that are counted already.
-
-
-runs.json lists every run in its order, also the ones that broke: {program, folder or null, changed, why, commit, round}. `round` stands
-only at the runs of a full round, where nothing changed between the runs. `why` is written by
-a person who read the private report, because the words of a report stay private. Only numbers are taken from it here.
-The learner has no way to make a map public. The comparison with the maps corrected by hand is made here, after
-all learning is done.
+It wants exactly the eight programs, with the code of one commit, and prints one line for each. `COMMIT` in the folder names that commit.
+`by-script` in the folder of a program says how many of the questions a script answered with an answer from an earlier run. Why a program
+was not learned stays in its private report.
 """
 import json, pathlib, sys
 
-from compare import compare
 from out import PLAIN
 
-REPO = pathlib.Path(__file__).resolve().parents[1]
-PRODUCT, MADE_ON, SEALED = ["sccv", "alankar", "camera3", "dhpos"], ["sccv", "alankar", "camera3"], ["signa"]
-PRACTICE = {"chessclub": "it was the blind test once, and then the learner was repaired while we looked at it", "own-club": "our own small program, made to repeat the faults of that test",
-            "own-boats": "our second small program, with ordinary things that a careful typing gate can take for a danger"}
+OTHERS, OURS = ("sccv", "alankar", "camera3", "dhpos", "signa", "chessclub"), ("own-club", "own-boats")
+HEAD = "| Program | Learned | Test records | New records | Cloud typist | Copies | Control visits | Seconds | Questions | Answered by a script |"
 
 
-def load(p):
-    return json.loads(p.read_text("utf8")) if p.exists() else None
+def line(top, program):
+    """The raw numbers of one program."""
+    folder = top / program
+    report, cloud = json.loads((folder / "report.json").read_text("utf8")), folder / "cloud.json"
+    if report["program"] != program:
+        PLAIN.stop("a report in this folder is of another program")
+    good = lambda part: f"{sum(t['state'] != 'notSaved' and t['openedAgain'] for t in report['tries'] if t['part'] == part)} of 5" if report["tries"] else "not reached"
+    typed = "-" if not report["published"] else "not tried"
+    if report["published"] and cloud.exists() and (said := json.loads(cloud.read_text("utf8")))["map"] == report["shas"]["map"]:
+        typed = ("yes, after a text was given" if said["given"] else "yes") if said["usable"] else "no"
+    return [program, "yes" if report["published"] else "no", good("test"), good("unseen"), typed, *(int(report[k]) for k in ("copies", "controlVisits", "seconds")),
+            int(report["given"]["allowed"]["looks"]), int((folder / "by-script").read_text())]
 
 
-KINDS = {"the box": "a box", "the save key": "a key", "a question": "a question", "the letter table": "the letters", "the way to a record": "a way through the menus", "keys that need": "keys that need a yes"}
-
-
-def kind_of(about):
-    """What a question is about, in our own words. The text of the report never goes on."""
-    return next((kind for start, kind in KINDS.items() if about.startswith(start)), "something else")
-
-
-def numbers(run):
-    r = load(pathlib.Path(run["folder"]) / "report.json") if run["folder"] else None
-    if r is None:
-        return dict(published=False, why=run["why"], saved="0 of 5, not reached", unseen="0 of 5, not reached")
-    count = lambda part: f"{sum(t["state"] != "notSaved" and t["openedAgain"] for t in r['tries'] if t['part'] == part)} of 5" if r["tries"] else "0 of 5, not reached"
-    u, g = r["understood"], r["given"]
-    cloud = load(pathlib.Path(run["folder"]) / "cloud.json")
-    cloud = cloud if cloud and cloud["map"] == r["shas"]["map"] else dict(usable=False, driver=None, why="nobody tried it")
-    return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), longestGapMs=r.get("longestGapMs"),
-                dateNotProven=sorted({f for t in r["tries"] for f in t["undated"]}), notRead=sorted({f for t in r["tries"] for f in t["notRead"]}),
-                boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),
-                understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], cloudDriver=dict(usable=cloud["usable"], commit=cloud["driver"], why=cloud["why"]) if r["published"] else None,
-                looks=g["allowed"].get("looks", 0), keysDecided=g["allowed"].get("keys", 0), keysFromAnEarlierRun=g["allowed"].get("keysGiven", 0), asks=r["ask"] and kind_of(r["ask"]["about"]),
-                givenByPerson=dict(keysToTheForm=len(g["start"]) + len(g["menu"]), keysToShowARecord=len(g["show"]), answers=len(g["answers"]), keysAllowedOnOneScreen=g["allowed"]["yes"], keysRefusedOnOneScreen=g["allowed"]["no"], names=g["names"], layout=g.get("layout", False), texts=len(g.get("texts", []))),
-                answerFilesStaged=r["staged"]["answerFiles"])
-
-
-def against(done, hand):
-    """Where a learned map differs from the one that was corrected by hand. What stands there is private, so only the place is named."""
-    got = compare(done, hand)
-    got["list"] = [{k: v for k, v in d.items() if k != "learner"} for d in got["list"]]
-    got["boxes"]["onlyLearner"] = len(got["boxes"]["onlyLearner"])
+def table(top):
+    there = {p.name for p in top.iterdir() if p.is_dir()}
+    if there != {*OTHERS, *OURS}:
+        PLAIN.stop(f"a round has exactly these eight programs: {', '.join((*OTHERS, *OURS))}")
+    got = [f"Commit `{int((top / 'COMMIT').read_text().strip(), 16):040x}`, one run for each program."]
+    for who, names in (("Six programs that other people wrote", OTHERS), ("Two small programs of our own", OURS)):
+        rows = [line(top, p) for p in names]
+        got += ["", f"{who}:", "", HEAD, "|---|---|---|---|---|---|---|---|---|---|", *[f"| {' | '.join(map(str, r))} |" for r in rows]]
     return got
 
 
-def again(mine):
-    """How often it passed when nothing changed: one line for each commit that whole rounds ran on, and the first line stays."""
-    got = {}
-    for r in mine:
-        if r.get("round"):
-            got.setdefault(r["commit"], []).append(numbers(r)["published"])
-    return [dict(commit=c, passed=f"{sum(p)} of {len(p)}") for c, p in got.items()]
-
-
-def before(name, old):
-    """What an older result file says about a program."""
-    return next((p for k in ("product", "evaluation", "practice") for p in (old or {}).get(k, []) if p["program"] == name and p.get("runs")), None)
-
-
-def program(name, runs, old=None):
-    old = before(name, old)
-    mine = [r for r in runs if r["program"] == name]
-    if not mine and old:
-        return {k: v for k, v in old.items() if k != "role"}
-    if not mine:
-        return dict(program=name, published=False, why="never run")
-    last = pathlib.Path(mine[-1]["folder"] or "none")
-    done, hand = load(last / "map.json"), load(REPO / "programs" / name / "map.json")
-    # The untouched first try is the very first run, also when it broke on a fault of our own. Beside it stands the first run that came to an end.
-    whole = next((r for r in mine if r["folder"]), mine[0])
-    first = (old["firstTry"], old["firstRunThatEnded"]) if old else (numbers(mine[0]), numbers(whole))
-    lines = old["runs"] if old else []
-    lines = lines + [dict(run=n, changed=r["changed"], commit=r.get("commit"), **{k: numbers(r)[k] for k in ("published", "saved", "unseen", "why")}) for n, r in enumerate(mine, len(lines) + 1)]
-    return dict(program=name, published=numbers(mine[-1])["published"], again=(old["again"] if old else []) + again(mine), firstTry=first[0], firstRunThatEnded=first[1], final=numbers(mine[-1]), runs=lines,
-                againstHand=against(done, hand) if done and hand else dict(why="no map was learned" if hand else "nobody made a map by hand"))
-
-
-def can_type(cloud):
-    """Older lines hold a word here, from a rule that only read the map. Only records that the driver typed count."""
-    return isinstance(cloud, dict) and cloud["usable"]
-
-
-def main():
-    runs = json.loads(pathlib.Path(sys.argv[1]).read_text("utf8"))
-    old = json.loads(pathlib.Path(sys.argv[3]).read_text("utf8")) if sys.argv[2:3] == ["--after"] else None
-    lists = dict(product=[program(p, runs, old) for p in PRODUCT], evaluation=[dict(program(p, runs, old), role="the script was made on this one" if p in MADE_ON else "sealed until the blind test of spike 2d") for p in MADE_ON + SEALED])
-    good = lambda some: f"{sum(p['published'] for p in some)} of {len(some)}"
-    usable = lambda some: f"{sum(p['published'] and can_type(p['final'].get('cloudDriver')) for p in some)} of {len(some)}"
-    out = dict(published={k: good(v) for k, v in lists.items()}, usableWithTheCloudDriver={k: usable(v) for k, v in lists.items()}, notPublished={k: [dict(program=p["program"], why=p["final"]["why"]) for p in v if not p["published"]] for k, v in lists.items()},
-               answerKey="The learner gets a copy of files/ and book/ only. Files called map, form, corrections, found or manifest are taken out of the copy, and the process ends when it opens one of them under programs/. The comparison below was made by another script after the last run. The person who wrote the learner had read the maps.",
-               **lists, practice=[dict(program(p, runs, old), role=role) for p, role in PRACTICE.items() if before(p, old) or any(r["program"] == p for r in runs)])
-    to = REPO / "docs/results/finder.json"
-    to.parent.mkdir(parents=True, exist_ok=True)
-    PLAIN.write(to, out)
-    PLAIN.say(json.dumps(out["published"]), json.dumps(out["notPublished"], ensure_ascii=False)[:1500])
-
-
 if __name__ == "__main__":
-    main()
+    PLAIN.say(*table(pathlib.Path(sys.argv[1])))

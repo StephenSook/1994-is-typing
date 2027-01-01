@@ -27,6 +27,8 @@ pub struct Try {
     pub state: State,
     /// The old program showed it after a new start.
     pub opened_again: bool,
+    /// What only the program can have shown then, as `proof` says it.
+    pub read_back: Vals,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -40,7 +42,8 @@ pub struct Verdict {
 }
 
 /// The files of a copy that only looks, when they are not as they were. They may change only into exactly the bytes that an empty visit to
-/// the form showed, and all into those of one moment. `visits`: all files at each of these moments. A file that is gone is always a change.
+/// the form on the same files showed, and all into those of one moment. `visits`: all files at each of these moments. A file that is gone is
+/// always a change.
 /// The files stand here by the hash of their bytes.
 pub fn strayed(first: &Hashes, now: &Hashes, visits: &[Hashes]) -> Vec<String> {
     let changed = |to: &Hashes| -> Vec<String> {
@@ -55,7 +58,7 @@ pub type Hashes = BTreeMap<String, String>;
 /// `earlier`: the values of every try before the last five, of any kind, by the boxes of the map.
 pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
     let part = |p: Part| tries.iter().filter(move |t| t.part == p);
-    let good = |t: &&Try| t.state != State::NotSaved && t.opened_again && !t.values.is_empty();
+    let good = |t: &&Try| t.state != State::NotSaved && t.opened_again && !t.read_back.is_empty() && !t.values.is_empty();
     let count = |p: Part| {
         let different: BTreeSet<&Vals> = part(p).filter(good).map(|t| &t.values).collect();
         (different.len(), part(p).count())
@@ -75,6 +78,10 @@ pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
         unseen.0 >= RECORDS && unseen.0 == unseen.1,
         format!("{} of {} new records it never saw were found and seen again", unseen.0, unseen.1.max(RECORDS)),
     );
+    // A program that shows the same words every time shows no record.
+    let back: BTreeSet<(&String, &String)> = tries.iter().filter(good).flat_map(|t| &t.read_back).collect();
+    let two = back.iter().zip(back.iter().skip(1)).any(|(a, b)| a.0 == b.0);
+    need(two, "no value that the program showed again by itself was different in two records".into());
     let same = |u: &Vals, e: &Vals| u.iter().all(|(k, v)| e.get(k).map_or("", String::as_str) == v);
     let tested = || part(Part::Test).map(|t| &t.values);
     let repeated = part(Part::Unseen).any(|u| earlier.iter().chain(tested()).any(|e| same(&u.values, e)));

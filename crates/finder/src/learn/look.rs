@@ -64,8 +64,6 @@ pub struct Around {
     pub boxes: Vec<super::keys::Filled>,
     /// The last screen before a window can have opened over the form.
     pub under: Option<Under>,
-    /// What a person typed on the way, and where.
-    pub private: super::private::Private,
 }
 
 /// A screen of the form, and its boxes that were proven to hold our own text there, each as a whole.

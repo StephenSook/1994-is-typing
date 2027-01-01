@@ -1,128 +1,55 @@
 //! Answers the questions of `learn/`, one line of JSON at a time. All decisions are in the library. This only opens files.
 
-use contract::{BookSource, BookTable, FormMap, Reader, Vals};
-use finder::learn::private::Private;
-use finder::learn::{cue, evidence, gate, invent, keys, look, map, names, place, proof, question, saved};
-use finder::table;
+use contract::Table;
+use finder::learn::ask::{self, Folders, letters, out, whole};
+use finder::learn::{cue, evidence, look, place, private};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 #[derive(Deserialize)]
-#[serde(tag = "op", rename_all = "snake_case", rename_all_fields = "camelCase", deny_unknown_fields)]
+#[serde(untagged)]
 enum Ask {
+    Ours(Box<Ours>),
+    Both(Box<ask::Ask>),
+}
+
+/// The questions that only `learn/` asks.
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+enum Ours {
     Look {
         frame: look::Frame,
         table: String,
         #[serde(default)]
-        around: look::Around,
-    },
-    May {
-        frame: look::Frame,
-        table: String,
-        press: keys::Press,
-        #[serde(default)]
-        around: look::Around,
-        /// What was seen of the form so far. Without it no typed letter goes in.
-        #[serde(default)]
-        form: Box<place::Form>,
-        #[serde(default)]
-        text: Option<Box<place::Text>>,
-        /// A person gave this key for the way to the form, or as an answer.
-        #[serde(default)]
-        given: bool,
-    },
-    /// Does this place show exactly what was typed, and nothing that the program put there?
-    Shows {
-        before: look::Frame,
-        frame: look::Frame,
-        table: String,
-        at: look::At,
-        typed: String,
+        around: Box<look::Around>,
     },
     /// The same lines without what a person typed on the way.
     Hide {
         lines: Vec<String>,
         texts: Vec<String>,
     },
-    Value {
-        want: invent::Want,
-        seed: u32,
-        way: u32,
-    },
-    LetterTable {
-        folder: PathBuf,
-        help: Vec<PathBuf>,
-        screens: Vec<String>,
-    },
     Landed {
-        before: PathBuf,
-        after: PathBuf,
+        before: String,
+        after: String,
         table: String,
         file: Option<String>,
         typed: BTreeMap<String, String>,
     },
-    Causes {
-        table: String,
-        file: String,
-        row: u32,
-        one: PathBuf,
-        two: PathBuf,
-        changed: Vec<(String, PathBuf, u32)>,
-    },
-    /// Kinds and sizes of the columns, the possible keys, and values that stand in every row. Never a value.
-    Columns {
-        folder: PathBuf,
-        table: String,
-        file: String,
-        row: u32,
-        typed: Vec<String>,
-    },
     /// Values the shop used before, to be typed and never written down.
     Borrow {
-        folder: PathBuf,
+        folder: String,
         table: String,
         label: String,
         slots: usize,
     },
-    Old {
-        folder: PathBuf,
-        table: String,
-        texts: Vec<String>,
-    },
-    Mine {
-        before: PathBuf,
-        after: PathBuf,
-        table: String,
-        file: String,
-        row: u32,
-    },
-    Taken {
-        folder: PathBuf,
-        table: String,
-        value: String,
-    },
     NextNumber {
-        folder: PathBuf,
+        folder: String,
         table: String,
         value: String,
-    },
-    Names {
-        boxes: Vec<(Option<String>, (u8, u8, u8))>,
-        fixes: Vec<names::Fix>,
-    },
-    Print {
-        frame: look::Frame,
-        table: String,
-        holes: Vec<(u8, u8, u8)>,
-    },
-    Title {
-        frame: look::Frame,
-        table: String,
-        first: (u8, u8, u8),
-        covered: Vec<(u8, u8, u8)>,
     },
     Words {
         moment: cue::Moment,
@@ -135,49 +62,9 @@ enum Ask {
         holes: Vec<(u8, u8, u8)>,
         table: String,
     },
-    Build {
-        seen: Box<map::Seen>,
-        before: PathBuf,
-        afters: Vec<PathBuf>,
-    },
-    ReadBox {
-        frame: look::Frame,
-        table: String,
-        rule: Box<contract::BoxRule>,
-    },
-    /// The one proof about a record. It gets raw things, and no conclusions.
-    Proof {
-        map: Box<FormMap>,
-        before: PathBuf,
-        after: PathBuf,
-        asked: Vals,
-        run: proof::Run,
-        again: Option<(proof::Run, look::Frame)>,
-    },
-    Understood {
-        folder: PathBuf,
-        table: String,
-        file: String,
-        known: BTreeSet<String>,
-    },
-    Question {
-        open: Vec<question::Open>,
-    },
-    /// What changed in a copy that only looks, and is not what an empty visit leaves.
-    Strayed {
-        first: gate::Hashes,
-        now: gate::Hashes,
-        visits: Vec<gate::Hashes>,
-    },
-    Publish {
-        tries: Vec<gate::Try>,
-        earlier: Vec<Vals>,
-    },
 }
 
-type Failed = Box<dyn std::error::Error>;
-
-fn files(folder: &Path) -> Result<evidence::Files, Failed> {
+fn files(folder: &Path) -> Result<evidence::Files, Box<dyn std::error::Error>> {
     let mut got = evidence::Files::new();
     let mut todo = vec![folder.to_path_buf()];
     while let Some(dir) = todo.pop() {
@@ -202,21 +89,25 @@ fn files(folder: &Path) -> Result<evidence::Files, Failed> {
     Ok(got)
 }
 
-fn letters(name: &str) -> Result<text::Table, Failed> {
-    text::Table::by_name(name).ok_or_else(|| format!("no letter table {name}").into())
+/// Real folders, read again for each question.
+struct Disk;
+
+impl Folders for Disk {
+    fn files(&self, folder: &str) -> Result<Cow<'_, evidence::Files>, String> {
+        files(Path::new(folder)).map(Cow::Owned).map_err(|e| e.to_string())
+    }
+    fn tables(&self, folder: &str, letters: &str) -> Result<Cow<'_, [Table]>, String> {
+        Ok(Cow::Owned(evidence::tables(&*self.files(folder)?, letters)))
+    }
 }
 
-fn whole(f: &look::Frame) -> Result<(), Failed> {
-    if f.whole() { Ok(()) } else { Err("the screen is not whole".into()) }
-}
-
-fn one_table(folder: &Path, table: &str, file: &str) -> Result<contract::Table, Failed> {
-    evidence::tables(&files(folder)?, table).into_iter().find(|t| t.file == file).ok_or_else(|| "the table cannot be read".into())
-}
-
-fn answer(ask: Ask) -> Result<Value, Failed> {
+fn answer(ask: Ask) -> Result<Value, String> {
+    let ask = match ask {
+        Ask::Both(ask) => return ask.answer(&Disk),
+        Ask::Ours(ask) => *ask,
+    };
     Ok(match ask {
-        Ask::Look { frame, table, around } => {
+        Ours::Look { frame, table, around } => {
             whole(&frame)?;
             let t = letters(&table)?;
             let here = frame.here(&t);
@@ -232,138 +123,31 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
                 "answers": around.before.filter(|b| b.whole() && b.rows == frame.rows).map(|b| frame.answers(&t, &b)).unwrap_or_default(),
             })
         }
-        Ask::May { frame, table, press, around, form, text, given } => {
-            whole(&frame)?;
-            json!({ "refused": place::may(&frame, &letters(&table)?, &press, &around, &form, text.as_deref(), given).err() })
+        Ours::Landed { before, after, table, file, typed } => {
+            out(evidence::landed(&Disk.tables(&before, &table)?, &Disk.tables(&after, &table)?, file.as_deref(), &typed))?
         }
-        Ask::Shows { before, frame, table, at, typed } => {
-            whole(&before)?;
-            whole(&frame)?;
-            if at.0 >= frame.rows.min(before.rows) || at.1 + at.2 > contract::Rows::COLS {
-                return Err("this place is not on the screen".into());
-            }
-            json!({ "shows": place::shows(&before, &frame, &letters(&table)?, at, &typed) })
-        }
-        Ask::Value { want, seed, way } => json!({ "value": invent::value(&want, seed, way) }),
-        Ask::LetterTable { folder, help, screens } => {
-            let all = files(&folder)?;
-            let tables = evidence::tables(&all, "cp437")
-                .into_iter()
-                .filter_map(|t| {
-                    Some(BookTable { file: t.file, reader: Reader::Dbf, key_column: t.columns.first()?.name.clone(), layout: None })
-                })
-                .collect();
-            let help = help.iter().map(std::fs::read).collect::<Result<Vec<_>, _>>()?;
-            let help: Vec<&[u8]> = help.iter().map(Vec::as_slice).collect();
-            let screens: Vec<Vec<u8>> = screens
-                .iter()
-                .map(|s| (0..s.len() / 2).filter_map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).ok()).collect())
-                .collect();
-            let screens: Vec<&[u8]> = screens.iter().map(Vec::as_slice).collect();
-            let book = BookSource { files: all, tables, storage_table: String::new() };
-            match table::find(table::Samples { book: Some(book), help: &help, screens: &screens, ..Default::default() }, table::PORTUGUESE)
-            {
-                table::Answer::Proven { table, .. } => json!({ "proven": table.name() }),
-                table::Answer::Ask { question, .. } => {
-                    json!({ "ask": question.choices.iter().map(|c| c.table.name()).collect::<Vec<_>>() })
-                }
-                table::Answer::Unknown => json!({ "unknown": true }),
-            }
-        }
-        Ask::Landed { before, after, table, file, typed } => {
-            let (a, b) = (files(&before)?, files(&after)?);
-            json!({
-                "landed": evidence::landed(&evidence::tables(&a, &table), &evidence::tables(&b, &table), file.as_deref(), &typed),
-                "changed": evidence::changed_files(&a, &b),
-            })
-        }
-        Ask::Causes { table, file, row, one, two, changed } => {
-            let get = |dir: &Path, n: u32| -> Result<contract::Row, Failed> {
-                one_table(dir, &table, &file)?
-                    .rows
-                    .into_iter()
-                    .find(|r| r.number == n && !r.deleted)
-                    .ok_or_else(|| "the row is missing".into())
-            };
-            let changed = changed.into_iter().map(|(b, d, n)| Ok((b, get(&d, n)?))).collect::<Result<Vec<_>, Failed>>()?;
-            serde_json::to_value(evidence::causes(&get(&one, row)?, &get(&two, row)?, &changed))?
-        }
-        Ask::Columns { folder, table, file, row, typed } => {
-            let t = one_table(&folder, &table, &file)?;
-            json!({ "columns": t.columns, "key": evidence::key_column(&t, row, &typed), "rows": t.rows.len(), "live": t.live().count() })
-        }
-        Ask::Borrow { folder, table, label, slots } => {
-            json!({ "values": evidence::borrow(&evidence::tables(&files(&folder)?, &table), &label, slots) })
-        }
-        Ask::Hide { lines, texts } => {
-            let private = Private { texts, ..Private::default() };
-            json!({ "lines": lines.iter().map(|l| private.line(l)).collect::<Vec<_>>() })
-        }
-        Ask::Old { folder, table, texts } => json!({ "old": evidence::old_values(&evidence::tables(&files(&folder)?, &table), &texts) }),
-        Ask::Mine { before, after, table, file, row } => {
-            let old = evidence::tables(&files(&before)?, &table);
-            let new = evidence::tables(&files(&after)?, &table);
-            json!({ "values": evidence::mine(&old, &new, &file, row).ok_or("this row is not ours")? })
-        }
-        Ask::Taken { folder, table, value } => json!({ "taken": evidence::taken(&evidence::tables(&files(&folder)?, &table), &value) }),
-        Ask::NextNumber { folder, table, value } => {
-            json!({ "next": evidence::next_number(&evidence::tables(&files(&folder)?, &table), &value) })
-        }
-        Ask::Names { boxes, fixes } => serde_json::to_value(names::name(&boxes, &fixes))?,
-        Ask::Print { frame, table, holes } => {
-            whole(&frame)?;
-            json!({ "print": map::screen_print(&frame, &letters(&table)?, &holes) })
-        }
-        Ask::Title { frame, table, first, covered } => {
-            whole(&frame)?;
-            json!({ "title": map::title(&frame, &letters(&table)?, first, &covered) })
-        }
-        Ask::Words { moment, table } => {
+        Ours::Borrow { folder, table, label, slots } => json!(evidence::borrow(&Disk.tables(&folder, &table)?, &label, slots)),
+        Ours::Hide { lines, texts } => json!(lines.iter().map(|l| private::line(l, &texts)).collect::<Vec<_>>()),
+        Ours::NextNumber { folder, table, value } => json!(evidence::next_number(&Disk.tables(&folder, &table)?, &value)),
+        Ours::Words { moment, table } => {
             moment.on.iter().chain(&moment.before).chain(&moment.gone).try_for_each(whole)?;
-            serde_json::to_value(cue::words(&moment, &letters(&table)?))?
+            out(cue::words(&moment, &letters(&table)?))?
         }
-        Ask::Line { form, on, cue, holes, table } => {
+        Ours::Line { form, on, cue, holes, table } => {
             on.iter().chain([&form]).try_for_each(whole)?;
-            json!({ "line": cue::line(&form, &on, &cue, &holes, &letters(&table)?) })
+            json!(cue::line(&form, &on, &cue, &holes, &letters(&table)?))
         }
-        Ask::Build { seen, before, afters } => {
-            let afters = afters.iter().map(|d| files(d)).collect::<Result<Vec<_>, _>>()?;
-            serde_json::to_value(map::build(*seen, &files(&before)?, &afters)?)?
-        }
-        Ask::ReadBox { frame, table, rule } => {
-            whole(&frame)?;
-            json!({ "shown": saved::read_box(&frame, &letters(&table)?, &rule, 0) })
-        }
-        Ask::Proof { map, before, after, asked, run, again } => {
-            let runs = [Some(&run), again.as_ref().map(|a| &a.0)].into_iter().flatten();
-            let screens = runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last));
-            screens.chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
-            serde_json::to_value(proof::prove(&proof::Raw {
-                map: &map,
-                before: &files(&before)?,
-                after: &files(&after)?,
-                asked: &asked,
-                run: &run,
-                again: again.as_ref().map(|(run, form)| (run, form)),
-            }))?
-        }
-        Ask::Understood { folder, table, file, known } => {
-            serde_json::to_value(evidence::understood(&one_table(&folder, &table, &file)?.columns, 1, &known))?
-        }
-        Ask::Question { open } => json!({ "ask": question::best(&open) }),
-        Ask::Strayed { first, now, visits } => json!({ "strayed": gate::strayed(&first, &now, &visits) }),
-        Ask::Publish { tries, earlier } => serde_json::to_value(gate::publish(&tries, &earlier))?,
     })
 }
 
-fn main() -> Result<(), Failed> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut out = std::io::stdout().lock();
     for line in std::io::stdin().lock().lines() {
         // The number of the question goes back with its answer, so that an answer can never be taken for another one.
         let mut ask = serde_json::from_str::<Value>(&line?)?;
         let id = ask.as_object_mut().and_then(|a| a.remove("id")).ok_or("a question without its number")?;
-        let got = serde_json::from_value::<Ask>(ask).map_err(|_| Failed::from("a question of the wrong shape")).and_then(answer);
-        let got = got.unwrap_or_else(|e| json!({ "error": e.to_string() }));
+        let got = serde_json::from_value::<Ask>(ask).map_err(|_| "a question of the wrong shape".to_owned()).and_then(answer);
+        let got = got.unwrap_or_else(|e| json!({ "error": e }));
         writeln!(out, "{}", json!({ "id": id, "got": got }))?;
         out.flush()?;
     }

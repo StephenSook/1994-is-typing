@@ -25,7 +25,7 @@ export interface Pressed { on: Frame; press: Press; from?: string }
 export interface Run { steps: Pressed[]; last: Frame | null }
 /** Why a key stays out. `allow`: nobody allowed this key on exactly this screen. `walk`: only the cursor can tell. The names of `No` in
  * crates/finder/src/learn/place.rs. */
-export type No = { kind: 'allow'; why: { screen: string; lines: string[] } } | { kind: 'ended' | 'unknown' | 'walk' | 'nothing' | 'differs'; why: string };
+export type No = { kind: 'allow'; why: { screen: string } } | { kind: 'ended' | 'unknown' | 'walk' | 'nothing' | 'differs'; why: string };
 /** The keys that a map can hold. */
 export type KeyName = Extract<KeyStep['press'], { key: string }>['key'];
 export type Press = { key: string } | { command: string } | { typed: string };
@@ -45,13 +45,13 @@ export interface Landed { file: string; row: number; alive: number; dead: number
 export interface Column { name: string; type: string; len: number; places: number }
 export interface Place { at: number; len: number }
 export interface Bytes { record: Place; columns: Record<string, Place>; bytes: number[]; differ: Place[] | null }
-export interface Named { key: string; oldLabel: string; label: string; at: At; byPerson: boolean }
+export interface Named { key: string; oldLabel: string; label: string; at: At }
 /** What the checker says about a record. Nobody else says that one is saved.
  * `savedDateNotProven`: the record is in the file, and the program wrote a date by itself. We do not see its clock, so nobody can prove the date. */
 export type State = 'saved' | 'savedDateNotProven' | 'notSaved';
 /** `notRead`: files that the save changed and that nobody has read as a whole. */
-export interface Proof { state: State; undated?: string[]; notRead?: string[]; why: string | null; openedAgain: boolean }
-export interface Try { part: 'test' | 'unseen'; values: Vals; map: string; state: State; openedAgain: boolean }
+export interface Proof { state: State; undated?: string[]; notRead?: string[]; why: string | null; openedAgain: boolean; /** the values that the new start showed by itself */ readBack: Vals }
+export interface Try { part: 'test' | 'unseen'; values: Vals; map: string; state: State; openedAgain: boolean; readBack: Vals }
 export interface Verdict { published: boolean; why: string[]; test: [number, number]; unseen: [number, number] }
 export interface Understood { bytes: number; of: number; unknown: Place[] }
 export interface Seen {
@@ -87,12 +87,12 @@ export interface Questions {
   proven: [{ typed: string; stored: string; shown: string }, string];
   required: [{ empty: boolean; stopped: boolean; kind: string }, boolean];
   bytes: [{ folder: string; file: string; row: number; other?: string }, Bytes];
-  names: [{ boxes: [label: string | null, at: At][]; fixes: never[] }, Named[]];
+  names: [{ boxes: [label: string | null, at: At][] }, Named[]];
   print: [{ frame: Frame; table: string; holes: At[] }, string];
   title: [{ frame: Frame; table: string; first: At; covered: At[] }, Seen['title'] | null];
   build: [{ seen: Seen; before: string; afters: string[] }, { map: FormMap; form: Form; problems: string[] }];
   read_box: [{ frame: Frame; table: string; rule: BoxRule }, string | null];
-  proof: [{ map: FormMap; before: string; after: string; asked: Vals; run: Run; again: [run: Run, empty: Frame] | null }, Proof];
+  proof: [{ map: FormMap; before: string; after: string; asked: Vals; run: Run; again: [run: Run, empty: Frame, folder: string] | null }, Proof];
   strayed: [{ first: Hashes; now: Hashes; visits: Hashes[] }, string[]];
   understood: [{ folder: string; file: string; known: string[] }, Understood];
   publish: [{ tries: Try[]; earlier: Vals[] }, Verdict];

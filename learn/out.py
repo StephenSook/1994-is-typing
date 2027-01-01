@@ -8,7 +8,7 @@ password, or it is an old value of the shop. What counts as such a text in a lin
     TWO letters    are hidden where they stand as a word of their own.
     THREE or more  are hidden with the whole word around them, also in capitals, cut off, or as a part of four letters.
 """
-import argparse, contextlib, fcntl, json, os, pathlib, re, sys, threading, traceback
+import argparse, contextlib, json, os, pathlib, re, sys, threading, traceback
 
 # The names of the keys in the contract.
 KEYS = {"Enter", "Esc", "Tab", "Backspace", "Insert", "Delete", "Home", "End", "PageUp", "PageDown", "Up", "Down", "Left", "Right", "CtrlW", "CtrlEnter", "CtrlEnd", *(f"F{n}" for n in range(1, 11))}
@@ -16,7 +16,6 @@ KEYS = {"Enter", "Esc", "Tab", "Backspace", "Insert", "Delete", "Home", "End", "
 # These fields stay word for word, because a program or a person looks them up again. Why no private text can stand in them:
 AS_IS = {
     "program": "the name that a person gave to the program with --id",
-    "form": "the name that a person gave to the form with --form",
     "start": "names of keys. `placeholders` put a name in the place of every text before the first line was written",
     "menu": "the same",
     "show": "the same, or the name of a box",
@@ -25,7 +24,6 @@ AS_IS = {
     "state": "one of two words of ours",
     "sha": "a hash of the files that were there before anything was typed",
     "shas": "hashes of the form and of the map, and `exact` looked through both of them",
-    "screen": "the name of a screen in the list of keys. Where a private text can stand on it, a secret of the run is in the hash",
 }
 # The same for the form and the map. They go out exactly as they were tested, or not at all.
 TESTED = {
@@ -52,12 +50,6 @@ class Private(Exception):
 class Out:
     def __init__(self, brain=None):
         self.make, self.brain, self.held, self.lock = brain, None, [], threading.RLock()
-        self.new_start()
-
-    def new_start(self):
-        """Every start has its own secret, and it goes into the name of each screen with a private text on it. So no yes of an earlier start
-        counts there. The old answers stay in the list, because they were given and are counted."""
-        self.salt = os.urandom(16).hex()
 
     # ---- what is private ----
     def hold(self, text):
@@ -83,7 +75,7 @@ class Out:
         with self.lock:
             try:
                 self.brain = self.brain or self.make()
-                return self.brain("hide", lines=lines, texts=texts)["lines"]
+                return self.brain("hide", lines=lines, texts=texts)
             except Exception:
                 with contextlib.suppress(Exception):
                     self.close()
@@ -132,14 +124,6 @@ class Out:
         if self.clean(thing, TESTED) != thing:
             raise Private(f"a text that a person typed, or an old value of the shop, stands in {path.name}")
         self.put(path, raw)
-
-    @contextlib.contextmanager
-    def alone(self, path):
-        """One program at a time. The file stays empty."""
-        self.put(path, b"", new=False)
-        with open(path, "rb") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            yield
 
     # ---- the terminal ----
     def say(self, *lines):

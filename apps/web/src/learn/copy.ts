@@ -62,7 +62,7 @@ export class Copy {
   private opened: Frame[] = [];
   /** Boxes begun, the disk when the last one began, and whether a file changed since the one before. */
   private had: At[] = [];
-  private mark = '';
+  private mark?: string;
   private wrote = false;
   /** Every screen since the last key. */
   private since: Frame[] = [];
@@ -78,7 +78,7 @@ export class Copy {
   private typed: string[] = [];
   private keys: string[] = [];
   private f!: Screen;
-  private disk = '';
+  private disk?: string;
   /** Every key with the screen that it went in on. This is the evidence, and nobody here draws a conclusion from it. */
   private steps: Pressed[] = [];
   /** The last text that went into each place. */
@@ -119,7 +119,7 @@ export class Copy {
     this.f = this.pc.screen();
     this.since = [...this.since.slice(-11), this.frame];
     const disk = pc.disk();
-    if (this.disk && disk !== this.disk) this.note({ t: 'disk' });
+    if (this.disk !== undefined && disk !== this.disk) this.note({ t: 'disk' });
     // The first look counts too: a program can change its files before it shows anything.
     if (!this.saves && disk !== this.disk) {
       this.start ??= await hashes(this.files);
@@ -405,7 +405,6 @@ export class Copy {
     const seen: At[] = [];
     const trail: Step[] = [];
     let last: { at: At; idea: string } | undefined;
-    let maybe: Known | undefined;
     let saved = false;
     const name = (at: At, whose: Whose, value: string, how: string) => `${at.join()}|${whose}|${whose === 'ours' ? value : how}`;
     const done = (end: string): Walked => ({ known, broke: [...broke], trail, end, form: this.form! });
@@ -481,8 +480,7 @@ export class Copy {
           } else {
             const [one, next] = await oneBox(at, now.label, now.content ?? '');
             now = next;
-            if (now.what === 'window') maybe = one;
-            else known.push(one);
+            known.push(one);
           }
           // The whole form can come after the first box.
           if (seen.length === 1) { if (this.moved(first) > 200) this.grow(); }
@@ -497,22 +495,8 @@ export class Copy {
           await this.still(120);
           if (seen.length <= 1) this.grow(); // the rest of the form comes after a first question
           now = this.look(before);
-        } else if (now.what === 'window') {
-          // A list or a message over the form. Enter takes its line. When that leads on, the box is done.
-          before = this.frame;
-          await this.press('Enter', 120);
-          event('window', {});
-          now = this.look(before);
-          if (maybe) {
-            const { at, whose, value, how } = maybe;
-            if (now.what === 'box' && !equal(now.here!, at)) known.push(maybe);
-            else {
-              broke.add(name(at, whose, value, how));
-              if (now.what === 'box') seen.splice(seen.findIndex((s) => equal(s, at)), 1);
-            }
-            maybe = undefined;
-          } else if (trail.slice(-3).filter((t) => t.kind === 'window').length === 3) return done('windows that do not go away');
-        } else if (now.what === 'answers') throw new Stuck('the program shows a row of answers, and this page does not choose in one');
+        } else if (now.what === 'window' && !saved) throw new Stuck('a window came over the form, and this page does not read one');
+        else if (now.what === 'answers') throw new Stuck('the program shows a row of answers, and this page does not choose in one');
         else return done(saved ? 'saved' : 'nothing we know');
         last = undefined;
       }
@@ -605,13 +589,13 @@ export class Copy {
     return extra;
   }
   /** After a new start: the way to a saved record. The key goes into its own box once. */
-  async reopen(plan: Plan, by: 'key' | 'last', keyBox: string | undefined, key: string | undefined) {
+  async reopen(plan: Plan, keyBox: string | undefined, key: string | undefined) {
     let typed = false;
     this.saves = false;
     this.step = 'a look at a saved record';
     const typeKey = async () => {
       const here = this.boxHere(plan);
-      if (by !== 'key' || typed || !key || !here || here === 'pass' || here.key !== keyBox) return;
+      if (typed || !key || !here || here === 'pass' || here.key !== keyBox) return;
       this.form = plan.opened;
       this.opened = plan.opened ? [plan.opened] : [];
       await this.type(here.at, key, keyBox);

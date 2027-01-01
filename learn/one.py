@@ -3,7 +3,7 @@
 Rules of general use only. No name of a program, no word of one, no place on one screen stands here.
 What is written down is private to the shop, and stays in its folder.
 """
-import json, os, pathlib, re, subprocess, sys, threading, time
+import json, os, re, subprocess, sys, threading, time
 
 import ask
 from box import REPO, Gone, Hands
@@ -12,7 +12,6 @@ sys.path.append(str(REPO / "spikes/2a"))  # `hands` stands beside this file in t
 from hands import TICKS
 
 BRAIN = os.environ.get("LEARN_BRAIN") or REPO / "target" / "debug" / "learn"
-SCREENS = os.environ.get("LEARN_SCREENS") == "1"  # whole screens can hold old records: only for work on the learner, only outside the repo
 IN_A_BOX = ["Enter", "Backspace", "End"]  # one look at a form can settle them, each with its own yes
 LAST_KEYS = ["Enter", "PageDown", "F10", "F2", "CtrlEnd", "CtrlW", "Esc"]  # some programs write a line when it is left
 
@@ -53,7 +52,7 @@ class Asked(Stuck):
 
     def __init__(self, text, answers):
         super().__init__(MUST_READ + text)
-        self.open = ask.question("program", answers, ["how to go on after this question"], words=text)
+        self.open = ask.question("program", answers, words=text)
 
 
 class Brain:
@@ -95,10 +94,12 @@ BOX = re.compile(r"\{([a-z0-9]+(?:-[a-z0-9]+)*)\}")
 def placeholders(where, steps, texts):
     """A text that a person gave can be a password. From here on only its place in the row of keys is known: ={start-1}.
 
-    ={last-name} on the way to a saved record is no text of a person. It stands for what the record holds in the box last-name."""
+    @last-name on the way to a saved record is no text of a person. It stands for what the record holds in the box last-name."""
     got = []
     for n, step in enumerate(steps, 1):
-        if step.startswith("=") and not (where == "show" and BOX.fullmatch(step[1:])):
+        if where == "show" and step.startswith("@"):
+            step = f"={{{step[1:]}}}"
+        elif step.startswith("="):
             if not step[1:]:
                 raise NotLearned(f"key {n} of {where} is an empty text")
             texts[f"{where}-{n}"] = step[1:]
@@ -133,7 +134,7 @@ class Copy:
     way, opened = (), ()  # the screens before the form opened, and the form as it opened
     had, mark, wrote = (), 0, False  # boxes begun, files changed when the last one began, and whether a file changed since then
     values = {}  # the record that this copy looks for
-    answering = moved_on = False
+    moved_on = False
     step = None  # the save, or the leaving after it. A yes counts for one step only
     alone = None  # the form as it was last seen with nothing over it, and its boxes that held our own text there
     saves = True  # may this copy change a file? A copy that only looks ends at the first change that an empty visit does not make too
@@ -141,8 +142,6 @@ class Copy:
     def __init__(self, setup, out):
         self.s, self.out, self.brain, self.idle, self.keys, self.t0, self.typed = setup, out, Brain(), set(setup.idle), [], time.time(), []
         self.since, self.calm = [], False  # every screen since the last key, and whether we looked long enough at the last one
-        self.into = None  # the place that a private text is going into right now
-        self.hidden = {}  # where a private text shows: place -> what stands in front of it, and what it shows
         self.entered, self.run = {}, []  # the last text of each place, and every key with the screen it went in on: for the proof
         setup.seen.append(self.entered)
         self.form, self.ours, self.shown, self.stood, self.tried, self.split, self.path = None, {}, {}, {}, None, 0, 0
@@ -162,22 +161,6 @@ class Copy:
     def note(self, what, **more):
         self.s.private.add(self.out / "trail.jsonl", {"t": round(time.time() - self.t0, 2), "what": what, **more})
 
-    # ---- what nobody may write down ----
-    def front(self, at, frame):
-        """What stands in front of a place in its line, without a clock."""
-        return bytes(0 if at[0] * 80 + i in self.idle else b for i, b in enumerate(cells(frame)[at[0] * 80 : at[0] * 80 + at[1]]))
-
-    def hide(self, at, start):
-        """The cells of this place that really changed since `start`, when a private text went in, are hidden from now on."""
-        (r, c, n), now, was = at, self.raw(at), cells(start)[at[0] * 80 + at[1] : at[0] * 80 + at[1] + at[2]]
-        wide = max((i + 1 for i in range(n) if now[i] != was[i]), default=0)
-        if wide and self.front(at, start) == self.front(at, self.f):
-            self.hidden[(r, c)] = (wide, self.front(at, self.f), now[:wide])
-
-    def places(self):
-        """Where a private text still stands, or can stand: the place shows the same as then, or the same words stand in front of it."""
-        return [[r, c, n] for (r, c), (n, front, shown) in self.hidden.items() if self.raw([r, c, n]) == shown or (front.strip(b"\0 ") and self.front([r, c, n], self.f) == front)]
-
     # ---- look ----
     def still(self, quiet=0.1, limit=6.0):
         for _ in range(12):
@@ -190,17 +173,12 @@ class Copy:
         self.since = [*self.since[-11:], f]
         if not self.saves and (f["changes"] or len(self.since) == 1) and (more := self.damage()):
             raise Stuck(f"{', '.join(more)} changed while this copy only looked, so this copy is not used any more")
-        if SCREENS:
-            rows = self.brain("look", frame=f, table=self.s.table)["lines"]
-            for r, c, n in [*self.places(), *([self.into] if self.into else [])]:
-                rows[r] = rows[r][:c] + "*" * n + rows[r][c + n :]
-            self.s.private.add(self.out / "screens.txt", f"[{time.time() - self.t0:.1f}] cursor {f['cursor']}\n" + "\n".join(f"{n:2d}|{x.rstrip()}" for n, x in enumerate(rows) if x.strip()))
         return f
 
     def damage(self):
         """The files that are not as they were, and not exactly as an empty visit to the form leaves them. A file that the program is writing
         again with the same bytes looks changed until the last one is there, so what differs is looked at once more."""
-        more = lambda: self.brain("strayed", **self.hands("contents"), visits=self.s.visits)["strayed"]
+        more = lambda: self.brain("strayed", **self.hands("contents"), visits=self.s.visits)
         return more() and (time.sleep(PAUSE) or more())
 
     def around(self):
@@ -208,8 +186,7 @@ class Copy:
         ours = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
         step = self.step or ("a look at a saved record" if not self.saves else "the form" if self.opened else "the way to the form")
         return dict(before=self.form, ours=ours, moving=sorted(self.idle), since=self.since, yes=self.s.allowed.yes(), step=step,
-                    under=self.alone and dict(screen=self.alone[0], ours=self.alone[1]),
-                    private=dict(places=self.places(), texts=self.s.private.texts(), salt=self.s.private.salt))
+                    under=self.alone and dict(screen=self.alone[0], ours=self.alone[1]))
 
     def raw(self, at):
         r, c, n = at
@@ -228,7 +205,7 @@ class Copy:
             for piece in (p.strip() for p in re.split(r"[\u2500-\u259f|]| {2,}", a)):
                 if len(re.findall(r"[^\W\d_]", piece)) >= 5 and not re.search(r"\d", piece) and (before is self.f or piece not in b) and not self.has_typed(piece):
                     found.append(piece)
-        hides = self.brain("old", folder=self.s.home, table=self.s.table, texts=found)["old"]
+        hides = self.brain("old", folder=self.s.home, table=self.s.table, texts=found)
         return max((f for f, h, c in zip(found, hides, self.s.private.clean(found)) if not h and f == c), key=len, default=None)
 
     def has_typed(self, piece):
@@ -251,7 +228,7 @@ class Copy:
         that will be tried on this same screen, so a person can settle them in the same look. `given` can be a question to the screen of this
         moment: an answer of a person belongs to one question, and another one can stand there by now."""
         form = dict(way=list(self.way), opened=list(self.opened), had=[list(b) for b in self.had[:-1]], wrote=self.wrote)
-        may = lambda: self.brain("may", frame=self.f, table=self.s.table, press=press, around=around(), form=form, text=text, given=given() if callable(given) else given)["refused"]
+        may = lambda: self.brain("may", frame=self.f, table=self.s.table, press=press, around=around(), form=form, text=text, given=given() if callable(given) else given)
         boxes = [] if "typed" in press else [dict(at=list(at), start=a, done=b, typed=t) for at, (a, b, t) in self.filled_with.items()]
         around = lambda: dict(self.around(), boxes=boxes)
         no = may()
@@ -315,8 +292,6 @@ class Copy:
     def press(self, name, quiet=0.1, at=None, given=False, also=()):
         """One key. With `at` it is Enter for a box, also an empty one: the box is proven again on every screen that the key could meet,
         because Enter alone can take a line of a menu. `given`: a person gave this key for the way, or as an answer."""
-        if self.answering:
-            self.steps.append((name, self.f))
 
         def may():
             # Just behind a full box the place can already belong to something else. There the key is asked about like everywhere.
@@ -330,20 +305,13 @@ class Copy:
 
     def command(self, letter, quiet=0.1, name=None, given=False):
         """One letter as an answer or a choice of a menu. `name` stands for it in every record when a person gave it."""
-        if self.answering:
-            self.steps.append((f"={letter}", self.f))
         name = name or letter
         if name != letter:
             self.s.private.hold(letter)
-            self.into = [*self.f["cursor"], 1]
         self._send(lambda: self._yes({"command": letter}, name, given=given), "key", {"command": letter}, byte=self.s.byte(letter))
         self.keys.append(f"={name}")
         self.note("answer", letter=name)
-        self.still(quiet)
-        if name != letter:
-            self.hide([*self.sent_on["cursor"], 1], self.sent_on)
-            self.into = None
-        return self.f
+        return self.still(quiet)
 
     def begin(self, at):
         """The next box. Did a file change since the last one began? That is how a form looks that is over."""
@@ -385,7 +353,6 @@ class Copy:
         `ours`: the learner invented this text itself. Every other text is private from its first letter on."""
         if not ours:
             self.s.private.hold(text)
-            self.into = list(at)
         self.filled_with.pop(tuple(at), None)
         self.note("typed", at=list(at), **({"value": text} if ours else {"value": "not written down"}))
         self.typed.append(text)
@@ -410,8 +377,6 @@ class Copy:
                     break
                 on, self.tried = self.sent_on, ch
                 self.still(FAST)
-                if not ours:
-                    self.hide(at, start or on)
                 if self.f.get("print") != on.get("print"):
                     start, took, last, n = start or on, took + ch, cells(on)[at[0] * 80 + at[1] : at[0] * 80 + at[1] + at[2]], n + 1
                     break
@@ -423,11 +388,10 @@ class Copy:
                 if not skip:
                     break
                 n += 1
-        self.into = None
         self.shown[tuple(at)] = self.raw(at)
         if given:
             at = [*at[:2], min(at[2], max(len(took), 1))]  # nobody knows how wide such a box is, so only what we typed is ours
-        if start and self.brain("shows", before=start, frame=self.f, table=self.s.table, at=list(at), typed=took)["shows"]:
+        if start and self.brain("shows", before=start, frame=self.f, table=self.s.table, at=list(at), typed=took):
             self.ours[tuple(at)] = self.raw(at)  # and never words that the program put there
             if not given:
                 self.filled_with[tuple(at)] = (start, self.f, took)
@@ -478,8 +442,8 @@ class Copy:
                 self.still(self.s.quiet)
 
     def on_the_way(self, next=None):
-        """A question that nobody named in the row of keys. A person answered it by its words, so that answer goes in, and into the map.
-        When the next key of the person is this answer, that key does it."""
+        """A question that nobody named in the row of keys. A person answered it by its words, so that answer goes in. It is no key of the map:
+        every copy reads the question again. When the next key of the person is this answer, that key does it."""
         for _ in range(4):
             self.form = self.way[-1] if self.way and self.way[-1]["rows"] == self.f["rows"] else None  # a row of answers is what was not there before
             try:
@@ -488,11 +452,10 @@ class Copy:
                 said = asks and asks["active"] and asks["judged"] == "unknown" and self.told(asks)
                 if not said or said == next:
                     return
-                self.answering = True
                 self.choose(asks, now["answers"]) if now["answers"] else self.answer(asks)
                 self.still(self.s.quiet)
             finally:
-                self.answering, self.form = False, None
+                self.form = None
 
     def first_screen(self):
         """A program that still loads shows nothing, and an empty screen stands still too. It loses the keys that come too early."""

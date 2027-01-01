@@ -128,7 +128,7 @@ async function looks(visits: Hashes[], ...holds: number[]) {
   const p = program({});
   const now = (): Files => [['A.DBF', new Uint8Array([holds.length > 1 ? holds.shift()! : holds[0]!])]];
   const c = new Copy(Object.assign(p.pc, { find: () => true, files: now, disk: () => String(holds[0]) }), rules, { given, idle: [], seed: 1, home: 'book', visits }, [['A.DBF', new Uint8Array([0])]], () => {});
-  return c.reopen(plan, 'last', undefined, undefined);
+  return c.reopen(plan, undefined, undefined);
 }
 it('a copy that only looks ends at every change that an empty visit does not make, byte for byte', async () => {
   const visit = await hashes([['A.DBF', new Uint8Array([7])]]);
@@ -148,7 +148,7 @@ it('an index that each start builds again is compared on the same files', async 
       return job.op === 'visit' ? { got: { files: [await left(8), await left(6)] } } : looks(visits, leaves);
     };
     const me = Object.assign(Object.create(Learner.prototype) as object, { setup: { visits: [await left(7)] }, rewrites: true, run, mapPlan: () => plan, keyOf: () => '' });
-    const map = { openRow: { by: 'last', keys: [] }, boxes: [], keyColumn: 'A' };
+    const map = { openRow: { by: 'key', keys: [] }, boxes: [], keyColumn: 'A' };
     const got = await (me as unknown as { reopen(...a: unknown[]): Promise<unknown> }).reopen(map, {}, 'after the save', {});
     expect(ran).toEqual(['visit', 'reopen']);
     return got;

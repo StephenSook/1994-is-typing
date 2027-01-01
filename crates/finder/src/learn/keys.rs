@@ -103,13 +103,8 @@ pub struct Open {
     pub screen: String,
     /// The times on it that were seen going on. They belong to the name.
     pub clocks: Vec<At>,
-    /// The name holds for this run only, because a text that a person typed can stand on the screen.
-    pub once: bool,
     /// Nothing but a clock moved since the last key. Nobody is asked about any other screen.
     pub calm: bool,
-    /// What a person typed on the way is hidden in these.
-    pub lines: Vec<String>,
-    pub cursor: (usize, usize),
     /// What the learner does right now.
     pub step: String,
     /// Where the screen speaks of a danger. It makes the question louder and decides nothing.
@@ -120,38 +115,25 @@ pub struct Open {
 pub fn allowed(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &Form, at: Option<At>) -> Result<(), Box<Open>> {
     let name = press.name();
     let mut yes = around.yes.iter().filter(|y| y.key == name);
-    if yes.any(|y| {
-        names(frame, table, around, form, at, &y.clocks).is_some_and(|n| n.plain == y.screen || n.once.as_ref() == Some(&y.screen))
-    }) {
+    if yes.any(|y| name_of(frame, table, around, form, at, &y.clocks).as_ref() == Some(&y.screen)) {
         return Ok(());
     }
     let (clocks, _) = rest(frame, table, around, &[]);
-    let named = names(frame, table, around, form, at, &[]);
-    let shown = around.private.frame(frame, table);
+    let named = name_of(frame, table, around, form, at, &[]);
     Err(Box::new(Open {
         calm: named.is_some() && around.since.iter().all(|f| same(f, frame, table)),
-        once: named.as_ref().is_some_and(|n| n.once.is_some()),
-        screen: named.map(|n| n.once.unwrap_or(n.plain)).unwrap_or_default(),
+        screen: named.unwrap_or_default(),
         clocks,
-        lines: (0..shown.rows).map(|r| shown.line(table, r)).collect(),
-        cursor: shown.cursor,
         step: around.step.clone(),
-        labels: labels(&shown, table),
+        labels: labels(frame, table),
     }))
-}
-
-/// Both names of a screen. `once` is there when a private text can stand on it: a name that is made from a password could be used to find
-/// the password, so then a secret of this run goes into it, and only that name leaves this file.
-struct Names {
-    plain: String,
-    once: Option<String>,
 }
 
 /// The name of exactly this screen: every cell, every colour and the one place where the cursor rests. Without such a place there is no
 /// name. Two things are left out and nothing else: what we typed into a proven box, while the box shows it, and the digits of a clock.
 /// A box counts as it was when the form opened. `at`: the proven box that the cursor is in. Every box of the form gives the same name, as
 /// long as the program lights them all in the same colours: those go into the name, without the place. So does the step of the work.
-fn names(frame: &Frame, table: &Table, around: &Around, form: &Form, at: Option<At>, known: &[At]) -> Option<Names> {
+fn name_of(frame: &Frame, table: &Table, around: &Around, form: &Form, at: Option<At>, known: &[At]) -> Option<String> {
     let (clocks, place) = rest(frame, table, around, known);
     // The first screen of the form on which this box stood already, with the same colours. So the walk and every later copy give one name.
     let opened = |at: At, like: &Frame| {
@@ -183,7 +165,6 @@ fn names(frame: &Frame, table: &Table, around: &Around, form: &Form, at: Option<
     for (r, c, n) in beside.iter().flat_map(|b| &b.1) {
         f.cells[r * COLS + c..r * COLS + c + n].fill(b' ');
     }
-    let private = around.private.on(&f, table, None);
     blank(&mut f, &clocks);
     let place = match at {
         Some(at) => {
@@ -194,11 +175,7 @@ fn names(frame: &Frame, table: &Table, around: &Around, form: &Form, at: Option<
         None => format!("{:?}", place?),
     };
     let place = format!("{} {place}{}", around.step, beside.map_or(String::new(), |b| format!(" {:?}", b.0)));
-    if private && around.private.salt.is_empty() {
-        return None;
-    }
-    let salt = around.private.salt.as_bytes();
-    Some(Names { plain: hash(&f, &place, &[]), once: private.then(|| hash(&f, &place, salt)) })
+    Some(hash(&f, &place))
 }
 
 fn colours(f: &Frame, (r, c, n): At) -> &[u8] {
@@ -247,9 +224,10 @@ fn beside(frame: &Frame, around: &Around) -> Option<(Corners, Vec<At>)> {
     (!places.is_empty()).then_some((window, places))
 }
 
-fn hash(f: &Frame, place: &str, salt: &[u8]) -> String {
+fn hash(f: &Frame, place: &str) -> String {
     let mut all = Sha256::new();
-    for part in [salt, f.cells.as_slice(), &f.colours, place.as_bytes()] {
+    // The first part is always empty. The names in apps/web/src/learn/given.ts were made with it.
+    for part in [&[][..], f.cells.as_slice(), &f.colours, place.as_bytes()] {
         all.update(part.len().to_le_bytes());
         all.update(part);
     }

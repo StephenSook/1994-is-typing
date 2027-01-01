@@ -151,7 +151,7 @@ export class Learner {
     const typed = boxes.map((b) => b.value.toUpperCase()).filter((v) => v.length > 3);
     const labels = boxes.map((b) => (b.label && !typed.some((v) => b.label!.toUpperCase().includes(v)) ? b.label : null));
     const old = await this.judge.ask('old', { folder: 'book', texts: labels.map((l) => l ?? '') });
-    return this.judge.ask('names', { boxes: boxes.map((b, i): [string | null, At] => [old[i] ? null : labels[i]!, b.at]), fixes: [] });
+    return this.judge.ask('names', { boxes: boxes.map((b, i): [string | null, At] => [old[i] ? null : labels[i]!, b.at]) });
   }
   private shown(): Learning[] {
     return this.boxes.map((b) => {
@@ -433,33 +433,34 @@ export class Learner {
   private mapPlan(map: FormMap): Plan {
     return { menu: map.pathKeys, given: this.given.menu.length, boxes: map.boxes.map((rule) => ({ key: rule.key, at: rule.at, rule })), kept: map.maskedCells, endKeys: map.endKeys, answers: map.afterSaveAnswers, leaveKeys: map.leaveKeys, opened: this.opened };
   }
-  /** A program that writes files at each start can build them from the records that are there. So its empty visit starts from the same files
-   *  too, and the look may change a file only into exactly the same bytes. */
+  /** The look may change no file. Only when the program writes files at each start, an empty visit goes before it from the same saved files,
+   *  and the look may change a file only into exactly the same bytes. */
   private async reopen(map: FormMap, values: Vals, files: Files, work: Work): Promise<Outcome<'reopen'>> {
-    let { visits } = this.setup;
+    let visits: Setup['visits'] = [];
     if (this.rewrites) {
       const { got } = await this.run({ op: 'visit' }, work, files);
       visits = got?.files ?? [];
     }
     const plan = { ...this.mapPlan(map), menu: map.openRow.keys };
-    return this.run({ op: 'reopen', plan, by: map.openRow.by === 'key' ? 'key' : 'last', keyBox: map.boxes.find((x) => x.column === map.keyColumn)?.key, key: this.keyOf(map, values) }, work, files, visits);
+    return this.run({ op: 'reopen', plan, keyBox: map.boxes.find((x) => x.column === map.keyColumn)?.key, key: this.keyOf(map, values) }, work, files, visits);
   }
   /** How the program shows a record again, after a new start on the files of the first copy. */
   private async again() {
     this.stage('again');
-    const { files, run } = await this.run({ op: 'record', plan: this.plan(this.good), values: this.base, explore: true }, { stage: 'again' });
-    const after = await this.keep(files);
-    const by = (kind: 'key' | 'last', more: string[]) => ({ by: kind, keys: [...this.menu, ...steps(more)] });
-    for (const way of [by('key', []), by('last', ['End']), by('last', ['PageDown']), by('last', ['PageUp']), by('last', [])]) {
-      let built = await this.build(way);
-      const { got, run: seen } = await this.reopen(built.map, this.base, files, { stage: 'again' });
-      if (!got) continue;
-      const said = await this.judge.ask('proof', { map: built.map, before: 'book', after, asked: this.base, run: run!, again: [seen!, this.opened] });
-      if (said.state === 'notSaved' || !said.openedAgain) continue;
-      if (way.by === 'key' && !got.typed) built = await this.build({ ...way, by: 'last' }); // nobody asked for a key on this way
-      return built;
-    }
+    const made = await this.run({ op: 'record', plan: this.plan(this.good), values: this.base, explore: true }, { stage: 'again' });
+    const built = await this.build({ by: 'key', keys: this.menu });
+    const again = await this.reopen(built.map, this.base, made.files, { stage: 'again' });
+    const said = await this.prove(built.map, this.keep(made.files), this.base, made, again);
+    if (again.got?.typed && said.state !== 'notSaved' && said.openedAgain) return built;
     throw new NotLearned('the record is in the file, but the program did not show it after a new start');
+  }
+
+  /** The one proof, with the files after the save and the files as they are after the new start. */
+  private async prove(map: FormMap, after: string, asked: Vals, made: Outcome<'record'>, again?: Outcome<'reopen'>) {
+    const end = again?.got && this.keep(again.files);
+    const said = await this.judge.ask('proof', { map, before: 'book', after, asked, run: made.run!, again: end ? [again.run!, this.opened, end] : null });
+    if (end) this.judge.forget(end);
+    return said;
   }
 
   // ---- 7. the test that decides ----
@@ -472,9 +473,9 @@ export class Learner {
       const made = await this.run({ op: 'record', plan: this.mapPlan(map), values, explore: false }, work);
       const name = await this.keep(made.files);
       const again = made.stop ? undefined : await this.reopen(map, values, made.files, work);
-      const said = await this.judge.ask('proof', { map, before: 'book', after: name, asked: values, run: made.run!, again: again?.got ? [again.run!, this.opened] : null });
+      const said = await this.prove(map, name, values, made, again);
       this.judge.forget(name);
-      const got: Try = { part, values, map: sha, state: said.state, openedAgain: said.openedAgain };
+      const got: Try = { part, values, map: sha, state: said.state, openedAgain: said.openedAgain, readBack: said.readBack };
       const there = said.state !== 'notSaved' && said.openedAgain;
       this.tell({ t: 'try', part, ok: there, undated: there && said.state === 'savedDateNotProven', unread: there && !!said.notRead?.length, why: made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined });
       return got;

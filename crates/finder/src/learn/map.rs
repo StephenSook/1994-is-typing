@@ -247,7 +247,7 @@ pub fn build(seen: Seen, before: &Files, afters: &[Files]) -> Result<Built, Stri
         open_row: seen.open_row,
         text: text.clone(),
         danger_keys: seen.danger_keys,
-        hand_fixes: seen.names.iter().filter(|n| n.by_person).count() as u32,
+        hand_fixes: 0,
     };
     let form =
         Form { id: seen.form_id, program_id: seen.program_id, version: 1, name: seen.form_name, old_language: seen.language, text, fields };

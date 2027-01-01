@@ -4,8 +4,7 @@ use contract::Column;
 use finder::learn::evidence::{self, Files};
 use finder::learn::gate::{Part, Try, publish};
 use finder::learn::invent::{Kind, Want, value};
-use finder::learn::names::{Fix, name};
-use finder::learn::question::{Open, best};
+use finder::learn::names::name;
 use finder::learn::saved::State;
 use finder::learn::words::dangerous;
 use std::collections::{BTreeMap, BTreeSet};
@@ -102,18 +101,12 @@ fn dangerous_keys_in_the_languages_of_our_programs() {
 }
 
 #[test]
-fn renamed_field_stays_renamed() {
-    let at = (8, 22, 5);
-    let boxes = [(Some("Codigo".to_owned()), at), (Some("Nome".to_owned()), (9, 22, 35))];
-    let fix = Fix { old_label: "Codigo".into(), at, label: "Customer number".into() };
-    let first = name(&boxes, &[]);
-    let got = name(&boxes, std::slice::from_ref(&fix));
-    assert_eq!((got[0].label.as_str(), got[0].by_person), ("Customer number", true));
-    assert_eq!(got[0].key, first[0].key, "a new name keeps the key");
-    assert_eq!(got[1].label, "Nome");
-    // In the next run the box stands one line lower. The name still belongs to it.
-    let moved = [(Some("Codigo".to_owned()), (9, 22, 5)), (Some("Nome".to_owned()), (10, 22, 35))];
-    assert_eq!(name(&moved, &[fix])[0].label, "Customer number");
+fn a_box_without_words_takes_the_name_before_it() {
+    let got = name(&[(Some("Codigo".to_owned()), (8, 22, 5)), (None, (8, 30, 5)), (Some("NOME".to_owned()), (9, 22, 35))]);
+    assert_eq!(
+        got.iter().map(|n| (n.key.as_str(), n.label.as_str())).collect::<Vec<_>>(),
+        [("codigo", "Codigo"), ("codigo-2", "Codigo 2"), ("nome", "Nome")]
+    );
 }
 
 fn tries() -> Vec<Try> {
@@ -123,6 +116,7 @@ fn tries() -> Vec<Try> {
         map: "m".into(),
         state: State::Saved,
         opened_again: true,
+        read_back: [("town".to_owned(), format!("Town {}", n % 2))].into(),
     };
     let mut all: Vec<Try> = (0..5).map(|n| one(Part::Test, n)).collect();
     all.extend((0..5).map(|n| one(Part::Unseen, n)));
@@ -140,6 +134,11 @@ fn published_only_after_all_tests() {
     };
     no(&|t| t[2].state = State::NotSaved, "a test record is missing");
     no(&|t| t[2].opened_again = false, "it was not seen again");
+    no(&|t| t[2].read_back.clear(), "no value came from the program itself");
+    no(
+        &|t| t.iter_mut().for_each(|t| t.read_back = [("town".to_owned(), "N".to_owned())].into()),
+        "red before: it shows the same every time",
+    );
     no(&|t| t[2].values = t[1].values.clone(), "the same record twice");
     no(&|t| t[8].state = State::NotSaved, "a new record is missing");
     no(&|t| drop(t.pop()), "four new records");
@@ -149,24 +148,6 @@ fn published_only_after_all_tests() {
     let typed_before = tries()[8].values.clone();
     assert!(!publish(&tries(), &[typed_before]).published);
     assert!(!publish(&tries(), &[]).published, "nobody said what was typed before");
-}
-
-#[test]
-fn asks_the_one_question_that_settles_the_most() {
-    let open = |q: &str, answers: &[&str], settles: &[&str]| Open {
-        about: "x".into(),
-        question: q.into(),
-        answers: answers.iter().map(|s| (*s).to_owned()).collect(),
-        settles: settles.iter().map(|s| (*s).to_owned()).collect(),
-    };
-    let all = [
-        open("small", &[], &["a"]),
-        open("big", &["F2", "F10"], &["a", "b", "c"]),
-        open("one answer", &["F2"], &["a", "b", "c", "d"]),
-        open("nothing", &[], &[]),
-    ];
-    assert_eq!(best(&all).map(|o| o.question.as_str()), Some("big"));
-    assert!(best(&all[3..]).is_none());
 }
 
 #[test]

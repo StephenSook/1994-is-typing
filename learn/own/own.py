@@ -5,7 +5,7 @@ for work on the learner and say nothing about a program of a shop.
 
 It needs Docker and an image with nasm. NASM names that image.
 """
-import json, os, pathlib, struct, subprocess, sys
+import os, pathlib, struct, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -57,10 +57,10 @@ def main():
     name, top = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
     build(name, top / name)
     if name == "club":
-        way = ["--menu", "Enter", "--show", "Down", "Enter", "={last-name}", "Enter"]
+        way = ["--menu", "Enter", "--show", "Down", "Enter", "@last-name", "Enter"]
     else:
         PLAIN.write(top / "layout.json", layout())
-        way = ["--menu", "=1", "--show", "=2", "={code}", "Enter", "--layout", top / "layout.json"]
+        way = ["--menu", "=1", "--show", "=2", "@code", "Enter", "--layout", top / "layout.json"]
     sys.exit(subprocess.run([HERE.parents[1] / "scripts/learn", top / name, "--run", f"{name.upper()}.COM", *way, "--out", top / "out", "--work", top, *sys.argv[3:]]).returncode)
 
 

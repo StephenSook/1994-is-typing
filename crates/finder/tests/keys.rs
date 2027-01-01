@@ -3,7 +3,7 @@
 use finder::learn::keys::{Filled, Open, Press, Yes, allowed};
 use finder::learn::look::{Around, At, Frame, Under};
 use finder::learn::place::Form;
-use finder::learn::private::Private;
+use finder::learn::private;
 
 fn table() -> text::Table {
     text::Table::by_name("cp437").expect("cp437")
@@ -160,11 +160,10 @@ fn a_box_with_other_words_counts() {
     assert_ne!(name("Delete all", "Cedar"), name("Cedar", "Cedar"));
 }
 
-/// What a person typed is hidden on the screen and in its name. All the rest of the screen still counts.
+/// What a person typed is hidden in every line that is written down.
 #[test]
 fn a_text_of_a_person_is_hidden_and_the_rest_is_not() {
-    let private = |texts: &[&str]| Private { texts: texts.iter().map(|t| (*t).to_owned()).collect(), ..Private::default() };
-    let p = private(&["Hunter2x", "my dog", "Q"]);
+    let hide = |line: &str, texts: &[&str]| private::line(line, &texts.iter().map(|t| (*t).to_owned()).collect::<Vec<_>>());
     for (line, hidden) in [
         ("Welcome HUNTER2X!", "Welcome *********"),
         ("User hunt", "User ****"),
@@ -174,29 +173,9 @@ fn a_text_of_a_person_is_hidden_and_the_rest_is_not() {
         ("my dog", "** ***"),
         ("Hundred mysteries of a dogma, Quit Q", "Hundred mysteries of a ****** Quit Q"),
     ] {
-        assert_eq!(p.line(line), hidden);
+        assert_eq!(hide(line, &["Hunter2x", "my dog", "Q"]), hidden);
     }
-    assert_eq!(private(&["Jos\u{e9}"]).line("JOSE jos\u{e9}"), "**** ****");
-    // When such a text can stand on the screen, its name holds for one run. So it cannot be used to find the text, and no old yes counts.
-    let at = |words: &str| screen(&[(3, 5, "Name:"), (3, 12, words), (23, 4, "F2=Delete")]);
-    let around = |texts: &[&str], places: &[At], salt: &str| Around {
-        private: Private { places: places.to_vec(), salt: salt.into(), ..private(texts) },
-        ..Around::default()
-    };
-    let name = |f: &Frame, a: &Around| (open(f, a).screen, open(f, a).once);
-    for (words, texts, places) in [("hunter2x", &["hunter2x"][..], &[][..]), ("********", &[], &[(3, 12, 8)]), ("7", &[], &[(3, 12, 1)])] {
-        let (one, two) = (name(&at(words), &around(texts, places, "a")), name(&at(words), &around(texts, places, "b")));
-        assert!(one.1 && two.1 && one.0 != two.0, "{words}");
-        assert_eq!(name(&at(words), &around(texts, places, "")).0, "", "without a secret it has no name");
-    }
-    let (one, two) = (name(&at("Anna"), &around(&["hunter2x"], &[], "a")), name(&at("Anna"), &around(&["sesame"], &[], "b")));
-    assert_eq!((&one, one.1), (&two, false), "nothing of it stands there");
-    // An old place never hides what another screen shows there.
-    let old = [(3, 12, 10)];
-    assert_ne!(name(&at("Delete a"), &around(&[], &old, "a")).0, name(&at("Delete b"), &around(&[], &old, "a")).0);
-    let f = screen(&[(3, 5, "Name:"), (9, 12, "delete99")]);
-    let said = open(&f, &around(&["delete99"], &[], "a"));
-    assert!(said.lines[9].contains("********") && said.labels.is_empty(), "nobody writes the text down");
+    assert_eq!(hide("JOSE jos\u{e9}", &["Jos\u{e9}"]), "**** ****");
 }
 
 /// Each key that our hands can send.
@@ -456,19 +435,6 @@ fn a_box_that_was_not_proven_counts_as_screen() {
     let same = under(&now, &form, &FORM);
     now.cells[6 * 80 + 14] = b'9';
     assert_ne!(same, under(&now, &form, &FORM));
-}
-
-/// A text on the screen becomes private while the learner runs, and the name of this screen changes with it. A yes of this run still holds
-/// for the very same screen, and for no other.
-#[test]
-fn a_yes_of_this_run_holds_when_a_text_becomes_private() {
-    let shows = |code: &str| screen(&[(3, 2, code), (22, 2, "DEL-delete")]);
-    let f = shows("MISCO");
-    let private = Private { texts: vec!["MISCO".into()], salt: "abc".into(), ..Private::default() };
-    let yes = vec![Yes { screen: open(&f, &Around::default()).screen, key: "Enter".into(), clocks: vec![] }];
-    let around = Around { yes, private, ..Around::default() };
-    let may = |f: &Frame, name: &str| allowed(f, &table(), &key(name), &around, &Form::default(), None).is_ok();
-    assert!(may(&f, "Enter") && !may(&f, "F3") && !may(&shows("MISCA"), "Enter"));
 }
 
 /// The walk remembers the form as it opened and as it was after a first question. A later copy knows only the first of these.

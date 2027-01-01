@@ -66,15 +66,43 @@ describe('the rules in the browser', () => {
   });
 
   it('publish only when every kind of test ran and passed', () => {
-    const row = (part: Try['part'], n: number): Try[] => Array.from({ length: n }, (_, i) => ({ part, values: { name: `${part} ${i}` }, map: 'm', state: 'saved', openedAgain: true }));
+    const row = (part: Try['part'], n: number): Try[] => Array.from({ length: n }, (_, i) => ({ part, values: { name: `${part} ${i}` }, map: 'm', state: 'saved', openedAgain: true, readBack: { name: `${part} ${i}` } }));
     const tries = [...row('test', 5), ...row('unseen', 5)];
     const out = (all: Try[], earlier: Record<string, string>[] = [{ name: 'the walk' }]) => rules.ask('publish', { tries: all, earlier }).published;
     expect(out(tries)).toBe(true);
     expect(out(tries.map((t, i) => ({ ...t, openedAgain: i !== 3 && t.openedAgain })))).toBe(false);
+    expect(out(tries.map((t) => ({ ...t, readBack: {} }))), 'no value came back from a record').toBe(false);
     expect(out(tries, [{ name: 'unseen 2' }]), 'a record that any copy typed before').toBe(false);
     expect(out(tries, []), 'nobody said what was typed before').toBe(false);
     for (const part of ['test', 'unseen']) expect(out(tries.filter((t) => t.part !== part)), part).toBe(false);
   });
 
   it('say so when a folder is not there', () => { expect(() => rules.ask('taken', { folder: 'nowhere', value: '1' })).toThrow('nowhere'); });
+});
+
+/** One customer is saved, and a new start looks it up by the name. The two cases of a review: both were learned with 5 of 5 and 5 of 5. */
+describe('a record that the program shows again', () => {
+  const table = (rows: string[][]): Uint8Array => {
+    const field = (name: string) => [...Array.from({ length: 11 }, (_, i) => name.charCodeAt(i) || 0), 67, 0, 0, 0, 0, 10, ...Array<number>(15).fill(0)];
+    return new Uint8Array([3, 95, 1, 1, rows.length, 0, 0, 0, 97, 0, 21, 0, ...Array<number>(20).fill(0), ...field('NAME'), ...field('CODE'), 13, ...rows.flatMap((r) => [32, ...Buffer.from(r.map((v) => v.padEnd(10)).join(''))]), 26]);
+  };
+  const form = (name: string, code: string, cursor: [number, number] = [0, 0]): Frame => ({ ...screen(['Customers', '', '', `Name: ${name}`, '', `Code: ${code}`]), cursor });
+  const values = { name: 'Marlin', code: '40519' };
+  const proof = (stood: string, now: 'after' | 'before') => {
+    rules.keep('before', 'cp437', [['A.DBF', table([['Pike', '11']])]]);
+    rules.keep('after', 'cp437', [['A.DBF', table([['Pike', '11'], ['Marlin', '40519']])]]);
+    const at = { name: [3, 6, 10], code: [5, 6, 10] } as const;
+    const box = (key: 'name' | 'code') => ({ at: [...at[key]] as [number, number, number], column: key.toUpperCase(), required: true, capitals: false, mask: null, choices: null, date: null, places: null, hint: null });
+    const enter = { press: { key: 'Enter' as const } };
+    const { map } = rules.ask('build', { before: 'before', afters: ['after'], seen: {
+      formId: 'a', formName: 'A', programId: 'a', language: 'en', table: 'cp437', tableProof: 'person', keyboard: 'us', evidenceId: 'e', provenLetters: 'Marlin0123456789', startKeys: [], pathKeys: [enter],
+      names: (['name', 'code'] as const).map((key) => ({ key, label: key, oldLabel: key, at: [...at[key]] as [number, number, number] })), boxes: [box('name'), box('code')], endKeys: [enter], leaveKeys: [], afterSaveAnswers: [],
+      title: { row: 0, col: 0, text: 'Customers' }, screenPrint: '0'.repeat(64), maskedCells: [], file: 'A.DBF', keyColumn: 'NAME', openRow: { by: 'key', keys: [enter] }, dangerKeys: [] } });
+    const steps = [...'Marlin'].map((typed, i) => ({ on: form('Marlin'.slice(0, i), stood, [3, 6 + i]), press: { typed }, from: 'name' }));
+    const run = { steps: [...steps, { on: form('Marlin', stood, [3, 12]), press: { key: 'Enter' } }], last: form('Marlin', '40519') };
+    return rules.ask('proof', { map, before: 'before', after: 'after', asked: values, run: { steps: [], last: null }, again: [run, form('', ''), now] });
+  };
+  it('counts when a value came that did not stand there', () => expect(proof('11', 'after')).toMatchObject({ openedAgain: true, readBack: { code: '40519' } }));
+  it('does not count when the value stood there before the search', () => expect(proof('40519', 'after')).toMatchObject({ openedAgain: false, readBack: {} }));
+  it('does not count when the new start undid the save', () => expect(proof('11', 'before')).toMatchObject({ state: 'notSaved', openedAgain: false, readBack: {} }));
 });

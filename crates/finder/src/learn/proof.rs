@@ -5,7 +5,7 @@
 use super::evidence::Files;
 use super::keys::Press;
 use super::look::Frame;
-use super::saved::{self, Said, read_box, shown};
+use super::saved::{self, Said, State, read_box, shown};
 use contract::{BoxRule, FormMap, Vals};
 use serde::{Deserialize, Serialize};
 
@@ -35,8 +35,8 @@ pub struct Raw<'a> {
     pub after: &'a Files,
     pub asked: &'a Vals,
     pub run: &'a Run,
-    /// The run after a new start, and the form as it stands without a record.
-    pub again: Option<(&'a Run, &'a Frame)>,
+    /// The run after a new start, the form as it stands without a record, and the files as they were when this run was over.
+    pub again: Option<(&'a Run, &'a Frame, &'a Files)>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -45,21 +45,36 @@ pub struct Proof {
     #[serde(flatten)]
     pub said: Said,
     pub opened_again: bool,
+    /// The values that only the program itself can have shown again, by their boxes.
+    pub read_back: Vals,
 }
 
+/// The record has to be in the files after the save, and by the same check also after the new start that showed it.
 pub fn prove(raw: &Raw) -> Proof {
-    let seen = raw.again.map(|(run, form)| opened(raw.map, raw.asked, run, form));
-    let said = saved::saved(raw.map, raw.before, raw.after, raw.asked, seen.as_ref().map(|s| s.as_ref().map_err(String::as_str)));
-    Proof { opened_again: matches!(seen, Some(Ok(_))), said }
+    let seen = raw.again.map(|(run, form, _)| opened(raw.map, raw.asked, run, form));
+    let check = |files| {
+        saved::saved(raw.map, raw.before, files, raw.asked, seen.as_ref().map(|s| s.as_ref().map(|s| &s.0).map_err(String::as_str)))
+    };
+    let mut said = check(raw.after);
+    if let Some((_, _, now)) = raw.again.filter(|_| said.state != State::NotSaved) {
+        said = check(now);
+        let was = |name: &&String| raw.before.get(*name) == now.get(*name) && raw.before.get(*name) != raw.after.get(*name);
+        if let Some(name) = raw.before.keys().chain(raw.after.keys()).find(was) {
+            said = Said { state: State::NotSaved, why: Some(format!("after the new start {name} was again as before the save")), ..said };
+        }
+    }
+    let good = said.state != State::NotSaved;
+    Proof { opened_again: good, said, read_back: seen.and_then(Result::ok).filter(|_| good).map(|s| s.1).unwrap_or_default() }
 }
 
 fn bare(text: &str) -> String {
     text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_uppercase).collect()
 }
 
-/// Did the old program itself show the record? All values stand in the places of the form, and one of them, beside the one that names the record, came from the program: nobody gave that
-/// value in this run, at any place, no key went in while the cursor was in its box, and the empty form does not show it.
-fn opened(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<(Vals, i32), String> {
+/// Did the old program itself show the record? All values stand in the places of the form, and one of them, beside the one that names the
+/// record, came from the program: it did not stand there right before the key that brought the record, nobody gave it in this run at any
+/// place, no key went in while the cursor was in its box, and the empty form does not show it. Gives back what was shown, and these values.
+fn opened(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<((Vals, i32), Vals), String> {
     if !map.boxes.iter().any(|b| b.column == map.key_column) {
         return Err("could not tell: no box of the form shows what names the record".into());
     }
@@ -67,8 +82,12 @@ fn opened(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<(Vals,
     let last = run.last.as_ref().ok_or("the second start did not come to its end")?;
     let (shift, values) = shown(last, &table, map, asked)
         .ok_or("after a new start the screen did not show all values of the record in the places of the form")?;
-    let empty =
-        |b: &BoxRule| [0, shift].into_iter().all(|s| read_box(form, &table, b, s).is_some_and(|v| bare(&v) != bare(&asked[&b.key])));
+    let all = |f: &Frame| map.boxes.iter().all(|b| read_box(f, &table, b, shift).as_ref() == asked.get(&b.key));
+    let before = run.steps.iter().rev().map(|s| &s.on).find(|f| !all(f)).ok_or("could not tell: no key brought the record")?;
+    let absent = |b: &BoxRule| {
+        let other = |f: &Frame, s: i32| read_box(f, &table, b, s).is_some_and(|v| bare(&v) != bare(&asked[&b.key]));
+        [0, shift].into_iter().all(|s| other(form, s) && other(before, s))
+    };
     let touched = |b: &BoxRule| {
         let (r, c, n) = (i32::from(b.at.0), usize::from(b.at.1), usize::from(b.at.2));
         let here = |at: (usize, usize)| [r, r + shift].contains(&(at.0 as i32)) && (c..c + n).contains(&at.1);
@@ -81,9 +100,10 @@ fn opened(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<(Vals,
     };
     let typed = bare(&run.steps.iter().filter_map(letter).collect::<String>());
     let given = |b: &BoxRule| run.steps.iter().any(|s| s.from.as_deref() == Some(&b.key)) || typed.contains(&bare(&asked[&b.key]));
-    let own = |b: &BoxRule| !bare(&asked[&b.key]).is_empty() && b.column != map.key_column && !given(b) && !touched(b) && empty(b);
-    if !map.boxes.iter().any(own) {
-        return Err("could not tell: after a new start every value was given, or the empty form shows the same".into());
+    let own = |b: &&BoxRule| !bare(&asked[&b.key]).is_empty() && b.column != map.key_column && !given(b) && !touched(b) && absent(b);
+    let back: Vals = map.boxes.iter().filter(own).map(|b| (b.key.clone(), asked[&b.key].clone())).collect();
+    if back.is_empty() {
+        return Err("could not tell: after a new start every value was given, or it stood there before the record was looked up".into());
     }
-    Ok((values, shift))
+    Ok(((values, shift), back))
 }

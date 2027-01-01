@@ -5,7 +5,7 @@
 `cargo test -p finder` runs it too, with the gate that it just built. Each program notes every key with the screen that it had when the
 key came. So a test can say: this letter never came while that menu stood there.
 """
-import contextlib, io, json, os, pathlib, struct, sys, tempfile, time, types, unittest, unittest.mock
+import contextlib, io, json, os, pathlib, sys, tempfile, types, unittest, unittest.mock
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1] / "spikes/2a")]
 import follow, hands, learn, one
@@ -124,11 +124,20 @@ class InProcess(hands.Hands):
         pass
 
 
+class Given(Allowed):
+    """`look`: what a person said about the keys of one screen."""
+
+    def look(self, screen, said):
+        self.all[screen]["keys"].update(said)
+        self.all[screen]["asked"] += 1
+
+
 class Nobody(Allowed):
     """Nobody sits there. It counts who would have been asked."""
 
     def __init__(self):
-        self.all, self.asked, self.now = {}, [], set()
+        super().__init__()
+        self.asked = []
 
     def ask(self, want, keys, whole=None):
         self.asked.append((want["screen"], keys[0], want["labels"]))
@@ -423,6 +432,34 @@ class Letters(Case):
                 sent += len(p.came_on(first))
             self.assertGreater(sent, 0, "the question itself does get its answer")
 
+    def test_an_answer_on_the_way_is_no_key_of_the_map(self):
+        """Red before: the answer stood among the keys to the form, and a copy that played them typed it into another question."""
+        first, other = "Print it (Y/N)?", "Erase it (Y/N)?"
+
+        def react(p, key):
+            if key == "Enter":
+                p.draw([(9, 5, first)], (), (9, 21))
+            elif key == "Y":
+                p.draw([(1, 5, "The form")], (), (1, 20))
+
+        told = [dict(question=first, answer="Y")]
+        p = Program([(1, 5, "Menu")], (), (1, 20), react)
+        c = self.copy(p, told=told)
+        c.go(["Enter", "F2"])
+        self.assertEqual(p.keys(), ["Enter", "Y", "F2"])
+        path = [dict(press=dict(text=s[1:]) if s.startswith("=") else dict(key=s)) for s, _ in c.steps]
+        sent = 0
+        for look in range(1, 30):
+            p = Program([(1, 5, "Menu")], (), (1, 20), react)
+            c = self.copy(p, kind=follow.Typist, more=(dict(self.MAP, pathKeys=path),), told=told)
+            p.looks, p.later = 0, (look, lambda p, first=first, other=other: first in p.text() and p.put_words(9, 5, other))
+            with contextlib.suppress(one.Stuck, one.Danger, follow.Stop):
+                c.play("pathKeys")
+            self.assertNotIn("Y", p.came_on(other), f"look {look}")
+            sent += p.came_on(first).count("Y")
+        self.assertGreater(sent, 0, "the question itself does get its answer")
+        self.assertEqual([s["press"] for s in path], [dict(key="Enter"), dict(key="F2")])
+
     def test_the_keys_that_save_count_only_at_the_save(self):
         """Red before: F10 as the first key of the ending was free in every other step too, and so was the same key in another ending."""
         key = lambda name: dict(press=dict(key=name))
@@ -508,15 +545,13 @@ class Keys(Case):
 
     def test_a_person_allows_one_key_on_one_screen(self):
         p = Program([(3, 5, "Name:"), (23, 4, "F2 Delete")])
-        top = tempfile.TemporaryDirectory()
-        self.addCleanup(top.cleanup)
-        given = Allowed(top.name)
+        given = Given()
         c = self.copy(p, allowed=given)
         for key in ("Enter", "F2"):
             with self.assertRaises(one.Danger):
                 c.press(key)
         [(screen, asked)] = given.all.items()
-        self.assertEqual((asked["keys"], asked["lines"][23].strip()), (dict(Enter=None, F2=None), "F2 Delete"))
+        self.assertEqual((asked["keys"], asked["labels"]), (dict(Enter=None, F2=None), ["F2 Delete"]))
         given.look(screen, {"Enter": True}), given.look(screen, {"F2": False})
         c = self.copy(p, allowed=given)
         c.press("Enter")
@@ -526,7 +561,7 @@ class Keys(Case):
         c.still(0)
         with self.assertRaises(one.Danger, msg="one letter more is another screen"):
             c.press("Enter")
-        self.assertEqual((p.keys(), given.count()), (["Enter"], dict(screens=2, looks=2, keys=2, keysGiven=0, yes=1, no=1, open=1)))
+        self.assertEqual((p.keys(), given.count()), (["Enter"], dict(looks=2, yes=1, no=1, open=1)))
 
     def ticking(self, more=lambda p: None):
         """A menu with a clock that goes on by itself and takes the cursor along."""
@@ -539,7 +574,7 @@ class Keys(Case):
 
         p = Program([(1, 2, "1:03:10am"), (9, 5, "3. Files"), (11, 5, "5. Void")], (), (1, 4), lambda p, key: None)
         p.seconds, p.row, p.later = 0, 9, (1, tick)
-        return p, Allowed(self.top.name)
+        return p, Given()
 
     def test_a_yes_holds_while_a_clock_ticks(self):
         """The clock goes on while the person thinks and after that, and it is still one question."""
@@ -591,7 +626,7 @@ class Keys(Case):
     def test_the_key_for_a_new_record_is_never_delete(self):
         """The foot line of Alankar. Delete in front of INS-insert is the word of DEL, and it takes the shown record away."""
         p = Program([(8, 2, "Name : SAMPLE"), (24, 3, "F2-print  F4-edit  F7-select DEL-delete  INS-insert   ESC-go to main menu")], (), (8, 73))
-        given = Allowed(self.top.name)
+        given = Given()
         c = self.copy(p, allowed=given)
         with self.assertRaises(one.Danger):
             c.add()
@@ -599,7 +634,7 @@ class Keys(Case):
 
     def test_a_cursor_that_a_key_moved_still_counts(self):
         p = Program([(9, 5, "3. Files"), (10, 5, "5. Void")], (), (9, 4), lambda p, key: setattr(p, "cursor_at", (p.cursor_at[0] + 1, 4)))
-        given = Allowed(self.top.name)
+        given = Given()
         c = self.copy(p, allowed=given)
         with self.assertRaises(one.Danger):
             c.press("Enter")
@@ -623,7 +658,7 @@ class Keys(Case):
             c.press("F2")
         c.note("stopped", why=f"waited for {secret}")
         all = self.written()
-        self.assertIn(pathlib.Path(self.top.name) / "allowed.json", map(pathlib.Path, all))
+        self.assertTrue(all)
         for name, text in all.items():
             for part in parts:
                 self.assertNotIn(part.lower(), text.lower(), name)
@@ -644,54 +679,17 @@ class Keys(Case):
             p.cursor_at = (row, col + 1)
 
         for react, parts in ((shows, ("hunte", "ter2x")), (stars, ("hunter2x", "ABCDEFG"))):
-            given = Allowed(self.top.name)
+            given = Given()
             _, asked = self.hides(given, ["={start-1}", "Enter"], "hunter2x", react, [(3, 5, "Password:")], parts)
             self.assertEqual(asked[-1]["keys"], dict(F2=None))
-            self.assertEqual((asked[-1]["lines"][3][:14], asked[-1]["lines"][20].strip(), asked[-1]["labels"]), ("     Password:", "Delete", ["Delete"]))
-            self.assertEqual(asked[-1]["cursor"], [9, 13] if react is shows else [3, 15], "the cursor does not tell how long it is")
-            pathlib.Path(self.top.name, "allowed.json").unlink()
-
-    def test_the_name_of_a_screen_says_nothing_about_the_text(self):
-        """The same text on the same screen has another name in another run. So nobody can try texts until a name fits."""
-        names = []
-        for secret in ("hunter2x", "hunter2x"):
-            given = Allowed(self.top.name)
-            self.hides(given, ["={start-1}", "Enter"], secret, lambda p, key: p.draw([(3, 5, "Password:"), (9, 5, secret), (20, 5, "Delete")], (), (9, 13)) if key == "Enter" else p.write(key), [(3, 5, "Password:")], (secret,))
-            names += list(given.all)
-            pathlib.Path(self.top.name, "allowed.json").unlink()
-        self.assertEqual(len(set(names)), 2)
-
-    def test_a_yes_never_counts_for_a_screen_that_differs_in_an_old_private_place(self):
-        """The person saw item 1 and said yes. Then item 2 stands there, in the very place where the person typed before."""
-        def react(p, key):
-            if key == "Enter":
-                p.draw([(3, 5, "Password:"), (3, 15, "item 1"), (20, 5, "F2 Delete")], (), (20, 5))
-            elif key == "Esc":
-                p.put_words(3, 15, "item 2")
-            else:
-                p.write(key)
-
-        p, start = Program([(3, 5, "Password:")], (), (3, 15), react), ["={start-1}", "Enter"]
-        given = Allowed(self.top.name)
-        c = self.copy(p, opened=False, allowed=given, start=start, texts={"start-1": "hunter2x"})
-        c.go(start)
-        with self.assertRaises(one.Danger):
-            c.press("F2")
-        [(screen, _)] = given.all.items()
-        given.look(screen, {"F2": True})
-        c.press("Esc", given=True)
-        with self.assertRaises(one.Danger):
-            c.press("F2")
-        self.assertNotIn("F2", p.keys())
-        self.assertEqual(len(given.all), 2, "the other screen is its own question")
-        self.assertEqual(Allowed(self.top.name, earlier=given.path).all, {}, "a yes for a screen with a private place holds for one run")
+            self.assertEqual(asked[-1]["labels"], ["Delete"])
 
     def test_a_letter_of_a_person_has_only_its_name(self):
         """One letter as a command. The person gave it, so it goes in without a question, and no file has more than its name."""
         lines = [(3, 5, "Your secret choice:"), (20, 5, "Delete")]
         start, texts = ["={start-1}"], {"start-1": "Q"}
         echo = lambda p, key: (p.put_words(3, 25, key), setattr(p, "cursor_at", (3, 26)))
-        p, given = Program(lines, (), (3, 25), echo), Allowed(self.top.name)
+        p, given = Program(lines, (), (3, 25), echo), Given()
         c = self.copy(p, opened=False, allowed=given, texts=texts)
         c.go(start)
         self.assertEqual((p.letters(), given.all), ("Q", {}))
@@ -735,7 +733,7 @@ class Keys(Case):
         import allow
         looks, real = [], (allow.at_terminal, allow.sys)
         allow.sys = types.SimpleNamespace(stdin=types.SimpleNamespace(isatty=lambda: True), stdout=types.SimpleNamespace(isatty=lambda: True))
-        def at_terminal(one, whole=None, out=None):
+        def at_terminal(one, whole, out):
             looks.append(allow.items(one))
             return allow.chosen(looks[-1], answer(looks[-1]))
 
@@ -749,16 +747,16 @@ class Keys(Case):
         import allow
         seen, real = [], (allow.at_terminal, allow.sys)
         allow.sys = types.SimpleNamespace(stdin=types.SimpleNamespace(isatty=lambda: True), stdout=types.SimpleNamespace(isatty=lambda: True))
-        allow.at_terminal = lambda one, whole=None, out=None: seen.append(whole[0][9].strip()) or dict.fromkeys(allow.items(one), False)
+        allow.at_terminal = lambda one, whole, out: seen.append(whole[0][9].strip()) or dict.fromkeys(allow.items(one), False)
         try:
-            self.hides(Allowed(self.top.name), ["={start-1}", "Enter"], "hunter2x", lambda p, key: p.draw([(9, 5, "hunter2x"), (20, 5, "Delete")], (), (9, 13)) if key == "Enter" else p.write(key), [(3, 5, "Password:")], ("hunte",))
+            self.hides(Given(), ["={start-1}", "Enter"], "hunter2x", lambda p, key: p.draw([(9, 5, "hunter2x"), (20, 5, "Delete")], (), (9, 13)) if key == "Enter" else p.write(key), [(3, 5, "Password:")], ("hunte",))
         finally:
             allow.at_terminal, allow.sys = real
         self.assertEqual(seen, ["hunter2x"])
 
     def test_an_old_value_of_the_shop_is_hidden_like_a_text_of_a_person(self):
         p = Program([(3, 5, "Customer:"), (20, 5, "F2 Post")], [[3, 15, 10]], (3, 15))
-        given = Allowed(self.top.name)
+        given = Given()
         c = self.copy(p, allowed=given, secret={"name"})
         c.begin([3, 15, 10])
         c.type([3, 15, 10], "Marlowe", ours=False, source="name")
@@ -768,58 +766,31 @@ class Keys(Case):
         for name, text in self.written().items():
             self.assertNotIn("marlo", text.lower(), name)
 
-    def test_nobody_there_is_a_no_and_waits_once(self):
-        with tempfile.TemporaryDirectory() as top:
-            given, t = Allowed(top, 0.6), time.time()
-            for key in ("F1", "F2", "F3"):
-                self.assertFalse(given.ask(dict(screen="s", labels=[], clocks=[], once=False, lines=[""], cursor=[0, 0], step="the form"), [key]))
-            self.assertLess(time.time() - t, 2)
+    def test_nobody_there_is_a_no(self):
+        given = Allowed()
+        self.assertFalse(given.ask(dict(screen="s", labels=[], clocks=[], step="the form"), ["F1"], ([""], [0, 0])))
+        self.assertEqual((given.count(), given.waiting(), given.yes()), (dict(looks=0, yes=0, no=0, open=1), ["F1"], []))
 
     def test_one_look_settles_the_keys_of_a_form(self):
         """Each key has its own yes, and the yes holds in every box. The letters need none."""
-        p, given = self.boxes(), Allowed(self.top.name)
+        p, given = self.boxes(), Given()
         with self.terminal(lambda keys: "1 2" if len(keys) > 1 else "no") as looks:
             self.through(p, given)
         self.assertEqual(looks, [["Backspace", "Enter", "End"]])
         self.assertEqual((p.keys().count("Backspace"), p.keys().count("Enter")), (12, 2))
-        self.assertEqual(given.count(), dict(screens=1, looks=1, keys=3, keysGiven=0, yes=2, no=1, open=0))
+        self.assertEqual(given.count(), dict(looks=1, yes=2, no=1, open=0))
 
     def test_a_person_takes_one_key_out(self):
-        p, given = self.boxes(), Allowed(self.top.name)
+        p, given = self.boxes(), Given()
         with self.terminal(lambda keys: "1") as looks, self.assertRaises(one.Danger):
             self.through(p, given)
         self.assertEqual((len(looks), p.keys().count("Enter"), p.keys().count("Backspace")), (1, 0, 4))
 
     def test_a_yes_ends_when_the_screen_is_another_one(self):
-        p, given = self.boxes(lambda p, n: n == 0 and p.put_words(8, 30, "Rome")), Allowed(self.top.name)
+        p, given = self.boxes(lambda p, n: n == 0 and p.put_words(8, 30, "Rome")), Given()
         with self.terminal(lambda keys: "1 2 3") as looks:
             self.through(p, given)
         self.assertEqual(len(looks), 2, "the words beside the box are new, so nothing that was said before counts there")
-
-    def test_answers_of_an_earlier_run_count_as_given(self):
-        with self.terminal(lambda keys: "1 2"):
-            self.through(self.boxes(), Allowed(self.top.name))
-        earlier = pathlib.Path(self.top.name) / "allowed.json"
-        other = tempfile.TemporaryDirectory()
-        self.addCleanup(other.cleanup)
-        with self.terminal(lambda keys: "no") as looks:
-            given = Allowed(other.name, earlier=earlier)
-            self.through(self.boxes(), given)
-        self.assertEqual((looks, given.count()["looks"], given.count()["keys"], given.count()["keysGiven"]), ([], 0, 0, 3))
-        again = Allowed(other.name, again=True)
-        self.assertEqual(again.count(), given.count(), "the next try of the same run counts nothing twice")
-        [screen] = given.all
-        given.ask(dict(given.all[screen], screen=screen), ["F2"])
-        given.look(screen, {"F2": True})
-        self.assertEqual((given.count()["keys"], given.count()["keysGiven"]), (1, 3), "a key that was asked about now is none of the given ones")
-        self.assertEqual(Allowed(self.top.name).all, {}, "without the list a new run begins with nothing")
-
-    def test_a_yes_for_one_run_is_not_taken_over(self):
-        given = Allowed(self.top.name)
-        want = dict(screen="s", once=True, clocks=[], cursor=[0, 0], lines=[""], labels=[], step="the form")
-        self.assertFalse(given.ask(want, ["F2"]))
-        given.look("s", {"F2": True})
-        self.assertEqual(Allowed(self.top.name, earlier=given.path).all, {})
 
     def test_only_a_plain_answer_is_a_yes(self):
         import allow
@@ -838,7 +809,7 @@ class Keys(Case):
 
     def test_delete_is_never_asked_about(self):
         """Backspace does nothing in this box."""
-        p, given = self.boxes(), Allowed(self.top.name)
+        p, given = self.boxes(), Given()
         react = p.react
         p.react = lambda q, key: None if key == "Backspace" else react(q, key)
         c = self.copy(p, allowed=given)
@@ -921,7 +892,7 @@ class Keys(Case):
         (top / "a.dbf").write_bytes(b"one"), os.utime(top / "a.dbf", (5, 5))
         brain = one.Brain()
         self.addCleanup(brain.close)
-        changed = lambda: sorted(brain("strayed", **h.contents(), visits=[])["strayed"])
+        changed = lambda: sorted(brain("strayed", **h.contents(), visits=[]))
         self.assertEqual(changed(), [])
         (top / "a.dbf").write_bytes(b"two"), (top / "b.ntx").write_bytes(b"")
         self.assertEqual(changed(), ["A.DBF", "B.NTX"])
@@ -936,7 +907,6 @@ class Run(Case):
     GIVEN = ("hunter2x", "sesame44", "rosebud77")
 
     def run_it(self, react, show):
-        import allow
         top = pathlib.Path(self.top.name).resolve()
         (top / "given").mkdir(), (top / "given/A.DBF").write_bytes(b"x")
         self.programs = []
@@ -951,18 +921,14 @@ class Run(Case):
                 self.programs.append(hands.p)
 
         one.Hands = Each
-        a = types.SimpleNamespace(work=None, folder=top / "given", out=top / "out", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", name=None, language="en", fixes=None, layout=None, wait=0, allowed=None, again=False, unseen=0,
+        a = types.SimpleNamespace(work=None, folder=top / "given", out=top / "out", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", language="en", layout=None, unseen=0,
                                   start=["=hunter2x", "Enter", "=sesame44", "Enter"], menu=["=rosebud77", "Enter"], show=show, answer=[])
-        said, real = io.StringIO(), one.SCREENS
-        one.SCREENS = True
-        try:
-            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
-                report = learn.once(a, top)
-        finally:
-            one.SCREENS = real
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            report = learn.once(a, top)
         files = {str(p.relative_to(top)): p.read_bytes().decode("utf8") for p in top.rglob("*") if p.is_file()}
         names = {pathlib.Path(n).name for n in files}
-        self.assertLessEqual({"report.json", "page.md", "learn.log", "trail.jsonl", "screens.txt"}, names)
+        self.assertLessEqual({"report.json", "page.md", "learn.log", "trail.jsonl"}, names)
         for name, text in {**files, "the output": said.getvalue()}.items():
             for secret in self.GIVEN:
                 for part in (secret, secret[:5], secret[-5:]):
@@ -995,13 +961,13 @@ class Run(Case):
     def test_three_texts_stand_in_no_file_and_in_no_line(self):
         report, files = self.run_it(self.program(), [])
         self.assertFalse(report["published"])
-        self.assertIn("The form", "".join(files.values()), "the run really came that far")
+        self.assertIn("The form", self.programs[0].text(), "the run really came that far")
         self.assertEqual(self.programs[0].letters()[: sum(map(len, self.GIVEN))], "".join(self.GIVEN))
 
     def test_a_stop_in_the_middle_of_a_text(self):
         report, files = self.run_it(self.program(stops=6), [])
         self.assertFalse(report["published"])
-        self.assertIn("No department", "".join(files.values()), "the screen of the stop stands in the files")
+        self.assertIn("No department", self.programs[0].text())
         self.assertTrue(self.programs[0].letters().endswith("rosebu"), "and nothing more went in")
 
     def test_an_old_value_without_a_source_is_private_too(self):

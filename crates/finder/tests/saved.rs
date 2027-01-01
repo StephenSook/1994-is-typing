@@ -72,7 +72,7 @@ fn said_when(
     let form = Frame { cells: vec![b' '; 25 * 80], ..frame.clone() };
     let again = Run { steps: vec![Step { on: form.clone(), press: Press::Key("End".into()), from: None }], last: Some(frame) };
     let (before, after) = (&before.files, &after.files);
-    prove(&Raw { map: &map, before, after, asked: &asked, run: &Run::default(), again: Some((&again, &form)) }).said
+    prove(&Raw { map: &map, before, after, asked: &asked, run: &Run::default(), again: Some((&again, &form, after)) }).said
 }
 
 /// 01310-100 in São Paulo. The column holds a number, so the phone sends it without the zero.
