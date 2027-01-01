@@ -11,19 +11,21 @@ import { openSession, type Session, type Store } from '../../src/session';
 import type { Said } from '../../src/words/use';
 
 const LATER = '2099-01-01T00:00:00Z';
-export type Hears = { answer: string; code?: string; status?: number; details?: string; job?: JobInSnapshot };
+export type Hears = { answer: string; code?: string; status?: number; details?: string; job?: JobInSnapshot; records?: unknown[] };
 type Answer = { data: unknown; error: { code?: string; details?: string } | null; status?: number };
 interface Asked { name: string; id: string; shopId: unknown; done: (answer: Answer) => void }
 interface Tab { dead: boolean; session: Session; now: NowStore; line: Line; phone: PhoneModel; root: Root; socket?: Wire }
 interface Wire { onmessage: WebSocket['onmessage']; onclose: WebSocket['onclose']; onerror: WebSocket['onerror']; open: boolean; send(text: string): void; close(): void }
 
-function answerOf({ answer, code, status, details, job }: Hears, shopId: unknown): Answer {
+function answerOf(hears: Hears, shopId: unknown): Answer {
+  const { answer, code, status, details, job } = hears;
   switch (answer) {
     case 'none': return { data: null, error: { code: '' }, status: 0 };
     case 'unclear': return { data: {}, error: null };
     case 'refused': return { data: null, error: { code, details }, status };
     case 'null': return { data: null, error: null };
     case 'job': return { data: { shopId, rightsVersion: 1, ...job }, error: null };
+    case 'records': return { data: hears.records, error: null };
     default: throw Error(`An answer that this runner does not know: ${answer}`);
   }
 }
@@ -53,6 +55,8 @@ export function device(words: Said) {
   /** Questions of which nobody has heard anything yet, and the most of them at one time. A question ends after 25 seconds. */
   const open25 = new Set<object>();
   let atOnce = 0;
+  /** How many records the last search of the person shows. */
+  let found: number | undefined;
   let tab!: Tab;
   const ticket = () => { const shopId = crypto.randomUUID(); return { shopId, guestCredential: shopId, endsAt: LATER }; };
 
@@ -82,7 +86,8 @@ export function device(words: Said) {
         if (standing) { answered++; one.done(answerOf(about(standing, one.id), one.shopId)); } else waits.push(one);
       } else if (name === 'preview_undo') {
         waits.push({ name, id: args.target_job_id as string, shopId: args.shop_id, done: give });
-      } else throw Error(`Not in these stories: ${name}`);
+      } else if (name === 'find_records') waits.push({ name, id: '', shopId: args.shop_id, done: give });
+      else throw Error(`Not in these stories: ${name}`);
     });
     const request = async (url: string, init: RequestInit) => {
       const { shopId } = JSON.parse(String(init.body)) as { shopId: string };
@@ -135,7 +140,7 @@ export function device(words: Said) {
   }
 
   return {
-    get tab() { return tab; }, get lines() { return lines; }, get asked() { return asked; }, get atOnce() { return atOnce; }, kept, sent, open, close, does, quiet,
+    get tab() { return tab; }, get lines() { return lines; }, get asked() { return asked; }, get atOnce() { return atOnce; }, get found() { return found; }, kept, sent, open, close, does, quiet,
     async send(hears: Hears) { await this.sendStarts(); await this.sendEnds(hears); },
     /** The entry goes out, and the answer is on its way. */
     async sendStarts() {
@@ -174,6 +179,16 @@ export function device(words: Said) {
       await until('the page asks for the preview', () => waits.some((w) => w.name === 'preview_undo'));
       const [one] = waits.splice(waits.findIndex((w) => w.name === 'preview_undo'), 1);
       await does(() => one!.done(answerOf(hears, one!.shopId)));
+    },
+    /** The person looks for a record, and the answer is on its way. */
+    async findStarts() {
+      await does(() => { void tab.line.find(customer.id, 'ANN').then((rows) => { found = rows.length; }, () => { found = 0; }); });
+      await until('the page looks for the record', () => waits.some((w) => w.name === 'find_records'));
+    },
+    async findEnds(hears: Hears) {
+      const [one] = waits.splice(waits.findIndex((w) => w.name === 'find_records'), 1);
+      if (!one) throw Error('No search is on its way');
+      await does(() => one.done(answerOf(hears, one.shopId)));
     },
     async machine(event: object, other: boolean, number?: number) { await this.noise(JSON.stringify({ ...event, shopId: other ? crypto.randomUUID() : tab.now.get().shopId, fence: 2 }), number); },
     /** Whatever the machine sends. The contract can refuse it, and the page gets it all the same. */

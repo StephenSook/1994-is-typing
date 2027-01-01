@@ -10,14 +10,14 @@ import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 144;
+const STORIES = 162;
 interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; question?: number; seconds?: number; line?: number; entry?: number; hiddenFor?: Partial<Record<string, Role[]>> }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
-  asks?: boolean; sends?: number; lines?: number; questions?: number; atOnce?: number; at?: number; values?: boolean; tryAgain?: boolean; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
+  asks?: boolean; sends?: number; lines?: number; questions?: number; atOnce?: number; at?: number; values?: boolean; records?: number; tryAgain?: boolean; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
 }
 const stories = file as unknown as Story[];
-const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'lines', 'questions', 'atOnce', 'at', 'values', 'tryAgain', 'form', 'leftOut', 'notWithout'];
+const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'lines', 'questions', 'atOnce', 'at', 'values', 'records', 'tryAgain', 'form', 'leftOut', 'notWithout'];
 const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text', 'hiddenFor', 'question', 'seconds', 'line', 'entry'];
 /** What a story can need that not every client has. This page has all of it. */
 const HAS = new Set(['old_shops']);
@@ -77,7 +77,12 @@ it.each(stories)('$name', async (story) => {
         expect(phone().entry!.send).toEqual(story.send);
         return;
       }
-      case 'list': return own.does(() => phone().another());
+      case 'list': {
+        await own.does(() => phone().another());
+        const rows = own.tab.now.get().mine.map((m) => m.id);
+        for (const entry of [id, ...more.values()]) expect(rows, 'the row can be seen').toContain(entry);
+        return;
+      }
       case 'undo': return own.undo(id, heard(step));
       case 'send': return own.send(heard(step));
       case 'send_starts': return own.sendStarts();
@@ -94,6 +99,9 @@ it.each(stories)('$name', async (story) => {
         const form: Form = { ...customer, fields: customer.fields.map((f) => ({ ...f, hiddenFor: step.hiddenFor![f.key] ?? f.hiddenFor })) };
         return own.does(() => own.tab.now.set({ form }));
       }
+      case 'here': return own.machine({ t: 'here', seq: step.seq }, false, step.line);
+      case 'find_starts': return own.findStarts();
+      case 'find_ends': return own.findEnds(step.hears!);
       case 'breaks': return own.breaks();
       case 'noise': return own.noise(real(step.text!));
       case 'wait': return own.wait(step.seconds!);
@@ -122,7 +130,9 @@ it.each(stories)('$name', async (story) => {
     expect(say, story.about).toBe(story.say);
     if (phone().entry?.id === id) expect(phone().status?.title).toBe(title);
     // Nothing else on the page knows of a saved entry when the form does not.
-    expect(receiptIds(now.get()).has(id)).toBe(say === 'saved');
+    const has = receiptIds(now.get()).has(id);
+    if (say === 'saved_at') expect(has && story.values === false).toBe(false);
+    else expect(has).toBe(say === 'saved');
   }
   if (story.counts) expect(session.unsent(), story.about).toEqual(story.counts);
   if (story.sends !== undefined) expect(own.sent, story.about).toHaveLength(story.sends);
@@ -133,6 +143,7 @@ it.each(stories)('$name', async (story) => {
   const has = now.get() as { valuesShown?: boolean };
   const status = phone().status as { at?: number; shopSilent?: boolean } | undefined;
   if (story.values !== undefined) expect(has.valuesShown, story.about).toBe(story.values);
+  if (story.records !== undefined) expect(own.found, story.about).toBe(story.records);
   if (story.at !== undefined) expect(status?.at, story.about).toBe(own.asked[story.at - 1]);
   if (story.tryAgain !== undefined) expect(!!status?.shopSilent, story.about).toBe(story.tryAgain);
   if (story.form) expect(Object.fromEntries(Object.entries(phone().draft.values).filter(([, value]) => value)), story.about).toEqual(story.form);

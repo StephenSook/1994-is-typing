@@ -45,7 +45,7 @@ What does an answer of `preview_undo` say? A list of cases. `asked` is the call.
 
 ## stories.json
 
-What happens to one entry, step by step, and what the client says at the end. Two stories have five entries, and one has none.
+What happens to one entry, step by step, and what the client says at the end. Three stories have more than one entry, and one has none.
 
 It begins with a client that has a shop, `S`, opened by this device and not by an invitation. Its live line is open and no word has come on it. There is no entry. `id:J` stands for the number that the client gives the entry. Put the real number there, everywhere in the step, before you read it. `id:J2` to `id:J5` are the numbers of the next entries, and `id:asked` in an answer is the number that this question asks about. What has to be true at the end is asked about `id:J`, and about the whole client where the table says so.
 
@@ -54,7 +54,7 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 | Step | What happens |
 |---|---|
 | `save` | The person types `words` and taps Save. With `entry: 2` it is the second entry, and the person opens an empty form first |
-| `list` | The person looks at the list of last entries, and all of them can be seen |
+| `list` | The person looks at the list of last entries, and all of them can be seen. A runner checks that |
 | `undo` | The person takes `id:J` back, and `hears` is what the shop answers to the first call for that |
 | `send` | The client sends the entry, and `hears` is what comes back. Let the time go on until it sends. A client that does not send fails here |
 | `read` | The client asks what became of the number, and `hears` is what comes back. Let the time go on until it asks. A question that waits already, such as the one after a `send`, gets this answer too. The same answer stands for more such questions until the next `send`, `read_starts`, `snapshot`, `event` or `noise`. After that a question waits for a `read` of its own, and at the end of a story it can still be waiting |
@@ -64,6 +64,8 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 | `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. A `snapshot` that names no `rightsVersion` has 1. A job in it can have a body or a receipt that the contract refuses. A runner sends it all the same. `shop: other` is a word about a shop that this device is not in |
 | `form` | The shop changes its form: from now on it keeps these boxes from a role, as in `receipts.json`. The next `snapshot` brings the newer rights |
 | `line` in a `snapshot` or an `event` | The number of the live line that brings it, 1 is the first one of the story. Without it that is the newest one. The step waits until the client has opened that line. An older line that the client has given up can still bring something |
+| `here` | The machine answers the `here` of the client, with its `seq` and its `line` like an `event` |
+| `find_starts`, `find_ends` | The person looks for a record. The question goes out, and then `hears` is what comes back: `records`, a list of `RecordRow` |
 | `breaks` | The newest live line ends. The client opens a new one by itself |
 | `noise` | The machine sends `text` on the live line, and nobody can read it. It has no `seq` |
 | `wait` | `seconds` go by, and nothing else happens. A question or a send of the client in that time stays on its way until the story says more |
@@ -98,7 +100,8 @@ What has to be true at the end. A key that is not there is not asked, and `leftO
 | `questions` | How often the client asked about a number in the whole story, also the question after a `send` |
 | `atOnce` | The most questions that the whole client had on their way at one time |
 | `at` | For `saved_at` and `undone_at`: the time on the screen is the one when this question went out. 1 is the first question of the story |
-| `values` | True when the client may show what the shop gave, such as a receipt, a record or the old screen. False when all of it is hidden |
+| `values` | True when the client may show what the shop gave, such as a receipt, a record or the old screen. False when all of it is hidden. A runner lets the receipt stand with `saved_at` while this is true |
+| `records` | How many records the last search shows. 0 when its answer was thrown away |
 | `tryAgain` | True when the entry says that the shop does not answer, with "Try again" |
 | `form` | The words that stand in the form |
 
@@ -123,6 +126,5 @@ What has to be true at the end. A key that is not there is not asked, and `leftO
 - Count the cases. A file with fewer cases than you had is an error, so the number stands in your runner.
 - A step, an answer, a key or a `say` that you do not know is an error.
 - No case is left out in silence. `notWithout` names something that a client may not have, with the reason. A client that does not have it prints the name of the story and the reason. Today there is one: `old_shops`, a client that keeps the entries of a shop that it left. The page in the browser does. The iPhone and the Android app do not.
-- The times are those of `CONTRACT.md`: 2, 8, 25 and 30 seconds, and the growing waits. A story keeps at least one second away from each of them.
-- The door of every story answers without a `rightsVersion`, so it confirms nothing.
+- The times are those of `clocks.json` in this package. A test of each client compares its own with that file. A story keeps at least one second away from each of them. In a story the machine answers a `here` only with the step `here`, so a longer `wait` ends the line.
 - A new case needs no new code. A new step needs a line in this table first.
