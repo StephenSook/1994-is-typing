@@ -86,7 +86,8 @@ export interface Line {
   find(formId: string, query: string): Promise<RecordRow[]>;
   /** What an undo would do. A machine makes that first, so this can take up to two minutes. The signal ends the waiting. */
   previewUndo(jobId: string, signal?: AbortSignal): Promise<UndoPreview>;
-  undo(preview: UndoPreview): Promise<void>;
+  /** False: this preview is over, so the person has to see another one before anything goes. */
+  undo(preview: UndoPreview): Promise<boolean>;
   /** Puts the copy `rev` back, over the book that the person saw at the question. */
   restore(asked: Seen & { rev: number }): Promise<void>;
   /** Asks for the present state again. */

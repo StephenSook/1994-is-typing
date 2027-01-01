@@ -164,3 +164,22 @@ it('the keyboard stays where it is while an undo is on its way, and goes to the 
   expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('undone');
   expect(document.activeElement).toBe(document.querySelector('.ph-foot'));
 });
+
+it('a yes to a preview that is over: the next one is asked for and shown, once for each yes, and nobody waits for it after the phone went away', async () => {
+  const { asked, line, unmount } = await open();
+  const answers: ReturnType<typeof later<boolean>>[] = [];
+  line.undo.mockImplementation(() => { const wait = later<boolean>(); answers.push(wait); return wait.promise; });
+  const yes = async () => user.click(await ripe('Undo'));
+  await user.click(button('Undo'));
+  await act(async () => { asked[0]!.wait.done(preview); });
+  await yes();
+  await act(async () => { answers[0]!.done(false); });
+  expect(asked).toHaveLength(2);
+  expect(document.querySelector('.undo-say')!.textContent).toBe('This takes a moment.');
+  await act(async () => { asked[1]!.wait.done({ ...preview, previewId: crypto.randomUUID(), gone: [{ ...preview.gone[0]!, before: { name: 'SAMPLE, EVA' } }] }); });
+  expect(page.getByRole('group', { name: 'Undo this entry?' }).textContent).toContain('SAMPLE, EVA');
+  await yes();
+  unmount();
+  await act(async () => { answers[1]!.done(false); });
+  expect(asked).toHaveLength(2);
+});

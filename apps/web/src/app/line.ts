@@ -8,7 +8,7 @@ import { doubtful, emptied, initial, seeded, heardOf, sure, type Page } from '..
 import { answer, disturbed, forget, reconnect } from '../phone/store';
 import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
-import { NoSuchJob, readable, UnclearAnswer } from '../phone/answer';
+import { NoSuchJob, readable, refusedPreview, UnclearAnswer } from '../phone/answer';
 import { fits, previewFits } from '../phone/match';
 import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
@@ -561,7 +561,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       takes(preview);
       // The person read what goes in one version of the book. In a newer one it can be something else.
       const still = () => { if (head() !== preview.expectedHead) throw Error('The book went on after this preview'); };
-await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId).catch(notSaved(preview.targetJobId)), { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) }, still);
+      // The book went on, or this preview is over. Then the person has to see another one first.
+      const another = (error: unknown) => { if (!['new_head', 'new_preview'].includes(refusedPreview((error as { details?: unknown } | null)?.details))) throw error; return null; };
+      return !!await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId).catch(notSaved(preview.targetJobId)), { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) }, still).catch(another);
     },
     async restore(to) {
       // The person read what goes, in one version of the book. Over a newer one it would take out what nobody saw.

@@ -168,3 +168,17 @@ it.each([
   expect(w.tab.phone.trouble).toBe(says);
   expect(calls(w, 'preview_undo', from)).toBeLessThanOrEqual(most);
 });
+it.each(['no_preview', 'book_moved'])('a yes to a preview that is over takes nothing back, and the next preview can be taken: %s', async (details) => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  const show = async () => { let seen: Wild; await w.does(() => { void w.tab.phone.previewUndo(id).then((x) => { seen = x; }); }); await w.pass(1000); return seen; };
+  const yes = async (preview: Wild) => { let went: unknown; await w.does(() => { void w.tab.phone.undo(preview).then((x) => { went = x; }); }); await w.pass(1000); return went; };
+  const first = await show();
+  w.plan.push({ name: 'request_undo', status: 409, details, code: 'PT409' });
+  expect([await yes(first), w.tab.phone.trouble, w.says(id).key]).toEqual([false, undefined, 'saved']);
+  const next = await show();
+  expect(next.previewId).not.toBe(first.previewId);
+  expect(await yes(next)).toBe(true);
+  expect([...w.shop.jobs.values()].filter((j) => j.kind === 'undo')).toHaveLength(1);
+});
