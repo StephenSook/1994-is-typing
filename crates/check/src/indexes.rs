@@ -9,7 +9,7 @@ use book::{cdx, ntx};
 use contract::{FormMap, Row, Table};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One index. A FoxPro file can hold more than one of them.
 struct Index {
@@ -118,47 +118,71 @@ pub struct NotInIndex {
     pub boxes: Option<Vec<String>>,
 }
 
-/// `table` and the index of it are proven.
-pub fn left_out(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Vec<NotInIndex> {
-    let mut all: BTreeMap<u32, NotInIndex> = BTreeMap::new();
-    for index in open(data, table).unwrap_or_default().iter().filter(|i| i.unique) {
+/// A list of different keys, with the record that holds each key.
+struct Holders<'a> {
+    key: Option<Key<'a>>,
+    named: Vec<&'a String>,
+    boxes: Option<Vec<String>>,
+    numbers: BTreeSet<u32>,
+    of: BTreeMap<Vec<u8>, &'a Row>,
+}
+
+impl<'a> Holders<'a> {
+    fn new(index: &'a Index, table: &'a Table, map: &FormMap) -> Self {
         let key = Key::parse(&index.rule, index.key_len, index.foxpro, table);
         let boxes = key.as_ref().filter(|_| table.file == map.file).and_then(|k| boxes_of(k, map));
-        let named = named(&index.rule, table);
-        // The key itself, or the cells that it is made of when nobody can say what the key is.
-        let under = |row: &Row| match key.as_ref().and_then(|k| k.of(row)) {
-            Some(key) => (key, Vec::new()),
-            None => (Vec::new(), named.iter().map(|name| row.bytes.get(*name).cloned()).collect()),
-        };
-        let there: BTreeSet<u32> = index.entries.iter().map(|(n, _)| *n).collect();
-        let (has, misses): (Vec<&Row>, Vec<&Row>) = table.live().partition(|r| there.contains(&r.number));
-        if misses.is_empty() {
-            continue;
+        let numbers = index.entries.iter().map(|(n, _)| *n).collect();
+        let mut all = Self { key, named: named(&index.rule, table), boxes, numbers, of: BTreeMap::new() };
+        for row in table.live().filter(|r| all.numbers.contains(&r.number)).collect::<Vec<_>>() {
+            all.of.insert(all.under(row), row);
         }
-        // One look at each record. A book can have thousands that share one key.
-        let holders: BTreeMap<_, &Row> = has.into_iter().rev().map(|row| (under(row), row)).collect();
-        for row in misses {
-            let Some(holder) = holders.get(&under(row)) else { continue };
-            let (file, index, same_as) = (table.file.clone(), f.file.clone(), holder.key.clone());
-            let new = NotInIndex { file, key: row.key.clone(), index, same_as, boxes: boxes.clone() };
-            match all.entry(row.number) {
-                Entry::Vacant(place) => drop(place.insert(new)),
-                // A file can hold two such lists. The record is named once, with the boxes of both. What is not known stays so.
-                Entry::Occupied(mut old) => {
-                    let boxes = old.get_mut().boxes.take().zip(new.boxes);
-                    old.get_mut().boxes = boxes.map(|(mut all, more)| {
-                        more.into_iter().for_each(|b| {
-                            if !all.contains(&b) {
-                                all.push(b)
-                            }
-                        });
-                        all
-                    });
-                }
-            }
-        }
+        all
     }
-    all.into_values().collect()
+
+    /// The key itself. When nobody can say what it is, the cells that it is made of, each in its full width. The first byte says
+    /// which of the two it is.
+    fn under(&self, row: &Row) -> Vec<u8> {
+        let (mut all, more) = match self.key.as_ref().and_then(|k| k.of(row)) {
+            Some(key) => (vec![1], key),
+            None => (vec![0], self.named.iter().filter_map(|name| row.bytes.get(*name)).flat_map(|cell| cell.bytes()).collect()),
+        };
+        all.extend(more);
+        all
+    }
+}
+
+/// `table` and the index of it are proven. Each record is looked at once, because a book can have thousands that share one key.
+pub fn left_out(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Vec<NotInIndex> {
+    let all = open(data, table).unwrap_or_default();
+    let lists: Vec<_> = all.iter().filter(|i| i.unique).map(|i| Holders::new(i, table, map)).collect();
+    let mut notes = Vec::new();
+    for row in table.live() {
+        let mut note: Option<NotInIndex> = None;
+        for list in lists.iter().filter(|l| !l.numbers.contains(&row.number)) {
+            let Some(holder) = list.of.get(&list.under(row)) else { continue };
+            // A file can hold two such lists. The record is named once, with the boxes of both. What is not known stays so.
+            let boxes = match note.take() {
+                None => list.boxes.clone(),
+                Some(n) => n.boxes.zip(list.boxes.as_ref()).map(|(mut all, more)| {
+                    more.iter().for_each(|b| {
+                        if !all.contains(b) {
+                            all.push(b.clone())
+                        }
+                    });
+                    all
+                }),
+            };
+            note = Some(NotInIndex {
+                file: table.file.clone(),
+                key: row.key.clone(),
+                index: f.file.clone(),
+                same_as: holder.key.clone(),
+                boxes,
+            });
+        }
+        notes.extend(note);
+    }
+    notes
 }
 
 /// The boxes of all columns of the key. None when one of the columns has no box.

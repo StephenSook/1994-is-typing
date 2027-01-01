@@ -260,11 +260,14 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     if receipt != *draft || !receipt.problems().is_empty() {
         return Err(reason("draft", &map.file, "the draft differs from the checked receipt"));
     }
-    let mut not_in_index = if kind == JobKind::Restore { Vec::new() } else { after.not_in_index(&list, map) };
-    if !not_in_index.is_empty() {
-        let known = before.not_in_index(&list, map);
-        let known: BTreeSet<_> = known.iter().map(|k| (&k.file, &k.key, &k.index)).collect();
-        not_in_index.retain(|n| !known.contains(&(&n.file, &n.key, &n.index)));
+    let mut not_in_index = Vec::new();
+    for f in list.iter().filter(|_| kind != JobKind::Restore) {
+        let mut notes = after.not_in_index(f, map);
+        if !notes.is_empty() {
+            let known: BTreeSet<String> = before.not_in_index(f, map).into_iter().map(|n| n.key).collect();
+            notes.retain(|n| !known.contains(&n.key));
+        }
+        not_in_index.append(&mut notes);
     }
     Ok(Answer {
         kind,
