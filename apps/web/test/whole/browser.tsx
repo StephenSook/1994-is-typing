@@ -212,7 +212,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     // Two states under one version, and it does not matter that only one of the two receipts could be read.
     if (how !== 'two' && state !== one.state) { happened.add('a damaged entry with another state'); unclear.set(one.id, Math.max(one.stateVersion, unclear.get(one.id) ?? 0)); }
     if (how === 'beside') return { jobs: beside(bad), ...(state !== one.state && { two: one }) };
-    if (how === 'damaged') return { jobs: jobs.map((job) => (job === one ? bad : job)) };
+    if (how === 'damaged') return { jobs: jobs.map((job) => (job === one ? bad : job)), ...(state !== one.state && { two: one }) };
     unclear.set(one.id, Math.max(one.stateVersion, unclear.get(one.id) ?? 0));
     const fields = one.receipt?.fields ?? [];
     const other = fields.length && by.luck(50) ? { ...one, receipt: { ...one.receipt!, fields: fields.map((f, n) => (n === fields.length - 1 ? { ...f, found: 'BOB' } : f)) } }
@@ -268,7 +268,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const known = versionOf(now.get(), id!);
       if (name === 'read_job' && own?.jobs.has(id!) && named?.taken && named.of === undefined && (world.forgets || (world.faults && by.luck(6)))) {
         happened.add('a shop that did not find it');
-        proven.delete(id!); tab.doubts.set(id!, Math.max(known, tab.doubts.get(id!) ?? 0));
+        proven.delete(id!); tab.torn.delete(id!); tab.named.delete(id!); tab.doubts.set(id!, Math.max(known, tab.doubts.get(id!) ?? 0));
         stirs++;
         return done({ data: null, error: null });
       }
