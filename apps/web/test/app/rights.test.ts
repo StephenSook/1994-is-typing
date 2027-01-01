@@ -338,3 +338,15 @@ it('a number that is written with a point says nothing: the line is read as the 
   expect(hear(text.replace('"stateVersion":5', '"stateVersion":5.0'), initial(S))).toEqual({ lost: true });
   expect(hear(text.replace('{', '{"__proto__":{},'), initial(S))).toEqual({ lost: true });
 });
+
+it('a line that opens asks the browser if there is a network, because nobody told it what happened before', () => {
+  const all = phone();
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  const without = all.open();
+  expect(without.now.get().phone.offline).toBe(true);
+  without.line.close();
+  online.mockReturnValue(true);
+  const again = all.open();
+  expect(again.now.get().phone.offline).toBe(false);
+  again.line.close();
+});

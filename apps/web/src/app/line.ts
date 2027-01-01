@@ -428,10 +428,11 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (!receipt || !previewFits(preview, receipt, form)) throw Error('Wrong preview');
   }
 
-  const connected = () => now.set({ phone: { ...now.get().phone, offline: false } });
-  const disconnected = () => now.set({ phone: { ...now.get().phone, offline: true } });
-  window.addEventListener('online', connected);
-  window.addEventListener('offline', disconnected);
+  const network = (said?: Event) => now.set({ phone: { ...now.get().phone, offline: said ? said.type === 'offline' : !navigator.onLine } });
+  window.addEventListener('online', network);
+  window.addEventListener('offline', network);
+  // It can have come back while this page had no line, and then nobody heard of it.
+  network();
   void start();
 
   return {
@@ -509,8 +510,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       waits.stop(new LetGo());
       cancel?.();
       cancelLook?.();
-      window.removeEventListener('online', connected);
-      window.removeEventListener('offline', disconnected);
+      window.removeEventListener('online', network);
+      window.removeEventListener('offline', network);
       api.stopWakes();
       socket?.close();
       outbox?.close();
