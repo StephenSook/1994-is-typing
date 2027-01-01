@@ -117,3 +117,19 @@ it('the shop took it, and ends before the page asks once more: nobody knows what
   expect(page.session.mine().find((e) => e.id === ID)).not.toMatchObject({ refused: true });
   page.line.close();
 });
+
+it('the question that would end the doubt got no answer: it is asked again after a while, and then the page says Saved', async () => {
+  const { page, database, job } = await saved();
+  expect(await page.line.read(ID)).toBe(false);
+  let broken = true;
+  database.read_job = async () => { if (broken) throw { code: '', status: 0 }; return job; };
+  await page.newSocket();
+  await page.hear(table([{ ...(job as object), stateVersion: 5 } as never], 8, 9));
+  await new Promise((done) => { setTimeout(done, 20); });
+  expect(said(page).key).toBe('unsure');
+  broken = false;
+  database.read_job = async () => ({ ...(job as object), stateVersion: 5 }) as never;
+  await page.look();
+  await vi.waitFor(() => expect(said(page).key).toBe('saved'));
+  page.line.close();
+});

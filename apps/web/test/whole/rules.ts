@@ -31,7 +31,7 @@ export interface Meant {
 /** An entry in such a state is not in the book, and never will be. */
 export const GONE = new Set(['refused', 'undone', 'dropped', 'conflict']);
 
-export function broken({ worker, denied, shops, live, out, wrongs, written, waits, receipted, proven }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
+export function broken({ worker, denied, shops, live, out, wrongs, written, waits, receipted, proven, world }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
   const all = [...wrongs];
   const say = (rule: string, what: string) => all.push(`${rule}: ${what}`);
   const shopOf = (id: string) => [...shops.values()].find((s) => s.jobs.has(id));
@@ -65,7 +65,7 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
       if (mark !== undefined && !(receipted.has(id) && shopOf(id)?.held(id))) say('L', `a mark without a proof before it: ${id}`);
       if (marked && mark === undefined) say('L', `saved without a proof and without a mark: ${id}`);
       if (proven.has(id) && ['unknown', 'unsure', 'dropped'].includes(key) && !live().some((t) => t.doubts.has(id)) && shopOf(id)?.holds(id, Math.max(0, ...live().map((t) => t.heard.get(id) ?? 0)))) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
-      if (marked) { if (now.link !== 'ended' && now.sees) say('L', `the details are there and the page says that they are gone: ${id}`); continue; }
+      if (marked) { /* The shop can hide a box before the page hears of it from the door. */ if (now.link !== 'ended' && now.sees && !world.blind) say('L', `the details are there and the page says that they are gone: ${id}`); continue; }
       const proof = savedBy(now, jobOf(now, id));
       // An undo that is saved in the book is called undone.
       const saved = key === (kind === 'undo' ? 'undone' : 'saved');

@@ -132,7 +132,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (tab.dead) return new Promise(() => undefined);
       if (held && !steal) return run(null);
       held?.stolen(new DOMException('Somebody else has it', 'AbortError'));
-      const own = { tab, stolen: (_why: unknown) => undefined as void };
+      const own = { tab, stolen: (_why: unknown): void => undefined };
       const over = new Promise((_, fail) => { own.stolen = fail; });
       held = own;
       return Promise.race([over, Promise.resolve(run({} as Lock)).then(() => { if (held === own) held = undefined; })]);
@@ -197,15 +197,15 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (goes && out.get(id!) === 'went') wrongs.push(`C: ${name} went out again before anybody asked about ${id}`);
       if (goes) { out.set(id!, 'went'); sends.set(id!, (sends.get(id!) ?? 0) + 1); }
       const run = (): Answer => { try { const data = ask(own, name, args); return { data: own && !Array.isArray(data) ? lessOf(own, world.blind)(data) : data, error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
-      const doubt = tab.doubts.get(id!);
+      const doubts = tabs.map((each) => [each, each.doubts.get(id!)] as const);
       if (name === 'request_undo' && now.get().page?.headRev !== heads.get(args.preview_id as string)) wrongs.push(`H: a yes to a preview of an older book went out for ${id}`);
       const may = !!tab.blind;
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
         if (name === 'preview_undo' && answer.data) { const { previewId, expectedHead } = answer.data as { previewId: string; expectedHead: number }; heads.set(previewId, expectedHead); }
-        // An answer to a question from before the doubt does not end it.
-        if (!answer.error && answer.data && id && tab.doubts.get(id) === doubt) tab.doubts.delete(id);
+        // An answer to a question from before the doubt does not end it. Every tab reads the same note about the entry, so it ends for all of them.
+        if (!answer.error && answer.data && id) for (const [each, doubt] of doubts) if (each.doubts.get(id) === doubt) each.doubts.delete(id);
         const said = answer.data as { id?: string; receipt?: ReceiptView } | null;
         if (said?.receipt) { receipted.add(said.receipt.jobId); if (may === !!tab.blind) tab.told.add(saysOf(said.receipt)); }
         if (!answer.error && said?.id) tab.heard.set(said.id, Math.max(moment, tab.heard.get(said.id) ?? 0));
