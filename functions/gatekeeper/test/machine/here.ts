@@ -22,6 +22,8 @@ export async function here(db: Database) {
   /** What goes wrong next, by the path of the request. It is asked once for each request. */
   const faults: ((path: string) => 'lose the answer' | undefined)[] = [];
 
+  /** Why a try ended, in the words that the machine told the database. */
+  const ended: string[] = [];
   const server = createServer(async (req, res) => {
     const parts: Buffer[] = [];
     for await (const part of req) parts.push(part as Buffer);
@@ -38,6 +40,7 @@ export async function here(db: Database) {
       return say(200, '');
     }
     if (path.startsWith('/data/')) {
+      if (/give_up|report_failure/.test(path)) ended.push(`${path.split('/').at(-1)}: ${JSON.parse(body.toString()).reason}`);
       const r = await fetch(`${db.url}/${path.slice(6)}`, { method: 'POST', headers: { apikey: String(req.headers.apikey), 'content-type': 'application/json' }, body });
       return say(r.status, await r.text());
     }
@@ -97,14 +100,17 @@ export async function here(db: Database) {
       async ends(id: string, seconds = 120) {
         for (const until = Date.now() + seconds * 1000; ; await new Promise((r) => setTimeout(r, 250))) {
           const job = await read(id);
-          if (!['waiting', 'typing', 'checking'].includes(job.state)) return job;
+          if (!['waiting', 'typing', 'checking'].includes(job.state)) {
+            if (job.state !== 'saved') console.warn([...ended, ...made.map((m) => execFileSync('sh', ['-c', `docker logs ${m} 2>&1 | tail -20`], { encoding: 'utf8' }))].join('\n'));
+            return job;
+          }
           if (Date.now() > until) throw Error(`still ${job.state}\n${made.map((m) => docker('logs', m)).join('\n')}`);
         }
       },
     };
   }
   return {
-    c, guest, made, faults, docker,
+    c, guest, made, faults, ended, docker,
     stop() {
       for (const name of made) docker('rm', '-f', name);
       server.closeAllConnections();
