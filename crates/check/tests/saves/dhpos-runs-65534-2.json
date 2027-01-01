@@ -1,0 +1,49 @@
+{
+  "from": "dhpos-runs-65534-1",
+  "did": [
+    "start the program, Enter three times, until its list of jobs stands",
+    "the files are read here",
+    "then 1, Enter, only to see the number of the next sale",
+    "the computer is switched off"
+  ],
+  "saw": [
+    "PURCHASE #0002 Total: 0.00"
+  ],
+  "counter": {
+    "before": [
+      "00000000",
+      "ffff0000"
+    ],
+    "after": [
+      "01000000",
+      "00000000"
+    ]
+  },
+  "parent": "aebef2588e7677cf4f7e9a72f5425944d1d48f28accf16ad03caa1ad58346766",
+  "sha": "e5cdc54e50ca4ed9e5450f7b4a7616fb519790c4c8b1c0f284f99a343e8b190d",
+  "sizes": {},
+  "changes": {
+    "KEYSHOP.POS": [
+      [
+        0,
+        "01"
+      ],
+      [
+        627,
+        "0000"
+      ]
+    ],
+    "POLE.DAT": [
+      [
+        58,
+        "25"
+      ]
+    ],
+    "WLSDFKJN.DRY": [
+      [
+        85,
+        "31"
+      ]
+    ]
+  }
+}

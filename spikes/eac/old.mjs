@@ -42,7 +42,8 @@ set NO87=1
 ${start.split(';').join('\n')}
 `;
 export const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
-const KEYS = { Enter: [13, 0x1c], Esc: [27, 0x01], Backspace: [8, 0x0e], Insert: [0, 0x52], End: [0, 0x4f], Up: [0, 0x48], Left: [0, 0x4b], Right: [0, 0x4d], Down: [0, 0x50] };
+const KEYS = { Enter: [13, 0x1c], Esc: [27, 0x01], Backspace: [8, 0x0e], Insert: [0, 0x52], End: [0, 0x4f], Up: [0, 0x48], Left: [0, 0x4b], Right: [0, 0x4d], Down: [0, 0x50],
+  Home: [0, 0x47], PageUp: [0, 0x49], PageDown: [0, 0x51], Delete: [0, 0x53], Tab: [9, 0x0f], ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`F${i + 1}`, [0, 0x3b + i]])) };
 const ROWS = ['1234567890-=', 'qwertyuiop[]', "asdfghjkl;'`", '\\zxcvbnm,./'];
 const SCANS = Object.fromEntries(ROWS.flatMap((row, r) => [...row].map((c, i) => [c, [0x02, 0x10, 0x1e, 0x2b][r] + i])));
 SCANS[' '] = 0x39;

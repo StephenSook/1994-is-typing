@@ -1,0 +1,101 @@
+{
+  "from": "camera3-eac-pair-6",
+  "did": [
+    "MOVIMENTOS, Utilitários, Organizar Arquivos"
+  ],
+  "saw": [
+    "search for SAMPLE, JOSE ABACATE: NOME : SAMPLE, JOSE ABACATE NUMERO: 00023",
+    "list by name: SAMPLE, JOSE ABACATE 00023 555-0199 05/06"
+  ],
+  "index": {
+    "before": {
+      "rows": 24,
+      "members": [
+        "21 SAMPLE, URSULA UMBUZEIRO",
+        "22 SAMPLE, VITOR VIDEIRAL",
+        "23 SAMPLE, JOSE ABACATE",
+        "24 SAMPLE, JOSE ABACATE"
+      ],
+      "byName": 23,
+      "jose": [
+        {
+          "row": 23,
+          "member": 23,
+          "bytes": "53414d504c452c204a4f53452041424143415445",
+          "text": "SAMPLE, JOSE ABACATE"
+        }
+      ],
+      "byNumber": [
+        [
+          21,
+          21
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          23,
+          23
+        ],
+        [
+          24,
+          24
+        ]
+      ]
+    },
+    "after": {
+      "rows": 24,
+      "members": [
+        "21 SAMPLE, URSULA UMBUZEIRO",
+        "22 SAMPLE, VITOR VIDEIRAL",
+        "23 SAMPLE, JOSE ABACATE",
+        "24 SAMPLE, JOSE ABACATE"
+      ],
+      "byName": 23,
+      "jose": [
+        {
+          "row": 23,
+          "member": 23,
+          "bytes": "53414d504c452c204a4f53452041424143415445",
+          "text": "SAMPLE, JOSE ABACATE"
+        }
+      ],
+      "byNumber": [
+        [
+          21,
+          21
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          23,
+          23
+        ],
+        [
+          24,
+          24
+        ]
+      ]
+    }
+  },
+  "parent": "0fcd9ab71d745908d40ea2ec51b95f539811fcde29cd3aa9556dfd1167bbd9fb",
+  "sha": "2e9b42ec8cf4b149e87680eac047afc7d7600ce7d35a237b8b728dfaef60654c",
+  "sizes": {},
+  "changes": {
+    "COMPROV.DBF": [
+      [
+        3,
+        "1f"
+      ]
+    ],
+    "CONTROLE.DBF": [
+      [
+        3,
+        "1f"
+      ]
+    ]
+  }
+}
