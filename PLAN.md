@@ -236,8 +236,8 @@ They never take time from 7a, 11a or 13.
 | H5 | Two-step sign-in on GitHub and AWS, both of us | everyone | Thu Dec 31 | ⬜ |
 | H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ✅ |
 | H7 | An iPhone, and a Pixel or Samsung, on the desk for tests. The Pixel 10 is here, the iPhone is still missing | **Stephen** | Thu Dec 31 | 🟡 |
-| H8 | Apple push key, Google ID check, Firebase project | **Stephen** | Sat Jan 2 | ⬜ |
-| H9 | The keyboard board and its adapter, $15 to $40 (ESTIMATE) | **Stephen** | Sat Jan 2 | ⬜ |
+| H8 | Apple push key, Google ID check, Firebase project. Done Jan 1: the Firebase project with the Android app in it, and Google asks for no further ID check. Open: the Apple key, it needs Stephen's own sign-in | **Stephen** | Sat Jan 2 | 🟡 |
+| H9 | Not needed any more: the keyboard bridge is out of the product | n/a | n/a | n/a |
 | H10 | Read the phone's words in Portuguese, Spanish and German on a real phone, 20 minutes each | people Stephen finds | Fri Jan 8 | ⬜ |
 | H11 | Make the repo public | **Stephen** | Wed Dec 30 | ✅ |
 | H12 | Publish the project | **Stephen** | Tue Jan 12, 7 PM | ⬜ |
@@ -331,6 +331,9 @@ None yet.
     - While it waits, the person reads "This takes a moment." and can say no. After 2 minutes it stops and says that nothing was changed. A new tap goes on with the same preview, because yours counts for 10 minutes
     - We read the word in `details` of the 409, so please keep those words. `book_moved` is asked again with the new head, `cannot_rebuild` and `changed_later` say that this entry cannot be undone
     - Found on the way: our three pages also offered Undo on an edit, which `why_no_undo` rightly refuses. We take that button away
+- [ ] **Q6, for rows 5, 7a, 8a and 17:** Deem, `docs/plan/SQL_DIFFERENCES.md` lists 32 places where your SQL at 43dbd53 and `CONTRACT.md` or `DATABASE.md` say different things, the most harmful first. A `T` marks what touches the tables, so it is cheaper before the first deploy
+  - The last table there has five places where the new text asks more than our answers of Dec 31. Say no where it does not fit, and we talk about it
+  - It also has a proposal which tests have to be green for which step. Your tasks and dates are not changed
 - [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
   - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
