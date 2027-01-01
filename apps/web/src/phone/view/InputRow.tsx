@@ -4,7 +4,6 @@ import { dateTyped, keysFor, latinDigits, type Order } from '../../app/reader';
 import { input } from '../../words';
 import { useWords } from '../../words/use';
 import type { Checked } from '../rules';
-import type { useLater } from './useLater';
 
 interface Props {
   field: Field;
@@ -13,6 +12,8 @@ interface Props {
   checked?: Checked;
   /** The problem in words, when there is one to show now. */
   problem?: string;
+  /** The page says the problem aloud at this moment, so the box does not say it a second time. */
+  spoken?: boolean;
   /** What this one is called in a sentence: its year, or its name. */
   old: string;
   order: Order;
@@ -20,12 +21,12 @@ interface Props {
   /** A pasted message was not clear about this box. */
   unsure?: boolean;
   /** The parts that come after the first screen: the letters of the old program, and a plain letter to offer. Until then the words are plain. */
-  later: ReturnType<typeof useLater>;
+  later: typeof import('./later') | undefined;
   onChange: (value: string) => void;
 }
 
 /** One box of the form while it can still be changed. */
-export function InputRow({ field, form, value, checked, problem, old, order, last, unsure, later, onChange }: Props) {
+export function InputRow({ field, form, value, checked, problem, spoken, old, order, last, unsure, later, onChange }: Props) {
   const { t } = useWords();
   const id = useId();
   const more = `${id}-more`;
@@ -35,7 +36,7 @@ export function InputRow({ field, form, value, checked, problem, old, order, las
   const twin = letter && later?.twinOf(letter.letter);
   // Say how the old program will write it, but only when that is more than capitals.
   const other = checked && !first && value && checked.shown !== value && checked.shown !== value.toUpperCase() ? checked.shown : undefined;
-  const says = { 'aria-invalid': problem ? true : undefined, 'aria-describedby': problem || other || field.hint ? more : undefined } as const;
+  const says = { 'aria-invalid': problem ? true : undefined, 'aria-describedby': (problem && !spoken) || other || field.hint ? more : undefined } as const;
 
   // No `required` of the browser: it calls an empty box wrong before anybody typed, and a screen reader says so. Our own check speaks after Save.
   let control: ReactNode;

@@ -41,6 +41,52 @@ it('an empty box that must be filled says so, and is called wrong only after our
   expect(must[0]!.getAttribute('aria-invalid')).toBe('true');
 });
 
+it('what is missing is said in a place that was there before the tap on Save, once for each tap', async () => {
+  await openPage();
+  const place = document.querySelector('.ph > [role="status"]')!;
+  expect(place.textContent).toBe('');
+  const heard: string[] = [];
+  const watch = new MutationObserver((all) => { for (const { addedNodes } of all) for (const node of addedNodes) heard.push(node.textContent!); });
+  watch.observe(place, { childList: true, subtree: true });
+  const save = () => act(async () => page.getByRole('button', { name: 'Save' }).click());
+  await save();
+  const name = page.getByRole('textbox', { name: 'Name' });
+  expect(name).toHaveKeyboard();
+  expect(document.querySelector('.ph > [role="status"]')).toBe(place);
+  expect(place.textContent).toMatch(/Name/);
+  // The box itself does not say it a second time.
+  expect(name.getAttribute('aria-describedby')).toBeNull();
+  await save();
+  expect(heard).toEqual([place.textContent, place.textContent]);
+  watch.disconnect();
+});
+
+it('after Save the keyboard goes to a place with a name of its own, so the same words come each time', async () => {
+  const { hear } = await openPage({ entries: [mine()] });
+  fireEvent.click(document.querySelector<HTMLElement>('.last button')!);
+  expect(foot()).toHaveKeyboard();
+  for (const state of ['waiting', 'typing', 'checking'] as const) {
+    await hear(job(ID, state));
+    expect([foot().getAttribute('role'), foot().getAttribute('aria-label')]).toEqual(['group', 'What just happened']);
+  }
+});
+
+it('the old screen tells nothing of its own while the program types, and its words are there for who goes to them', async () => {
+  const { hear } = await openPage({ entries: [mine()] });
+  const said = new Set<string>();
+  const shown = new Set<string>();
+  // The words follow the picture a moment later. So each picture is waited for, before anybody looks at what was told.
+  for (const name of screenNames.filter((n) => n !== 'main-menu').slice(0, 4)) {
+    const before = document.querySelector('.crt-words')!.textContent;
+    await hear(screen(name));
+    await vi.waitFor(() => expect(document.querySelector('.crt-words')!.textContent).not.toBe(before), { timeout: 4000 });
+    shown.add(document.querySelector('.crt-words')!.textContent!);
+    for (const el of document.querySelectorAll('.crt-say')) said.add(el.textContent!);
+  }
+  expect(shown.size).toBe(4);
+  expect([...said]).toEqual(['']);
+});
+
 describe('the example leaves 6 seconds after it is saved and a hand was seen', () => {
   afterEach(() => vi.useRealTimers());
   const open = async () => {

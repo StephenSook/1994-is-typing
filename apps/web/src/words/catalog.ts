@@ -40,6 +40,7 @@ const loaders = {
 
 export async function loadPack(lang: Language): Promise<Pack> {
   if (lang === 'en') return { lang, words: en, checked: null, doubts: [] };
-  const [pack, { isReviewed }] = await Promise.all([loaders[lang](), import('./review')]);
-  return { ...pack.default, isReviewed };
+  // The words are needed, the measure is not: without it they count as not read, and the page says so.
+  const [pack, review] = await Promise.all([loaders[lang](), import('./review').catch(() => undefined)]);
+  return { ...pack.default, isReviewed: review?.isReviewed };
 }
