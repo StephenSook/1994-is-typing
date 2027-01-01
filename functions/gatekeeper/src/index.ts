@@ -9,7 +9,7 @@ import { work, type Tools } from './work.ts';
 
 const h = house('');
 const tools: Tools = {
-  call: asService(h.backend), visitor: (bearer) => asVisitor(h.backend, h.publishableKey, bearer), links: linksOnAws(setting('BOOKS')),
+  call: asService(h.backend), visitor: (shown) => asVisitor(h.backend, h.publishableKey, shown), links: linksOnAws(setting('BOOKS')),
   machines: machinesOnAws(setting('MACHINE_IMAGE'), setting('AWS_REGION')), key: () => secret(setting('GATEKEEPER_KEY')), house: h,
 };
 
