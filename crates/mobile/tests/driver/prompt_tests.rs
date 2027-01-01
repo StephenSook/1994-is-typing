@@ -69,9 +69,13 @@ fn the_cash_book_puts_the_two_choices_side_by_side() {
 
 #[test]
 fn the_two_recorded_choices_must_match_in_full() {
-    let book = plan(include_str!("../../../../programs/alankar/map.json"));
+    // The maps of the product leave these places out. This driver is not in the product, so its test brings them.
+    let at = |row, col, width, text: &str| Some(contract::QuestionLine { row, col, width, text: text.into() });
+    let mut book = plan(include_str!("../../../../programs/alankar/map.json"));
+    book.map.end_keys[0].line = at(14, 22, 39, "[Change it] [Save] [Cancel]");
     verify_line(&book, "[Save]", 14, 22, "[Change it]    [Save]    [Cancel]");
-    let stock = plan(include_str!("../../../../programs/dhpos/map.json"));
+    let mut stock = plan(include_str!("../../../../programs/dhpos/map.json"));
+    stock.map.after_save_answers[0].line = at(12, 19, 56, "1. APRINT6.EXE is running, continue.");
     verify_line(&stock, "APRINT6.EXE is running", 12, 19, "1. APRINT6.EXE is running, continue.");
 }
 

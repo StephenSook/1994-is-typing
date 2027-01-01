@@ -3,8 +3,9 @@
 //!
 //! Each part of a file is tried at its first and its last byte, and of many rows, items or keys five are tried. Every byte that the
 //! job itself changed is tried too, and the whole place of the register that the new item takes. For every single
-//! byte of every file, also of the long ones (some minutes for each program):
+//! byte of every file, also of the long ones (more than an hour):
 //! EVERY=byte cargo test --release -p check --test every_part -- --nocapture
+//! EVERY=head tries beside the normal ones every byte of the memo files and of the heads of the tables.
 mod parts;
 mod saves;
 
@@ -272,7 +273,7 @@ impl Look<'_> {
         self.case("file: one that nobody listed", none, 0, &ALL, &|b| b.files.insert("NEW.NDX".into(), vec![1, 2, 3]).is_none());
     }
 
-    fn bytes(&mut self, every: bool) {
+    fn bytes(&mut self, every: Every) {
         for f in self.list {
             let touched = touched(f, &self.work.parent.files[&f.file], &self.work.child.files[&f.file]);
             for (places, book) in [(&[Parent][..], &self.work.parent), (&[Child, Both], &self.work.child)] {
@@ -280,13 +281,17 @@ impl Look<'_> {
                 let parts = parts::of(f, data);
                 let rows = usize::from(data.get(4).copied().unwrap_or(0));
                 let all: BTreeSet<_> =
-                    chosen(&parts, every).into_iter().chain(touched.iter().copied().filter(|at| *at < data.len())).collect();
+                    chosen(f, data, &parts, every).into_iter().chain(touched.iter().copied().filter(|at| *at < data.len())).collect();
                 for at in all {
                     let part = named(&self.work.input.map, f, rows, parts[at]);
                     self.case(part, f, at, places, &|b| {
                         b.files.get_mut(&f.file).expect("file").get_mut(at).map(|byte| *byte ^= 1).is_some()
                     });
                 }
+            }
+            // The long run takes more than an hour. What it has found so far stays in its output when somebody stops it.
+            if every != Every::Few {
+                println!("{} {} {}: {} tried, passed {:?}", self.id, self.work.job, f.file, self.tried, self.passed.keys());
             }
         }
     }
@@ -320,11 +325,23 @@ fn touched(f: &BookFile, old: &[u8], new: &[u8]) -> BTreeSet<usize> {
     all
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Every {
+    Few,
+    Head,
+    Byte,
+}
+
 /// The first and the last byte of each part. Of many rows, items or keys: the first two, the middle one and the last two.
-fn chosen(parts: &parts::Parts, every: bool) -> Vec<usize> {
-    if every {
+fn chosen(f: &BookFile, data: &[u8], parts: &parts::Parts, every: Every) -> BTreeSet<usize> {
+    if every == Every::Byte {
         return (0..parts.len()).collect();
     }
+    let head = match f.role {
+        Role::Memo => data.len(),
+        Role::Table if f.columns.is_some() => usize::from(u16::from_le_bytes([data[8], data[9]])),
+        _ => 0,
+    };
     let mut pieces: BTreeMap<&str, BTreeMap<usize, Vec<usize>>> = BTreeMap::new();
     for (at, (part, piece)) in parts.iter().enumerate() {
         pieces.entry(part).or_default().entry(*piece).or_default().push(at);
@@ -336,7 +353,7 @@ fn chosen(parts: &parts::Parts, every: bool) -> Vec<usize> {
         all.retain(|_| (keep.contains(&i), i += 1).0);
         all
     };
-    let mut got = BTreeSet::new();
+    let mut got: BTreeSet<usize> = (0..if every == Every::Head { head } else { 0 }).collect();
     for (part, pieces) in pieces {
         // Every column of the chosen rows.
         let rows: BTreeMap<usize, Vec<Vec<usize>>> = if part.contains("words") && !part.contains("any byte") {
@@ -351,11 +368,15 @@ fn chosen(parts: &parts::Parts, every: bool) -> Vec<usize> {
             got.extend(row);
         }
     }
-    got.into_iter().collect()
+    got
 }
 
 fn look(id: &str, job: &'static str) -> (usize, Passed) {
-    let every = std::env::var("EVERY").is_ok_and(|v| v == "byte");
+    let every = match std::env::var("EVERY").as_deref() {
+        Ok("byte") => Every::Byte,
+        Ok("head") => Every::Head,
+        _ => Every::Few,
+    };
     let work = work(id, job);
     work.ask(&work.parent, &work.child, &work.parent).unwrap_or_else(|code| panic!("{id} {job}: the good one is refused: {code}"));
     let program = id.split_once('-').map_or(id, |(program, _)| program);
