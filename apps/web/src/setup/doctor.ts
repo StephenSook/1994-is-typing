@@ -18,7 +18,8 @@ const KEY_FILE = /^(HASP|HARDLOCK|SENTINEL|KEYLOK)/i;
 /** The start of the unit CRT of Turbo Pascal 7: not ax, not dx, mov cx 55, div cx. On a fast computer the result has no room, and that is error 200. */
 const CRT = '\xf7\xd0\xf7\xd2\xb9\x37\x00\xf7\xf1';
 const SERIAL = /(?<![A-Za-z0-9.])COM[1-4](?![A-Za-z0-9])/i;
-const PRINTER = /^(DOSPRN|PRN2FILE|PRINTFIL|LPT2FILE)/i;
+/** Known print helpers, and only as a program. A text can have such a name too. */
+const PRINTER = /^(DOSPRN|PRN2FILE|PRINTFIL|LPT2FILE)[^.]*\.(EXE|COM)$/i;
 /** A line of a start file that sends something to the printer itself. */
 const PRINTS = /^\s*@?\s*(PRINT\s|(COPY|TYPE|ECHO)\b.*(>|\s)\s*(PRN|LPT[1-3])\b)/i;
 /** DOS reads 127 signs of a line and no more. So a longer line is no reason to look longer. */
@@ -78,7 +79,8 @@ export async function examine(given: Files, rules: Rules, checker: Book, known: 
   const found = async (me: One): Promise<Finding[]> => {
     const near = all.filter((f) => f.folder === me.folder);
     const ours = await compare(me, near, known);
-    return [...(ours ? knownOf(ours) : []), ...book, ...startOf(me, near, heads, traces)];
+    const twice = new Set(near.map((f) => f.name.toUpperCase())).size < near.length;
+    return [...(ours ? knownOf(ours, twice) : []), ...book, ...startOf(me, near, heads, traces)];
   };
   return {
     n: files.length,
@@ -92,11 +94,12 @@ export function about({ programs, rest }: Pick<Examined, 'programs' | 'rest'>, p
   return (programs.length === 1 ? programs[0] : programs.find((p) => p.path === pick))?.found ?? rest;
 }
 
-function knownOf({ name, lacks, changed }: Compared): Finding[] {
+/** `twice`: two files have one name for DOS. Then nobody knows which of them the program would get. */
+function knownOf({ name, lacks, changed }: Compared, twice: boolean): Finding[] {
   const out: Finding[] = [];
   if (lacks.length) out.push({ point: 'known', when: 'lacks', values: { name, what: lacks.join(', ') } });
   if (changed.length) out.push({ point: 'known', when: 'changed', values: { name, what: changed.join(', ') } });
-  return out.length ? out : [{ point: 'known', when: 'same', values: { name } }];
+  return out.length || twice ? out : [{ point: 'known', when: 'same', values: { name } }];
 }
 
 /** Every table in the folder by its state, and the files that belong to one. Each list is whole, so a name that is not in it is not meant. */
@@ -118,6 +121,7 @@ function bookOf(all: One[], states: Map<One, State>): Finding[] {
   say('cut', more.filter((f) => !isWhole(f.shape as 'index' | 'memo', f.name, f.bytes)));
   say('noMemo', tables.filter((f) => wantsMemo(f.bytes) && !beside(f, memos)));
   say('noTable', memos.filter((f) => !beside(f, [...tables, ...maybe])));
+  say('twice', all.filter((f) => all.some((o) => o !== f && o.path.toUpperCase() === f.path.toUpperCase())));
   say('twins', tables.filter((f) => tables.some((o) => o !== f && o.name.toUpperCase() === f.name.toUpperCase())));
   say('some', at('some'));
   const opened = at('opened');
@@ -137,6 +141,7 @@ function startOf(me: One, near: One[], heads: Map<One, Program>, traces: Map<One
   const order = [me, ...near.filter((f) => f !== me)];
   const broken = order.filter((f) => heads.get(f)?.kind === 'broken' || (f.shape === 'part' && isBlank(f.bytes)));
   if (kind === 'windows') say('system', 'windows', { what });
+  else if (kind === 'unsure') say('system', 'maybeWindows', { what });
   else if (kind === 'com') say('system', 'com', { what });
   else if (kind !== 'broken') say('system', head.packed ? 'packed' : 'dos', { what });
   if (broken.length) say('system', 'broken', { what: paths(broken) });

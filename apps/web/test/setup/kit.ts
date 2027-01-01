@@ -37,11 +37,21 @@ export function exe({ needs = 100_000, body = '', next = '' } = {}): Uint8Array 
   v.setUint16(4, 2, true);
   v.setUint16(8, 8, true);
   v.setUint16(10, Math.ceil((needs - 256 - (1024 - 128)) / 16), true);
-  if (next) { v.setUint16(24, 0x40, true); v.setUint32(60, 128, true); b.set(bytes(next), 128); }
+  if (next) { v.setUint16(24, 0x40, true); v.setUint32(60, 128, true); second(b, next, 128); }
   b.set(bytes(body), 512);
   // Its last step. A program of zeros alone is no program.
   b.set(bytes('\xb4\x4c\xcd\x21'), 1016);
   return b;
+}
+
+/** A whole second head with one part, for the letters PE, NE and LE. Of other letters only themselves. */
+export function second(b: Uint8Array, sign: string, at: number) {
+  b.set(bytes(sign), at);
+  const v = new DataView(b.buffer);
+  const word = (n: number, to: number) => { if (at + n + 2 <= b.length) v.setUint16(at + n, to, true); };
+  if (sign.startsWith('PE')) { word(6, 1); word(20, 224); word(24, 0x10b); word(248 + 16, 512); word(248 + 20, 512); }
+  if (sign.startsWith('NE')) { word(28, 1); word(34, 64); for (const n of [36, 38, 40, 42, 4]) word(n, 72); word(50, 4); word(54, 2); word(64, 32); word(66, 512); }
+  if (sign.startsWith('LE')) { word(8, 2); word(20, 1); word(40, 4096); word(64, 176); word(68, 1); }
 }
 
 /** What the sheet says about a folder. `pick`: the program that the person starts. */

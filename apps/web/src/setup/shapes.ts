@@ -127,14 +127,30 @@ export function isWhole(shape: 'index' | 'memo', path: string, b: Uint8Array): b
 }
 
 const EXTENDER = /DOS\/4GW?|DOS\/16M|DPMI16BI|PMODE\/W|CWSDPMI|Phar Lap/;
-/** `broken`: a part of it is not there, or its head lies. `com`: it has no head, so nobody can see if it is whole. */
-export interface Program { text: string; kind: 'dos' | 'windows' | 'above' | 'com' | 'broken'; needs: number; packed: boolean; tail: boolean }
+/** `broken`: a part of it is not there, or its head lies. `unsure`: it has the letters of a second head, but not a whole one. `com`: it has no head, so nobody can see if it is whole. */
+export interface Program { text: string; kind: 'dos' | 'windows' | 'above' | 'com' | 'unsure' | 'broken'; needs: number; packed: boolean; tail: boolean }
 
-/** How long the second head is, with the list of its parts behind it. */
-function secondHead(v: DataView, text: string, at: number): number {
+/** A new kind of program has a second head. Its two letters alone can stand anywhere, so every place and size in it has to fit in the file. */
+function secondHead(v: DataView, text: string, at: number): 'windows' | 'above' | 'unsure' | undefined {
+  const end = v.byteLength;
+  if (at + 64 > end) return;
   const word = (n: number) => v.getUint16(at + n, true);
-  const sign = text.slice(at, at + 2);
-  return sign === 'PE' ? 24 + word(20) + 40 * word(6) : sign === 'NE' ? word(34) + 8 * word(28) : sign === 'LE' || sign === 'LX' ? 176 : 0;
+  const long = (n: number) => v.getUint32(at + n, true);
+  const sure = (yes: boolean, kind: 'windows' | 'above') => (yes ? kind : 'unsure');
+  if (text.startsWith('PE\0\0', at)) {
+    const [parts, list] = [word(6), 24 + word(20)];
+    if (!between(parts, 1, 96) || list < 120 || ![0x10b, 0x20b].includes(word(24)) || at + list + 40 * parts > end) return 'unsure';
+    return sure(Array.from({ length: parts }, (_, i) => list + 40 * i).every((n) => !long(n + 16) || long(n + 20) + long(n + 16) <= end), 'windows');
+  }
+  if (text.startsWith('NE', at)) {
+    // Its lists stand in this order: parts, pictures, own names, other files, their names, entries. Byte 54 names the system: 2 and 4 are Windows.
+    const [parts, lists] = [word(28), [word(34), word(36), word(38), word(40), word(42), word(4)]];
+    if (!parts || lists[0]! < 64 || lists[0]! + 8 * parts > lists[1]! || lists.some((n, i) => i > 0 && n < lists[i - 1]!) || at + word(4) + word(6) > end) return 'unsure';
+    const fits = (n: number) => word(n) * 2 ** word(50) + (word(n + 2) || (word(n) ? 65536 : 0)) <= end;
+    return sure([2, 4].includes(v.getUint8(at + 54)) && Array.from({ length: parts }, (_, i) => lists[0]! + 8 * i).every(fits), 'windows');
+  }
+  if (!/^L[EX]/.test(text.slice(at, at + 2))) return;
+  return sure(at + 176 <= end && !word(2) && between(word(8), 1, 3) && long(20) > 0 && long(40) === 4096 && long(64) >= 172 && between(long(68), 1, 255) && at + long(64) + 24 * long(68) <= end, 'above');
 }
 
 /** What the head of a program file says about it, when everything that it names is in the file. */
@@ -163,12 +179,11 @@ export function program(path: string, b: Uint8Array): Program {
   // A new kind of program has a small DOS part in front that only says "not in DOS". Bytes 60 to 63 of it then name the place of a second head.
   // In an old program they can belong to the list of places, or hold what was left in the memory of its maker's computer.
   const next = head >= 64 && !(places && list < 64 && list + 4 * places > 60) ? v.getUint32(60, true) : 0;
-  const sign = next + 64 <= b.length && next + secondHead(v, text, next) <= b.length ? text.slice(next, next + 4) : '';
-  if (/^(NE|PE\0\0)/.test(sign)) it.kind = 'windows';
-  else if (/^(LE|LX)/.test(sign)) it.kind = 'above';
+  const second = next ? secondHead(v, text, next) : undefined;
+  if (second) it.kind = second;
   else if (list >= 64 ? next : between(next, 64, 0xffffff)) return it;
   else it.kind = EXTENDER.test(text) ? 'above' : 'dos';
   // Many programs bring more parts behind the first one, without a list of them in the head.
-  it.tail = it.kind !== 'windows' && b.subarray(whole).some((n) => n);
+  it.tail = (it.kind === 'dos' || it.kind === 'above') && b.subarray(whole).some((n) => n);
   return it;
 }

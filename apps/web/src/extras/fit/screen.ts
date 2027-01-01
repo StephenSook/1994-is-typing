@@ -1,8 +1,8 @@
 // One saved screen of an old program, as text. A file from an old computer, from Notepad, or the 4,000 bytes of the screen itself.
 /** The tallest screen that our reader knows has 50 rows of 80. What is larger is refused, never cut. */
 export const MOST = { bytes: 64 * 1024, rows: 50, cols: 80 };
-/** `behind`: there was more behind the end mark of the text, and it is in the lines too. `old`: each letter is still one byte of the old computer, and nobody told us which table it is from. */
-export type Screen = { lines: string[]; old: boolean; behind?: true } | { problem: 'notText' | 'noScreen' };
+/** `old`: each letter is still one byte of the old computer, and nobody told us which table it is from. */
+export type Screen = { lines: string[]; old: boolean } | { problem: 'notText' | 'noScreen' };
 
 /** PNG, GIF, JPEG, BMP, PDF, a zip, a program. */
 const OTHER = [[0x89, 0x50, 0x4e, 0x47], [0x47, 0x49, 0x46, 0x38], [0xff, 0xd8, 0xff], [0x42, 0x4d], [0x25, 0x50, 0x44, 0x46], [0x50, 0x4b, 3, 4], [0x4d, 0x5a]];
@@ -19,8 +19,8 @@ function memory(b: Uint8Array, letters: boolean): string[] | undefined {
   const colours = new Map<number, number>();
   for (let i = 1; i < cells.length; i += 2) colours.set(cells[i]!, (colours.get(cells[i]!) ?? 0) + 1);
   // A real screen has a few colours. A file of another kind has many different signs in these places. When all of it can also be letters,
-  // it is more likely a long text, so then one colour must hold half of the screen.
-  if (colours.size > 16 || (letters && Math.max(...colours.values()) < 1000)) return;
+  // it is more likely a long text, so then one colour must hold half of the screen, and not the blank, which fills up many a text.
+  if (colours.size > 16 || (letters && ![...colours].some(([colour, n]) => n >= 1000 && colour !== 32))) return;
   const signs = plain(cells.filter((_, i) => i % 2 === 0)).replace(/[\0-\x1f]/g, ' '); // eslint-disable-line no-control-regex
   return Array.from({ length: 25 }, (_, r) => signs.slice(r * 80, r * 80 + 80));
 }
@@ -56,8 +56,7 @@ function asText(b: Uint8Array): Screen {
   text = text.replaceAll('\x1a', behind ? '\n' : '').replaceAll('\f', '');
   const odd = text.match(/[\0-\x08\x0e-\x1f]/g)?.length ?? 0; // eslint-disable-line no-control-regex
   if (odd > text.length / 50) return { problem: 'notText' };
-  const got = sized(bare(text).split(/\r\n|\r|\n/), old);
-  return behind && !('problem' in got) ? { ...got, behind } : got;
+  return sized(bare(text).split(/\r\n|\r|\n/), old);
 }
 function sized(all: string[], old: boolean): Screen {
   if (all.length > MOST.rows) return { problem: 'noScreen' };
@@ -69,8 +68,8 @@ function sized(all: string[], old: boolean): Screen {
 
 export function readScreen(b: Uint8Array): Screen {
   if (b.length > MOST.bytes || (OTHER.some((head) => starts(b, ...head)) && b.some((n) => n < 9))) return { problem: 'notText' };
-  // Text first. Only what is no text, or what goes on behind its end mark, can be the bytes of the screen itself: there, sign 26 is an arrow.
+  // Text first. Only what is no text can be the bytes of the screen itself: there, sign 26 is an arrow.
   const text = asText(b);
-  const cells = 'problem' in text || text.behind ? memory(b, !('problem' in text) || text.problem === 'noScreen') : undefined;
+  const cells = 'problem' in text ? memory(b, text.problem === 'noScreen') : undefined;
   return cells ? sized(cells, true) : text;
 }

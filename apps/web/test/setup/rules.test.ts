@@ -76,9 +76,9 @@ describe('the answer', () => {
     expect(of('said')).toHaveLength(7);
     expect(of('stops')).toEqual([]);
   });
-  it('takes letters from a saved screen, unless the person saw pictures', () => {
+  it('a saved screen is no answer of the person, who may have seen pictures', () => {
     const screen: Finding[] = [{ point: 'screen', when: 'seen' }];
-    expect(weigh({ ...good, screen: undefined }, clean, screen).missing).toEqual([]);
+    expect(weigh({ ...good, screen: undefined }, clean, screen).missing).toEqual(['screen']);
     expect(weigh({ ...good, screen: undefined }, clean, [{ point: 'screen', when: 'failed' }]).missing).toEqual(['screen']);
     expect(weigh({ ...good, screen: 'pictures' }, clean, screen).verdict).toBe('stops');
   });

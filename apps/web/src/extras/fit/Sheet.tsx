@@ -21,12 +21,14 @@ function Rows({ rows, answers, words: { t, language } }: { rows: Row[]; answers:
     if (point !== 'letters') return t(answers[point as 'key']!);
     return answers.letters === 'other' ? t('other') : language(answers.letters!);
   };
+  // One link for each file of ours in this part, at the first line that rests on it.
+  const first = new Map(rows.flatMap(({ point, lines }) => lines.map((l) => [l.rule.from.file, point] as const)).reverse());
   return rows.map(({ point, lines }) => (
     <li key={point} data-point={point}>
       <b>{t(POINT[point])}</b>
       <div>
         {lines.map(({ rule, values }, i) => <p key={`${i} ${rule.when}`} data-when={rule.when}>{rule.when === answered(point) && <strong>{said(point)}</strong>} <Own text={t(rule.why, values)} /></p>)}
-        {[...new Set(lines.map((l) => l.rule.from.file))].map((file) => <a key={file} href={HOME + file}>{t(file.startsWith('docs/spikes/') ? 'how' : 'notes')}</a>)}
+        {[...first].filter(([, at]) => at === point).map(([file]) => <a key={file} href={HOME + file}>{t(file.startsWith('docs/spikes/') ? 'how' : 'notes')}</a>)}
       </div>
     </li>
   ));

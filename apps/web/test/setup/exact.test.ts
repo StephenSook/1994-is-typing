@@ -1,0 +1,133 @@
+// @vitest-environment node
+// The exact inputs of the last review. Each of them once gave a sentence that the bytes do not carry.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { readScreen } from '../../src/extras/fit/screen';
+import { weigh, type Finding } from '../../src/extras/fit/verdict';
+import type { Files } from '../../src/learn/rules';
+import { KNOWN } from '../../src/setup/known-lists';
+import { screen } from '../../src/setup/screens';
+import { say } from '../../src/setup/words';
+import { en } from '../../src/setup/words/en';
+import { bytes, change, fileOf, found, judge, readers, real } from './kit';
+
+beforeAll(async () => { await readers(); });
+const none = new Uint8Array(0);
+const { t } = say('en', en);
+/** The sentences of the sheet with their parts, as a person reads them. Without the two signs that stand around a word from outside. */
+const sheet = (folder: Finding[], shown: Finding[] = []) => {
+  const { verdict, rows } = weigh({}, folder, shown);
+  const part = (mark: keyof typeof rows) => rows[mark].flatMap((r) => r.lines.map((l) => t(l.rule.why, l.values).replace(/[\u2068\u2069]/g, ''))).join('\n');
+  return { verdict, stops: part('stops'), open: part('open'), looked: part('looked') };
+};
+const SAME = 'These are the files of';
+const shown = async (b: Uint8Array) => {
+  const got = readScreen(b);
+  if ('problem' in got) throw new Error(got.problem);
+  return screen(got, await readers());
+};
+
+describe('H1: the chosen program has to be the one that the known program starts', () => {
+  const shop = real('dhpos');
+  const empty: Files[number] = ['DHPOS/SHOP.EXE', none];
+  it('the list of ours holds an empty file, so an empty file can have its hash', () => { expect(fileOf(shop, 'KEYSHOP.DAT')).toHaveLength(0); });
+  it.each<[what: string, files: Files]>([
+    ['one byte in KEYSHOP.DAT', [...change(shop, 'KEYSHOP.DAT', () => bytes('\x01')), empty]],
+    ['no KEYSHOP.DAT', [...shop.filter(([path]) => !path.endsWith('/KEYSHOP.DAT')), empty]],
+    ['every file as it was', [...shop, empty]],
+  ])('an empty SHOP.EXE, and %s', async (_, files) => {
+    const all = await found(files, 'SHOP.EXE');
+    expect(all.filter((f) => f.point === 'known')).toEqual([]);
+    expect(sheet(all).looked).not.toContain(SAME);
+  });
+  it('another file of ours that is no start file does not stand for the program either', async () => {
+    const tool = [...real('dhpos'), ['DHPOS/TOOL.EXE', fileOf(shop, 'KEYSHOP.TBL')]] as Files;
+    expect((await found(tool, 'TOOL.EXE')).filter((f) => f.point === 'known')).toEqual([]);
+  });
+  it('with the true start file, the changed or missing one is named', async () => {
+    expect(sheet(await found(change(shop, 'KEYSHOP.DAT', () => bytes('\x01')), 'POS.EXE')).open).toContain('Not the same as in our copy of DH Cash Register: KEYSHOP.DAT.');
+    expect(sheet(await found(shop.filter(([path]) => !path.endsWith('/KEYSHOP.DAT')), 'POS.EXE')).open).toContain('but not here: KEYSHOP.DAT.');
+  });
+  it('a renamed program beside another file under its old name', async () => {
+    const files: Files = [...change(shop, 'POS.EXE', (b) => b.slice(0, -1)), ['DHPOS/SHOP.EXE', fileOf(shop, 'POS.EXE')]];
+    expect(sheet(await found(files, 'SHOP.EXE'))).toMatchObject({ looked: expect.not.stringContaining(SAME) as string, open: expect.stringContaining('DH Cash Register: POS.EXE.') as string });
+  });
+  it('each program that we know has its own start file in its list', () => {
+    expect(KNOWN.length).toBeGreaterThanOrEqual(5);
+    for (const { name, start, files } of KNOWN) expect(files.has(start), name).toBe(true);
+  });
+});
+
+describe('H2: two files with one name for DOS', () => {
+  const camera = real('camera3');
+  const help = fileOf(camera, 'CAM3.HLP');
+  it('the damaged one is not hidden by the good one', async () => {
+    const got = sheet(await found([...change(camera, 'CAM3.HLP', () => none), ['CAMERA3/cam3.hlp', help]], 'CAM3.EXE'));
+    expect(got.looked).not.toContain(SAME);
+    expect(got.open).toMatch(/same name.*CAM3\.HLP, cam3\.hlp/);
+    expect(got.open).toContain('Camera 3: CAM3.HLP.');
+  });
+  it('two good ones are no whole copy either, and a file in another folder is no second one', async () => {
+    const two = sheet(await found([...camera, ['CAMERA3/cam3.hlp', help]], 'CAM3.EXE'));
+    expect(two.looked).not.toContain(SAME);
+    expect(two.open).toMatch(/same name.*CAM3\.HLP, cam3\.hlp/);
+    const apart = sheet(await found([...camera, ['CAMERA3/OLD/cam3.hlp', help]], 'CAM3.EXE'));
+    expect(apart.looked).toContain(SAME);
+    expect(apart.open).not.toContain('same name');
+  });
+});
+
+describe('H3: only an error that stands there as the old runtime prints it stops', () => {
+  it.each(['F1 Help: How to fix Runtime error 200', 'Last Runtime error 200 resolved. Ready.', 'Runtime error 200 resolved. Ready.', 'Runtime error 200 at the desk', 'Runtime error 200 at 0D3A'])('%s', async (line) => {
+    const got = sheet(await found(real('alankar')), await shown(bytes(`${line}\r\n`)));
+    expect(got).toMatchObject({ verdict: 'onlyTry', stops: '' });
+    expect(got.open).toContain('Runtime error 200');
+  });
+  it.each(['Runtime error 200 at 0D3A:0091.', 'Runtime error 200', '  Runtime error 200 at 0000:0000', 'C:\\SHOP>GO\r\nRuntime error 200 at 0D3A:0091.\r\nC:\\SHOP>', 'F1 Help: Runtime error 200\r\nRuntime error 200 at 0D3A:0091.'])('a live one: %s', async (text) => {
+    const got = sheet(await found(real('alankar')), await shown(bytes(text)));
+    expect(got).toMatchObject({ verdict: 'stops', stops: expect.stringContaining('Runtime error 200') as string });
+  });
+});
+
+describe('H4: two letters are no program for Windows', () => {
+  it('the cash register with NE at byte 64', async () => {
+    const files = change(real('dhpos'), 'POS.EXE', (b) => { const c = b.slice(); c[60] = 0x40; c[64] = 0x4e; c[65] = 0x45; return c; });
+    const got = sheet(await found(files, 'POS.EXE'));
+    expect(got).toMatchObject({ verdict: 'onlyTry', stops: '' });
+    expect(got.open).toMatch(/POS\.EXE.*Windows/);
+  });
+});
+
+describe('what was only likely was said as if it was sure', () => {
+  it.each([4000, 4096])('M1: an error before the end mark, padded to %i bytes', async (size) => {
+    const b = bytes('Runtime error 200\x1aMenu'.padEnd(size, ' '));
+    const got = sheet([], await shown(b));
+    expect(got).toMatchObject({ verdict: 'stops', stops: expect.stringContaining('Runtime error 200') as string });
+    // With so many letters that they fit in no line, nothing is made up out of every second one.
+    const long = readScreen(bytes(`Runtime error 200\x1aMenu${'x'.repeat(100)}`.padEnd(size, ' ')));
+    expect(long).toEqual({ problem: 'noScreen' });
+  });
+  it('M2: what the words in another program name is not said about the chosen one', async () => {
+    const files: Files = [...real('alankar'), ['ALANKAR/POS.EXE', fileOf(real('dhpos'), 'POS.EXE')]];
+    expect(sheet(await found(files, 'POS.EXE')).open).toContain('COM1 (POS.EXE)');
+    const got = sheet(await found(files, 'ALANKAR.EXE')).open;
+    expect(got).toContain('Named in this folder: COM1 (POS.EXE).');
+    expect(got).not.toContain('It names');
+  });
+  it('M3: a program whose name does not say so', async () => {
+    const got = await judge([['SHOP/SHOP.BIN', fileOf(real('camera3'), 'CAM3.EXE')]]);
+    expect(sheet(got.all).looked).toContain('We did not find a DOS program that we can start.');
+    expect(sheet(got.all).looked).not.toContain('No DOS program');
+  });
+  it('M4: a text with the name of a print helper', async () => {
+    const list: Files[number] = ['ALANKAR/PRINTFIL.TXT', bytes('Grocery list')];
+    expect(sheet(await found([...real('alankar'), list])).open).not.toContain('PRINTFIL');
+    const helper = sheet(await found([...real('alankar'), ['ALANKAR/PRINTFIL.EXE', fileOf(real('sccv'), 'SCCV.EXE')]], 'ALANKAR.EXE')).open;
+    expect(helper).toContain('PRINTFIL.EXE may print for the program.');
+  });
+  it('M5: seven bytes are no screen of 80 by 25, and no answer of the owner', async () => {
+    const seen = await shown(bytes('F1 Help'));
+    expect(sheet([], seen).looked).not.toMatch(/80|25/);
+    expect(sheet([], seen).looked).toContain('One saved screen');
+    expect(weigh({}, [], seen).missing).toContain('screen');
+  });
+});

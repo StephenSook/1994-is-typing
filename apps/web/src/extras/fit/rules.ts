@@ -24,6 +24,7 @@ export const RULES: readonly Rule[] = [
   { point: 'screen', when: 'pictures', mark: 'stops', why: 'wPictures', from: WONT('pictures instead of text') },
   { point: 'screen', when: 'unsure', mark: 'said', why: 'wUnsure', from: WONT('pictures instead of text') },
   { point: 'screen', when: 'error', mark: 'stops', why: 'wErrorShown', from: WONT('A start-up doctor names known failures in plain words') },
+  { point: 'screen', when: 'named', mark: 'open', why: 'wErrorMaybe', from: WONT('A start-up doctor names known failures in plain words') },
   { point: 'screen', when: 'failed', mark: 'open', why: 'wScreenFailed', from: from(TYPING, 'It reads the screen and writes keys only through the emulator') },
 
   { point: 'key', when: 'no', mark: 'said', why: 'wNoKey', from: from(TYPING, 'The text came out right in four programs') },
@@ -60,6 +61,7 @@ export const RULES: readonly Rule[] = [
   { point: 'known', when: 'lacks', mark: 'open', why: 'wLacks', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
 
   { point: 'files', when: 'opened', mark: 'looked', why: 'wOpened', from: from('docs/spikes/2d.md', 'all four are dBase programs with text screens') },
+  { point: 'files', when: 'twice', mark: 'open', why: 'wTwice', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'twins', mark: 'open', why: 'wTwins', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'maybe', mark: 'open', why: 'wMaybe', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
   { point: 'files', when: 'noMemo', mark: 'open', why: 'wNoMemo', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
@@ -75,6 +77,7 @@ export const RULES: readonly Rule[] = [
 
   { point: 'system', when: 'dos', mark: 'looked', why: 'wDos', from: from(TYPING, 'The text came out right in four programs') },
   { point: 'system', when: 'windows', mark: 'stops', why: 'wWindows', from: WONT('pictures instead of text') },
+  { point: 'system', when: 'maybeWindows', mark: 'open', why: 'wMaybeWindows', from: WONT('pictures instead of text') },
   { point: 'system', when: 'none', mark: 'looked', why: 'wNoProgram', from: from(LEARNER, 'How the program starts, and its letter table.') },
   { point: 'system', when: 'pick', mark: 'open', why: 'wPick', from: from(LEARNER, 'How the program starts, and its letter table.') },
   { point: 'system', when: 'com', mark: 'open', why: 'wCom', from: from(LEARNER, 'How the program starts, and its letter table.') },

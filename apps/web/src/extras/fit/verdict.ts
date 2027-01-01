@@ -32,6 +32,5 @@ export function weigh(answers: Answers, folder?: Finding[], screen: Finding[] = 
     return lines.length ? [{ point, lines }] : [];
   });
   const rows = { stops: of('stops'), looked: of('looked'), open: of('open'), said: of('said') };
-  const told = (point: Point) => said.some((f) => f.point === point) || (point === 'screen' && screen.some((f) => f.when === 'seen'));
-  return { verdict: rows.stops.length ? 'stops' : 'onlyTry', rows, missing: [...(folder ? [] : ['folder' as const]), ...ASKED.filter((point) => !told(point))] };
+  return { verdict: rows.stops.length ? 'stops' : 'onlyTry', rows, missing: [...(folder ? [] : ['folder' as const]), ...ASKED.filter((point) => answers[point] === undefined)] };
 }

@@ -5,7 +5,7 @@ import { program } from '../../src/setup/shapes';
 import { readScreen } from '../../src/extras/fit/screen';
 import type { Files } from '../../src/learn/rules';
 import { screen } from '../../src/setup/screens';
-import { bytes, change, exe, fileOf, judge, readers, real } from './kit';
+import { bytes, change, exe, fileOf, judge, readers, real, second } from './kit';
 
 beforeAll(async () => { await readers(); });
 /** What this page says about every program that nothing is seen to stop, whole or not. */
@@ -70,17 +70,27 @@ describe('damage is named', () => {
     const at = (sign: string, next: number, more: (v: DataView) => void = () => { /* nothing more */ }) => {
       const b = exe({ next: sign });
       const v = new DataView(b.buffer);
-      b.set(bytes(sign), next);
+      second(b, sign, next);
       v.setUint32(60, next, true);
       more(v);
       return program('A.EXE', b).kind;
     };
     expect(at('LE\0\0', 128)).toBe('above');
-    expect(at('LE\0\0', 1024 - 100)).toBe('broken');
+    expect(at('LE\0\0', 1024 - 100)).toBe('unsure');
+    expect(at('LE\0\0', 1024 - 60)).toBe('broken');
+    expect(at('LE\0\0', 128, (v) => { v.setUint32(128 + 40, 7, true); })).toBe('unsure');
     expect(at('PE\0\0', 128)).toBe('windows');
     // Forty parts of 40 bytes each are more than the file holds.
-    expect(at('PE\0\0', 128, (v) => { v.setUint16(128 + 6, 40, true); })).toBe('broken');
-    expect(at('NE', 128, (v) => { v.setUint16(128 + 28, 200, true); })).toBe('broken');
+    expect(at('PE\0\0', 128, (v) => { v.setUint16(128 + 6, 40, true); })).toBe('unsure');
+    // Its one part ends behind the file.
+    expect(at('PE\0\0', 128, (v) => { v.setUint32(128 + 248 + 16, 513, true); })).toBe('unsure');
+    expect(at('PE\0\0', 128, (v) => { v.setUint16(128 + 24, 0, true); })).toBe('unsure');
+    expect(at('NE', 128)).toBe('windows');
+    expect(at('NE', 128, (v) => { v.setUint16(128 + 66, 513, true); })).toBe('unsure');
+    // Made for OS/2, and lists in the wrong order.
+    expect(at('NE', 128, (v) => { v.setUint8(128 + 54, 1); })).toBe('unsure');
+    expect(at('NE', 128, (v) => { v.setUint16(128 + 38, 70, true); })).toBe('unsure');
+    expect(at('NE', 128, (v) => { v.setUint16(128 + 28, 200, true); })).toBe('unsure');
   });
   it('a part behind the program that we cannot check is said', async () => {
     expect((await judge(real('alankar'))).system).toEqual(['dos ALANKAR.EXE', 'tail ALANKAR.EXE']);

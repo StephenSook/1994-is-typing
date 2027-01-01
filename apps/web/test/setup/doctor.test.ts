@@ -199,7 +199,7 @@ describe('one saved screen', () => {
     const files = { old, memory, saved, utf8: new TextEncoder().encode(text), notepad: new Uint8Array([0xff, 0xfe, ...Buffer.from(text, 'utf16le')]) };
     for (const [name, b] of Object.entries(files)) {
       expect(lines(b).lines.join('\n'), name).toContain('Controle de Concessionaria Versao 1.0');
-      expect(screen(lines(b), rules), name).toEqual([{ point: 'screen', when: 'seen', values: { cols: 80, rows: 25 } }, { point: 'keys', when: 'some', values: { what: 'F1 Espaco de Disco, F2 Calculadora' } }]);
+      expect(screen(lines(b), rules), name).toEqual([{ point: 'screen', when: 'seen' }, { point: 'keys', when: 'some', values: { what: 'F1 Espaco de Disco, F2 Calculadora' } }]);
     }
   });
   it('a file whose lines were turned into other letters on the way is not read as if it were right', () => {
