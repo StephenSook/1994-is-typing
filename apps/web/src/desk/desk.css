@@ -35,7 +35,9 @@ html:has([data-layout='phone'] .sheet) { overflow: hidden; }
 .ask strong { display: block; margin-top: 8px; }
 .ask div { display: flex; flex-wrap: wrap; gap: 12px; }
 .ask button { flex: 1; min-height: 48px; padding: 0 10px; border: 0; background: var(--paper, #fdfdfa); color: inherit; font: inherit; cursor: pointer; box-shadow: 0 0 0 2px var(--ink, #12263f); }
-.ask button:active { background: var(--ink, #12263f); color: var(--paper, #fdfdfa); }
+.ask button:active:not([aria-disabled='true']) { background: var(--ink, #12263f); color: var(--paper, #fdfdfa); }
+/* A yes that has to wait for the next picture of the shop. */
+.ask button[aria-disabled='true'] { box-shadow: none; border: 2px dashed var(--ink-soft, #5a625c); color: var(--ink-soft, #5a625c); cursor: default; }
 .ask button:focus-visible { outline: 3px solid var(--focus, #1f5fd1); outline-offset: 4px; }
 
 /* The strip on a phone. The old screen takes as many columns as fit in the whole width. */
