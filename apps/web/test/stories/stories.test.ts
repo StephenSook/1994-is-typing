@@ -1,5 +1,5 @@
 // The shared stories: what this page says after the same things happened. The phones answer the same file. See packages/contract/stories/README.md.
-import type { Form, JobInSnapshot, Role, Vals } from '@1994/contract';
+import type { Form, JobInSnapshot, Role, UndoPreview, Vals } from '@1994/contract';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import file from '../../../../packages/contract/stories/stories.json';
@@ -8,7 +8,9 @@ import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';
 import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
-import { twoWords } from '../desk-word';
+import { mine } from '../app/open-page';
+import { goneRow, LATER, savedJob, table } from '../app/real-line';
+import { deskWord, twoWords } from '../desk-word';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
 const STORIES = 168;
@@ -159,5 +161,24 @@ it.each(stories)('$name', async (story) => {
     // It asks, or it takes the entry. Anything else is no answer to this question.
     expect([phone().doubt, !!phone().entry], story.about).toEqual([story.asks, !story.asks]);
   }
+  own.close();
+});
+
+it('a yes to an undo gets its answer, and the phone and the desk have one word for both entries', async () => {
+  const own = device(words);
+  own.open();
+  await own.quiet();
+  await own.does(() => { for (const [key, value] of Object.entries(mine().send)) own.tab.phone.change(key, value); });
+  await own.does(() => own.tab.phone.save());
+  const { id, send } = own.tab.phone.entry!;
+  const job: JobInSnapshot = { ...savedJob({ id, send }) };
+  await own.send({ answer: 'job', job });
+  await own.machine({ ...table([job], 8), seq: 1 }, false);
+  const preview: UndoPreview = { previewId: crypto.randomUUID(), targetJobId: id, expectedHead: 8, gone: [goneRow], laterJobs: 0, endsAt: LATER };
+  await own.undo(id, { answer: 'records', records: preview as never });
+  const undo = await own.yes(preview, { answer: 'job', job: { id: 'id:asked', kind: 'undo', state: 'waiting', stateVersion: 1, queuePosition: 0 } });
+  const said = (one: string) => statusOf(own.tab.now.get(), one, words, sccv).key;
+  expect([said(id), said(undo)]).toEqual(['saved', 'waiting']);
+  expect([deskWord(own.tab.now.get(), id, words), deskWord(own.tab.now.get(), undo, words)]).toEqual([words.t('saved'), words.t('waiting')]);
   own.close();
 });

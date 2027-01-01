@@ -1,5 +1,5 @@
 // One browser that plays the shared stories: the real session, line, outbox and phone. The database, the door and the machine say what the story says.
-import type { JobInSnapshot, Vals } from '@1994/contract';
+import type { JobInSnapshot, Vals, UndoPreview } from '@1994/contract';
 import { act, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
@@ -89,6 +89,8 @@ export function device(words: Said) {
         if (standing) { answered++; one.done(answerOf(about(standing, one.id), one.shopId)); } else waits.push(one);
       } else if (name === 'preview_undo') {
         waits.push({ name, id: args.target_job_id as string, shopId: args.shop_id, done: give });
+      } else if (name === 'request_undo') {
+        waits.push({ name, id: args.request_id as string, shopId: args.shop_id, done: give });
       } else if (name === 'find_records') waits.push({ name, id: '', shopId: args.shop_id, done: give });
       else throw Error(`Not in these stories: ${name}`);
     });
@@ -182,6 +184,14 @@ export function device(words: Said) {
       await until('the page asks for the preview', () => waits.some((w) => w.name === 'preview_undo'));
       const [one] = waits.splice(waits.findIndex((w) => w.name === 'preview_undo'), 1);
       await does(() => one!.done(answerOf(hears, one!.shopId)));
+    },
+    /** The person read the preview and says yes, and the shop answers. Gives the number of the undo. */
+    async yes(preview: UndoPreview, hears: Hears) {
+      await does(() => { void Promise.resolve(tab.phone.undo(preview)).catch(() => undefined); });
+      await until('the page asks for the undo', () => waits.some((w) => w.name === 'request_undo'));
+      const [one] = waits.splice(waits.findIndex((w) => w.name === 'request_undo'), 1);
+      await does(() => one!.done(answerOf(about(hears, one!.id), one!.shopId)));
+      return one!.id;
     },
     /** The person looks for a record, and the answer is on its way. */
     async findStarts() {
