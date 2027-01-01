@@ -368,8 +368,8 @@ fn every_step_after_the_form_waits_for_words() {
     }
     for text in ["E", "e", "SE", "1e2"] {
         let mut m = map();
-        m.path_keys.push(step(Key::Text(text.into()), None));
-        assert!(matches!(start(m), Some(Refused::Map(_))), "{text}");
+        m.path_keys.push(step(Key::Text(text.into()), Some("Clientes")));
+        assert_eq!(start(m), Some(Refused::Map("a step of this map presses a danger key".into())), "{text}");
     }
 }
 
