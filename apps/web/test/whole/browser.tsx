@@ -203,7 +203,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     const one = by.of(jobs);
     const beside = (other: JobInSnapshot) => jobs.flatMap((job) => (job !== one ? [job] : by.luck(50) ? [job, other] : [other, job]));
     // Its receipt is the one of another entry, or it is not there. The state beside it can be read, and it is the right one or another one.
-    const state = by.luck(70) ? one.state : by.of(['saved', 'undone', 'unsure'] as const);
+    const state = by.luck(40) ? one.state : by.of((['saved', 'undone', 'unsure'] as const).filter((other) => other !== one.state));
     const receipt = by.luck(70) || state !== 'saved' ? { ...(one.receipt ?? { rev: 1, hidden: [], fields: [] }), jobId: by.uuid() } : undefined;
     const bad = { ...one, state, queuePosition: undefined, receiptTooLarge: undefined, receipt } as JobInSnapshot;
     const how = by.pick({ damaged: 3, beside: 3, two: 4 });

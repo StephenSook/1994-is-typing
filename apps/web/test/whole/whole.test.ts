@@ -17,7 +17,7 @@ const ONCE_WRONG = process.env.WHOLE_SEED ? [] : [1814, 1952, 50037, 51301, 1014
 const words = await loadWords('en');
 const other = await loadWords('fr');
 /** What has to happen in some of the stories. */
-const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'an answer from before a picture', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays', 'looked in the middle of an entry', 'typed old words again', 'thrown away', 'a no after an earlier send', 'an answer before the first picture', 'an old picture after a gap', 'an undo after a wait', 'a shop that did not find it', 'another language', 'saved in the practice copy', 'back from the practice copy', 'an old tab wrote', 'a number that is somebody else now', 'the same yes after a reload', 'opened again', 'without the screen'];
+const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'an answer from before a picture', 'a damaged entry with another state', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays', 'looked in the middle of an entry', 'typed old words again', 'thrown away', 'a no after an earlier send', 'an answer before the first picture', 'an old picture after a gap', 'an undo after a wait', 'a shop that did not find it', 'another language', 'saved in the practice copy', 'back from the practice copy', 'an old tab wrote', 'a number that is somebody else now', 'the same yes after a reload', 'opened again', 'without the screen'];
 let leave: () => void;
 
 beforeAll(() => {
@@ -33,6 +33,8 @@ it(`${RUNS} random stories, and after every step nothing is said that the shop d
   for (const name of ['error', 'warn'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
   const wrong: string[] = [];
   const seen = new Map<string, number>();
+  /** The first story in which it happened. */
+  const first = new Map<string, number>();
   try {
     for (const seed of [...Array.from({ length: RUNS }, (_, i) => FIRST + i), ...ONCE_WRONG]) {
       // Numbers and the time of day are part of the story too, so that it can be played again.
@@ -42,11 +44,11 @@ it(`${RUNS} random stories, and after every step nothing is said that the shop d
       const { run, clock, seen: here } = await story(seed, words, other);
       clock((ms) => { vi.advanceTimersByTime(ms); });
       await run().catch((error: Error) => { wrong.push(error.message); });
-      for (const what of here) seen.set(what, (seen.get(what) ?? 0) + 1);
+      for (const what of here) { seen.set(what, (seen.get(what) ?? 0) + 1); if (!first.has(what)) first.set(what, seed); }
       vi.clearAllTimers();
     }
   } finally { vi.useRealTimers(); }
-  if (process.env.WHOLE_LOG) writeFileSync(process.env.WHOLE_LOG, [...wrong, JSON.stringify([...seen].sort((a, b) => a[1] - b[1]))].join('\n\n'));
+  if (process.env.WHOLE_LOG) writeFileSync(process.env.WHOLE_LOG, [...wrong, JSON.stringify([...seen].sort((a, b) => a[1] - b[1]).map(([what, times]) => [what, times, first.get(what)]))].join('\n\n'));
   expect(wrong.length ? `${wrong.length} of ${RUNS}\n${wrong.slice(0, 5).join('\n\n')}` : '').toBe('');
   // A test whose stories go nowhere would be green too.
   if (RUNS >= 200) expect(OFTEN.filter((what) => !seen.has(what))).toEqual([]);
