@@ -244,6 +244,9 @@ import Testing
     entry.id = "three"
     try await storage.remember(entry, life: 0, seen: before + 1)
     #expect(try await shown() == ["three"])
+    entry.id = "four"
+    try await storage.remember(entry, life: 0, seen: before)
+    #expect(try await shown() == ["three"], "what was read before stays out, also now")
     #expect(try await storage.draft()?.values == ["name": "Anna"], "the person's own words stay")
   }
   @Test func a_receipt_that_shows_less_counts_for_the_same_version() async throws {
