@@ -74,7 +74,8 @@ export function model(size: Size, rules: Rules) {
   }
   function newRights(w: World, r: number) {
     w.c.r = r;
-    for (const n of all) { takes(w, n); w.c.e[n]!.shown = 0; }
+    // A word with its time stays true under other rights.
+    for (const n of all) { const e = w.c.e[n]!; lateNow(w, n); if (e.word === 'plain') e.word = ''; e.shown = 0; }
     w.c.list = 0;
     w.c.right = LONG;
   }

@@ -15,7 +15,7 @@ const small: Size = {
 // By hand: BIG_ORDERS=1 pnpm exec vitest run --maxWorkers=1 test/clocks.test.ts
 const big: [string, Partial<Size>, number][] = !process.env.BIG_ORDERS ? [] : [
   ['a 403, a line breaks, and 15 seconds', { ticks: 3, refused: 1, breaks: 1 }, 285_901],
-  ['the rights change, and 35 seconds', { script: SAVE, ticks: 7, rights: 1 }, 266_695],
+  ['the rights change, and 35 seconds', { script: SAVE, ticks: 7, rights: 1 }, 281_414],
   ['the line falls silent, another one breaks, and 30 seconds', { ticks: 6, silent: 1, breaks: 1, script: SAVE }, 162_771],
   ['no line comes any more, two entries, and 30 seconds', { noLine: true, breaks: 1, ticks: 6, entries: 2, script: TWO.slice(0, 2) }, 78_734],
 ];
@@ -27,7 +27,7 @@ describe('the clocks', () => {
     ['the shop says 503 twice, and a line breaks', { ticks: 2, busy: 2, breaks: 1 }, 14_232],
     ['the app is closed and opened, and a line breaks', { ticks: 1, restarts: 1, breaks: 1, out: true }, 14_666],
     ['a 403, and a line breaks', { ticks: 1, refused: 1, breaks: 1 }, 27_269],
-    ['a 403, other rights, and a list of records', { script: SAVE, ticks: 1, refused: 1, rights: 1, lists: 1 }, 41_276],
+    ['a 403, other rights, and a list of records', { script: SAVE, ticks: 1, refused: 1, rights: 1, lists: 1 }, 45_616],
     ['the same with no entry on the screen', { ...NOBODY, refused: 1, rights: 1, lists: 1, ticks: 2, breaks: 1 }, 9_178],
     ['an entry that nobody sees for a while, a line breaks, and a word is lost', { looks: 2, breaks: 1, lost: 1, out: true }, 10_393],
     ['two entries, a restore, and a line breaks', { entries: 2, script: TWO, breaks: 1, ticks: 1 }, 33_579],

@@ -130,7 +130,8 @@ export function model(size: Size, rules: Rules) {
     return { me: back({ ...me, heard: me.heard.map((x, n) => (n === job - 2 ? Math.max(x, v) : x)) }, touched), late: touched };
   }
   const moment = (me: Client): Heard => (rules.missed ? { me: back(me, followed), late: followed } : { me, late: [] });
-  const newRights = (me: Client, r: number): Client => { const now = back(me, followed); return { ...now, r, e: now.e.map((e) => ({ ...e, shown: 0, print: 0, ...(e.cannot === 2 && { cannot: 0 as const, on: On.asks }) })) }; };
+  /** A word with its time stays true under other rights. */
+  const newRights = (me: Client, r: number): Client => { const now = back(me, followed.filter((job) => plain(me, job))); return { ...now, r, e: now.e.map((e) => ({ ...e, shown: 0, print: 0, ...(e.cannot === 2 && { cannot: 0 as const, on: On.asks }) })) }; };
 
   function hears(before: Client, w: Word | 'beat' | 'unreadable'): Heard {
     /** A client without a first picture still waits for that one. */

@@ -30,15 +30,15 @@ Each run has one `add_job`, a line whose first picture is still on its way, and 
 | every state on the way | 21,987,256,511 | 9,943 |
 | one more question and picture | 36,280,921,617 | 48,761 |
 | nobody can read a frame, and a word is lost | 700,332,167,771 | 80,153 |
-| a line breaks, a word is lost, and the rights change | 5,615,565,487,855,003 | 377,474 |
+| a line breaks, a word is lost, and the rights change | 5,286,009,207,995,432 | 383,442 |
 | an answer never comes, or after its time, and one more picture | 1,063,271,060,677,168 | 754,953 |
 | the client hears of the undo from an answer, one more question and picture | 413,468,901,182 | 101,380 |
 | a restore with two entries and an undo without a target | 443,502,625,626 | 12,652 |
 | an undo without a target, heard from an answer, and a line breaks | 9,762,971,580 | 18,125 |
 | two receipts under one version, one that nobody can read, and one more picture | 5,890,429,949 | 81,433 |
 | another phone made the job of the same draft, and one more picture | 5,538,696,402 | 35,086 |
-| the rights change twice, and one more question | 3,627,124,800,042,121 | 212,438 |
-| the session ends, somebody signs in again, a line breaks, and the rights change | 1,768,041,350,678,577 | 172,122 |
+| the rights change twice, and one more question | 3,288,894,233,319,660 | 223,455 |
+| the session ends, somebody signs in again, a line breaks, and the rights change | 1,627,656,480,348,365 | 176,091 |
 | the session ends with the entry of somebody else on the screen | 101,441,075,511,754,785 | 191,543 |
 | a 409 not_saved, a line breaks, and a word is lost | 21,088,012,122,854 | 108,447 |
 | 30 seconds without a confirmation, a line breaks, and one more question | 569,769,586,896 | 44,387 |
@@ -54,12 +54,12 @@ These 12 larger ones are run by hand and not with the checks: `BIG_ORDERS=1 pnpm
 |---|---:|---:|
 | two entries, a restore, and a line breaks | 42,957,151,172,867,435,527 | 1,080,583 |
 | two entries, a restore, and a word is lost | 230,621,294,254,421,224,467 | 2,043,361 |
-| two entries, a restore, and the rights change | 29,056,864,720,312,318,646,047 | 2,032,240 |
+| two entries, a restore, and the rights change | 28,897,748,651,363,778,996,895 | 2,170,978 |
 | the undo on the screen comes back, and a line breaks | 436,104,213,618,874,774,375 | 905,636 |
 | the undo comes back and goes again, and a word is lost | 187,195,740,995,642,567 | 2,826,106 |
 | the undo comes back and goes again, and a line breaks | 20,053,020,708,627,830 | 799,162 |
-| a shared draft, a line breaks, a word is lost, and the rights change | 183,468,749,161,550,352 | 962,438 |
-| two receipts, the rights change twice, and one more question | 17,249,113,826,273,585 | 887,396 |
+| a shared draft, a line breaks, a word is lost, and the rights change | 170,726,212,544,867,288 | 987,771 |
+| two receipts, the rights change twice, and one more question | 15,807,466,660,453,236 | 930,720 |
 | two entries, a restore heard from an answer, and one more picture | 14,384,747,098,632,319,306 | 3,557,184 |
 | the session ends, an answer after its time, 30 seconds, and a line breaks | 3,749,124,123,408,439 | 243,491 |
 | an answer after its time, a lost word, and a frame that nobody can read | 1,526,797,730,634,729 | 428,089 |
@@ -80,7 +80,7 @@ The program looks at each different situation once and counts the ways that lead
 | the shop says 503 twice, and a line breaks | 14,232 |
 | the app is closed and opened, and a line breaks | 14,666 |
 | a 403, and a line breaks | 27,269 |
-| a 403, other rights, and a list of records | 41,276 |
+| a 403, other rights, and a list of records | 45,616 |
 | the same with no entry on the screen | 9,178 |
 | an entry that nobody sees for a while, a line breaks, and a word is lost | 10,393 |
 | two entries, a restore, and a line breaks | 33,579 |
@@ -92,7 +92,7 @@ These 4 are run by hand, like the large ones above. The last time was Jan 1, 202
 | This run | Different situations |
 |---|---:|
 | a 403, a line breaks, and 15 seconds | 285,901 |
-| the rights change, and 35 seconds | 266,695 |
+| the rights change, and 35 seconds | 281,414 |
 | the line falls silent, another one breaks, and 30 seconds | 162,771 |
 | no line comes any more, two entries, and 30 seconds | 78,734 |
 
@@ -148,7 +148,7 @@ The test also takes the rules away, one at a time, and the program has to find a
 - **The clocks are coarse.** In the first model a time limit can end at any moment. The second one goes in steps of 5 seconds. "Try again" and the 3 questions at a time in a longer list are only in the stories.
 - "At most 30 seconds after a right was lost" holds in the second model. With a real server it is not tested.
 - At most two entries of one client, or one entry with the undo or the restores about it. Of a second phone there is only its job for a shared draft.
-- The database in it is honest: a job never disappears, and only the runs with two receipts have two contents under one version. Two states under one version are only in the stories.
+- The database in it is honest: a job never disappears, and only the runs with two receipts have two contents under one version. Two states or two reasons under one version are only in the stories.
 - All of these sizes are small. Not every pair of disturbances stands in one run, and hardly any three.
 - One kind of entry: an add. An undo and a restore are in it for what they do to others.
 - A preview of an undo, a notice, the lock screen, a phone that sleeps, and another person who signs in. The second model has lists of records, and a preview follows the same rule.
