@@ -10,6 +10,13 @@ test('the grid catches planted faults beside legitimate lookalikes', async ({ pa
   const errors = listen(page);
   await page.setContent(`<!doctype html><html lang="de"><head><title>Probe</title></head><body>
     <main style="font:20px/20px Arial"><p>Name</p><p>aa<br>aa</p>
+    <form class="ph" style="display:grid;gap:4px">
+      <input style="height:48px" name="name" aria-label="Name"><input style="height:48px" name="address" aria-label="Adresse">
+      <input style="height:48px" name="postcode" aria-label="Postleitzahl"><input style="height:48px" name="state" aria-label="Bundesland">
+      <button type="button" class="ph-more" aria-expanded="true" style="height:48px">Mehr</button>
+      <input style="height:48px" name="phone" aria-label="Telefon">
+      <button class="ph-main" style="height:48px">Speichern</button>
+    </form>
     <div class="crt"><pre class="crt-words">File Enter Saved</pre></div>
     <div class="old-keys"><button style="width:160px;height:48px" aria-label="Enter, Eingabe"><kbd>Enter</kbd></button></div>
     <p class="answer-title">Gespeichert (\u2068Saved\u2069)</p></main></body></html>`);

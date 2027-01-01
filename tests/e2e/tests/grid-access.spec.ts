@@ -41,6 +41,7 @@ test('landscape audit loads offscreen room', async ({ page, shop }) => {
   await page.goto('/');
   await page.locator('.answer[data-key=saved]').waitFor();
   await page.locator('.under-room').waitFor({ state: 'attached' });
+  expect(await page.locator('.under-room [data-thing=night]').count()).toBe(0);
   await audit(page, 'en', 100, 'idle');
   expect(await page.locator('.under-room [data-thing=night]').count()).toBe(1);
 });

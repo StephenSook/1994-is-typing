@@ -44,12 +44,22 @@ simulated visual heights with State focused, 490px on the 390px phone and
 140px and 160px in landscape. Read the indices in cases against shopVariants
 for the shop, keyboardVariants for keyboard_mine and variants for other pages.
 
+Each observation has required controls by state. It opens More and Receipt,
+requires the new stops too and rejects empty walks. The own keyboard must
+deliver Up, Down, Left, Right and Enter once each to the server and show
+each change on the old screen before the variant checks begin.
+
 Each observation walks native Tab from the start of the document, including
 same-origin proof tools. The walk checks the focus against the visual viewport,
 the sticky footer and hit testing. It checks link fragments and the centres of
 irregular room objects separately. Small mouse controls inside the old desktop
-office are counted outside faults. Saved includes visible text ranges and a
-second exposure without their ink at the three portrait phone widths.
+office are counted outside faults. Saved, refused and unsure must have
+the local words, visible text ranges and ink in a second exposure comparison
+at every size. Saved also requires a visible receipt button below the words.
+
+With the server running, `node tests/e2e/grid/verdicts.ts` sweeps just these
+three results across the shop variants. Pass language codes to narrow the run.
+It exits nonzero on findings and never publishes a grid shard.
 
 The two media settings
 vary independently. Each state is a held observation, not a benchmark.

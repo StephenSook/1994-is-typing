@@ -19,3 +19,18 @@ export async function vocabulary(lang: string) {
   }
   return lists.get(lang)!;
 }
+
+// Compare the actual title to the word file, independently of the rendered state.
+export async function labels(lang: string) {
+  const pack = lang === 'en' ? undefined : (await import('../../../apps/web/src/words/locales/' + lang + '.ts')).default;
+  const words = pack?.words ?? en;
+  const title = (state: 'saved' | 'refused' | 'unsure') => {
+    const local = words[state] as string | undefined;
+    return local && pack && !pack.checked?.date ? local + ' (\u2068' + en[state] + '\u2069)' : local ?? en[state];
+  };
+  return {
+    saved: title('saved'), refused: title('refused'), unsure: title('unsure'),
+    take: words.buttonTake ?? en.buttonTake,
+    arrows: ['keyUp','keyDown','keyLeft','keyRight'].map(key => words[key] ?? en[key as keyof typeof en]) as string[],
+  };
+}

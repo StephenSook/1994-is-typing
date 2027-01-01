@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, renameSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
 import { JobState, LiveEvent, WakeAnswer } from '@1994/contract';
+import { pressKeys, take } from './keyboard.ts';
 import { manifest } from './manifest.ts';
 import { door, doors, cuts, power } from './gate.ts';
 import { audit, listen, openProof, requestedError } from './audit.ts';
@@ -40,7 +41,7 @@ export const plans = [...initialPlans, ...languages.flatMap(lang => [
 
 type Job = Extract<LiveEvent, { t: 'job'; state: 'saved' }>;
 type Wire = Window & { live: WebSocket; seq: number; saved: Job };
-async function enter(page: Page) {
+export async function enter(page: Page) {
   // Keep the server's real checked receipt. Replay independent snapshots of the same
   // submission on its live socket, so even short states last through an axe scan.
   await page.addInitScript(() => {
@@ -73,7 +74,7 @@ async function enter(page: Page) {
     await page.locator('input[name=' + key + ']').fill(value);
 }
 
-async function snapshot(page: Page, state: string, version: number) {
+export async function snapshot(page: Page, state: string, version: number) {
   const { saved, seq } = await page.evaluate(() => {
     const { saved, seq } = window as unknown as Wire;
     return { saved, seq };
@@ -92,10 +93,6 @@ async function snapshot(page: Page, state: string, version: number) {
   if (state.startsWith('box_')) events.push(LiveEvent.parse({
     t: 'box', shopId, fence, seq: seq + 3, jobId: id, key: 'postcode', phase: state.slice(4),
   }));
-  if (state === 'keyboard_mine') events.push(LiveEvent.parse({
-    t: 'keyboard', shopId, fence, seq: seq + 3, holder: 'person', mine: true, jobId: id, lease: 1,
-    until: new Date(Date.now() + 60000).toISOString(),
-  }));
   await page.evaluate(events => {
     const wire = window as unknown as Wire;
     for (const event of events) wire.live.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(event) }));
@@ -105,7 +102,9 @@ async function snapshot(page: Page, state: string, version: number) {
     return 'typing';
   }
   if (state === 'keyboard_mine') {
-    await page.locator('[data-old-keyboard] input:visible').waitFor();
+    const lang = await page.evaluate(() => document.documentElement.lang);
+    await take(page, lang);
+    await pressKeys(page, lang);
     return 'keyboard_taken';
   }
   return power === 'starting' ? 'machine_starting' : power !== 'on' ? 'power_cut' : state;
@@ -158,6 +157,9 @@ async function run(index: number) {
           await page.locator('.ph-main').click();
           await page.locator('.answer[data-key=saved]').waitFor();
         }
+        // The previous state finishes standing in the room. The visitor's
+        // controls live on the phone or seated desktop, never in that room.
+        if (state === 'keyboard_mine') await page.setViewportSize({ width: 390, height: 844 });
         const key = await snapshot(page, state, 100 + i);
         await page.locator('.answer[data-key=' + key + ']').waitFor();
       }
@@ -195,12 +197,12 @@ async function run(index: number) {
         if (state === 'no_screen') {
           if (seated) {
             const fits = await page.locator('.program-glass .old-card').evaluateAll(cards =>
-              cards.some(c => c.clientHeight > 0 && c.clientHeight >= c.scrollHeight && c.querySelectorAll('li').length === 3));
+              cards.some(c => c.clientHeight > 0 && c.clientHeight >= c.scrollHeight && c.querySelectorAll('li').length === 2));
             if (!fits) faults.push('steps collapsed');
           }
           if (await page.locator('.wake:visible').count()) faults.push('wake after no_screen snapshot');
           const steps = await page.locator('.old-card:visible').evaluateAll(cards => cards.length && cards.every(c =>
-            [...c.querySelectorAll('li')].map(li => Number(li.hasAttribute('data-done'))).join('') === '110'));
+            [...c.querySelectorAll('li')].map(li => Number(li.hasAttribute('data-done'))).join('') === '11'));
           if (!steps) faults.push('steps not confirmed');
           if (await page.locator('.crt canvas:visible,.crt-words:not(:empty)').count()) faults.push('picture on no_screen');
         }

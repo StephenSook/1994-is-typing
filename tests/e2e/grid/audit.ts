@@ -1,8 +1,8 @@
 import { createRequire } from 'node:module';
 import type { Page } from '@playwright/test';
 import { walk } from './tab.ts';
-import { contrast } from './pixels.ts';
-import { vocabulary } from './language.ts';
+import { verdict } from './verdict.ts';
+import { labels, vocabulary } from './language.ts';
 const require = createRequire(import.meta.url);
 const axe = createRequire(require.resolve('@axe-core/playwright'))('axe-core') as { source: string };
 export function requestedError(message: string, state: string) {
@@ -50,7 +50,7 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
     const main = frame === page.mainFrame();
     if (!main && !(await (await frame.frameElement()).isVisible())) continue;
     if (!await frame.evaluate(() => 'axe' in window)) await frame.evaluate(axe.source);
-    const found = await frame.evaluate(async ({ scale, state, lang, vocabulary, main }) => {
+    const found = await frame.evaluate(async ({ scale, state, lang, vocabulary, main, arrows }) => {
       const root = document.documentElement;
       root.style.fontSize = scale === 200 ? '200%' : '';
       dispatchEvent(new Event('resize'));
@@ -66,8 +66,11 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
       let desktop = 0;
       if (main && state === 'keyboard_mine') {
         const keys = document.querySelector('[data-old-keyboard]');
-        if (!['input', '.old-keys-give', 'button[aria-label]'].every(s => {
-          const control = keys?.querySelector(s);
+        const buttons = [...(keys?.querySelectorAll('button') ?? [])];
+        const required = [keys?.querySelector('input'), keys?.querySelector('.old-keys-give'),
+          buttons.find(b => b.querySelector('kbd')?.textContent === 'Enter'),
+          ...arrows.map(label => buttons.find(b => b.getAttribute('aria-label') === label))];
+        if (new Set(required).size !== required.length || !required.every(control => {
           return control && !control.matches(':disabled') && control.clientWidth && control.clientHeight &&
             control.checkVisibility({ visibilityProperty: true, opacityProperty: true });
         })) failures.add('keyboard missing controls');
@@ -81,27 +84,6 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
         if (old) for (let p: Element | null = el; p; p = p.parentElement) {
           if (new DOMMatrix(getComputedStyle(p).transform).a < 0) failures.add('mirror ' + name(p));
         }
-      }
-      if (main && state === 'saved' && [320, 360, 390].includes(innerWidth)) {
-        const say = document.querySelector('.answer[data-key=saved] .answer-say');
-        const title = say?.querySelector('.answer-title');
-        const visible = () => {
-          if (!title?.textContent?.trim() || !title.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
-          const range = document.createRange();
-          range.selectNodeContents(title);
-          const lines = [...range.getClientRects()].filter(r => r.width && r.height);
-          return lines.length && lines.every(r => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
-            [r.left + 1, r.right - 1].every(x => title.contains(document.elementFromPoint(x, r.top + r.height / 2))));
-        };
-        if (!visible()) failures.add('saved words hidden');
-        const r = say?.getBoundingClientRect();
-        const limit = say?.closest('.ph')?.getBoundingClientRect();
-        const mark = say?.querySelector('svg')?.getBoundingClientRect();
-        if (!mark?.height || !mark.width || mark.top < 0 || mark.bottom > innerHeight || mark.left < 0 || mark.right > innerWidth)
-          failures.add('saved mark outside viewport');
-        if (limit && r && (r.top < limit.top || r.bottom > limit.bottom)) failures.add('saved outside form');
-        if (!r || !r.height || scrollY || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)
-          failures.add('saved outside viewport');
       }
       for (const e of document.querySelectorAll('html,body,body *')) {
         if (!e.clientWidth) continue;
@@ -303,15 +285,12 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
       for (const v of result.violations) if (['serious','critical'].includes(v.impact))
         for (const n of v.nodes) failures.add('axe ' + v.impact + ' ' + v.id + ' ' + n.target.join(' '));
       return { failures: [...failures], desktop };
-    }, { scale, state, lang, vocabulary: await vocabulary(lang), main });
+    }, { scale, state, lang, vocabulary: await vocabulary(lang), main, arrows: (await labels(lang)).arrows });
     stats.desktop += found.desktop;
     faults.push(...found.failures.map(f => main ? f : frame.url().split('/').pop() + ' ' + f));
   }
-  if (state === 'saved' && [320, 360, 390].includes(width) && !faults.some(f => f.startsWith('saved '))) {
-    const title = page.locator('.answer[data-key=saved] .answer-title');
-    if (await contrast(title) <= 1) faults.push('saved words invisible');
-  }
-  const tour = await walk(page);
+  faults.push(...await verdict(page, lang, state));
+  const tour = await walk(page, state);
   stats.stops = tour.stops;
   faults.push(...tour.faults);
   return faults;
