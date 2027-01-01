@@ -169,11 +169,11 @@ def record(k, map, typist, values, out):
         m.hands.close()
 
 
-def prove(k, map, got, other=None):
-    """The proof of the learner for a record that the driver verified. `other`: a second one, for a number that the program gives out itself."""
-    raw, more = got.pop("raw", None), other and other.get("raw")
+def prove(k, map, got):
+    """The proof of the learner for a record that the driver verified."""
+    raw = got.pop("raw", None)
     if raw:
-        got["proof"] = k.brain("proof", map=map, before=k.s.home, **raw, other=more and [k.s.home, more["after"], more["asked"], more["again"][0]])
+        got["proof"] = k.brain("proof", map=map, before=k.s.home, **raw)
         k.private.say("the proof of the learner: " + json.dumps({n: got["proof"].get(n) for n in ("state", "openedAgain", "undated", "notRead", "why")}, ensure_ascii=False))
     return got
 

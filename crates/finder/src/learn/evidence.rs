@@ -164,22 +164,17 @@ pub fn keys(t: &Table) -> Vec<String> {
         .collect()
 }
 
-/// The column that names the new row for good. A number that the program gives out itself, one more than the highest,
-/// comes first: nobody typed it, and a name can come twice. Then a typed column, then one that the program fills.
+/// The typed column that names the new row for good. When the program counts its records in a column that nobody typed, there is none: no
+/// screen proves that number, and a name beside it can come twice.
 pub fn key_column(t: &Table, row: u32, typed: &[String]) -> Option<String> {
-    let new = t.rows.iter().find(|r| r.number == row)?;
-    let value = |r: &Row, c: &str| r.values.get(c).filter(|v| !v.is_empty()).cloned();
+    let number = |r: &Row, c: &str| r.values.get(c)?.parse::<u64>().ok();
     let counted = |c: &str| {
-        let old: Option<Vec<u64>> = t.live().filter(|r| r.number != row).map(|r| value(r, c)?.parse().ok()).collect();
+        let old: Option<Vec<u64>> = t.live().filter(|r| r.number != row).map(|r| number(r, c)).collect();
         let next = old.filter(|o| o.len() >= 2).and_then(|o| o.into_iter().max()).and_then(|m| m.checked_add(1));
-        next.is_some() && next == value(new, c).and_then(|v| v.parse().ok())
+        next.is_some() && next == t.rows.iter().find(|r| r.number == row).and_then(|r| number(r, c))
     };
-    let rank = |c: &String| match (typed.contains(c), counted(c)) {
-        (false, true) => Some(0),
-        (true, _) => Some(1),
-        (false, false) => value(new, c).map(|_| 2),
-    };
-    keys(t).into_iter().filter_map(|c| Some((rank(&c)?, c))).min_by_key(|(r, _)| *r).map(|(_, c)| c)
+    let (mine, others): (Vec<_>, Vec<_>) = keys(t).into_iter().partition(|c| typed.contains(c));
+    mine.into_iter().next().filter(|_| !others.iter().any(|c| counted(c)))
 }
 
 /// Files that are not the same in two folders.

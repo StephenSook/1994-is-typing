@@ -509,7 +509,7 @@ class Proof(unittest.TestCase):
 
     def test_the_proof_gets_the_run_and_the_files(self):
         asked, k = self.ask(dict(after="x", stop=None, run="run"))
-        self.assertEqual(asked[5], dict(map={}, before="", after="x", asked=dict(price="5"), run="run", again=["again", "empty"], other=None))
+        self.assertEqual(asked[5], dict(map={}, before="", after="x", asked=dict(price="5"), run="run", again=["again", "empty"]))
         self.assertEqual(k.verdict["tries"][5], dict(part="unseen", values=dict(price="5"), map=k.shas["map"], state="notSaved", openedAgain=False))
         self.assertEqual(k.verdict["earlier"], [dict(price="1005")], "what any copy typed before, the walks too")
 

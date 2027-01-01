@@ -520,10 +520,14 @@ class Learner:
             self.base = self.record(1)
             self.end_again()
             return self.one_by_one()
-        self.columns = self.brain("columns", folder=a["after"], table=self.s.table, file=file, row=a["landed"]["row"], typed=[b["column"] for b in self.boxes if b["column"]])
+        columns = lambda: self.brain("columns", folder=a["after"], table=self.s.table, file=file, row=a["landed"]["row"], typed=[b["column"] for b in self.boxes if b["column"]])
+        self.columns = columns()
         self.kinds = {c["name"]: c for c in self.columns["columns"]}
         if self.told_columns():
             return self.one_by_one()
+        self.columns = columns()  # a person can have named one more
+        if not self.columns["key"] and all(b["column"] for b in self.boxes):
+            raise NotLearned("no box names one record alone, or the program counts its records in a column that no box fills")
         self.say(f"columns: {sum(bool(b['column']) for b in self.boxes)} of {len(self.boxes)} boxes, {len(self.causes['noise'])} columns change by themselves")
         for x in self.boxes:
             c = self.kinds.get(x["column"] or "")
@@ -697,8 +701,6 @@ class Learner:
         title = self.brain_new("title", frame=frame, table=self.s.table, first=self.boxes[0]["at"], covered=covered)["title"]
         if not title:
             raise NotLearned("no title stands over the form")
-        if not self.columns["key"]:
-            raise NotLearned("no column names one row alone")
         look = self.brain_new("look", frame=frame, table=self.s.table)
         fixed = [list(line.ljust(80)) for line in look["lines"]]
         for r, c, n in covered:
@@ -728,10 +730,9 @@ class Learner:
         strange = [k for k in asks_for(steps_of(self.a.show)) if k not in boxes]
         if strange:
             raise NotLearned(f"the way to a record needs {', '.join(strange)}, and the form has only these boxes: {', '.join(sorted(boxes))}", [self.show_question()])
-        after, self.other = self.pair[0]["after"], None
-        boxed = any(x["column"] == self.columns["key"] for x in self.boxes)
+        after = self.pair[0]["after"]
         # Two more records, each on top of the one before: one name sorts last, one sorts first. A program that opens on the first or the last
-        # name of its list does not open on the last record. When the program gives the number itself, only a second record shows where it stands.
+        # name of its list does not open on the last record.
         more = []
 
         def record_at(n):
@@ -740,25 +741,17 @@ class Learner:
                 more.append((under, values, type_record(self.setup(folder=str(under)), self.good["plan"], values, self.new("second"), loose=True)))
             return more[n]
 
-        if not boxed:
-            _, two_values, second = record_at(0)
-
         def one(way, out):
-            if way["by"] == "key" and not boxed:
-                way["by"] = "last"  # the program gives that number itself, so no box holds it
             built = self.build(way)
             m = built["map"]
             got = self.look_at(after, m, self.base, out)
-            if not boxed and second["after"]:
-                two = self.look_at(second["after"], m, two_values, self.new("second-again"))
-                self.other = two["run"] and [after, second["after"], two_values, two["run"]]
             said = self.proof(m, self.base, self.pair[0], got)
             good = said["state"] != "notSaved" and said["openedAgain"]
             if good and way["by"] != "last" and not got["typed"]:
                 way["by"] = "last"
                 way.pop("column", None)  # nobody asked for a key on this way, so it shows the last record
                 built = self.build(way)
-            for n in (0, 1) if good and boxed and way["by"] == "last" else ():
+            for n in (0, 1) if good and way["by"] == "last" else ():
                 under, values, made = record_at(n)
                 if not made["after"] or made["stop"]:
                     return f"another record could not be looked at: {made['stop'] or 'it was not saved'}"
@@ -853,7 +846,7 @@ class Learner:
         """The one proof, from raw things: the files before and after, every screen with the key that went in on it, and where each letter
         came from."""
         seen = [again["run"], self.form_opened] if again and again["run"] else None
-        return self.brain_new("proof", map=m, before=before or self.s.home, after=made["after"], asked=values, run=made["run"], again=seen, other=self.other)
+        return self.brain_new("proof", map=m, before=before or self.s.home, after=made["after"], asked=values, run=made["run"], again=seen)
 
     def show_question(self):
         return ask.question("show", settles=["the second look at every record"])

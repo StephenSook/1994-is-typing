@@ -2,13 +2,12 @@
 //! and after, every screen with the key that went in on it, and which value each letter belongs to. It can say two things: what the
 //! checker says about the record, and whether the old program itself showed the record after a new start.
 
-use super::evidence::{Files, tables};
+use super::evidence::Files;
 use super::keys::Press;
 use super::look::Frame;
-use super::saved::{self, Said, read_box, shown, stands_alone_at};
+use super::saved::{self, Said, read_box, shown};
 use contract::{BoxRule, FormMap, Vals};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
 
 /// One key that the program took, and the screen that it went in on.
 #[derive(Debug, Clone, Deserialize)]
@@ -38,16 +37,6 @@ pub struct Raw<'a> {
     pub run: &'a Run,
     /// The run after a new start, and the form as it stands without a record.
     pub again: Option<(&'a Run, &'a Frame)>,
-    /// A second record of our own, for a number that the program gives out itself.
-    pub other: Option<&'a Other>,
-}
-
-/// A second record of our own: the files before and after it, and the run after a new start. It needs the same proof as the first one.
-pub struct Other {
-    pub before: Files,
-    pub after: Files,
-    pub asked: Vals,
-    pub run: Run,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -59,7 +48,7 @@ pub struct Proof {
 }
 
 pub fn prove(raw: &Raw) -> Proof {
-    let seen = raw.again.map(|(run, form)| opened(raw, run, form));
+    let seen = raw.again.map(|(run, form)| opened(raw.map, raw.asked, run, form));
     let said = saved::saved(raw.map, raw.before, raw.after, raw.asked, seen.as_ref().map(|s| s.as_ref().map_err(String::as_str)));
     Proof { opened_again: matches!(seen, Some(Ok(_))), said }
 }
@@ -68,18 +57,12 @@ fn bare(text: &str) -> String {
     text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_uppercase).collect()
 }
 
-/// Did the old program itself show the record?
-fn opened(raw: &Raw, run: &Run, form: &Frame) -> Result<(Vals, i32), String> {
-    let (values, shift) = read_back(raw.map, raw.asked, run, form)?;
-    if !raw.map.boxes.iter().any(|b| b.column == raw.map.key_column) && !numbered(raw, run, form, shift).unwrap_or(false) {
-        return Err("could not tell: no place on the screen shows the number of the record, and another number for another record".into());
-    }
-    Ok((values, shift))
-}
-
-/// All values stand in the places of the form, and one of them, beside the one that names the record, came from the program: nobody gave that
+/// Did the old program itself show the record? All values stand in the places of the form, and one of them, beside the one that names the record, came from the program: nobody gave that
 /// value in this run, at any place, no key went in while the cursor was in its box, and the empty form does not show it.
-fn read_back(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<(Vals, i32), String> {
+fn opened(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<(Vals, i32), String> {
+    if !map.boxes.iter().any(|b| b.column == map.key_column) {
+        return Err("could not tell: no box of the form shows what names the record".into());
+    }
     let table = text::Table::by_name(&map.text.storage.table).ok_or("no such letter table")?;
     let last = run.last.as_ref().ok_or("the second start did not come to its end")?;
     let (shift, values) = shown(last, &table, map, asked)
@@ -103,44 +86,4 @@ fn read_back(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<(Va
         return Err("could not tell: after a new start every value was given, or the empty form shows the same".into());
     }
     Ok((values, shift))
-}
-
-/// The key of the one new living row of the map's file.
-fn new_key(map: &FormMap, before: &Files, after: &Files, table: &text::Table) -> Option<String> {
-    let find = |files: &Files| tables(files, table.name()).into_iter().find(|t| t.file == map.file);
-    let (old, new) = (find(before)?, find(after)?);
-    let mut fresh = new.live().filter(|r| !old.live().any(|o| o.number == r.number));
-    let key = fresh.next()?.values.get(&map.key_column)?.trim().to_owned();
-    (fresh.next().is_none() && !key.is_empty()).then_some(key)
-}
-
-/// A number that no box holds, like one that the program gives out itself. It has to stand at one place outside the boxes, where a second
-/// record of our own shows its own number, and where the empty form shows neither of the two. The second record needs its own proof.
-fn numbered(raw: &Raw, run: &Run, form: &Frame, shift: i32) -> Option<bool> {
-    let (other, last) = (raw.other?, run.last.as_ref()?);
-    let table = &text::Table::by_name(&raw.map.text.storage.table)?;
-    let (_, moved) = read_back(raw.map, &other.asked, &other.run, form).ok()?;
-    let screen = other.run.last.as_ref().filter(|s| s.rows == last.rows && form.rows == last.rows && moved == shift)?;
-    let (mine, second) = (new_key(raw.map, raw.before, raw.after, table)?, new_key(raw.map, &other.before, &other.after, table)?);
-    let places = |f: &Frame, key: &str| -> BTreeSet<(usize, usize)> {
-        let key: Vec<char> = key.chars().collect();
-        let boxed = |row: usize, col: usize| {
-            raw.map.boxes.iter().any(|b| {
-                let (c, n) = (usize::from(b.at.1), usize::from(b.at.2));
-                i32::from(b.at.0) + shift == row as i32 && col < c + n && c < col + key.len()
-            })
-        };
-        let lines = (0..f.rows).map(|r| (r, f.letters(table, r)));
-        lines
-            .flat_map(|(r, line)| {
-                let fits = |i: &usize| line[*i..].starts_with(&key) && stands_alone_at(&line, *i, key.len()) && !boxed(r, *i);
-                (0..line.len()).filter(fits).map(|i| (r, i)).collect::<Vec<_>>()
-            })
-            .collect()
-    };
-    // A number grows to the left or to the right, so its first or its last place is the same.
-    let same = |a: (usize, usize), b: (usize, usize)| a.0 == b.0 && (a.1 == b.1 || a.1 + mine.len() == b.1 + second.len());
-    let fresh = |f: &Frame, key: &str| &places(f, key) - &places(form, key);
-    let (one, two) = (fresh(last, &mine), fresh(screen, &second));
-    Some(mine != second && one.iter().any(|a| two.iter().any(|b| same(*a, *b))))
 }

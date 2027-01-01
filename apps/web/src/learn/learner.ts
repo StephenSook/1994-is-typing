@@ -290,7 +290,7 @@ export class Learner {
     }
     const typed = this.boxes.flatMap((x) => x.column ?? []);
     const { key } = await this.judge.ask('columns', { folder: a.name, file: this.file, row, typed });
-    if (!key) throw new NotLearned('no column names one row alone');
+    if (!key) throw new NotLearned('no box names one record alone, or the program counts its records in a column that no box fills');
     this.keyColumn = key;
     const own = await this.ownColumns(typed);
     const understood = await this.judge.ask('understood', { folder: a.name, file: this.file, known: [...typed, ...own] });

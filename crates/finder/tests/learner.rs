@@ -6,13 +6,7 @@ use finder::learn::gate::{Part, Try, publish};
 use finder::learn::invent::{Kind, Want, value};
 use finder::learn::names::{Fix, name};
 use finder::learn::question::{Open, best};
-use finder::learn::saved::{State, stands_alone_at};
-
-/// Does this key stand anywhere on the line as a word of its own?
-fn stands_alone(line: &[char], key: &str) -> bool {
-    let key: Vec<char> = key.chars().collect();
-    (0..line.len()).any(|i| !key.is_empty() && line[i..].starts_with(&key) && stands_alone_at(line, i, key.len()))
-}
+use finder::learn::saved::State;
 use finder::learn::words::dangerous;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -217,14 +211,20 @@ fn a_row_of_the_shop_is_never_handed_out() {
     assert_eq!(evidence::mine(&old, &new, "A.DBF", 2).expect("our row")["NAME"], "Sample");
 }
 
+/// The form of a program that counts its records can show the next number before anything is saved, so no screen proves it. And the name
+/// beside that number can come twice. So no column names such a row.
 #[test]
-fn the_number_that_the_program_gives_out_names_the_row() {
+fn a_number_that_the_program_gives_out_names_no_row() {
     let key = |rows: &[(char, &str, &str)], typed: &str| evidence::key_column(&read(rows)[0], rows.len() as u32, &[typed.to_owned()]);
     let pine = (' ', "Pine", "2");
-    assert_eq!(key(&[OLD, pine, (' ', "Sample", "3")], "NAME").as_deref(), Some("CODE"), "the next number, and nobody typed it");
+    assert_eq!(key(&[OLD, pine, (' ', "Sample", "3")], "NAME"), None, "the next number, and nobody typed it");
     assert_eq!(key(&[OLD, pine, (' ', "Sample", "9")], "NAME").as_deref(), Some("NAME"), "some other number is no count");
     assert_eq!(key(&[OLD, pine, (' ', "Sample", "3")], "CODE").as_deref(), Some("CODE"));
-    assert_eq!(key(&[OLD, pine, (' ', "Oak", "9")], "NAME").as_deref(), Some("CODE"), "a name that comes twice names nobody");
+    assert_eq!(
+        key(&[OLD, pine, (' ', "Oak", "9")], "NAME"),
+        None,
+        "a name that comes twice names nobody, and nobody typed the other column"
+    );
     assert_eq!(key(&[OLD, (' ', "Oak", "1")], "NAME"), None);
 }
 
@@ -256,28 +256,6 @@ fn a_number_in_bytes_does_not_shorten_its_box() {
     assert_eq!(finder::learn::map::limit(7, "digits", 5), 5);
     assert_eq!(finder::learn::map::limit(30, "C", 20), 20);
     assert_eq!(finder::learn::map::limit(30, "text-len", 21), 20, "the first byte is the length");
-}
-
-#[test]
-fn a_number_with_zeros_in_front_is_the_same_key() {
-    let alone = |line: &str, key: &str| stands_alone(&line.chars().collect::<Vec<char>>(), key);
-    assert!(alone("NUMERO: 00023", "23") && alone("00023", "23"));
-    for line in ["NUMERO: 10023", "1.00023", "1,00023", "A0023", "000231", "0023.5"] {
-        assert!(!alone(line, "23"), "{line}");
-    }
-    assert!(!alone("00AB", "AB"), "only a number");
-}
-
-#[test]
-fn a_key_is_seen_only_when_it_stands_alone() {
-    let on = |line: &str, key: &str| stands_alone(&line.chars().collect::<Vec<_>>(), key);
-    for line in ["12", "No 12 Marlin", "(12)", "a 312 12", "Boat:12.", "12, 13"] {
-        assert!(on(line, "12"), "{line}");
-    }
-    for line in ["312", "120", "12.50", "1,12", "A12", "12A", "1 2", ""] {
-        assert!(!on(line, "12"), "{line}");
-    }
-    assert!(on("Ann Lee   7", "Ann Lee") && !on("Joann Lee", "Ann Lee") && !on("x", ""));
 }
 
 /// A copy that only looks may leave a file as it was, or exactly as an empty visit leaves it. Its name alone excuses nothing.

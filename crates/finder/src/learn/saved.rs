@@ -260,18 +260,6 @@ pub(super) fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, 
     said
 }
 
-/// Does the word of this length at this place stand by itself? 12 is no part of 312, of 12.50, of 12/05/26 or of 12A. 00012 is the same number.
-pub fn stands_alone_at(line: &[char], at: usize, len: usize) -> bool {
-    let number = len > 0 && line[at..at + len].iter().all(char::is_ascii_digit);
-    let part = |at: Option<usize>, next: Option<usize>| {
-        let c = |i: Option<usize>| i.and_then(|i| line.get(i)).copied().unwrap_or(' ');
-        c(at).is_alphanumeric() || (number && matches!(c(at), '.' | ',' | '/' | ':' | '-') && c(next).is_ascii_digit())
-    };
-    let zeros = if number { line[..at].iter().rev().take_while(|c| **c == '0').count() } else { 0 };
-    let first = at - zeros;
-    len > 0 && !part(first.checked_sub(1), first.checked_sub(2)) && !part(Some(at + len), Some(at + len + 1))
-}
-
 /// Stored bytes without the spaces that fill the column.
 fn trimmed(hex: &str) -> &str {
     let mut h = hex;

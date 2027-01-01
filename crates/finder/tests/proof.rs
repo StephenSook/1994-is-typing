@@ -5,7 +5,7 @@ use finder::learn::evidence::{Files, LAYOUTS, landed, tables};
 use finder::learn::keys::Press;
 use finder::learn::look::Frame;
 use finder::learn::map::{Seen, build};
-use finder::learn::proof::{Other, Proof, Raw, Run, Step, prove};
+use finder::learn::proof::{Proof, Raw, Run, Step, prove};
 use finder::learn::saved::{Said, State};
 
 const LAYOUT: &str = r#"[{"file":"B.DAT","reader":"fixed","keyColumn":"NAME","layout":{"recordBytes":19,"headerBytes":0,"columns":[
@@ -106,15 +106,7 @@ fn check(new: Vec<u8>, screen: [&str; 4]) -> Proof {
     let (before, after, values) = (files(&old()), with(new), asked(GOOD));
     let found = landed(&tables(&before, "cp437"), &tables(&after, "cp437"), Some("B.DAT"), &values).remove(0).found;
     assert!(found.contains_key("name"), "the learner finds the column of a text");
-    prove(&Raw {
-        map: &map(),
-        before: &before,
-        after: &after,
-        asked: &values,
-        run: &no_run(),
-        again: Some((&again, &empty())),
-        other: None,
-    })
+    prove(&Raw { map: &map(), before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&again, &empty())) })
 }
 
 fn good() -> Vec<u8> {
@@ -187,15 +179,7 @@ fn only_the_program_itself_can_show_the_record_again() {
         }
         let run = Run { steps, last: Some(shown(std::array::from_fn(|i| shows[i].as_str()))) };
         let (before, after, values) = (files(&old()), with(good()), asked(GOOD));
-        let got = prove(&Raw {
-            map: &map,
-            before: &before,
-            after: &after,
-            asked: &values,
-            run: &no_run(),
-            again: Some((&run, &empty())),
-            other: None,
-        });
+        let got = prove(&Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&run, &empty())) });
         // The name finds the record, so it proves nothing by itself. Only a box into which no key went counts.
         let truth = finds && typed[1..].contains(&0);
         assert_eq!(got.opened_again, truth, "turn {turn}: {finds} {typed:?} {:?}", got.said.why);
@@ -226,7 +210,7 @@ fn a_value_that_was_given_anywhere_proves_nothing() {
     let opened = |steps: Vec<Step>| {
         let run = Run { steps, last: Some(shown(GOOD)) };
         let again = Some((&run, &empty()));
-        let got = prove(&Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again, other: None });
+        let got = prove(&Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again });
         assert_eq!(got.opened_again, got.said.state == State::Saved);
         got.opened_again
     };
@@ -250,7 +234,7 @@ fn when_no_box_is_left_nobody_can_tell() {
             s
         });
         let run = Run { steps: steps.collect(), last: Some(shown(GOOD)) };
-        let raw = Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&run, form)), other: None };
+        let raw = Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&run, form)) };
         let got = prove(&raw);
         assert_eq!(got.opened_again, got.said.state == State::Saved);
         if !got.opened_again {
@@ -264,61 +248,20 @@ fn when_no_box_is_left_nobody_can_tell() {
     assert!(opened(&[], &shown(["", "312", "7", "1"])));
 }
 
-/// The program gives out the number of a boat by itself, and no box holds it. It counts only at a place that changed with two records.
+/// Whatever the screen shows, a number that no box holds proves nothing.
 #[test]
-fn a_number_without_a_box_needs_two_records() {
+fn a_record_without_its_key_in_a_box_is_not_proven() {
     let mut map = map();
     map.boxes.remove(3); // CODE has no box now, and it is the key
-    map.key_column = "CODE".into();
-    let (before, after, values) = (files(&old()), with(good()), asked(GOOD));
-    let mut values = values;
+    let (before, after, mut values) = (files(&old()), with(good()), asked(GOOD));
     values.remove("code");
-    let two = files(&[old(), vec![good(), row("Sprat", 313, 8, b"40520")]].concat());
-    let screen = |words: &[(usize, usize, &str)], values: [&str; 4]| {
-        let mut f = shown([values[0], values[1], values[2], ""]);
-        for (r, c, w) in words {
-            f.cells[r * 80 + c..r * 80 + c + w.len()].copy_from_slice(w.as_bytes());
-        }
-        f
-    };
-    let with_second =
-        |again: Vec<Step>, mine: &[(usize, usize, &str)], form: &[(usize, usize, &str)], second: Option<&[(usize, usize, &str)]>| {
-            let run = Run { steps: vec![press(&empty(), "End")], last: Some(screen(mine, GOOD)) };
-            let other = second.map(|s| Other {
-                before: after.clone(),
-                after: two.clone(),
-                asked: KEYS.into_iter().zip(["Sprat", "313", "8"]).map(|(a, b)| (a.to_owned(), b.to_owned())).collect(),
-                run: Run { steps: again.clone(), last: Some(screen(s, ["Sprat", "313", "8", ""])) },
-            });
-            let form = screen(form, [""; 4]);
-            let again = Some((&run, &form));
-            let raw = Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again, other: other.as_ref() };
-            prove(&raw).opened_again
-        };
-    let opened = |mine: &[(usize, usize, &str)], form: &[(usize, usize, &str)], second: Option<&[(usize, usize, &str)]>| {
-        with_second(vec![press(&empty(), "End")], mine, form, second)
-    };
-    assert!(opened(&[(6, 10, "40519")], &[], Some(&[(6, 10, "40520")])));
-    assert!(
-        !opened(&[(6, 10, "40519")], &[(6, 10, "40520")], Some(&[(6, 10, "40520")])),
-        "the empty form shows the number of the second one"
-    );
-    let echo = search(&[("name", "Sprat"), ("berth", "313"), ("crew", "8")]);
-    assert!(!with_second(echo, &[(6, 10, "40519")], &[], Some(&[(6, 10, "40520")])), "every value of the second one was given");
-    assert!(!opened(&[(6, 10, "40519")], &[], None), "one record alone");
-    assert!(!opened(&[(6, 10, "40519")], &[], Some(&[(6, 10, "40519")])), "the place never changes");
-    assert!(!opened(&[(6, 10, "40519")], &[], Some(&[(7, 10, "40520")])), "another place");
-    assert!(!opened(&[(6, 10, "40519")], &[(6, 10, "40519")], Some(&[(6, 10, "40520")])), "the empty form shows it already");
-    for (at, good) in [(6, "No. 40519"), (8, "0040519")] {
-        assert!(opened(&[(6, at, good)], &[], Some(&[(6, 10, "40520")])), "{good}");
+    let run = Run { steps: vec![press(&empty(), "End")], last: Some(shown(GOOD)) };
+    let again = Some((&run, &empty()));
+    for (key, opened) in [("NAME", true), ("CODE", false)] {
+        map.key_column = key.into();
+        let raw = Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again };
+        assert_eq!(prove(&raw).opened_again, opened, "{key}");
     }
-    for bad in ["40519A", "405190", "40519/12/26", "40519.50", "40519:10"] {
-        assert!(!opened(&[(6, 10, bad)], &[], Some(&[(6, 10, "40520")])), "{bad}");
-    }
-    for (at, bad) in [(9, "140519"), (8, "1.40519")] {
-        assert!(!opened(&[(6, at, bad)], &[], Some(&[(6, 10, "40520")])), "{bad}");
-    }
-    assert!(!opened(&[(3, 20, "x 40519")], &[], Some(&[])), "nothing stands there for the other one");
 }
 
 /// An empty form that is not whole does not show that it was empty.
@@ -331,7 +274,7 @@ fn what_nobody_can_read_says_nothing() {
     let short = Frame { rows: 2, cells: vec![32; 160], colours: vec![7; 160], cursor: (0, 0) };
     for (form, opened) in [(empty(), true), (short, false)] {
         let again = Some((&again, &form));
-        let got = prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again, other: None });
+        let got = prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again });
         assert_eq!(got.opened_again, opened);
     }
 }

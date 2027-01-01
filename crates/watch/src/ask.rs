@@ -200,9 +200,6 @@ enum Ask {
         asked: Vals,
         run: proof::Run,
         again: Option<(proof::Run, look::Frame)>,
-        /// A second record of our own: the folders before and after it, its values, and the run after a new start.
-        #[serde(default)]
-        other: Option<(String, String, Vals, proof::Run)>,
     },
     Understood {
         folder: String,
@@ -390,16 +387,12 @@ impl Rules {
                 whole(&frame)?;
                 json!(saved::read_box(&frame, &letters(&table)?, &rule, 0))
             }
-            Ask::Proof { map, before, after, asked, run, again, other } => {
-                let runs = [Some(&run), again.as_ref().map(|a| &a.0), other.as_ref().map(|o| &o.3)].into_iter().flatten();
+            Ask::Proof { map, before, after, asked, run, again } => {
+                let runs = [Some(&run), again.as_ref().map(|a| &a.0)].into_iter().flatten();
                 runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last)).chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
                 let (before, after) = (&self.0.get(&before)?.files, &self.0.get(&after)?.files);
                 let again = again.as_ref().map(|(run, form)| (run, form));
-                let get = |name: &str| self.0.get(name).map(|f| f.files.clone());
-                let other = other
-                    .map(|(b, a, asked, run)| Ok::<_, String>(proof::Other { before: get(&b)?, after: get(&a)?, asked, run }))
-                    .transpose()?;
-                out(proof::prove(&proof::Raw { map: &map, before, after, asked: &asked, run: &run, again, other: other.as_ref() }))?
+                out(proof::prove(&proof::Raw { map: &map, before, after, asked: &asked, run: &run, again }))?
             }
             Ask::Understood { folder, file, known } => out(evidence::understood(&self.0.table(&folder, &file)?.columns, 1, &known))?,
             Ask::Strayed { first, now, visits } => json!(gate::strayed(&first, &now, &visits)),

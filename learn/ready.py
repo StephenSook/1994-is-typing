@@ -75,11 +75,7 @@ def main():
             got = cloud.record(k, map, a.typist, values, work / name)
         except Stuck as e:
             got = dict(end=str(e), file=None)
-        tries.append((name, values, got))
-    gots = [got for _, _, got in tries]
-    raws = [dict(got) for got in gots]
-    for n, got in enumerate(gots):
-        cloud.prove(k, map, got, raws[1 - n] if len(raws) == 2 else None)
+        tries.append((name, values, cloud.prove(k, map, got)))
     why, good = verdict(tries), cloud.good
     k.private.say(f"two records, one name early and one late in the alphabet: {why or 'both saved and found again'}")
     lines = [dict(name=name, saved=bool(got["file"]), found=good(got), why=None if good(got) else reason(got)) for name, _, got in tries]

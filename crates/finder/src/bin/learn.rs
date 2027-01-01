@@ -153,9 +153,6 @@ enum Ask {
         asked: Vals,
         run: proof::Run,
         again: Option<(proof::Run, look::Frame)>,
-        /// A second record of our own: the folders before and after it, its values, and the run after a new start.
-        #[serde(default)]
-        other: Option<(PathBuf, PathBuf, Vals, proof::Run)>,
     },
     Understood {
         folder: PathBuf,
@@ -337,13 +334,10 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             whole(&frame)?;
             json!({ "shown": saved::read_box(&frame, &letters(&table)?, &rule, 0) })
         }
-        Ask::Proof { map, before, after, asked, run, again, other } => {
-            let runs = [Some(&run), again.as_ref().map(|a| &a.0), other.as_ref().map(|o| &o.3)].into_iter().flatten();
+        Ask::Proof { map, before, after, asked, run, again } => {
+            let runs = [Some(&run), again.as_ref().map(|a| &a.0)].into_iter().flatten();
             let screens = runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last));
             screens.chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
-            let other = other
-                .map(|(b, a, asked, run)| Ok::<_, Failed>(proof::Other { before: files(&b)?, after: files(&a)?, asked, run }))
-                .transpose()?;
             serde_json::to_value(proof::prove(&proof::Raw {
                 map: &map,
                 before: &files(&before)?,
@@ -351,7 +345,6 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
                 asked: &asked,
                 run: &run,
                 again: again.as_ref().map(|(run, form)| (run, form)),
-                other: other.as_ref(),
             }))?
         }
         Ask::Understood { folder, table, file, known } => {
