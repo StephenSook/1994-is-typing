@@ -87,7 +87,8 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
       if (key === 'undone' && !(shopOf(id)?.jobs.get(id)?.state === 'undone' || job?.kind === 'undo')) say('B', `undone, and the shop has it: ${id}`);
       if (receipts.has(id) && !proof) say('A', `the printer has a paper for ${id} and the form says ${key}`);
       if (copies.has(id) && !proof && jobOf(now, id)?.state === 'saved') say('A', `the copies name ${id} and the form says ${key}`);
-      if (proof && (!now.page || (now.page.needSnapshot && !now.page.away))) say('A', `saved while a new picture is needed: ${id}`);
+      // After something was lost only an answer to a later question, or the next picture, is a proof.
+      if (proof && now.page?.needSnapshot && Number.isNaN(now.page.toldRev) && (tab.counted.get(id) ?? 0) <= (tab.atLoss.get(id) ?? 0)) say('A', `saved, something was lost, and nobody was asked since then: ${id}`);
       if (tab.phone.entry?.id === id && tab.phone.status?.key !== key && tab.phone.now === now) say('A', `the form and the list differ: ${tab.phone.status?.key} and ${key}`);
       // B. Saved is true at the newest moment that this page was told about.
       if ((saved || proof) && !shopOf(id)?.holds(id, tab.heard.get(id) ?? 0)) say('B', `saved, and the shop does not hold these words: ${id}`);

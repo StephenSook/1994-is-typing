@@ -675,6 +675,37 @@ it('a saved restore can bring back what was taken back, so nobody says Undone be
   expect(page.key()).toBe('undone');
   page.line.close();
 });
+it.each(['undo', 'restore'] as const)('the saved %s comes in an answer and nobody can read its receipt: every Saved goes, older or unknown words do not bring it back, and one answer does', async (kind) => {
+  const page = await open();
+  await page.picture([J], { head: 8 });
+  let asked = 0;
+  page.database.read_job = async (id) => { asked++; return { ...(id === S ? { id: S, kind, state: 'saved', stateVersion: 4, receipt: { ms: 'x' } } : J), rightsVersion: 1 }; };
+  await page.line.read(S).catch(quiet);
+  expect(page.key()).toBe('refreshing');
+  await page.hear({ t: 'job', headRev: 8, ...bareJ, ...J } as never);
+  expect(page.key()).toBe('refreshing');
+  await page.picture([J], { head: 9 });
+  expect(page.key()).toBe('refreshing');
+  await page.line.read(J.id);
+  expect(page.key()).toBe('saved');
+  await page.picture([J], { head: 9 });
+  expect(page.key()).toBe('saved');
+  expect(asked).toBe(2);
+  page.line.close();
+});
+it('something was lost and the new picture never comes: one answer about the entry gives Saved, and nobody asks again', async () => {
+  const page = await open();
+  await page.picture([J], { head: 8 });
+  await page.hear({ t: 'nothing' } as never);
+  expect(page.key()).toBe('refreshing');
+  let asked = 0;
+  page.database.read_job = async () => { asked++; return { ...J, rightsVersion: 1 }; };
+  await page.line.read(J.id);
+  expect(page.now.get().page!.needSnapshot).toBe(true);
+  expect(page.key()).toBe('saved');
+  expect(asked).toBe(1);
+  page.line.close();
+});
 it('a saved restore, and one answer about the entry is enough for Saved', async () => {
   const page = await open();
   await page.picture([J], { head: 8 });

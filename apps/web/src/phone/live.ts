@@ -1,7 +1,7 @@
 import { ClientMessage, DoorAnswer, type Door, type JobAnswer, type Key } from '@1994/contract';
 import { hear } from './hear';
 import { emptied } from './page';
-import { answer, forget, initial, receive, reconnect, signalAge, type Page } from './store';
+import { answer, forget, initial, lost as shaken, receive, reconnect, signalAge, type Page } from './store';
 import { waitAfter } from './wait';
 
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
@@ -133,7 +133,7 @@ export function live(options: Options) {
     } else if (page.seq && send({ t: 'here' })) {
       sayHere();
       // Nothing old is shown as the present until the machine has told it all again.
-      if (slept) { update({ ...page, away: page.away || !page.needSnapshot, needSnapshot: true }); askSnapshot(); }
+      if (slept) { update({ ...page, needSnapshot: true }); askSnapshot(); }
     }
   });
 
@@ -148,7 +148,7 @@ export function live(options: Options) {
     if (!event || unread) badMessages++;
     if (lost) {
       // What it said can be anything, so nothing good is said any more until the machine has told it all again.
-      update({ ...page, forAll: page.forAll + 1, toldRev: NaN, needSnapshot: true, away: false });
+      update({ ...shaken(page), needSnapshot: true });
       if (socket === current) askSnapshot();
       return;
     }

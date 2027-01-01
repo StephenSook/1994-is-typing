@@ -34,6 +34,9 @@ export interface Page {
   /** How many words came in that can be about every entry: the pictures, and what nobody could read. And how many about each one. An answer to a question from before the newest word is late. */
   forAll: number;
   words: ReadonlyMap<string, number>;
+  /** A message or a picture of an older book than this says nothing new about an entry: the version of the last undo or restore that changed it. `floor` is for every entry without a number of its own. */
+  floors: ReadonlyMap<string, number>;
+  floor: number;
   /** Under which one the machine talks on this line. It says so in each picture and nowhere else. */
   lineRights: number;
   /** Records that have grown too large to be told, by their number, and since which version of the book. '' is every record of the form. */
@@ -48,8 +51,6 @@ export interface Page {
   /** The last bytes that changed in the shop's file, with the place where they are. */
   bytes?: Pick<EventOf<'bytes'>, 'file' | 'at' | 'hex'>;
   needSnapshot: boolean;
-  /** Only the connection is why: nothing that was said can be wrong by it. So what was proven stays proven until somebody says something newer. */
-  away?: boolean;
   /** What the door said that this person may see. The pictures and the bytes of the shop are only for those who see everything. */
   sees?: 'everything' | 'no_screen';
   needFullScreen: boolean;
@@ -58,7 +59,7 @@ export interface Page {
 export function initial(shopId: string): Page {
   return {
     shopId, fence: 0, seq: 0, headRev: 0, toldRev: 0, eventNo: 0, jobs: new Map(), boxes: new Map(),
-    book: new Map(), large: new Map(), rights: 0, lineRights: 0, forAll: 0, words: new Map(), paused: false, needSnapshot: true, needFullScreen: false,
+    book: new Map(), large: new Map(), rights: 0, lineRights: 0, forAll: 0, words: new Map(), floors: new Map(), floor: 0, paused: false, needSnapshot: true, needFullScreen: false,
   };
 }
 
@@ -67,5 +68,5 @@ export function initial(shopId: string): Page {
  * `now`: what this person may see from here on.
  */
 export const emptied = (page: Page, now: Partial<Pick<Page, 'sees' | 'rights'>> = {}): Page => ({
-  ...initial(page.shopId), sees: page.sees, rights: page.rights, forAll: page.forAll, words: page.words, ...now, fence: page.fence, headRev: page.headRev, eventNo: page.eventNo, power: page.power, book: raise(page.book),
+  ...initial(page.shopId), sees: page.sees, rights: page.rights, forAll: page.forAll, words: page.words, floors: page.floors, floor: page.floor, ...now, fence: page.fence, headRev: page.headRev, eventNo: page.eventNo, power: page.power, book: raise(page.book),
 });

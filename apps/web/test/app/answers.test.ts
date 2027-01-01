@@ -91,7 +91,8 @@ it('a new line keeps what was known, so an old picture of the shop is not believ
   await hear(table([savedAt(8, 4)], 8, 9), { t: 'job', headRev: 9, ...job('undone', 5) } as never, table([job('undone', 5)], 9, 10));
   await newSocket();
   await hear(table([savedAt(8, 4)], 8, 9));
-  expect(known()?.state).not.toBe('saved');
+  // Saved without its receipt is "checking again".
+  expect(known()?.receipt).toBeUndefined();
   line.close();
 });
 

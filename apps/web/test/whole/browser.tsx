@@ -42,8 +42,9 @@ export interface Tab {
   named: Map<string, number>;
   /** The same for the answers that came late. They are no proof. */
   hinted: Map<string, number>;
-  /** How many answers about each entry counted here. */
+  /** How many answers about each entry counted here, and how many of them before the last time that something was lost. */
   counted: Map<string, number>;
+  atLoss: Map<string, number>;
 }
 class Wire {
   onmessage: WebSocket['onmessage'] = null;
@@ -227,7 +228,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   function drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } }
 
   function open(): Tab {
-    const tab = { dead: false, heard: new Map(), named: new Map(), hinted: new Map(), counted: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
+    const tab = { dead: false, heard: new Map(), named: new Map(), hinted: new Map(), counted: new Map(), atLoss: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
     if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
     tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
     const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });
@@ -330,6 +331,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       }
     }
     Object.assign(tab, { session, now });
+    let losses = 0;
+    now.subscribe(() => { const { page } = now.get(); if (page && Number.isNaN(page.toldRev) && page.forAll !== losses) { losses = page.forAll; tab.atLoss = new Map(tab.counted); } });
     let starts = true;
     const connect: Connect = async (options) => tab.line = openLine({ ...options, addresses: { url: '', key: '', gate: 'https://gate.example' }, rpc, request, Socket, clock });
     const nothing = async () => undefined;

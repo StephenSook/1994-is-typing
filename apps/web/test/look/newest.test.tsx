@@ -12,7 +12,7 @@ import { newReceipt, papersOf, receiptIds } from '../../src/desk/roomFacts';
 import { job, machine, receiptFor, snapshot } from '../../src/draft-assets/recorded';
 import { copiesOf } from '../../src/look/desktop/copies';
 import { emptyDesk } from '../../src/look/desktop/idle';
-import { answer as said } from '../../src/phone/store';
+import { answer as said, lost } from '../../src/phone/store';
 import { loadWords } from '../../src/words';
 import { ID, mine, openPage } from '../app/open-page';
 
@@ -60,10 +60,10 @@ it('an entry that only the database knows is in the line, on the spike and in th
   expect(ring(before, store.get())).toEqual(['saved']);
 });
 
-it('while a new picture of the shop is needed nothing says Saved', () => {
+it('after something was lost nothing says Saved', () => {
   const { store, say, said } = shop();
   say(snapshot(), job(ID, 'saved', { receipt }));
-  store.set({ page: { ...store.get().page!, needSnapshot: true } });
+  store.set({ page: { ...lost(store.get().page!), needSnapshot: true } });
   const now = store.get();
   expect(said()).toBe('refreshing');
   expect(savedBy(now, now.page!.jobs.get(ID))).toBeUndefined();
@@ -77,7 +77,7 @@ it('the desk and the phone say the same word in the same moment', async () => {
   const line = screen.getByRole('region', { name: 'The line' });
   const both = () => [container.querySelector('.answer')!.getAttribute('data-key'), line.querySelector('[data-state]')!.getAttribute('data-state')];
   expect(both()).toEqual(['saved', 'saved']);
-  await act(async () => store.set({ page: { ...store.get().page!, needSnapshot: true } }));
+  await act(async () => store.set({ page: { ...lost(store.get().page!), needSnapshot: true } }));
   expect(both()).toEqual(['refreshing', 'refreshing']);
   await act(async () => store.set({ page: said({ ...store.get().page!, needSnapshot: false }, { ...answer('undone'), shopId: store.get().page!.shopId }) }));
   expect(both()).toEqual(['undone', 'undone']);
