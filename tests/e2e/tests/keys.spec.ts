@@ -91,18 +91,26 @@ test('Give it back describes the seconds without a live region', async ({ shop }
 
 test('both menus fit at 360 pixels with normal and double text', async ({ page, shop }) => {
   await shop.afterExample();
-  for (const size of ['100%', '200%']) {
-    await page.evaluate(value => {
-      document.documentElement.style.setProperty('font-size', value, 'important');
+  const normal = 20;
+  for (const size of [normal, 2 * normal]) {
+    // The bar has a size of its own, so larger letters at the root do not reach it. A browser that makes only the words larger does.
+    await page.evaluate((letters) => {
+      const larger = new CSSStyleSheet();
+      larger.replaceSync(`.bar { font-size: ${letters}px !important; line-height: 1.2 !important; }`);
+      document.adoptedStyleSheets = letters === 20 ? [] : [larger];
       window.dispatchEvent(new Event('resize'));
     }, size);
     for (const name of ['Desk', 'Windows']) {
       await shop.button(name).click();
       const menu = page.getByRole('menu', { name });
       await expect(menu).toBeVisible();
+      const rows = await menu.locator('button').evaluateAll((all) => all.map((el) => ({ size: getComputedStyle(el).fontSize, cut: el.scrollWidth - el.clientWidth })));
+      expect(rows.length, name).toBeGreaterThan(2);
+      for (const row of rows) expect.soft(row, `${name} ${size}`).toEqual({ size: `${size}px`, cut: 0 });
       const box = (await menu.boundingBox())!;
-      expect.soft(box.x, name + ' ' + size).toBeGreaterThanOrEqual(0);
-      expect.soft(box.x + box.width, name + ' ' + size).toBeLessThanOrEqual(360);
+      expect.soft(box.x, `${name} ${size}`).toBeGreaterThanOrEqual(0);
+      expect.soft(box.x + box.width, `${name} ${size}`).toBeLessThanOrEqual(360);
+      expect.soft(box.y + box.height, `${name} ${size}`).toBeLessThanOrEqual(800);
       await page.keyboard.press('Escape');
     }
   }
