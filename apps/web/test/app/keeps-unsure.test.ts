@@ -59,3 +59,34 @@ it('a person saw it on the old screen: that is a decision too', async () => {
   expect(after(page.session, 12)).toBe(false);
   page.line.close();
 });
+
+it('other rights: what the shop said goes, and the entry of this person stays with its own words', async () => {
+  const { all, page } = await inTheCloud();
+  const word = 'WORD OF THE SHOP';
+  const job = { ...waitingJob({ id: ID, kind: 'add' }), state: 'unsure', stateVersion: 2, queuePosition: undefined, reason: word, receipt: { note: word } } as unknown as JobInSnapshot;
+  await page.hear(table([job], 9));
+  expect(after(page.session, 40)).toBe(true);
+  await page.hear({ ...table([], 9, 10), rightsVersion: 2 } as never);
+  expect(page.now.get().page!.rights).toBe(2);
+  expect(after(page.session, 40)).toBe(true);
+  const kept = page.session.mine().find((m) => m.id === ID)!;
+  expect(kept.values).toEqual(mine().values);
+  expect(kept.heard).toEqual({ version: 2, state: 'unsure' });
+  expect(page.now.get().page!.jobs.get(ID)?.receipt).toBeUndefined();
+  expect([...all.all.values()].join()).not.toContain(word);
+  page.line.close();
+});
+it.each([['the next shop of this visitor', false], ['the shop of other people', true]])('its shop has ended: it stays until then, and it does not go along to %s', async (_, invited) => {
+  const { all, page, is } = await inTheCloud();
+  await is('unsure');
+  await page.end();
+  expect(after(page.session, 40)).toBe(true);
+  expect(page.session.mine().find((m) => m.id === ID)).toMatchObject({ values: mine().values, heard: { state: 'unsure' } });
+  if (invited) page.session.join({ shopId: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', guestCredential: 'x'.repeat(24), endsAt: '2099-01-01T00:00:00Z' });
+  page.line.again();
+  await vi.waitFor(() => expect(page.now.get().shopId).toBe(invited ? '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02' : all.opened[1]));
+  expect(page.session.mine().some((m) => m.id === ID)).toBe(false);
+  expect([...all.all.values()].join()).not.toContain(ID);
+  expect(page.now.get().mine.some((m) => m.id === ID)).toBe(false);
+  page.line.close();
+});
