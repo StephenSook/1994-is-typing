@@ -56,7 +56,8 @@ Resources:
       Handler: index.handler
       Code: checker/dist
       Role: !GetAtt CheckerRole.Arn
-      MemorySize: 1024
+      # A book of 17 MB took 1.06 GB, and `copy.ts` takes up to 32 MB. This is the most that a new account gets.
+      MemorySize: 3008
       Timeout: 60
       LoggingConfig: { LogGroup: !Ref CheckerLog }
       Environment: { Variables: { BOOKS: !Ref Books, BACKEND_URL: !Ref BackendUrl, CHECKER_KEY: !Sub '/${CheckerKeyName}' } }
