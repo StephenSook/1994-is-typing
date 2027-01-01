@@ -46,6 +46,7 @@ The signs `'`, `` ` ``, `^` and `~` show nothing until the next letter comes, an
 
 - Spaces at the end are not in the key.
 - `D'AVILA` cannot be typed like that: the box makes `DÁVILA` (86), and the key has `DAVILA`. With `'` pressed twice the box shows one `'`. Our form refuses the sign.
+- `^`, `` ` `` and `~` alone: not tested, refused by the form.
 - **Names that differ only in a sign are two names.** `A. SILVA` and `A SILVA`, in both orders, `ANA-MARIA SILVA` and `ANA MARIA SILVA`, and `JOSE A. SILVA` with one and with two spaces: the second one gets its own key each time, 24 keys for 24 rows.
 
 **Alankar and fluxo-caixa change no byte of a name in their index.** Two names each, with `. - ' , / & ( ) [ ]`, a space in front, two in a row, the ten digits and `á à â é ê í ó ô ú ü ç ñ É Ü Ç Ñ`, stand in `ADDRESS.CDX` and `BANCONT.NTX` byte for byte (`spikes/eac/keys.json`). The index that S.C.C.V. and DHPOS write for a new entry is by customer number and by stock number, not by name.
