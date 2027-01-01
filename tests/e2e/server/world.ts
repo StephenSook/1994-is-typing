@@ -305,7 +305,7 @@ export class World {
     const target = this.targets.get(job.id)!;
     this.move(job.id, 'typing');
     const before = this.rows;
-    const gone = job.kind === 'undo' ? { targetJobId: target, goneRowKey: this.jobs.get(target)?.receipt?.changedRowKey, laterJobsSame: true } : {};
+    const gone = job.kind === 'undo' ? { targetJobId: target, goneRowKey: this.jobs.get(target)?.receipt?.changedRowKey, laterJobsSame: true as const } : {};
     if (job.kind === 'undo') { this.rows--; this.move(target, 'undone'); } else this.restoreTo(Number(target));
     this.head = ++this.rev;
     this.move(job.id, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: job.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: before, rowsAfter: this.rows, ...gone, ms: 900, hidden: false, fields: [] } });

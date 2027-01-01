@@ -22,7 +22,7 @@ function valueOf({ from, set = {}, drop = [] }: Case) {
     const last = steps.pop()!;
     return [steps.reduce((v, step) => (v as Record<string, unknown>)[step], value) as Record<string, unknown>, last] as const;
   };
-  for (const path of drop) { const [box, key] = at(path); delete box[key]; }
+  for (const path of drop) { const [box, key] = at(path); Reflect.deleteProperty(box, key); }
   for (const [path, v] of Object.entries(set)) { const [box, key] = at(path); box[key] = whole(v); }
   return value;
 }
