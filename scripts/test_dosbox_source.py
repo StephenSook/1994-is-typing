@@ -13,7 +13,7 @@ SMALL = M["tree"]({name: hashlib.sha256(b"x").hexdigest() for name, body in FILE
 
 
 class Archive(unittest.TestCase):
-    def verify(self, files, more=()):
+    def verify(self, files, more=(), modes={}):
         """files = pairs of name and bytes. The list of hashes is always right for them."""
         files = list(files)
         sums = "".join(f"{hashlib.sha256(b).hexdigest()}  {n}\n" for n, b in dict(files).items()).encode()
@@ -24,15 +24,16 @@ class Archive(unittest.TestCase):
                     info = tarfile.TarInfo("x")
                     # The short form of a name ends at the first zero. This one holds every character.
                     info.pax_headers, info.size = {"path": name}, len(body)
+                    info.mode = modes.get(name, 0o755 if name == "dosbox-source" else 0o644)
                     tar.addfile(info, io.BytesIO(body))
                 for member in more:
                     tar.addfile(member)
             with contextlib.redirect_stdout(io.StringIO()):
                 M["verify"](path)
 
-    def refused(self, files, why, pin=SMALL, more=()):
+    def refused(self, files, why, pin=SMALL, more=(), modes={}):
         with self.assertRaisesRegex(SystemExit, why), mock.patch.dict(M["verify"].__globals__, TREE=pin):
-            self.verify(files, more)
+            self.verify(files, more, modes)
 
     def test_an_archive_without_source_that_agrees_with_itself(self):
         self.refused(FILES.items(), "not the source that is pinned here", pin=M["TREE"])
@@ -63,7 +64,7 @@ class Archive(unittest.TestCase):
     def test_the_same_name_twice(self):
         self.refused([("build.py", b"other"), *FILES.items()], "twice")
         folder = tarfile.TarInfo("build.py")
-        folder.type = tarfile.DIRTYPE
+        folder.type, folder.mode = tarfile.DIRTYPE, 0o755
         self.refused(FILES.items(), "twice", more=[folder])
 
     def test_two_files_in_the_name_of_one(self):
@@ -86,6 +87,20 @@ class Archive(unittest.TestCase):
                 member = tarfile.TarInfo("emulators/more")
                 member.type, member.linkname = kind, link
                 self.refused(FILES.items(), "control character" if "\n" in link else "not a file and not a folder", more=[member])
+
+    def test_what_nobody_can_read_enter_or_run(self):
+        """The bytes are right each time, and nobody can use them."""
+        for name in ("emulators/CMakeLists.txt", "build.py", "REVISIONS", "SHA256SUMS"):
+            for mode in (0o000, 0o200, 0o400):
+                with self.subTest(f"{name} {mode:o}"):
+                    self.refused(FILES.items(), f"{name} cannot be read", modes={name: mode})
+        for mode in (0o000, 0o644, 0o700):
+            folder = tarfile.TarInfo("emulators/src")
+            folder.type, folder.mode = tarfile.DIRTYPE, mode
+            self.refused(FILES.items(), "emulators/src cannot be entered", more=[folder])
+        self.refused(FILES.items(), "right to run dosbox-source", modes={"dosbox-source": 0o644})
+        self.refused(FILES.items(), "right to run build.py", modes={"build.py": 0o755})
+        self.refused(FILES.items(), "not the source", modes={"emulators/CMakeLists.txt": 0o755})
 
     def test_another_build_or_revision(self):
         self.refused((FILES | {"BINARY.sha256": b"0  wdosbox.js\n"}).items(), "another build")
