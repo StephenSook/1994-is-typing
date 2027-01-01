@@ -165,7 +165,9 @@ export function cases(sample) {
   test('bad mask','rule',c=>Object.assign(c.map.boxes[0],{mask:'(9)-A',readBack:'masked'}));
   test('past end of screen','map',c=>c.map.boxes[0].at=[1,79,5]);
   test('wrong map','map',c=>c.map.version++);
-  test('wrong count','draft',c=>c.draft.rowsBefore=4294967295);
+  test('wrong count','draft',c=>c.draft.rowsBefore=9);
+  // Every side can hold 2147483647, and the contract refuses what is larger before the checker sees it.
+  test('a count that no side can hold','refused',c=>c.draft.rowsBefore=4294967295);
   test('missing restore target','restore',c=>delete c.target,'restore');
   test('old restore head','restore',c=>c.job.expectedHead++,'restore');
   test('wrong import version','upload',c=>c.draft.newPlaceVersion++,'import');
