@@ -9,7 +9,7 @@ import { openSession } from '../../src/session';
 import { loadWords } from '../../src/words';
 import { storeOn } from '../map-store';
 import { ID, mine } from './open-page';
-import { LATER, waitingJob } from './real-line';
+import { LATER, phone, waitingJob } from './real-line';
 import { browser, lockManager, settle, written, type Tab } from './tabs';
 
 beforeAll(() => void vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true));
@@ -153,4 +153,19 @@ it('the other tab shows one line and one button, and the button brings the page'
   expect(screen.queryByRole('textbox')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Use it here' }));
   expect(await screen.findByRole('textbox', { name: 'Name' })).toBeTruthy();
+});
+
+it('a line that was closed writes nothing more about the entries that come after the one that was on its way', async () => {
+  const all = phone();
+  const before = openSession(() => all.store);
+  const ids = ['5fa9664a-42b8-4e89-b572-3596e1c9ced1', '5fa9664a-42b8-4e89-b572-3596e1c9ced2'];
+  for (const id of ids) { const entry = mine(undefined, { id }); before.remember(entry); before.wait(entry); }
+  const close = vi.fn();
+  const page = all.open();
+  // It is closed between the note about the first entry and the one about the second.
+  const mark = page.session.mark.bind(page.session);
+  page.session.mark = (id, more) => { const did = mark(id, more); if (more.shopId && !close.mock.calls.length) { close(); page.line.close(); } return did; };
+  await vi.waitFor(() => expect(close).toHaveBeenCalled());
+  await new Promise((done) => setTimeout(done, 50));
+  expect(page.session.mine().filter((e) => e.shopId)).toHaveLength(1);
 });

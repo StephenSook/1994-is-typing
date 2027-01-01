@@ -620,6 +620,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       api.stopWakes();
       socket?.close();
       outbox?.close();
+      // What still runs here sees by this that its line is over, and writes nothing more.
+      outbox = undefined;
     },
   };
 }
