@@ -164,4 +164,4 @@ where g.id = who.session_id and g.first) then => where g.id = who.session_id) th
 where z.bytes <= private.most_bytes() - octet_length(v_open::text); => ;
 if v_asked is distinct from v_wanted then => if false then
 v_sign_in text := private.sign_in(); => v_sign_in text := coalesce(auth.jwt() ->> 'sid', '');
--> 'x-sign-in' from '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$') => -> 'x-sign-in' from '^.*$')
+->> 'x-sign-in' from '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$') => ->> 'x-sign-in' from '^.*$')
