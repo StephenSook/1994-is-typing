@@ -217,7 +217,9 @@ impl<'a> Page<'a> {
         let in_a_box = |c: usize| self.plan.map.boxes.iter().any(|b| inside(b.at, row as u8, c as u8));
         let area = self.since_good().and_then(|cells| window::around(&cells, row, &words));
         let area = area.unwrap_or_else(|| window::line(&text, row, &words, in_a_box));
-        let part = |l: &String| l.chars().skip(area.cols.start).take(area.cols.len()).collect::<String>();
+        // Without the lines of its frame.
+        let word = |c: char| if ('\u{2500}'..='\u{259f}').contains(&c) { ' ' } else { c };
+        let part = |l: &String| l.chars().map(word).skip(area.cols.start).take(area.cols.len()).collect::<String>();
         let words = self.lines.iter().skip(area.rows.start).take(area.rows.len()).map(part).collect::<Vec<_>>().join(" ");
         Some(Question { words: squeezed(&words), area: Some(area) })
     }
@@ -291,15 +293,44 @@ impl<'a> Page<'a> {
         says.map_or(Ok(()), |r| Err(Trouble::Says(r)))
     }
 
-    /// The words of the program on that line, letter by letter, without the ones that always stand there.
+    /// The words of the program on that line, letter by letter, without the ones that always stand there. No cell of a box
+    /// counts, whatever it shows.
     pub fn quote(&self, row: u8) -> String {
-        let line: Vec<char> = self.lines[usize::from(row)].chars().collect();
-        let old: Vec<char> = self.form().and_then(|f| f.row_text(row)).unwrap_or_default().chars().collect();
+        let of = |screen: &Screen| -> Vec<char> {
+            let boxed = |c: u8| self.plan.map.boxes.iter().any(|b| inside(b.at, row, c));
+            (0..Rows::COLS as u8).map(|c| screen.letter_at(row, c).filter(|_| !boxed(c)).unwrap_or(' ')).collect()
+        };
+        let (line, old) = (of(self.now), self.form().map(of).unwrap_or_default());
         let mut from = line.iter().zip(&old).take_while(|(a, b)| a == b).count();
         while from > 0 && line[from - 1].is_alphanumeric() {
             from -= 1;
         }
-        line[from..].iter().collect::<String>().trim().to_owned()
+        self.told(line[from..].iter().collect::<String>().trim())
+    }
+
+    /// Words of the program for a reason. A reason goes into logs and on a phone, so what a person typed becomes "...", also
+    /// a part of it with five letters or more.
+    pub fn told(&self, words: &str) -> String {
+        let small = |s: &str| s.chars().map(|c| c.to_lowercase().next().unwrap_or(c)).collect::<Vec<char>>();
+        let ours: Vec<Vec<char>> =
+            (0..self.plan.asked.len()).flat_map(|i| [small(&self.plan.asked[i]), small(&self.plan.as_shown(i))]).collect();
+        let (words, mut out, mut at): (Vec<char>, _, _) = (words.chars().collect(), String::new(), 0);
+        let low = small(&words.iter().collect::<String>());
+        while at < low.len() {
+            // The blanks around a word are nobody's.
+            let same = |v: &[char]| {
+                let n = v.iter().zip(&low[at..]).take_while(|(a, b)| a == b).count();
+                if low[at] == ' ' { 0 } else { v[..n].iter().rposition(|c| *c != ' ').map_or(0, |last| last + 1) }
+            };
+            let part = |v: &Vec<char>| (0..v.len()).map(|from| same(&v[from..])).max().filter(|&n| n >= 5 || n == v.len() && n > 2);
+            let alone =
+                |n: &usize| *n >= 5 || !low.get(at + n).is_some_and(|c| c.is_alphanumeric()) && (at == 0 || !low[at - 1].is_alphanumeric());
+            match ours.iter().filter_map(part).filter(alone).max() {
+                Some(n) => (out, at) = (out + "...", at + n),
+                None => (out, at) = (out + &words[at].to_string(), at + 1),
+            }
+        }
+        out
     }
 
     /// What the program says now and did not say on the empty form.

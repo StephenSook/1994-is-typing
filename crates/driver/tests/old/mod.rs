@@ -132,6 +132,12 @@ impl Page {
         self
     }
 
+    /// Everything moved up, as when a program writes below its last line.
+    pub fn up(mut self, lines: usize) -> Self {
+        self.cells.rotate_left(lines * 80);
+        self
+    }
+
     pub fn paint(mut self, row: usize, col: usize, len: usize, colour: u8) -> Self {
         self.colours[row * 80 + col..row * 80 + col + len].fill(colour);
         self

@@ -69,6 +69,19 @@ impl Plan {
     }
 }
 
+impl Plan {
+    /// A value the way its box shows it, with the marks of the pattern.
+    pub fn as_shown(&self, i: usize) -> String {
+        let mut left = self.asked[i].chars();
+        let slot = |m: char| if matches!(m, '9' | 'A' | 'X') { left.next().unwrap_or(' ') } else { m };
+        self.map.boxes[i]
+            .mask
+            .as_ref()
+            .filter(|_| !self.asked[i].is_empty())
+            .map_or_else(String::new, |mask| mask.chars().map(slot).collect())
+    }
+}
+
 fn check_value(map: &FormMap, b: &contract::BoxRule, value: &str) -> Result<(), Action> {
     let refuse = |why: &str| Err(Action::Refuse(format!("box '{}': {why}", b.key)));
     match text::encode_proven(value, &map.text) {

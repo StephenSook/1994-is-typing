@@ -214,3 +214,55 @@ fn a_program_that_saves_at_once_never_refuses() {
     let (mut w, _) = drawn_form("dhpos", &values);
     assert_eq!(w.until(&full.at(4, 60)), Action::Key(Key::Key(NamedKey::Esc)));
 }
+
+fn reason(end: &Action) -> String {
+    match end {
+        Action::Refuse(why) | Action::Unsure(why) | Action::NeedsPerson(why) => why.to_lowercase(),
+        other => panic!("no end: {other:?}"),
+    }
+}
+
+/// The real form of Alankar with DRAWN windows. Danger is what the window says, and not what a person typed beside it.
+#[test]
+fn only_the_window_can_be_dangerous() {
+    let values = sample_with("alankar", &[("address", "7 Post Office Road"), ("name", "ERASE, MARIA"), ("phone", "erase")]);
+    let (mut w, full) = drawn_form("alankar", &values);
+    assert_eq!(w.until(&save_window(&full, 0)), Action::Key(RIGHT));
+    // The same words inside the window, over boxes that were read right.
+    for words in ["Delete this record ?", "Post it now ?"] {
+        let (mut w, _) = drawn_form("alankar", &values);
+        let end = w.until(&window(&full, (9, 18), 44, "- Confirm", &[words, "", "[Save]  [Cancel]", ""]));
+        assert!(matches!(&end, Action::NeedsPerson(why) if why.contains(words)), "{end:?}");
+        assert!(!reason(&end).contains("office") && !reason(&end).contains("maria"), "{end:?}");
+    }
+}
+
+/// Recorded pages at the wrong moment, the same pages moved up by one line, and a DRAWN question that says the name.
+#[test]
+fn no_reason_holds_what_a_person_typed() {
+    let values: Vec<String> = SCCV.iter().map(|(_, v)| v.to_lowercase()).filter(|v| v.len() > 2).collect();
+    let clean = |end: &Action| {
+        let why = reason(end);
+        for part in values.iter().map(String::as_str).chain(["maria", "macieira", "exemplo", "01955", "111222"]) {
+            assert!(!why.contains(part), "{part}: {why}");
+        }
+    };
+    let path = to_the_save_question();
+    for upto in [5, 10, path.len()] {
+        for at in [12423, 15217, 9269, 1831] {
+            for lines in [0, 1] {
+                let mut w = Watch::sccv();
+                w.walk(&path[..upto]);
+                let action = w.until(&recorded(at).up(lines));
+                if !matches!(action, Action::Key(_)) {
+                    clean(&action);
+                }
+            }
+        }
+        let mut w = Watch::sccv();
+        w.walk(&path[..upto]);
+        let end = w.until(&recorded(path[upto - 1].0).put(23, 14, "SAMPLE, MARIA MACIEIRA (0019)555-0199 ja existe. Outro (S/N)?"));
+        clean(&end);
+        assert!(reason(&end).contains("ja existe. outro (s/n)?"), "{end:?}");
+    }
+}

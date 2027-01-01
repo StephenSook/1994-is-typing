@@ -176,8 +176,8 @@ fn press(page: &Page, key: &Key, then: Phase) -> Next {
 }
 
 /// The words of an open question, as they stand on the screen and not only in the map.
-fn dangerous(question: &Question) -> Option<Next> {
-    let why = || format!("the old program asks something that only a person may answer: {}", question.words);
+fn dangerous(page: &Page, question: &Question) -> Option<Next> {
+    let why = || format!("the old program asks something that only a person may answer: {}", page.told(&question.words));
     words::dangerous(&question.words).then(|| Soon(Action::NeedsPerson(why())))
 }
 
@@ -201,14 +201,14 @@ fn answer(page: &Page, step: Step, at: At) -> Option<Next> {
             continue;
         }
         let Some(question) = page.find(&a.when_shown, a.line.as_ref()) else { continue };
-        if let Some(stop) = dangerous(&question) {
+        if let Some(stop) = dangerous(page, &question) {
             return Some(stop);
         }
         if let Err(trouble) = if form_is_open { page.check(question.area.as_ref()) } else { Ok(()) } {
             return Some(tell(page, trouble, None));
         }
         if at.again >= AGAIN {
-            return Some(Soon(unsure(format!("the old program asks the same thing again and again: {}", question.words))));
+            return Some(Soon(unsure(format!("the old program asks the same thing again and again: {}", page.told(&question.words)))));
         }
         // The second key of a list goes in only while the same question is still open.
         let k = at.key.checked_sub(first).filter(|&k| k < a.press.len()).unwrap_or(0);
@@ -315,7 +315,7 @@ fn save(page: &Page, place: usize) -> Next {
             Ok(()) => waiting_for(asks),
         };
     };
-    if let Some(stop) = question.area.as_ref().and_then(|_| dangerous(&question)) {
+    if let Some(stop) = question.area.as_ref().and_then(|_| dangerous(page, &question)) {
         return stop;
     }
     match page.check(question.area.as_ref()) {
@@ -397,7 +397,7 @@ fn compare(page: &Page) -> Next {
     // "New number! Shall I add it?" means here that the record is not in the book. No key of the map belongs to that.
     let mut answers = page.plan.map.after_save_answers.iter();
     if let Some(question) = answers.find_map(|a| page.find(&a.when_shown, a.line.as_ref())) {
-        return Soon(unsure(format!("the old program does not find the new record: {}", question.words)));
+        return Soon(unsure(format!("the old program does not find the new record: {}", page.told(&question.words))));
     }
     Later(unsure(format!("the record was opened again, and the box {} shows something else", name(page, wrong))))
 }
