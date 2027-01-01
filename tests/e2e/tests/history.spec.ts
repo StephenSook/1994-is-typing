@@ -85,7 +85,7 @@ test('the keyboard stays in the history while an undo is open', async ({ page, s
 test('the long wait for an undo can be left at once, and the late answer shows nothing', async ({ page, shop }) => {
   await shop.afterExample();
   await shop.sitDown();
-  let answer = () => undefined as void;
+  let answer: () => void = () => undefined;
   const late = new Promise<void>((done) => { answer = done; });
   await page.route(/preview_undo/, async (route) => { await late; await route.continue().catch(() => undefined); });
   const all = await history(page);
