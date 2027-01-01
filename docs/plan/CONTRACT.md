@@ -394,3 +394,11 @@ These come with `lane/fixcheck`. **They are not on `main` yet** and may still ch
   Where a person does not get it, leave the whole entry out and say nothing about it. Look first if `boxes` is a list: a check like "is one of them hidden" says no for `null`, and then the note would go out.
 - A view holds at most 20 entries. Take out first what this person does not get. Then sort the rest by file, key, index and `sameAs`, and send the first 20. `notInIndexMore` is the number of the others that this person would get, left out when there are none. Never cut before you take out: then a missing entry would give a hidden key away.
 - The words for the person: "Saved. The old program lists this name only once, so look for it by its number."
+
+## Open points
+
+Three edges that the last reading left. None of them is urgent, and each has its rule.
+
+- **The key itself is too large for a `too_large` record message.** When even the key does not fit, send a numbered invalidation for the whole form without the key, and withdraw its displayed records.
+- **A shared draft whose receipt does not fit.** When `receiptTooLarge` is true, follow the accepted job number and say could not tell until a readable receipt arrives, including for a shared draft.
+- **Notes that make a message too large.** A valid note changes no proof in a readable receipt. When the notes make the message too large, the rule for `receiptTooLarge` applies.
