@@ -4,6 +4,7 @@ import importlib.util, os, pathlib, sys, tempfile, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import box
 from fetch import Untrusted, fetch
+from out import PLAIN
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
@@ -71,7 +72,7 @@ class Fetch(unittest.TestCase):
 
         real, box.subprocess.Popen = box.subprocess.Popen, NoStart
         try:
-            h = box.Hands("/nowhere", self.top / "run/out")
+            h = box.Hands("/nowhere", self.top / "run/out", PLAIN)
         finally:
             box.subprocess.Popen = real
         h.log.join(5)

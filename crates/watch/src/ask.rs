@@ -293,7 +293,7 @@ impl Rules {
                 if into.is_some_and(|a| a.0 >= frame.rows || a.1 + a.2 > contract::Rows::COLS) {
                     return Err("this place is not on the screen".into());
                 }
-                json!(place::asked(&frame, &letters(&table)?, &press, &around, into, into.is_some()).err())
+                json!(place::asked(&frame, &letters(&table)?, &press, &around, into, into.map(|_| None)).err())
             }
             Ask::Content { frame, table, at } => {
                 whole(&frame)?;

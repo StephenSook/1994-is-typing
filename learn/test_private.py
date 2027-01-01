@@ -2,10 +2,10 @@
 
 It needs no old program and no container: the two other sides are played by small stand-ins.
 """
-import concurrent.futures, contextlib, io, json, os, pathlib, pty, re, subprocess, sys, tempfile, types, unittest
+import ast, concurrent.futures, contextlib, io, json, os, pathlib, pty, re, subprocess, sys, tempfile, types, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import ask, learn, one, texts
+import ask, learn, one, out, texts
 
 SECRET = "hunter2x"
 
@@ -34,12 +34,15 @@ class Stand:
             return dict(lines=[re.sub("|".join(map(re.escape, ask["texts"])), "*", line, flags=re.I) for line in ask["lines"]])
         raise AssertionError(op)
 
+    def close(self):
+        pass
+
 
 def copy(lines, texts):
     c = one.Copy.__new__(one.Copy)
-    c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0, gaps=[], secret=set())
+    c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0, gaps=[], secret=set(), private=out.Out(Stand))
     c.brain, c.f, c.form, c.ours, c.idle, c.typed, c.keys, c.steps, c.t0 = Stand(), dict(lines=lines, cells="", cursor=[0, 0], print="p", whole="p", rows=25), None, {}, set(), [], [], [], 0
-    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run, c.hidden, c.borrowed = [], [], {}, {}, None, (), (), {}, [], {}, []
+    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run, c.hidden, c.hide, c.into = [], [], {}, {}, None, (), (), {}, [], {}, lambda *_: None, None
     c.note = lambda what, **more: c.log.append(dict(what=what, **more))
     c._gate = lambda *_, **__: None
     c.still = lambda *_, **__: c.f
@@ -136,9 +139,8 @@ class Texts(unittest.TestCase):
                                   **{**dict(start=[], menu=[], show=[], answer=[]), **keys})
         real, learn.Brain = learn.Brain, Stand
         try:
-            k = learn.Learner(a)
-            self.addCleanup(k.log.close)
-            return k
+            with contextlib.redirect_stderr(io.StringIO()) as self.err:
+                return learn.Learner(a)
         finally:
             learn.Brain = real
 
@@ -149,21 +151,22 @@ class Texts(unittest.TestCase):
             first, menu = dict(lines=["Password"]), dict(lines=[f"Welcome {SECRET}", "3. Items"])
             k.steps_seen = [("={start-1}", first), ("={start-2}", first), ("={menu-1}", menu), (None, menu)]
             k.trail, k.w = [dict(kind="box", at=(1, 2, 3))], types.SimpleNamespace(known={}, broke={})
-            k.split = 2
+            k.split, k.end = 2, f"the line {SECRET} came"  # the walk stopped there
             k.draft_keys()
             made = [s["press"] for s in k.start_steps + k.menu_steps]
             self.assertEqual(made, [{"text": "{start-1}"}, {"text": "{start-2}"}, {"text": "3"}])
-            k.log.flush()
             fail = one.NotLearned(f"waited for WELCOME {SECRET.upper()}", [learn.ask.question("program", [], ["all"], words=f"Is {SECRET} right?")])
-            k.say(str(fail)), k.log.flush()
+            k.say(str(fail))
             k.brain = lambda op, **more: dict(ask=more["open"][0]) if op == "question" else Stand()(op, **more)
             report = k.report(None, fail)
-            written = json.dumps([report, made, k.menu_steps, k.start_steps]) + learn.page(report, None) + "".join(p.read_text("utf8") for p in top.rglob("*") if p.is_file())
+            k.private.write(top / "report.json", report), k.private.write(top / "page.md", learn.page(report, None))
+            written = json.dumps([made, k.menu_steps, k.start_steps]) + "".join(p.read_text("utf8") for p in top.rglob("*") if p.is_file())
             self.assertNotIn(SECRET.upper(), written)
             self.assertNotIn(SECRET, written)
             self.assertNotIn('"=k"', written)
             self.assertNotIn('"=9"', written)
             self.assertIn("{start-1}", written)
+            self.assertIn("the line * came", written)
 
     BUILT = dict(map=dict(startKeys=[dict(press=dict(text="{start-1}"))], expectTitle=dict(text="Customers")), form=dict(name="Customers", fields=[dict(label="Name", hint=None)]))
 
@@ -187,30 +190,113 @@ class Texts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             shas = {n: learn.digest(self.BUILT[n]) for n in self.BUILT}
             other = dict(self.BUILT, map=dict(self.BUILT["map"], keyColumn="X"))
-            real, wrote = pathlib.Path.write_text, []
-            pathlib.Path.write_text = lambda p, text, *more: wrote.append(p) or real(p, text, *more)
-            try:
-                with self.assertRaises(one.NotLearned):
-                    learn.write_tested(pathlib.Path(t), other, shas)
-            finally:
-                pathlib.Path.write_text = real
-            self.assertEqual((wrote, list(pathlib.Path(t).iterdir())), ([], []), "not even for a moment")
+            with self.assertRaises(one.NotLearned):
+                learn.write_tested(pathlib.Path(t), other, shas, self.Writer(lambda raw: self.fail("not even for a moment")))
+            self.assertEqual(list(pathlib.Path(t).iterdir()), [])
+
+    class Writer(out.Out):
+        def __init__(self, turn):
+            super().__init__(Stand)
+            self.turn = turn
+
+        def put(self, path, raw, new=True):
+            super().put(path, self.turn(raw), new)
 
     def test_a_file_that_is_not_what_was_tested_goes_away(self):
         with tempfile.TemporaryDirectory() as t:
-            shas, real = {n: learn.digest(self.BUILT[n]) for n in self.BUILT}, pathlib.Path.write_text
-            pathlib.Path.write_text = lambda p, text, *more: real(p, text.replace("Customers", "Customer"), *more)
-            try:
-                with self.assertRaises(one.NotLearned):
-                    learn.write_tested(pathlib.Path(t), self.BUILT, shas)
-            finally:
-                pathlib.Path.write_text = real
+            shas = {n: learn.digest(self.BUILT[n]) for n in self.BUILT}
+            with self.assertRaises(one.NotLearned):
+                learn.write_tested(pathlib.Path(t), self.BUILT, shas, self.Writer(lambda raw: raw.replace(b"Customers", b"Customer")))
             self.assertEqual(list(pathlib.Path(t).iterdir()), [])
 
+    def test_a_map_with_a_private_text_is_not_written(self):
+        with tempfile.TemporaryDirectory() as t:
+            shas, private = {n: learn.digest(self.BUILT[n]) for n in self.BUILT}, out.Out(Stand)
+            private.hold("fields")
+            learn.write_tested(pathlib.Path(t), self.BUILT, shas, private)  # the name of a field is no text of a person
+            private.hold("customers")
+            with self.assertRaises(one.NotLearned) as e:
+                learn.write_tested(pathlib.Path(t), self.BUILT, shas, private)
+            self.assertEqual(list(pathlib.Path(t).iterdir()), [])
+            self.assertNotIn("customers", str(e.exception).lower())
+
     def test_a_letter_outside_the_table_is_not_repeated(self):
-        with tempfile.TemporaryDirectory() as t, self.assertRaises(SystemExit) as e:
+        with tempfile.TemporaryDirectory() as t, self.assertRaises(SystemExit):
             self.learner(pathlib.Path(t).resolve(), start=["=p\u0141ss"])
-        self.assertNotIn("\u0141", str(e.exception))
+        self.assertIn("start-1 has a letter", self.err.getvalue())
+        self.assertNotIn("\u0141", self.err.getvalue())
+
+
+class Exit(unittest.TestCase):
+    """Everything that learn/ writes or prints goes through out.py."""
+
+    TOP = pathlib.Path(learn.__file__).parent
+    # Who may open a file for writing or print past it, and why that is safe.
+    PAST = {
+        "out.py": "it is the way out",
+        "hands.py": "it runs inside the closed container and has no files of ours. Its only way out is the pipe to box.py",
+        "fetch.py": "it copies the files of the old program byte for byte, into the folder of the run, and looks at none of them",
+    }
+
+    @staticmethod
+    def past(code):
+        """The lines that write or print by themselves."""
+        found, numbers = [], lambda a: isinstance(a, ast.Constant) and isinstance(a.value, int)
+        for n in ast.walk(ast.parse(code)):
+            if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call) and getattr(n.exc.func, "id", "") == "SystemExit":
+                found.append(n.lineno)
+            if isinstance(n, ast.Attribute) and n.attr in ("stdout", "stderr", "__stdout__", "__stderr__") and getattr(n.value, "id", "") == "sys":
+                found.append(n.lineno)
+            if not isinstance(n, ast.Call):
+                continue
+            name, args = getattr(n.func, "attr", None) or getattr(n.func, "id", ""), list(n.args)
+            owner = getattr(getattr(n.func, "value", None), "id", "")
+            modes = [a for a in args + [k.value for k in n.keywords if k.arg == "mode"] if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+            write = any(re.fullmatch(r"[rwaxbt+]*[wax+][rwaxbt+]*", a.value) for a in modes)
+            flags = any(isinstance(a, ast.Attribute) and a.attr in ("O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND") for a in ast.walk(n))
+            ours = owner in ("PLAIN", "private", "out") or getattr(getattr(n.func, "value", None), "attr", "") in ("private", "out")
+            if (
+                name in ("print", "input", "write_text", "write_bytes", "dump", "print_exc", "basicConfig", "writelines", "ArgumentParser") and not ours
+                or name == "open" and (write or flags) or name == "fdopen" and write
+                or name == "write" and not ours and getattr(getattr(n.func, "value", None), "attr", "") != "stdin"  # to our own program
+                or name == "exit" and owner == "sys" and n.args and not (numbers(n.args[0]) or isinstance(n.args[0], (ast.IfExp, ast.Attribute)))
+            ):
+                found.append(n.lineno)
+        return found
+
+    def test_nothing_goes_past_the_way_out(self):
+        files = [p for p in self.TOP.rglob("*.py") if not p.name.startswith("test_")]
+        self.assertGreater(len(files), 12)
+        asks = re.compile(r"(stdin|stdout)\.isatty\(\)")
+        for p in files:
+            code = p.read_text("utf8")
+            lines = [n for n in self.past(code) if not asks.search(code.splitlines()[n - 1])]
+            self.assertEqual(bool(lines), p.name in self.PAST, f"{p.name}: {lines}")
+
+    def test_the_search_finds_each_way(self):
+        for code in ("print(1)", "open('a', 'w')", "open(p, mode='ab')", "p.write_text('x')", "p.open('x')", "sys.exit(str(e))", "raise SystemExit(f'{x}')", "sys.stderr.write(x)", "f.write(x)",
+                     "json.dump(x, f)", "os.write(1, b'')", "os.open(p, os.O_WRONLY | os.O_CREAT)", "input('x')", "os.fdopen(n, 'wb')", "traceback.print_exc()", "argparse.ArgumentParser()"):
+            self.assertEqual(self.past(code)[:1], [1], code)
+        for code in ("open(p)", "open(p, 'rb')", "os.open(p, os.O_RDONLY)", "sys.exit(3)", "PLAIN.write(p, x)", "self.private.write(p, x)"):
+            self.assertEqual(self.past(code), [], code)
+
+    def test_a_wrong_command_line_is_not_repeated(self):
+        for words in (["x", "--run", "A", "--out", "/tmp/x", "--strat", f"={SECRET}"], ["x", "--run", "A", "--out", "/tmp/x", "--quiet", SECRET]):
+            p = subprocess.run([sys.executable, "-B", self.TOP / "learn.py", *words], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 2)
+            self.assertNotIn(SECRET, p.stdout + p.stderr)
+
+    def test_an_error_that_nobody_expected_is_cleaned(self):
+        code = "import out,threading,test_private as t; o=out.Out(t.Stand); o.hold(t.SECRET); o.watch(); x=threading.Thread(target=lambda: {}[t.SECRET]); x.start(); x.join(); int(t.SECRET)"
+        p = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, cwd=self.TOP)
+        self.assertEqual((p.returncode, p.stderr.count("Traceback")), (1, 2))
+        self.assertNotIn(SECRET, p.stdout + p.stderr)
+
+    def test_the_whole_thing_is_cleaned(self):
+        o = out.Out(Stand)
+        o.hold(SECRET)
+        got = o.clean(dict(a=[dict(stoppedAt=dict(line=f"waits for {SECRET}"))], fate="x", found={f"{SECRET}-box": (1, SECRET.upper())}, state=SECRET))
+        self.assertEqual(got, dict(a=[dict(stoppedAt=dict(line="waits for *"))], fate="x", found={"*-box": [1, "*"]}, state=SECRET), "and the few fields of AS_IS stay")
 
 
 class Lost(unittest.TestCase):
@@ -392,11 +478,8 @@ class Map(unittest.TestCase):
                 k.verdict = dict(published=published, why=["no"])
                 return built
 
-            class Brain(Stand):
-                close = lambda _: None
-
             real = learn.Brain, learn.Learner.go, learn.page
-            learn.Brain, learn.Learner.go, learn.page = Brain, go, lambda *_: ""
+            learn.Brain, learn.Learner.go, learn.page = Stand, go, lambda *_: ""
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
                     learn.once(a, top)

@@ -6,6 +6,8 @@ report lists it.
 """
 import re, shlex, sys
 
+from out import PLAIN
+
 # The names of the keys in the contract.
 KEYS = {"Enter", "Esc", "Tab", "Backspace", "Insert", "Delete", "Home", "End", "PageUp", "PageDown", "Up", "Down", "Left", "Right", "CtrlW", "CtrlEnter", "CtrlEnd", *(f"F{n}" for n in range(1, 11))}
 NOWHERE = "nowhere"
@@ -96,10 +98,8 @@ def at_terminal(one):
     """Asks the person who sits here. An empty line means: no answer."""
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         return None
-    print(f"\nOne question: {one['question']}")
-    for a in one["answers"]:
-        print(f"  - {a}")
+    PLAIN.say("", f"One question: {one['question']}", *[f"  - {a}" for a in one["answers"]])
     kind = kind_of(one["about"])
     if kind:
-        print(f"What the answer does: {QUESTIONS[kind][3]}.")
-    return input("Your answer (it will stand in the report, empty means stop here): ").strip() or None
+        PLAIN.say(f"What the answer does: {QUESTIONS[kind][3]}.")
+    return PLAIN.ask("Your answer (it will stand in the report, empty means stop here): ") or None

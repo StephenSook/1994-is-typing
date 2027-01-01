@@ -1,7 +1,7 @@
 //! What may be answered with Yes. The screens are drawn here. None is copied from a program.
 
 use finder::learn::danger::{self, Press};
-use finder::learn::look::{Around, Asks, Frame, Told};
+use finder::learn::look::{self, Around, Asks, Frame, Told};
 use finder::learn::private::Private;
 use finder::learn::words::Judged;
 
@@ -137,14 +137,24 @@ fn a_text_of_a_person_is_hidden_and_the_rest_is_not() {
         assert_eq!(p.line(line), hidden);
     }
     assert_eq!(private(&["Jos\u{e9}"]).line("JOSE jos\u{e9}"), "**** ****");
-    let at = |words: &str, cursor| Frame { cursor, ..screen(&[(3, 5, "Name:"), (3, 12, words), (23, 4, "F2=Delete")]) };
-    let around = |texts: &[&str]| Around { private: Private { places: vec![(3, 12, 10)], ..private(texts) }, ..Around::default() };
+    // When such a text can stand on the screen, its name holds for one run. So it cannot be used to find the text, and no old yes counts.
+    let at = |words: &str| screen(&[(3, 5, "Name:"), (3, 12, words), (23, 4, "F2=Delete")]);
+    let around = |texts: &[&str], places: &[look::At], salt: &str| Around {
+        private: Private { places: places.to_vec(), salt: salt.into(), ..private(texts) },
+        ..Around::default()
+    };
     let name = |f: &Frame, a: &Around| danger::screen(f, &table(), a, None);
-    let (one, two) = (name(&at("hunter2x", (3, 20)), &around(&["hunter2x"])), name(&at("ok", (3, 14)), &around(&["ok"])));
-    assert_eq!(one, two, "the name of a screen cannot be used to find the text");
-    let mut other = at("hunter2x", (3, 20));
-    other.cells[23 * 80 + 20] = b'!';
-    assert_ne!(one, name(&other, &around(&["hunter2x"])));
+    for (words, texts, places) in [("hunter2x", &["hunter2x"][..], &[][..]), ("********", &[], &[(3, 12, 8)]), ("7", &[], &[(3, 12, 1)])] {
+        let (one, two) = (name(&at(words), &around(texts, places, "a")), name(&at(words), &around(texts, places, "b")));
+        assert!(one.1 && two.1 && one.0 != two.0, "{words}");
+        assert_eq!(name(&at(words), &around(texts, places, "")).0, "", "without a secret it has no name");
+    }
+    let (one, two) = (name(&at("Anna"), &around(&["hunter2x"], &[], "a")), name(&at("Anna"), &around(&["sesame"], &[], "b")));
+    assert_eq!((&one, one.1), (&two, false), "nothing of it stands there");
+    // An old place never hides what another screen shows there.
+    let old = [(3, 12, 10)];
+    assert_ne!(name(&at("Delete a"), &around(&[], &old, "a")).0, name(&at("Delete b"), &around(&[], &old, "a")).0);
+    let around = |texts: &[&str]| around(texts, &[], "a");
     // A dangerous word inside such a text still counts, and nobody writes down which one it was.
     let f = screen(&[(3, 5, "Name:"), (9, 12, "delete99")]);
     assert_eq!(refused(&f, &table(), &Press::Key("F2".into()), &around(&["delete99"])).as_deref(), Some("a word on a hidden place"));
@@ -155,7 +165,7 @@ fn a_text_of_a_person_is_hidden_and_the_rest_is_not() {
 fn a_person_allows_one_key_on_one_screen() {
     let f = screen(&[(3, 5, "Name:"), (23, 4, "F2=Delete  F3=Save"), (0, 70, "12:30:05")]);
     let told = |f: &Frame, keys: &str, around: &Around| {
-        keys.split(' ').map(|key| Told { question: danger::screen(f, &table(), around, None), answer: key.into() }).collect::<Vec<_>>()
+        keys.split(' ').map(|key| Told { question: danger::screen(f, &table(), around, None).0, answer: key.into() }).collect::<Vec<_>>()
     };
     let may = |now: &Frame, key: Press, around: Around| refused(now, &table(), &key, &around).is_none();
     let f3 = || Press::Key("F3".into());

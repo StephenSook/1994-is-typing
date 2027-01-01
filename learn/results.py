@@ -16,6 +16,7 @@ import json, pathlib, subprocess, sys
 
 from compare import compare
 from learn import FATES
+from out import PLAIN
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 PRODUCT, MADE_ON, SEALED = ["sccv", "alankar", "camera3", "dhpos"], ["sccv", "alankar", "camera3"], ["signa"]
@@ -119,8 +120,8 @@ def main():
                **lists, practice=[dict(program(p, runs, old), role=role) for p, role in PRACTICE.items() if before(p, old) or any(r["program"] == p for r in runs)])
     to = REPO / "docs/results/finder.json"
     to.parent.mkdir(parents=True, exist_ok=True)
-    to.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", "utf8")
-    print(json.dumps(out["published"]), json.dumps(out["notPublished"], ensure_ascii=False)[:1500])
+    PLAIN.write(to, out)
+    PLAIN.say(json.dumps(out["published"]), json.dumps(out["notPublished"], ensure_ascii=False)[:1500])
 
 
 if __name__ == "__main__":

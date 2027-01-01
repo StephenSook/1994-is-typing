@@ -11,7 +11,8 @@ import ask
 from allow import Allowed
 from fetch import fetch
 from follow import asks_for, open_again, type_record
-from one import LAST_KEYS, REPO, Asked, Brain, Copy, Danger, Gone, NotLearned, Stuck, bare, cells, clean, placeholders
+from one import LAST_KEYS, REPO, Asked, Brain, Copy, Danger, Gone, NotLearned, Stuck, bare, cells, placeholders
+from out import PLAIN, Out, Private, Words, as_file
 from texts import from_command
 from walk import Walk
 
@@ -27,7 +28,7 @@ def keep_away(event, args):
     if event == "open" and isinstance(args[0], (str, bytes, os.PathLike)):
         p = pathlib.Path(os.fsdecode(args[0]))
         if p.name in ANSWERS and "programs" in p.parts:
-            raise SystemExit(f"the learner tried to read an answer: {p.name}")
+            PLAIN.stop(f"the learner tried to read an answer: {p.name}")
 
 
 def press_of(step):
@@ -49,17 +50,18 @@ def digest(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def as_file(data):
-    return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
-
-
-def write_tested(out, built, shas):
+def write_tested(out, built, shas, private=PLAIN):
     """Writes exactly the objects that were tested. What stands in the files is read back and must have the same hash."""
     for name, sha in shas.items():
         if digest(built[name]) != sha:
             raise NotLearned(f"the {name} changed after the test")
-    for name, sha in shas.items():
-        (out / f"{name}.json").write_text(as_file(built[name]), "utf8")
+    try:
+        for name in shas:
+            private.exact(out / f"{name}.json", as_file(built[name]).encode())
+    except Private as e:
+        for name in shas:
+            (out / f"{name}.json").unlink(missing_ok=True)
+        raise NotLearned(f"{e}, so the form does not go out") from None
     for name, sha in shas.items():
         if digest(json.loads((out / f"{name}.json").read_text("utf8"))) != sha:
             for n in shas:
@@ -80,7 +82,8 @@ def runs(places):
 
 
 class Learner:
-    def __init__(self, a):
+    def __init__(self, a, private=None):
+        self.private = private or Out(Brain)  # one list of private texts for the whole run, and one way out
         self.a, self.t0, self.copies, self.work = a, time.time(), 0, a.work
         self.asked = []  # questions that only a person can answer, seen on the way
         self.texts = {}  # what a person gave to type. It never leaves this process but to the old program
@@ -90,15 +93,16 @@ class Learner:
         a.show = self.answers["show"] or a.show or []  # an answer corrects what stood on the command line
         a.start, a.menu, a.show = (placeholders(w, getattr(a, w), self.texts) for w in ("start", "menu", "show"))
         self.brain, self.file = Brain(), None  # once it is known, every try is read from the file of the record and no other
-        self.log = open(self.work / "learn.log", "w", encoding="utf8")
         for name, real in self.texts.items():
+            self.private.hold(real)
             try:
                 real.encode(f"cp{a.letters}")
             except UnicodeEncodeError:
-                raise SystemExit(f"{name} has a letter that is not in the table {a.letters}") from None
+                self.private.stop(f"{name} has a letter that is not in the table {a.letters}")
         home, encode = self.stage(), f"cp{a.letters}"
         self.s = argparse.Namespace(folder=str(home), home=str(home), lines=a.run.split(";"), number=a.letters, table=encode, conf=dict(x.split("=", 1) for x in a.conf), idle=[],
-                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=self.told, allowed=Allowed(a.out, a.wait, begins=True), seen=[], gaps=[], secret=set(), texts=self.texts, byte=lambda ch: ch.encode(encode)[0])
+                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=self.told, private=self.private, allowed=Allowed(a.out, a.wait, self.private, begins=not self.private.begun), seen=[], gaps=[], secret=set(), texts=self.texts, byte=lambda ch: ch.encode(encode)[0])
+        self.private.begun = True
         self.pool = concurrent.futures.ThreadPoolExecutor(AT_ONCE)
 
     def said(self, kind, **words):
@@ -108,14 +112,10 @@ class Learner:
         except ask.BadAnswer as e:
             raise ask.BadAnswer(f"the answer to {ask.QUESTIONS[kind][0].format(**words)}: {e}") from None
 
-    def clean(self, thing):
-        return clean(self.brain, self.texts.values(), thing)
-
     def say(self, text):
-        line = f"[{time.time() - self.t0:6.1f}] {self.clean(text)}"
-        print(line, flush=True)
-        self.log.write(line + "\n")
-        self.log.flush()
+        line = f"[{time.time() - self.t0:6.1f}] {text}"
+        self.private.say(line)
+        self.private.add(self.work / "learn.log", line)
 
     def stage(self):
         """The program and its book, and nothing else of its folder: no map, no form, no manifest."""
@@ -263,7 +263,7 @@ class Learner:
         found = [p.strip() for a, b in zip(now, was) for p in re.split(r"[\u2500-\u259f|]| {2,}", a) if p.strip() and p.strip() not in b]
         typed = [bare(v) for v in self.texts.values() if len(v) > 1]
         found = [p for p in found if len(re.findall(r"[^\W\d_]", p)) >= 5 and not re.search(r"\d", p) and not any(t in bare(p) for t in typed)]
-        return max((f for f, h, c in zip(found, self.old(found), self.clean(found)) if not h and f == c), key=len, default=None)
+        return max((f for f, h, c in zip(found, self.old(found), self.private.clean(found)) if not h and f == c), key=len, default=None)
 
     def plan(self, end, after, leave):
         inside = {r * 80 + c + i for r, c, n in [b["at"] for b in self.boxes] + self.kept_boxes for i in range(n)}
@@ -784,13 +784,12 @@ class Learner:
         for g in get("tries", []):
             differ = g["said"].get("differences", [])
             tries.append(dict({k: g[k] for k in ("part", "state", "openedAgain", "bad")}, why=None if g["state"] == "saved" and g["openedAgain"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
-        why, one, tries, endings, reopens = self.clean([str(fail) if fail else "; ".join(verdict["why"]) or None, one, tries, [self.ending(g) for g in get("tried_ends", [])], [dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])]])
-        return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=why, ask=one, verdict=verdict,
+        return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=one, verdict=verdict,
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
                        answers=self.s.told, allowed=self.s.allowed.count(), names=bool(a.fixes), layout=bool(a.layout)),
                     boxes=boxes, leftAlone=[list(b) for b in get("kept_boxes", [])], filledByProgram=by_itself, noise=sorted(get("causes", {}).get("noise", [])),
                     stoppedAt=get("end"), refusedValues={str(list(at)): len(what) for at, what in (self.w.broke if get("w") else {}).items()},
-                    endings=endings, reopen=reopens,
+                    endings=[self.ending(g) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
                     badRecord=get("bad_note"), tries=tries, understood=under, letterTable=get("found_table"), shas=get("shas"), ownFiles=get("own_files", []), copies=self.copies,
                     longestGapMs=round(1000 * max(self.s.gaps, default=0.0), 2),
                     seconds=round(time.time() - self.t0), staged=dict(files=len(self.given), sha=hashlib.sha256(json.dumps(self.given, sort_keys=True).encode()).hexdigest(), answerFiles=sum(pathlib.Path(f).name.lower() in ANSWERS for f in self.given)),
@@ -846,7 +845,7 @@ def page(r, form):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Learn one form of an old program.")
+    p = Words(description="Learn one form of an old program.")
     p.add_argument("folder", type=pathlib.Path)
     p.add_argument("--run", required=True, help="the lines that start it, with ; between them")
     p.add_argument("--id")
@@ -874,17 +873,19 @@ def main():
     a.id = a.id or a.folder.name
     top = pathlib.Path(a.work or tempfile.gettempdir()).resolve()
     if REPO in (top, *top.parents) or REPO in a.out.parents:
-        sys.exit("the copies and the results are private to the shop, so they never go into the repo")
+        PLAIN.stop("the copies and the results are private to the shop, so they never go into the repo")
     if a.fixes is None and (a.out / "fixes.json").exists():
         a.fixes = a.out / "fixes.json"
     if a.layout:
         os.environ["LEARN_LAYOUTS"] = str(a.layout.resolve())
     sys.addaudithook(keep_away)
+    private = Out(Brain)
+    private.watch()
     while True:
         try:
-            report = once(a, top)
+            report = once(a, top, private)
         except ask.BadAnswer as e:
-            sys.exit(str(e))
+            private.stop(e)
         more = next_answer(report, a.answer)
         if not more:
             sys.exit(0 if report["published"] else 3)
@@ -906,18 +907,18 @@ def next_answer(report, given, at_terminal=ask.at_terminal):
             ask.check(one, said)
             return dict(question=one["question"], answer=said)
         except ask.BadAnswer as e:
-            print(f"That is no answer that can be used: {e}.")
+            PLAIN.say(f"That is no answer that can be used: {e}.")
     return None
 
 
-def once(given, top):
+def once(given, top, private=None):
     """One whole attempt with what the person gave so far. Everything about it is new, so that nothing of an earlier attempt helps it."""
     a = argparse.Namespace(**vars(given))
     a.unseen = a.unseen or 1000 + int.from_bytes(os.urandom(2), "big")
     a.work = pathlib.Path(tempfile.mkdtemp(prefix=f"learn-{a.id}-", dir=top)).resolve()
     a.out.mkdir(parents=True, exist_ok=True)
     a.out.chmod(0o700)
-    k = Learner(a)
+    k = Learner(a, private)
     for path in k.s.allowed.old():
         k.say(f"an earlier learner wrote whole screens into {path}. A text that you typed can stand in it. Please delete it")
     built, fail = None, None
@@ -932,17 +933,18 @@ def once(given, top):
         (a.out / f"{name}.json").unlink(missing_ok=True)  # a map of an earlier run must not stand beside this report
     if built and k.verdict["published"]:  # a map that failed its test is no map
         try:
-            write_tested(a.out, built, k.shas)
+            write_tested(a.out, built, k.shas, k.private)
         except NotLearned as e:
             built, fail, k.verdict = None, e, None
             k.say(f"not learned: {e}")
-    report = k.report(built, fail)
-    (a.out / "report.json").write_text(as_file(report), "utf8")
-    (a.out / "page.md").write_text(page(report, built and built["form"]), "utf8")
+    report = k.private.clean(k.report(built, fail))  # the questions of the next round are made from it too
+    k.private.write(a.out / "report.json", report)
+    k.private.write(a.out / "page.md", page(report, built and built["form"]))
     k.say(f"{'published' if report['published'] else 'not published'}: {report['why'] or 'all tests passed'}. {k.copies} copies, {report['seconds']} seconds")
-    print(a.work)
+    k.private.say(a.work)
     k.pool.shutdown()
     k.brain.close()
+    k.private.close()
     return report
 
 

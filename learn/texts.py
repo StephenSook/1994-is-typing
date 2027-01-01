@@ -9,6 +9,7 @@ or, without a file, the person types it at the terminal. Nothing shows while the
 import getpass, os, re, stat, sys
 
 from one import NotLearned
+from out import PLAIN
 
 
 def from_file(path):
@@ -74,4 +75,4 @@ def from_command(a):
         for where, steps in fill({w: getattr(a, w) for w in ("start", "menu", "show")}, a.texts).items():
             setattr(a, where, steps)
     except NotLearned as e:
-        sys.exit(str(e))
+        PLAIN.stop(e)

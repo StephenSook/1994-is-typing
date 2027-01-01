@@ -5,6 +5,8 @@ gives nothing back to it. This is the only script here that may open the answer 
 """
 import json, pathlib, sys
 
+from out import PLAIN
+
 WHAT = ("column", "required", "mask", "choices", "date", "number", "maxBytes", "letters")
 
 
@@ -48,6 +50,6 @@ def compare(mine, hand):
 if __name__ == "__main__":
     mine, hand = pathlib.Path(sys.argv[1]) / "map.json", pathlib.Path(sys.argv[2]) / "map.json"
     if not mine.exists():
-        print(json.dumps(dict(boxes=None, agreements=0, differences=None, list=[], why="the learner wrote no map")))
+        PLAIN.say(json.dumps(dict(boxes=None, agreements=0, differences=None, list=[], why="the learner wrote no map")))
     else:
-        print(json.dumps(compare(json.loads(mine.read_text("utf8")), json.loads(hand.read_text("utf8"))), ensure_ascii=False, indent=1))
+        PLAIN.say(json.dumps(compare(json.loads(mine.read_text("utf8")), json.loads(hand.read_text("utf8"))), ensure_ascii=False, indent=1))

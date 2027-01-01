@@ -8,6 +8,9 @@ It needs Docker and an image with nasm. NASM names that image.
 import json, os, pathlib, struct, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from out import PLAIN
+
 COLUMNS = [("NAME", 15), ("NUMBER", 9), ("TOWN", 12)]
 ROWS = [("Sample One", "10-20-301", "Exampleton"), ("Sample Two", "10-20-302", "Testville")]
 # The file of the boats: texts with their length in front, and numbers in bytes.
@@ -45,9 +48,9 @@ def build(name, to):
     made = subprocess.run(["docker", "run", "--rm", "-i", "--network", "none", "--cap-drop", "ALL", os.environ.get("NASM", "1994-nasm:latest"),
                            "sh", "-c", "cat >/tmp/a.asm && nasm -f bin -o /tmp/a.com /tmp/a.asm && cat /tmp/a.com"], input=(HERE / f"{name}.asm").read_bytes(), capture_output=True)
     if made.returncode:
-        sys.exit(made.stderr.decode())
-    (to / f"{name.upper()}.COM").write_bytes(made.stdout)
-    (to / ("CLUB.DBF" if name == "club" else "BOATS.DAT")).write_bytes(club() if name == "club" else boats())
+        PLAIN.stop(made.stderr.decode())
+    PLAIN.exact(to / f"{name.upper()}.COM", made.stdout)
+    PLAIN.exact(to / ("CLUB.DBF" if name == "club" else "BOATS.DAT"), club() if name == "club" else boats())
 
 
 def main():
@@ -56,7 +59,7 @@ def main():
     if name == "club":
         way = ["--menu", "Enter", "--show", "Down", "Enter", "={last-name}", "Enter"]
     else:
-        (top / "layout.json").write_text(json.dumps(layout()))
+        PLAIN.write(top / "layout.json", layout())
         way = ["--menu", "=1", "--show", "=2", "={code}", "Enter", "--layout", top / "layout.json"]
     sys.exit(subprocess.run([HERE.parents[1] / "scripts/learn", top / name, "--run", f"{name.upper()}.COM", *way, "--out", top / "out", "--work", top, *sys.argv[3:]]).returncode)
 

@@ -7,9 +7,10 @@ program. Fixed text stands in a file that the program came with and that has its
 A file of the shop's book is no proof. For everything else a person must say yes to that exact text in `confirm.json`,
 which this step writes into the private folder. Nobody has to know what a name looks like.
 """
-import argparse, hashlib, json, os, pathlib, re, sys, unicodedata
+import hashlib, json, os, pathlib, re, sys, unicodedata
 
 from learn import as_file, digest
+from out import PLAIN, Words
 
 # Words of the contract, each only in its own property.
 WORDS = {
@@ -37,7 +38,7 @@ class Program:
         for name, sha in m["fixedFiles"].items():
             data = (folder / "files" / name).read_bytes()
             if hashlib.sha256(data).hexdigest() != sha:
-                raise SystemExit(f"a fixed file of {self.id} is not the one in its manifest")
+                PLAIN.stop(f"a fixed file of {self.id} is not the one in its manifest")
             self.files[name.upper()] = data
         self.all = b"\0".join(self.files.values())
 
@@ -98,7 +99,7 @@ def unproven(built, program, confirmed):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Let a learned form go out, or say which fields hold it back.")
+    p = Words(description="Let a learned form go out, or say which fields hold it back.")
     p.add_argument("folder", type=pathlib.Path)
     p.add_argument("--to", type=pathlib.Path, required=True)
     p.add_argument("--programs", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parents[1] / "programs")
@@ -106,14 +107,14 @@ def main():
     os.umask(0o077)
     report = json.loads((a.folder / "report.json").read_text("utf8"))
     if not report["published"]:
-        sys.exit("refused: this form did not pass its tests")
+        PLAIN.stop("refused: this form did not pass its tests")
     raw = {n: (a.folder / f"{n}.json").read_bytes() for n in ("form", "map")}
     built = {n: json.loads(b) for n, b in raw.items()}
     # The bytes must be the ones that the learner writes: a file with a second value under one name would read the same and hold more.
     if {n: digest(b) for n, b in built.items()} != report["shas"] or any(as_file(b).encode() != raw[n] for n, b in built.items()):
-        sys.exit("refused: these are not the files that were tested")
+        PLAIN.stop("refused: these are not the files that were tested")
     if not re.fullmatch(r"[a-z0-9-]+", report["program"]):
-        sys.exit("refused: this is no name of a program")
+        PLAIN.stop("refused: this is no name of a program")
     ask = a.folder / "confirm.json"
     asked = json.loads(ask.read_text("utf8"))["texts"] if ask.exists() else []
     left = unproven(built, Program(a.programs / report["program"]), {x["text"] for x in asked if x["ok"] is True})
@@ -121,16 +122,16 @@ def main():
         said = {x["text"]: x["ok"] for x in asked}
         rows = [dict(text=t, ok=said.get(t, False), at=[p for p, u in left if u == t]) for t in dict.fromkeys(t for _, t in left)]
         rows += [x for x in asked if x["ok"] is True]
-        ask.write_text(json.dumps(dict(private=report["private"], how="Set ok to true for a text that is no word of the shop's book. Then share again.", texts=rows), ensure_ascii=False, indent=1) + "\n", "utf8")
+        PLAIN.write(ask, dict(private=report["private"], how="Set ok to true for a text that is no word of the shop's book. Then share again.", texts=rows))
         ask.chmod(0o600)
-        print(f"refused: {len(left)} fields hold text that is not proven. Nothing went out. The texts stand in confirm.json in the private folder.")
-        print("\n".join(path for path, _ in left))
+        PLAIN.say(f"refused: {len(left)} fields hold text that is not proven. Nothing went out. The texts stand in confirm.json in the private folder.")
+        PLAIN.say("\n".join(path for path, _ in left))
         sys.exit(4)
     a.to.mkdir(parents=True, exist_ok=True)
     for n, b in raw.items():
-        (a.to / f"{n}.json").write_bytes(b)
+        PLAIN.exact(a.to / f"{n}.json", b)
         (a.to / f"{n}.json").chmod(0o644)
-    print(f"shared: form and map of {report['program']}, byte for byte. Confirmed by a person: {sum(x['ok'] is True for x in asked)}")
+    PLAIN.say(f"shared: form and map of {report['program']}, byte for byte. Confirmed by a person: {sum(x['ok'] is True for x in asked)}")
 
 
 if __name__ == "__main__":

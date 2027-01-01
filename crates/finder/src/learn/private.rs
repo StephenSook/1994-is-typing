@@ -13,6 +13,8 @@ pub struct Private {
     pub places: Vec<At>,
     /// The texts. One letter alone is not looked for: the letters that are missing would tell which one it is. Its place is hidden.
     pub texts: Vec<String>,
+    /// Made new for each run of the learner, and never written down.
+    pub salt: String,
 }
 
 /// Stands for each hidden letter.
@@ -50,6 +52,15 @@ impl Private {
     pub fn line(&self, line: &str) -> String {
         let all: Vec<char> = line.chars().collect();
         all.iter().zip(self.marks(&all)).map(|(c, hide)| if hide { char::from(HIDDEN) } else { *c }).collect()
+    }
+
+    /// Can such a text stand on this screen? `but`: the place that our text is going into right now.
+    pub fn on(&self, frame: &Frame, table: &Table, but: Option<At>) -> bool {
+        let here = |p: &&At| p.0 < frame.rows && p.1 + p.2 <= Rows::COLS;
+        let ours = |r: usize, c: usize| but.is_some_and(|b| b.0 == r && (b.1..b.1 + b.2).contains(&c));
+        let full = |r: usize, c: usize| !matches!(frame.cells[r * Rows::COLS + c], 0 | 32 | 255) && !ours(r, c);
+        self.places.iter().filter(here).any(|(r, c, n)| (*c..c + n).any(|c| full(*r, c)))
+            || (0..frame.rows).any(|r| self.marks(&frame.line(table, r).chars().collect::<Vec<_>>()).contains(&true))
     }
 
     /// The screen without these texts. The cursor behind such a text would tell how long it is, so it goes back to its start.

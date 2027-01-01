@@ -5,11 +5,12 @@
 `cargo test -p finder` runs it too, with the gate that it just built. Each program notes every key with the screen that it had when the
 key came. So a test can say: this letter never came while that menu stood there.
 """
-import contextlib, json, os, pathlib, struct, sys, tempfile, time, types, unittest
+import contextlib, io, json, os, pathlib, struct, sys, tempfile, time, types, unittest
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1] / "spikes/2a")]
-import follow, hands, one
+import follow, hands, learn, one
 from allow import Allowed
+from out import Out
 from walk import Walk
 
 PLAIN, LIT = 0x07, 0x70
@@ -99,7 +100,7 @@ class InProcess(hands.Hands):
 
     program = None
 
-    def __init__(self, folder, out):
+    def __init__(self, folder, out, private):
         super().__init__()
         self.p = InProcess.program
 
@@ -125,13 +126,13 @@ class Nobody(Allowed):
     def __init__(self):
         self.all, self.asked = {}, []
 
-    def ask(self, screen, key, word, lines, cursor, whole=None):
-        self.asked.append((screen, key, word))
+    def ask(self, want, key, whole=None):
+        self.asked.append((want["screen"], key, want["word"]))
         return False
 
 
 def setup(**more):
-    return types.SimpleNamespace(**{**dict(folder="", home="", lines=[], number=437, table="cp437", conf={}, idle=[], start=[], menu=[], quiet=0, seed=1, told=[], allowed=Nobody(), seen=[], gaps=[], secret=set(), texts={},
+    return types.SimpleNamespace(**{**dict(folder="", home="", lines=[], number=437, table="cp437", conf={}, idle=[], start=[], menu=[], quiet=0, seed=1, told=[], allowed=Nobody(), seen=[], gaps=[], secret=set(), texts={}, private=Out(one.Brain),
                                            byte=lambda ch: ch.encode("cp437")[0]), **more})
 
 
@@ -153,8 +154,11 @@ class Case(unittest.TestCase):
 
     def copy(self, program, opened=True, kind=one.Copy, more=(), **setup_more):
         InProcess.program = program
-        c = kind(setup(home=self.top.name, folder=self.top.name, **setup_more), self.out(), *more)
-        self.addCleanup(c.__exit__)
+        s = setup(home=self.top.name, folder=self.top.name, **setup_more)
+        for text in s.texts.values():
+            s.private.hold(text)
+        c = kind(s, self.out(), *more)
+        self.addCleanup(c.__exit__), self.addCleanup(s.private.close)
         c.still(0)
         if opened:
             c.opened = [c.f]
@@ -483,13 +487,45 @@ class Keys(Case):
             pathlib.Path(self.top.name, "allowed.json").unlink()
 
     def test_the_name_of_a_screen_says_nothing_about_the_text(self):
+        """The same text on the same screen has another name in another run. So nobody can try texts until a name fits."""
         names = []
-        for secret in ("hunter2x", "sesame44"):
+        for secret in ("hunter2x", "hunter2x"):
             given = Allowed(self.top.name, begins=True)
-            self.hides(given, ["={start-1}", "Enter"], secret, lambda p, key, s=secret: p.draw([(3, 5, "Password:"), (9, 5, s), (20, 5, "Delete")], (), (9, 13)) if key == "Enter" else p.write(key), [(3, 5, "Password:")], (secret,))
-            names.append(list(given.all))
+            self.hides(given, ["={start-1}", "Enter"], secret, lambda p, key: p.draw([(3, 5, "Password:"), (9, 5, secret), (20, 5, "Delete")], (), (9, 13)) if key == "Enter" else p.write(key), [(3, 5, "Password:")], (secret,))
+            names += list(given.all)
             pathlib.Path(self.top.name, "allowed.json").unlink()
-        self.assertEqual(names[0], names[1])
+        self.assertEqual(len(set(names)), 2)
+
+    def test_a_yes_never_counts_for_a_screen_that_differs_in_an_old_private_place(self):
+        """The person saw item 1 and said yes. Then item 2 stands there, in the very place where the person typed before."""
+        def react(p, key):
+            if key == "Enter":
+                p.draw([(3, 5, "Password:"), (3, 15, "item 1"), (20, 5, "F2 Delete")], (), (20, 5))
+            elif key == "Esc":
+                p.put_words(3, 15, "item 2")
+            else:
+                p.write(key)
+
+        p, start = Program([(3, 5, "Password:")], (), (3, 15), react), ["={start-1}", "Enter"]
+        given = Allowed(self.top.name, begins=True)
+        c = self.copy(p, opened=False, allowed=given, start=start, texts={"start-1": "hunter2x"})
+        c.go(start)
+        with self.assertRaises(one.Danger):
+            c.press("F2")
+        [(screen, _)] = given.all.items()
+        given.say(screen, "F2", True)
+        c.press("Esc")
+        with self.assertRaises(one.Danger):
+            c.press("F2")
+        self.assertNotIn("F2", p.keys())
+        self.assertEqual(len(given.all), 2, "the other screen is its own question")
+        # A new run of the learner: a yes for a screen with a private place counts no more, also when the file still has it.
+        p = Program([(3, 5, "Password:")], (), (3, 15), react)
+        c = self.copy(p, opened=False, allowed=Allowed(self.top.name), start=start, texts={"start-1": "hunter2x"})
+        c.go(start)
+        with self.assertRaises(one.Danger):
+            c.press("F2")
+        self.assertEqual(Allowed(self.top.name, begins=True).all, {})
 
     def test_a_letter_of_a_person_has_only_its_name(self):
         """One letter as a command. The yes is for the name, it lets the letter in, and it holds for this run only."""
@@ -516,7 +552,7 @@ class Keys(Case):
         import allow
         seen, real = [], (allow.at_terminal, allow.sys)
         allow.sys = types.SimpleNamespace(stdin=types.SimpleNamespace(isatty=lambda: True), stdout=types.SimpleNamespace(isatty=lambda: True))
-        allow.at_terminal = lambda one, key, whole=None: seen.append(whole[0][9].strip()) or False
+        allow.at_terminal = lambda one, key, whole=None, out=None: seen.append(whole[0][9].strip()) or False
         try:
             self.hides(Allowed(self.top.name, begins=True), ["={start-1}", "Enter"], "hunter2x", lambda p, key: p.draw([(9, 5, "hunter2x"), (20, 5, "Delete")], (), (9, 13)) if key == "Enter" else p.write(key), [(3, 5, "Password:")], ("hunte",))
         finally:
@@ -552,8 +588,99 @@ class Keys(Case):
         with tempfile.TemporaryDirectory() as top:
             given, t = Allowed(top, 0.6), time.time()
             for key in ("F1", "F2", "F3"):
-                self.assertFalse(given.ask("s", key, "delete", [""], [0, 0]))
+                self.assertFalse(given.ask(dict(screen="s", word="delete", once=False, lines=[""], cursor=[0, 0]), key))
             self.assertLess(time.time() - t, 2)
+
+
+class Run(Case):
+    """A whole run of the learner, with everything that it writes and prints. Nobody may find a text of a person in any of it."""
+
+    GIVEN = ("hunter2x", "sesame44", "rosebud77")
+
+    def run_it(self, react, show):
+        import allow
+        top = pathlib.Path(self.top.name).resolve()
+        (top / "given").mkdir(), (top / "given/A.DBF").write_bytes(b"x")
+        self.programs = []
+
+        class Each(InProcess):
+            """Every copy is a program of its own, in a folder of its own."""
+
+            def __init__(hands, folder, out, *private):
+                out.mkdir(parents=True)
+                InProcess.__init__(hands, folder, out, *private)
+                hands.p = Program([(1, 5, "A program of a shop that does not exist. It is here for this one test only."), (3, 5, "Password:")], (), (3, 15), react())
+                self.programs.append(hands.p)
+
+        one.Hands = Each
+        a = types.SimpleNamespace(work=None, folder=top / "given", out=top / "out", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", name=None, language="en", fixes=None, layout=None, wait=0, unseen=0,
+                                  start=["=hunter2x", "Enter", "=sesame44", "Enter"], menu=["=rosebud77", "Enter"], show=show, answer=[])
+        said, real = io.StringIO(), one.SCREENS
+        one.SCREENS = True
+        try:
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                report = learn.once(a, top)
+        finally:
+            one.SCREENS = real
+        files = {str(p.relative_to(top)): p.read_bytes().decode("utf8") for p in top.rglob("*") if p.is_file()}
+        names = {pathlib.Path(n).name for n in files}
+        self.assertLessEqual({"report.json", "page.md", "learn.log", "trail.jsonl", "screens.txt"}, names)
+        for name, text in {**files, "the output": said.getvalue()}.items():
+            for secret in self.GIVEN:
+                for part in (secret, secret[:5], secret[-5:]):
+                    self.assertNotIn(part, text.lower(), name)
+        return report, files
+
+    @staticmethod
+    def program(stops=None):
+        """Three questions, one after the other. Each next screen says again what was typed. `stops`: it breaks off inside the third text."""
+        ask = ["Password:", "Your name:", "Department:"]
+
+        def new():
+            typed = [""]
+            return lambda p, key: react(typed, p, key)
+
+        def react(typed, p, key):
+            if key == "Enter" and len(typed) < 4:
+                typed.append("")
+                n, said = len(typed) - 1, " and ".join(typed[:-1])
+                lines = [(5, 5, f"Welcome {said.upper()}"), (7, 5, f"({typed[-2][3:]}) {typed[-2][:6]}")]
+                return p.draw([(3, 5, ask[n]), *lines] if n < 3 else [(1, 5, "The form"), *lines, (20, 5, "Delete this")], (), (3, 16) if n < 3 else (20, 4))
+            if len(key) == 1:
+                typed[-1] += key
+                if stops and len(typed) == 3 and len(typed[-1]) == stops:
+                    return p.draw([(9, 5, f"No department {typed[-1]}"), (10, 5, "Not rosebud77 either"), (20, 5, "Delete all")], (), (20, 4))
+            p.write(key)
+
+        return new
+
+    def test_three_texts_stand_in_no_file_and_in_no_line(self):
+        report, files = self.run_it(self.program(), [])
+        self.assertFalse(report["published"])
+        self.assertIn("The form", "".join(files.values()), "the run really came that far")
+        self.assertEqual(self.programs[0].letters()[: sum(map(len, self.GIVEN))], "".join(self.GIVEN))
+
+    def test_a_stop_in_the_middle_of_a_text(self):
+        report, files = self.run_it(self.program(stops=6), [])
+        self.assertFalse(report["published"])
+        self.assertIn("No department", "".join(files.values()), "the screen of the stop stands in the files")
+        self.assertTrue(self.programs[0].letters().endswith("rosebu"), "and nothing more went in")
+
+    def test_an_old_value_without_a_source_is_private_too(self):
+        """Every way that a text goes in says whether we invented it. Only that counts, and another copy knows it at once."""
+        p = Program([(3, 5, "Customer:"), (20, 5, "Help")], [[3, 15, 10]], (3, 15))
+        private = Out(one.Brain)
+        c = self.copy(p, private=private)
+        c.begin([3, 15, 10])
+        c.type([3, 15, 10], "Marlowe", ours=False)
+        c.note("stopped", why="waited for MARLOWE")
+        private.write(pathlib.Path(self.top.name) / "report.json", dict(tries=[dict(stoppedAt=dict(line="Marlowe Delete"))]))
+        other = self.copy(Program([(5, 5, "Marlowe was here")]), private=private)
+        other.note("stopped", why="the line Marlowe was here")
+        self.assertIn("Marlowe", p.text())
+        for path in pathlib.Path(self.top.name).rglob("*"):
+            if path.is_file():
+                self.assertNotIn("marlo", path.read_text("utf8").lower(), path.name)
 
 
 class NotTaken(Case):

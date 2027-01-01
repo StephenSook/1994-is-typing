@@ -496,3 +496,16 @@ fn a_password_can_have_a_drawn_cursor_behind_its_stars() {
     assert!(go("**\u{2588}", "M").is_err(), "more stars than letters");
     assert!(go("*x\u{2588}", "MA").is_err(), "that is no star");
 }
+
+/// A box that is filled with a sign keeps its name while a text goes in, so a person is asked once and not for each letter.
+#[test]
+fn one_yes_holds_for_every_letter_of_a_text() {
+    let place = (9, 16, 4);
+    let show = |shown: &str| at(screen(&[(24, 2, "DEL-delete"), (9, 5, "Number"), (9, 16, shown)]), place);
+    let (empty, one) = (show("____"), cursor(show("7___"), 9, 17));
+    let name = |f: &Frame, going| finder::learn::danger::screen(f, &table(), &Around::default(), going).0;
+    assert_eq!(name(&empty, None), name(&one, Some((place, Some(&empty)))));
+    let mut more = one.clone();
+    more.cells[9 * 80 + 30] = b'!';
+    assert_ne!(name(&empty, None), name(&more, Some((place, Some(&empty)))));
+}

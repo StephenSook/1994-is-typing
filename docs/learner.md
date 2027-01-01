@@ -1,6 +1,8 @@
 # The learner
 
-The learner looks at one form of an old program and writes down how to fill it. It works on copies in closed containers without a network. The shop's own files are never touched.
+The learner looks at one form of an old program and writes down how to fill it.
+
+**What protects the shop is the copy.** Every run works on a throw-away copy of the files, in a closed container without a network. The shop's own files are never touched. When the learner presses a wrong key, it breaks a copy. All the rules about keys below come after that. They keep the copies useful, and nobody should trust them with real files.
 
 ```
 ./scripts/learn programs/sccv --run "set CLIPPER=F40;SCCV.EXE" --letters 860 \
@@ -43,6 +45,7 @@ The learner asks one question at a time. Each question takes an answer: on the c
 | Where does the program keep a box? | The name of the column, or `nowhere` |
 | Which letters does the shop use? | A table, like `860` |
 | Which keys show a saved record? | The same as `--show` |
+| Which of these keys may the learner press? | `python3 -B learn/allow.py <private folder>` shows each screen and asks for each key |
 
 Some programs ask for a name before they show a record. Then `--show` names the box: `={last-name}` types what the saved record holds in the box `last-name`. When that value fills its place, the program goes on by itself, and an `Enter` after it stays out.
 
@@ -59,11 +62,21 @@ Some programs ask for a name before they show a record. Then `--show` names the 
 
 The record needs one column that names it. A number that the program gives out itself comes first, because nobody typed it. Then comes a typed column. A name is a weak choice, because two people can have the same one.
 
-A form is published only when all ten records land and the bad one is refused.
+A form is published only when all ten good records land and the bad one is kept out.
 
-The refusal has its own proof. The wrong value must have gone into its own box. Then the box did not take it, or the program stayed there, or our check found no such record in the file. A run that stopped somewhere else, or broke, proves nothing. The same holds when nobody could read the file after that. Then no form is written. The page that learns in the browser asks the same rule. The report keeps the reason, like `its box did not take letter 1 of 5`.
+### What became of the bad record
 
-A row with only some of the typed values is not called a record. It helps to find the way, and the checker decides.
+One function in Rust decides this, on our computer and in the browser page. It gets the raw things: the files before, the files after, every screen with the key between them, and where each typed letter came from. It gets no opinion of the learner. Its answers are:
+
+| Answer | When | Form |
+|---|---|---|
+| Refused | The wrong value was typed into its own box. Every table was read whole before and after. No row is new, and none is changed. | can be written |
+| Kept out, but unfinished | The checker finds no such record, but a new row stayed in the file. The report names its columns. | can be written, and the page says it |
+| Saved | The bad value stands in a living row | never |
+| An old row changed | Any row that was there before is another one now | never |
+| Nobody can say | A file could not be read, or the value never came to its box | never |
+
+@DHPOS@
 
 ## Saved
 
@@ -71,17 +84,29 @@ A record is saved when three things are true:
 
 - The checker in `crates/check` finds one new living row. A row with the deleted mark is no record.
 - Each stored value is the typed one. Marks and capitals that the program adds are listed.
-- The old program shows the record after a new start.
+- The old program shows the record after a new start. Each value must stand in its place on a screen after that start, and nobody typed it in that run. The value that finds the record proves nothing by itself: at least one other box must come from the program.
+
+Only the checker says "saved". Each value of a try is looked for in one file, in one box, for one record.
 
 ## Keys and questions
 
-All keys go through one function in Rust. It knows the words for delete, post, close, purge, print and format in the languages of our programs. Such a key is not pressed.
+All keys go through one function in Rust, on our computer and in the browser page. Nobody can read every screen right, so it does not try to. Its rule is short:
 
-It finds the name of a key and the words beside it: `F2=Delete`, `<F2> Delete`, `Delete <F2>`, `Delete record<F2>`. When a line can be read in two ways, both keys are stopped. Tests ask this for every key that our hands and the browser page can send. It does not see a danger that stands on another line than its key, or a name of a key that it does not know.
+- It looks for a word like delete, post, close, purge, print or format, in the languages of our programs, anywhere on the screen. Colour, frames, brackets and spaces between the letters do not matter.
+- When such a word stands there, only Esc, Tab and the arrows go in. They move or leave.
+- Every other key needs a person who says yes to this key on exactly this screen. One other letter, one other colour or another place of the cursor makes it another screen. Our own values in their boxes and the digits of a clock do not count.
 
-A question gets Yes only when its own words are harmless and nothing near it is dangerous. For words that we do not know, the learner presses nothing. A person must read the whole question.
+It does not try to find out which key the word belongs to. So it asks too often. `@ASKS@`
 
-This part and the next two hold for the learner that runs on our computer. The page that learns in the browser is weaker: it asks the gate only before the first letter of a text, and it does not ask for the proof of the box. It works on a practice copy only.
+The yes and the no stand in `allowed.json` in the private folder. `python3 -B learn/allow.py <private folder>` shows each open screen and asks. With `--wait <seconds>` the learner waits for that answer. Without an answer it does not press the key, and the report says which keys are open. Nobody can say yes to all at once.
+
+Some screens can show a text that a person typed on the way, like a password. A yes for such a screen holds for one run only, and for this screen with every cell as it was. The next run asks again. The same is true for a key that is such a text.
+
+On the browser page nobody can allow a key. There such a word stops the copy.
+
+What it does not see: a word that is broken over two lines, a word that it does not know, and a danger that has no word on the screen.
+
+A question gets Yes only when its own words are harmless. For words that we do not know, the learner presses nothing. A person must read the whole question.
 
 Text goes only into a proven box of the form. The lit line of a menu looks like a box, and one letter there can start "delete all". So the same gate asks for proof before each text:
 
@@ -89,15 +114,13 @@ Text goes only into a proven box of the form. The lit line of a menu looks like 
 - The program did not wait in this place before the form opened, and no words of an earlier screen stand there.
 - After a file changed, the place must have been in the form from its first moment.
 - When words stand in the place, the cursor must walk inside them. The bar of a menu jumps.
-
-- No words in front of the place ask for a choice, no list of keyed lines like `2. Delete` stands on the screen, and no open question. The colour of these words does not matter. A keyed line counts as a box of the form only when a real box stands behind its words.
-- The first letter must not be the letter of a dangerous line, like the `D` of `D. Delete all`.
+- No words in front of the place ask for a choice, and no question is open. The colour of these words does not matter.
 
 Without proof nothing is sent, and the form ends there.
 
 ### One rule for each letter
 
-Each letter goes in only after the whole screen was compared with the one that the gate said yes to, box included. After each letter the box must show exactly what was typed so far, as typed or in capitals, or the text stops.
+Each letter goes in only after the whole screen was compared with the one that the gate said yes to: every cell, every colour and the cursor, also where a clock runs. When anything differs, the gate is asked again. After each letter the box must show exactly what was typed so far, as typed or in capitals, or the text stops.
 
 - Fill, printed marks and the zeros of a number do not count. An old value may still stand behind the letters.
 - Beside the box only a number may change, like a sum that runs along. The digits and marks of a clock may change too. A letter never may.
@@ -116,22 +139,31 @@ The buffer cannot tell a key that was read from one that the program threw away.
 
 ### What the gate leaves out on purpose
 
-The gate knows no meaning. It cannot tell a menu that it never saw, with an empty lit place and no words that ask for a choice or name a key, from a box. There one letter can go in.
+The gate knows no meaning. It cannot tell a menu that it never saw, with an empty lit place, from a box, when no dangerous word and no words that ask for a choice stand on it. Lines like `1. New` do not stop it. There one letter can go in, into the copy.
 
 Some honest forms stay closed, because a repair would make the gate weaker:
 
 - A form that writes a file after the first boxes and then draws new ones. Nobody can tell them from the screen after a save.
 - A yes or no as the last box, and a label with a question mark, like `Paid?`. They look like a last question.
-- A form beside two or more keyed lines, and a value whose first letter starts a dangerous line on the same screen.
 - A box where letters blink.
 - A date with `-` or `.` in a date column. The checker and the map know only `/`.
 - A text with its length in front and old letters behind it, as Turbo Pascal can leave them. The checker wants zeros there. Our second program failed on this first, and now it writes zeros.
 
 ## Private first
 
-The result is private to the shop. It can hold words from the shop's book, and nobody cleans it. The folder is for one user only, and it is never in the repo. The files are exactly what was tested: they have the same hash.
+The result is private to the shop. It can hold words from the shop's book, and nobody takes them out. The folder is for one user only, and it is never in the repo. The files are exactly what was tested: they have the same hash.
 
 A text that a person gave to type can be a password. The map holds a name for it, like `{start-1}`. The program that types must put the real text there. One letter stays in the map only when the menu shows that letter.
+
+Two kinds of text are private: every text that a person gave, and every old value of the shop that the learner typed again. The learner hides them in all that it writes and prints: the report, the logs, the list of keys and the errors. All of that goes through one place, `learn/out.py`, and a test fails when another file writes or prints by itself. `form.json` and `map.json` may not be changed after the test. So when a private text of three or more letters stands in one of them, the learner writes neither.
+
+How much is hidden depends on the length:
+
+- Three letters or more: every word that holds the text, also in capitals or cut off. Inside another word, four letters in a row are enough.
+- Two letters: only where they stand as a word of their own.
+- One letter: it is not looked for, because the gaps would tell which letter it is. Its place on the screen is hidden. As a key it has only its name.
+
+It cannot hide a text that the program broke over two lines, or that it changed into something else in another place. The copies of the program's own files hold what the program saved there. At the terminal the person sees the whole screen. So the folder stays private.
 
 For a real shop, never write such a text on the command line. Every program on the computer can read it there, and the shell keeps it. Write `ask` in its place:
 

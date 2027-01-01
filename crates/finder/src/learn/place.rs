@@ -50,8 +50,8 @@ pub struct Text {
 #[serde(rename_all = "snake_case", tag = "kind", content = "why")]
 pub enum No {
     /// This dangerous word stands on the screen, and no person allowed this key here. `screen` is the name of exactly this screen. `lines` and
-    /// `cursor` are for the list of open keys: what a person typed is hidden there.
-    Allow { word: String, screen: String, lines: Vec<String>, cursor: (usize, usize) },
+    /// `cursor` are for the list of open keys: what a person typed is hidden there. `once`: the name holds for this run only.
+    Allow { word: String, screen: String, once: bool, lines: Vec<String>, cursor: (usize, usize) },
     /// The key answers this question, and no person read it yet.
     Question(String),
     /// The form is over, and this place belongs to another screen.
@@ -85,10 +85,10 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
     }
     if let Some((t, (before, typed))) = text.and_then(|t| t.typed.as_ref().map(|f| (t, f))) {
         next_letter(before, frame, table, around, t, typed)?;
-        return asked(frame, table, press, around, Some(t.at), true);
+        return asked(frame, table, press, around, Some(t.at), Some(Some(before)));
     }
     let in_box = matches!(press, Press::Typed(_)) || matches!(press, Press::Key(k) if k == "Enter");
-    asked(frame, table, press, around, text.filter(|_| in_box).map(|t| t.at), false)?;
+    asked(frame, table, press, around, text.filter(|_| in_box).map(|t| t.at), None)?;
     match (press, text) {
         (Press::Typed(_), None) => unknown("nobody proved the place"),
         (Press::Typed(_), Some(t)) if t.given => given(frame, table, t.at),
@@ -109,13 +109,15 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
 }
 
 /// Does this key need a person first: for a dangerous word, or for a question that nobody read? `going`: a text of ours is going into the place
-/// `at`, and it shows nothing else. Before that, what stands there counts like all the rest.
-pub fn asked(frame: &Frame, table: &Table, press: &Press, around: &Around, at: Option<At>, going: bool) -> Result<(), No> {
-    let ours = at.filter(|_| going);
-    if let Some(word) = danger::needs_a_yes(frame, table, press, around, ours) {
+/// `at`, and it shows nothing else, with the screen before it when that is known. Before that, what stands there counts like all the rest.
+pub fn asked(frame: &Frame, table: &Table, press: &Press, around: &Around, at: Option<At>, going: Option<Option<&Frame>>) -> Result<(), No> {
+    let ours = at.filter(|_| going.is_some());
+    let text = ours.zip(going);
+    if let Some(word) = danger::needs_a_yes(frame, table, press, around, text) {
         let shown = around.private.frame(frame, table);
         let lines = (0..shown.rows).map(|r| shown.line(table, r)).collect();
-        return Err(No::Allow { word, screen: danger::screen(frame, table, around, ours), lines, cursor: shown.cursor });
+        let (screen, once) = danger::screen(frame, table, around, text);
+        return Err(No::Allow { word, screen, once, lines, cursor: shown.cursor });
     }
     let mut others = frame.clone();
     if let Some((r, c, n)) = ours {
