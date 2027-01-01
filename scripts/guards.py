@@ -81,6 +81,15 @@ def check_programs(root):
     return out, len(dirs)
 
 
+def check_screens(root):
+    """The iPhone screen tests run in parts that name their tests. A test with a new name would stop every part only on GitHub."""
+    at = root / "apps/ios/screens.py"
+    if not at.is_file():
+        return []
+    done = subprocess.run([sys.executable, str(at), "--list"], capture_output=True, text=True)
+    return [] if done.returncode == 0 and done.stdout.strip() else [f"apps/ios/screens.py: {(done.stderr or done.stdout).strip()[-300:] or 'names no test'}"]
+
+
 def check_history():
     log = sh("git", "log", "--format=%H%x00%B%x01")
     out = []
@@ -123,6 +132,18 @@ def selftest():
         red2 = any("LICENSE is missing" in x for x in check_programs(pathlib.Path(t))[0])
         print(f"program    changed file fails: {red}   missing licence fails: {red2}   good one passes: {green}")
         bad += not (red and red2 and green)
+    with tempfile.TemporaryDirectory() as t:
+        ios = pathlib.Path(t) / "apps/ios"
+        (ios / "UITests").mkdir(parents=True)
+        (ios / "screens.py").write_text((ROOT / "apps/ios/screens.py").read_text(encoding="utf-8"), encoding="utf-8")
+        for file in (ROOT / "apps/ios/UITests").glob("*.swift"):
+            (ios / "UITests" / file.name).write_text(file.read_text(encoding="utf-8"), encoding="utf-8")
+        green = not check_screens(pathlib.Path(t))
+        for file in (ios / "UITests").glob("*.swift"):
+            file.write_text(file.read_text(encoding="utf-8").replace("func test_delete_", "func test_erase_"), encoding="utf-8")
+        red = any("not there" in x for x in check_screens(pathlib.Path(t)))
+        print(f"screens    a renamed test fails: {red}   the tests of now pass: {green}")
+        bad += not (red and green)
     sys.exit(1 if bad else 0)
 
 
@@ -134,6 +155,7 @@ def main():
     for rel, text in files(staged):
         seen += 1
         problems += check_line_rules(rel, text)
+    problems += check_screens(ROOT)
     programs = 0
     if not staged:
         if seen < 10:
