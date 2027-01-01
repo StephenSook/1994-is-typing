@@ -18,12 +18,10 @@ import Testing
     print("RIGHTS runs \(runs) seen \(seen.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
     for (what, seeds) in bad.sorted(by: { $0.key < $1.key }) { Issue.record("\(what): \(seeds.count) runs, seeds \(seeds.prefix(12))") }
     guard runs >= 300 else { return }
-    for what in ["saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "damaged", "another state beside a damaged receipt", "unreadable",
+    for what in ["saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "asked before an answer", "said on the line", "another state in an answer", "damaged", "another state beside a damaged receipt", "unreadable",
                  "another person in the same shop", "picture of lower rights", "a no", "a no with the door under way", "values shown", "values hidden"] {
       #expect(seen[what, default: 0] > 0, "never happened: \(what)")
     }
-    // About one walk in a hundred has it. The stories have it each time.
-    if runs >= 3000 { #expect(seen["asked before an answer", default: 0] > 0 && seen["late against saved", default: 0] > 0, "never happened: asked before an answer") }
   }
 }
 
@@ -42,9 +40,11 @@ import Testing
 
   private(set) var seen: [String: Int] = [:]
   /// The disk has dice of its own, so the other steps of a walk stay as they were.
-  private var mishaps: Dice, spoils: Dice, denying: Dice, failures = 0, shaky = false
+  private var mishaps: Dice, spoils: Dice, denying: Dice, living: Dice, failures = 0, shaky = false
   /// The end of the walk, when nothing is damaged any more.
   private var calm = false
+  /// The last steps of the walk. Every question gets its answer now.
+  private var ending = false
   private var dice: Dice, steps = 0, broken: String?, counter = 0, looked = ""
   private let talk: Bool, folder = FileManager.default.temporaryDirectory.appending(path: "1994-rights-" + newNumber()), timers = Timers(now: moment(LiveTests.aws.endsAt)! - 100_000)
   private var shops = Dictionary(uniqueKeysWithValues: names.map { ($0, Shop()) }), keys: [KeptShop] = []
@@ -68,7 +68,7 @@ import Testing
   private var who: String? { station.shop?.guestCredential }
   private func moved() { if who != about { (about, heard, rights, last, allowed, undos) = (who, [:], 0, (0, 0), nil, [:]) } }
 
-  init(_ seed: UInt64, talk: Bool) throws { (dice, mishaps, spoils, denying, self.talk) = (Dice(seed), Dice(seed ^ 0x1994), Dice(seed ^ 0x2027), Dice(seed ^ 0x403), talk); try start() }
+  init(_ seed: UInt64, talk: Bool) throws { (dice, mishaps, spoils, denying, living, self.talk) = (Dice(seed), Dice(seed ^ 0x1994), Dice(seed ^ 0x2027), Dice(seed ^ 0x403), Dice(seed ^ 0x94), talk); try start() }
   func clear() { fuse.blow(); for gate in held { gate.release() }; try? FileManager.default.removeItem(at: folder) }
   private func saw(_ what: String) { seen[what, default: 0] += 1 }
   private func say(_ text: @autoclosure () -> String) { if talk { print("  \(steps) " + text()) } }
@@ -122,7 +122,8 @@ import Testing
     // The shop that the question names. The phone can be in another one by the time that it gets here.
     let at = box["shop_id"]?.text ?? box["job"]?["shopId"]?.text ?? here ?? "", ends = ISO8601DateFormatter().string(from: timers.now + 90_000)
     moved()
-    let began = tick(), asked = timers.now, person = who
+    // The key in the question says who asks. The phone can have changed the shop since it was written.
+    let began = tick(), asked = timers.now, person = box["guest_credential"]?.text ?? who
     var answer: JobAnswer?, data = Data("null".utf8)
     switch path {
     case "open_guest_shop", "join_guest_shop":
@@ -130,7 +131,7 @@ import Testing
       if path == "join_guest_shop", let here, denying.chance(40) { (id, _) = (here, saw("another person in the same shop")) }
       return (json(GuestShop(shopId: id, guestCredential: "only-for-this-test-\(began)-" + id, endsAt: ends)), 200)
     case "door":
-      if denying.chance(30) {
+      if denying.chance(30), !ending {
         // The shop can say no to something else before the door has answered.
         let gate = Gate()
         doors += 1
@@ -163,6 +164,7 @@ import Testing
     case "read_job":
       answer = said(text("job_id"), at)
       if let old = answers[text("job_id")]?.randomElement(using: &dice), dice.chance(25) { saw("old answer"); answer = old }
+      else if let now = answer, !calm, now.job.stateVersion > 1, living.chance(10) { saw("another state in an answer"); answer?.job = another(now.job) }
     case "find_records":
       if denies {
         (denies, _) = (false, saw(doors > 0 ? "a no with the door under way" : "a no"))
@@ -279,11 +281,33 @@ import Testing
       (last, shown) = ((shot.headRev, shot.eventNo), shown + 1)
       for job in shot.jobs { hint(job) }
       if Int(socket.door.token.split(separator: "-").last!)! > no { allowed = timers.now }
+      pictured = socket
     }
     say("picture r\(shot.rightsVersion) \(shot.jobs.map { "\($0.id.prefix(4)) \($0.state) \($0.stateVersion)" })")
     socket.say(LiveEvent(shopId: at, fence: 7, seq: seq, body: .snapshot(shot)))
     if low { saw("picture of lower rights"); if socket.closed == 0 { fail("G a line that brought lower rights stays") } }
   }
+  /// Something else under the same version.
+  private func another(_ job: JobInSnapshot) -> JobInSnapshot {
+    JobInSnapshot(id: job.id, kind: job.kind, state: job.state == .saved ? .undone : .refused, stateVersion: job.stateVersion, receiptTooLarge: spoils.chance(50) ? true : nil)
+  }
+  /// The phone has the newest picture, and the line says what happens next.
+  private func says(_ at: String) async {
+    guard let socket, socket.closed == 0, pictured === socket, let shop = shops[at], last == (shop.head, shop.eventNo), station.page?.needSnapshot == false else { return }
+    moves(at)
+    last = (shops[at]!.head, shops[at]!.eventNo)
+    for job in shops[at]!.jobs.values.sorted(by: { $0.id < $1.id }) where job != shop.jobs[job.id] {
+      let whole = full(job, at)
+      saw("said on the line")
+      hint(whole)
+      if Int(socket.door.token.split(separator: "-").last!)! > no { allowed = timers.now }
+      seq += 1
+      socket.say(LiveEvent(shopId: at, fence: 7, seq: seq, body: .job(.init(headRev: shops[at]!.head, job: whole))))
+      await rest()
+    }
+  }
+  /// The line whose picture counted.
+  private weak var pictured: FakeSocket?
   private func now(_ at: String) -> LiveEvent.Snapshot {
     let shop = shops[at]!
     return .init(headRev: shop.head, eventNo: shop.eventNo, rightsVersion: shop.rights, power: .on, paused: false, jobs: shop.jobs.values.sorted { $0.id < $1.id }.map { full($0, at) })
@@ -320,6 +344,7 @@ import Testing
       denies = false
       return
     }
+    if living.chance(30) { await says(at) }
     switch dice.roll(18) {
     case 0, 1: await writes()
     case 2: await changes()
@@ -340,7 +365,7 @@ import Testing
       var shot = now(at)
       guard let i = shot.jobs.indices.randomElement(using: &dice), shot.jobs[i].stateVersion > 1 else { return }
       saw("torn")
-      shot.jobs[i] = JobInSnapshot(id: shot.jobs[i].id, kind: shot.jobs[i].kind, state: shot.jobs[i].state == .saved ? .undone : .refused, stateVersion: shot.jobs[i].stateVersion, receiptTooLarge: spoils.chance(50) ? true : nil)
+      shot.jobs[i] = another(shot.jobs[i])
       if shot.jobs[i].receiptTooLarge == true { saw("another state beside a damaged receipt") }
       picture(at, shot)
     case 11, 12:
@@ -484,6 +509,7 @@ import Testing
   }
   /// At the end a newer version comes for every entry, and every one of them counts.
   private func ends() async {
+    ending = true
     holds = false
     await storage.stumble(at: nil)
     for gate in held { gate.release() }
@@ -503,6 +529,8 @@ import Testing
     calm = true
     shows(at)
     await rest()
+    // Somebody has the list open, and an entry that was kept in the last step is in it too.
+    for entry in station.mine { station.shows(row: entry.id, true) }
     // An entry that is asked about waits for an answer, and the shop can give an old one first.
     for _ in 0..<40 where station.mine.contains(where: { [.refreshing, .checking].contains(station.said($0.id).status.name) }) {
       await time()

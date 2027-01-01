@@ -42,12 +42,13 @@ import Testing
   }
 
   @Test(arguments: [200, 403]) func an_answer_from_the_session_before_says_nothing_in_the_same_shop(status: Int) async throws {
-    let world = try World(), gate = Gate(), before = world.server.answer, shop = world.guest.shopId, id = newNumber()
+    let world = try World(), gate = Gate(), second = Gate(), before = world.server.answer, shop = world.guest.shopId, id = newNumber()
     try await world.station.openGuestShop()
     world.snapshot()
     world.server.answer = { call in
       switch call.path {
       case "read_job":
+        if world.server.paths.filter({ $0 == "read_job" }).count > 1 { await second.wait(); throw URLError(.notConnectedToInternet) }
         await gate.wait()
         return status == 200 ? (json(JobInSnapshot(id: id, kind: .add, state: .typing, stateVersion: 3), shop: shop), 200) : (Data("{}".utf8), status)
       case "join_guest_shop": return (json(GuestShop(shopId: shop, guestCredential: "another-person-of-this-test-1994", endsAt: world.guest.endsAt)), 200)
@@ -58,11 +59,15 @@ import Testing
     await until { world.server.paths.contains("read_job") }
     try await world.station.join("s" + newNumber())
     #expect(!world.station.mayShow, "nobody confirmed anything for the person who is here now")
+    // The one who is here now asks too. Its question must not get the number, and so the answer, of the one before.
+    Task { try? await world.station.read(newNumber()) }
+    await until { world.server.paths.filter { $0 == "read_job" }.count == 2 }
     if status == 403 { world.snapshot() }
     let lines = world.sockets.count
     gate.release()
     for _ in 0..<200 { await Task.yield() }
     #expect(world.station.mayShow == (status == 403) && world.station.job(id) == nil && world.sockets.count == lines && world.sockets.last!.closed == 0)
+    second.release()
   }
 
   @Test func a_line_whose_door_was_asked_before_the_no_is_not_opened() async throws {
