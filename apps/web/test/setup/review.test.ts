@@ -83,7 +83,7 @@ describe('damage that hid', () => {
     const v = new DataView(b.buffer);
     v.setUint16(24, 28, true);
     v.setUint32(60, 1024, true);
-    expect(program('A.EXE', b).kind).toBe('broken');
+    expect(program('A.EXE', b).kind).toBe('unchecked');
     // In an old program the list of places can lie over the same four bytes.
     v.setUint16(6, 10, true);
     for (let i = 0; i < 10; i++) v.setUint16(28 + 4 * i, 4 * i + 8, true);
@@ -93,11 +93,13 @@ describe('damage that hid', () => {
     const got = await look(change(sccv, 'CVBCLIEN.DBF', (b) => { const c = b.slice(0, -60); c[43] = 0; return c; }));
     expect(got.files[0]).toBe('damaged CVBCLIEN.DBF');
   });
-  it('M3: tables of which nothing is left are seen by the files that belong to them', async () => {
+  it('M3: tables of which nothing is left are named by the comparison with our copy', async () => {
     const files = change(change(alankar, 'ADDRESS.TRP', (b) => b.slice(0, 1)), 'CLIENT.TRP', () => new Uint8Array(0));
     const got = await look([...files, ['ALANKAR/OTHER.DBF', fileOf(sccv, 'CVBCLIEN.DBF')]]);
     expect(got.verdict).toBe(ONLY);
-    expect(got.files).toContain('maybe ADDRESS.TRP, CLIENT.TRP');
+    expect(got.all.find((f) => f.when === 'changed')?.values?.what).toBe('ADDRESS.TRP, CLIENT.TRP');
+    expect(got.files).toContain('unchecked CLIENT.FPT');
+    expect(got.files.join()).not.toMatch(/noTable|damaged/);
   });
   it('M4: the memo file of a table that has no row yet', async () => {
     const got = await look(without(sccv, 'CVBFORNE.DBT'));
@@ -105,7 +107,8 @@ describe('damage that hid', () => {
     expect(got.files).toContain('noMemo CVBFORNE.DBF');
   });
   it('M4: a memo file whose table is gone', async () => {
-    expect((await look(without(alankar, 'CLIENT.TRP'))).files).toContain('noTable CLIENT.FPT');
+    expect((await look(without(alankar, 'CLIENT.TRP'))).files).toContain('unchecked CLIENT.FPT');
+    expect((await look([...sccv, ['SCCV/LEFT.DBT', fileOf(sccv, 'CVREPAR.DBT')]])).files).toContain('noTable LEFT.DBT');
   });
   it('M5: a serial port in small letters, and in a start file of any size', async () => {
     for (const before of ['', 'REM\r\n'.repeat(60_000)]) expect((await look([...sccv, ['SCCV/START.BAT', bytes(`${before}mode com1:9600,n,8,1\r\n`)]])).said, String(before.length)).toContain('com1 (START.BAT)');
@@ -214,11 +217,11 @@ describe('any one file of a real program taken out, cut, swapped or blanked', ()
       expect(got.verdict, label).toBe(ONLY);
       const kind = /\.(EXE|DBF|TRP|NTX|CDX|DBT|FPT)$/.exec(one.name)?.[1];
       if (!kind) continue;
-      // What each check says that it sees. A cut inside the last page of an index, or behind the last block of a memo, is none of them.
-      const claims = one.kind === 'blank' || (one.kind === 'cut' && ['DBF', 'TRP', 'EXE'].includes(kind) && one.to!.length < whole(one.was, kind));
+      // What each check says that it sees. An index is none of them, and neither is a cut behind the last block of a memo.
+      const claims = !['NTX', 'CDX'].includes(kind) && (one.kind === 'blank' || (one.kind === 'cut' && ['DBF', 'TRP', 'EXE'].includes(kind) && one.to!.length < whole(one.was, kind)));
       if (!claims) continue;
       seen.named++;
-      const faults = JSON.stringify(got.all.filter((f) => ['damaged', 'maybe', 'cut', 'broken', 'tail'].includes(f.when)));
+      const faults = JSON.stringify(got.all.filter((f) => ['damaged', 'unchecked', 'broken', 'tail'].includes(f.when)));
       expect(faults, label).toContain(one.name);
     }
     expect(seen.named).toBeGreaterThan(20);
