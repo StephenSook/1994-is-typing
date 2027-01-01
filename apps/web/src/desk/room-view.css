@@ -38,7 +38,7 @@
 .under-room .tapes :is(button, a) { min-height: 48px; padding: 0; place-items: center stretch; text-align: center; }
 .under-room .tapes a { grid-column: 1 / -1; margin: 0; }
 .under-room .tapes a span { background: none; color: #ece5d3; box-shadow: none; }
-.under-room .tapes span { font-size: 24px; line-height: 40px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
+.under-room .tapes span { font-size: 24px; line-height: 40px; padding: 0 6px; white-space: normal; overflow-wrap: anywhere; }
 
 /* On its way between the room and the desktop the form keeps the frame of its phone. */
 .phone-slot[data-rides] { transform-origin: 0 0; will-change: transform; }
@@ -51,3 +51,8 @@
   [data-from-room] > .bar, [data-from-room] > .office { animation: desk-comes 150ms 270ms both; }
 }
 @keyframes desk-comes { from { opacity: 0; } }
+
+@media (forced-colors: active) {
+  .tapes button span, .tapes button:disabled span { color: ButtonText; background: ButtonFace; }
+  .tapes a span, .under-room .tapes a span { color: LinkText; background: Canvas; }
+}
