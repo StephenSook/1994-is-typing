@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Finding } from '../../src/extras/fit/verdict';
 import { Page } from '../../src/setup/Page';
 import { WALK } from '../../src/setup/shop';
+import { LISTED } from '../../src/setup/folder';
 import { say } from '../../src/setup/words';
 import { en } from '../../src/setup/words/en';
 import { fake, FakeWorker, folderWith, start, whole, type Asked } from './fake-reader';
@@ -127,21 +128,33 @@ it('H5: the time limit of a screen that was let go does not touch the next one',
   expect(aloud()).not.toContain('Our reader did not start');
   expect(rows('screen').join()).toContain('Runtime error 200');
 });
-it('a folder that the browser never finishes to list is given up, and what comes later is dropped', async () => {
+it('a folder that the browser never finishes to list is given up and named, and what comes later is dropped', async () => {
   show();
   vi.useFakeTimers();
   try {
     let give: (e: object[]) => void = () => { /* set below */ };
     const entry = { isFile: false, isDirectory: true, fullPath: '/SHOP', createReader: () => ({ readEntries: (done: (e: object[]) => void) => { give = done; } }) };
     fireEvent.drop(document.querySelector('.drop')!, { dataTransfer: { items: [{ webkitGetAsEntry: () => entry }], files: [] } });
-    await act(() => vi.advanceTimersByTimeAsync(WALK - 1));
+    await act(() => vi.advanceTimersByTimeAsync(LISTED - 1));
     expect(words('.note')).toBe('Reading...');
-    await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(words('.note')).toMatch(/^These files could not be read/);
-    await act(async () => { give([]); await vi.advanceTimersByTimeAsync(10); });
-    expect(words('.note')).toMatch(/^These files could not be read/);
     expect(fake.asked).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    // The reader gets the name of the folder, and so the sheet can say which one it was.
+    expect(fake.asked.map((a) => a.name)).toEqual(['/SHOP']);
+    await act(async () => { give([]); await vi.advanceTimersByTimeAsync(WALK); });
+    expect(fake.asked).toHaveLength(1);
   } finally { vi.useRealTimers(); }
+});
+it('the number of files counts files, and not a folder that was not listed to its end', async () => {
+  show();
+  const file = (name: string) => ({ isFile: true, isDirectory: false, fullPath: `/SHOP/${name}`, file: (done: (f: File) => void) => { done(new File(['x'], name)); } });
+  const shut = { isFile: false, isDirectory: true, fullPath: '/SHOP/OLD', createReader: () => ({ readEntries: (_: unknown, fail: (e: Error) => void) => { fail(new Error('locked')); } }) };
+  const lists: object[][] = [[file('A.EXE'), file('B.DBF'), shut], []];
+  const entry = { isFile: false, isDirectory: true, fullPath: '/SHOP', createReader: () => ({ readEntries: (done: (e: object[]) => void) => { done(lists.shift()!); } }) };
+  fireEvent.drop(document.querySelector('.drop')!, { dataTransfer: { items: [{ webkitGetAsEntry: () => entry }], files: [] } });
+  await settle();
+  await tell(fake.asked[0], { examined: { ...folderWith(whole).examined, n: 3 } });
+  expect(words('.said')).toContain('SHOP: 2 files');
 });
 it('a screen that cannot be read is said on the sheet', async () => {
   show();

@@ -4,13 +4,15 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { readScreen } from '../../src/extras/fit/screen';
 import { weigh } from '../../src/extras/fit/verdict';
 import type { Files } from '../../src/learn/rules';
 import * as checker from '../../src/local/checker/web.js';
 import { about, examine } from '../../src/setup/doctor';
-import { readAll, walk } from '../../src/setup/folder';
+import { walk } from '../../src/setup/folder';
 import { KNOWN } from '../../src/setup/known-lists';
 import { steadyRules } from '../../src/setup/readers';
+import { screen } from '../../src/setup/screens';
 import { UNOPENED } from '../../src/setup/shapes';
 import { change, crash, exe, fileOf, judge, readers, real, web } from './kit';
 
@@ -24,14 +26,7 @@ describe('a file that the browser cannot open', () => {
     expect(got.files.find((f) => f.startsWith('opened'))).toContain('CVBFORNE.DBF');
     expect(got.system).toEqual(['dos SCCV.EXE']);
     // It is there, so it is not missing. Nobody saw what is in it, so it is not another one, and the folder is not the same as ours either.
-    expect(got.all.filter((f) => f.point === 'known')).toEqual([]);
-  });
-  it('a memo file or a table is not missing because nobody can open it', async () => {
-    for (const name of ['CVBFORNE.DBT', 'CVBFORNE.DBF']) {
-      const got = await judge(shut(real('sccv'), name));
-      expect(got.files, name).toContain(`unread ${name}`);
-      expect(got.files.filter((f) => /^(noMemo|noTable|maybe)/.test(f)), name).toEqual([]);
-    }
+    expect(got.all.filter((f) => f.point === 'known')).toEqual([{ point: 'known', when: 'unchecked', values: { what: 'CVBCLIEN.DBF' } }]);
   });
   it('the program itself gets the first line and is named once, and nothing else is said about it', async () => {
     const got = await judge(shut(real('fluxo'), 'FCAIXA.EXE'));
@@ -53,17 +48,6 @@ describe('a file that the browser cannot open', () => {
 });
 
 describe('on the way in', () => {
-  const file = (name: string, read: () => Promise<ArrayBuffer>) => ({ path: `S/${name}`, file: Object.defineProperty(new File([], name), 'arrayBuffer', { value: read }) });
-  const fine = (n: number) => file(String(n), () => Promise.resolve(Uint8Array.of(n).buffer));
-  it('all others are read, in their order, and one without an answer does not hold them up', async () => {
-    const closed = file('SHUT', () => Promise.reject(new DOMException('locked', 'NotReadableError')));
-    const never = file('CLOUD', () => new Promise<ArrayBuffer>(() => { /* the cloud disk has no line */ }));
-    const got = await readAll([...Array.from({ length: 60 }, (_, n) => fine(n)), closed, never, { path: 'S/GONE' }, fine(7)], 50);
-    expect(got).toHaveLength(64);
-    expect(got.slice(0, 60).map(([, b]) => b[0])).toEqual(Array.from({ length: 60 }, (_, n) => n));
-    expect(got.filter(([, b]) => b === UNOPENED).map(([path]) => path)).toEqual(['S/SHUT', 'S/CLOUD', 'S/GONE']);
-    expect(got.at(-1)![1][0]).toBe(7);
-  });
   it('a dropped folder keeps the file, or the folder in it, that the browser does not hand over', async () => {
     const entry = (fullPath: string, more: object) => ({ isFile: true, isDirectory: false, fullPath, ...more }) as unknown as FileSystemEntry;
     const list = (fullPath: string, all?: FileSystemEntry[]) => entry(fullPath, { isFile: false, isDirectory: true, createReader: () => ({ readEntries: (done: (e: FileSystemEntry[]) => void, fail: () => void) => { if (all) done(all.splice(0)); else fail(); } }) });
@@ -76,7 +60,7 @@ describe('on the way in', () => {
 
 describe('a table that makes our fast reader break down', () => {
   const wasm = () => WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, 'src/learn/rules/watch_bg.wasm.pack')))));
-  it('is named, and with the spare reader all tables behind it are still read, and screens too', async () => {
+  it('is named, and with a fresh reader all tables behind it are still read, and screens too', async () => {
     // With the one reader that we had before, the table after it is lost as well.
     const old = await readers();
     const ask = (rules: typeof old, b: Uint8Array) => { rules.keep('t', 'cp437', [['T.DBF', b]]); return rules.ask('columns', { folder: 't', file: 'T.DBF', row: 1, typed: [] }).columns.length; };
@@ -94,15 +78,19 @@ describe('a table that makes our fast reader break down', () => {
     for (const name of ['CVBCLIEN.DBF', 'CVVPEC.DBF']) expect(one.find((f) => f.when === 'opened')?.values?.what).toContain(name);
     expect(one.some((f) => f.when === 'damaged')).toBe(false);
     expect(ask(rules, whole)).toBeGreaterThan(5);
-    // The same table again, and a twin of it, do not cost the spare one.
-    for (let i = 0; i < 2; i++) expect((await say(files)).find((f) => f.when === 'unread')?.values).toEqual({ what: 'CRASH.DBF, CRASH2.DBF' });
-    expect(ask(rules, whole)).toBeGreaterThan(5);
-    // Another one does. Then the checker alone reads the tables.
+    // However many of them there are, a fresh reader takes the place of each. Screens need it too.
     const other = crash();
     other[32] = 'M'.charCodeAt(0);
-    expect((await say([...real('sccv'), ['SCCV/CRASH3.DBF', other]])).find((f) => f.when === 'unread')?.values).toEqual({ what: 'CRASH3.DBF' });
-    expect(() => ask(rules, whole)).toThrow('our fast reader is gone');
+    for (let i = 0; i < 3; i++) expect((await say([...files, ['SCCV/CRASH3.DBF', other]])).find((f) => f.when === 'unread')?.values).toEqual({ what: 'CRASH.DBF, CRASH2.DBF, CRASH3.DBF' });
+    expect(ask(rules, whole)).toBeGreaterThan(5);
+    const keys = readScreen(Uint8Array.from('F1 Help\r\n', (c) => c.charCodeAt(0)));
+    if ('problem' in keys) throw new Error(keys.problem);
+    expect(screen(keys, rules)).toContainEqual(expect.objectContaining({ point: 'keys', when: 'some' }));
     const three = await say(real('sccv'));
     expect(three.map((f) => f.when)).toEqual(['opened']);
+  });
+  it('alone in its folder, it is not called a table of another kind', async () => {
+    const got = about(await examine([['S/A.EXE', exe()], ['S/CRASH.DBF', crash()]], steadyRules(await wasm()), checker, KNOWN));
+    expect(got.filter((f) => f.point === 'files').map((f) => f.when)).toEqual(['unread']);
   });
 });

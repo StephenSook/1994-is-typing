@@ -170,6 +170,9 @@ test('all of it works with the keyboard alone', async ({ page, browserName }) =>
   await expect(page.getByRole('button', { name: 'Take out the folder' })).toBeVisible();
   await page.keyboard.press(tab); // take out
   for (const name of ['S.C.C.V.', 'Fluxo de Caixa', 'DH Cash Register']) { await page.keyboard.press(tab); await expect(page.locator('.samples button', { hasText: name })).toBeFocused(); }
+  // On a phone the way to the answer comes next.
+  const jump = page.locator('.jump a');
+  if (await jump.isVisible()) { await page.keyboard.press(tab); await expect(jump).toBeFocused(); }
   await page.keyboard.press(tab); // choose text file
   for (let i = 0; i < 6; i++) { await page.keyboard.press(tab); await page.keyboard.press('Space'); }
   await expect(page.locator('.missing')).toHaveText('Still missing: \u2068Language\u2069');
@@ -404,3 +407,26 @@ for (const locale of ['fr', 'ru', 'ar']) {
     await context.close();
   });
 }
+
+test('on a phone a line under the folder tells the answer, and its link leads to the sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/setup/');
+  const jump = page.locator('.jump');
+  await expect(jump).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fluxo de Caixa' }).click();
+  await expect(jump).toContainText('Only a try can tell');
+  // It stands right there, and the page did not move by itself.
+  await expect(jump).toBeInViewport();
+  await expect(page.locator('#answer')).not.toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  const link = jump.getByRole('link', { name: 'The answer' });
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await noFaults(page);
+  await link.click();
+  await expect(page.locator('#answer')).toBeFocused();
+  await expect(page.locator('#answer')).toBeInViewport();
+  await expect(page.locator('.sheet .verdict')).toBeInViewport();
+  // Beside the sheet nobody needs it.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(jump).toBeHidden();
+});

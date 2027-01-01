@@ -65,8 +65,8 @@ it('a memo file or a table that our reader falls over is there, so nobody is tol
   const [table, memo] = [fileOf(shop, 'CVBFORNE.DBF'), fileOf(shop, 'CVBFORNE.DBT')];
   const go: Files[number] = ['SHOP/GO.EXE', exe()];
   // Without its memo file nobody can read all of this table either.
-  expect((await judge([go, ['SHOP/A.DBF', table], ['SHOP/A.DBT', bad]])).files).toEqual(['other', 'unread A.DBF, A.DBT']);
-  expect((await judge([go, ['SHOP/A.DBF', bad], ['SHOP/A.DBT', memo]])).files).toEqual(['other', 'unread A.DBF']);
+  expect((await judge([go, ['SHOP/A.DBF', table], ['SHOP/A.DBT', bad]])).files).toEqual(['unchecked A.DBF', 'unread A.DBF, A.DBT']);
+  expect((await judge([go, ['SHOP/A.DBF', bad], ['SHOP/A.DBT', memo]])).files).toEqual(['unchecked A.DBT', 'unread A.DBF']);
 });
 
 it('a memo file beside what may be left of its table does not lack one', async () => {
