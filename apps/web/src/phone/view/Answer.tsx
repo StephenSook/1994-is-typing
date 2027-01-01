@@ -2,6 +2,7 @@ import type { ReceiptView } from '@1994/contract';
 import type { ReactNode } from 'react';
 import type { PhoneModel } from '../../app/usePhone';
 import { PixelText } from '../../desk/PixelText';
+import { More } from '../../extras/More';
 import { oldWords } from '../../words';
 import { useWords } from '../../words/use';
 import { Cross, Slips, Tick } from './marks';
@@ -76,6 +77,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && button(t('buttonReload'), () => location.reload(), true)}
       {key === 'saved' && !sample && (entry.kind === 'add' || entry.kind === 'edit') && <Undo phone={phone} jobId={entry.id} />}
+      <More key={`more ${entry.id}`} phone={phone} />
     </div>
   );
 }

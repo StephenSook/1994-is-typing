@@ -1,6 +1,7 @@
 // The line to the old computer: the visitor's shop, the door, the socket and the entries that go out.
 // Loaded after the first screen. It writes what it hears into the one store and invents nothing.
 import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobInSnapshot } from '@1994/contract';
+import { watch } from '../extras/watch';
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
 import { eraseRows, openOutbox } from '../phone/outbox';
@@ -302,7 +303,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (over) job = null;
     const id = before && !over ? before.id : crypto.randomUUID();
     if (!job) {
-      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here, tried: true, taken: undefined, sample: undefined, noted: undefined, refused: undefined };
+      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, at: id === before?.id ? before.at : clock.now(), kind, of, shopId: here, tried: true, taken: undefined, sample: undefined, noted: undefined, refused: undefined };
       inThisShop(here);
       if (!session.remember(entry)) throw noRoom();
       mine();
@@ -338,6 +339,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (shop && stored && stored.shopId !== shop.shopId && now.get().link !== 'ended') leave();
   };
   window.addEventListener('storage', elsewhere);
+  const stopWatching = watch(now, session, form);
   window.addEventListener('online', connected);
   window.addEventListener('offline', disconnected);
   void start();
@@ -416,6 +418,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     },
     close() {
       closed = true;
+      stopWatching();
       cancel?.();
       cancelLook?.();
       window.removeEventListener('storage', elsewhere);

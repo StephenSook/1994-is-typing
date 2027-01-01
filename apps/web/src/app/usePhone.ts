@@ -107,7 +107,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   /** `rest` = the other numbers that these words had, when they are taken up again. `form` = they come from the form, which is empty then. */
   const post = (written: Mine, rest?: string[], form?: Draft) => {
     // A record that was opened knows its shop already. Everything else is for the shop that is here now.
-    const next = { ...written, shopId: written.shopId ?? here(), ...(rest && { heirs: [...rest, written.id] }) };
+    const next = { ...written, at: Date.now(), shopId: written.shopId ?? here(), ...(rest && { heirs: [...rest, written.id] }) };
     // First on this phone, then to the shop. So a phone that dies now has lost nothing. What it cannot keep goes nowhere, and the form stays.
     // The list comes first: an entry that is only there is seen, and one that waits also goes.
     if ((rest && !tellAll(session, next, next.heirs!)) || !session.remember(next) || !session.wait(next)) {

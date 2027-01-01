@@ -45,6 +45,8 @@ export interface Mine {
   row?: { key: string; rowVersion: number; seenHash: string };
   /** All of that record as it was opened, so that a refused change can go on where it was. */
   was?: Vals;
+  /** When the person tapped Save. */
+  at?: number;
   /** What the person saw on the old screen when the check could not tell. It is a note and changes nothing. */
   noted?: 'there' | 'missing';
 }

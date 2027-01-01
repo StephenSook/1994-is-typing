@@ -3,6 +3,7 @@ import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoP
 import { proofOf } from '../phone/match';
 import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
+import type { Tape } from '../extras/tape';
 import type { Mine } from '../session';
 
 export interface Now {
@@ -43,6 +44,10 @@ export interface Now {
   form?: Form;
   /** Entries that this browser has written down together with their receipt. */
   stored?: ReadonlySet<string>;
+  /** What this page saw while an entry was typed, once that is over. */
+  tapeOf?: (jobId: string) => Tape | undefined;
+  /** When the newest of the entries was written that this phone keeps no longer. */
+  gone?: () => number | undefined;
 }
 /** damaged = the kept book is not what was kept. elsewhere = another tab has it. broken = anything else, such as a file that did not come. */
 export type NotStarted = 'damaged' | 'open_elsewhere' | 'full' | 'closed' | 'broken';
