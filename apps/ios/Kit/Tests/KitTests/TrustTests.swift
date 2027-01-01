@@ -316,7 +316,7 @@ private let invitation = "abcd-1234"
     try await two.station.openGuestShop()
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: world.station.shop!.shopId))
+    form.open(Found(row: row, shopId: world.station.shop!.shopId, rights: 1))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
     await form.save()
     let first = try #require(form.shown)
@@ -420,8 +420,9 @@ private let invitation = "abcd-1234"
     let form = FormModel(two.station, reader: Reader(order: .dmy))
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: two.world.guest.shopId))
+    form.open(Found(row: row, shopId: two.world.guest.shopId, rights: 1))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
+    #expect(form.row == row, "the control")
     try await two.station.join(invitation)
     await form.save()
     try await Task.sleep(for: .milliseconds(20))
@@ -434,7 +435,7 @@ private let invitation = "abcd-1234"
     let form = FormModel(two.station, reader: Reader(order: .dmy))
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: two.world.guest.shopId))
+    form.open(Found(row: row, shopId: two.world.guest.shopId, rights: 1))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
     let usual = two.world.server.answer
     two.world.server.answer = { _ in (Data(), 404) }

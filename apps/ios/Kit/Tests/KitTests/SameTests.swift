@@ -362,6 +362,80 @@ import Testing
     picture(closed ? 2 : 4, rights: 2, [good])
     #expect(two.station.mine.first { $0.id == id }?.last == two.station.job(id) && two.said(id) == .saved)
   }
+  /// The rights of this person go up, also while the app is closed. Every copy of a record goes, in memory and on the disk: of an entry that
+  /// the shop has without a receipt, of one that waits on this phone, of the draft and of the open form. What the person typed stays.
+  @Test(arguments: [false, true]) func a_record_that_was_read_under_older_rights_goes_everywhere(closed: Bool) async throws {
+    let two = try Two(), secret = "HIDDEN STREET 9"
+    try await two.station.openGuestShop()
+    func picture(_ seq: Int, rights: Int, _ jobs: [JobInSnapshot] = []) {
+      two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + rights * 10 + seq, rightsVersion: rights, power: .on, paused: false, jobs: jobs)), seq)
+    }
+    picture(1, rights: 1)
+    // The network of this test answers at once. What the first picture starts on the disk goes first here, as it does on a phone.
+    _ = await two.station.draft()
+    var row = Recorded.read(RecordRow.self, "shapes/record-row")
+    row.values["address"] = secret
+    let rows = Rows(row)
+    two.instead["find_records"] = { _ in
+      guard let row = rows.row else { throw URLError(.timedOut) }
+      return (json([row]), 200)
+    }
+    let name = Form.sccvCustomer.fields.first { $0.key == "name" }!
+    func change(_ form: FormModel, _ to: String) async throws -> String {
+      form.open(try await two.station.find("customer", "MARIA")[0])
+      form.change(name, to: to)
+      await form.save()
+      return try #require(form.shown)
+    }
+    var form = FormModel(two.station)
+    let there = try await change(form, "ANN")
+    await two.taken(there)
+    two.instead["add_job"] = { _ in throw URLError(.timedOut) }
+    let waits = try await change(form, "BOB")
+    form.another()
+    form.open(try await two.station.find("customer", "MARIA")[0])
+    form.change(name, to: "EVE")
+    #expect(await form.hold())
+    #expect(two.station.mine.map { $0.record?.values["address"] } == [secret, secret] && two.world.onDisk(secret), "the control")
+    if closed {
+      try two.world.restart()
+      await two.station.begin()
+      form = FormModel(two.station)
+      await form.restore()
+      #expect(form.values["address"] == secret, "the control")
+    }
+    rows.row = nil
+    picture(closed ? 1 : 2, rights: 2)
+    await until { !two.world.onDisk(secret) && form.trouble != nil }
+    #expect(!two.world.onDisk(secret) && two.station.mine.allSatisfy { $0.record == nil } && two.station.mine.count == 2)
+    #expect(two.station.mine.first { $0.id == waits }?.send == ["name": "BOB"])
+    #expect(form.values == ["name": "EVE"] && form.row?.values.isEmpty == true && form.writing == .change && form.trouble == .failed)
+    await form.save()
+    #expect(form.shown == nil && form.trouble == .failed && two.station.mine.count == 2, "without the network nothing goes out")
+
+    (row.values["address"], row.rowVersion) = ("NEW STREET", 2)
+    rows.row = row
+    await form.save()
+    #expect(form.shown == nil && form.values["address"] == "NEW STREET" && form.values["name"] == "EVE", "the person sees the record first")
+    await form.save()
+    let sent = two.station.mine.first { $0.id == form.shown }
+    #expect(sent?.send == ["name": "EVE"] && sent?.row?.rowVersion == 1)
+
+    // "Change it" reads the record again too.
+    picture(closed ? 2 : 3, rights: 2, [JobInSnapshot(id: there, kind: .edit, state: .refused, stateVersion: 5, reason: "no")])
+    form.another()
+    await form.show(there)
+    rows.row = nil
+    form.changeIt()
+    await until { form.trouble != nil }
+    #expect(form.trouble == .failed && form.shown == there)
+    rows.row = row
+    form.changeIt()
+    await until { form.shown == nil }
+    #expect(form.values["address"] == "NEW STREET" && form.values["name"] == "ANN" && form.row?.rowVersion == 1)
+  }
+  /// What the shop finds. Nothing = no network.
+  @MainActor final class Rows { var row: RecordRow?; init(_ row: RecordRow?) { self.row = row } }
   @Test func an_old_answer_about_an_entry_on_its_way_ends_with_the_next_picture() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)

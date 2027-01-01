@@ -15,7 +15,8 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   public var values: Vals, send: Vals
   /// Set for a change of a record that was already there.
   public var row: Job.Row?
-  /// That record as it was opened, so that "Change it" goes on with the same record in the same version.
+  /// That record as it was opened, so that "Change it" goes on with the same record in the same version. It goes when the rights of this
+  /// person go up, and then "Change it" reads the record again.
   public var record: RecordRow?
   /// What the person saw on the old screen when the check could not tell. It is a note and changes nothing.
   public var noted: Noted?
@@ -51,18 +52,22 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
     if newest == job { lastAt = now }
     (last, lastRights) = (newest, newest.rights == 0 ? nil : newest.rights)
   }
-  /// What was read under older rights can hold what this person may no longer see. Only the state and its time stay. True when something went.
-  mutating func forget(under rights: Int) -> Bool {
-    guard var old = last, old.rights < rights, old.receipt != nil || old.reason != nil else { return false }
+  /// The rights went up, so what was read before can hold what this person may no longer see. What they typed stays.
+  mutating func letGo(under rights: Int) {
+    record = nil
+    forget(under: rights)
+  }
+  /// Of the last word of the shop only the state and its time stay.
+  mutating func forget(under rights: Int) {
+    guard var old = last, old.rights < rights, old.receipt != nil || old.reason != nil else { return }
     // For the contract a job without its receipt is one whose receipt nobody can read here, so the next answer of the same version counts.
     if old.receipt != nil { (old.receipt, old.receiptTooLarge) = (nil, true) }
     old.reason = nil
     last = old
-    return true
   }
 
   /// Can its words be changed or sent once more? What takes back another entry has no words of its own.
-  public var mayChange: Bool { kind == .add || (kind == .edit && record != nil) }
+  public var mayChange: Bool { kind == .add || (kind == .edit && row != nil) }
   /// What goes to the old program under this number. It never changes.
   func sameJob(_ other: Entry) -> Bool {
     kind == other.kind && formId == other.formId && formVersion == other.formVersion && row == other.row && send.count == other.send.count
@@ -112,6 +117,19 @@ public struct Draft: Codable, Sendable, Equatable {
   public var shopId: String?
   /// Set when the words were in an entry before.
   public var origin: Origin?
+  /// The rights went up: the boxes of the record go, and what the person typed stays.
+  mutating func letGo() { if let record { (values, self.record) = (record.typed(in: values), record.bare) } }
+}
+extension RecordRow {
+  /// Which record it is, without one box of it. It has to be read again before anything is done with it.
+  var bare: RecordRow {
+    var row = self
+    row.values = [:]
+    return row
+  }
+  var isBare: Bool { values.isEmpty }
+  /// Only what the person changed in these words.
+  func typed(in words: Vals) -> Vals { isBare ? words : words.filter { !same($1, values[$0] ?? "") } }
 }
 /// Everything about the entries at one moment, so that no two lists can speak about different ones.
 public struct Kept: Sendable {
@@ -120,6 +138,8 @@ public struct Kept: Sendable {
   public var moment = 0
   /// All places in the line, also those that nobody can read, and those of them that never went out.
   public var places = 0, fresh = 0
+  /// The rights of this person in this shop, as the last picture said.
+  public var rights = 0
 }
 public struct Failed: Sendable, Equatable { public let id: String?, body: Data, reason: String }
 public struct StorageError: Error { public let code: Int32 }
@@ -183,6 +203,7 @@ public actor Storage {
       CREATE TABLE IF NOT EXISTS unsent (place INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, shop TEXT, entry BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS mine (id TEXT PRIMARY KEY, at REAL NOT NULL, shop TEXT, entry BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS place (one INTEGER PRIMARY KEY CHECK (one = 1), shop TEXT NOT NULL, joined INTEGER NOT NULL, ends TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS rights (shop TEXT PRIMARY KEY, n INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS draft (one INTEGER PRIMARY KEY CHECK (one = 1), shop TEXT, words BLOB NOT NULL);
       """, nil, nil, nil)
     guard ready == SQLITE_OK else { throw StorageError(code: ready) }
@@ -288,6 +309,7 @@ public actor Storage {
     var kept = Kept(mine: try mine(), unsent: try unsent())
     kept.moment = reads
     guard let shop else { return kept }
+    kept.rights = try rights(shop)
     (kept.line, kept.places) = (try line(shop: shop), try count(shop: shop))
     kept.fresh = Int(try rows("SELECT count(*) FROM line WHERE shop = ? AND checking = ?", [.text(shop), .int(Step.new.rawValue)])[0].int(0))
     kept.failed = Dictionary(try failed(shop: shop).compactMap { one in one.id.map { ($0, one.reason) } }) { _, b in b }
@@ -339,22 +361,32 @@ public actor Storage {
     change(&entry)
     try run("UPDATE mine SET entry = ? WHERE id = ?", [.data(try JSONEncoder().encode(entry)), .text(id)])
   }
-  /// The rights of this person in each shop, as the last picture said.
-  private var rights: [String: Int] = [:]
-  /// Nothing that was read in this shop under older rights stays on the disk.
-  public func forget(shop: String, under rights: Int) throws {
-    self.rights[shop] = rights
-    let old = try mine().filter { var entry = $0; return entry.shopId == shop && entry.forget(under: rights) }
-    if old.isEmpty { return }
-    try inOneStep { for one in old { try change(one.id) { _ = $0.forget(under: rights) } } }
+  private func rights(_ shop: String) throws -> Int { try rows("SELECT n FROM rights WHERE shop = ?", [.text(shop)]).first.map { Int($0.int(0)) } ?? 0 }
+  /// The rights of this person in this shop went up. Every copy of a record of it goes, and every receipt, whatever became of the entry.
+  /// The number goes onto the disk in the same step, so when this fails the next start does it.
+  public func letGo(shop: String, under rights: Int) throws {
+    try inOneStep {
+      guard try place()?.shopId == shop else { return }
+      for one in try mine() where one.shopId == shop { try change(one.id) { $0.letGo(under: rights) } }
+      for var one in try unsent() where one.shopId == shop {
+        one.letGo(under: rights)
+        try run("UPDATE unsent SET entry = ? WHERE id = ?", [.data(try JSONEncoder().encode(one)), .text(one.id)])
+      }
+      if var draft = try draft(), draft.shopId == shop {
+        draft.letGo()
+        try run("UPDATE draft SET words = ?", [.data(try JSONEncoder().encode(draft))])
+      }
+      try run("INSERT OR REPLACE INTO rights VALUES (?, ?)", [.text(shop), .int(Int64(rights))])
+    }
     _ = try? rows("PRAGMA wal_checkpoint(TRUNCATE)", [])
   }
   /// The highest version stays, whatever comes late.
   private func write(news job: JobInSnapshot, _ at: Date) throws {
+    let now = try rows("SELECT n FROM mine JOIN rights ON rights.shop = mine.shop WHERE id = ?", [.text(job.id)]).first.map { Int($0.int(0)) } ?? 0
     try change(job.id) {
       $0.hear(job, at: at)
       // It can have been on its way to the disk while the rights changed.
-      _ = $0.forget(under: $0.shopId.flatMap { rights[$0] } ?? 0)
+      $0.forget(under: now)
     }
     // Whatever the shop says about it: it has it. So it waits for nothing here, and an earlier refusal was not the last word.
     for table in ["line", "failed"] { try run("DELETE FROM \(table) WHERE \(Self.number) = ?", [.text(job.id)]) }
@@ -387,7 +419,7 @@ public actor Storage {
     _ = try? rows("PRAGMA wal_checkpoint(TRUNCATE)", [])
   }
   private func wipe(_ shop: String) throws {
-    for table in ["line", "ids", "failed", "unsent", "mine", "draft", "place"] { try run("DELETE FROM \(table) WHERE shop = ?", [.text(shop)]) }
+    for table in ["line", "ids", "failed", "unsent", "mine", "draft", "place", "rights"] { try run("DELETE FROM \(table) WHERE shop = ?", [.text(shop)]) }
   }
 
   // MARK: The shop
@@ -433,7 +465,7 @@ public actor Storage {
 
   /// Everything on this phone is gone after this, also from the free pages of the file. `life` is the number of the life that begins now.
   public func forgetEverything(life: Int) throws {
-    try inOneStep { for table in ["line", "ids", "failed", "unsent", "mine", "draft", "place"] { try run("DELETE FROM \(table)", []) } }
+    try inOneStep { for table in ["line", "ids", "failed", "unsent", "mine", "draft", "place", "rights"] { try run("DELETE FROM \(table)", []) } }
     self.life = life
     // The rows are overwritten already. This only makes the file small again, and it needs room that a full phone does not have.
     try? run("VACUUM", [])

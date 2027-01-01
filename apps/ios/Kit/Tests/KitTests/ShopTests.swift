@@ -581,7 +581,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     let (world, form) = try await shopForm()
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: world.station.shop!.shopId))
+    form.open(Found(row: row, shopId: world.station.shop!.shopId, rights: 1))
     await form.save()
     #expect(form.nothingChanged && world.station.unanswered == 0)
     form.change(field(form, "city"), to: "")

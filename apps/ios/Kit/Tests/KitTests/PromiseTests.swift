@@ -138,9 +138,12 @@ import Testing
   @Test func a_search_result_opens_only_in_the_shop_where_it_was_found() async throws {
     let two = try Two()
     try await two.station.openGuestShop()
-    two.world.snapshot()
     let row = Recorded.read(RecordRow.self, "shapes/record-row")
     two.instead["find_records"] = { _ in (json([row]), 200) }
+    let early = try await two.station.find("customer", "MARIA")
+    #expect(two.station.shows(early[0]), "the control")
+    two.world.snapshot()
+    #expect(!two.station.shows(early[0]), "nobody knew the rights when it was asked for")
     let found = try await two.station.find("customer", "MARIA")
     let form = FormModel(two.station)
     form.open(found[0])

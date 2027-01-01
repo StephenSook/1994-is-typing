@@ -48,6 +48,28 @@ import Observation
     (self.station, self.form, self.program, self.reader, self.site, self.now) = (station, form, program, reader, site, now)
     self.numbers = numbers ?? JobNumbers()
     fields = form.fields(for: .guest)
+    station.onRaise.append { [weak self] in self?.letGo() }
+  }
+
+  /// The rights of this person went up, so the record that is open here goes. What the person typed stays, and the record is read again.
+  private func letGo() {
+    guard let row, !row.isBare else { return }
+    (values, self.row) = (row.typed(in: values), row.bare)
+    Task {
+      await hold()
+      await readAgain()
+    }
+  }
+  /// Reads the record that is open here again, with what the person typed on top. It stays the version that they opened, so the shop can
+  /// still tell when somebody else changed it. When nobody can be asked, the form says so and stays as it is.
+  private func readAgain() async {
+    guard let row, row.isBare else { return }
+    await run {
+      var now = try await self.station.again(self.form.id, .init(row))
+      guard self.row == row else { return }
+      (now.rowVersion, now.hash) = (row.rowVersion, row.hash)
+      (self.values, self.row) = (now.values.merging(self.values) { $1 }, now)
+    }
   }
 
   /// What is in the form at this moment: nothing, the words of a new entry, or a change of a record. A record never goes into another shop.
@@ -84,7 +106,8 @@ import Observation
     if same(next, before), same(next, raw) { return }
     // The first word tells the shop. When it is over, the words wait for the next one.
     if isEmpty { wordsShop = station.link == .ended ? nil : station.shop?.shopId }
-    values[field.key] = next
+    // A box that is empty because its record is not there is not one that the person emptied.
+    values[field.key] = next.isEmpty && row?.isBare == true ? nil : next
     if ask == field.key { ask = nil }
     (nothingChanged, doubt) = (false, false)
   }
@@ -99,6 +122,8 @@ import Observation
     doubt = false
     // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
     if station.link == .ended, wordsShop != nil { return await openShop() }
+    // The person sees the record before a change of it goes out.
+    if row?.isBare == true { return await readAgain() }
     if let bad = fields.first(where: { checked($0)?.problems.isEmpty == false }) {
       (ask, asks) = (bad.key, asks + 1)
       return
@@ -182,7 +207,9 @@ import Observation
   }
   /// The words from before the app was closed, in the shop where they were written.
   public func restore() async {
-    guard let draft = await station.draft(), isEmpty, shown == nil else { return }
+    let raises = station.raises
+    guard var draft = await station.draft(), isEmpty, shown == nil else { return }
+    if raises != station.raises { draft.letGo() }
     (values, row, wordsShop, replaces, origin, held) = (draft.values, draft.record, draft.shopId, draft.replaces, draft.origin, true)
   }
 
@@ -199,7 +226,18 @@ import Observation
     // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
     let unknown = station.link == .ended && entry.kind == .add && station.said(entry.id).status.name == .unsure
     guard unknown || station.isSurelyOver(entry.id) else { return }
-    fresh((entry.record?.values ?? [:]).merging(entry.values) { $1 }, row: entry.record, of: entry.kind == .edit ? entry.shopId : nil)
+    guard let row = entry.row, entry.record == nil else { return take(entry, entry.record, unknown) }
+    Task {
+      await run {
+        var now = try await self.station.again(entry.formId, row)
+        guard self.shown == entry.id, self.station.isSurelyOver(entry.id) else { return }
+        (now.rowVersion, now.hash) = (row.rowVersion, row.seenHash)
+        self.take(entry, now, false)
+      }
+    }
+  }
+  private func take(_ entry: Entry, _ record: RecordRow?, _ unknown: Bool) {
+    fresh((record?.values ?? [:]).merging(entry.values) { $1 }, row: record, of: entry.kind == .edit ? entry.shopId : nil)
     if unknown { origin = Origin(kin: entry.origin.kin, heirs: station.mayBeIn(entry.origin)); return }
     replaces = entry.id
     // This one is surely not in, and it goes off the list when the next one is kept.
