@@ -190,8 +190,10 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
      * browser has no room for all of it, and then everything is as it was.
      */
     join(shop: GuestShop): boolean {
-      const before = keptShop()?.shopId;
-      const marked = (e: Mine): Mine => (unsent(e) && !e.left && e.shopId !== shop.shopId ? { ...e, shopId: e.shopId ?? before ?? 'none', left: true } : e);
+      const old = keptShop();
+      // The page can be closed between two of these lines. An entry without a shop must not be one of an invited shop then.
+      const before = old?.joined ? 'none' : old?.shopId ?? 'none';
+      const marked = (e: Mine): Mine => (unsent(e) && !e.left && e.shopId !== shop.shopId ? { ...e, shopId: e.shopId ?? before, left: true } : e);
       const was = [waits.all(), last.all()] as const;
       if (!waits.change(marked) || !last.change(marked) || !write('shop', { ...shop, joined: true } satisfies KeptShop)) {
         write('waiting', was[0]);

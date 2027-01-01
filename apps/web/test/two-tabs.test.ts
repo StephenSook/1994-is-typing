@@ -69,6 +69,22 @@ it('a doubt that had no room stays until the shop answers, also when another tab
   expect(s.mine()[0]!.gone).toBeUndefined();
 });
 
+it('a page that is closed in the middle of a second invitation gives an entry without a shop to neither', () => {
+  const all = new Map<string, string>();
+  let writes = Infinity;
+  const open = () => openSession(() => storeOn(all, { setItem(n, v) { if (writes-- > 0) all.set(n, v); } }));
+  const first = open();
+  first.join(shop('theirs'));
+  first.remember(entry('1'));
+  first.wait(entry('1'));
+  writes = 1;
+  first.join(shop('others'));
+  writes = Infinity;
+  const next = open();
+  expect(next.joined()).toBe('theirs');
+  for (const e of [...next.waiting(), ...next.mine()]) expect(['theirs', 'others'], 'nobody wrote it for them').not.toContain(e.shopId);
+});
+
 it('two tabs that are the first ones in the same moment are one phone', () => {
   const all = new Map<string, string>();
   let b!: ReturnType<typeof openSession>;
