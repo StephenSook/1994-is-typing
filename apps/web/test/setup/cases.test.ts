@@ -94,6 +94,23 @@ describe('damage is named', () => {
     expect(at('PE\0\0', 128, (v) => { v.setUint32(128 + 248 + 16, 0, true); })).toBe('unsure');
     expect(at('PE\0\0', 128, (v) => { v.setUint32(128 + 40, 0x1200, true); })).toBe('unsure');
     expect(at('PE\0\0', 128, (v) => { v.setUint32(128 + 40, 0xfff, true); })).toBe('unsure');
+    // What the linker of Microsoft makes: lists, then names, then the parts in any order, and one part without bytes.
+    const parts = (v: DataView, ...all: [from: number, size: number][]) => { v.setUint16(128 + 28, all.length, true); for (const n of [36, 38, 40, 42, 4]) v.setUint16(128 + n, 64 + 8 * all.length, true); all.forEach(([from, size], i) => { v.setUint16(192 + 8 * i, from, true); v.setUint16(194 + 8 * i, size, true); }); };
+    const names = (v: DataView, from: number, size: number) => { v.setUint32(128 + 44, from, true); v.setUint16(128 + 32, size, true); };
+    expect(at('NE', 128, (v) => { parts(v, [40, 100], [32, 128], [0, 0]); names(v, 216, 40); })).toBe('windows');
+    expect(at('NE', 128, (v) => { parts(v, [40, 100], [32, 129], [0, 0]); })).toBe('unsure');
+    expect(at('NE', 128, (v) => { parts(v, [40, 100], [0, 5]); })).toBe('unsure');
+    expect(at('NE', 128, (v) => { parts(v, [12, 100]); })).toBe('unsure');
+    expect(at('NE', 128, (v) => { names(v, 200, 313); })).toBe('unsure');
+    expect(at('NE', 128, (v) => { names(v, 0, 5); })).toBe('unsure');
+    expect(at('NE', 128, (v) => { v.setUint16(128 + 6, 400, true); })).toBe('unsure');
+    // The same for PE: three parts in any order, the last one without bytes.
+    const three = (v: DataView, ...all: [from: number, size: number][]) => { v.setUint16(128 + 6, all.length, true); all.forEach(([from, size], i) => { v.setUint32(128 + 248 + 40 * i + 12, 0x1000 * (i + 1), true); v.setUint32(128 + 248 + 40 * i + 16, size, true); v.setUint32(128 + 248 + 40 * i + 20, from, true); }); };
+    expect(at('PE\0\0', 128, (v) => { three(v, [768, 256], [512, 256], [0, 0]); })).toBe('windows');
+    expect(at('PE\0\0', 128, (v) => { three(v, [768, 256], [512, 257]); })).toBe('unsure');
+    expect(at('PE\0\0', 128, (v) => { three(v, [512, 256], [0, 256]); })).toBe('unsure');
+    expect(at('PE\0\0', 128, (v) => { three(v, [511, 256]); })).toBe('unsure');
+    expect(at('PE\0\0', 128, (v) => { v.setUint32(128 + 84, 0, true); })).toBe('unsure');
     // Made for OS/2, and lists in the wrong order.
     expect(at('NE', 128, (v) => { v.setUint8(128 + 54, 1); })).toBe('unsure');
     expect(at('NE', 128, (v) => { v.setUint16(128 + 38, 70, true); })).toBe('unsure');

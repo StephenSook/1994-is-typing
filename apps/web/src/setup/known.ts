@@ -1,5 +1,7 @@
 // Is this a program that we tested ourselves? Its bytes tell, never its name. And what is not the same as in our copy of it?
 
+import { dosName } from './shapes';
+
 /** `files`: the name of each file that a shop has, in capitals, and its hash. `start`: the one that starts the program. */
 export interface Known { name: string; start: string; files: ReadonlyMap<string, string> }
 export interface Compared { name: string; lacks: string[]; changed: string[] }
@@ -14,7 +16,7 @@ export async function compare(me: Near, near: Near[], known: readonly Known[]): 
   const out: Compared = { name: ours.name, lacks: [], changed: [] };
   for (const [file, hash] of ours.files) {
     // Each file with this name, for two can stand there as A.DAT and a.dat. A shop may have given the program file another name.
-    const here = near.filter((f) => f.name.toUpperCase() === file);
+    const here = near.filter((f) => dosName(f.name) === file);
     if (!here.length && file !== ours.start) out.lacks.push(file);
     for (const f of here) if (await sha(f.bytes) !== hash) out.changed.push(f.path);
   }

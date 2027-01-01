@@ -4,7 +4,10 @@
 const latin = new TextDecoder('latin1');
 const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 export const base = (path: string) => path.split('/').at(-1)!;
-const kindOf = (path: string) => /\.([^.]*)$/.exec(base(path).toUpperCase())?.[1] ?? '';
+/** A name as DOS compares it. Only a to z: JavaScript would make MASS out of Maß too. A letter with an accent stays as it is, so at worst a file
+    counts as missing. */
+export const dosName = (name: string) => name.replace(/[a-z]/g, (c) => c.toUpperCase());
+const kindOf = (path: string) => /\.([^.]*)$/.exec(dosName(base(path)))?.[1] ?? '';
 
 /** The kinds of dBase table, by their first byte. Our reader knows some of them. The others are named as another kind. */
 export const KINDS = [0x03, 0x04, 0x30, 0x43, 0x63, 0x83, 0x8b, 0xcb, 0xf5, 0xfb];
@@ -130,8 +133,18 @@ const EXTENDER = /DOS\/4GW?|DOS\/16M|DPMI16BI|PMODE\/W|CWSDPMI|Phar Lap/;
 /** `broken`: a part of it is not there, or its head lies. `unsure`: it has the letters of a second head, but not a whole one. `com`: it has no head, so nobody can see if it is whole. */
 export interface Program { text: string; kind: 'dos' | 'windows' | 'above' | 'com' | 'unsure' | 'broken'; needs: number; packed: boolean; tail: boolean }
 
-/** A new kind of program has a second head. Its two letters alone can stand anywhere, so every place and size in it has to fit
-    in the file. For Windows, one of its parts also has to hold bytes, and the first step of the program stands in that one. */
+/** Do these parts stand behind `from`, in any order, none over another, and all inside the file? One without bytes has no place to check. */
+function apart(parts: { from: number; size: number }[], from: number, end: number): boolean {
+  for (const part of parts.filter((p) => p.size).sort((a, b) => a.from - b.from)) {
+    if (part.from < from) return false;
+    from = part.from + part.size;
+  }
+  return from <= end;
+}
+
+/** A new kind of program has a second head. Its two letters alone can stand anywhere.
+    We say Windows only when the second head agrees with itself and with the file in every place that we read. A file built by hand so that it does
+    agree is a program for Windows to us too. */
 function secondHead(v: DataView, text: string, at: number): 'windows' | 'above' | 'unsure' | undefined {
   const end = v.byteLength;
   if (at + 64 > end) return;
@@ -142,16 +155,20 @@ function secondHead(v: DataView, text: string, at: number): 'windows' | 'above' 
     const [parts, list] = [word(6), 24 + word(20)];
     if (!between(parts, 1, 96) || list < 120 || ![0x10b, 0x20b].includes(word(24)) || at + list + 40 * parts > end) return 'unsure';
     const all = Array.from({ length: parts }, (_, i) => ({ size: long(list + 40 * i + 16), from: long(list + 40 * i + 20), first: long(40) - long(list + 40 * i + 12) }));
-    return sure(all.every(({ size, from }) => !size || from + size <= end) && all.some(({ size, from, first }) => from > 0 && between(first, 0, size - 1)), 'windows');
+    // Byte 84 tells where all heads end. The first step of the program stands in a part with bytes.
+    return sure(long(84) >= at + list + 40 * parts && apart(all, long(84), end) && all.some(({ size, first }) => between(first, 0, size - 1)), 'windows');
   }
   if (text.startsWith('NE', at)) {
     // Its lists stand in this order: parts, pictures, own names, other files, their names, entries. Byte 54 names the system: 2 and 4 are Windows.
     const [parts, lists] = [word(28), [word(34), word(36), word(38), word(40), word(42), word(4)]];
-    if (!parts || lists[0]! < 64 || lists[0]! + 8 * parts > lists[1]! || lists.some((n, i) => i > 0 && n < lists[i - 1]!) || at + word(4) + word(6) > end) return 'unsure';
-    // A part without a place has no bytes in the file. With a place, a size of 0 means 64 KB.
-    const all = Array.from({ length: parts }, (_, i) => lists[0]! + 8 * i).map((n) => ({ from: word(n) * 2 ** word(50), size: word(n) && (word(n + 2) || 65536) }));
+    if (!parts || lists[0]! < 64 || lists[0]! + 8 * parts > lists[1]! || lists.some((n, i) => i > 0 && n < lists[i - 1]!)) return 'unsure';
+    // Behind them, if given, a list of more names. Its place is counted from the start of the file.
+    const [behind, names] = [at + word(4) + word(6), { from: long(44), size: word(32) }];
+    if ((names.from || names.size) && names.from < behind) return 'unsure';
+    // A part without a place and a size has no bytes in the file. With a place, a size of 0 means 64 KB. A size without a place is no part.
+    const all = Array.from({ length: parts }, (_, i) => lists[0]! + 8 * i).map((n) => ({ from: word(n) * 2 ** word(50), size: word(n + 2) || (word(n) && 65536) }));
     const entry = all[word(22) - 1];
-    return sure([2, 4].includes(v.getUint8(at + 54)) && all.every(({ from, size }) => from + size <= end) && !!entry && word(20) < entry.size, 'windows');
+    return sure([2, 4].includes(v.getUint8(at + 54)) && apart(all, Math.max(behind, names.from + names.size), end) && !!entry && word(20) < entry.size, 'windows');
   }
   if (!/^L[EX]/.test(text.slice(at, at + 2))) return;
   return sure(at + 176 <= end && !word(2) && between(word(8), 1, 3) && long(20) > 0 && long(40) === 4096 && long(64) >= 172 && between(long(68), 1, 255) && at + long(64) + 24 * long(68) <= end, 'above');

@@ -6,6 +6,7 @@ import { weigh, type Finding } from '../../src/extras/fit/verdict';
 import type { Files } from '../../src/learn/rules';
 import { KNOWN } from '../../src/setup/known-lists';
 import { screen } from '../../src/setup/screens';
+import { program } from '../../src/setup/shapes';
 import { say } from '../../src/setup/words';
 import { en } from '../../src/setup/words/en';
 import { bytes, change, fileOf, found, judge, readers, real } from './kit';
@@ -81,6 +82,12 @@ describe('H2: two files with one name for DOS', () => {
       expect(got.looked).not.toContain(SAME);
       expect(got.open).toContain('CAMERA3/CAM3.HLP, camera3/cam3.hlp');
     }
+    // JavaScript makes MASS out of both of these. For DOS they are two folders, so the help file is missing in the one.
+    const apart = camera.map(([path, b]): Files[number] => [`SHOP/${path.endsWith('/CAM3.HLP') ? 'MA\u00df' : 'MASS'}/${path.split('/')[1]!}`, b]);
+    const got = sheet(await found(apart, 'MASS/CAM3.EXE'));
+    expect(got.looked).not.toContain(SAME);
+    expect(got.open).toContain('but not here: CAM3.HLP.');
+    expect(got.open).not.toContain('same name');
     // A table that stands there twice is no table in two folders.
     const table = fileOf(camera, 'FITAS.DBF');
     expect(sheet(await found([...shop, ['SHOP/camera3/fitas.dbf', table]], 'CAMERA3/CAM3.EXE')).open).not.toContain('In more than one folder');
@@ -118,6 +125,42 @@ describe('H4: two letters are no program for Windows', () => {
     const got = sheet(await found(files, 'POS.EXE'));
     expect(got).toMatchObject({ verdict: 'onlyTry', stops: '' });
     expect(got.open).toContain('POS.EXE may be for Windows. We could not tell.');
+  });
+  it('the pole display program with one part inside its own head, and one that has a length and no place', async () => {
+    const files = change(real('dhpos'), 'POLE.EXE', (b) => {
+      const c = b.slice();
+      for (const [at, n] of [[60, 0x40], [64, 0x4e], [65, 0x45], [68, 0x50], [86, 1], [92, 2], [98, 0x40], [100, 0x50], [102, 0x50], [104, 0x50], [106, 0x50], [114, 4], [118, 2], [128, 5], [130, 1], [138, 0xff], [139, 0xff]] as const) c[at] = n;
+      return c;
+    });
+    const got = sheet(await found(files, 'POLE.EXE'));
+    expect(got).toMatchObject({ verdict: 'onlyTry', stops: '' });
+    expect(got.open).toContain('POLE.EXE may be for Windows. We could not tell.');
+  });
+  it('20,000 second heads by the dice in the real programs: none is for Windows', () => {
+    const shops = ['alankar', 'camera3', 'dhpos', 'fluxo', 'sccv'].flatMap((id) => real(id)).filter(([path]) => path.endsWith('.EXE'));
+    expect(shops.length).toBeGreaterThanOrEqual(18);
+    // What stands behind the first 4 KB changes nothing for a second head, so every program is kept small and its own head is made to fit.
+    let seed = 1994;
+    const roll = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+    const kinds: Record<string, number> = {};
+    for (let i = 0; i < 20_000; i++) {
+      const b = shops[roll(shops.length)]![1].slice(0, 4096);
+      const v = new DataView(b.buffer);
+      v.setUint16(2, 0, true);
+      v.setUint16(4, 8, true);
+      v.setUint16(6, 0, true);
+      v.setUint16(8, 32, true);
+      v.setUint32(20, 0, true);
+      const at = 64 + roll(384);
+      v.setUint32(60, at, true);
+      b.set(bytes(roll(2) ? 'NE' : 'PE\0\0'), at);
+      for (let n = 1 + roll(20); n; n--) b[roll(512)] = roll(256);
+      const { kind } = program('A.EXE', b);
+      kinds[kind] = (kinds[kind] ?? 0) + 1;
+    }
+    expect(kinds.windows, JSON.stringify(kinds)).toBeUndefined();
+    // So the dice did reach the check of the second head.
+    expect(kinds.unsure).toBeGreaterThan(10_000);
   });
 });
 

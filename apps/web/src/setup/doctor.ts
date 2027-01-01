@@ -3,7 +3,7 @@
 import type { Finding } from '../extras/fit/verdict';
 import type { Files, Rules } from '../learn/rules';
 import { compare, type Compared, type Known } from './known';
-import { base, isBlank, isShort, isWhole, KINDS, program, shapeOf, tableNames, wantsMemo, type Program, type Shape } from './shapes';
+import { base, dosName, isBlank, isShort, isWhole, KINDS, program, shapeOf, tableNames, wantsMemo, type Program, type Shape } from './shapes';
 
 /** What the old computer has for programs: 640 KB without our own printer helper. */
 export const TOP = 640 * 1024 - 16_880;
@@ -38,7 +38,7 @@ interface One { path: string; folder: string; name: string; bytes: Uint8Array; s
 interface Traces { key?: string; serial?: string; crt: boolean; prints: boolean }
 
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
-const stem = (path: string) => path.replace(/\.[^./]*$/, '').toUpperCase();
+const stem = (path: string) => dosName(path.replace(/\.[^./]*$/, ''));
 const paths = (files: One[]) => files.map((f) => f.path).join(', ');
 
 /** The same, with the name of a folder only once for all that is in it. */
@@ -62,7 +62,7 @@ type State = 'opened' | 'some' | 'damaged';
 export async function examine(given: Files, rules: Rules, checker: Book, known: readonly Known[]): Promise<Examined> {
   const files = inside(given);
   const kinds = tableNames(files);
-  const all = files.map(([path, bytes]): One => ({ path, folder: folderOf(path).toUpperCase(), name: base(path), bytes, shape: shapeOf(path, bytes, kinds) }));
+  const all = files.map(([path, bytes]): One => ({ path, folder: dosName(folderOf(path)), name: base(path), bytes, shape: shapeOf(path, bytes, kinds) }));
   const programs = all.filter((f) => f.shape === 'program');
 
   const heads = new Map<One, Program>();
@@ -121,8 +121,8 @@ function bookOf(all: One[], states: Map<One, State>): Finding[] {
   say('cut', more.filter((f) => !isWhole(f.shape as 'index' | 'memo', f.name, f.bytes)));
   say('noMemo', tables.filter((f) => wantsMemo(f.bytes) && !beside(f, memos)));
   say('noTable', memos.filter((f) => !beside(f, [...tables, ...maybe])));
-  say('twice', all.filter((f) => all.some((o) => o !== f && o.path.toUpperCase() === f.path.toUpperCase())));
-  say('twins', tables.filter((f) => tables.some((o) => o.folder !== f.folder && o.name.toUpperCase() === f.name.toUpperCase())));
+  say('twice', all.filter((f) => all.some((o) => o !== f && dosName(o.path) === dosName(f.path))));
+  say('twins', tables.filter((f) => tables.some((o) => o.folder !== f.folder && dosName(o.name) === dosName(f.name))));
   say('some', at('some'));
   const opened = at('opened');
   if (opened.length) out.push({ point: 'files', when: 'opened', values: { what: inFolders(opened) } });
