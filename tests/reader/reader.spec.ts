@@ -1,6 +1,9 @@
 // A person who cannot see the page fills in the form, saves once and reads the page of the proof. The old computer is the stand-in
 // server of tests/e2e, so this proves what is spoken, not that a real program saved anything.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { voiceOver } from '@guidepup/guidepup';
 import { voiceOverTest } from '@guidepup/playwright';
 import { expect, test as plainTest, type Page } from '@playwright/test';
@@ -43,20 +46,26 @@ class Visit {
     for (let count = -1; count !== this.heard.length;) { count = this.heard.length; await pause(ms); }
   }
   async until(words: string, how: 'nextHeading' | 'nextControl', most: number) {
-    for (let i = 0; i < most; i++) if ((await this.step(how === 'nextHeading' ? 'next heading' : 'next control', this.reader[how])).some((one) => holds(one, words))) return;
-    throw Error(`"${words}" was not spoken in ${most} steps`);
+    const spoken: string[] = [];
+    for (let i = 0; i < most; i++) {
+      const now = await this.step(how === 'nextHeading' ? 'next heading' : 'next control', this.reader[how]);
+      if (now.some((one) => holds(one, words))) return;
+      spoken.push(...now);
+    }
+    throw Error(`"${words}" was not spoken in ${most} steps, but: ${spoken.join(' / ') || 'nothing'}`);
   }
-  /** Opens the page, lets the example go by and comes to the empty form. */
+  /**
+   * Opens the page, lets the example go by and comes to the empty form. "Your turn" is no part of this way: six seconds after "Saved" the
+   * example goes by itself, the keys of VoiceOver do not stop that clock, and it needs eight seconds and more to come into the page.
+   */
   async arrive() {
     await this.page.goto('/');
     await expect(this.page.locator('.ph-foot [role=status]')).toContainText('Saved', { timeout: 60000 });
+    await expect(this.page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     await this.quiet(SETTLE * 2);
     expect(this.reader.beats(), 'somebody listens').toBeGreaterThan(0);
     await this.step('goes into the page', this.reader.begin);
     await this.until('New customer', 'nextHeading', 6);
-    await this.until('Your turn', 'nextControl', 8);
-    await this.step('presses it', this.reader.act);
-    await expect(this.page.getByRole('heading', { name: 'New customer' })).toBeFocused();
   }
   /** Comes to the first box by the voice alone. */
   async firstBox() {
@@ -99,6 +108,7 @@ const parts = {
 type Give = (visit: Visit) => Promise<void>;
 async function visiting(page: Page, reader: Reader, title: string, give: Give) {
   const visit = new Visit(page, reader);
+  let stopped: string | undefined;
   // The voice listens from before this line, so all that can go wrong from here on must also stop it.
   try {
     await page.exposeFunction('pageGives', (at: number, words: string) => { visit.given.push({ at, words: plain(words) }); });
@@ -115,9 +125,14 @@ async function visiting(page: Page, reader: Reader, title: string, give: Give) {
     });
     await visit.rules({ letter: 40 });
     await give(visit);
+    // What goes wrong in the test itself does not come through here. Playwright keeps it.
+    stopped = plainTest.info().errors[0]?.message;
+  } catch (error) {
+    stopped = String((error as Error).message);
+    throw error;
   } finally {
     reader.stop();
-    write({ name: title, voice: reader.voice, browser: page.context().browser()?.version() ?? '', start: visit.start, given: visit.given, heard: visit.heard, steps: visit.steps, faults: visit.faults });
+    write({ name: title, voice: reader.voice, browser: page.context().browser()?.version() ?? '', start: visit.start, given: visit.given, heard: visit.heard, steps: visit.steps, faults: visit.faults, stopped: stripVTControlCharacters(stopped ?? '').split('\n')[0]! });
   }
 }
 const spokenTest = voiceOverTest.extend<{ visit: Visit }>({ ...parts, visit: async ({ page, voiceOver: voice }, give, { title }) => visiting(page, voiceOverReader(voice), title, give) });
@@ -133,6 +148,16 @@ plainTest('a visit that cannot start still stops the voice', async ({ page }) =>
   page.context().request.post = () => Promise.reject(Error('no answer'));
   await expect(visiting(page, reader, 'a visit that cannot start', () => Promise.resolve())).rejects.toThrow('no answer');
   expect(stopped).toBe(1);
+});
+
+plainTest('a walk that stops says what was heard instead, and its log does not call it good', async ({ page }) => {
+  const heard: Heard[] = [];
+  const reader = { voice: 'stand-in', heard, beats: () => 0, stop: () => undefined, nextControl: async () => { heard.push({ at: Date.now(), words: heard.length ? 'Name edit text' : 'Use an example button' }); } } as unknown as Reader;
+  const walk = visiting(page, reader, 'a walk that stops', (visit) => visit.until('Your turn', 'nextControl', 2));
+  await expect(walk).rejects.toThrow('"Your turn" was not spoken in 2 steps, but: Use an example button / Name edit text');
+  const log = readFileSync(join(import.meta.dirname, 'out', 'rehearsal-a-walk-that-stops.md'), 'utf8');
+  expect(log).toContain('It stopped before its end: "Your turn" was not spoken in 2 steps');
+  expect(log).not.toContain('No fault found');
 });
 
 test('one save', async ({ visit }) => {
