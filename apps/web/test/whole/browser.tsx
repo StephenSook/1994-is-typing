@@ -42,6 +42,8 @@ export interface Tab {
   /** When somebody said last that this person may see the values of the shop, how many times the shop said no, and the line that was open at the last no. */
   sure: number;
   noes: number;
+  /** How many there were when nothing moved the last time. */
+  noesBefore: number;
   refused?: Wire;
 }
 class Wire {
@@ -233,7 +235,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   function drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.close(); wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } }
 
   function open(): Tab {
-    const tab = { dead: false, sure: -Infinity, noes: 0, heard: new Map(), doubts: new Map(), told: new Map(), known: new Known(kept0) } as unknown as Tab;
+    const tab = { dead: false, sure: -Infinity, noes: 0, noesBefore: 0, heard: new Map(), doubts: new Map(), told: new Map(), known: new Known(kept0) } as unknown as Tab;
     if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
     tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
     const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });
@@ -386,7 +388,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         if (world.tellTabs) { world.tellTabs = false; still = -1; window.dispatchEvent(new StorageEvent('storage', { key: WORKS })); }
       }
     });
-    for (const tab of tabs) tab.known.settle(momentOf(tab));
+    for (const tab of tabs) { tab.known.settle(momentOf(tab), tab.noes !== tab.noesBefore); tab.noesBefore = tab.noes; }
     for (const tab of tabs.splice(0)) if (tab.dead) act(() => tab.root.unmount()); else tabs.push(tab);
   }
 

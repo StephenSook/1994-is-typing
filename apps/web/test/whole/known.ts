@@ -60,10 +60,11 @@ export class Known {
 
   /**
    * Nothing moves any more. When two things came at the same moment, nobody can say from here which of the two the page heard first. So an entry that the shop
-   * did not find may stand there with the time of its proof, and one that was proven may stand there without it.
+   * did not find may stand there with the time of its proof, and one that was proven may stand there without it. `no`: somebody said no meanwhile. A page that
+   * heard that no after its question went out counts the answer for nothing, also when the shop had said no before.
    */
-  settle(moment: string) {
-    for (const { id, mark, stamp, was } of this.fresh.splice(0)) if (stamp !== this.stamp(id) || was !== moment) { if (mark) this.kept.at.set(id, mark); else { const good = this.good.get(id); if (good) good.either = true; } }
+  settle(moment: string, no: boolean) {
+    for (const { id, mark, stamp, was } of this.fresh.splice(0)) if (no || stamp !== this.stamp(id) || was !== moment) { if (mark) this.kept.at.set(id, mark); else { const good = this.good.get(id); if (good) good.either = true; } }
   }
 
   isTorn(id: string) { return (this.torn.get(id) ?? 0) >= (this.version.get(id) ?? 1); }
