@@ -49,7 +49,7 @@ One meaning for each, so two builders cannot read them in two ways.
 | `at` in `BadByte` and `BadLetter` | place in the value, from 0: bytes for the first, letters for the second |
 | `queuePosition` | 0 is next |
 | `RecordRow.rev`, `RecordRow.copy` | the revision that last changed this record, and the `sha` of the book at that revision, not at the head. A starting record has `rev: 0`. `rowVersion` starts at 1 |
-| `changedRowKeys` of a visit at the desk and of an import | a list of texts: the keys of the changed records. With `lane/fixcheck` it may also hold row places of other tables, as digits in a text (`"4"`, never `4`). The same text may stand there more than once, and `rowChanges` of the checker names the file of each |
+| `changedRowKeys` of a visit at the desk and of an import | a list of texts: the keys of the changed records. It may also hold row places of other tables, as digits in a text (`"4"`, never `4`). The same text may stand there more than once, and `rowChanges` of the checker names the file of each |
 | `RecordRow.hash`, `seenHash` | point 4 of `DATABASE.md` |
 | `ms`, `endsAt`, `until` | milliseconds; times are UTC in ISO 8601 with a `Z` |
 | `century.from` | the first year of the hundred years that two digits can mean. `from: 1930` reads 29 as 2029 and 30 as 1930 |
@@ -241,7 +241,7 @@ Nothing of this comes from the machine, except the new book, its draft and its d
 | `undoes.receipt` | the full receipt of the add, as the checker accepted it: without `shopId` and without `rev`, which the database added later | `parentRev: 7`, its `sha` is the hash of revision 8 |
 | `undoes.rowVersion` | the version that the record got from the add: `copy_records` at revision 8 | 1 |
 | `rowVersion` | the version of the record now: `records`. If it is another one, the answer is the refusal `conflict` | 1 |
-| `undoes.otherRows`, `undoes.grew` | the answer of the checker to the add, kept in `checks` | file name and SHA-256 of the row, file name and bytes: `{"OTHER.DBF": "9f2c..."}`, `{"NOTES.DBT": 512}`. `{}` when there was nothing |
+| `undoes.otherRows`, `undoes.grew` | the answer of the checker to the add, kept in `checks` | file name and SHA-256 of the row, file name and bytes: `{"OTHER.DBF": "9f2c..."}`. `{}` when there was nothing, and `grew` is always `{}` now |
 | `machineDays` | the two days of the machine that made the undo, kept with the attempt of the job or of the preview | `{"start":"20270105","end":"20270105"}` |
 
 **`rowVersion` only goes up, also after a delete and a restore, and an undo relies on it:** when the record of an add was deleted and a newer one has the same key and the same bytes, that one has version 2, so the undo of the add with version 1 ends as `conflict`, and with version 1 again the undo would take away the newer record. Point 5 of `DATABASE.md` says how the number is found.
@@ -413,20 +413,23 @@ The server does nothing for these. They say what the code makes of a right answe
 
 ### What the checker will say or ask for soon
 
-These come with `lane/fixcheck`. They are not on `main` before that lane has landed. `ReceiptView` has the two fields for `notInIndex` already.
+The checker gives these now. The server and the clients still have to follow. `ReceiptView` has the two fields for `notInIndex` already.
 
 | Field | What it is | What to do |
 |---|---|---|
 | the refusal code `index` | `{code: "index", about: <file name>, why}`, and `why` begins with "cannot say". The checker cannot say whether this index is right: nobody can read its rule, or nobody has seen what the program makes of a letter in its key. It can come for every kind but a restore, and for the list of records | The same as with every refusal: publish nothing, the head stays. Do not show it as damage, because it proves none. Do not try again, the same book gives the same answer |
 | `repaired` | a list of file names, like `["CVICLI1.NTX"]`, at the top of the answer beside `otherRows`. Only from a visit at the desk, left out when empty. This index was broken before the visit and is proven now | Keep it in `checks` and show it to the person |
-| `changedNotRead` | a list of file names, like `["IMPRESS.DBF"]`, in the same place. Only from a visit at the desk, left out when empty. This file changed, and nobody has read all of it | Keep it in `checks` and show it to the person |
+| `changedNotRead` | a list of file names, like `["IMPRESS.DBF"]`, in the same place. Only from a visit at the desk or an import, left out when empty. This file changed, and nobody has read all of it | Keep it in `checks` and show it to the person |
+| `deletedPlaces` | a list of `{file, rowNumber}`, like `[{"file": "CVBCLIEN.DBF", "rowNumber": 24}]`, in the same place. Only from a visit at the desk or an import, left out when empty. This place of the table holds a row that is marked as deleted, and the visit or the import brought it or changed it. No list of records shows it | Keep it in `checks` and show it to the person |
+| `changedRowKeys` of a desk visit and of an import | not only keys of records. For a table that the map does not describe it holds the number of the place of the row, a bare number like `"12"` without the name of the file. `rowChanges` in the answer says which file it is | Never look such a key up as a record. Use `rowChanges` |
+| the size of a row in `rowChanges` | at most 64 columns in a table and 2,000 characters in a value, for every table of the book | A job that changes a row with more is refused. The server can keep these sizes as its limit |
 | `files`, `bookFiles` | the input gets an optional field `files`: the list of the files of the program with one role each (table, memo, index, counter, words, kept), in the form of `programs/<id>/files.json`. For the records of a book the same list goes beside `map` as `bookFiles` | Nothing for our five programs: the checker has their lists inside and refuses one that is handed in. For a learned program the list must be there, or the answer is the refusal `map` about `files` |
 | the refusal code `undo` | also for an undo that a later job made impossible to do exactly. `why` sends the person to the program at the shop | The same as with every refusal |
-| `notInIndex` | a list of `{file, key, index, sameAs, boxes}`, like `[{"file": "SOCIOS.DBF", "key": "24", "index": "SOCIOS01.CDX", "sameAs": "23", "boxes": ["name"]}]`, at the top of the answer beside `repaired`. Left out when empty. The record `key` is saved, but this index holds each name only once and has it for the record `sameAs` already. So the old program shows `sameAs` when somebody looks for the name. `boxes` is always there: the list of all boxes of the form that the index is made of, with at least one, or `null` when the checker does not know them all. It is never `[]`. It can come with every kind but a restore. It is a yes and no refusal | Keep the whole list in `checks` and put it into the view of the receipt as the text below says |
+| `notInIndex` | a list of `{file, key, index, sameAs, boxes}`, like `[{"file": "SOCIOS.DBF", "key": "24", "index": "SOCIOS01.CDX", "sameAs": "23", "boxes": ["name"]}]`, at the top of the answer beside `repaired`. Left out when empty. The record `key` is saved, but this index holds each name only once and has it for the record `sameAs` already. So the old program shows `sameAs` when somebody looks for the name. `sameAs` is missing when nobody holds that name any more: then the program finds nobody under it. The first import of a book can have such records too: that is a yes. `boxes` is always there: the list of all boxes of the form that the index is made of, with at least one, or `null` when the checker does not know them all. It is never `[]`. It can come with every kind but a restore. It is a yes and no refusal | Keep the whole list in `checks` and put it into the view of the receipt as the text below says |
 
 **`notInIndex` in the view of a receipt** (the checker gives it, and `ReceiptView` has it):
 
-- An entry there is `{file, key, index, sameAs}`, four texts. Take `boxes` off: a phone refuses it.
+- An entry there is `{file, key, index, sameAs}`, four texts. Take `boxes` off: a phone refuses it. An entry of the checker without `sameAs` does not go into a view until the phones know it: today a phone could not read the whole receipt. Keep it in `checks`.
 - It is a note and no proof. It never makes an entry Saved and never takes Saved away. Left out when there is nothing to say, never an empty list. When an entry of it cannot be read, the whole receipt counts as one that nobody can read.
 - **Nothing hidden gets out, as with `hidden`.** `key` and `sameAs` are keys of records, and in a learned program a key can be a name. So the server decides for each entry and each person:
 

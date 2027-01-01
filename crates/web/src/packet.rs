@@ -1,4 +1,4 @@
-use check::{Files, Input};
+use check::{BookFile, Files, Input};
 use contract::{BookSource, BookTable, Checked, Field, FormMap, Job, ReceiptDraft, SideChange, SideChanges};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -17,6 +17,9 @@ struct Metadata {
     #[serde(default)]
     allowed: Vec<Value>,
     map: Option<Value>,
+    /// Which files a learned program has. Our own programs have a list inside the checker.
+    #[serde(default)]
+    book_files: Vec<BookFile>,
 }
 
 /// What the contract describes is checked by the rules of the contract. So a word that nobody knows, or a number that
@@ -54,6 +57,7 @@ pub struct Packet {
     pub input: Option<Input>,
     pub allowed: SideChanges,
     pub map: Option<FormMap>,
+    pub book_files: Vec<BookFile>,
 }
 
 impl Packet {
@@ -86,6 +90,7 @@ impl Packet {
             input: m.input.map(input).transpose()?,
             allowed,
             map: m.map.as_ref().map(|map| plain("map", map)).transpose()?,
+            book_files: m.book_files,
         })
     }
 }
