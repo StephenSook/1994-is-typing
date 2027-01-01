@@ -469,7 +469,10 @@ export class Learner {
     this.stage('test');
     const bad = await this.badRecord();
     const tries = await Promise.all([...(await Promise.all([11, 12, 13, 14, 15].map((s) => this.record(s)))).map((v) => one('test', v)), ...(bad ? [one('bad', bad.values, bad)] : [])]);
-    const earlier = this.typed.map((t): Vals => Object.fromEntries(this.boxes.map((b) => [b.key, t[b.at.join()] ?? ''])));
+    // By where a box begins: its width was not always known.
+    const begins = (at: string) => at.split(',', 2).join();
+    const places = this.typed.map((t) => Object.fromEntries(Object.entries(t).map(([at, text]) => [begins(at), text])));
+    const earlier = places.map((t): Vals => Object.fromEntries(this.boxes.map((b) => [b.key, t[begins(b.at.join())] ?? ''])));
     // Made only now, after the map is fixed and the test records are done.
     this.stage('unseen');
     const from = 1000 + crypto.getRandomValues(new Uint16Array(1))[0]!;

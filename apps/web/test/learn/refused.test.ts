@@ -135,7 +135,7 @@ async function verdict(how: How, stopped = true) {
   const { run, stop, files } = await bad(how);
   const told: { t: string; part?: string; ok?: boolean; why?: string }[] = [];
   const learner = Object.assign(Object.create(Learner.prototype) as object, {
-    open: [], typed: [], boxes: BOXES, tell: (x: { t: string }) => told.push(x), stage() {}, mapPlan: () => plan, keep: (f: Files | string) => { if (typeof f === 'string') return Promise.resolve(f); rules.keep('after', 'cp437', f); return Promise.resolve('after'); },
+    open: [], typed: [{ '3,12,10': 'Anna' }], boxes: BOXES, tell: (x: { t: string }) => told.push(x), stage() {}, mapPlan: () => plan, keep: (f: Files | string) => { if (typeof f === 'string') return Promise.resolve(f); rules.keep('after', 'cp437', f); return Promise.resolve('after'); },
     record: (seed: number) => Promise.resolve({ name: `S${seed}`, code: '1' }),
     badRecord: () => Promise.resolve({ values: { name: 'SAMPLE', code: 'ABCDE' }, what: 'letters', box: 'code' }),
     run: ({ values }: { values: { code: string } }) => Promise.resolve(values.code === 'ABCDE' ? { files, run, ...(stopped && stop && { stop: { why: stop } }) } : { files: 'good', got: {}, run: { steps: [], last: null } satisfies Run }),
