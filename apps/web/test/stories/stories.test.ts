@@ -10,7 +10,7 @@ import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 60;
+const STORIES = 68;
 interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; hiddenFor?: Partial<Record<string, Role[]>> }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
@@ -75,6 +75,8 @@ it.each(stories)('$name', async (story) => {
       }
       case 'send': return own.send(heard(step));
       case 'read': return own.read(heard(step));
+      case 'read_starts': return own.readStarts();
+      case 'read_ends': return own.readEnds(heard(step));
       case 'snapshot': return own.machine({ t: 'snapshot', seq: step.seq, headRev: step.headRev, eventNo: step.eventNo, rightsVersion: step.rightsVersion ?? 1, power: 'on', paused: false, jobs: step.jobs!.map(jobOf) }, false);
       case 'event': {
         if (step.shop && step.shop !== 'other') throw Error(`A shop that this runner does not know: ${step.shop}`);
