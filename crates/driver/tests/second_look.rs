@@ -467,3 +467,34 @@ fn noise_on_the_form_breaks_nothing() {
         }
     }
 }
+
+/// DRAWN list of the cash register. While a value goes in, it fills the free part of the box with the sign of byte 0x16:
+/// `▬▬▬▬▬▬▬▬100077`. That was seen in the running program.
+#[test]
+fn fill_signs_around_a_value_are_blanks() {
+    let values = sample_with("dhpos", &[("stock", "100077")]);
+    let start = || {
+        let (mut w, page) = drawn_start("cloud", "dhpos", &values);
+        // The box can be filled before the first letter too.
+        let page = page.fill(4, 0, 14, 0x16).at(4, 13);
+        assert_eq!(w.until(&page), Action::Key(text("100077")));
+        (w, page)
+    };
+    let (mut w, page) = start();
+    assert_eq!(w.until(&page.put(4, 8, "100077")), Action::Key(ENTER));
+    // A frame can stand there instead. It is no letter either.
+    let (mut w, page) = start();
+    assert_eq!(w.until(&page.put(4, 0, "────────100077")), Action::Key(ENTER));
+    // Another number is still another number, and a sign between its digits is no blank.
+    for wrong in ["10077", "100077▬100", "100▬077", "1000▒77"] {
+        let (mut w, page) = start();
+        let page = match wrong.find('▬') {
+            Some(at) => page.put(4, 4, &wrong.replace('▬', " ")).fill(4, 4 + at, 1, 0x16),
+            None => page.put(4, 4, wrong).put(4, 4 + wrong.chars().count(), "  "),
+        };
+        unsure(&w.until(&page), "stock");
+    }
+    // A frame in a box at the start can be a window over the list, so nothing is typed.
+    let (mut w, page) = drawn_start("cloud", "dhpos", &values);
+    unsure(&w.until(&page.put(4, 0, "──────────────")), "not empty");
+}

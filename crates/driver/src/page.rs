@@ -4,6 +4,7 @@ use crate::window::{self, Area, Cell};
 use crate::words::{locate, mentions, squeezed};
 use contract::{BoxSeen, FormMap, Key, KeyStep, QuestionLine, ReadBack, Rows, ScreenEvidence};
 use screen::Screen;
+use std::ops::Range;
 
 type At = (u8, u8, u8);
 
@@ -74,6 +75,18 @@ impl<'a> Page<'a> {
         (col..col + len).map(|c| self.now.letter_at(row, c).unwrap_or(' ')).collect()
     }
 
+    /// The cells of a box without what fills the free part around the value: the cash register puts byte 0x16 there while a
+    /// value goes in, and a window can leave a piece of its frame. Between two letters such a sign stays, because a name with
+    /// a sign in it is not the name.
+    fn cells_of_the_value(&self, (row, col, len): At) -> Range<u8> {
+        let nothing = |c: &u8| {
+            let frame = self.now.letter_at(row, *c).is_none_or(|l| l == ' ' || ('\u{2500}'..='\u{259f}').contains(&l));
+            frame || is_fill(self.now, row, *c)
+        };
+        let from = (col..col + len).find(|c| !nothing(c)).unwrap_or(col + len);
+        from..(from..col + len).rev().find(|c| !nothing(c)).map_or(from, |c| c + 1)
+    }
+
     pub fn has_title(&self) -> bool {
         has_title(&self.plan.map, self.now)
     }
@@ -89,7 +102,11 @@ impl<'a> Page<'a> {
     /// What a box shows, with its read-back rule taken off. None when the marks of its pattern are not in their places.
     pub fn shown(&self, i: usize) -> Option<String> {
         let b = &self.plan.map.boxes[i];
-        let cells = self.cells(b.at);
+        let mut cells = self.cells(b.at);
+        if b.read_back != ReadBack::Same {
+            let value = self.cells_of_the_value(b.at);
+            (b.at.1..).zip(&mut cells).filter(|(c, _)| !value.contains(c)).for_each(|(_, cell)| *cell = ' ');
+        }
         let slot = |m: char| matches!(m, '9' | 'A' | 'X');
         let text: String = match &b.mask {
             Some(mask) if mask.chars().zip(&cells).any(|(m, c)| !slot(m) && m != *c) => return None,
@@ -116,9 +133,14 @@ impl<'a> Page<'a> {
         let b = &self.plan.map.boxes[i];
         let zero = b.number.is_some() || b.choices.iter().flatten().any(|c| c == "0");
         let mut marks = b.mask.iter().flat_map(|m| m.chars());
-        self.cells(b.at).into_iter().all(|c| {
+        // A piece of a frame can belong to a window over the form, so here it is not nothing.
+        (b.at.1..).zip(self.cells(b.at)).all(|(col, c)| {
             let mark = marks.next() == Some(c);
-            c == ' ' || mark || (b.date.is_some() && !c.is_alphanumeric()) || (zero && matches!(c, '0' | '.' | ','))
+            c == ' '
+                || mark
+                || is_fill(self.now, b.at.0, col)
+                || (b.date.is_some() && !c.is_alphanumeric())
+                || (zero && matches!(c, '0' | '.' | ','))
         })
     }
 
@@ -401,11 +423,17 @@ impl<'a> Page<'a> {
         }
     }
 
-    /// The screen's own bytes of a box with every mark, without the spaces around them.
-    fn bytes(&self, (row, col, len): At) -> String {
-        let bytes: Vec<u8> = (col..col + len).filter_map(|c| self.now.byte_at(row, c)).collect();
+    /// The screen's own bytes of a box with every mark, without the spaces and fill signs around them.
+    fn bytes(&self, at: At) -> String {
+        let row = at.0;
+        let bytes: Vec<u8> = self.cells_of_the_value(at).filter_map(|c| self.now.byte_at(row, c)).collect();
         text::raw_hex(bytes.trim_ascii())
     }
+}
+
+/// The bytes below 32 are pictures on the screen and no letters.
+fn is_fill(screen: &Screen, row: u8, col: u8) -> bool {
+    screen.byte_at(row, col).is_some_and(|b| b < 32)
 }
 
 fn title(map: &FormMap, screen: &Screen) -> String {
