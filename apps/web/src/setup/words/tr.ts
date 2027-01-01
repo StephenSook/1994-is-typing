@@ -109,6 +109,7 @@ export default {
   wSome: "Açamadığımız türde bir tablo: {what}.",
   wDamaged: "Hasarlı tablo: {what}. Lütfen yeni bir kopya deneyin.",
   wCut: "Tam olmayan dosya: {what}. Lütfen yeni bir kopya deneyin.",
+  wUnread: "Okuyamadık: {what}. Lütfen yeni bir kopya deneyin.",
   wLayout: "Açabildiğimiz bir tablo yok.",
   wKeys: "Okuyabildiğimiz: {what}.",
   wNoKeys: "Bu ekrandaki tuşları tanıyamadık.",

@@ -109,6 +109,7 @@ export default {
   wSome: "Um tipo de tabela que não podemos abrir: {what}.",
   wDamaged: "Tabela danificada: {what}. Tente com uma cópia nova.",
   wCut: "Arquivo incompleto: {what}. Tente com uma cópia nova.",
+  wUnread: "Não foi possível ler: {what}. Tente com uma cópia nova.",
   wLayout: "Nenhuma tabela que possamos abrir.",
   wKeys: "Conseguimos ler {what}.",
   wNoKeys: "Não conseguimos identificar as teclas desta tela.",

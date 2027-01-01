@@ -109,6 +109,7 @@ export default {
   wSome: "Druh tabulky, který neumíme otevřít: {what}.",
   wDamaged: "Poškozená tabulka: {what}. Zkuste prosím novou kopii.",
   wCut: "Neúplný soubor: {what}. Zkuste prosím novou kopii.",
+  wUnread: "Nepodařilo se přečíst: {what}. Zkuste prosím novou kopii.",
   wLayout: "Žádná tabulka, kterou umíme otevřít.",
   wKeys: "Umíme přečíst {what}.",
   wNoKeys: "Klávesy na této obrazovce se nám nepodařilo rozpoznat.",

@@ -62,7 +62,8 @@ export function shapeOf(path: string, b: Uint8Array, tables: ReadonlySet<string>
   if (kind === 'DBF' || (!program && tables.has(kind))) return 'table';
   return program ? 'program' : kind === 'OVL' || kind === 'OVR' ? 'part' : 'other';
 }
-export const tableNames = (files: [string, Uint8Array][]): ReadonlySet<string> => new Set(files.filter(([path, b]) => isTable(b) && !/\.(EXE|COM)$/i.test(path)).map(([path]) => kindOf(path)).filter(Boolean));
+/** The last part of its name, if it is a table. */
+export const tableName = (path: string, b: Uint8Array): string | undefined => (isTable(b) && !/\.(EXE|COM)$/i.test(path) && kindOf(path)) || undefined;
 
 /** Every page of a Clipper index that its root leads to. Each of 1,024 bytes, and each inside the file. */
 function ntxWhole(b: Uint8Array): boolean {

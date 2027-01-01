@@ -109,6 +109,7 @@ export default {
   wSome: "Een soort tabel die we niet kunnen openen: {what}.",
   wDamaged: "Beschadigde tabel: {what}. Probeer een verse kopie.",
   wCut: "Geen heel bestand: {what}. Probeer een verse kopie.",
+  wUnread: "Dit konden we niet lezen: {what}. Probeer een verse kopie.",
   wLayout: "Geen tabel die we kunnen openen.",
   wKeys: "We kunnen {what} lezen.",
   wNoKeys: "We konden de toetsen op dit scherm niet herkennen.",

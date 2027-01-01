@@ -109,6 +109,7 @@ export default {
   wSome: "Olyan tábla, amelyet nem tudunk megnyitni: {what}.",
   wDamaged: "Sérült tábla: {what}. Kérjük, próbáljon egy friss másolatot.",
   wCut: "Nem teljes fájl: {what}. Kérjük, próbáljon egy friss másolatot.",
+  wUnread: "Nem sikerült elolvasni: {what}. Kérjük, próbáljon egy friss másolatot.",
   wLayout: "Nincs olyan tábla, amelyet meg tudunk nyitni.",
   wKeys: "Ezt el tudjuk olvasni: {what}.",
   wNoKeys: "Nem tudtuk azonosítani a billentyűket ezen a képernyőn.",
