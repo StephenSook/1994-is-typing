@@ -33,7 +33,7 @@ const make = (): Computers => {
   const own = computers({ engine: new URL(engine, document.baseURI).href, wasm });
   return { end: () => own.end(), make: (seen) => { const pc = own.make(seen); return { ...pc, start: (files) => pc.start(files, DAY) }; } };
 };
-const quiet = { frame: () => undefined, tell: () => undefined };
+const quiet = { frame: () => undefined, tell: () => undefined, book: () => undefined };
 const wait = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
 
 // ---------- the line to the workers ----------
@@ -91,7 +91,7 @@ async function openOurs(start: Files): Promise<Side> {
       for (const end = performance.now() + 120000; performance.now() < end; await wait(10)) {
         if (practice.stored().has(id)) return { done: true, said: 'Saved in this browser' };
         const state = events.findLast((e) => e.t === 'job' && e.id === id);
-        if (state?.t === 'job' && (state.state === 'refused' || state.state === 'set_aside')) return { done: false, said: `Not saved. ${state.state}: ${state.reason ?? ''}` };
+        if (state?.t === 'job' && (state.state === 'refused' || state.state === 'set_aside' || state.state === 'conflict' || state.state === 'unsure')) return { done: false, said: `Not saved. ${state.state}: ${state.reason ?? ''}` };
       }
       return { done: false, said: 'no answer in 2 minutes' };
     },

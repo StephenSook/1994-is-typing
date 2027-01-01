@@ -78,7 +78,9 @@ export interface Opened { number: string; shown: Vals; same: boolean; why?: stri
 /** Opens one customer in the old program and compares what each box shows with what it must show. */
 export async function openAgain(checker: Checker, pc: Computer, number: string, want: Vals): Promise<Opened> {
   try {
-    const { boxes } = await pc.open(planFor(checker, number, want, 0));
+    const opened = await pc.open(planFor(checker, number, want, 0));
+    if (!opened) return { number, shown: {}, same: false, why: 'the program does not know this number' };
+    const { boxes } = opened;
     const shown = Object.fromEntries(BOXES.map((b, i) => [b.key, readBox(b, checker.decode(boxes[i]!))]));
     return { number, shown, same: BOXES.every((b) => meant(b, shown[b.key]!) === meant(b, want[b.key]!)) };
   } catch (error) { return { number, shown: {}, same: false, why: error instanceof Error ? error.message : String(error) }; }
