@@ -25,6 +25,10 @@ fn postcode(asked: &str, stored: &str) -> Result<(), String> {
     file(&mut after, "CVBCLIEN.DBF")[at..at + 8].copy_from_slice(format!("{stored:>8}").as_bytes());
     let mut i = serde_json::to_value(i).expect("input");
     i["job"]["values"]["postcode"] = asked.into();
+    // A map that gives the box one place too many: the mask alone has to refuse nine digits.
+    for b in i["map"]["boxes"].as_array_mut().expect("boxes").iter_mut().filter(|b| b["key"] == "postcode" && asked.len() == 9) {
+        b["maxBytes"] = 9.into();
+    }
     for part in ["asked", "found", "screenReadback"] {
         i["draft"][part]["postcode"] = asked.into();
     }
