@@ -278,7 +278,7 @@ const tests = {
         const file = files.find(([name]) => name === (w === 'parts' ? 'CVBPECAS.DBF' : 'CVBCLIEN.DBF'))[1];
         const word = (at) => file[at] | (file[at + 1] << 8);
         const row = file.subarray(word(8) + 4 * word(10), word(8) + 5 * word(10)); // customer 5
-        if (w === 'parts') file[file.length - 2] ^= 1;
+        if (w === 'parts') file[3] = 7; // the day of the last change in its head, as when somebody worked with the parts
         else if (w === 'gone') row[0] = 42; // the mark of a deleted row
         else row.set(new TextEncoder().encode('(0019)555-0199'), new TextDecoder('latin1').decode(row).indexOf('(0019)555-0104'));
         return post.call(this, { ...m, start: { ...m.start, files } }, ...more);
