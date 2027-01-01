@@ -77,6 +77,9 @@ fn a_map_that_is_not_certain_is_refused() {
     assert_eq!(answer(&edge), Ok(()));
     let mut empty = good.clone();
     (empty.0["map"]["formId"], empty.0["job"]["formId"]) = (json!(""), json!(""));
+    // A request without the name of its form is no request of the contract: `Id` in packages/contract/src/index.ts is never empty.
+    assert_eq!(answer(&empty), Err("request"));
+    empty.0["job"]["formId"] = json!("customer");
     assert_eq!(answer(&empty), Err("map"));
 }
 
