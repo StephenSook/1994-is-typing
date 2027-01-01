@@ -39,13 +39,16 @@ pub(super) fn heading(record: &[u8]) -> bool {
     description.starts_with("---") && description.ends_with("---") && title.starts_with('>') && title.ends_with('<') && title.len() > 2
 }
 
+pub(crate) fn is_stock_list(folder: &Folder) -> bool {
+    folder.tables.iter().any(|t| t.file == FILE && t.columns.iter().any(|c| c.name == "STOCK" && c.kind == "text"))
+}
+
 // This form lists counters to allow zero defaults on new items only.
 pub(crate) fn check_changes(before: &Folder, after: &Folder, allowed: &[SideChange], diff: &mut Diff) {
-    if !after.tables.iter().any(|t| t.file == FILE && t.columns.iter().any(|c| c.name == "STOCK" && c.kind == "text")) {
+    if !is_stock_list(after) {
         return;
     }
-    check_index(before, diff);
-    check_index(after, diff);
+    diff.refused.extend([before, after].into_iter().filter_map(wrong_index));
     for rule in allowed.iter().filter(|s| s.file == FILE && s.kind == SideKind::Counter) {
         let Some(name) = &rule.column else { continue };
         if diff.side.iter().any(|s| s.file == FILE && s.column.as_ref() == Some(name)) {
@@ -61,8 +64,8 @@ pub(crate) fn check_changes(before: &Folder, after: &Folder, allowed: &[SideChan
 }
 
 // One byte per place. A free place has no stock number and its index byte is zero.
-fn check_index(folder: &Folder, diff: &mut Diff) {
-    let Some(table) = folder.tables.iter().find(|t| t.file == FILE) else { return };
+pub(crate) fn wrong_index(folder: &Folder) -> Option<Refused> {
+    let table = folder.tables.iter().find(|t| t.file == FILE)?;
     let valid =
         folder.files.get("KEYSHOP.IDX").is_some_and(|index| {
             index.len() == table.rows.len()
@@ -70,7 +73,5 @@ fn check_index(folder: &Folder, diff: &mut Diff) {
                     if row.deleted { byte == 0 } else { row.key.parse::<u64>().is_ok_and(|n| n % 256 == u64::from(byte)) }
                 })
         });
-    if !valid {
-        diff.refused.push(Refused { file: "KEYSHOP.IDX".into(), why: "the index does not match the stock list".into() });
-    }
+    (!valid).then(|| Refused { file: "KEYSHOP.IDX".into(), why: "the index does not match the stock list".into() })
 }

@@ -13,7 +13,9 @@ const calls = tests.map(({c})=>packet('check',sample,c));
 for (const next of generated(sample)) {
   calls.push(packet('read_book',sample,{next}),packet('compare',sample,{parent:sample.files,next}));
 }
-if (tests.length < 200 || calls.length !== tests.length+256) throw Error('missing cases');
+// The records of a whole book, as the server asks for them.
+for (const {c} of tests) calls.push(packet('records',sample,{next:c.next,map:c.map}));
+if (tests.length < 200 || calls.length !== 2*tests.length+256) throw Error('missing cases');
 const accepted = tests.filter(t=>!t.code).length;
 const codes = new Set(tests.map(t=>t.code).filter(Boolean));
 for (const file of readdirSync('crates/check/src').filter(f=>f.endsWith('.rs'))) {
@@ -24,7 +26,7 @@ for (const file of readdirSync('crates/check/src').filter(f=>f.endsWith('.rs')))
 }
 if (!accepted || !codes.size) throw Error('missing positive or negative cases');
 console.log('checks',accepted,'accepted,',tests.length-accepted,'refused,',
-  codes.size,'codes, 128 reads and 128 comparisons');
+  codes.size,'codes, 128 reads, 128 comparisons and',tests.length,'lists of records');
 for (const pkg of ['node','web']) {
   const wasm = readFileSync('crates/web/pkg-'+pkg+'/web_bg.wasm');
   console.log(pkg,wasm.length,'bytes,',gzipSync(wasm,{level:9}).length,'gzip');
@@ -47,6 +49,11 @@ function native(batch) {
 function verify(lines) {
   for (const [i,line] of lines.entries()) {
     const value = JSON.parse(line);
+    if (calls[i].op==='records') {
+      const {label,code} = tests[i-tests.length-256];
+      if (!code && !value.Ok?.length) throw Error(label+' has no records');
+      continue;
+    }
     if (i>=tests.length) {
       if (!value.Ok) throw Error('generated read failed at '+i);
       if (calls[i].op==='read_book') {

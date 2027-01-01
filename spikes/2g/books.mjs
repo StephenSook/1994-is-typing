@@ -53,7 +53,7 @@ export function* oldBooks(dir, api) {
   }
 }
 
-export function packet(op, {tables, storageTable, allowed}, {parent, next, target, ...input}) {
+export function packet(op, {tables, storageTable, allowed}, {parent, next, target, map, ...input}) {
   const bytes = [];
   function directory(files) {
     if (!files) return undefined;
@@ -63,6 +63,6 @@ export function packet(op, {tables, storageTable, allowed}, {parent, next, targe
     });
   }
   const meta = JSON.stringify({tables, storageTable, allowed, parent:directory(parent),
-    files:directory(next), target:directory(target), input:op==='check' ? input : undefined});
+    files:directory(next), target:directory(target), input:op==='check' ? {...input, map} : undefined, map:op==='records' ? map : undefined});
   return {op,meta,bytes};
 }

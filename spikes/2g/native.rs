@@ -23,6 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let answer = match op.as_str() {
             "check" => web::check(&meta, &bytes),
             "read_book" => web::read_book(&meta, &bytes),
+            "records" => web::records(&meta, &bytes),
             "compare" => web::compare(&meta, &bytes),
             _ => return Err("unknown operation".into()),
         }?;

@@ -20,6 +20,10 @@ pub struct Said {
     pub shown_at: Option<i32>,
     pub row: Option<u32>,
     pub other_files: Vec<String>,
+    /// Files that got a row and kept the old day in the head. When the last save before was on another day, this program does
+    /// not date its file, and the checker will refuse its entries. That is a known limit and no damage.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub undated: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -198,6 +202,8 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         parent_sha: book_sha(&parent.files),
         row_version: None,
         target_rev: None,
+        undoes: None,
+        machine_days: None,
         draft: ReceiptDraft {
             job_id: id(1),
             place: Place::Cloud,
@@ -208,8 +214,10 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
             proof: Proof::Add { typed, old_rows_same: true },
         },
     };
-    match check::check(&input, &parent, &saved, None) {
-        Ok(_) => said.saved = true,
+    said.undated = check::undated(&parent, &saved);
+    // Nobody tells us which day the old computer had, and we do not take it from this computer's clock.
+    match check::check_but_the_days(&input, &parent, &saved) {
+        Ok(()) => said.saved = true,
         Err(e) => said.why = e.first().map(|r| format!("the checker: {} {}: {}", r.code, r.about, r.why)),
     }
     said

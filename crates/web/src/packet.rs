@@ -1,5 +1,5 @@
 use check::{Files, Input};
-use contract::{BookSource, BookTable, SideChanges};
+use contract::{BookSource, BookTable, FormMap, SideChanges};
 use serde::Deserialize;
 
 type Directory = Vec<(String, u32)>;
@@ -15,6 +15,7 @@ struct Metadata {
     input: Option<Input>,
     #[serde(default)]
     allowed: SideChanges,
+    map: Option<FormMap>,
 }
 
 pub struct Packet {
@@ -23,6 +24,7 @@ pub struct Packet {
     pub target: Option<Files>,
     pub input: Option<Input>,
     pub allowed: SideChanges,
+    pub map: Option<FormMap>,
 }
 
 impl Packet {
@@ -46,6 +48,6 @@ impl Packet {
         if !bytes.is_empty() {
             return Err("extra bytes".into());
         }
-        Ok(Self { parent, new, target, input: m.input, allowed: m.allowed })
+        Ok(Self { parent, new, target, input: m.input, allowed: m.allowed, map: m.map })
     }
 }

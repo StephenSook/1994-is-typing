@@ -1,2 +1,5 @@
 # An invented invitation of a unit test, the alphabet in order. Looked at by hand.
 3637c74551c02c745ff16a2a4ae2bc9a913f1f0d:apps/ios/Kit/Tests/KitTests/ShopTests.swift:generic-api-key:5
+# The sort key of an invented name (SAMPLE and accented letters) as hex, from our own capture of Camera 3. Decoded and looked at.
+f3d91c1b0098488589949e39b039cb5a942a627b:crates/check/tests/saves/camera3-eac.json:generic-api-key:1069
+166796a24d10e3b1531cb5806099411410935478:crates/check/tests/saves/camera3-eac.json:generic-api-key:1069
