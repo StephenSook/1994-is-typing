@@ -41,7 +41,10 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
 
   /// Keeps the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late.
   mutating func hear(_ job: JobInSnapshot, at now: Date) {
-    let job = job.believed(for: self), newest = Page.latest(last, job)
+    let job = job.believed(for: self)
+    // "Nobody can tell" was kept without its reason. So a word of the same version that can be read counts, but never after two different ones.
+    let own = last.map { $0.state == .unsure && !$0.torn && $0.stateVersion == job.stateVersion } == true && job.state != .unsure
+    let newest = own ? job : Page.latest(last, job)
     if newest == job { lastAt = now }
     last = newest
   }

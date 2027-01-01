@@ -92,14 +92,14 @@ public struct ReceiptChecks: Sendable, Equatable {
   public var fileRight: Bool { found == total && total > 0 }
 
   public init(_ receipt: ReceiptView, _ form: Form? = .sccvCustomer) {
-    // The old screen hides some letters. Such a box is counted apart, never as right and never as wrong.
+    // One more row after an add, one less after an undo, and the same after a change. The old screen hides some letters. Such a box is counted apart, never as right and never as wrong.
     let visible = receipt.fields.filter { $0.notSeenOnScreen != true }
     shown = visible.count { $0.shownRight(form) }
     seen = visible.count
     hidden = receipt.fields.count - visible.count
     found = receipt.fields.count { $0.foundRight(form) }
     total = receipt.fields.count
-    if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : 0) }
+    if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : receipt.kind == .undo ? -1 : 0) }
   }
 }
 
@@ -130,12 +130,6 @@ extension ReceiptView.Line {
   }
   /// The whole evidence for one box.
   func proves(_ form: Form?) -> Bool { foundRight(form) && (notSeenOnScreen == true || shownRight(form)) }
-  /// Two things that stand there and are not the same. What the screen says of a box that it cannot show is no evidence, for or against.
-  func contradicts(_ form: Form?) -> Bool {
-    if asked != nil, found != nil, !foundRight(form) { return true }
-    guard notSeenOnScreen != true, let shown, let text = asked ?? found else { return false }
-    return !Kit.agrees(text, shown, field(form))
-  }
 }
 
 extension Form {

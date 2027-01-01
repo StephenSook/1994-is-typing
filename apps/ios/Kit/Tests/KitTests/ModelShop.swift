@@ -110,17 +110,17 @@ struct Dice: RandomNumberGenerator {
       }
       if end == .twice, let name = words["name"] { lines.append(.init(key: "name", asked: name, shown: name, found: name, notSeenOnScreen: nil)) }
       if end == .extra { lines.append(.init(key: "obs1", asked: "X", shown: "X", found: "X", notSeenOnScreen: nil)) }
-      var proof = receipt(id, lines, key: one.key ?? String(nextKey - 1), hidden: [.wrongFound, .wrongAsked, .missing].contains(end))
+      var proof = receipt(id, lines, key: one.key ?? String(nextKey - 1))
       if end == .otherJob { proof.jobId = newNumber() }
       set(id, .saved, proof)
     }
     return [work[id]!.job]
   }
-  private func receipt(_ id: String, _ lines: [ReceiptView.Line], key: String?, hidden: Bool = false) -> ReceiptView {
+  private func receipt(_ id: String, _ lines: [ReceiptView.Line], key: String?) -> ReceiptView {
     let kind = work[id]!.job.kind
     // The program picks the number of a new customer, and the database fills in the group.
     let filled = kind == .add ? [.init(key: "code", asked: nil, shown: key, found: key, notSeenOnScreen: nil), line("group", "N")] : []
-    return ReceiptView(jobId: id, place: .cloud, kind: kind, rev: headRev, device: "yard", file: Form.sccvCustomer.file, changedRowKey: key, targetJobId: nil, goneRowKey: nil, laterJobsSame: nil, rowsBefore: 22, rowsAfter: kind == .add ? 23 : kind == .edit ? 22 : 21, ms: 1, fields: filled + lines, hidden: hidden)
+    return ReceiptView(jobId: id, place: .cloud, kind: kind, rev: headRev, device: "yard", file: Form.sccvCustomer.file, changedRowKey: key, targetJobId: nil, goneRowKey: nil, laterJobsSame: nil, sameAsRev: nil, rowsBefore: 22, rowsAfter: kind == .add ? 23 : kind == .edit ? 22 : 21, ms: 1, fields: filled + lines, hidden: [])
   }
   /// The book holds exactly these words now, because of this job.
   func holds(_ id: String) -> Bool { work[id].map { $0.job.state == .saved && $0.right } ?? false }

@@ -27,10 +27,12 @@ public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongA
 public func cloudAnswer(_ data: Data, id: String, shopId: String, kind: JobKind? = nil, draftId: String? = nil) throws -> JobInSnapshot {
   if String(decoding: data, as: UTF8.self).trimmed == "null" { throw Unclear.noSuchJob }
   guard let answer = try? Contract.read(JobAnswer.self, from: data) else { throw Unclear.answer("Wrong job answer") }
-  let job = answer.job
+  var job = answer.job
   let same = job.id == id ? draftId == nil || answer.draftId == nil || answer.draftId == draftId : draftId != nil && answer.draftId == draftId
   guard same, answer.shopId == shopId, kind == nil || job.kind == kind else { throw Unclear.answer("Wrong job answer") }
   if let receipt = job.receipt, receipt.place != .cloud { throw Unclear.answer("Wrong receipt") }
+  // The receipt did not fit into the answer, so nobody can tell what is in the file.
+  if job.receiptTooLarge == true { job.state = .unsure }
   return job
 }
 
@@ -199,8 +201,10 @@ public struct Clock {
   public func keepMine(_ id: String, over previous: String, rowVersion: Int, seenHash: String) async throws -> JobInSnapshot {
     try await job("keep_mine", ["request_id": .text(id), "job_id": .text(previous), "row_version": .number(Double(rowVersion)), "seen_hash": .text(seenHash)], id, .edit)
   }
-  public func previewUndo(_ target: String, head: Int) async throws -> UndoPreview {
-    let answer = try Contract.read(UndoPreview.self, from: try await call("preview_undo", ["target_job_id": .text(target), "expected_head": .number(Double(head))]))
+  /// One question. Nil = the shop has asked a machine for it, and there is none yet.
+  public func previewUndo(_ target: String, head: Int) async throws -> UndoPreview? {
+    let said = try Contract.read(PreviewAnswer.self, from: try await call("preview_undo", ["target_job_id": .text(target), "expected_head": .number(Double(head))]))
+    guard case .preview(let answer) = said else { return nil }
     guard answer.expectedHead == head, answer.targetJobId == target else { throw Misuse.wrongAnswer }
     return answer
   }

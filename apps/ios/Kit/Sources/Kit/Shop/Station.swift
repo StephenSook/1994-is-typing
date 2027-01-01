@@ -519,13 +519,16 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// does not list the job any more.
   private func took(_ job: JobInSnapshot) {
     let known = max(page?.jobs[job.id]?.stateVersion ?? 0, answers[job.id]?.stateVersion ?? 0, highest(job.id))
-    guard job.stateVersion >= known else { return }
+    // What was said before the rights of this person changed says nothing any more.
+    guard job.stateVersion >= known, job.rights == 0 || job.rights >= page?.rights ?? 0 else { return }
     answers[job.id] = Page.latest(answers[job.id], job)
     news(job)
   }
   /// What counts of the word of the machine and that of the database. An answer that is still there beside a word that nobody could read came later.
   private static func now(_ said: JobInSnapshot, _ answer: JobInSnapshot?) -> JobInSnapshot {
-    if said.unread != nil, let answer { Page.latest(said, answer) } else { Page.latest(answer, said) }
+    if let answer, answer.rights != 0, answer.rights < said.rights { return said }
+    if said.unread != nil, let answer { return Page.latest(said, answer) }
+    return Page.latest(answer, said)
   }
   /// The highest version of a job that this phone ever heard of, also when nothing says so any more.
   private func highest(_ id: String) -> Int { max(page?.omitted[id] ?? 0, mine.first { $0.id == id }?.last?.stateVersion ?? 0) }
@@ -670,6 +673,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     guard let backend, let page else { throw Misuse.noShop }
     let turn = turn, preview = try await backend.previewUndo(id, head: page.headRev)
     guard turn == self.turn else { throw Misuse.anotherShop }
+    guard let preview else { throw Unclear.answer("The preview is still being made") }
     return preview
   }
   public func undo(_ preview: UndoPreview, of entry: Entry) async throws -> String { try await once("undo " + entry.id) { try await self.takeBack(preview, entry) } }

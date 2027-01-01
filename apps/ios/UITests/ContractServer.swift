@@ -115,14 +115,14 @@ final class ContractServer: @unchecked Sendable {
   private var head: Int { _jobs.contains { $0["state"] as? String == "saved" } ? 42 : 41 }
   private static func shown(_ job: Object) -> Object { job.filter { ["id", "kind", "state", "stateVersion", "queuePosition", "reason", "receipt"].contains($0.key) } }
   /// How every function gives back a job: with the shop that it belongs to.
-  private func told(_ job: Object) -> Object { Self.shown(job).merging(["shopId": shop]) { $1 } }
+  private func told(_ job: Object) -> Object { Self.shown(job).merging(["shopId": shop, "rightsVersion": 1]) { $1 } }
   private var shop: String { _calls.contains { $0.path == "join_guest_shop" } ? Self.other : Self.guest }
   /// The record that an entry wrote. The program picks the number of a new customer, and it stands on the old screen.
   private static func key(_ job: Object) -> String { (job["editsRow"] as? Object)?["key"] as? String ?? picked }
   private static let picked = "901"
   private func receipt(_ job: Object) -> Object {
     let values = job["values"] as? [String: String] ?? [:], kind = job["kind"] as? String, key = Self.key(job)
-    var out: Object = ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "ms": 7420, "hidden": false, "place": "cloud"]
+    var out: Object = ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "ms": 7420, "hidden": [String](), "place": "cloud"]
     if kind == "undo" {
       let target = _jobs.first { $0["id"] as? String == job["targetJobId"] as? String } ?? [:]
       return out.merging(["targetJobId": job["targetJobId"]!, "goneRowKey": Self.key(target), "laterJobsSame": true, "rowsBefore": 23, "rowsAfter": 22, "fields": [Object]()]) { $1 }
@@ -135,7 +135,7 @@ final class ContractServer: @unchecked Sendable {
     return out
   }
   private func snapshot() {
-    send(["t": "snapshot", "headRev": head, "eventNo": 100 + seq, "power": "on", "paused": false, "jobs": _jobs.map(Self.shown)])
+    send(["t": "snapshot", "headRev": head, "eventNo": 100 + seq, "rightsVersion": 1, "power": "on", "paused": false, "jobs": _jobs.map(Self.shown)])
     screen()
   }
   private func send(_ event: Object) {
@@ -224,7 +224,7 @@ final class ContractServer: @unchecked Sendable {
     case "preview_undo":
       let target = _jobs.first { $0["id"] as? String == said["target_job_id"] as? String } ?? [:], values = target["values"] as? [String: String] ?? [:]
       return (200, ["previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11", "targetJobId": said["target_job_id"]!, "expectedHead": said["expected_head"]!, "laterJobs": 0, "endsAt": later,
-                    "gone": [["file": "CVBCLIEN.DBF", "rowNumber": 23, "key": Self.key(target), "before": NSNull(), "after": values, "beforeBytes": NSNull(), "afterBytes": values.mapValues { $0.utf8.map { String(format: "%02x", $0) }.joined() }]]])
+                    "gone": [["file": "CVBCLIEN.DBF", "rowNumber": 23, "key": Self.key(target), "before": values, "after": NSNull(), "beforeBytes": NSNull(), "afterBytes": NSNull()]]])
     case "request_undo":
       let target = _calls.last { $0.path == "preview_undo" }?.body["target_job_id"]
       _jobs.append(["id": said["request_id"]!, "kind": "undo", "targetJobId": target ?? NSNull(), "state": "waiting", "stateVersion": 1, "queuePosition": 0])

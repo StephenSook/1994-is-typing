@@ -32,7 +32,8 @@ import Testing
       tried += 1
       #expect(throws: (any Error).self) { try read(Contract.write(changed)) }
     }
-    #expect(tried >= 1)
+    // A `null` has no place for a key.
+    #expect(tried >= 1 || example.value == .null)
   }
 
   /// Free lists such as values take any key, so they are left alone.

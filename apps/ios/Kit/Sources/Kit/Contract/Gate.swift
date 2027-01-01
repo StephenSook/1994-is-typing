@@ -135,7 +135,7 @@ public struct RowChange: Contracted, Equatable {
   @OrNull public var afterBytes: [String: String]?
   public func check() throws {
     try Rule.positive(rowNumber, "rowNumber")
-    for v in [before, after] { if let v { try Rule.values(v, "row") } }
+    for v in [before, after] { if let v { try Rule.named(v, "row") } }
     for v in [beforeBytes, afterBytes] { if let v { try Rule.hexes(v, "bytes") } }
   }
 }
@@ -153,17 +153,51 @@ public struct Diff: Contracted, Equatable {
     try Rule.count(rowsAfter, "rowsAfter")
   }
 }
-/// What an undo would do, made on a trial copy. The person says yes to exactly this: the row that goes, out of the book of expectedHead.
+/// What an undo would do, made on a trial copy. The person says yes to exactly this: the one record that goes, out of the book of expectedHead.
+/// It stands there as the person knows it: by the keys of the form, without the boxes that this role may not see.
 public struct UndoPreview: Contracted, Equatable {
   public var previewId: String, targetJobId: String, expectedHead: Int, gone: [RowChange], laterJobs: Int, endsAt: String
   public func check() throws {
     try Rule.uuid(previewId, "previewId")
     try Rule.uuid(targetJobId, "targetJobId")
     try Rule.positive(expectedHead, "expectedHead")
+    try need(gone.count == 1, "an undo takes one record out")
     try gone.check()
+    for row in gone {
+      try Rule.text(row.file, "file")
+      try Rule.text(row.key, "key")
+      guard let before = row.before else { throw ContractError("the record that goes is not there") }
+      try Rule.values(before, "before")
+      try need(row.after == nil && row.beforeBytes == nil && row.afterBytes == nil, "nothing is left of the record, and no bytes go to a visitor")
+    }
     try Rule.count(laterJobs, "laterJobs")
     try Rule.time(endsAt, "endsAt")
   }
+}
+
+/// What preview_undo gives back. Null and pending say the same: a machine makes the preview now, so ask again.
+public enum PreviewAnswer: Contracted, Equatable {
+  case nothing, pending, preview(UndoPreview)
+  private enum Keys: CodingKey { case state }
+  public init(from decoder: any Decoder) throws {
+    if try decoder.singleValueContainer().decodeNil() { self = .nothing; return }
+    let box = try decoder.container(keyedBy: Keys.self)
+    guard box.contains(.state) else { self = .preview(try UndoPreview(from: decoder)); return }
+    try need(try box.decode(String.self, forKey: .state) == "pending", "a state we do not know")
+    self = .pending
+  }
+  public func encode(to encoder: any Encoder) throws {
+    switch self {
+    case .nothing:
+      var box = encoder.singleValueContainer()
+      try box.encodeNil()
+    case .pending:
+      var box = encoder.container(keyedBy: Keys.self)
+      try box.encode("pending", forKey: .state)
+    case .preview(let preview): try preview.encode(to: encoder)
+    }
+  }
+  public func check() throws { if case .preview(let preview) = self { try preview.check() } }
 }
 
 // MARK: What a visitor asks of the database, before the credential is added. Every function takes the shop, and every client of ours always
@@ -290,7 +324,7 @@ public struct ScreenEvidence: Contracted, Equatable {
   public var title: String, boxes: [Box], raw: [String]
   public func check() throws {
     for box in boxes {
-      try Rule.id(box.key, "key")
+      try Rule.field(box.key, "key")
       try Rule.hex(box.bytes, "bytes")
     }
   }
@@ -306,7 +340,7 @@ public enum Schemas {
     "Receipt": pass(Receipt.self), "ReceiptDraft": pass(ReceiptDraft.self), "ReceiptView": pass(ReceiptView.self), "JobAnswer": pass(JobAnswer.self), "RecordRow": pass(RecordRow.self),
     "LiveEvent": pass(LiveEvent.self), "ClientMessage": pass(ClientMessage.self), "DoorRequest": pass(DoorRequest.self), "DoorAnswer": pass(DoorAnswer.self),
     "CutRequest": pass(CutRequest.self), "CutAnswer": pass(CutAnswer.self), "CutStatus": pass(CutStatus.self), "WakeRequest": pass(WakeRequest.self),
-    "WakeAnswer": pass(WakeAnswer.self), "GuestShop": pass(GuestShop.self), "Diff": pass(Diff.self), "UndoPreview": pass(UndoPreview.self),
+    "WakeAnswer": pass(WakeAnswer.self), "GuestShop": pass(GuestShop.self), "Diff": pass(Diff.self), "UndoPreview": pass(UndoPreview.self), "PreviewAnswer": pass(PreviewAnswer.self),
     "AddJob": pass(AddJob.self), "ReadJob": pass(ReadJob.self), "FindRecords": pass(FindRecords.self), "KeepMine": pass(KeepMine.self), "RequestUndo": pass(RequestUndo.self),
     "TakeKeyboard": pass(TakeKeyboard.self), "RestoreCopy": pass(RestoreCopy.self), "PreviewUndo": pass(PreviewUndo.self), "PauseLine": pass(PauseLine.self), "ResumeLine": pass(ResumeLine.self),
     "ScreenError": pass(ScreenError.self), "FileError": pass(FileError.self), "BadByte": pass(BadByte.self), "BadLetter": pass(BadLetter.self),

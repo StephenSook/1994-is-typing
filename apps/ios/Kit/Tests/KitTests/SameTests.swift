@@ -74,7 +74,7 @@ import Testing
       ("the key of the record, twice", { $0.fields.append($0.fields.first { $0.key == "code" }!) }),
       ("nothing about a city that was sent empty", { $0.fields.removeAll { $0.key == "city" } }),
       ("a city that nobody wrote", { $0.fields.removeAll { $0.key == "city" }; $0.fields.append(line("city", "SANTOS")) }),
-      ("a city that only the file has", { $0.hidden = true; $0.fields.removeAll { $0.key == "city" }; $0.fields.append(.init(key: "city", asked: nil, shown: nil, found: "SANTOS", notSeenOnScreen: nil)) }),
+      ("a city that only the file has", { $0.fields.removeAll { $0.key == "city" }; $0.fields.append(.init(key: "city", asked: nil, shown: nil, found: "SANTOS", notSeenOnScreen: nil)) }),
       ("a box that this form does not have", { $0.fields.append(line("shoe", "42")) }),
     ]
     for (why, change) in wrong {
@@ -111,7 +111,8 @@ import Testing
     let speaks = how == "another entry" || how.contains("kind")
     two.world.jobs[id] = job
     _ = try? await two.station.read(id)
-    #expect(two.said(id) == (speaks ? .unsure : .refreshing), "the form")
+    // One that became the undo of another entry asks for the whole book, because an undo names itself and not what it took back.
+    #expect(two.said(id) == (speaks && how != "another kind of both" ? .unsure : .refreshing), "the form")
     #expect(two.station.job(id)?.state != .saved, "the list")
     #expect(!two.world.news.contains { $0.state == .saved || !speaks && $0.state == .unsure }, "the lock screen")
     if how == "after the head" { return }
