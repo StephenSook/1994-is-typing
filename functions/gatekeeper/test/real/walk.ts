@@ -12,13 +12,20 @@ import { work as check } from '../../../checker/src/work.ts';
 import { machineDays, savedCustomer } from '../../../checker/test/saved.ts';
 import { work, type Tools } from '../../src/work.ts';
 
-/** The real tables behind a stand-in for the Data API. */
+interface At { url: string; publicKey: string; gatekeeper: string; checker: string; sha: string; object: string }
+
+/** The real tables behind a stand-in for the Data API, or behind Amplify's own one on this computer (functions/stack.sh). */
 export async function database() {
+  if (process.env.STACK) {
+    // It takes every signature, so these open nothing.
+    Object.assign(process.env, { AWS_ACCESS_KEY_ID: 'local', AWS_SECRET_ACCESS_KEY: 'local', AWS_REGION: 'us-east-1' });
+    return { ...(JSON.parse(process.env.STACK) as At), stop: async () => undefined as unknown };
+  }
   const run = spawn('python3', ['-B', fileURLToPath(new URL('../../../../tests/sql/api.py', import.meta.url))], { stdio: ['pipe', 'pipe', 'inherit'] });
   const first = await createInterface({ input: run.stdout })[Symbol.asyncIterator]().next();
   if (first.done) throw Error('the database did not start');
-  const at = JSON.parse(first.value) as { url: string; gatekeeper: string; checker: string; sha: string; object: string };
-  return { ...at, stop: () => new Promise((done) => { run.once('exit', done); run.stdin.end(); }) };
+  const at = JSON.parse(first.value) as Omit<At, 'publicKey'>;
+  return { ...at, publicKey: 'public', stop: () => new Promise<unknown>((done) => { run.once('exit', done); run.stdin.end(); }) };
 }
 export type Database = Awaited<ReturnType<typeof database>>;
 
@@ -32,8 +39,8 @@ export function cloud(db: Database, rust: Rust) {
     alive: async () => true, stop: async () => undefined, key: async () => 'a key of AWS', look: async ({ id }) => { rung.push(id); },
   };
   const tools: Tools = {
-    machines, call: asService(db.url), visitor: (bearer) => asVisitor(db.url, 'public', bearer), key: async () => db.gatekeeper,
-    house: { backend: db.url, publishableKey: 'public', gate: 'https://gate.example', checker: 'https://checker.example' },
+    machines, call: asService(db.url), visitor: (bearer) => asVisitor(db.url, db.publicKey, bearer), key: async () => db.gatekeeper,
+    house: { backend: db.url, publishableKey: db.publicKey, gate: 'https://gate.example', checker: 'https://checker.example' },
     links: { read: async (object) => object, write: async (object) => ({ url: object, headers: { 'if-none-match': '*' } }) },
   };
   const post = async (go: (event: WebEvent) => Promise<WebAnswer>, rawPath: string, body: unknown) => {
@@ -41,7 +48,7 @@ export function cloud(db: Database, rust: Rust) {
     return { status: r.statusCode, body: JSON.parse(r.body) };
   };
   return {
-    store, started, rung, tools, visitor: asVisitor(db.url, 'public'),
+    store, started, rung, tools, visitor: asVisitor(db.url, db.publicKey),
     gate: (path: string, body: unknown) => post((e) => work(e, tools), path, body),
     checker: (body: unknown) => post((e) => check(e, {
       rust, call: asService(db.url), key: async () => db.checker,

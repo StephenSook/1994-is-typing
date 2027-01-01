@@ -73,7 +73,7 @@ export async function here(db: Database) {
     look: async ({ url }) => { await fetch(`http://${url}/look`, { method: 'POST' }); },
   };
   Object.assign(c.tools, {
-    machines, house: { backend: `${at}/data`, publishableKey: 'public', gate: `${at}/gate`, checker: `${at}/checker` },
+    machines, house: { backend: `${at}/data`, publishableKey: db.publicKey, gate: `${at}/gate`, checker: `${at}/checker` },
     links: {
       read: async (o: string) => `${at}/store/${encodeURIComponent(o)}`,
       write: async (o: string) => ({ url: `${at}/store/${encodeURIComponent(o)}`, headers: { 'if-none-match': '*' } }),
@@ -82,7 +82,7 @@ export async function here(db: Database) {
 
   /** A visitor with a guest shop of their own. */
   async function guest() {
-    const visitor = asVisitor(db.url, 'public');
+    const visitor = asVisitor(db.url, db.publicKey);
     const me = (await visitor('open_guest_shop', {})) as { shopId: string; guestCredential: string };
     const who = { shopId: me.shopId, guestCredential: me.guestCredential };
     const save = savedCustomer().held.request;
