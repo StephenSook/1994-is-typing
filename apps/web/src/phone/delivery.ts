@@ -57,7 +57,8 @@ export async function deliverOne(entry: unknown, options: Delivery): Promise<Res
   if (job.shopId !== options.shopId) return { failed: { job, reason: 'Wrong shop' } };
   try {
     const reply = went ? await options.readJob(job.id, job.shopId) : await options.send(job);
-    return { answer: cloudAnswer(reply, { id: job.id, shopId: job.shopId, kind: job.kind, draftId: draftOf(job) }) };
+    cloudAnswer(reply, { id: job.id, shopId: job.shopId, kind: job.kind, draftId: draftOf(job) });
+    return { answer: reply };
   } catch (error) {
     // Only now is it known that the shop does not have it. The number stays the same.
     if (went && error instanceof NoSuchJob) return refused ? { failed: { job, reason: refused } } : { again: job };

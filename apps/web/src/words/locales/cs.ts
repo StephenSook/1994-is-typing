@@ -297,6 +297,8 @@ export default {
     lostPage: "Na této adrese není stránka.",
     entryLeft: "Tento prohlížeč ten obchod opustil.",
     wordsElsewhere: "Tato slova nebyla psána pro tento obchod.",
+    otherTab: "Otevřeno na jiné kartě",
+    useHere: "Použít zde",
     twiceAsk: "Možná už tam je. Uložit znovu?",
     twiceHint: "Pak tam může být dvakrát.",
     buttonTwice: "Uložit znovu",

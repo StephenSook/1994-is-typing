@@ -9,6 +9,7 @@ import { Bones } from './Bones';
 import { isEmpty } from './entry';
 import { Guard } from './Guard';
 import { practising, type NowStore } from './now';
+import type { OneTab } from './oneTab';
 import { inWords } from './programs';
 import { customer, sccv } from './programs/sccv';
 import { useLine, type Connect, type Practise } from './useLine';
@@ -24,6 +25,8 @@ interface Props {
   store: NowStore;
   /** Opens the line to the old computer. Null when this build has no address of one. */
   connect: Connect | null;
+  /** Says whether this tab is the one that works. */
+  tab: OneTab;
   /** Starts the copy of the program in this browser, after a tap on its offer. */
   practise: Practise;
   words: Said;
@@ -36,7 +39,7 @@ interface Props {
 }
 
 /** The one page: the old computer, and beside it or under it the phone. */
-export function App({ session, store, connect, practise, words, onWords, wordsAgain, forgotten, onForget }: Props) {
+export function App({ session, store, connect, practise, tab, words, onWords, wordsAgain, forgotten, onForget }: Props) {
   const now = useSyncExternalStore(store.subscribe, store.get);
   const [width, height] = useSize();
   const [sitting, setSitting] = useState(false);
@@ -48,7 +51,7 @@ export function App({ session, store, connect, practise, words, onWords, wordsAg
   const { t } = words;
   const learned = now.form ?? customer;
   const form = useMemo(() => inWords(learned, t), [learned, t]);
-  const { line, start, leave } = useLine(connect, practise, session, store, customer);
+  const { line, start, leave } = useLine(connect, practise, session, store, customer, tab);
   const inBrowser = practising(now);
   const own = useMemo(() => (inBrowser ? session.practice() : session), [inBrowser, session]);
   // The line goes first, so that nothing is on its way when the stores are emptied.
@@ -63,6 +66,8 @@ export function App({ session, store, connect, practise, words, onWords, wordsAg
   const pickTheme = (to: ThemeKey) => { session.keepSetting('theme', to); setTheme(to); };
   const turnLamp = (dark: boolean) => { session.keepSetting('night', dark ? 'on' : 'off'); setNight(dark); };
 
+  // What the person wrote stays in this page. Everything that was told by the shop went when the other tab took over.
+  if (!now.working) return <WordsContext value={words}><main className="ph other-tab"><p role="status">{t('otherTab')}</p><button type="button" className="ph-main" onClick={tab.take}>{t('useHere')}</button></main></WordsContext>;
   return (
     <WordsContext value={words}>
       <div className="desk" data-layout={layout} data-slab={layout === 'flat' ? slabOf(width, height) : undefined} data-from-room={sitting || undefined} data-night={night || undefined} data-colours={theme} ref={root}>

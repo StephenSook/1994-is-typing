@@ -294,6 +294,8 @@ export default {
     lostPage: "אין דף בכתובת הזאת.",
     entryLeft: "הדפדפן הזה עזב את החנות ההיא.",
     wordsElsewhere: "המילים האלה לא נכתבו לחנות הזאת.",
+    otherTab: "פתוח בכרטיסייה אחרת",
+    useHere: "להשתמש כאן",
     twiceAsk: "אולי זה כבר נשמר. לשמור שוב?",
     twiceHint: "אז אולי יהיו שניים.",
     buttonTwice: "לשמור שוב",

@@ -102,7 +102,7 @@ it('a full browser does not say that it joined', () => {
   expect([s.lasting, openSession(() => { throw Error('no'); }).lasting]).toEqual([true, false]);
 });
 
-it.each(['mine', 'waiting'])('what stays behind is left behind also when there was no room to write that on it: %s', (list) => {
+it.each(['mine', 'waiting'])('a browser that has no room to write down what stays behind stays in its shop, and nothing is changed: %s', (list) => {
   const kept = new Map<string, string>();
   let full = false;
   const session = openSession(() => storeOn(kept, { setItem: (n, v) => { if (full && n.startsWith(`1994:${list}`) && v.includes('left')) throw Error('full'); kept.set(n, v); } }));
@@ -111,7 +111,12 @@ it.each(['mine', 'waiting'])('what stays behind is left behind also when there w
   const entry = { id: '1', kind: 'add' as const, formId: 'customer', formVersion: 1, values: { name: 'Ann' }, send: { name: 'ANN' } };
   session.remember(entry);
   session.wait(entry);
+  const before = new Map(kept);
   full = true;
+  expect(session.join(shop('b'))).toBe(false);
+  expect(kept).toEqual(before);
+  // There is room again, so now it goes, and each entry says where it was written.
+  full = false;
   expect(session.join(shop('b'))).toBe(true);
   for (const s of [session, openSession(() => storeOn(kept))]) {
     expect([s.shop()?.shopId, s.joined(), s.toGo('b')]).toEqual(['b', 'b', 0]);

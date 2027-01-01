@@ -385,7 +385,7 @@ describe('the shop and the practice copy never mix', () => {
     expect(session.practice().waiting()).toEqual([]);
   });
 
-  it('an open change of a record of the shop is no change in the practice book: all its words become a new entry there', async () => {
+  it('an open change of a record of the shop is no change in the practice book: the words of the person become a new entry there, and nothing of the record', async () => {
     const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', city: 'RECIFE', postcode: '50010-000', state: 'PE' } };
     const engine = standIn();
     // The offer stands on the page when the shop cannot be reached for a while.
@@ -399,9 +399,14 @@ describe('the shop and the practice copy never mix', () => {
     await user.click(button(START));
     await started();
     expect(page.queryByRole('heading', { name: 'Change a record' })).toBeNull();
+    expect([field('Name'), field('Address')].map((box) => (box as HTMLInputElement).value)).toEqual(['', '2 Way']);
+    await user.type(field('Name'), 'Bea');
+    await user.type(field('Postcode'), '13010-000');
     await user.click(button('Save'));
+    console.info(document.querySelector('.ph-note')?.textContent, [...document.querySelectorAll('[data-problem]')].map((e) => e.textContent));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
-    expect(engine.saved[0]!.values).toMatchObject({ name: 'SAMPLE, ANN', city: 'RECIFE', address: '2 WAY' });
+    expect(engine.saved[0]!.values).toMatchObject({ name: 'BEA', address: '2 WAY' });
+    expect(JSON.stringify(engine.saved[0]!.values)).not.toMatch(/SAMPLE|RECIFE/);
     expect(session.practice().mine()[0]).toMatchObject({ kind: 'add' });
   });
 
@@ -409,7 +414,7 @@ describe('the shop and the practice copy never mix', () => {
     const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', city: 'RECIFE', postcode: '50010-000', state: 'PE' } };
     const engine = standIn();
     engine.open.mockRejectedValueOnce(Error('This browser cannot run it'));
-    const { store, line } = await openOff(engine, { connected: true, now: { link: 'open', shopId: SHOP }, line: { find: vi.fn(async () => [row]) } });
+    const { store, line, hear } = await openOff(engine, { connected: true, now: { link: 'open', shopId: SHOP }, line: { find: vi.fn(async () => [row]) } });
     await user.click(button('More'));
     await user.click(button('Find a record'));
     await user.keyboard('ann{Enter}');
@@ -420,6 +425,8 @@ describe('the shop and the practice copy never mix', () => {
     await user.click(button(START));
     await waitFor(() => expect(store.get().practice).toBe('broken'));
     await act(async () => store.set({ link: 'open', shopId: SHOP }));
+    await hear(snapshot());
+    await waitFor(() => expect(field('Name')).toHold('SAMPLE, ANN'));
     expect(field('Address')).toHold('2 Way');
     expect(page.getByRole('heading', { name: 'Change a record' })).toBeSeen();
     await user.click(button('Save'));

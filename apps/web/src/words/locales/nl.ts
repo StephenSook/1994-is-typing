@@ -291,6 +291,8 @@ export default {
     lostPage: "Op dit adres is geen pagina.",
     entryLeft: "Deze browser heeft die winkel verlaten.",
     wordsElsewhere: "Deze woorden waren niet voor deze winkel.",
+    otherTab: "Open in een ander tabblad",
+    useHere: "Hier gebruiken",
     twiceAsk: "Misschien staat het er al. Nog eens opslaan?",
     twiceHint: "Dan staan er misschien twee.",
     buttonTwice: "Nog eens opslaan",

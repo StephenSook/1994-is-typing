@@ -19,8 +19,8 @@ it('a receipt must name this job, its action and a revision the shop has reached
 });
 
 it('a saved add cannot confirm an edit or different words sent under that number', () => {
-  expect(says(page({}), add.id, { words: { sent: { kind: 'edit', send: { name: 'MARIA EXAMPLE', phone: '4045550100' }, row: { key: '23' } } } }).key).toBe('unsure');
-  expect(says(page({}), add.id, { words: { sent: { kind: 'add', send: { name: 'JO', phone: '4045550100' } } } }).key).toBe('unsure');
+  expect(says(page({}), add.id, { behind: () => ({ kind: 'edit', send: { name: 'MARIA EXAMPLE', phone: '4045550100' }, row: { key: '23' } }) }).key).toBe('unsure');
+  expect(says(page({}), add.id, { behind: () => ({ kind: 'add', send: { name: 'JO', phone: '4045550100' } }) }).key).toBe('unsure');
 });
 
 it('two copies of the same field are not independent proof of a saved entry', () => {
@@ -31,7 +31,7 @@ it('screen padding counts when the form requires an exact reading', () => {
   const name = form.fields.find(f => f.key === 'name')!;
   const boxes = [{ ...name, box: { ...name.box, readBack: 'same' as const } }];
   const fields = [{ key: 'name', asked: 'JO', found: 'JO', shown: 'JO ' }];
-  expect(says(page({ fields }), add.id, { words: { form: { ...form, fields: boxes } } }).key).toBe('unsure');
+  expect(says(page({ fields }), add.id, { form: { ...form, fields: boxes } }).key).toBe('unsure');
 });
 
 it('a saved answer outside the snapshot stops proving anything after an undo', () => {
@@ -49,5 +49,5 @@ it('a missing receipt waits for evidence and an uncounted receipt invents no row
 it('an unexpected populated field outside the form prevents Saved', () => {
   const fields = [...receipt.fields, { key: 'note', asked: 'X', shown: 'X', found: 'X' }];
   const send = { name: 'MARIA EXAMPLE', phone: '4045550100' };
-  expect(says(page({ fields }), add.id, { words: { sent: { kind: 'add', send } } }).key).toBe('unsure');
+  expect(says(page({ fields }), add.id, { behind: () => ({ kind: 'add', send }) }).key).toBe('unsure');
 });

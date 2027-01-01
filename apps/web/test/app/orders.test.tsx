@@ -1,0 +1,331 @@
+// Nineteen orders of events that an outside review found in an earlier version of this page. Each one is what a person does, and what may not come of it.
+// The page, its line, its store and its form are the real ones. Only the database, the door, the socket and the lock of the browser are stand-ins.
+import type { JobInSnapshot, LiveEvent, RecordRow, UndoPreview } from '@1994/contract';
+import { act, render, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, it, vi } from 'vitest';
+import '../look/see';
+import '../../src/phone/view/later';
+import { openLine } from '../../src/app/line';
+import { atRest, openNow, type Line } from '../../src/app/now';
+import { oneTab } from '../../src/app/oneTab';
+import { customer } from '../../src/app/programs/sccv';
+import { Visit } from '../../src/app/Visit';
+import { receiptFor, screen } from '../../src/draft-assets/recorded';
+import type { DeskState } from '../../src/desk/types';
+import { Inside } from '../../src/look/desktop/Inside';
+import { LineWindow } from '../../src/look/desktop/LineWindow';
+import { Proof } from '../../src/phone/view/Proof';
+import { reloadPage } from '../../src/phone/view/useLater';
+import { openSession, type Mine } from '../../src/session';
+import { loadWords } from '../../src/words';
+import { WordsContext } from '../../src/words/use';
+import { ID, mine } from './open-page';
+import { LATER, phone, table } from './real-line';
+import { lockManager } from './tabs';
+
+const words = await loadWords('en');
+const user = userEvent.setup();
+const close: (() => void)[] = [];
+afterEach(() => { for (const end of close.splice(0)) end(); vi.restoreAllMocks(); vi.useRealTimers(); });
+type Bare = LiveEvent extends infer E ? (E extends unknown ? Omit<E, 'shopId' | 'fence' | 'seq'> : never) : never;
+const door = (sees: 'everything' | 'no_screen') => async () => Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees });
+const settle = () => act(async () => { for (let n = 0; n < 10; n++) await new Promise<void>((done) => { setImmediate(done); }); });
+
+/** One browser. Each `open` is one more tab of it. */
+function browser() {
+  const all = phone({ computer: true });
+  const locks = lockManager();
+  const open = async (entries: (shopId: string | undefined) => Mine[] = () => [], began = true) => {
+    const tab = oneTab(() => all.store as Storage, locks as never);
+    const session = openSession(() => all.store);
+    session.keepSample('none');
+    for (const entry of entries(all.opened[0])) session.remember(entry);
+    const store = openNow(atRest(true, session.mine(), 0));
+    const sockets: { onmessage: WebSocket['onmessage']; onclose: WebSocket['onclose'] }[] = [];
+    class Socket { onmessage = null; onclose = null; onerror = null; close = vi.fn(); send = vi.fn(); constructor() { sockets.push(this); } }
+    let line: Line | undefined;
+    const connect = async (options: Parameters<typeof openLine>[0]) => (line = openLine({ ...options, ...all.stand, Socket: Socket as never }));
+    const view = render(<Visit begin={() => ({ session, store })} connect={connect as never} practise={() => Promise.reject(Error('no copy here'))} words={words} {...{ tab }} />);
+    close.push(view.unmount);
+    await settle();
+    const page = within(view.container);
+    let seq = 0;
+    const hear = async (...events: Bare[]) => {
+      await act(async () => { for (const e of events) sockets.at(-1)?.onmessage?.call(null as never, new MessageEvent('message', { data: JSON.stringify({ ...e, shopId: store.get().shopId, fence: 2, seq: ++seq }) })); });
+      await settle();
+    };
+    const again = async () => { seq = 0; await act(async () => line!.again()); await settle(); };
+    const tap = async (name: string | RegExp) => { const button = page.queryAllByRole('button', { name }).at(-1); if (button) await user.click(button); await settle(); return !!button; };
+    const box = (name: string) => page.queryByRole('textbox', { name }) as HTMLInputElement | null;
+    const type = async (name: string, text: string) => { const el = box(name); if (!el) return; await user.clear(el); await user.type(el, text); };
+    const answer = () => view.container.querySelector<HTMLElement>('.answer')?.dataset.key;
+    const end = async () => { all.gate.door = async () => new Response(null, { status: 410 }); await again(); };
+    const one = { ...all, view, page, store, session, hear, again, tap, box, type, answer, end, line: () => line!, show: () => tap(/SAMPLE|Sample/) };
+    if (began) await hear(table([], 1), screen('main-menu'));
+    return one;
+  };
+  return { ...all, open };
+}
+const sent = (calls: [string, Record<string, unknown>][], name = 'add_job') => calls.filter(([n]) => n === name).map(([, args]) => args as { job: Mine & { editsRow: { rowVersion: number } } } & Record<string, unknown>);
+const ann = (rowVersion: number, more: Record<string, string> = {}): RecordRow => ({ rev: rowVersion, formId: customer.id, key: '923', rowVersion, hash: String(rowVersion).repeat(64), copy: 'c'.repeat(64), values: { name: 'SAMPLE, ANN', address: '1 WAY', city: 'RECIFE', postcode: '50010-000', state: 'PE', ...more } });
+const whole = receiptFor(ID, mine().send);
+const saved = (stateVersion = 4, more: Partial<JobInSnapshot> = {}) => ({ id: ID, kind: 'add', state: 'saved', stateVersion, receipt: whole, ...more }) as JobInSnapshot;
+const undone = { id: ID, kind: 'add', state: 'undone', stateVersion: 5 } as JobInSnapshot;
+type Page = Awaited<ReturnType<ReturnType<typeof browser>['open']>>;
+/** Opens Ann's record from the search. */
+async function find(page: Page) {
+  await page.tap('More');
+  await page.tap('Find a record');
+  await user.keyboard('ann{Enter}');
+  await settle();
+  await page.tap(/SAMPLE, ANN/);
+  await waitFor(() => expect(page.box('Address')).toHold('1 WAY'));
+}
+/** A tab whose entry was saved, with the receipt, and opened in the foot of the phone. */
+async function proven(all = browser()) {
+  const page = await all.open(() => []);
+  page.session.remember(mine(undefined, { shopId: all.opened[0], tried: true, taken: true }));
+  act(() => page.store.set({ mine: page.session.mine() }));
+  await page.hear(table([saved()], 8), screen('main-menu'));
+  await user.click(page.view.container.querySelector<HTMLElement>('.last button')!);
+  await settle();
+  expect(page.answer()).toBe('saved');
+  return { ...all, ...page };
+}
+
+it('1. the same refused entry is open in two tabs, and both send its words again: one goes', async () => {
+  const all = browser();
+  const a = await all.open();
+  a.session.remember(mine(undefined, { shopId: all.opened[0], refused: true }));
+  act(() => a.store.set({ mine: a.session.mine() }));
+  const b = await all.open();
+  for (const tab of [a, b]) {
+    const last = tab.view.container.querySelector<HTMLElement>('.last button');
+    if (last) await user.click(last);
+    await tab.tap('Change it');
+  }
+  await act(async () => { for (const tab of [a, b]) tab.page.queryByRole('button', { name: 'Save' })?.click(); });
+  await settle();
+  expect(sent(all.calls)).toHaveLength(1);
+});
+
+it('2. after a conflict nothing goes out before the other value stood on the page, and then that version goes', async () => {
+  const all = browser();
+  let row = ann(1);
+  all.others.find_records = async () => [row];
+  const page = await all.open();
+  await find(page);
+  await page.type('Address', '2 Way');
+  await page.tap('Save');
+  const [{ job }] = sent(all.calls) as [ReturnType<typeof sent>[0]];
+  row = ann(2, { address: '9 NEW ROAD' });
+  await page.hear({ t: 'job', headRev: 1, id: job.id, kind: 'edit', state: 'conflict', stateVersion: 3 } as Bare);
+  await page.tap(/Keep mine|Change it/);
+  expect(all.calls.some(([name]) => name === 'keep_mine')).toBe(false);
+  expect(sent(all.calls)).toHaveLength(1);
+  const note = page.view.container.querySelector('.ph-note')!.textContent;
+  expect(note).toContain('9 NEW ROAD');
+  expect(note).toContain('2 Way');
+  await page.tap('Save');
+  expect(sent(all.calls).at(-1)!.job.editsRow.rowVersion).toBe(2);
+});
+
+it('3. a yes to an older copy is a yes over the book that was on the page, not over what came after it', async () => {
+  const all = browser();
+  const page = await all.open();
+  const other = '5fa9664a-42b8-4e89-b572-000000000002';
+  const two = { ...saved(), id: other, receipt: { ...whole, jobId: other, rev: 9 } } as JobInSnapshot;
+  await page.hear(table([saved(), two], 9));
+  const desk = () => <WordsContext value={words}><Inside id="files" state={{ now: page.store.get(), act: { restore: (...a: [never]) => page.line().restore(...a).catch(() => undefined) } } as unknown as DeskState} /></WordsContext>;
+  const view = render(desk());
+  close.push(view.unmount);
+  const files = within(view.container);
+  await user.click(files.getAllByRole('radio').at(-1)!);
+  await user.click(files.getByRole('button', { name: words.t('buttonRestore') }));
+  const third = '5fa9664a-42b8-4e89-b572-000000000003';
+  await page.hear({ t: 'job', headRev: 10, ...saved(), id: third, receipt: { ...whole, jobId: third, rev: 10 } } as Bare);
+  view.rerender(desk());
+  const question = files.queryByRole('alertdialog');
+  if (question) await user.click(within(question).getByRole('button', { name: words.t('buttonRestore') }));
+  await settle();
+  expect(sent(all.calls, 'restore_copy').filter((args) => args.expected_head !== 9)).toEqual([]);
+});
+
+it('4. a tab that knows less does not bring Saved back after another one heard Undone', async () => {
+  const all = browser();
+  const a = await proven(all);
+  const b = await all.open();
+  await b.hear(table([saved()], 8));
+  await a.hear({ t: 'job', headRev: 9, ...undone } as Bare);
+  await act(async () => void window.dispatchEvent(new StorageEvent('storage', { key: '1994:mine' })));
+  await b.hear({ t: 'here' } as Bare);
+  await a.end();
+  expect(a.answer()).not.toBe('saved');
+  expect(a.session.mine()[0]!.proven).toBeUndefined();
+});
+
+it('5. Undone from the database before the first picture of a new line, and then the shop ends: nobody says Saved', async () => {
+  const page = await proven();
+  await page.again();
+  page.database.read_job = async () => undone;
+  await act(async () => void await page.line().read(ID));
+  await page.end();
+  expect(page.answer()).not.toBe('saved');
+});
+
+it.each(['the right to see it', 'the shop', 'the shop, and practice begins'])('6. an open record goes from the form with %s, and the words of the person stay', async (what) => {
+  const all = browser();
+  all.others.find_records = async () => [ann(1)];
+  const page = await all.open();
+  await find(page);
+  await page.type('Address', '2 Way');
+  all.gate.door = door('no_screen');
+  if (what === 'the right to see it') await page.again(); else await page.end();
+  if (what.endsWith('begins')) await act(async () => page.store.set({ practice: 'open', phone: { mode: 'practice' } }));
+  const form = [...page.view.container.querySelectorAll<HTMLInputElement>('.ph input, .ph select')].map((el) => el.value).join(' ');
+  expect(form).toContain('2 Way');
+  expect(form).not.toMatch(/SAMPLE|RECIFE|50010/);
+  expect(JSON.stringify([page.session.mine(), [...all.all]])).not.toMatch(/SAMPLE, ANN|RECIFE/);
+});
+
+it('7. an open list of what an undo takes away goes with the right to see it', async () => {
+  const all = browser();
+  const preview: UndoPreview = { previewId: '5fa9664a-42b8-4e89-b572-0000000000aa', targetJobId: ID, expectedHead: 8, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '23', before: null, after: { name: 'SECRET, BOB' }, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER } as never;
+  all.others.preview_undo = async () => preview;
+  const page = await proven(all);
+  await page.tap('Undo');
+  await waitFor(() => expect(page.view.container.textContent).toContain('SECRET, BOB'));
+  all.gate.door = door('no_screen');
+  await page.again();
+  expect(page.view.container.textContent).not.toContain('SECRET, BOB');
+});
+
+it('8. an answer that comes after the shop ended does not fill it again, and does not enter the next one', async () => {
+  const page = await proven();
+  await page.again();
+  let give!: (job: unknown) => void;
+  page.database.read_job = () => new Promise((done) => { give = done; });
+  void page.line().read(ID).catch(() => undefined);
+  await settle();
+  await page.end();
+  const before = page.answer();
+  await act(async () => give(saved()));
+  await settle();
+  expect(page.answer()).toBe(before);
+  expect(page.store.get().page?.jobs.size ?? 0).toBe(0);
+  page.gate.door = undefined;
+  await page.again();
+  expect(page.store.get().page?.jobs.size ?? 0).toBe(0);
+});
+
+it('9. a receipt that lost a box does not get it back when a later picture leaves the job out', async () => {
+  const page = await proven();
+  page.database.read_job = async () => saved();
+  await act(async () => void await page.line().read(ID));
+  const less = { ...whole, hidden: true, fields: whole.fields.filter((f) => f.key !== 'cic') };
+  await page.hear({ ...table([saved(4, { receipt: less } as never)], 8), eventNo: 9 } as Bare, { ...table([], 8), eventNo: 10 } as Bare);
+  expect(JSON.stringify([...page.store.get().page!.jobs.values()])).not.toContain('11122233344000');
+});
+
+it('10. an entry of a full browser does not go to a shop that nobody chose', async () => {
+  const all = browser();
+  const first = openSession(() => all.store);
+  first.remember(mine());
+  first.wait(mine());
+  all.full.of = (name) => !name.includes('shop');
+  const invited = { shopId: crypto.randomUUID(), guestCredential: 'y'.repeat(24), endsAt: LATER };
+  const joined = first.join(invited);
+  if (joined) first.forgetShop(invited.shopId);
+  all.full.of = () => false;
+  await all.open(undefined, true);
+  await settle();
+  // Either the invitation was not taken, and the entry is for the shop of this browser as before. Or it was, and then the entry goes nowhere else.
+  expect(sent(all.calls)).toHaveLength(joined ? 0 : 1);
+});
+
+it('11. a page that loads itself anew looks once more whether somebody began to write', async () => {
+  let empty = true;
+  let give!: (r: Response) => void;
+  vi.stubGlobal('fetch', () => new Promise((done) => { give = done as never; }));
+  const asked = vi.fn(() => empty);
+  const done = reloadPage(asked);
+  empty = false;
+  const before = asked.mock.calls.length;
+  give(new Response('', { status: 200 }));
+  await done;
+  expect(asked.mock.calls.length, 'the form is looked at again after the wait').toBeGreaterThan(before);
+});
+
+it('12. a tap on "Load it again" does not take away what is written after it', async () => {
+  const all = browser();
+  let row = ann(1);
+  let wait: Promise<void> | undefined;
+  all.others.find_records = async () => { await wait; return [row]; };
+  const page = await all.open();
+  await find(page);
+  await page.type('City', 'Olinda');
+  row = ann(2, { address: '9 NEW ROAD' });
+  const { rev: _r, copy: _c, ...seen } = row;
+  await page.hear({ t: 'record', op: 'upsert', rev: 2, ...seen } as Bare);
+  let go!: () => void;
+  wait = new Promise((done) => { go = done; });
+  await page.tap('Load it again');
+  await page.type('City', 'Natal');
+  await act(async () => go());
+  await settle();
+  expect(page.box('City')).toHold('Natal');
+});
+
+it('13. what was proven stays Saved while the phone is offline and while the line comes back', async () => {
+  const page = await proven();
+  await act(async () => void window.dispatchEvent(new Event('offline')));
+  expect(page.answer()).toBe('saved');
+  await act(async () => void window.dispatchEvent(new Event('online')));
+  await page.again();
+  expect(page.answer()).toBe('saved');
+});
+
+it('14. an undo that worked has one word, on the phone and on the desk', async () => {
+  const page = await proven();
+  const undo = '5fa9664a-42b8-4e89-b572-00000000000b';
+  page.session.remember(mine({}, { id: undo, kind: 'undo', of: ID, goneRow: whole.changedRowKey, shopId: page.opened[0], tried: true, taken: true }));
+  act(() => page.store.set({ mine: page.session.mine() }));
+  const receipt = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: whole.changedRowKey, laterJobsSame: true, rowsBefore: 23, rowsAfter: 22, ms: 900, hidden: false, fields: [] };
+  await page.hear({ ...table([undone, { id: undo, kind: 'undo', state: 'saved', stateVersion: 4, receipt } as never], 9) } as Bare);
+  const desk = render(<WordsContext value={words}><LineWindow state={{ now: page.store.get(), program: { yearProof: '' } } as unknown as DeskState} /></WordsContext>);
+  close.push(desk.unmount);
+  expect([...desk.container.querySelectorAll('li > span')].map((el) => el.textContent)).toEqual([words.t('undone'), words.t('undone')]);
+});
+
+it('15. an undo without a receipt that fits is never called done', async () => {
+  const page = await proven();
+  const undo = '5fa9664a-42b8-4e89-b572-00000000000b';
+  page.session.remember(mine({}, { id: undo, kind: 'undo', of: ID, goneRow: whole.changedRowKey, shopId: page.opened[0], tried: true, taken: true }));
+  act(() => page.store.set({ mine: page.session.mine() }));
+  const wrong = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: '999', laterJobsSame: true, rowsBefore: 23, rowsAfter: 22, ms: 900, hidden: false, fields: [] };
+  await page.hear(table([saved(), { id: undo, kind: 'undo', state: 'saved', stateVersion: 4, receipt: wrong } as never], 9) as Bare);
+  const desk = render(<WordsContext value={words}><LineWindow state={{ now: page.store.get(), program: { yearProof: '' } } as unknown as DeskState} /></WordsContext>);
+  close.push(desk.unmount);
+  expect([...desk.container.querySelectorAll('li')].map((el) => el.dataset.state)).toContain('unsure');
+});
+
+it('16. a receipt does not show a guest the boxes that only the owner sees', () => {
+  const { container } = render(<WordsContext value={words}><Proof receipt={{ ...whole, place: 'cloud', fields: [...whole.fields, { key: 'group', asked: 'N', shown: 'N', found: 'N' }] } as never} form={customer} sent={mine().send} /></WordsContext>);
+  for (const key of ['code', 'group']) expect(container.textContent).not.toContain(customer.fields.find((f) => f.key === key)!.label);
+});
+
+it('18. the same digits in another order of day and month are another day, and go out', async () => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+  const all = browser();
+  all.others.find_records = async () => [ann(1, { birthday: '04/03/90' })];
+  const page = await all.open();
+  await find(page);
+  const birthday = page.view.container.querySelector<HTMLInputElement>('[name=birthday]')!;
+  await user.clear(birthday);
+  await user.type(birthday, '04/03/90');
+  await page.type('City', 'Natal');
+  await page.tap('Save');
+  console.info([...page.view.container.querySelectorAll<HTMLInputElement>('.ph input')].map((el) => `${el.name}=${el.value}`), page.view.container.querySelector('.ph-note')?.textContent, page.view.container.querySelector('[data-problem]')?.textContent);
+  expect(sent(all.calls).at(-1)!.job).toMatchObject({ values: { city: 'NATAL', birthday: '03/04/90' } });
+});

@@ -173,9 +173,6 @@ export function backend(config: Config) {
     takeKeyboard(id: string) {
       return job('take_keyboard', { shop_id: current().shopId, request_id: id }, id, 'desk');
     },
-    keepMine(id: string, previous: string, rowVersion: number, seenHash: string) {
-      return job('keep_mine', { shop_id: current().shopId, request_id: id, job_id: previous, row_version: rowVersion, seen_hash: seenHash }, id, 'edit');
-    },
     requestUndo(id: string, previewId: string) {
       return job('request_undo', { shop_id: current().shopId, request_id: id, preview_id: previewId }, id, 'undo');
     },

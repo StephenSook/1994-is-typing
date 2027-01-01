@@ -1,6 +1,7 @@
-import { ClientMessage, DoorAnswer, type Door, type Key } from '@1994/contract';
+import { ClientMessage, DoorAnswer, type Door, type JobInSnapshot, type Key } from '@1994/contract';
 import { hear } from './hear';
-import { initial, receive, reconnect, seenBy, signalAge, type Page } from './store';
+import { emptied } from './page';
+import { answer, initial, receive, reconnect, signalAge, type Page } from './store';
 
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
 const HERE_EVERY = 20000;
@@ -21,7 +22,8 @@ interface Options {
   known?: Page;
   door: () => Promise<DoorAnswer>;
   Socket: SocketClass;
-  clock: { now: () => number; later: (ms: number, run: () => Promise<void>) => () => void };
+  /** `now` is the time of day. `steady` only goes forward, also when somebody sets the clock: with it the page measures how long nobody spoke. */
+  clock: { now: () => number; steady?: () => number; later: (ms: number, run: () => Promise<void>) => () => void };
   onPage?: (page: Page) => void;
   onDoor?: (answer: DoorAnswer) => void;
   onError?: (error: unknown) => void;
@@ -45,6 +47,7 @@ function open8080(Socket: SocketClass, { url, token, port }: Door) {
 
 export function live(options: Options) {
   const { clock, Socket, sight = ownSight } = options;
+  const steady = clock.steady ?? clock.now;
   let page = options.known?.shopId === options.shopId ? options.known : initial(options.shopId);
   let socket: Socket | undefined;
   let closed = false;
@@ -110,18 +113,18 @@ export function live(options: Options) {
   function sayHere() {
     cancelHere?.();
     const id = generation;
-    const left = LOST_AFTER - (signalAge(page, clock.now()) ?? 0);
+    const left = LOST_AFTER - (signalAge(page, steady()) ?? 0);
     cancelHere = clock.later(left > 0 ? Math.min(HERE_EVERY, left) : ANSWER_IN, async () => {
       if (id !== generation || closed) return;
-      if ((signalAge(page, clock.now()) ?? 0) >= LOST_AFTER) return retry();
+      if ((signalAge(page, steady()) ?? 0) >= LOST_AFTER) return retry();
       if (!sight.seen() || send({ t: 'here' })) sayHere();
     });
   }
 
   const unwatch = sight.watch(() => {
     if (closed) return;
-    if (!sight.seen()) { away ??= clock.now(); return; }
-    const slept = away !== undefined && clock.now() - away > SHORT_LOOK;
+    if (!sight.seen()) { away ??= steady(); return; }
+    const slept = away !== undefined && steady() - away > SHORT_LOOK;
     away = undefined;
     if (resting) {
       failures = 0;
@@ -129,7 +132,7 @@ export function live(options: Options) {
     } else if (page.seq && send({ t: 'here' })) {
       sayHere();
       // Nothing old is shown as the present until the machine has told it all again.
-      if (slept) { update({ ...page, needSnapshot: true }); askSnapshot(); }
+      if (slept) { update({ ...page, away: page.away || !page.needSnapshot, needSnapshot: true }); askSnapshot(); }
     }
   });
 
@@ -144,12 +147,12 @@ export function live(options: Options) {
     if (!event || unread) badMessages++;
     if (lost) {
       // What it said can be anything, so nothing good is said any more until the machine has told it all again.
-      update({ ...page, needSnapshot: true });
+      update({ ...page, needSnapshot: true, away: false });
       if (socket === current) askSnapshot();
       return;
     }
     if (!event) return;
-    const next = receive(page, event, clock.now(), unread);
+    const next = receive(page, event, steady(), unread);
     if (next === page) return;
     update(next);
     if (socket !== current) return;
@@ -174,17 +177,17 @@ export function live(options: Options) {
     resting = !sight.seen();
     if (resting) return;
     try {
-      const answer = DoorAnswer.parse(await options.door());
+      const door = DoorAnswer.parse(await options.door());
       if (closed || id !== generation) return;
       // First this line lets go, and then the page is told.
-      if (answer.source === 'aws' && answer.sees !== page.sees) page = seenBy(page, answer.sees);
-      options.onDoor?.(answer);
-      if (closed || answer.source === 'practice' || answer.source === 'old_pc' || answer.source === 'old_app') return;
-      if (answer.source !== 'aws') return schedule(answer.retryAfterSeconds * 1000);
-      const endsAt = Date.parse(answer.endsAt);
+      if (door.source === 'aws' && door.sees !== page.sees) page = (page.sees ?? 'everything') === door.sees ? { ...page, sees: door.sees } : emptied(page, door.sees);
+      options.onDoor?.(door);
+      if (closed || door.source === 'practice' || door.source === 'old_pc' || door.source === 'old_app') return;
+      if (door.source !== 'aws') return schedule(door.retryAfterSeconds * 1000);
+      const endsAt = Date.parse(door.endsAt);
       const remaining = endsAt - clock.now();
       if (remaining <= 0) return retry();
-      const current = (options.connect ?? open8080)(Socket, answer);
+      const current = (options.connect ?? open8080)(Socket, door);
       socket = current;
       current.onmessage = e => {
         if (socket !== current) return;
@@ -209,6 +212,8 @@ export function live(options: Options) {
     get page() { return page; },
     get badMessages() { return badMessages; },
     send,
+    /** The database said something about a job. */
+    answer(job: JobInSnapshot) { const next = answer(page, job); if (next !== page) update(next); },
     /** One key for the old program. Only the person who holds the keyboard has a lease, and each press has its number. */
     press(press: Key) {
       const { keyboard } = page;

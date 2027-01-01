@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, t
 import { createPortal } from 'react-dom';
 import { Bones } from '../app/Bones';
 import { Guard } from '../app/Guard';
-import { useClock } from '../app/useClock';
+import { steady, useClock } from '../app/useClock';
 import type { OldScreenView } from '../look/crt';
 import { Office } from '../look/desktop/Office';
 import { useWindows, type WindowId } from '../look/desktop/windows';
@@ -61,7 +61,7 @@ export default function Desk(p: DeskProps) {
   const windows = useWindows(width - COLUMN[slabOf(width, height) ?? 'flat'], height - BAR, direction(useWords().lang) === 'rtl');
   const machine = machineOf(now);
   // The clock runs only while there is a picture that can grow old.
-  const silentFor = silence(now, useClock(machine === 'on' ? now.page?.lastSignal : undefined));
+  const silentFor = silence(now, useClock(machine === 'on' ? now.page?.lastSignal : undefined, steady));
   const box = useMemo(() => (machine === 'on' ? form.fields.find((f) => f.key === p.boxKey)?.box.at : undefined), [form, p.boxKey, machine]);
   const state: DeskState = { now, form, program: p.program, old: p.old, machine, box, boxKey: box && p.boxKey, silentFor, act };
 

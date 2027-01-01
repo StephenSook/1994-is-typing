@@ -1,7 +1,6 @@
 // What the phone shows when its later files did not come: plain, and with every next step that the person needs.
 import type { PhoneModel } from '../../app/usePhone';
 import { statusOf } from '../../app/usePhone';
-import { isEmpty } from '../../app/entry';
 import { useWords } from '../../words/use';
 import { bringAgain } from './useLater';
 
@@ -9,7 +8,7 @@ interface Props { phone: PhoneModel; failed?: boolean }
 
 const Again = ({ phone, failed }: Props) => {
   const { t } = useWords();
-  return failed && <button type="button" className="ph-second" onClick={() => { if (phone.now.link === 'lost') phone.again(); void bringAgain(isEmpty(phone.draft)); }}>{t('buttonRetry')}</button>;
+  return failed && <button type="button" className="ph-second" onClick={() => { if (phone.now.link === 'lost') phone.again(); void bringAgain(phone.nothingWritten); }}>{t('buttonRetry')}</button>;
 };
 
 /** The state of one entry. */

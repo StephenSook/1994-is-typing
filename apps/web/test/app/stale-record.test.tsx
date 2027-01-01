@@ -37,29 +37,47 @@ async function opened() {
   return { ...all, find, other, save };
 }
 
-it.each(['told', 'missed'] as const)('boxes that nobody touched here show what the book has now, and the change is made from there: %s', async (how) => {
-  const { other, save, find } = await opened();
+it('a form that nobody wrote in shows by itself what the book has now', async () => {
+  const { other } = await opened();
+  await other(version(2, { address: '9 NEW ROAD' }));
+  await waitFor(() => expect(field('Address')).toHold('9 NEW ROAD'));
+});
+
+it.each(['told', 'missed'] as const)('words in the form stay as they are, and nothing goes out before the person looked at the new record: %s', async (how) => {
+  const { other, save, find, line } = await opened();
   expect(find, 'a record that was just read is not read twice').toHaveBeenCalledOnce();
   await user.clear(field('City'));
   await user.type(field('City'), 'Olinda');
   await other(version(2, { address: '9 NEW ROAD' }), how);
-  await waitFor(() => expect(field('Address')).toHold('9 NEW ROAD'));
+  await waitFor(() => expect(note()).toContain('Someone changed this'));
+  expect(field('Address')).toHold('1 WAY');
+  await save();
+  expect(line.send).not.toHaveBeenCalled();
+  await user.click(page.getByRole('button', { name: 'Load it again' }));
+  expect(field('Address')).toHold('9 NEW ROAD');
   expect(field('City')).toHold('Olinda');
   expect(await save()).toMatchObject({ kind: 'edit', send: { city: 'OLINDA' }, row: { key: '923', rowVersion: 2, seenHash: '2'.repeat(64) } });
 });
 
-it('where both wrote in the same box the words of the person stay, the phone says what the book has, and the shop can still say no', async () => {
-  const { other, save } = await opened();
+it('where both wrote in the same box both values stand there, and the save is made from the version that was shown', async () => {
+  const { other, save, line } = await opened();
   await user.clear(field('Address'));
   await user.type(field('Address'), '2 Way');
   await other(version(2, { address: '9 NEW ROAD', city: 'OLINDA' }));
-  await waitFor(() => expect(note()).toBe('Someone changed thisAddress: 9 NEW ROAD'));
+  await waitFor(() => expect(note()).toContain('Someone changed this'));
+  await user.click(page.getByRole('button', { name: 'Load it again' }));
+  expect(note()).toContain('9 NEW ROAD');
+  expect(note()).toContain('2 Way');
   expect(field('Address')).toHold('2 Way');
   expect(field('City')).toHold('OLINDA');
-  // A later change of another box does not make the first one forgotten.
+  // One more change, before the tap on Save. That one was not seen, so nothing goes out.
   await other(version(3, { address: '9 NEW ROAD', city: 'NATAL' }));
-  await waitFor(() => expect(field('City')).toHold('NATAL'));
+  await waitFor(() => expect(page.getByRole('button', { name: 'Load it again' })).toBeTruthy());
+  await save();
+  expect(line.send).not.toHaveBeenCalled();
+  await user.click(page.getByRole('button', { name: 'Load it again' }));
+  expect(field('City')).toHold('NATAL');
   const sent = await save();
-  expect(sent).toMatchObject({ kind: 'edit', row: { key: '923', rowVersion: 1, seenHash: first.hash } });
+  expect(sent).toMatchObject({ kind: 'edit', row: { key: '923', rowVersion: 3, seenHash: '3'.repeat(64) } });
   expect(sent.send).toEqual({ address: '2 WAY' });
 });

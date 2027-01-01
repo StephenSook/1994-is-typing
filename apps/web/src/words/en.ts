@@ -290,6 +290,8 @@ export const en = {
   lostPage: "There is no page at this address.",
   entryLeft: "This browser has left that shop.",
   wordsElsewhere: "These words were not written for this shop.",
+  otherTab: "Open in another tab",
+  useHere: "Use it here",
   twiceAsk: "It may be in already. Save it again?",
   twiceHint: "Then there may be two.",
   buttonTwice: "Save it again",

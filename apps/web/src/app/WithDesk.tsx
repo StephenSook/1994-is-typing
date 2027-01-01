@@ -9,10 +9,11 @@ import { unsentWords } from '../phone/left';
 import { laterParts } from '../phone/view/useLater';
 import { useWords } from '../words/use';
 import { isEmpty } from './entry';
-import { boxNow, practising, savedBy, settled, type NowStore } from './now';
+import { boxNow, practising, settled, type NowStore } from './now';
 import { sccv } from './programs/sccv';
 import type { PhoneModel } from './usePhone';
 import { useSounds } from './useSounds';
+import { wordOf } from './word';
 
 interface Props {
   store: NowStore; phone: PhoneModel; root: RefObject<HTMLDivElement | null>; layout: Layout; width: number; height: number; under: HTMLElement | null;
@@ -28,13 +29,13 @@ export default function WithDesk({ store, phone, ...rest }: Props) {
   const runs = now.link === 'open' && machineOf(now) === 'on';
   const ready = !practising(now) && runs;
   // As the phone says it: another entry only when nothing of the last one is open. After a refusal the words are still needed.
-  const done = phone.job && (phone.sample ? settled(phone.job) : !!savedBy(now, phone.job) || phone.job.state === 'undone');
+  const done = phone.job && (phone.sample ? settled(phone.job) : ['saved', 'undone'].includes(wordOf(phone.job, now)));
   const act: DeskActs = {
     practise: phone.practise,
     forget: { run: () => void phone.forget(), unsent: unsentWords(phone.unsent(), t) },
     ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) (await laterParts()).handOver(...found); }) }),
     ...((ready || (runs && now.practice === 'open')) && { cut: () => void run((l) => l.cut()) }),
-    ...(ready && { restore: (rev: number) => void run((l) => l.restore(rev)) }),
+    ...(ready && { restore: (asked) => void run((l) => l.restore(asked)) }),
     ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),
     ...(mine && { give: () => void run(async (l) => l.giveKeyboard()), press: (key) => void run(async (l) => l.press(key)) }),
   };

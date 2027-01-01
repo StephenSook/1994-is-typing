@@ -20,12 +20,11 @@ it.each(JobState.options)('recorded %s', state => {
 it('old_refusal_stays_in_its_language', () => {
   expect(stateFor('refused').jobs.get(add.id)?.reason).toBe('CODIGO JA CADASTRADO');
 });
-it('offline_never_says_saved', () => {
-  expect(says(saved, add.id, { offline: true })).toMatchObject({ key: 'offline' });
-  expect(says(saved, add.id, { offline: true }).line).toBeUndefined();
+it('offline changes nothing about what was proven, and says so beside it', () => {
+  expect(says(saved, add.id, { offline: true })).toMatchObject({ key: 'saved', offline: true });
   expect(says(stateFor('typing'), add.id, { offline: true })).toMatchObject({ key: 'typing', offline: true });
   expect(says(saved, 'new', { offline: true, waiting: 3 })).toMatchObject({ key: 'waiting_on_phone', waiting: 3, offline: true });
-  expect(says(reconnect(saved), add.id).key).toBe('refreshing');
+  expect(says(reconnect(saved), add.id).key).toBe('saved');
 });
 it('database_asleep_says_waking', () => {
   expect(says(base, add.id, { databaseAsleep: true }).key).toBe('database_asleep');
@@ -49,7 +48,7 @@ it.each(['cloud', 'practice', 'old_pc'] as const)('only a matching page uses a %
   const page = receive(base, { ...snapshot, seq: 2, headRev: receipt.rev, jobs: [{ ...row, receipt }] }, 1);
   const success = { cloud: 'saved', practice: 'saved_in_browser', old_pc: 'read_back' };
   for (const mode of ['cloud', 'practice', 'old_pc'] as const) {
-    const status = says(page, add.id, { mode, storedJobId: add.id });
+    const status = says(page, add.id, { mode, stored: new Set([add.id]) });
     expect(status.key).toBe(mode === place ? success[mode] : 'refreshing');
     if (mode !== place) expect(status.line).toBeUndefined();
   }
@@ -73,7 +72,7 @@ it('Saved needs a receipt that agrees with it', () => {
   const said = (change: Partial<typeof whole>, kind = row.kind, place = whole.place) => {
     const receipt = { ...whole, kind, place, ...change };
     const page = receive(base, { ...snapshot, seq: 2, headRev: receipt.rev, jobs: [{ ...row, kind, receipt }] }, 1);
-    return says(page, add.id, { mode: place, storedJobId: add.id }).key;
+    return says(page, add.id, { mode: place, stored: new Set([add.id]) }).key;
   };
   expect(said({})).toBe('saved');
   expect(said({ rowsBefore: undefined, rowsAfter: undefined })).toBe('saved');

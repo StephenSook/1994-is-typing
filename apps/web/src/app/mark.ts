@@ -8,7 +8,7 @@ import { jobOf, practising, provenBy, savedBy, type Now } from './now';
  */
 export function markOf(now: Now, { id, kind, taken, proven }: Mine, at: number): number | undefined {
   const job = jobOf(now, id);
-  if (!job || !now.page || now.page.needSnapshot || practising(now)) return proven;
+  if (!job || practising(now)) return proven;
   if (savedBy(now, job)) return taken && (kind === 'add' || kind === 'edit') ? proven ?? at : proven;
   const silent = job.state === 'saved' && (provenBy(now, job) !== 'unsure' || job.receipt?.hidden);
   return silent ? proven : undefined;

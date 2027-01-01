@@ -104,17 +104,20 @@ export function isFor(receipt: ReceiptView, sent: Sent, form: Told = customer): 
     && (kind === 'edit' || fields.every((f) => known.has(f.key) || isPicked(f.key, form) || isHidden(f.key)));
 }
 
-/** Where a receipt is read, and the entry it has to be about. `sent` is only known for an entry of this phone. */
-export interface Reading { page: Page; mode?: Mode; sent?: Sent; form?: Told; /** The shop said later that it has no such number. */ gone?: boolean }
+/** What this phone wrote down about the entry with this number. Nothing: it is not from this phone. */
+export type Behind = (id: string) => (Sent & { /** The shop said later that it has no such number. */ gone?: boolean; /** It was proven before. */ proven?: number }) | undefined;
+/** Where a receipt is read, and the entry it has to be about. */
+export interface Reading { page: Page; mode?: Mode; behind?: Behind; form?: Told }
 
 /**
  * What may be said of an entry that the machine calls saved. Everything on the page asks this one rule, so no part of it says more
  * than another: 'unsure' when the receipt speaks against it, and nothing while the receipt is not there, belongs to something else,
- * or the page waits for a new picture of the shop.
+ * or what the page knows of the shop can be wrong. A connection that is gone makes nothing wrong.
  */
-export function proofOf({ id, kind, receipt, stateVersion }: JobInSnapshot, { page, mode, sent, form, gone }: Reading): ReceiptView | 'unsure' | undefined {
+export function proofOf({ id, kind, receipt, stateVersion }: JobInSnapshot, { page, mode, behind, form }: Reading): ReceiptView | 'unsure' | undefined {
   // An older word about this entry proves nothing any more.
-  if ((page.jobs.get(id)?.stateVersion ?? 0) > stateVersion) return undefined;
-  if (page.needSnapshot || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== mode || receipt.rev > page.headRev) return undefined;
-  return !gone && agrees(receipt, form) && (!sent || isFor(receipt, sent, form)) ? receipt : 'unsure';
+  if (Math.max(page.jobs.get(id)?.stateVersion ?? 0, page.omitted.get(id) ?? 0) > stateVersion) return undefined;
+  if ((page.needSnapshot && !page.away) || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== mode || receipt.rev > page.headRev) return undefined;
+  const sent = behind?.(id);
+  return !sent?.gone && agrees(receipt, form) && (!sent || isFor(receipt, sent, form)) ? receipt : 'unsure';
 }

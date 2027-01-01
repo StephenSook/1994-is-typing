@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { oneTab } from '../app/oneTab';
 import { addresses, openSession } from '../session';
 import { loadWords } from '../words';
 import '../words/rest';
@@ -20,11 +21,13 @@ const ask = where && (async (token: string) => {
 });
 
 const root = createRoot(document.getElementById('root')!);
-const session = openSession();
+const tab = oneTab();
+const session = openSession(undefined, undefined, undefined, undefined, { over: false, may: tab.may });
+const begin = () => new Promise<boolean>((done) => { tab.watch((works) => { if (works) done(session.room()); }); tab.take(); });
 let visit = 0;
 void loadWords().then((words) => {
   words.apply();
-  const show = () => root.render(<Join key={visit} words={words} invitation={invitation} session={session} ask={ask} onIn={() => location.replace('/')} />);
+  const show = () => root.render(<Join key={visit} words={words} invitation={invitation} session={session} begin={begin} ask={ask} onIn={() => location.replace('/')} />);
   show();
   // Another invitation, opened in the same tab, changes only the part after #. The page does not load again.
   window.addEventListener('hashchange', () => { if (location.hash.length > 1) { invitation = takeInvitation(); visit++; show(); } });

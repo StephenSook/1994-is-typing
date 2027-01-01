@@ -1,6 +1,7 @@
 import type { BoxRule, Form, Key, LiveEvent } from '@1994/contract';
 import type { Now } from '../app/now';
 import type { ProgramNamed } from '../app/programs';
+import type { Seen } from '../app/seen';
 import type { ScreenState } from '../look/crt/state';
 
 type EventOf<T> = Extract<LiveEvent, { t: T }>;
@@ -44,7 +45,7 @@ export interface DeskActs {
   take?: () => void;
   give?: () => void;
   press?: (key: Key) => void;
-  restore?: (rev: number) => void;
+  restore?: (asked: Seen & { rev: number }) => void;
   /** Starts the copy of the program in this browser. */
   practise?: (newBook?: boolean) => void;
   /** Takes away all that this page keeps in this browser. `unsent` says which entries no shop said yes to. */

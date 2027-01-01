@@ -11,13 +11,14 @@ import { newReceipt, papersOf, receiptIds } from '../../src/desk/roomFacts';
 import { job, machine, receiptFor, snapshot } from '../../src/draft-assets/recorded';
 import { copiesOf } from '../../src/look/desktop/copies';
 import { emptyDesk } from '../../src/look/desktop/idle';
+import { answer as said } from '../../src/phone/store';
 import { loadWords } from '../../src/words';
 import { ID, mine, openPage } from '../app/open-page';
 
 const words = await loadWords('en');
 const receipt = receiptFor(ID, mine().send);
 const answer = (state: 'undone' | 'saved' | 'typing', more: Partial<JobInSnapshot> = {}) => ({ id: ID, kind: 'add', state, stateVersion: 9000, ...more }) as JobInSnapshot;
-const answers = (one: JobInSnapshot) => ({ answers: new Map([[ID, one]]) });
+const answered = (store: ReturnType<typeof openNow>, one: JobInSnapshot) => store.set({ page: said(store.get().page!, one) });
 const ring = (before: Now, after: Now) => {
   const played: string[] = [];
   hear(before, after, { play: (name) => { played.push(name); }, typed: () => undefined, machine: () => undefined });
@@ -37,7 +38,7 @@ it('an entry that the database calls undone is undone everywhere', () => {
   say(snapshot(), job(ID, 'saved', { receipt }));
   const before = store.get();
   expect([said(), newReceipt(before, new Set())?.jobId, phasesOf(before, ID).get('name')]).toEqual(['saved', ID, 'matched']);
-  store.set(answers(answer('undone')));
+  answered(store, answer('undone'));
   const now = store.get();
   expect(said()).toBe('undone');
   expect(newReceipt(now, new Set())).toBeUndefined();
@@ -50,10 +51,10 @@ it('an entry that the database calls undone is undone everywhere', () => {
 it('an entry that only the database knows is in the line, on the spike and in the files', () => {
   const { store, say, said } = shop();
   say(snapshot(), job(ID, 'waiting'));
-  store.set(answers(answer('typing')));
+  answered(store, answer('typing'));
   expect([papersOf(store.get()), emptyDesk(store.get(), []), store.get().page!.jobs.get(ID)?.state]).toEqual([1, false, 'typing']);
   const before = store.get();
-  store.set(answers(answer('saved', { stateVersion: 9001, receipt: { ...receipt, rev: 1 } })));
+  answered(store, answer('saved', { stateVersion: 9001, receipt: { ...receipt, rev: 1 } }));
   expect([said(), papersOf(store.get()), copiesOf(store.get()).length, emptyDesk(store.get(), [])]).toEqual(['saved', 0, 1, true]);
   expect(ring(before, store.get())).toEqual(['saved']);
 });
@@ -77,7 +78,7 @@ it('the desk and the phone say the same word in the same moment', async () => {
   expect(both()).toEqual(['saved', 'saved']);
   await act(async () => store.set({ page: { ...store.get().page!, needSnapshot: true } }));
   expect(both()).toEqual(['refreshing', 'refreshing']);
-  await act(async () => store.set({ page: { ...store.get().page!, needSnapshot: false }, ...answers(answer('undone')) }));
+  await act(async () => store.set({ page: said({ ...store.get().page!, needSnapshot: false }, answer('undone')) }));
   expect(both()).toEqual(['undone', 'undone']);
   expect(within(line).queryByText(/^Saved/)).toBeNull();
 });

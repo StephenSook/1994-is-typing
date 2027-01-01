@@ -1,19 +1,21 @@
-import type { JobState, Mode, ReceiptView } from '@1994/contract';
+import type { JobInSnapshot, JobState, Mode, ReceiptView } from '@1994/contract';
 import { newRows, proofOf, type Reading } from './match';
 import type { Page } from './store';
 
 export interface Phone {
   mode?: Mode;
-  storedJobId?: string;
+  /** Entries that this browser has written down together with their receipt. */
+  stored?: ReadonlySet<string>;
   waiting?: number;
   offline?: boolean;
   databaseAsleep?: boolean;
   machine?: 'starting' | 'wait' | 'aws' | 'old_app';
-  /** The entry that this phone sent under this number, and the form it was written in. */
-  words?: Pick<Reading, 'sent' | 'form' | 'gone'>;
+  /** The entries that this phone sent, and the form they were written in. */
+  behind?: Reading['behind'];
+  form?: Reading['form'];
 }
 
-type StatusKey = JobState | 'waiting_on_phone' | 'offline' | 'machine_starting' | 'machine_wait'
+export type StatusKey = JobState | 'waiting_on_phone' | 'offline' | 'machine_starting' | 'machine_wait'
   | 'database_asleep' | 'power_cut' | 'line_paused' | 'keyboard_taken' | 'practice'
   | 'old_app' | 'saved_in_browser' | 'refreshing' | 'read_back' | 'idle';
 
@@ -38,10 +40,36 @@ export function machineSays(page: Pick<Page, 'power' | 'needSnapshot'>, { machin
   return page.needSnapshot && mode !== 'practice' ? 'refreshing' : undefined;
 }
 
+/** A word that needs nothing beside it. */
+export type Result = JobState | 'refreshing' | 'practice' | 'saved_in_browser' | 'read_back';
+/** The one word for a job, from what was said about it and its proof. Nothing about the connection is in it. */
+export function resultOf(job: JobInSnapshot, page: Page, phone: Phone): Result {
+  const { id, kind, state } = job;
+  const { mode = 'cloud', behind, stored } = phone;
+  const sent = behind?.(id);
+  // The contract: this is the word of the database and it needs no receipt. But something else went out under this number, so it is no word about that.
+  if (state === 'undone') return !sent || sent.kind === kind ? 'undone' : 'unsure';
+  if (state !== 'saved') return state;
+  const proof = proofOf(job, { ...phone, page, mode });
+  if (!proof) return 'refreshing';
+  // It was proven before, and only the receipt went away with the right to see it.
+  if (proof === 'unsure') return sent?.proven === undefined ? 'unsure' : 'saved';
+  if (mode === 'practice') return stored?.has(id) ? 'saved_in_browser' : 'practice';
+  return mode === 'old_pc' ? 'read_back' : kind === 'undo' ? 'undone' : 'saved';
+}
+
+/** These are over. The connection, the door and the power change nothing about them. */
+export const OVER: ReadonlySet<StatusKey> = new Set<StatusKey>(['saved', 'undone', 'refused', 'conflict', 'unsure', 'set_aside', 'dropped', 'saved_in_browser', 'read_back']);
+
 export function says(page: Page, id: string, phone: Phone = {}): Status {
   const { mode = 'cloud', offline = false, waiting = 0 } = phone;
   const status = (key: StatusKey): Status => ({ key, offline, waiting });
   const job = page.jobs.get(id);
+  const result = job && resultOf(job, page, { ...phone, mode });
+  if (result && OVER.has(result)) {
+    const proof = job.state === 'saved' && proofOf(job, { ...phone, page, mode });
+    return { ...status(result), ...(proof && proof !== 'unsure' && { line: receiptLine(proof) }) };
+  }
   if (mode === 'cloud') {
     if (phone.machine === 'old_app') return status('old_app');
     if (!job && waiting) return status('waiting_on_phone');
@@ -56,15 +84,6 @@ export function says(page: Page, id: string, phone: Phone = {}): Status {
   }
   // The copy in the browser has a plug too. What it kept stays kept.
   if (mode === 'practice' && (job?.state === 'waiting' || job?.state === 'typing' || job?.state === 'checking') && page.power && page.power !== 'on') return status(page.power === 'starting' ? 'machine_starting' : 'power_cut');
-  if (!job) return status(mode === 'practice' ? 'practice' : 'idle');
-  if (job.state === 'waiting') return { ...status('waiting'), position: job.queuePosition! + 1 };
-  // Something else went out under this number, so this is no word about it.
-  if (job.state === 'undone' && phone.words?.sent && phone.words.sent.kind !== job.kind) return status('unsure');
-  if (job.state !== 'saved') return status(job.state);
-  const receipt = proofOf(job, { page, mode, ...phone.words });
-  if (!receipt) return status('refreshing');
-  if (receipt === 'unsure') return status('unsure');
-  if (mode === 'practice') return status(phone.storedJobId === id ? 'saved_in_browser' : 'practice');
-  if (mode === 'old_pc') return status('read_back');
-  return { ...status('saved'), line: receiptLine(receipt) };
+  if (!result) return status(mode === 'practice' ? 'practice' : 'idle');
+  return job?.state === 'waiting' ? { ...status('waiting'), position: job.queuePosition! + 1 } : status(result);
 }

@@ -21,10 +21,10 @@ it('a snapshot can confirm the exact version heard during a gap', () => {
   expect(says(confirmed, add.id).key).toBe('saved');
 });
 
-it('a repeated event cannot bring back a job that dropped out of the picture', () => {
+it('a job that a picture of the same book does not name is as it was', () => {
   const known = receive(first, { ...saved, seq: 2 }, 1);
   const gone = receive(known, { ...snapshot, headRev: saved.headRev, jobs: [], seq: 3 }, 2);
-  expect(says(receive(gone, { ...saved, seq: 4 }, 3), add.id).key).toBe('idle');
+  expect(says(receive(gone, { ...saved, seq: 4 }, 3), add.id).key).toBe('saved');
 });
 
 it('a fresh connection needs a full screen even when the frame numbers match', () => {
@@ -44,10 +44,10 @@ it('checking continues offline, but only typing stays visible during a reconnect
   expect(says(reconnect(typing), add.id, offline).key).toBe('typing');
 });
 
-it('a machine stopping or starting cannot report a cloud save', () => {
+it('a machine that stops or starts changes nothing about what was proven, and an entry on its way waits for it', () => {
   const page = receive(first, { ...saved, seq: 2 }, 1);
-  expect(says({ ...page, power: 'stop_asked' }, add.id).key).toBe('power_cut');
-  expect(says({ ...page, power: 'starting' }, add.id).key).toBe('machine_starting');
+  const typing = receive(first, { ...event('job-typing', 'job'), seq: 2 }, 1);
+  for (const [power, key] of [['stop_asked', 'power_cut'], ['starting', 'machine_starting']] as const) expect([page, typing].map((of) => says({ ...of, power }, add.id).key)).toEqual(['saved', key]);
 });
 
 it.each(['waiting', 'checking'])('a cut in practice interrupts %s', state => {

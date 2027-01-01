@@ -1,5 +1,5 @@
 import type { JobInSnapshot } from '@1994/contract';
-import { practising, provenBy, savedBy, type Now } from '../../app/now';
+import { wordOf } from '../../app/word';
 import type { DeskState } from '../../desk/types';
 import type { Said } from '../../words/use';
 import { useWords } from '../../words/use';
@@ -12,14 +12,6 @@ const place = (job: JobInSnapshot, mine: boolean, t: Said['t'], year: number | u
   if (job.state === 'typing') return year ? t('typingYear', { year }) : t('typing');
   if (job.state !== 'waiting') return t(job.state);
   return job.queuePosition ? t('queue', { count: job.queuePosition }) : t('nextUp');
-};
-
-/** The same word as on the phone: Saved only over a receipt that agrees. */
-const wordOf = (job: JobInSnapshot, now: Now): JobInSnapshot['state'] | 'saved_in_browser' | 'read_back' | 'refreshing' => {
-  if (job.state !== 'saved') return job.state;
-  if (!savedBy(now, job)) return provenBy(now, job) !== 'unsure' ? 'refreshing' : now.mine.some((m) => m.id === job.id && m.proven !== undefined) ? 'saved' : 'unsure';
-  if (practising(now)) return now.stored?.has(job.id) ? 'saved_in_browser' : 'checking';
-  return now.phone.mode === 'old_pc' ? 'read_back' : 'saved';
 };
 
 /** Entries in the order they will be typed. Other people's entries never show a name. */
@@ -38,7 +30,7 @@ export function LineWindow({ state: { now, program } }: { state: DeskState }) {
         const name = mine && Object.values(mine.values).find(Boolean);
         return (
           <li key={job.id} data-state={word} data-mine={mine ? true : undefined}>
-            <bdi>{mine ? name ?? t('yours') : t('another')}</bdi><span>{job.state === 'saved' ? t(word) : place(job, !!mine, t, program.yearProof.trim() ? program.year ?? undefined : undefined)}</span>
+            <bdi>{mine ? name ?? t('yours') : t('another')}</bdi><span>{LIVE.has(job.state) ? place(job, !!mine, t, program.yearProof.trim() ? program.year ?? undefined : undefined) : t(word)}</span>
           </li>
         );
       })}

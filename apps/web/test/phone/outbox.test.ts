@@ -152,18 +152,6 @@ it('rejects practice jobs and jobs for another shop', async () => {
   expect(send).not.toHaveBeenCalled();
   line.close();
 });
-it('two handles in one browser do not race to deliver the same tap', async () => {
-  const { job, options, send } = setup();
-  const one = await openOutbox(options);
-  const two = await openOutbox(options);
-  await one.enqueue(job);
-  await Promise.all([one.setOnline(true), two.setOnline(true)]);
-  expect(send).toHaveBeenCalledOnce();
-  expect(await two.count()).toBe(0);
-  one.close();
-  two.close();
-});
-
 it.each([{ code: 'WRITE_CONFLICT' }, { code: '23505' }, { status: 400 }])('keeps a refused job and sends the rest in order (%o)', async error => {
   const { job, options, send, later } = setup();
   const next = { ...job, id: crypto.randomUUID() };

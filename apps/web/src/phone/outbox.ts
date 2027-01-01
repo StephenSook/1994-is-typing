@@ -63,18 +63,6 @@ function later(ms: number, run: () => void) {
   return () => clearTimeout(timer);
 }
 
-const localLocks = new Map<string, Promise<void>>();
-
-function exclusive(name: string, deliver: () => Promise<void>) {
-  if (navigator.locks) return navigator.locks.request(name, deliver);
-  const previous = localLocks.get(name) ?? Promise.resolve();
-  const work = previous.then(deliver, deliver).finally(() => {
-    if (localLocks.get(name) === work) localLocks.delete(name);
-  });
-  localLocks.set(name, work);
-  return work;
-}
-
 /** Takes entries out of the line to a shop for good, whatever became of them. An entry without a number is given as undefined. */
 export async function eraseRows(shopId: string, gone: (id: string | undefined) => boolean) {
   const db = await open(outboxOf(shopId));
@@ -98,8 +86,7 @@ export async function eraseRows(shopId: string, gone: (id: string | undefined) =
 }
 
 export async function openOutbox(options: Options) {
-  const name = outboxOf(options.shopId);
-  const db = await open(name);
+  const db = await open(outboxOf(options.shopId));
   let online = options.online ?? navigator.onLine;
   let closed = false;
   let failures = 0;
@@ -229,15 +216,14 @@ export async function openOutbox(options: Options) {
     else throw error;
   }
 
-  // Web Locks serialize tabs. The database also deduplicates by id if a tab dies mid-send.
+  // Only the tab that works has a line, and it sends one at a time. The database also deduplicates by id if a tab dies mid-send.
   function drain(): Promise<void> {
     if (!online || closed || cancel) return Promise.resolve();
     if (running) {
       more = true;
       return running;
     }
-    const work = exclusive(name, deliver);
-    running = work.finally(() => {
+    running = deliver().finally(() => {
       running = undefined;
       if (more && online && !closed && !cancel) {
         more = false;

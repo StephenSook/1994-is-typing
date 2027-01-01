@@ -1,5 +1,6 @@
 import type { ReceiptView } from '@1994/contract';
 import { useState, type ReactNode } from 'react';
+import { isEmpty } from '../../app/entry';
 import type { PhoneModel } from '../../app/usePhone';
 import { PixelText } from '../../desk/PixelText';
 import { oldWords } from '../../words';
@@ -16,8 +17,6 @@ const TONES: Partial<Record<Key, Tone>> = {
   typing: 'old', saved: 'good', saved_in_browser: 'good', read_back: 'good', refused: 'stop', conflict: 'warn', unsure: 'warn', set_aside: 'warn',
   unknown: 'warn', power_cut: 'warn', waiting_on_phone: 'warn', offline: 'warn', dropped: 'warn', old_app: 'warn',
 };
-/** They stand over a saved entry for a while, and it is saved all the same. */
-const PAUSES = new Set<Key>(['offline', 'database_asleep', 'power_cut', 'machine_starting', 'machine_wait', 'refreshing']);
 /** A code such as strange_screen is for us. Everything else is what the old program really said. */
 const isCode = (reason: string) => /^[a-z0-9_]+$/.test(reason);
 
@@ -30,7 +29,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const { status, job, entry, sample } = phone;
   const [undoing, setUndoing] = useState(false);
   if (!status || !entry) return null;
-  const { key, title, more, marked } = status;
+  const { key, title, more, marked, link } = status;
   const reason = job?.reason;
   // The browser is full. A new practice book is the only thing here that makes room.
   const unclear = key === 'unsure' || key === 'set_aside';
@@ -54,7 +53,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {TONES[key] === 'good' && <Tick size={40} />}
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
-          : <div><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}</div>}
+          : <div><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}{link && <p className="answer-line">{link}</p>}</div>}
         {/* The reason belongs to the refusal, so both are heard together. */}
         {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       </div>
@@ -70,7 +69,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {!sample && key === 'unknown' && !phone.ended && button(t('buttonRetry'), phone.askAgain, true)}
       {!sample && sees && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : button(t('buttonRetry'), phone.tryAgain, true))}
       {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{button(t('buttonNewBook'), () => phone.practise(true), true)}</>}
-      {!sample && key === 'conflict' && <div className="answer-pair">{entry.kind === 'edit' && button(t('buttonTheirs'), phone.another)}{entry.kind === 'edit' ? button(t('buttonMine'), phone.keepMine, true) : next}</div>}
+      {!sample && key === 'conflict' && <div className="answer-pair">{entry.kind === 'edit' && button(t('buttonTheirs'), phone.another)}{entry.kind === 'edit' ? button(t('buttonChange'), phone.changeIt, true) : next}</div>}
       {!sample && !sees && unclear && button(t('buttonAnother'), phone.another, true)}
       {!sample && sees && key === 'unsure' && !entry.noted && !twice && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}
       {!sample && sees && twice && (
@@ -83,9 +82,9 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {!sample && sees && key === 'unsure' && entry.noted && !twice && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
       {!sample && !['typing', 'saved', 'undone', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
-      {key === 'old_app' && button(t('buttonReload'), () => location.reload(), true)}
-      {/* Only an entry that was added can be taken back. While it waits, the machine can start or the line can break, and that does not end it. */}
-      {(key === 'saved' || (undoing && PAUSES.has(key))) && !sample && !marked && entry.kind === 'add' && <Undo key={entry.id} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
+      {key === 'old_app' && isEmpty(phone.draft) && button(t('buttonReload'), () => location.reload(), true)}
+      {/* Only an entry that was added can be taken back. While it waits the line can break, and that does not end it. What the page let go of is over. */}
+      {(undoing ? key === 'saved' || key === 'refreshing' : key === 'saved' && !link) && !sample && !marked && entry.kind === 'add' && <Undo key={`${entry.id} ${phone.now.epoch}`} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
     </div>
   );
 }

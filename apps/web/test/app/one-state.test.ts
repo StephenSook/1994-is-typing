@@ -4,6 +4,7 @@ import type { UndoPreview } from '@1994/contract';
 import { sccv } from '../../src/app/programs/sccv';
 import { mayBeIn } from '../../src/app/twice';
 import { originOf } from '../../src/app/again';
+import { seenNow } from '../../src/app/seen';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptFor } from '../../src/draft-assets/recorded';
 import { loadWords } from '../../src/words';
@@ -61,7 +62,7 @@ it('a browser that cannot write it down still says what it knows', async () => {
   full.of = (name) => name.startsWith('1994:');
   await page.line.read(ID);
   expect(key(page)).toBe('unsure');
-  page.now.set({ mine: page.session.list(page.now.get().shopId) });
+  page.now.set({ mine: page.session.mine() });
   expect(key(page)).toBe('unsure');
   page.line.close();
 });
@@ -100,7 +101,7 @@ it('every call that names a job names its shop too', async () => {
   others.take_keyboard = async ({ request_id }) => waitingJob({ id: request_id as string, kind: 'desk' });
   await page.line.read(ID);
   await page.line.undo(await page.line.previewUndo(ID));
-  await page.line.restore(3);
+  await page.line.restore({ ...seenNow(page.now.get()), rev: 3 });
   await page.line.takeKeyboard();
   const named = calls.filter(([name]) => name !== 'add_job');
   expect(new Set(named.map(([name]) => name))).toEqual(new Set(['read_job', 'preview_undo', 'request_undo', 'restore_copy', 'take_keyboard']));
@@ -119,7 +120,7 @@ it('an undo is only Undone when its receipt is about that entry, its record, and
     page.now.set({ mine: [undo], phone: { mode: 'cloud' }, page: { ...page.now.get().page!, shopId: '1994', headRev: 8, jobs: new Map([[ID, job]]), omitted: new Map(), boxes: new Map(), needSnapshot: false } as never });
     return key(page);
   };
-  expect(said({})).toBe('saved');
+  expect(said({})).toBe('undone');
   for (const wrong of [{ rowsAfter: 24 }, { rowsAfter: 23 }, { targetJobId: other }, { goneRowKey: '24' }, { file: 'OTHER.DBF' }]) expect(said(wrong), JSON.stringify(wrong)).toBe('unsure');
   page.line.close();
 });

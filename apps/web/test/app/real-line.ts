@@ -56,6 +56,8 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     if (computer) return Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: 'everything' });
     return Response.json({ source: 'practice', reason: 'full' }, { status: 503 });
   };
+  /** The parts of a line that are not the real ones. */
+  const stand = { addresses: { url: '', key: '', gate: 'https://gate.example' }, rpc, request };
   function open() {
     const session = openSession(() => store);
     const now = openNow(atRest(true, session.mine(), session.waiting().length));
@@ -70,8 +72,7 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     }
     const waits: { ms: number; run: () => Promise<void> }[] = [];
     const line = openLine({
-      addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now, form: customer,
-      rpc, request, Socket, clock: clock ?? { now: Date.now, later(ms, run) { const one = { ms, run }; waits.push(one); return () => { if (waits.includes(one)) waits.splice(waits.indexOf(one), 1); }; } },
+      ...stand, session, now, form: customer, Socket, clock: clock ?? { now: Date.now, later(ms, run) { const one = { ms, run }; waits.push(one); return () => { if (waits.includes(one)) waits.splice(waits.indexOf(one), 1); }; } },
     });
     const is = (link: string) => vi.waitFor(() => expect(now.get().link).toBe(link));
     /** What the page does with a tap on Save. */
@@ -91,7 +92,7 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     return { look, session, now, line, is, save, end, hear, newSocket };
   }
   const sentTo = () => calls.filter(([name]) => name === 'add_job').map(([, { job }]) => { const { id, shopId, kind } = job as Job; return { id, shopId, kind }; });
-  return { gate, rings, open, opened, calls, sentTo, database, others, full, over, all };
+  return { gate, rings, open, opened, calls, sentTo, database, others, full, over, all, store, stand };
 }
 
 /** A clock that only goes when the test says so. */

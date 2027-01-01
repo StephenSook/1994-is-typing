@@ -8,7 +8,7 @@ import { snapshot } from '../../src/draft-assets/recorded';
 import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
 import { ID, maria, mine, openPage } from './open-page';
-import { LATER, phone, table, waitingJob } from './real-line';
+import { LATER, phone, waitingJob } from './real-line';
 
 const user = userEvent.setup();
 const words = await loadWords('en');
@@ -27,23 +27,6 @@ it('an entry that is on its way does not wait on this phone, however long the an
   expect(tab.now.get().waiting).toBe(0);
   expect(statusOf(tab.now.get(), ID, words, sccv).key).not.toBe('waiting_on_phone');
   tab.line.close();
-});
-
-it('one page hears from the other what became of an entry, and shows none of another shop', async () => {
-  const { open, sentTo } = phone();
-  const [one, two] = [open(), open()];
-  await Promise.all([one.is('busy'), two.is('busy')]);
-  await one.save(mine(undefined, { shopId: one.now.get().shopId }));
-  await vi.waitFor(() => expect(sentTo()).toHaveLength(1));
-  window.dispatchEvent(new StorageEvent('storage', { key: `1994:mine:${ID}` }));
-  expect(two.now.get().mine[0]).toMatchObject({ id: ID, tried: true });
-  // The browser goes to another shop, and an entry is written there. This page has not heard of the shop yet.
-  two.session.join(ticket(B));
-  two.session.remember(mine(undefined, { id: '7fa9664a-42b8-4e89-b572-3596e1c9cede', shopId: B }));
-  window.dispatchEvent(new StorageEvent('storage', { key: `1994:mine:${ID}` }));
-  expect(one.now.get().mine.map((m) => m.shopId)).not.toContain(B);
-  expect(one.now.get().waiting).toBe(0);
-  one.line.close(); two.line.close();
 });
 
 it('two taps on Undo are one wish while the first one is on its way', async () => {
@@ -116,27 +99,6 @@ it('an undo that was already done when the second tap came is not asked for agai
   database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 2, device: 'phone', ms: 5, hidden: false, file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: '23', rowsBefore: 23, rowsAfter: 22, laterJobsSame: true, fields: [] } });
   await tab.line.undo(preview);
   expect(calls.filter(([name]) => name === 'request_undo')).toHaveLength(1);
-  tab.line.close();
-});
-
-it('a change that was kept over another one and never arrived stays in the list and says so', async () => {
-  const { open, opened, others, database } = phone({ computer: true });
-  const tab = open();
-  // The shop has a receipt of the change that somebody else made in between, so it is still the same record.
-  const theirs = crypto.randomUUID();
-  await tab.hear(table([{ id: theirs, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: theirs, place: 'cloud', kind: 'edit', rev: 3, device: 'phone', ms: 1, fields: [], hidden: true, changedRowKey: '7' } }], 3));
-  const row = { key: '7', rowVersion: 2, seenHash: 'a'.repeat(64) };
-  const old = mine(undefined, { shopId: opened[0], kind: 'edit', row, taken: true });
-  tab.session.remember(old);
-  others.find_records = async () => [{ rev: 3, formId: 'customer', key: '7', rowVersion: 3, hash: 'b'.repeat(64), copy: 'b'.repeat(64), values: { name: 'ANN' } }];
-  others.keep_mine = async () => { throw { status: 503 }; };
-  await tab.line.keepMine(old).catch(() => undefined);
-  const kept = tab.now.get().mine.find((m) => m.of === ID)!;
-  expect(statusOf(tab.now.get(), kept.id, words, sccv).key).toBe('refreshing');
-  database.read_job = async () => null;
-  await tab.line.ask(kept.id);
-  expect(tab.now.get().mine.map((m) => m.id)).toContain(kept.id);
-  expect(statusOf(tab.now.get(), kept.id, words, sccv).key).toBe('dropped');
   tab.line.close();
 });
 

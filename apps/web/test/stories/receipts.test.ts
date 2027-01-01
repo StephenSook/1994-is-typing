@@ -34,6 +34,6 @@ it.each(file)('$name', ({ sent, job: said, headRev, saved, why }) => {
   }).get();
   expect(!!savedBy(now, job), why).toBe(saved);
   // The form, the list and the copies on the old computer say the same.
-  expect(statusOf(now, job.id, words, sccv).key === 'saved', why).toBe(saved);
+  expect(statusOf(now, job.id, words, sccv).key === (job.kind === 'undo' ? 'undone' : 'saved'), why).toBe(saved);
   if (job.state === 'saved') expect(copiesOf(now).length > 0, why).toBe(saved);
 });

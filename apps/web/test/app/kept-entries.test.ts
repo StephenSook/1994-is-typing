@@ -34,22 +34,6 @@ it('a join that fails leaves everything as it was, so an entry from before goes 
   page.line.close();
 });
 
-it('a tab with the page of yesterday writes into the old list while this one reads it, and nothing is lost', () => {
-  const old = mine(undefined, { id: A });
-  const late = mine(undefined, { id: B });
-  const all = new Map([['1994:mine', JSON.stringify([old])]]);
-  let n = 0;
-  // Between every two steps of this tab the other one can write.
-  const meanwhile = () => { if (++n === 1) all.set('1994:mine', JSON.stringify([late, old])); };
-  const slow = { removeItem: (k: string) => { if (k === '1994:mine') meanwhile(); all.delete(k); }, setItem: (k: string, v: string) => { if (k.startsWith('1994:mine')) meanwhile(); all.set(k, v); } };
-  const s = openSession(() => storeOn(all, slow));
-  // The page of yesterday is still open, also when this one wrote nothing so far.
-  if (!n) meanwhile();
-  expect(new Set(s.mine().map((e) => e.id))).toEqual(new Set([A, B]));
-  s.mark(A, { tried: true });
-  expect(openSession(() => storeOn(all)).mine().map((e) => e.id).sort()).toEqual([A, B]);
-});
-
 it('a full browser still shows what it kept, and the page says that there is no room', () => {
   const all = new Map<string, string>();
   const s = openSession(() => storeOn(all));

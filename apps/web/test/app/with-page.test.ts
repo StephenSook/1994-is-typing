@@ -1,36 +1,47 @@
-// What the page still believes of the database's answers when the machine sends a new picture.
+// What the page still believes of each entry when the machine sends a new picture that does not name it.
 import type { JobInSnapshot } from '@1994/contract';
 import { expect, it } from 'vitest';
-import { atRest, jobOf, openNow, type Now } from '../../src/app/now';
-import { customer } from '../../src/app/programs/sccv';
-import { withPage } from '../../src/app/withPage';
 import { initial } from '../../src/phone/page';
+import { answer, receive, reconnect } from '../../src/phone/store';
+import { snapshot } from '../phone/recorded';
 
-const job = (id: string, state: string) => ({ id, kind: 'add', state, stateVersion: 3 }) as JobInSnapshot;
-const answers = new Map([job('a', 'unsure'), job('b', 'checking')].map((j) => [j.id, j]));
-const page = { ...initial('s'), headRev: 7, eventNo: 5, needSnapshot: false };
-const after = (before: Now['page'], next: object) => [...withPage({ ...atRest(true, [], 0), page: before, answers }, { ...page, ...next }, customer).answers!.keys()];
+const job = (id: string, state: string, stateVersion = 3) => ({ id, kind: 'add', state, stateVersion }) as JobInSnapshot;
+/** The book at version 7. The database said of one that nobody could tell, and of the other that it was being checked. */
+const page = [job('a', 'unsure'), job('b', 'checking')].reduce(answer, { ...initial(snapshot.shopId), fence: 1, seq: 1, headRev: 7, toldRev: 7, eventNo: 5, needSnapshot: false });
+const picture = (seq: number, headRev: number, jobs: JobInSnapshot[] = []) => ({ ...snapshot, fence: 1, seq, headRev, eventNo: 5 + seq, jobs });
+const left = ({ jobs, omitted }: typeof page) => [[...jobs.keys()], [...omitted]];
 
-it.each([
-  ['a message without a new picture', page, {}, ['a', 'b']],
-  ['a new picture of the same book: what was on its way has gone on', page, { eventNo: 6 }, ['a']],
-  ['another book', page, { headRev: 8, eventNo: 6 }, []],
-  ['the first picture, also when its book has the number 0', null, { headRev: 0 }, []],
-])('%s', (_, before, next, left) => {
-  expect(after(before, next)).toEqual(left);
+it('of the same book: what was over stays, and what was on its way has gone on', () => {
+  expect(left(receive(page, picture(2, 7), 0))).toEqual([['a'], [['b', 3]]]);
+  expect(left(receive(reconnect(page), { ...picture(1, 7), eventNo: 6 }, 0))).toEqual([['a'], [['b', 3]]]);
 });
 
-it.each([['the first picture', null], ['a picture of another book', page]])('what the database said last is not forgotten when an older word comes in %s', (_, before) => {
-  const old = { ...page, headRev: 8, jobs: new Map([['a', job('a', 'saved')]]) };
-  const undone = { ...job('a', 'undone'), stateVersion: 5 };
-  const now = openNow({ ...atRest(true, [], 0), page: before, answers: new Map([['a', undone]]) });
-  for (const eventNo of [6, 7]) {
-    now.set(withPage(now.get(), { ...old, eventNo }, customer));
-    expect(jobOf(now.get(), 'a')).toBeUndefined();
-    // An answer that is just as old says nothing either.
-    now.set({ answers: new Map([['a', job('a', 'saved')]]) });
-    expect(jobOf(now.get(), 'a')).toBeUndefined();
-  }
-  now.set({ answers: new Map([['a', undone]]) });
-  expect(jobOf(now.get(), 'a')).toEqual(undone);
+it('of a later book: nothing stays but how far each one was', () => {
+  expect(left(receive(page, picture(2, 8), 0))).toEqual([[], [['a', 3], ['b', 3]]]);
+});
+
+it('the first picture of a page that was told of nothing, also when its book has the number 0', () => {
+  const first = receive(answer(initial(snapshot.shopId), job('b', 'checking')), picture(1, 0), 0);
+  expect(left(first)).toEqual([[], [['b', 3]]]);
+});
+
+it.each(['record', 'undo'])('a book that went on before the line broke is a later one, although its number was heard: %s', (what) => {
+  const base = { shopId: snapshot.shopId, fence: 1, seq: 2 };
+  const heard = what === 'record'
+    ? receive(page, { ...base, t: 'record', rev: 8 } as never, 0)
+    : receive(page, { ...base, t: 'job', headRev: 8, ...job('c', 'saved', 4), kind: 'undo' } as never, 0);
+  expect(heard.headRev).toBe(8);
+  const back = receive(reconnect(heard), { ...picture(1, 8), eventNo: 9 }, 0);
+  expect(back.jobs.has('a')).toBe(false);
+});
+
+it('what the database said last is not forgotten when an older word comes in a picture', () => {
+  const undone = answer(page, job('a', 'undone', 5));
+  let next = receive(undone, picture(2, 8, [job('a', 'saved')]), 0);
+  expect(next.jobs.get('a')).toMatchObject({ state: 'undone', stateVersion: 5 });
+  next = receive(next, picture(3, 9), 0);
+  expect(next.jobs.has('a')).toBe(false);
+  // An answer that is just as old as the picture says nothing either.
+  expect(answer(next, job('a', 'saved')).jobs.has('a')).toBe(false);
+  expect(answer(next, job('a', 'undone', 5)).jobs.get('a')?.state).toBe('undone');
 });

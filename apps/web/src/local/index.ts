@@ -1,7 +1,7 @@
 // The door to the practice copy. This file is all that the first page holds; the engine, the program and the checker
 // come only after somebody asks for them.
 //   const practice = await openPractice({ onEvent: (e) => page = receive(page, e, Date.now()) });
-//   await practice.save(values);   says(page, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id : undefined })
+//   await practice.save(values);   says(page, id, { mode: 'practice', stored: practice.stored() })
 import type { Options, Practice, Why } from './practice';
 
 export type { Practice, SaveAnswer, Why } from './practice';

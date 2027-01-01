@@ -34,32 +34,3 @@ it('an entry already waiting for a check is read once even after another tap', a
     expect(await box.count()).toBe(0);
   } finally { box.close(); }
 });
-
-it('a third tab cannot check an entry while the second tab is sending it', async () => {
-  const job = { ...add, shopId: crypto.randomUUID() };
-  let sent!: () => void;
-  let finish!: () => void;
-  const started = new Promise<void>(resolve => { sent = resolve; });
-  const reply = new Promise<void>(resolve => { finish = resolve; });
-  const send = vi.fn(async () => { sent(); await reply; return { ...answer, shopId: job.shopId }; });
-  const readJob = vi.fn(async () => ({ ...answer, shopId: job.shopId }));
-  const options = { shopId: job.shopId, send, readJob, online: false };
-  const first = await openOutbox({ ...options, mayGo: () => false });
-  const second = await openOutbox(options);
-  const third = await openOutbox(options);
-  try {
-    await first.enqueue(job);
-    const one = first.setOnline(true);
-    const two = second.setOnline(true);
-    await one;
-    await started;
-    const three = third.setOnline(true);
-    // Let a competing reader finish its first transaction before the send returns.
-    await third.count();
-    await third.count();
-    finish();
-    await Promise.all([two, three]);
-    expect(send).toHaveBeenCalledOnce();
-    expect(readJob).not.toHaveBeenCalled();
-  } finally { finish(); first.close(); second.close(); third.close(); }
-});

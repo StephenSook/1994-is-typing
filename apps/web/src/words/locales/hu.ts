@@ -291,6 +291,8 @@ export default {
     lostPage: "Ezen a címen nincs oldal.",
     entryLeft: "Ez a böngésző elhagyta azt a boltot.",
     wordsElsewhere: "Ezek a szavak nem ennek a boltnak szóltak.",
+    otherTab: "Egy másik lapon van megnyitva",
+    useHere: "Használat itt",
     twiceAsk: "Lehet, hogy már benne van. Mentsük újra?",
     twiceHint: "Akkor kettő lehet belőle.",
     buttonTwice: "Mentés újra",

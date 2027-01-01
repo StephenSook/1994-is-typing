@@ -6,7 +6,7 @@ import { OldScreen } from '../../src/look/crt';
 import { machineOf } from '../../src/desk/machine';
 import { OldComputer } from '../../src/desk/OldComputer';
 import { whatNow } from '../../src/desk/whatNow';
-import { atRest, jobOf, type Now } from '../../src/app/now';
+import { atRest, jobOf, LetGo, type Now } from '../../src/app/now';
 import { sccv, customer } from '../../src/app/programs/sccv';
 import { startPractice } from '../../src/app/startPractice';
 import { statusOf } from '../../src/app/usePhone';
@@ -25,7 +25,7 @@ const less: ReceiptView = { ...whole, hidden: true, fields: whole.fields.filter(
 const saved = (receipt: ReceiptView): JobInSnapshot => ({ id: ID, kind: 'add', state: 'saved', stateVersion: 4, receipt });
 const door = (sees: 'everything' | 'no_screen') => async () => Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees });
 /** The person's own words stay, and everything that the shop told is looked at. */
-const told = ({ page: p, answers, typed }: Now) => JSON.stringify([[...p?.jobs.values() ?? []], [...answers.values()], typed, p?.screen && [...p.screen.cells], p?.bytes]);
+const told = ({ page: p, typed }: Now) => JSON.stringify([[...p?.jobs.values() ?? []], typed, p?.screen && [...p.screen.cells], p?.bytes]);
 const said = (now: { get: () => Now }) => statusOf(now.get(), ID, words, sccv).key;
 const bytes = { t: 'bytes', file: 'CVBCLIEN.DBF', at: 1, hex: '53' } as const;
 
@@ -74,13 +74,16 @@ it('an answer that was given to somebody who might see more is asked for again',
   const { now, line, gate, newSocket, database, session, calls } = await open();
   let answer = (_: unknown) => {};
   database.read_job = () => new Promise((done) => { answer = done; });
-  const reading = line.read(ID);
+  const reading = expect(line.read(ID)).rejects.toThrow(LetGo);
   await vi.waitFor(() => expect(calls.some(([name]) => name === 'read_job')).toBe(true));
   gate.door = door('no_screen');
   await newSocket();
   database.read_job = async () => saved(less);
   answer(saved(whole));
   await reading;
+  expect(told(now.get())).not.toContain(SECRET);
+  // The page asks again by itself.
+  await line.read(ID);
   expect(told(now.get())).not.toContain(SECRET);
   expect(session.mine()[0]!.taken).toBe(true);
   line.close();
@@ -154,8 +157,7 @@ it('the practice copy begins without the shop, and the shop begins without the p
   now.set({ page: { ...initial('practice'), jobs: new Map([[ID, saved(whole)]]) } });
   gone(Error('The book is gone'));
   await vi.waitFor(() => expect(now.get().page).toBeNull());
-  // How far the entry was is still known, so an old picture cannot bring back what was before.
-  expect(now.get().heard?.get(ID)).toBe(4);
+  expect(told(now.get())).not.toContain(SECRET);
 });
 
 it('the words of the old screen go in the same moment as its picture, also those that are read out', () => {

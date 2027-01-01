@@ -414,6 +414,8 @@ public enum Words {
   public static var openShop: String { String(localized: "openShop", table: "Words", bundle: .module) }
   /// A real old computer, only for you. No sign-in.
   public static var openShopHint: String { String(localized: "openShopHint", table: "Words", bundle: .module) }
+  /// Open in another tab
+  public static var otherTab: String { String(localized: "otherTab", table: "Words", bundle: .module) }
   /// Our check. Not the program's bill.
   public static var ownCheck: String { String(localized: "ownCheck", table: "Words", bundle: .module) }
   /// This part cuts the power. Nothing else.
@@ -608,6 +610,8 @@ public enum Words {
   public static var unused: String { String(localized: "unused", table: "Words", bundle: .module) }
   /// Please update this app.
   public static var updateApp: String { String(localized: "updateApp", table: "Words", bundle: .module) }
+  /// Use it here
+  public static var useHere: String { String(localized: "useHere", table: "Words", bundle: .module) }
   /// Waiting
   public static var waiting: String { String(localized: "waiting", table: "Words", bundle: .module) }
   /// {count} waiting on this phone

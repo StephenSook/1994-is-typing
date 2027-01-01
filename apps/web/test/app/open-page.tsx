@@ -21,7 +21,7 @@ export const mine = (values: Record<string, string> = maria, more: Partial<Mine>
 // The letters of the old screen are a picture that only a browser can read. The tests of look/crt look at those.
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
 
-const none = ['send', 'ask', 'cut', 'takeKeyboard', 'giveKeyboard', 'press', 'find', 'previewUndo', 'undo', 'restore', 'keepMine', 'look', 'read', 'again', 'close'] as const;
+const none = ['send', 'ask', 'cut', 'takeKeyboard', 'giveKeyboard', 'press', 'find', 'previewUndo', 'undo', 'restore', 'look', 'read', 'again', 'close'] as const;
 
 interface Open {
   now?: Partial<Now>;

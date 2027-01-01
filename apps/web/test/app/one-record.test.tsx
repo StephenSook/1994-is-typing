@@ -71,7 +71,8 @@ it('the proof can come a moment after the record', async () => {
   await other(version(2, { city: 'OLINDA' }), 2);
   const edit = made('edit', 2);
   await hear({ t: 'job', headRev: 2, ...edit, state: 'saved', receipt: edit.receipt! });
-  await waitFor(() => expect(field('City')).toHold('OLINDA'));
+  await user.click(await page.findByRole('button', { name: 'Load it again' }));
+  expect(field('City')).toHold('OLINDA');
   await user.click(button('Save'));
   expect(line.send.mock.calls.at(-1)![0]).toMatchObject({ send: { address: '2 WAY' }, row: { rowVersion: 2 } });
 });

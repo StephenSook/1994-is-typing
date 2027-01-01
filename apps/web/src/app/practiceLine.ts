@@ -27,7 +27,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
     practice = await open({
       onGone() { stopLooking(); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
       onEvent(event) {
-        const page = receive(now.get().page ?? initial(event.shopId), event, Date.now());
+        const page = receive(now.get().page ?? initial(event.shopId), event, performance.now());
         now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && { stored: practice.stored() }) });
       },
     });
@@ -64,7 +64,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
       now.set({ cut: 'asked' });
       try { await book.cut(); now.set({ cut: 'ready' }); } catch (error) { now.set({ cut: 'failed' }); throw error; }
     },
-    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, keepMine: cannot,
+    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot,
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };
 }

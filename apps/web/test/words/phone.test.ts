@@ -18,11 +18,11 @@ it('saved_only_for_a_checked_cloud_job', () => {
   const job = page.jobs.get(add.id)!;
   const status = english.status;
   expect(status(page, add.id).title).toBe('Saved');
-  expect(status(page, add.id, { offline: true }).title).toBe(en.offline);
+  expect(status(page, add.id, { offline: true })).toMatchObject({ title: 'Saved', offline: true });
   for (const mode of ['cloud', 'old_pc', 'practice'] as const) {
     const receipt = { ...job.receipt!, place: mode };
     const next = { ...page, jobs: new Map([[add.id, { ...job, receipt }]]) };
-    const shown = status(next, add.id, { mode, storedJobId: add.id });
+    const shown = status(next, add.id, { mode, stored: new Set([add.id]) });
     expect(shown.title).toBe({ cloud: en.saved, practice: en.saved_in_browser, old_pc: en.read_back }[mode]);
     if (mode !== 'cloud') {
       if (mode === 'old_pc') expect(shown.more).toBeUndefined();

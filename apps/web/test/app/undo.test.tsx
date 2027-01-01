@@ -94,7 +94,7 @@ it('a machine that starts for the preview does not end the wait for it', async (
   const { asked, hear, store } = await open();
   await user.click(button('Undo'));
   await act(async () => { store.set({ phone: { ...store.get().phone, machine: 'starting' } }); });
-  expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('machine_starting');
+  expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('saved');
   expect(asked[0]!.signal.aborted).toBe(false);
   await act(async () => { store.set({ phone: { ...store.get().phone, machine: undefined } }); });
   await act(async () => { asked[0]!.wait.done(preview); });

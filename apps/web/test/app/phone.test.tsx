@@ -116,7 +116,7 @@ it('Saved is said only for a saved entry with a receipt', async () => {
 });
 
 it('a receipt with the same number and other words is not called Saved', async () => {
-  const { hear, store } = await openPage({ entries: [mine()] });
+  const { hear, store } = await openPage({ entries: [mine(undefined, { taken: true })] });
   const words = await loadWords('en');
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, { ...mine().send, name: 'BEA' }) }));
   expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure', title: 'Could not tell' });
@@ -246,7 +246,11 @@ it('an entry that the machine no longer lists is read from the database, and nev
   await hear(job(ID, 'refused', { reason: 'NO' }));
   await openLast();
   expect(line.read).not.toHaveBeenCalled();
+  // A picture of the same book says nothing about it. One of a newer book can have changed it.
   await hear(snapshot());
+  expect(line.read).not.toHaveBeenCalled();
+  const later = snapshot() as unknown as { headRev: number };
+  await hear({ ...later, headRev: later.headRev + 1 } as never);
   expect(line.read.mock.calls).toEqual([[ID]]);
 });
 
@@ -315,13 +319,14 @@ it.each(['refused by the old program', 'refused by the shop', 'after a reload'])
   if (how === 'after a reload') {
     const entries = opened.session.mine();
     opened.unmount();
-    ({ line, hear, store } = await openPage({ now: { shopId }, entries: [...entries] }));
+    ({ line, hear, store } = await openPage({ now: { shopId }, entries: [...entries], line: { find: vi.fn(async () => [row]) } }));
     await openLast();
   }
   if (how === 'refused by the shop') await act(async () => store.set({ failed: new Map([[first.id, 'P0001']]) }));
   else await hear(job(first.id, 'refused', { kind: 'edit', reason: 'ENDERECO INVALIDO' }));
   await user.click(page.getByRole('button', { name: 'Change it' }));
-  expect(page.getByRole('heading', { name: 'Change a record' })).toBeSeen();
+  expect(await page.findByRole('heading', { name: 'Change a record' })).toBeSeen();
+  await waitFor(() => expect(field('Name')).toHold('SAMPLE, ANN'));
   for (const [box, text] of [['Name', 'SAMPLE, ANN'], ['Address', '2 Way'], ['City', ''], ['State', 'PE']] as const) expect(field(box)).toHold(text);
   await user.clear(field('Address'));
   await user.type(field('Address'), '3 Way');

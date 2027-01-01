@@ -28,7 +28,7 @@ const open: typeof openPractice = async (options) => {
   Object.assign(window, { practice });
   return practice;
 };
-const say = (practice: Practice, id: string) => says(page!, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id : undefined });
+const say = (practice: Practice, id: string) => says(page!, id, { mode: 'practice', stored: practice.stored() });
 Object.assign(window, {
   events, wrong, letters: map.text.provenLetters, clearPractice, whyNot, page: () => page,
   begin: async (pace?: number) => (await open({ onEvent: () => undefined, pace })).shopId,

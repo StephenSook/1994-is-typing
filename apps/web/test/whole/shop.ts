@@ -1,15 +1,18 @@
 // The truth of the random test: small shops that take entries as the database does and type them as the machine does.
 import type { CloudJob, JobAnswer, JobInSnapshot, JobState, ReceiptView, RecordRow, Vals } from '@1994/contract';
+import { createHash } from 'node:crypto';
 import type { Chance } from './chance';
 
 export const LATER = '2099-01-01T00:00:00Z';
-const HASH = 'a'.repeat(64);
+const COPY = 'a'.repeat(64);
+/** Nobody sends a change over other words than the ones that the record holds. */
+const hashOf = ({ key, values }: Pick<Row, 'key' | 'values'>) => createHash('sha256').update(JSON.stringify([key, Object.entries(values).sort()])).digest('hex');
 const FILE = 'CVBCLIEN.DBF';
 
 interface Row { key: string; values: Vals; version: number; rev: number }
 interface Job {
   id: string; kind: 'add' | 'edit' | 'undo'; state: JobState; stateVersion: number;
-  send: Vals; row?: { key: string; version: number };
+  send: Vals; row?: { key: string; version: number; hash: string };
   /** The entry that this one takes back, or that it puts over another one. */
   of?: string;
   /** Another person made it. */
@@ -34,6 +37,8 @@ export class Shop {
   readonly jobs = new Map<string, Job>();
   readonly rows = new Map<string, Row>();
   readonly old: Word[] = [];
+  /** Whose record it was, for each number and version. */
+  readonly names = new Map<string, string>();
   /** What a browser needs to be in this shop. */
   get ticket() { return { shopId: this.id, guestCredential: this.id, endsAt: LATER }; }
   /** The machine lists only the last ones. Some lists are so short that an entry falls out at once. */
@@ -72,7 +77,7 @@ export class Shop {
       return this.said(here);
     }
     if (job.shopId !== this.id) throw no('OTHER_SHOP');
-    return this.put(job.id, job.kind, { send: job.values, ...(job.kind === 'edit' && { row: { key: job.editsRow.key, version: job.editsRow.rowVersion } }) });
+    return this.put(job.id, job.kind, { send: job.values, ...(job.kind === 'edit' && { row: { key: job.editsRow.key, version: job.editsRow.rowVersion, hash: job.editsRow.seenHash } }) });
   }
   read(id: string): JobAnswer | null {
     this.open();
@@ -82,15 +87,7 @@ export class Shop {
   find(query: string): RecordRow[] {
     this.open();
     return [...this.rows.values()].filter((r) => r.key === query || !/^\d+$/.test(query)).slice(-3)
-      .map(({ key, values, version, rev }) => ({ rev, formId: 'customer', key, rowVersion: version, hash: HASH, copy: HASH, values: { ...values } }));
-  }
-  keepMine(id: string, of: string, version: number): JobAnswer {
-    this.open();
-    const here = this.jobs.get(id);
-    const from = this.jobs.get(of);
-    if (here) return this.said(here);
-    if (from?.state !== 'conflict') throw no('NOT_A_CONFLICT');
-    return this.put(id, 'edit', { send: from.send, row: { key: from.row!.key, version }, of });
+      .map(({ key, values, version, rev }) => ({ rev, formId: 'customer', key, rowVersion: version, hash: hashOf({ key, values }), copy: COPY, values: { ...values } }));
   }
   preview(of: string, head: number) {
     this.open();
@@ -134,7 +131,7 @@ export class Shop {
     if (job.state === 'typing') return this.set(job, 'checking');
     if (job.kind === 'undo') return this.takeBack(job);
     const row = job.row && this.rows.get(job.row.key);
-    if (job.row && row?.version !== job.row.version) return this.set(job, 'conflict');
+    if (job.row && (row?.version !== job.row.version || hashOf(row) !== job.row.hash)) return this.set(job, 'conflict');
     const end = faults ? this.by.pick({ good: 60, wrong: 14, refused: 8, unsure: 10, set_aside: 8 }) : 'good';
     if (end === 'refused') return this.set(job, 'refused', { reason: 'NAO' });
     // Nobody could tell. The row can be there all the same.
@@ -146,6 +143,7 @@ export class Shop {
     const before = this.rows.get(key);
     const row = { key, values: { ...before?.values, ...words }, version: (before?.version ?? 0) + 1, rev: ++this.headRev };
     this.rows.set(key, row);
+    this.names.set(`${key} ${row.version}`, row.values.name ?? '');
     return row;
   }
   private save(job: Job, good: boolean) {
@@ -159,7 +157,8 @@ export class Shop {
     if (how === 'letter') words[name] = `${value}X`;
     const row = this.type(job, words);
     const said = Object.entries(words).filter(([key]) => how !== 'silent' || key !== name);
-    const fields: ReceiptView['fields'] = said.map(([key, text]) => ({ key, asked: text, shown: text, found: text, ...(key === 'city' && how === 'extra' && { asked: undefined, shown: undefined, found: 'RECIFE' }), ...(key === name && how === 'hidden' && { found: undefined }), ...(key === name && how === 'unseen' && { shown: undefined }) }));
+    const fields: ReceiptView['fields'] = said.map(([key, text]) => ({ key, asked: text, shown: text, found: text, ...(key === name && how === 'hidden' && { found: undefined }), ...(key === name && how === 'unseen' && { shown: undefined }) }));
+    if (how === 'extra') fields.splice(fields.findIndex((f) => f.key === 'city') >>> 0, 1, { key: 'city', found: 'RECIFE' });
     if (how === 'double') fields.push({ key: name, asked: `${value}X`, shown: `${value}X`, found: `${value}X` });
     // The program picked the number of a new customer, and the group comes from the form.
     if (job.kind === 'add') fields.unshift({ key: 'code', shown: row.key, found: row.key }, { key: 'group', asked: 'N', shown: 'N', found: 'N' });
@@ -199,7 +198,7 @@ export class Shop {
     const rows = [...this.rows.values()];
     if (!rows.length) return;
     const row = this.by.of(rows);
-    const job: Job = { id: this.by.uuid(), kind: 'edit', state: 'checking', stateVersion: 3, send: { address: `RUA ${this.moment}` }, row: { key: row.key, version: row.version }, good: [] };
+    const job: Job = { id: this.by.uuid(), kind: 'edit', state: 'checking', stateVersion: 3, send: { address: `RUA ${this.moment}` }, row: { key: row.key, version: row.version, hash: hashOf(row) }, good: [] };
     this.jobs.set(job.id, job);
     this.save(job, true);
   }
@@ -211,6 +210,7 @@ export class Shop {
     const id = this.by.uuid();
     const values = { name: `BOB ${this.moment}`, address: 'RUA OUTRA', postcode: '13010-000', state: 'SP' };
     this.rows.set(key, { key, values, version: row.version + 1, rev: ++this.headRev });
+    this.names.set(`${key} ${row.version + 1}`, values.name);
     this.jobs.set(id, { id, kind: 'add', state: 'checking', stateVersion: 3, send: {}, others: true, good: [] });
     this.set(this.jobs.get(id)!, 'saved', { receipt: { jobId: id, place: 'cloud', kind: 'add', rev: this.headRev, device: 'phone', ms: 5, hidden: true, rowsBefore: this.rows.size - 1, rowsAfter: this.rows.size, fields: [] } });
   }

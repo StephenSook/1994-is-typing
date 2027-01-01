@@ -4,9 +4,10 @@ import { act, useMemo, useState, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import '../../src/phone/view/later';
 import { openLine } from '../../src/app/line';
-import { atRest, openNow, practising, type Line, type NowStore } from '../../src/app/now';
-import { startPractice } from '../../src/app/startPractice';
+import { atRest, openNow, practising, versionOf, type Line, type NowStore } from '../../src/app/now';
+import { oneTab, type OneTab } from '../../src/app/oneTab';
 import { customer, sccv } from '../../src/app/programs/sccv';
+import { useLine, type Connect, type Practise } from '../../src/app/useLine';
 import { usePhone, type PhoneModel } from '../../src/app/usePhone';
 import { openSession, outboxOf, type Mine, type Session, type Store } from '../../src/session';
 import type { Said } from '../../src/words/use';
@@ -22,6 +23,8 @@ export interface Tab {
   blind?: boolean;
   /** Every receipt that this tab was told of since then. Nothing else may be on its page. */
   told: Set<string>;
+  /** Says whether this tab is the one that works. */
+  one: OneTab;
   dead: boolean; session: Session; now: NowStore; line: Line; phone: PhoneModel; root: Root;
   socket?: Wire;
   /** The language of this page. */
@@ -99,6 +102,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   /** Each request that carried an entry out, and each clear word that a shop does not have it. */
   const out = new Map<string, 'went' | 'not there' | 'no, but it went before'>();
   const sends = new Map<string, number>();
+  /** The shop itself said that it has no such number. A request that was slower than that answer can still arrive. */
+  const denied = new Set<string>();
   const happened = new Set<string>();
   /** The book that each preview was made from. */
   const heads = new Map<string, number>();
@@ -108,33 +113,53 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   const proven = new Set<string>();
   /** Some lines are bad and some are good. */
   const bad = by.of([0.2, 1, 2]);
-  const world = { full: false, blind: false, forgets: false, offline: false, faults: true, dying: 0, writes: 0, tellTabs: false, loseAnswers: false };
+  /** Some browsers have no locks for their tabs. */
+  const withLocks = !by.luck(15);
+  /** Who has the lock, as the documentation of Web Locks says it: a steal ends the promise of the one before, and its code goes on. */
+  let held: { tab: Tab; stolen: (why: unknown) => void } | undefined;
+  let worker: Tab | undefined;
+  const WORKS = '1994:works';
+  const world = { moves: 0, wasFull: false, full: false, blind: false, forgets: false, offline: false, faults: true, dying: 0, writes: 0, tellTabs: false, loseAnswers: false };
 
-  const whole = (part: 'mine' | 'waiting') => JSON.parse(kept.get(`1994:${part}`) ?? '[]') as Mine[];
-  /** What stands there in the old form and in the new one. */
-  const both = (part: 'mine' | 'waiting') => { const own = listIn(kept, part); return [...whole(part).filter((e) => !own.some((o) => o.id === e.id)), ...own]; };
   const live = () => tabs.filter((tab) => !tab.dead);
   const tell = (shop: Shop, word: Word) => { for (const tab of live()) if (tab.socket?.open && tab.socket.shop === shop) tab.socket.pipe.push(word); };
   const newShop = () => { const shop = new Shop(by.uuid(), by, tell); shops.set(shop.id, shop); return shop; };
 
-  function die(tab: Tab) { tab.dead = true; tab.line.close(); }
+  function die(tab: Tab) { tab.dead = true; tab.line?.close(); if (held?.tab === tab) held = undefined; if (worker === tab) worker = undefined; }
+  const locksOf = (tab: Tab) => ({
+    async request(_: string, { steal }: LockOptions, run: (lock: Lock | null) => unknown) {
+      await null;
+      if (tab.dead) return new Promise(() => undefined);
+      if (held && !steal) return run(null);
+      held?.stolen(new DOMException('Somebody else has it', 'AbortError'));
+      const own = { tab, stolen: (_why: unknown) => undefined as void };
+      const over = new Promise((_, fail) => { own.stolen = fail; });
+      held = own;
+      return Promise.race([over, Promise.resolve(run({} as Lock)).then(() => { if (held === own) held = undefined; })]);
+    },
+  }) as unknown as LockManager;
   /** A phone without power: every tab stops in the middle of what it does. */
   const wrote = () => { world.writes++; if (world.dying && --world.dying === 0) live().forEach(die); };
   write = wrote;
   noRoom = () => world.full;
 
+  /** A mark that had no room is known to one page only, and goes with it. */
+  const forgetMarks = () => { for (const id of proven) if (listIn(kept, 'mine').find((e) => e.id === id)?.proven === undefined && world.wasFull) proven.delete(id); };
+  function took(tab: Tab) { if (worker !== tab) forgetMarks(); if (worker && worker !== tab) world.moves++; worker = tab; world.tellTabs = true; }
   const storeOf = (tab: Tab): Store => ({
     ...(!lasting && { lasting: false }),
     getItem: (name) => (tab.dead ? null : kept.get(name) ?? null),
     key: (n) => (tab.dead ? null : [...kept.keys()][n] ?? null),
     get length() { return tab.dead ? 0 : kept.size; },
-    removeItem: (name) => { if (tab.dead) return; stirs++; kept.delete(name); wrote(); },
+    removeItem: (name) => { if (tab.dead) return; stirs++; kept.delete(name); if (name === WORKS) took(tab); wrote(); },
     setItem(name, value) {
       if (tab.dead) throw Error('This page is gone');
       stirs++;
       if (world.full && (value.length > (kept.get(name)?.length ?? 0))) throw new DOMException('no room', 'QuotaExceededError');
-      if (name.startsWith('1994:mine') && kept.get(name) !== value) world.tellTabs = true;
+      // Each page tries once whether there is room, and takes that away again.
+      if (name !== WORKS && name !== '1994:try' && worker !== tab) wrongs.push(`M: a quiet tab wrote ${name}`);
       kept.set(name, value);
+      if (name === WORKS) took(tab);
       wrote();
     },
   });
@@ -147,8 +172,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     switch (name) {
       case 'add_job': return shop.add(args.job as Typed);
       case 'read_job': return shop.read(text('job_id'));
-      case 'find_records': return shop.find(text('query'));
-      case 'keep_mine': return shop.keepMine(text('request_id'), text('job_id'), args.row_version as number);
+      case 'find_records': return shop.find(text('query')).map((row) => (world.blind ? { ...row, values: Object.fromEntries(Object.entries(row.values).filter(([key]) => key !== 'address')) } : row));
       case 'preview_undo': return shop.preview(text('target_job_id'), args.expected_head as number);
       case 'request_undo': return shop.undo(text('request_id'), text('preview_id'));
       default: throw Error(`Not in this test: ${name}`);
@@ -157,8 +181,9 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
 
   function open(): Tab {
     const tab = { dead: false, heard: new Map(), doubts: new Map(), told: new Set() } as unknown as Tab;
-    const session = openSession(() => storeOf(tab), Date.now, by.uuid);
-    if (session.sample() === null) session.keepSample('none');
+    if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
+    tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
+    const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });
     const now = openNow(atRest(true, session.mine(), session.toGo()));
 
     const rpc = (name: string, args: Record<string, unknown>) => new Promise<Answer>((done) => {
@@ -166,8 +191,9 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       // The key of a shop says which one is asked.
       const own = shops.get(args.guest_credential as string);
       const id = name === 'add_job' ? (args.job as Typed).id : (args.request_id ?? args.job_id) as string | undefined;
-      const goes = name === 'add_job' || name === 'keep_mine' || name === 'request_undo';
+      const goes = name === 'add_job' || name === 'request_undo';
       if (tab.dead) return done(BROKEN);
+      if (worker !== tab) wrongs.push(`M: a quiet tab asked for ${name}`);
       if (goes && out.get(id!) === 'went') wrongs.push(`C: ${name} went out again before anybody asked about ${id}`);
       if (goes) { out.set(id!, 'went'); sends.set(id!, (sends.get(id!) ?? 0) + 1); }
       const run = (): Answer => { try { const data = ask(own, name, args); return { data: own && !Array.isArray(data) ? lessOf(own, world.blind)(data) : data, error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
@@ -183,7 +209,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         const said = answer.data as { id?: string; receipt?: ReceiptView } | null;
         if (said?.receipt) { receipted.add(said.receipt.jobId); if (may === !!tab.blind) tab.told.add(saysOf(said.receipt)); }
         if (!answer.error && said?.id) tab.heard.set(said.id, Math.max(moment, tab.heard.get(said.id) ?? 0));
-        if (name === 'read_job' && !answer.error && answer.data === null) out.set(id!, 'not there');
+        if (name === 'read_job' && !answer.error && answer.data === null) { out.set(id!, 'not there'); denied.add(id!); }
         // A no to a later send says nothing about the one before.
         if (goes && answer.error?.code) { const before = name === 'add_job' && sends.get(id!)! > 1; if (before) happened.add('a no after an earlier send'); out.set(id!, before ? 'no, but it went before' : 'not there'); }
         done(answer);
@@ -191,8 +217,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (world.offline) return give(BROKEN);
       // A shop that does not find what it has. The page must not make "not typed in" of it, when anybody had named the entry before.
       const named = session.mine().find((e) => e.id === id);
-      const { page, answers, heard } = now.get();
-      const known = Math.max(0, page?.jobs.get(id!)?.stateVersion ?? 0, page?.omitted.get(id!) ?? 0, answers.get(id!)?.stateVersion ?? 0, heard?.get(id!) ?? 0);
+      const known = versionOf(now.get(), id!);
       if (name === 'read_job' && own?.jobs.has(id!) && named?.taken && named.of === undefined && (world.forgets || (world.faults && by.luck(6)))) {
         happened.add('a shop that did not find it');
         proven.delete(id!); tab.doubts.set(id!, Math.max(known, tab.doubts.get(id!) ?? 0));
@@ -238,28 +263,22 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       }
     }
     Object.assign(tab, { session, now });
-    // As the page does it: a line that was left can still get an answer, and must not write into the one after it.
-    let stop: () => void = () => undefined;
-    const own = (): NowStore => { let left = false; stop = () => { left = true; }; return { ...now, set: (change) => { if (!left) now.set(change); } }; };
-    const cloud = async () => { stop(); tab.line = openLine({ addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now: own(), form: customer, rpc, request, Socket, clock }); };
-    void cloud();
-    const line = async () => { if (tab.dead) throw Error('This page is gone'); return tab.line; };
+    let starts = true;
+    const connect: Connect = async (options) => tab.line = openLine({ ...options, addresses: { url: '', key: '', gate: 'https://gate.example' }, rpc, request, Socket, clock });
     const nothing = async () => undefined;
-    tab.practice = (starts) => startPractice({
-      now, session, newBook: false, cloud, leave() { stop(); tab.line.close(); if (tab.socket) tab.socket.open = false; },
-      async open(how, who) { tab.line = await how({ session: who, now: own(), form: customer, onError: nothing }); },
-      async practise({ session: book, now: page, onGone }) {
-        if (!starts) throw Error('The file did not come');
-        tab.leavePractice = () => onGone(Error('The book is gone'));
-        page.set({ practice: 'open', link: 'open', shop: true, shopId: 'practice' });
-        const no = () => Promise.reject(Error('The practice copy cannot do this'));
-        return { async send(entry) { book.sent(entry.id); book.mark(entry.id, { taken: true, shopId: 'practice' }); page.set({ mine: book.mine() }); }, close: nothing, look: nothing, again: nothing, giveKeyboard: nothing, press: nothing, read: async () => true, ask: no, cut: no, takeKeyboard: no, find: no, previewUndo: no, undo: no, restore: no, keepMine: no };
-      },
-    });
+    const practise: Practise = async ({ session: book, now: page, onGone }) => {
+      if (!starts) throw Error('The file did not come');
+      tab.leavePractice = () => onGone(Error('The book is gone'));
+      page.set({ practice: 'open', link: 'open', shop: true, shopId: 'practice' });
+      const no = () => Promise.reject(Error('The practice copy cannot do this'));
+      return tab.line = { async send(entry) { book.sent(entry.id); book.mark(entry.id, { taken: true, shopId: 'practice' }); page.set({ mine: book.mine() }); }, close: nothing, look: nothing, again: nothing, giveKeyboard: nothing, press: nothing, read: async () => true, ask: no, cut: no, takeKeyboard: no, find: no, previewUndo: no, undo: no, restore: no };
+    };
     function Phone() {
       const said = useSyncExternalStore(now.subscribe, now.get);
       const [spoken, speak] = useState(words);
       tab.speak = speak;
+      const { line, start } = useLine(connect, practise, session, now, customer, tab.one);
+      tab.practice = (does) => { starts = does; start(); };
       const inBrowser = practising(said);
       const book = useMemo(() => (inBrowser ? session.practice() : session), [inBrowser]);
       tab.phone = usePhone({ store: now, now: said, session: book, line, practise: () => undefined, form: customer, program: sccv, words: spoken, forgotten: false, forget: nothing, unsent: () => session.unsent() });
@@ -279,7 +298,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         const before = stirs;
         await new Promise<void>((done) => { setImmediate(done); });
         if (before !== stirs) still = -1;
-        if (world.tellTabs) { world.tellTabs = false; still = -1; window.dispatchEvent(new StorageEvent('storage', { key: '1994:mine:any' })); }
+        if (world.tellTabs) { world.tellTabs = false; still = -1; window.dispatchEvent(new StorageEvent('storage', { key: WORKS })); }
       }
     });
     for (const tab of tabs.splice(0)) if (tab.dead) act(() => tab.root.unmount()); else tabs.push(tab);
@@ -303,7 +322,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   }
 
   return {
-    world, receipted, proven, shops, tabs, kept, late, out, happened, wrongs, live, open, quiet, hear, newShop, die,
+    worker: () => worker, world, denied, receipted, proven, shops, tabs, kept, late, out, happened, wrongs, live, open, quiet, hear, newShop, die,
     drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } },
     /** Every entry that is in a line to a shop, as text. Only the number of one that was sent stays there, without its words. */
     async lines(): Promise<string[]> {
@@ -323,13 +342,12 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       return rows;
     },
     /** What this browser has written down, also when no page is open. */
-    written: () => both('mine').reverse(),
-    waits: () => both('waiting'),
-    /** A tab that still has the page of yesterday keeps its lists whole, and knows nothing of shops of other people. */
+    written: () => listIn(kept, 'mine').reverse(),
+    waits: () => listIn(kept, 'waiting'),
+    /** The page of yesterday wrote something, and knows nothing of shops of other people. */
     yesterday(entry: Mine) {
       if (!lasting || world.full) return false;
-      for (const part of ['mine', 'waiting'] as const) kept.set(`1994:${part}`, JSON.stringify(part === 'mine' ? [entry, ...whole(part)] : [...whole(part), entry]));
-      world.tellTabs = true;
+      for (const part of ['mine', 'waiting'] as const) kept.set(`1994:${part}`, JSON.stringify(part === 'mine' ? [entry, ...listIn(kept, part).reverse()] : [...listIn(kept, part), entry]));
       return true;
     },
   };

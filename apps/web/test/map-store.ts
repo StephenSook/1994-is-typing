@@ -7,5 +7,7 @@ export const storeOn = (all: Map<string, string>, own: Partial<Omit<Store, 'leng
 });
 
 /** One list of entries as it stands in the store, read without the code that wrote it. The oldest is the first one. */
-export const listIn = (all: ReadonlyMap<string, string>, part: 'mine' | 'waiting') =>
-  [...all].filter(([key]) => key.startsWith(`1994:${part}:`)).map(([, text]) => JSON.parse(text) as { at: number; it: Mine }).sort((a, b) => a.at - b.at).map(({ it }) => it);
+export function listIn(all: ReadonlyMap<string, string>, part: 'mine' | 'waiting') {
+  const list = JSON.parse(all.get(`1994:${part}`) ?? '[]') as Mine[];
+  return part === 'mine' ? list.reverse() : list;
+}

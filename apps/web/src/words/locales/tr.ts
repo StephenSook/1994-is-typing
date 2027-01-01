@@ -291,6 +291,8 @@ export default {
     lostPage: "Bu adreste sayfa yok.",
     entryLeft: "Bu tarayıcı o dükkândan ayrıldı.",
     wordsElsewhere: "Bu bilgiler bu dükkân için yazılmadı.",
+    otherTab: "Başka bir sekmede açık",
+    useHere: "Burada kullan",
     twiceAsk: "Belki zaten kayıtlı. Tekrar kaydedilsin mi?",
     twiceHint: "O zaman iki tane olabilir.",
     buttonTwice: "Tekrar kaydet",

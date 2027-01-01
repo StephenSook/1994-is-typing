@@ -291,6 +291,8 @@ export default {
     lostPage: "Unter dieser Adresse ist keine Seite.",
     entryLeft: "Dieser Browser hat jenen Laden verlassen.",
     wordsElsewhere: "Diese Wörter waren nicht für diesen Laden.",
+    otherTab: "In einem anderen Tab geöffnet",
+    useHere: "Hier verwenden",
     twiceAsk: "Vielleicht ist es schon drin. Noch einmal speichern?",
     twiceHint: "Dann steht es vielleicht zweimal da.",
     buttonTwice: "Nochmals speichern",

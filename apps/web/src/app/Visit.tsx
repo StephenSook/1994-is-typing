@@ -5,6 +5,7 @@ import { loadWords } from '../words';
 import type { Said } from '../words/use';
 import { App } from './App';
 import type { NowStore } from './now';
+import { alone, type OneTab } from './oneTab';
 import type { Connect, Practise } from './useLine';
 
 interface Props {
@@ -12,13 +13,14 @@ interface Props {
   begin: () => { session: Session; store: NowStore };
   connect: Connect | null;
   practise: Practise;
+  tab?: OneTab;
   words: Said;
   /** The words of the person's own language did not come. */
   missed?: boolean;
 }
 
 /** One visitor after the other in the same browser. "Forget everything" ends a visit, and the next one has a new id and an empty page. */
-export function Visit({ begin, words: first, missed: atFirst = false, ...rest }: Props) {
+export function Visit({ begin, words: first, missed: atFirst = false, tab = alone, ...rest }: Props) {
   const [visit, setVisit] = useState(() => ({ ...begin(), n: 0 }));
   // The language stays until the page is closed, so the person can read what happened.
   const [words, setWords] = useState(first);
@@ -48,5 +50,5 @@ export function Visit({ begin, words: first, missed: atFirst = false, ...rest }:
     return () => window.removeEventListener('storage', emptied);
   }, [session, next]);
 
-  return <App key={n} {...rest} session={session} store={store} words={words} onWords={(own) => { setWords(own); setMissed(false); }} wordsAgain={missed ? wordsAgain : undefined} forgotten={n > 0} onForget={forget} />;
+  return <App key={n} {...rest} tab={tab} session={session} store={store} words={words} onWords={(own) => { setWords(own); setMissed(false); }} wordsAgain={missed ? wordsAgain : undefined} forgotten={n > 0} onForget={forget} />;
 }

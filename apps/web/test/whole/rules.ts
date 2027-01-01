@@ -4,6 +4,7 @@ import { jobOf, phasesOf, practising, savedBy } from '../../src/app/now';
 import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';
+import { wordOf } from '../../src/app/word';
 import { copiesOf } from '../../src/look/desktop/copies';
 import type { Said } from '../../src/words/use';
 import { saysOf, type Browser } from './browser';
@@ -29,18 +30,24 @@ export interface Meant {
 }
 /** An entry in such a state is not in the book, and never will be. */
 export const GONE = new Set(['refused', 'undone', 'dropped', 'conflict']);
-/** Words that stand over Saved when the page has something more urgent to say. */
-const LOUDER = new Set(['offline', 'power_cut', 'machine_starting', 'machine_wait', 'refreshing', 'database_asleep']);
 
-export function broken({ shops, live, out, wrongs, written, waits, receipted, proven }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
+export function broken({ worker, denied, shops, live, out, wrongs, written, waits, receipted, proven }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
   const all = [...wrongs];
   const say = (rule: string, what: string) => all.push(`${rule}: ${what}`);
   const shopOf = (id: string) => [...shops.values()].find((s) => s.jobs.has(id));
 
   for (const tab of live()) {
     const now = tab.now.get();
+    const { draft } = tab.phone;
+    // M. One tab works. The others know nothing of a shop.
+    if (now.working !== (worker() === tab)) say('M', `the page says ${now.working ? 'that it works, and another tab does' : 'that it is quiet, and it is its turn'}`);
+    if (!now.working && (now.page?.jobs.size || now.page?.screen || now.typed)) say('M', 'a quiet tab still shows the shop');
+    // K. The form holds only what the person wrote, as soon as the shop may not be seen any more.
+    if ((practising(now) || now.link === 'ended' || !now.working) && Object.keys(draft.row?.values ?? {}).length) say('K', 'the form still holds a record of the shop');
+    if (tab.blind && !now.sees && draft.row?.values.address) say('K', 'the form holds a box that this person may not see now');
+    if (!now.working) continue;
     // K. The page shows nothing that this person was not told since their right to see it began, and nothing at all of a shop that they left.
-    const shown = [...now.page?.jobs.values() ?? [], ...now.answers.values()].flatMap(({ id, receipt }) => (receipt ? [[id, saysOf(receipt)] as const] : []));
+    const shown = [...now.page?.jobs.values() ?? []].flatMap(({ id, receipt }) => (receipt ? [[id, saysOf(receipt)] as const] : []));
     if (practising(now) || now.link === 'ended') { if (shown.length || now.page?.screen || now.page?.bytes || now.typed) say('K', `something of the shop is still there: ${shown.map(([id]) => id).join(', ')}`); } else if (tab.blind !== undefined) {
       for (const [id, receipt] of shown) if (!tab.told.has(receipt)) say('K', `a receipt that this person may not see now: ${id}`);
       if (tab.blind && !now.sees && (now.page?.screen || now.page?.bytes || now.typed)) say('K', 'the old screen is still there');
@@ -51,8 +58,8 @@ export function broken({ shops, live, out, wrongs, written, waits, receipted, pr
     const receipts = receiptIds(now);
     const copies = new Set(copiesOf(now).map((r: ReceiptView) => r.jobId));
     // E. Nothing of another shop is on this page.
-    for (const id of new Set([...now.page?.jobs.keys() ?? [], ...now.answers.keys()])) if (!shops.get(now.shopId ?? '')?.jobs.has(id)) say('E', `an entry of another shop is on the page: ${id}`);
-    for (const { id, proven: mark } of now.mine) {
+    for (const id of now.page?.jobs.keys() ?? []) if (!shops.get(now.shopId ?? '')?.jobs.has(id)) say('E', `an entry of another shop is on the page: ${id}`);
+    for (const { id, kind, proven: mark } of now.mine) {
       const { key, marked } = statusOf(now, id, words, sccv);
       // L. A mark comes only after a proof, and a proven entry does not become "could not tell" because its receipt had to go.
       if (mark !== undefined && !(receipted.has(id) && shopOf(id)?.held(id))) say('L', `a mark without a proof before it: ${id}`);
@@ -60,13 +67,17 @@ export function broken({ shops, live, out, wrongs, written, waits, receipted, pr
       if (proven.has(id) && ['unknown', 'unsure', 'dropped'].includes(key) && !live().some((t) => t.doubts.has(id)) && shopOf(id)?.holds(id, Math.max(0, ...live().map((t) => t.heard.get(id) ?? 0)))) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
       if (marked) { if (now.link !== 'ended' && now.sees) say('L', `the details are there and the page says that they are gone: ${id}`); continue; }
       const proof = savedBy(now, jobOf(now, id));
-      const saved = key === 'saved';
+      // An undo that is saved in the book is called undone.
+      const saved = key === (kind === 'undo' ? 'undone' : 'saved');
       // A. Every part of the page says the same, and nothing says Saved while the page waits for a new picture.
-      if (saved !== !!proof && !(proof && LOUDER.has(key))) say('A', `the form says ${key} and the rule says ${proof ? 'saved' : 'not saved'}: ${id}`);
+      if (saved !== !!proof) say('A', `the form says ${key} and the rule says ${proof ? 'saved' : 'not saved'}: ${id}`);
       if (proof) proven.add(id);
+      const job = jobOf(now, id);
+      if (job && ['saved', 'undone', 'refused', 'conflict', 'unsure'].includes(wordOf(job, now)) && wordOf(job, now) !== key) say('A', `the desk says ${wordOf(job, now)} and the phone says ${key}: ${id}`);
+      if (key === 'undone' && !(shopOf(id)?.jobs.get(id)?.state === 'undone' || job?.kind === 'undo')) say('B', `undone, and the shop has it: ${id}`);
       if (receipts.has(id) && !proof) say('A', `the printer has a paper for ${id} and the form says ${key}`);
       if (copies.has(id) && !proof && jobOf(now, id)?.state === 'saved') say('A', `the copies name ${id} and the form says ${key}`);
-      if (proof && (!now.page || now.page.needSnapshot)) say('A', `saved while a new picture is needed: ${id}`);
+      if (proof && (!now.page || (now.page.needSnapshot && !now.page.away))) say('A', `saved while a new picture is needed: ${id}`);
       if (tab.phone.entry?.id === id && tab.phone.status?.key !== key && tab.phone.now === now) say('A', `the form and the list differ: ${tab.phone.status?.key} and ${key}`);
       // B. Saved is true at the newest moment that this page was told about.
       if ((saved || proof) && !shopOf(id)?.holds(id, tab.heard.get(id) ?? 0)) say('B', `saved, and the shop does not hold these words: ${id}`);
@@ -92,7 +103,8 @@ export function broken({ shops, live, out, wrongs, written, waits, receipted, pr
       // I. A day stays the same day.
       for (const { send } of jobs) if (wish.day && send.birthday && send.birthday !== wish.day) say('I', `"${tag}" has the birthday ${wish.day}, and ${send.birthday} went out`);
       // C. The same words are there once, but for each time that the person read of two and wanted them.
-      const more = jobs.filter((j) => !GONE.has(j.state)).length;
+      // One that the shop said it does not have is offered as new words, and its slow request can come after that. Only the shop could stop that one.
+      const more = jobs.filter((j) => !GONE.has(j.state) && !denied.has(j.id)).length;
       if (more > 1 + wish.twice) say('C', `${more} times "${tag}" in one shop, and the person was asked ${wish.twice} times`);
       // E. Words go only where the person wrote them for.
       if (jobs.length && !wish.for.has(shop.id) && !(wish.for.has('first') && !shop.others)) say('E', `"${tag}" came into a shop that it was not written for`);

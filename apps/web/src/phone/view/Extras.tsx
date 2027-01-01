@@ -20,7 +20,7 @@ export function Extras({ phone, onLanguage }: Props) {
       {tool('paste', t('buttonPaste'))}
       {open === 'paste' && <Paste phone={phone} />}
       {!phone.practising && tool('find', t('find'))}
-      {open === 'find' && <Find phone={phone} onDone={() => setOpen(undefined)} />}
+      {open === 'find' && <Find key={phone.now.epoch} phone={phone} onDone={() => setOpen(undefined)} />}
       <label className="tool tool-language">
         <span>{t('language')}</span>
         <select value={lang} onChange={(e) => onLanguage(e.target.value as Language)}>
@@ -62,8 +62,7 @@ function Find({ phone, onDone }: { phone: PhoneModel; onDone: () => void }) {
   const id = useId();
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<{ shopId: string; rows: readonly RecordRow[] }>();
-  // Records of a shop that this browser has left are gone from the page too.
-  const rows = found?.shopId === phone.now.shopId ? found?.rows : undefined;
+  const rows = found?.rows;
   const [busy, setBusy] = useState(false);
   const look = () => {
     if (!query.trim() || busy) return;

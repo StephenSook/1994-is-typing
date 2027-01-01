@@ -226,7 +226,7 @@ it('nobody who comes back after the preview has run out starts a new one', async
 
 it.each<[string, (o: Awaited<ReturnType<typeof open>>) => unknown]>([
   ['the shop says that it has ended', ({ others }) => { others.preview_undo = async () => { throw no('shop_ended', 410); }; }],
-  ['this browser went to another shop', ({ page }) => { page.session.keepShop({ shopId: crypto.randomUUID(), guestCredential: 'y'.repeat(24), endsAt: LATER }); window.dispatchEvent(new StorageEvent('storage', { key: '1994:shop' })); }],
+  ['this person may see less than before', ({ page, gate }) => { gate.door = async () => Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: 'no_screen' }); page.line.again(); }],
   ['the page goes away', ({ page }) => page.line.close()],
 ])('it ends when %s, and a late answer changes nothing', async (_, happens) => {
   const all = await open(() => null);
@@ -242,7 +242,7 @@ it.each<[string, (o: Awaited<ReturnType<typeof open>>) => unknown]>([
   await clock.pass(MINUTE);
   expect(all.calls.filter(([name]) => name === 'preview_undo')).toHaveLength(count);
   expect(rings).toHaveLength(rung);
-  if (_ !== 'the page goes away') expect(page.now.get().link).toBe('ended');
+  if (_ === 'the shop says that it has ended') expect(page.now.get().link).toBe('ended');
   page.line.close();
 });
 

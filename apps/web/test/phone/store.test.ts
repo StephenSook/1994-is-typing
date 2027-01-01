@@ -11,7 +11,9 @@ const part = event('screen-part', 'screen');
 it('seq_gap_asks_for_snapshot', () => {
   const gap = receive(fresh, saved, 1);
   expect(gap.needSnapshot).toBe(true);
-  expect(gap.jobs.get(add.id)?.state).toBe('waiting');
+  // What it said before is over, and the word itself has to be confirmed.
+  expect(gap.jobs.has(add.id)).toBe(false);
+  expect(gap.omitted.get(add.id)).toBe(saved.stateVersion);
   expect(receive(gap, { ...snapshot, seq: saved.seq + 1 }, 2).needSnapshot).toBe(false);
 });
 it('old_fence_is_ignored', () => {

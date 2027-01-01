@@ -38,9 +38,10 @@ export function useLater(tap: unknown): Later {
 }
 
 /** The person asks for them. Safari remembers that a file did not come until the page is loaded anew, so then that happens, when nothing would be lost by it. */
-export async function bringAgain(mayReload: boolean) { if (!(await bring())) await reloadPage(mayReload); }
-export async function reloadPage(may: boolean) {
-  if (!may) return;
+export async function bringAgain(mayReload: () => boolean) { if (!(await bring())) await reloadPage(mayReload); }
+export async function reloadPage(may: () => boolean) {
+  if (!may()) return;
   // Only when the page itself can be had. Otherwise there would be nothing instead of little.
-  if (await fetch(location.href, { cache: 'no-store' }).then((r) => r.ok, () => false)) location.reload();
+  // The person can have begun to write meanwhile, so the form is looked at once more.
+  if (await fetch(location.href, { cache: 'no-store' }).then((r) => r.ok, () => false) && may()) location.reload();
 }

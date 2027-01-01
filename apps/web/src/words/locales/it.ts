@@ -294,6 +294,8 @@ export default {
     lostPage: "A questo indirizzo non c'è una pagina.",
     entryLeft: "Questo browser ha lasciato quel negozio.",
     wordsElsewhere: "Queste parole non erano per questo negozio.",
+    otherTab: "Aperto in un'altra scheda",
+    useHere: "Usa qui",
     twiceAsk: "Forse c'è già. Salvare di nuovo?",
     twiceHint: "Allora potrebbero essercene due.",
     buttonTwice: "Salva di nuovo",

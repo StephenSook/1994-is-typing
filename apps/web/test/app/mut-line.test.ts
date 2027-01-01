@@ -1,5 +1,8 @@
 import { expect, it, vi } from 'vitest';
+import { jobOf, LetGo } from '../../src/app/now';
+import { initial } from '../../src/phone/page';
 import type { Mine } from '../../src/session';
+import { seenNow } from '../../src/app/seen';
 import { phone, table, waitingJob } from './real-line';
 import { event } from '../phone/recorded';
 
@@ -25,42 +28,19 @@ it('after a reload only the unsent entry goes out, never the example or one alre
   } finally { back.line.close(); }
 });
 
-it('keep mine uses the current version of the exact record, never a nearby result', async () => {
-  const { open, opened, others, calls } = phone({ computer: true });
-  const { line, hear } = open();
-  try {
-    await hear(table([], 1));
-    await expect(line.keepMine(entry(opened[0]!))).rejects.toThrow('Only a change');
-    const row = { key: '12', rowVersion: 1, seenHash: 'a'.repeat(64) };
-    const edit = { ...entry(opened[0]!), kind: 'edit' as const, row };
-    const other = { formId: edit.formId, rev: 2, key: '120', rowVersion: 2, hash: 'b'.repeat(64), copy: 'c'.repeat(64), values: {} };
-    const current = { ...other, key: row.key, rowVersion: 2, hash: 'd'.repeat(64) };
-    others.find_records = async () => [other];
-    await expect(line.keepMine(edit)).rejects.toThrow('The record is gone');
-    expect(calls.some(([name]) => name === 'keep_mine')).toBe(false);
-    others.find_records = async () => [other, current];
-    others.keep_mine = async args => waitingJob({ id: String(args.request_id), kind: 'edit' });
-    // Without a receipt of a change it may as well be somebody else who has that number now.
-    await expect(line.keepMine(edit)).rejects.toMatchObject({ row: current });
-    expect(calls.some(([name]) => name === 'keep_mine')).toBe(false);
-    const id = crypto.randomUUID();
-    await hear(table([{ id, kind: 'edit', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'edit', rev: 2, device: 'phone', ms: 1, fields: [], hidden: true, changedRowKey: row.key } as never }], 2));
-    await line.keepMine(edit);
-    expect(calls.find(([name]) => name === 'keep_mine')?.[1]).toMatchObject({ job_id: edit.id, row_version: 2, seen_hash: current.hash });
-  } finally { line.close(); }
-});
-
 it('a lost restore reply is checked under the original number before repeating it', async () => {
   const { open, others, database, calls } = phone();
-  const { line, is } = open();
+  const { line, is, now } = open();
   try {
     await is('busy');
+    now.set({ page: { ...initial(now.get().shopId!), needSnapshot: false } });
+    const asked = { ...seenNow(now.get()), rev: 4 };
     others.restore_copy = async () => { throw { status: 503 }; };
-    await expect(line.restore(4)).rejects.toThrow();
+    await expect(line.restore(asked)).rejects.toThrow();
     const first = calls.find(([name]) => name === 'restore_copy')![1].request_id;
     database.read_job = async () => null;
     others.restore_copy = async args => waitingJob({ id: String(args.request_id), kind: 'restore' });
-    await line.restore(4);
+    await line.restore(asked);
     expect(calls.filter(([name]) => name === 'read_job' || name === 'restore_copy')
       .map(([name, args]) => [name, args.request_id ?? args.job_id]))
       .toEqual([['restore_copy', first], ['read_job', first], ['restore_copy', first]]);
@@ -78,7 +58,7 @@ it('a new queue position counts at the same version and an older version cannot 
       database.read_job = async () => ({ ...waitingJob(mine), stateVersion, queuePosition });
       await line.read(mine.id);
     }
-    expect(now.get().answers.get(mine.id)?.queuePosition).toBe(1);
+    expect(jobOf(now.get(), mine.id)?.queuePosition).toBe(1);
     expect(session.mine()[0]?.taken).toBe(true);
   } finally { line.close(); }
 });
@@ -184,7 +164,7 @@ it('a saved answer for an unchanged book needs only one read', async () => {
     await hear(table([], job.headRev));
     database.read_job = vi.fn().mockResolvedValueOnce({ id, kind, state, stateVersion, receipt }).mockResolvedValue(null);
     expect(await line.read(id)).toBe(true);
-    expect(now.get().answers.get(id)?.receipt).toEqual(receipt);
+    expect(jobOf(now.get(), id)?.receipt).toEqual(receipt);
     expect(database.read_job).toHaveBeenCalledOnce();
   } finally { line.close(); }
 });
@@ -198,13 +178,13 @@ it('a late queue position belongs only to the shop that was asked', async () => 
     let finish!: () => void;
     const delayed = new Promise<void>(resolve => { finish = resolve; });
     database.read_job = async () => { await delayed; return waitingJob(mine); };
-    const answer = line.read(mine.id);
+    const answer = expect(line.read(mine.id)).rejects.toThrow(LetGo);
     await end();
     line.again();
     await is('busy');
     finish();
     await answer;
-    expect(now.get().answers.has(mine.id)).toBe(false);
+    expect(jobOf(now.get(), mine.id)).toBeUndefined();
   } finally { line.close(); }
 });
 
@@ -232,18 +212,5 @@ it('a tap for an ended shop leaves the waiting list and cannot be read there', a
     expect(session.waiting()).toEqual([]);
     expect(sentTo()).toEqual([]);
     await expect(line.read(mine.id)).rejects.toThrow('That shop has ended');
-  } finally { line.close(); }
-});
-
-it('a tap stays on the phone when another tab has removed the shop', async () => {
-  const { open, opened, sentTo } = phone();
-  const { line, is, session, save } = open();
-  try {
-    await is('busy');
-    const mine = entry(opened[0]!);
-    session.forgetShop(mine.shopId!);
-    await save(mine);
-    expect(sentTo()).toEqual([]);
-    expect(session.toGo(mine.shopId)).toBe(1);
   } finally { line.close(); }
 });
