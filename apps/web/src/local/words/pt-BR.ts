@@ -5,4 +5,5 @@ export default {
   gone: "O registro não está mais nos arquivos guardados.",
   changed: "O registro foi mudado no programa antigo.",
   hint: "Os arquivos têm mudanças que nós não digitamos. Se você colocar a cópia de volta, elas se perdem.",
+  unread: "O computador antigo parou antes que pudéssemos lê-lo.",
 } satisfies Record<Key, string>;

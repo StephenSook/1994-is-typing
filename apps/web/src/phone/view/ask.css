@@ -1,0 +1,2 @@
+/* A question that was not there long enough to be read takes no answer yet. Its buttons keep their place, their words and the focus. */
+.ph :is(.ph-main, .ph-second)[aria-disabled='true'] { background: #eceff0; box-shadow: none; color: var(--muted); cursor: default; transform: none; }

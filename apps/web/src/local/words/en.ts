@@ -3,5 +3,6 @@ export const en = {
   gone: "The record is no longer in the kept files.",
   changed: "The record was changed at the old program.",
   hint: "The files hold changes that we did not type. If you put the copy back, they are gone.",
+  unread: "The old computer stopped before we could read it.",
 };
 export type Key = keyof typeof en;

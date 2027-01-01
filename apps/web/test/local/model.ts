@@ -6,22 +6,23 @@ import type { LiveEvent } from '@1994/contract';
 import type { Checker } from '../../src/local/checker';
 import type { Computer, Computers, Seen } from '../../src/local/computer';
 import { Stop, type Plan } from '../../src/local/driver';
-import { openKeep, type Keep } from '../../src/local/keep';
+import { KeepError, openKeep, type Keep } from '../../src/local/keep';
 import type { Files } from '../../src/local/pc.worker';
 import { runPractice, type Practice } from '../../src/local/practice';
 import { BOXES, readColumn } from '../../src/local/sccv';
 import { initial, receive, type Page } from '../../src/phone/store';
-import { book, customers, DAY, edited, program, shape, typed } from './book';
+import { READ_FIRST, readFirst } from '../../src/phone/view/readFirst';
+import { book, customers, DAY, edited, parts, program, shape, typed } from './book';
 
-/** What can happen. own = the desk changes the record that we saved, gone = it deletes that record. slow = it takes a while. noStart = that computer does not start. lost = the disk cannot be read any more. corrupt = the disk comes out with a wrong letter that the screen does not show. */
-export const ACTS = ['phone5', 'phone6', 'add', 'parts', 'ours', 'cut', 'reload', 'tab', 'corrupt', 'noScreen', 'wrongCode', 'stop', 'lost', 'again', 'own', 'gone', 'slow', 'noStart'] as const;
+/** What can happen. own = the desk changes the record that we saved, gone = it deletes that record. slow = it takes a while. noStart = that computer does not start. lost = the disk cannot be read any more. corrupt = the disk comes out with a wrong letter that the screen does not show. shut = the browser's storage fails this once. close = the page leaves the book while it goes on, and opens it again a moment later. both = two entries waited when the page opened. */
+export const ACTS = ['phone5', 'phone6', 'add', 'parts', 'ours', 'cut', 'reload', 'tab', 'corrupt', 'noScreen', 'wrongCode', 'stop', 'lost', 'again', 'own', 'gone', 'slow', 'noStart', 'shut', 'close', 'both'] as const;
 export type Act = (typeof ACTS)[number];
 /** When. plug = right before a person pulls it, and answer = right after an answer was given. The second word of `open` and `files` is the computer: 1 typed the entry. */
-export const MOMENTS = ['idle', 'start', 'answer', 'plug', 'first', 'typing', 'typed', 'open 1', 'opened 1', 'files 1', 'read 1', 'open 2', 'opened 2', 'files 2', 'read 2', 'before keep', 'after keep'] as const;
+export const MOMENTS = ['idle', 'start', 'answer', 'plug', 'first', 'typing', 'typed', 'open 1', 'opened 1', 'files 1', 'read 1', 'open 2', 'opened 2', 'files 2', 'read 2', 'before keep', 'after keep', 'before put'] as const;
 export type Moment = (typeof MOMENTS)[number];
 export interface Happens { at: Moment; does: Act; nth?: number }
-/** looked = the person looked at the book, and the entry is not there. */
-export type One = 'found' | 'last' | 'again' | 'looked' | 'reload' | 'other' | 'cut';
+/** looked = the person looked at the book, and the entry is not there. The two doubles are double taps on an answer: the second one comes when the next question may stand there. */
+export type One = 'found' | 'last' | 'again' | 'looked' | 'reload' | 'other' | 'cut' | 'found twice' | 'last twice';
 /** Two of them at once, or one. */
 export type Tap = One | [One, One];
 
@@ -31,7 +32,6 @@ const ANA = { name: 'Sample, Ana', postcode: '13010000', state: 'SP', group: 'N'
 const BEA = { ...ANA, name: 'Sample, Bea' };
 const wait = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
 const bytes = (files: Files) => JSON.stringify(files.map(([name, b]) => [name, Buffer.from(b).toString('latin1')]));
-const parts = (files: Files): Files => files.map(([name, b]) => [name, name === 'CVBPECAS.DBF' ? Uint8Array.from([...b, 7]) : b]);
 
 interface Change { what: Act; there(files: Files): boolean; pc: Box; given?: 'choice' | 'unseen' }
 interface Box { files: Files; off: boolean; begun: boolean; corrupt: boolean; lost: boolean; odd?: boolean; failed?: boolean }
@@ -49,6 +49,10 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
   const keys = { [ONE]: 0, [TWO]: 0 } as Record<string, number>; // how often it was really typed
   const needsTap = new Map<string, number>(); // the computer was lost in the middle: asked that often by then
   const most = { [ONE]: 1, [TWO]: 1 } as Record<string, number>; // the desk can type the same person too, and the person here took that book
+  const ms = { now: 0 }; // the clock of the person
+  const first = readFirst(() => ms.now);
+  let both = false;
+  let closing = false; // the page left the book and is not back yet
   let writing = 0; // a write of this page that is on its way
   let pages = 0;
   let loaded: () => void = () => undefined; // tells that the page was loaded again
@@ -68,13 +72,15 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
   const has = (files: Files, find: (r: ReturnType<Checker['rows']>[number]) => boolean) => { try { return checker.rows(files.filter(([f]) => book.some(([b]) => b === f))).some(find); } catch { return false; } };
   const readable = (r: string) => r.trim();
   function desk(what: Act, pc: Box, code: string) {
+    const rows = () => checker.rows(pc.files.filter(([f]) => book.some(([b]) => b === f)));
+    /** The program gives no number twice. */
+    const free = () => String(Math.max(0, ...rows().map((r) => Number(r.key))) + 1);
     const change = (next: Files, there: Change['there']) => { pc.files = next; changes.push({ what, there, pc, ...(pc.lost && { given: 'unseen' }) }); };
     if (what === 'phone5' || what === 'phone6') {
       const [key, phone] = what === 'phone5' ? ['5', '(0019)555-0195'] : ['6', '(0019)555-0196'];
       change(edited(pc.files, key, { TELCLI: phone }), (f) => has(f, (r) => r.key === key && readable(r.values.TELCLI!) === phone));
     } else if (what === 'add') {
-      const next = String(Math.max(0, ...checker.rows(pc.files.filter(([f]) => book.some(([b]) => b === f))).map((r) => Number(r.key))) + 1);
-      change(typed(pc.files, next, { NOMCLI: 'SAMPLE, DESK', CEPCLI: '13010001', UFCLI: 'SP', CONSOR: 'N' }), (f) => has(f, (r) => readable(r.values.NOMCLI!) === 'SAMPLE, DESK'));
+      change(typed(pc.files, free(), { NOMCLI: 'SAMPLE, DESK', CEPCLI: '13010001', UFCLI: 'SP', CONSOR: 'N' }), (f) => has(f, (r) => readable(r.values.NOMCLI!) === 'SAMPLE, DESK'));
     } else if (what === 'own' || what === 'gone') {
       const mine = (r: ReturnType<Checker['rows']>[number]) => readable(r.values.NOMCLI!) === 'SAMPLE, ANA';
       const row = checker.rows(pc.files.filter(([f]) => book.some(([b]) => b === f))).find(mine);
@@ -83,8 +89,8 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
       for (const c of changes) if (c.what === 'own' && c.pc === pc) c.given = 'choice';
       if (what === 'own') change(edited(pc.files, row.key, { TELCLI: '(0019)555-0197' }), (f) => has(f, (r) => mine(r) && readable(r.values.TELCLI!) === '(0019)555-0197'));
       else change(pc.files.map(([f, b]) => { if (b !== customers(pc.files)) return [f, b]; const now = b.slice(); const { start, size } = shape(b); now[start + (row.number - 1) * size] = 0x2a; return [f, now]; }), (f) => !has(f, (r) => mine(r) && r.key === row.key && r.number === row.number));
-    } else if (what === 'parts') change(parts(pc.files), (f) => f.some(([file, b]) => file === 'CVBPECAS.DBF' && b.at(-1) === 7));
-    else { twin = true; pc.files = typed(pc.files, code, { NOMCLI: 'SAMPLE, ANA', CEPCLI: '13010000', UFCLI: 'SP', CONSOR: 'N' }); }
+    } else if (what === 'parts') change(parts(pc.files), (f) => f.some(([file, b]) => file === 'CVBPECAS.DBF' && b[3] === 7));
+    else { twin = true; pc.files = typed(pc.files, rows().some((r) => r.key === code) ? free() : code, { NOMCLI: 'SAMPLE, ANA', CEPCLI: '13010000', UFCLI: 'SP', CONSOR: 'N' }); }
   }
   /** The computer goes away and nobody could read its disk. What only it knew is gone, and nobody can see that. */
   function unseen(pc: Box | undefined, unwritten = false) {
@@ -101,6 +107,17 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
       const box = pc ?? live;
       if (h.does === 'cut') { cuts++; void tab?.practice?.cut(); await wait(0); }
       else if (h.does === 'reload') { unseen(live, at === 'before keep'); await reload(); if (at !== 'idle') await new Promise(() => undefined); } // the page that was there does nothing more
+      else if (h.does === 'both') both ||= at === 'idle';
+      else if (h.does === 'shut') { if (at.startsWith('before')) throw new KeepError('closed'); }
+      else if (h.does === 'close') {
+        const old = tab;
+        if (!old?.practice || closing) continue;
+        unseen(live, at === 'before keep');
+        closing = true;
+        old.practice.close();
+        gone.add(old);
+        setTimeout(() => { void reload().finally(() => { closing = false; }); }, 12); // what was going on goes on
+      }
       else if (h.does === 'tab') { tabs++; await elsewhere(); }
       else if (h.does === 'slow') await wait(at === 'start' ? 80 : 15); // an answer that does not wait is done by then
       else if (h.does === 'noStart') { if (at === 'start' && tab?.practice) throw new Error('the program did not start'); }
@@ -116,7 +133,8 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
     }
     return undefined;
   }
-  function computers(): Computers {
+  const gone = new Set<typeof tab>();
+  function computers(own: typeof tab): Computers {
     let fail: (e: Error) => void = () => undefined;
     let mine: Box | undefined;
     const end = () => { if (mine) mine.off = true; fail(new Stop('stopped', 'off')); };
@@ -132,7 +150,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
         const alive = () => { if (pc.off) throw new Stop('stopped', 'the old computer was switched off'); };
         const which = () => (pc.begun ? 1 : 2);
         return {
-          start: async (files) => { await moment('start'); if (mine && !mine.off) { mine.off = true; } pc.files = files; given = bytes(files); mine = live = pc; },
+          start: async (files) => { if (gone.has(own)) broken.add('an old computer was started after the page had left the book'); await moment('start'); if (mine && !mine.off) { mine.off = true; } pc.files = files; given = bytes(files); mine = live = pc; },
           type: (plan: Plan) => until(async () => {
             alive();
             await moment('first', pc, checker.decode(plan.code));
@@ -187,6 +205,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
       if (meets) writing++;
       try {
         if (writes) await moment('before keep');
+        if (meets && k === 'put') await moment('before put');
         const r = await (f as (...b: unknown[]) => Promise<unknown>)(...a);
         if (k === 'save' && live?.odd) broken.add('a book was kept although the screen showed another customer');
         if (writes) await moment('after keep');
@@ -195,7 +214,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
     }])) as unknown as Keep;
     const watched: Checker = { ...checker, check: (...q) => { const v = checker.check(...q); passed.add(v.sha); return v; } };
     if (meets) tab = own;
-    own.practice = await runPractice({ keep: slow, checker: watched, computers: computers(), program, book }, {
+    own.practice = await runPractice({ keep: slow, checker: watched, computers: computers(own), program, book }, {
       pace: 0, dark: 0, retry: 0, onEvent(e: LiveEvent) { own.page = receive(own.page ?? initial(e.shopId), e, 0); },
     });
     return own;
@@ -229,7 +248,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
       const at = t ?? tab; // a reload changes it meanwhile
       const on = at?.page?.power === 'on' && at.practice;
       const active = [...(at?.page?.jobs.values() ?? [])].some((j) => ['waiting', 'typing', 'checking'].includes(j.state));
-      calm = on && (t || !writing) && (!active || question(at)) ? calm + 1 : 0;
+      calm = on && !closing && (t || !writing) && (!active || question(at)) ? calm + 1 : 0;
     }
     return calm >= 4;
   }
@@ -240,6 +259,11 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
     const candidates = kept.questions.flatMap((q) => (q.files ? [q.files] : []));
     const rows = checker.rows(files);
     const say = (text: string) => { broken.add(`${text} (${when})`); };
+    // A tap on an entry that was given up is not written down before its turn. So the page can be ahead, but it never knows nothing.
+    for (const { view } of kept.line) {
+      const page = tab!.page!.jobs.get(view.id)?.state;
+      if (!tabs && !tab!.practice!.lost().has(view.id) && (!page || (view.state === 'waiting' && page !== 'waiting'))) say(`the page did not hear that an entry is ${view.state}: ${page}`);
+    }
     const asks = new Set(kept.questions.map((q) => q.id));
     for (const id of open) if (!asks.has(id) && !answered.has(id)) say('a question went away and nobody answered it');
     open = asks;
@@ -274,7 +298,12 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
   try {
     await step('the start', () => begin());
     await step('idle', () => moment('idle').catch(() => undefined));
-    await step('the entry', async () => { asked[ONE]!++; await tab!.practice!.save(ANA, ONE).catch(() => undefined); });
+    await step('the entry', async () => {
+      asked[ONE]!++;
+      const one = tab!.practice!.save(ANA, ONE).catch(() => undefined);
+      if (both) { asked[TWO]!++; await tab!.practice!.save(BEA, TWO).catch(() => undefined); }
+      await one;
+    });
     for (const tap of taps) {
       const both = [tap].flat() as One[];
       await step(both.join(' and '), async () => {
@@ -292,7 +321,8 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           }
           if (!shown) return;
           if (shown.id) asked[shown.id]!++;
-          const found = what === 'found' && shown.usable;
+          const twice = what.endsWith('twice');
+          const found = what.startsWith('found') && shown.usable;
           if (found) { adopted = true; if (twin) most[ONE] = Math.max(1, checker.rows(shown.files!.filter(([f]) => book.some(([b]) => b === f))).filter((r) => readable(r.values.NOMCLI!) === 'SAMPLE, ANA').length); }
           // Every change that is only in the book as it was found goes with this choice.
           else for (const c of changes) if (!c.given && shown.files && c.there(shown.files)) c.given = 'choice';
@@ -301,6 +331,18 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           await moment('answer').catch(() => undefined);
           // A book that another tab made old meanwhile cannot be taken any more.
           await answer.catch((error: unknown) => { if (!String(error).includes('cannot go on')) throw error; });
+          if (!twice) return;
+          // The second tap comes 200 ms later, whatever stands in that place by then.
+          first.shows(shown.number); ms.now += READ_FIRST;
+          for (let i = 0; i < 20 && !question(); i++) await wait(1);
+          const next = question();
+          first.shows(next?.number); ms.now += 200;
+          first.begins();
+          if (!next || next.number === shown.number || !first.answers()) return;
+          if (next.id) asked[next.id]!++;
+          for (const c of changes) if (next.files && c.there(next.files)) broken.add('the second tap of a double tap threw work of the desk away');
+          answered.add(next.number);
+          await practice.choose('last', next.number).catch(() => undefined);
         };
         await Promise.all(both.map(one));
       });

@@ -288,7 +288,7 @@ Now the copy looks at every file of the old computer right before its first key 
 Written and committed before it starts.
 
 - The same rules, jobs, faults and pauses as in the first run. The judge has one more answer, "asked a person", as said under "Changes" above. The whole test runs again, not only the three.
-- It runs once, on a clean commit that has the repair, and on what ships at that moment. The commit is written down with the result.
+- It runs once, on a clean commit that has the repair, and on what ships at that moment. The commit is written down with the result. Code that types or checks in the practice copy can change after that. So whoever shows the number names this commit beside it: it says what was measured there, and nothing about later code.
 - The first whole run after this rule counts, whatever it says. It is kept in `twin-2.json` and shown below. A run that breaks off before its table shows nothing that counts, and it is named here.
 - Nothing of the first run is changed or removed. A test holds `twin.json` to its first bytes.
 - We know these three cases, and the repair was made for them. What we tried with tuning entries before this run is no result: with the first repair `desk-1` and `desk-3` twice and `desk-2` once, and with the one that stands now `desk-1`, `desk-3` and `stop-1` once each. In those ours asked a person twice and was right once. The plain typer got past `desk-1` with a wrong customer and was right in `desk-3`. So the second run shows what the repair does there and whether something else broke. It is no proof for faults that nobody planted.

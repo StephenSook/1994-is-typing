@@ -10,7 +10,7 @@ import type { Files } from '../../src/local/pc.worker';
 import { runPractice } from '../../src/local/practice';
 import { map } from '../../src/local/sccv';
 import { initial, receive } from '../../src/phone/store';
-import { book, edited, oldComputers, program, realChecker, shape, typed, type Person } from './book';
+import { book, edited, parts, oldComputers, program, realChecker, shape, typed, type Person } from './book';
 
 let checker: Checker;
 beforeAll(async () => { checker = await realChecker(); });
@@ -23,7 +23,6 @@ const PHONE = '(0019)555-0199';
 /** What the desk types. It gets the number that our entry had in mind. */
 const byDesk = (files: Files) => typed(files, '23', { NOMCLI: 'SAMPLE, DESK', CEPCLI: '13010001', UFCLI: 'SP', CONSOR: 'N' });
 const phone = (files: Files) => edited(files, '5', { TELCLI: PHONE });
-const parts = (files: Files): Files => files.map(([name, bytes]) => [name, name === 'CVBPECAS.DBF' ? Uint8Array.from([...bytes, 7]) : bytes]);
 const once = (work: (files: Files) => Files) => { let left = 1; return (files: Files) => (left-- > 0 ? work(files) : files); };
 
 let n = 0;

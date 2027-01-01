@@ -14,6 +14,7 @@ import type { openPractice, Practice } from '../../src/local';
 import { approve, BOXES, forPractice, map } from '../../src/local/sccv';
 import { check } from '../../src/phone/rules';
 import { plain } from '../look/see';
+import { ripe } from './ripe';
 import { openPage } from './open-page';
 
 const user = userEvent.setup();
@@ -269,7 +270,7 @@ describe('the page while the copy runs', () => {
     expect(foot()).not.toRead('Saved in this browser');
     // No other way out is offered here. "It is not there" would be a guess.
     expect(within(foot()).getAllByRole('button').map((b) => plain(b.textContent!))).toEqual(['Keep it', 'Put it back']);
-    await user.click(button(answer));
+    await user.click(await ripe(answer));
     await waitFor(() => expect(engine.calls.chosen).toEqual([[book, 'q1']]));
     expect(engine.saved).toHaveLength(1);
     engine.book.question = undefined;
@@ -308,7 +309,7 @@ describe('the page while the copy runs', () => {
     engine.book.question = { number: 'q1', id: engine.saved[0]!.id, ...found, files: 'files' in found ? [] : undefined };
     await engine.say('unsure', { reason: 'computer_lost' });
     expect(within(foot()).getAllByRole('button').map((b) => plain(b.textContent!))).toEqual([name]);
-    await user.click(button(name));
+    await user.click(await ripe(name));
     await waitFor(() => expect(engine.calls.chosen).toEqual([['last', 'q1']]));
   });
 

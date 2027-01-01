@@ -1,0 +1,82 @@
+// What waited before the practice copy opened, and a question that was open from the start. The real line of the page, session, copy and database.
+import { expect, it, vi } from 'vitest';
+import { atRest, openNow, type Now } from '../../src/app/now';
+import { openPracticeLine } from '../../src/app/practiceLine';
+import { customer as form } from '../../src/app/programs/sccv';
+import type { Computers } from '../../src/local/computer';
+import { openKeep, type Keep } from '../../src/local/keep';
+import { runPractice, type Practice } from '../../src/local/practice';
+import { openSession } from '../../src/session';
+import { book, edited, oldComputers, program, realChecker } from '../local/book';
+
+const few = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
+let n = 0;
+interface Given { name?: string; pcs: Computers; change?: (keep: Keep) => Keep; waiting?: string[]; onError?: (error: unknown) => void }
+async function start({ name = `opening ${n++}`, pcs, change = (k) => k, waiting = [], onError }: Given) {
+  vi.spyOn(console, 'warn').mockReturnValue(undefined);
+  const checker = await realChecker();
+  let practice!: Practice;
+  const open = (async (options: object) => (practice = await runPractice({ keep: change(await openKeep(name)), checker, computers: pcs, program, book }, { dark: 0, ...options } as Parameters<typeof runPractice>[1]))) as never;
+  const kept = new Map<string, string>();
+  const session = openSession(() => ({ lasting: true, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => void kept.delete(k) }), Date.now).practice();
+  const ids = waiting.map((who) => {
+    const values = { name: who, postcode: '13010000', state: 'SP', group: 'N' };
+    const e = { id: crypto.randomUUID(), kind: 'add' as const, formId: 'customer', formVersion: 1, values, send: values };
+    session.remember(e); session.wait(e);
+    return e.id;
+  });
+  const now = openNow({ ...atRest(true, session.mine(), 0), phone: { mode: 'practice' } } as Now);
+  const seen: Now[] = [];
+  now.subscribe(() => { seen.push(now.get()); });
+  const line = openPracticeLine({ session, now, form, open, onError });
+  return { name, line, now, seen, session, ids, practice: () => practice, checker };
+}
+
+it('two entries wait: the plug can be pulled and the page can leave while the first is typed, and both go in by their order', async () => {
+  const checker = await realChecker();
+  let typing = 0; let go: () => void = () => undefined; const held = new Promise<void>((d) => { go = d; });
+  let cuts = 0;
+  const own = oldComputers(checker, async () => { if (typing++ === 0) await held; });
+  const { line, practice, now } = await start({ pcs: { ...own, cut: () => { cuts++; return own.cut(); } }, waiting: ['SAMPLE, ANA', 'SAMPLE, BEA'] });
+  await vi.waitFor(() => expect(typing).toBe(1));
+  const opened = await Promise.race([line, few(1000)]);
+  expect(opened, 'the page has its line while the first is typed').toBeDefined();
+  const { cut, close } = await line;
+  const done = cut();
+  await vi.waitFor(() => expect(cuts).toBe(1));
+  go(); await done;
+  await vi.waitFor(() => expect(now.get().stored?.size).toBe(2), { timeout: 4000 });
+  const rows = practice().records();
+  expect(rows.slice(-2).map((r) => r.values.name)).toEqual(['SAMPLE, ANA', 'SAMPLE, BEA']);
+  close();
+});
+
+it('an entry that waited and cannot be sent is heard of, and the next one goes in', async () => {
+  const errors: unknown[] = [];
+  let left = 1;
+  const strange = new Error('something that nobody expected');
+  const { line, ids, now } = await start({
+    pcs: oldComputers(await realChecker()), waiting: ['SAMPLE, ANA', 'SAMPLE, BEA'], onError: (error) => errors.push(error),
+    change: (k) => ({ ...k, put: async (e) => { if (left-- > 0) throw strange; return k.put(e); } }),
+  });
+  const { close } = await line;
+  await vi.waitFor(() => expect(now.get().stored).toEqual(new Set([ids[1]])), { timeout: 4000 });
+  expect(errors).toEqual([strange]);
+  expect(now.get().failed.has(ids[0]!)).toBe(true);
+  close();
+});
+
+it('a question that was open from the start can be seen at once, also when its entry fell out of the list of this phone', async () => {
+  const checker = await realChecker();
+  let left = 1;
+  const pcs = () => oldComputers(checker, undefined, { after: (f) => (left-- > 0 ? edited(f, '5', { TELCLI: '(0019)555-0199' }) : f) });
+  const first = await start({ pcs: pcs(), waiting: ['SAMPLE, ANA'] });
+  await vi.waitFor(() => expect(first.practice()?.question()).toBeDefined(), { timeout: 4000 });
+  (await first.line).close();
+  const second = await start({ name: first.name, pcs: pcs() });
+  const { close } = await second.line;
+  const at = second.seen.find((s) => s.practice === 'open' && s.question)!;
+  expect(at.mine.map((m) => m.id)).toEqual(first.ids);
+  expect(at.question!.up(at, undefined, false)).toBe(first.ids[0]);
+  close();
+});

@@ -157,15 +157,15 @@ The owner's steps: in the repo settings choose Pages, source "GitHub Actions"; s
 
 - An old computer is looked at before it goes, every file of it, and also right before our first key. Our entry explains one new customer at the end with our number and our words, the count and the day in the head of that file, and its index. Everything else is not ours.
 - When something is not ours, or nobody can look any more after typing began, nothing is saved and nothing is typed again by itself. One step in the browser's database keeps three things: the last good book, the old computer's files exactly as they were found, and the entry as "Could not tell". They stay after a reload, after a cut and for the next tab, and all other entries wait.
-- Then a person decides: "Keep it" goes on with the files as they were found, "Put it back" with the last good book. That is one step too, and only it throws the other one away. An answer counts only for the question that the person saw, and only while the kept book is the same. "Put it back" needs no free storage.
-- An entry that can be in the files that were kept is not called saved, and it is not typed again by itself. A person looks at the old screen. After "It is not there" a tap on "Try again" types it once more, also when the person was wrong. What was said about one book does not count for files that were found and kept later.
+- Then a person decides: "Keep it" goes on with the files as they were found, "Put it back" with the last good book. That is one step too, and only it throws the other one away. An answer counts only for the question that the person saw, and only while the kept book is the same. It also has to stand there for one second before a press counts, so the second tap of a double tap never answers the next question. Files with a broken file in them cannot be kept: the checker would let no entry be saved from there any more. "Put it back" needs no free storage.
+- When files are kept that were found, every entry that is not saved is looked up in them, also one that was given up. An entry that can be in there is not called saved, and it is not typed again by itself. A person looks at the old screen. After "It is not there" a tap on "Try again" types it once more, also when the person was wrong. What was said about one book does not count for files that were found and kept later.
 - "Saved" is never remembered. After every new book the page works out again whether the record of each entry still stands in it as it was saved. When it does not, the page says "The record is no longer in the kept files." or "The record was changed at the old program.", and shows no proof sheet for it.
 - Every step that changes something waits in one queue: a save, an answer, the start after the plug, the book of another tab. Only the plug itself goes at once. A step that fails says why, and the next one goes on.
 - Pulling the plug on the page reads the old computer's files in the same moment. When they hold nothing but our work, the entry is typed again. Closing or reloading the page in the middle of an entry leaves nobody to look, so the person is asked once: "Try again".
 
 What it cannot see:
 
-- Somebody who works at the old computer after our last look, when that computer is then lost: the page is closed or crashes, also in the short moment before the files that were found are written down, or its files cannot be read. That work is gone. When typing had begun, the entry says "Could not tell". When nothing was being typed, for example in a page that only stood open, nothing tells of it.
+- Somebody who works at the old computer after our last look, when that computer is then lost: the page is closed or crashes, also in the short moment before the files that were found are written down, or its files cannot be read. That work is gone. When typing had begun, the entry says "Could not tell". When the files of a computer without an entry cannot be read, the page says so and asks. When a page that only stood open is closed or crashes, nothing tells of it.
 - What is wrong inside the index, when the second old computer still finds our customer with it.
 - Whose word it is, when one is wrong. A fault of the disk and a person at the desk look the same, so both are asked about.
 - A browser without room cannot write the question down. It stays open in that tab only.
@@ -174,16 +174,17 @@ In the page as it ships nobody can type at that old computer: only our own drive
 
 ### The model
 
-`apps/web/test/local/model.ts` plays two entries with the real book, the real checker and the real database code. Only the old program is a stand-in. At chosen moments somebody types at the desk, also into the record that we saved, or deletes it. The plug is pulled, the page loads again, another tab goes on, a screen or a disk cannot be read, or an old computer starts slowly or not at all. Then a person taps, also two things at once, and while the answer runs the same things can happen. After every step it asks:
+`apps/web/test/local/model.ts` plays two entries with the real book, the real checker and the real database code. Only the old program is a stand-in. At chosen moments somebody types at the desk, also into the record that we saved, or deletes it. The plug is pulled, the page loads again, another tab goes on, a screen or a disk cannot be read, an old computer starts slowly or not at all, the storage fails once, or the page leaves the book and comes back. Then a person taps, also twice on an answer and two things at once, and while the answer runs the same things can happen. After every step it asks:
 
 - Is our entry in the book more often than it was asked for?
 - Is work of the desk, or a question, gone without an answer?
 - Does everything that the page calls saved stand in the kept book as we typed it, after a full check?
 - Does the line stand still and ask nobody?
+- Does the page know of every entry that is kept, and does an old computer start after the page has left?
 
-`model.test.ts` plays the orders that two reviews found and 200 random ones. `MODEL_ORDERS=2000 MODEL_FROM=1000` plays others.
+`model.test.ts` plays the orders that three reviews found and 200 random ones. Some things need several steps in a row that hardly ever fall together, like an entry that is given up and then typed by hand. So one of three random orders begins with two failed tries, and one of three with two plugs. `MODEL_ORDERS=2000 MODEL_FROM=1000` plays others.
 
-It does not cover everything. It has one shop book, two entries and one other tab, which opens, saves and closes while this one waits. Full storage, the words on the page and the real program are tested elsewhere (`desk.test.ts`, `steps.test.ts`, `practice-question.test.tsx`, `browser.mjs`). An earlier model met nothing new while an answer ran, and was green with four faults in exactly that place.
+It does not cover everything. It has one shop book, two entries and one other tab, which opens, saves and closes while this one waits. A storage that stays full, the words on the page and the real program are tested elsewhere (`desk.test.ts`, `steps.test.ts`, `given-up.test.ts`, `practice-question.test.tsx`, `double-tap.test.tsx`, `opening.test.ts`, `browser.mjs`). An earlier model met nothing new while an answer ran, and was green with four faults in exactly that place.
 
 Two more tests in `browser.mjs`, with the real program:
 

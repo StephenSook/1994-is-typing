@@ -5,4 +5,5 @@ export default {
   gone: "Kayıt artık saklanan dosyalarda yok.",
   changed: "Kayıt eski programda değiştirildi.",
   hint: "Dosyalarda bizim yazmadığımız değişiklikler var. Kopya geri yüklenirse kaybolurlar.",
+  unread: "Eski bilgisayar, biz onu okuyamadan durdu.",
 } satisfies Record<Key, string>;

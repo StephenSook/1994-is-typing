@@ -69,6 +69,9 @@ function listed(old: Uint8Array, code: string, record: number) {
   return now;
 }
 
+/** The day of the last change in the head of the parts file, as the program writes it when somebody works with the parts. */
+export const parts = (files: Files): Files => files.map(([name, old]) => { if (name !== 'CVBPECAS.DBF') return [name, old]; const now = old.slice(); now[3] = 7; return [name, now]; });
+
 /** The same files with other words in some columns of one customer. */
 export const edited = (files: Files, key: string, values: Record<string, string>): Files => files.map(([name, old]) => {
   if (name !== map.file) return [name, old];

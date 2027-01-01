@@ -5,12 +5,14 @@ import { expect, it, vi } from 'vitest';
 import type { Now } from '../../src/app/now';
 import { openPracticeLine } from '../../src/app/practiceLine';
 import type { Practise } from '../../src/app/useLine';
+import { practiceSize } from '../../src/local';
 import { openKeep, type Keep } from '../../src/local/keep';
 import type { Files } from '../../src/local/pc.worker';
 import { runPractice, type Practice } from '../../src/local/practice';
 import { book, edited, oldComputers, program, realChecker, type Person } from '../local/book';
 import { plain } from '../look/see';
 import { openPage } from './open-page';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const button = (name: string) => page.getByRole('button', { name: (x) => plain(x) === name });
@@ -31,7 +33,7 @@ async function start(person: Person, change: (k: Keep, name: string) => Keep = (
   const off: Partial<Now> = { link: 'off', shop: false };
   const all = await openPage({ now: off, connected: false, on: false, practise });
   await user.type(field('Name'), 'Ann'); await user.type(field('Postcode'), '13010-000');
-  await user.click(button('Start practice, 0.9 MB'));
+  await user.click(button(`Start practice, ${practiceSize} MB`));
   await waitFor(() => expect(all.store.get()).toMatchObject({ practice: 'open', link: 'open' }));
   await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
   return { ...all, name, checker, practice: () => practice };
@@ -41,7 +43,7 @@ it('control: the question comes up, "Keep it" works, and the entry is saved', as
   const { store } = await start({ before: once(phone) });
   await user.click(button('Save'));
   await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 4000 });
-  await user.click(button('Keep it'));
+  await user.click(await ripe('Keep it'));
   await waitFor(() => expect(said()).toContain('Saved in this browser'), { timeout: 4000 });
   expect(store.get().question).toBeUndefined();
 }, 20000);
@@ -50,7 +52,7 @@ it('P1 after "Keep it" on an entry that may be there: "It is not there", "Try ag
   await start({ after: once(phone) });
   await user.click(button('Save'));
   await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 4000 });
-  await user.click(button('Keep it'));
+  await user.click(await ripe('Keep it'));
   await waitFor(() => expect(said()).toContain('Is it there?'), { timeout: 4000 });
   await user.click(button('It is not there'));
   const was = said();
@@ -64,7 +66,7 @@ it('files that were found and kept later: "It is not there" has to be said again
   const { practice, session } = await start({ after: (files) => (times-- > 0 ? edited(files, times ? '5' : '6', { TELCLI: '(0019)555-0199' }) : files) });
   await user.click(button('Save'));
   await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 4000 });
-  await user.click(button('Keep it'));
+  await user.click(await ripe('Keep it'));
   await waitFor(() => expect(said()).toContain('Is it there?'), { timeout: 4000 });
   await user.click(button('It is not there'));
   const { id } = session.practice().mine()[0]!;
@@ -75,7 +77,7 @@ it('files that were found and kept later: "It is not there" has to be said again
   await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
   await user.click(button('Save'));
   await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 4000 });
-  await user.click(button('Keep it'));
+  await user.click(await ripe('Keep it'));
   await waitFor(() => expect(practice().question()).toBeUndefined());
   await waitFor(() => expect(noted()).toBeUndefined());
 }, 20000);
@@ -95,7 +97,7 @@ it('P2 another tab saved this very entry while this one found work of the desk: 
   const { practice } = await start({ after: once(phone) }, (k, name) => ({ ...k, ask: async (...a) => { await other(name); return k.ask(...a); } }));
   await user.click(button('Save'));
   await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 6000 });
-  await user.click(button('Put it back'));
+  await user.click(await ripe('Put it back'));
   await few();
   await user.click(button('Add another'));
   await few();
@@ -134,7 +136,7 @@ it('P5 (Grok 1) the words of a saved entry after the person kept a book without 
   await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
   await user.click(button('Save'));
   await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 4000 });
-  await user.click(button('Keep it'));
+  await user.click(await ripe('Keep it'));
   await waitFor(() => expect(said()).toContain('Saved in this browser'), { timeout: 4000 });
   await user.click(button('Add another'));
   const last = document.querySelector('.last')!;

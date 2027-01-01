@@ -119,8 +119,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   let power: Power = 'on';
   let cuts = 0;
   let desk: { computer: Computer; head: Head } | undefined; // the computer that stands on the desk, and the book that it was given
-  /** The disk of the computer whose plug was pulled last, and whether the entry that was in it has looked at it. */
-  let pulled: { disk: Promise<Files | undefined>; taken: boolean } | undefined;
+  /** The disk of the computer whose plug was pulled last, whether the entry that was in it has looked at it, and the book of the one that stood there without an entry. */
+  let pulled: { disk: Promise<Files | undefined>; taken: boolean; stood?: Head } | undefined;
   const emit = (body: Body<LiveEvent>) => { if (!ended) onEvent({ ...body, shopId: shop.shopId, fence: 1, seq: ++seq } as LiveEvent); };
 
   // ---------- one after the other ----------
@@ -190,6 +190,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   const tellJob = (e: Entry) => { emit({ t: 'job', headRev: head.rev, ...told(e) } as Body<LiveEvent>); };
   /** Entries that a person sent and that wait for their turn to be written down. */
   const arriving = new Map<string, JobInSnapshot>();
+  /** The version that the page heard last of an entry before it was written down. When that fails, the next try needs a higher one to be heard. */
+  const heard = new Map<string, number>();
 
   function look() {
     for (const e of line.filter(active)) if (e.view.state === 'waiting') e.view.queuePosition = place(e);
@@ -202,8 +204,10 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
 
   // ---------- the old computers ----------
   async function computer(files: Files) {
+    if (ended) throw new Stop('stopped', 'the practice copy was closed');
     const pc = computers.make({ frame: onFrame, tell: (step) => { listen(step); } });
     await pc.start([...program, ...files], new Date());
+    if (ended) { pc.end(); throw new Stop('stopped', 'the practice copy was closed'); }
     return pc;
   }
   /** The book on a disk. The program itself must be unchanged. */
@@ -301,7 +305,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     if (!q.files || q.from !== head.sha) return false;
     if (judged?.files !== q.files) {
       judged = { files: q.files, ok: true };
-      try { checker.rows(sameFiles(bookOn(q.files), head.files)); } catch { judged.ok = false; }
+      // Every file of it must be whole. From a book with a broken file the checker lets no entry be saved any more.
+      try { checker.records(sameFiles(bookOn(q.files), head.files)); } catch { judged.ok = false; }
     }
     return judged.ok;
   };
@@ -309,12 +314,13 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   /** Questions that this browser had no room for. They are open in this tab only. */
   const unwritten = new Set<Question>();
   /** Keeps the disk as it was found and asks about it. From here on nothing is typed. The entry with this number was typed then.
+   *  Without files nobody could read the disk, and something can have been done on it.
    *  It is only written down on top of the book and the entry that this page knows. When another tab was faster, we look at what is there now. */
   async function ask(id: string | undefined, from: Head, files?: Files) {
     for (let tries = 0; ; tries++) {
       const entry = line.find((e) => e.view.id === id && !isSaved(e));
       // Nobody could look, and another tab has gone on with this entry since then.
-      if (!files && entry?.view.state !== 'typing' && entry?.view.state !== 'checking') return;
+      if (!files && id !== undefined && entry?.view.state !== 'typing' && entry?.view.state !== 'checking') return;
       const asking = entry && { ...entry, view: { ...entry.view } };
       if (asking) step(asking, { state: 'unsure', reason: files ? 'somebody_else' : 'computer_lost' });
       const question: Question = { id: crypto.randomUUID(), n: (questions.at(-1)?.n ?? 0) + 1, entry: entry?.view.id, from: from.sha, files };
@@ -337,7 +343,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   }
 
   /** Every new step asks this first. So nothing goes on in secret after the plug was pulled. */
-  const powered = (since: number) => { if (cuts !== since) throw new Stop('stopped', 'the power was cut'); };
+  const powered = (since: number) => { if (cuts !== since || ended) throw new Stop('stopped', 'the power was cut'); };
 
   async function run(entry: Entry) {
     const job = entry.job as Extract<PracticeJob, { kind: 'add' }>;
@@ -410,6 +416,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       on = undefined;
       // The second computer already holds the new book, so it stays on the desk for the next entry.
       if (cuts === before) desk = { computer: second, head: nextHead };
+      else if (pulled) pulled.stood = nextHead;
       changedBytes(parent.files, files);
       const { values } = job;
       emit({ t: 'record', op: 'upsert', rev, formId: map.formId, key, rowVersion: 1, hash: await seenHash(values), values });
@@ -452,7 +459,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     desk = undefined;
     const disk = await lastLook(old.computer);
     old.computer.end();
-    if (disk && !ended && !(await holds(disk, old.head.sha))) await ask(undefined, old.head, disk);
+    if (!ended && !(disk && (await holds(disk, old.head.sha)))) await ask(undefined, old.head, disk);
   }
 
   /** Another page was faster. What it kept is what is true, so this page takes it over and goes on from there. */
@@ -492,6 +499,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     else if (inTheWay) { entry.tries--; step(entry, { state: 'waiting' }); }
     else if (entry.tries < MAX_TRIES) { console.warn('The practice copy tries again.', error); step(entry, { state: 'waiting' }); }
     else step(entry, { state: 'set_aside', reason: error instanceof Error ? error.message : String(error) });
+    // Its computer is gone and held nothing but this try. So the number is free again, and says nothing about this entry.
+    entry.number = undefined;
     if (entry.view.state === 'waiting') entry.view.queuePosition = place(entry);
     // If even this cannot be kept, the entry is still in the line there and is tried again next time.
     try { await keep.put(entry); wrote(entry); } catch (why) {
@@ -572,15 +581,16 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     }
     const [before, after] = [good, found ?? good].map(({ files }) => checker.rows(files)) as [BookRow[], BookRow[]];
     const fresh = changedRows(before, after);
-    // No entry is typed while it can be in the book: neither the one that was typed then, nor one that waits and has the same name as a new customer.
+    // No entry is typed while it can be in the book. That is asked of every one that is not saved, whatever became of it: a person can have typed it
+    // by hand. One that was in doubt before can also be one of the older customers.
     const answered = new Map<Entry, Entry>();
     for (const e of line) {
-      const was = e.view.id === question.entry && (e.view.state === 'unsure' || active(e));
-      if (!was && e.view.state !== 'waiting') continue;
-      const doubt = (was && e.doubt ? after : fresh).some((row) => canBe(was ? e : { ...e, number: undefined }, row));
+      const was = e.view.id === question.entry;
+      if (isSaved(e) || (!found && !was)) continue;
+      const doubt = (e.doubt ? after : fresh).some((row) => canBe(e, row));
       if (!was && !doubt) continue;
-      const then: Entry = { ...e, tries: 0, doubt, view: { ...e.view } };
-      const more = was && questions.some((q) => q !== question && q.entry === question.entry);
+      const then: Entry = { ...e, tries: 0, doubt, number: doubt ? e.number : undefined, view: { ...e.view } };
+      const more = questions.some((q) => q !== question && q.entry === e.view.id);
       step(then, more ? { state: 'unsure', reason: 'somebody_else' } : doubt ? { state: 'unsure', reason: 'may_be_there' } : { state: 'waiting' });
       answered.set(e, then);
     }
@@ -615,17 +625,17 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   async function cut() {
     if (power !== 'on' || ended) return;
     cuts++;
-    const stood = desk?.head;
+    const stands = desk?.head;
     desk = undefined;
     picture = undefined;
-    const mine = pulled = { disk: computers.cut().catch(() => undefined), taken: false };
+    const mine = pulled = { disk: computers.cut().catch(() => undefined), taken: false, stood: stands };
     say('stopped');
     await inTurn(async () => {
       const disk = await mine.disk;
       pulled = undefined;
-      // No entry was in it, or it was kept already. Somebody can have worked there all the same.
-      const was = stood ?? (mine.taken ? undefined : head);
-      if (disk && was && !ended && !(await holds(disk, was.sha))) await ask(undefined, was, disk);
+      // No entry was in it, or it was kept already. Somebody can have worked there all the same, also when nobody can read it any more.
+      const was = mine.stood ?? (mine.taken || !disk ? undefined : head);
+      if (was && !ended && !(disk && (await holds(disk, was.sha)))) await ask(undefined, was, disk);
     }).catch((error: unknown) => { console.error(error); });
     await pause(dark);
     if (ended) return;
@@ -681,7 +691,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     const old = known(id, values, seen);
     if (old) return old;
     const job: PracticeJob = { id, ...shop, placeVersion: 1, place: 'practice', kind: 'add', formId: map.formId, formVersion: map.version, values };
-    const entry: Entry = { n: (line.at(-1)?.n ?? 0) + 1, job, tries: 0, view: { id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: line.filter(active).length } };
+    const entry: Entry = { n: (line.at(-1)?.n ?? 0) + 1, job, tries: 0, view: { id, kind: 'add', state: 'waiting', stateVersion: heard.get(id) ?? 1, queuePosition: line.filter(active).length } };
     try { await keep.put(entry); } catch (first) {
       let error = first;
       if (moved(first)) try { await takeOver(); const theirs = known(id, values, seen); if (theirs) return theirs; } catch (closed) { error = closed; }
@@ -723,7 +733,9 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       if (ok.problem) return { problem: ok.problem };
       // Another step can take a while. Until this one has its turn, the page hears that the entry waits.
       if (!arriving.has(id) && !line.some((e) => e.view.id === id)) {
-        const view: JobInSnapshot = { id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: line.filter(active).length + arriving.size };
+        const stateVersion = (heard.get(id) ?? 0) + 1;
+        heard.set(id, stateVersion);
+        const view: JobInSnapshot = { id, kind: 'add', state: 'waiting', stateVersion, queuePosition: line.filter(active).length + arriving.size };
         arriving.set(id, view);
         emit({ t: 'job', headRev: head.rev, ...view } as Body<LiveEvent>);
       }

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { Checker } from '../../src/local/checker';
 import { realChecker } from './book';
-import { ACTS, MOMENTS, play, type Happens, type One, type Tap } from './model';
+import { ACTS, MOMENTS, play, type Act, type Happens, type One, type Tap } from './model';
 
 let checker: Checker;
 beforeAll(async () => { checker = await realChecker(); });
@@ -42,6 +42,11 @@ const ANSWERS: [string, Happens[], Tap[]][] = [
   ['it does not start after the plug either', [{ at: 'start', does: 'noStart', nth: 3 }], ['cut', 'other']],
   ['the person looked at the book before, and now it is there', [{ at: 'typed', does: 'phone5' }], [['found', 'looked'], 'again', 'looked']],
   ['the plug while the second computer starts: nobody is asked', [{ at: 'start', does: 'cut', nth: 2 }], ['other']],
+  ['an entry that was given up, and the same person typed by hand', [{ at: 'typing', does: 'stop' }, { at: 'typing', does: 'stop' }, { at: 'plug', does: 'ours', nth: 2 }], ['cut', 'cut', 'found', 'again']],
+  ['a double tap, and a second question behind the first', [{ at: 'first', does: 'phone5' }, { at: 'plug', does: 'phone6', nth: 2 }], ['cut', 'cut', 'last twice', 'last']],
+  ['the storage fails once while a question is open', [{ at: 'first', does: 'phone5' }, { at: 'before put', does: 'shut', nth: 2 }], ['other', 'other', 'last']],
+  ['the page leaves the book between two computers', [{ at: 'read 1', does: 'close' }], ['again']],
+  ['two entries wait when the page opens', [{ at: 'idle', does: 'both' }, { at: 'typing', does: 'cut' }], ['last', 'again']],
   ['the person looked, and it is not there', [{ at: 'typed', does: 'gone' }], ['found', 'looked', 'again']],
 ];
 it.each(ANSWERS)('%s', async (_name, happens, taps) => { expect(await play(checker, happens, taps)).toEqual([]); });
@@ -61,13 +66,19 @@ function dice(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) % below;
   };
 }
-const TAPS: One[] = ['found', 'last', 'again', 'reload', 'other', 'looked', 'cut'];
+const TAPS: One[] = ['found', 'last', 'again', 'reload', 'other', 'looked', 'cut', 'found twice', 'last twice'];
 const BOTH: One[] = ['found', 'last', 'again', 'other', 'cut', 'looked'];
+/** What somebody does at the computer that stands there. The same person as ours is the hardest. */
+const DESK: Act[] = ['ours', 'ours', 'ours', 'phone6', 'add'];
 function orders(seed: number): [Happens[], Tap[]] {
   const any = dice(seed);
+  // Some things need several steps in a row that hardly ever fall together: an entry that is given up after two tries, and a plug that is pulled twice,
+  // with somebody at the computer in between. One of three orders begins with the first, one of three with the second.
+  const [stops, plugs] = [!any(3), !any(3)];
+  const at = (['first', 'typing', 'typed'] as const)[any(3)]!;
   return [
-    Array.from({ length: 1 + any(4) }, () => ({ at: MOMENTS[any(MOMENTS.length)]!, does: ACTS[any(ACTS.length)]!, nth: any(4) ? 1 : 2 })),
-    [...Array.from({ length: 5 }, (): Tap => (any(3) ? TAPS[any(TAPS.length)]! : [BOTH[any(BOTH.length)]!, BOTH[any(BOTH.length)]!])), 'found', 'again'],
+    [...(stops ? [{ at, does: 'stop' }, { at, does: 'stop' }] as Happens[] : []), ...(plugs ? [{ at: 'plug', does: DESK[any(DESK.length)]!, nth: 2 }] as Happens[] : []), ...Array.from({ length: 1 + any(stops || plugs ? 2 : 4) }, () => ({ at: MOMENTS[any(MOMENTS.length)]!, does: ACTS[any(ACTS.length)]!, nth: any(4) ? 1 : 2 }))],
+    [...(plugs ? ['cut', 'cut'] as Tap[] : []), ...Array.from({ length: plugs ? 3 : 5 }, (): Tap => (any(3) ? TAPS[any(TAPS.length)]! : [BOTH[any(BOTH.length)]!, BOTH[any(BOTH.length)]!])), 'found', 'again'],
   ];
 }
 const FROM = Number(process.env.MODEL_FROM ?? 1);

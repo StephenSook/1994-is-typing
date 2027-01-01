@@ -7,11 +7,11 @@ import { openTricks } from '../local/tricks';
 import { wordsOf } from '../local/words';
 import { Ask } from '../phone/view/Ask';
 import { initial, receive } from '../phone/store';
-import type { Mine, Session } from '../session';
+import { UNKNOWN, type Mine, type Session } from '../session';
 import { jobOf, type Line, type Now, type NowStore } from './now';
 import { withPage } from './withPage';
 
-interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
+interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; onError?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
 
 /** What the copy knows besides its messages: the entries that are kept with their receipt, and what a person has to decide. */
 const known = (practice: Practice, now: NowStore) => {
@@ -42,7 +42,7 @@ const NOTHING = { stored: undefined, fate: undefined, question: undefined };
 const BOOK = 'book';
 const cannot = () => Promise.reject(Error('The practice copy cannot do this'));
 
-export async function openPracticeLine({ session, now, form: whole, newBook, onGone, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
+export async function openPracticeLine({ session, now, form: whole, newBook, onGone, onError = console.error, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
   const form = forPractice(whole);
   now.set({ form, ...NOTHING });
   let practice: Practice | undefined;
@@ -107,11 +107,28 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
     }
   }
 
+  /** Nobody could tell what became of it. The copy knows by its number whether it has it. */
+  async function ask(id: string) {
+    const entry = session.mine().find((m) => m.id === id);
+    if (!entry) return;
+    await send(entry);
+    const failed = new Map(now.get().failed);
+    if (failed.get(id) === UNKNOWN && failed.delete(id)) now.set({ failed });
+  }
+
+  // A question can be there from the start.
+  onTheList(book);
   now.set({ practice: 'open', shop: true, shopId: book.shopId, ...known(book, now) });
-  // Written while it was still starting, or when the page was closed too early.
-  for (const entry of session.waiting()) await send(entry);
+  // Written while it was still starting, or when the page was closed too early. They get into the line in this order, before anything that comes later.
+  // Nobody waits for them here: while the first one is typed, the page needs this line for the plug and for going away.
+  for (const entry of session.waiting()) {
+    send(entry).catch((error: unknown) => {
+      onError(error);
+      now.set({ failed: new Map(now.get().failed).set(entry.id, UNKNOWN) });
+    });
+  }
   return {
-    send: (entry) => send(entry, entry.noted === 'missing'), ask: cannot, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
+    send: (entry) => send(entry, entry.noted === 'missing'), ask, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
     cut, tricks: tricks.face, choose,
     takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot,
     // The same entry under its own number. The copy looks first whether it can be in the book already.

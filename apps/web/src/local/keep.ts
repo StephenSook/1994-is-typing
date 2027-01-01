@@ -93,11 +93,13 @@ export async function openKeep(name = '1994:practice') {
       const line = store('line').getAll() as IDBRequest<Entry[]>;
       line.onsuccess = () => give({ head: head.result, line: line.result.sort((a, b) => a.n - b.n), questions: questions.result.sort((a, b) => a.n - b.n) });
     }),
-    /** Another page can have the same entry. What it saved stays, and an older state is never put over a newer one. */
+    /** Another page can have the same entry. What it saved stays, an older state is never put over a newer one, and nothing while a question about it is open. */
     put: (entry: Entry) => inBook('readwrite', (store, _give, stop) => {
+      const asks = store('book').getAll(QUESTIONS) as IDBRequest<Question[]>;
       const now = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
       now.onsuccess = () => {
         const kept = now.result?.view;
+        if (asks.result.some((q) => q.entry === entry.view.id)) return stop(new KeepError('moved'));
         if (kept && (kept.state === 'saved' || kept.stateVersion > entry.view.stateVersion)) return stop(new KeepError('moved'));
         store('line').put(entry);
       };
