@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 type Parts = typeof import('./later');
+/** The one place that asks for the file. */
+export const laterParts = () => import('./later');
 /** `failed` = they did not come. Then the page works with its plain words and offers another try. */
 interface Later { parts?: Parts; failed?: boolean }
 
@@ -15,7 +17,7 @@ async function bring(): Promise<boolean> {
   if (now.parts) return true;
   if (asking) return false;
   asking = true;
-  try { tell({ parts: await import('./later') }); } catch { tell({ failed: true }); }
+  try { tell({ parts: await laterParts() }); } catch { tell({ failed: true }); }
   asking = false;
   return !!now.parts;
 }

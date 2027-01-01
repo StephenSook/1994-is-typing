@@ -12,7 +12,8 @@ import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../s
 import { dropDatabase } from './forget';
 import { after, type Happened } from './job';
 import { markOf } from './mark';
-import { jobOf, letGo, settled, versionOf, type Line, type NowStore } from './now';
+import { letGo, versionOf } from './letGo';
+import { jobOf, settled, type Line, type NowStore } from './now';
 import { previews, waitForPreview } from './preview';
 import { OtherRecord, sameRecord } from './reread';
 import { goesByItself, type OpenShop } from './whichShop';

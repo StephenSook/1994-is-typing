@@ -1,6 +1,7 @@
 import type { Field, Form, Vals } from '@1994/contract';
 import { useEffect } from 'react';
 import type { Reader } from '../phone/rules';
+import { laterParts } from '../phone/view/useLater';
 import type { Session } from '../session';
 import type { Line, Now, NowStore } from './now';
 
@@ -14,7 +15,7 @@ export function useSample({ now, store, session, line, form, fields, fixed, read
     const begun = () => session.sample() || session.mine().length;
     if (!ready || begun()) return;
     let left = false;
-    void import('../phone/view/later').then((later) => later.takeSample({ session, store, line, form, fields, fixed, reader, late: () => left || begun() })).catch(console.warn);
+    void laterParts().then((later) => later.takeSample({ session, store, line, form, fields, fixed, reader, late: () => left || begun() })).catch(console.warn);
     return () => { left = true; };
   }, [ready, session, store, line, form, fields, fixed, reader]);
 }

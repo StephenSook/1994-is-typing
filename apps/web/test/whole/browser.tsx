@@ -261,7 +261,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       tab.speak = speak;
       const inBrowser = practising(said);
       const book = useMemo(() => (inBrowser ? session.practice() : session), [inBrowser]);
-      tab.phone = usePhone({ store: now, now: said, session: book, line, practise: () => undefined, form: customer, program: sccv, words: spoken, forgotten: false, forget: nothing, unsent: '' });
+      tab.phone = usePhone({ store: now, now: said, session: book, line, practise: () => undefined, form: customer, program: sccv, words: spoken, forgotten: false, forget: nothing, unsent: () => session.unsent() });
       return null;
     }
     tab.root = createRoot(document.createElement('div'));

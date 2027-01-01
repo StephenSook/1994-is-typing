@@ -1,6 +1,6 @@
 // The same words must not go into the book a second time before the person has read that there may be two.
 import { UNKNOWN, type Mine, type Session } from '../session';
-import type { Origin } from './entry';
+import type { Origin } from './again';
 import { jobOf, type Now } from './now';
 
 /** The old program or the shop said no, or it was taken back. Nothing of it is in the book. */

@@ -1,18 +1,19 @@
-import type { Field, Form, RecordRow, UndoPreview, Vals } from '@1994/contract';
+import type { Field, Form } from '@1994/contract';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
 import { initial } from '../phone/page';
-import { UNKNOWN, type Mine, type Session } from '../session';
+import { UNKNOWN, type Mine, type Session, type Unsent } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
 import { readBy, withOrders } from './dates';
-import { checkAll, draftOf, EMPTY, isEmpty, originOf, ready, wordsOf, type Draft } from './entry';
+import { checkAll, EMPTY, isEmpty, ready, type Draft } from './entry';
 import type { NoPreview } from './preview';
 import { boxNow, jobOf, phasesOf, practising, settled, withAnswers, wordsBehind, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
 import { shopEnded } from './whichShop';
+import { laterParts, useLater } from '../phone/view/useLater';
 
 interface Options {
   store: NowStore; now: Now; form: Form; program: ProgramNamed; words: Said;
@@ -24,7 +25,7 @@ interface Options {
   /** This visit began with "Forget everything". */
   forgotten: boolean;
   forget: () => Promise<void>;
-  unsent: string;
+  unsent: () => Unsent;
   wordsAgain?: () => Promise<void>;
 }
 
@@ -50,10 +51,12 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const [example, setExample] = useState<'before' | 'shown' | 'gone'>('before');
   const [numbers] = useState(() => jobNumbers());
   const turn = useRef(0);
-  const foundAt = useRef<number>(undefined);
+  /** The version of the book at the last search. Nothing on the page shows it. */
+  const [foundAt] = useState<{ current?: number }>(() => ({}));
   /** Counts each time the person goes on to something else, so the keyboard can go there too. */
   const [moves, setMoves] = useState(0);
 
+  const later = useLater(moves);
   const checks = useMemo(() => checkAll(draft, form, fields, reader), [draft, form, fields, reader]);
 
   // The example goes in by itself. The phone shows it only while the person has not begun, and gives the empty form back.
@@ -75,7 +78,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     if (!over) return;
     let left = false;
     let stop = () => { left = true; };
-    void import('../phone/view/later').then(({ exampleLeaves }) => { if (!left) stop = exampleLeaves(hand.current, () => setExample('gone')); }, console.warn);
+    void laterParts().then(({ exampleLeaves }) => { if (!left) stop = exampleLeaves(hand.current, () => setExample('gone')); }, console.warn);
     return () => stop();
   }, [over]);
 
@@ -110,7 +113,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   useEffect(() => {
     if (rev === undefined || rev === at) return;
     let left = false;
-    void Promise.all([import('../phone/view/later'), line().then((l) => l.find(form.id, key!))])
+    void Promise.all([laterParts(), line().then((l) => l.find(form.id, key!))])
       .then(([{ reread }, rows]) => {
         const found = rows.find((r) => r.key === key);
         if (!left) setDraft((was) => reread(was, found, rev, store.get().page?.jobs.values()));
@@ -122,7 +125,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   useEffect(() => {
     if (!jobs) return;
     let left = false;
-    void import('../phone/view/later').then(({ reread }) => { if (!left) setDraft((was) => (was.newer ? reread(was, was.newer, was.at!, jobs.values()) : was)); }, console.warn);
+    void laterParts().then(({ reread }) => { if (!left) setDraft((was) => (was.newer ? reread(was, was.newer, was.at!, jobs.values()) : was)); }, console.warn);
     return () => { left = true; };
   }, [jobs]);
 
@@ -201,12 +204,6 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     another();
   };
 
-  /** The record that the shop has under this number, with the words of the person when it is still the same one by name. */
-  const anew = (was: Draft, found: RecordRow | undefined, shopId: string, at = 0) => {
-    if (!found) throw Error('The record is gone');
-    void import('../phone/view/later').then(({ openAgain }) => fresh({ ...openAgain(was, found, shopId, at, fields[0]!.key), kin: was.kin, heirs: was.heirs }), console.warn);
-  };
-
   const save = (sure = false) => {
     // Another tab can have gone to another shop since the page was drawn. Then it is drawn again, with the question.
     if (elsewhere()) return setAsk((was) => ({ n: was.n + 1 }));
@@ -217,7 +214,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     const { twice } = parts;
     if ('entry' in next && draft.kin && !twice) {
       // It is not known yet whether these words are in already, so they stay in the form.
-      void import('../phone/view/later').catch(console.warn);
+      void laterParts().catch(console.warn);
       return setTrouble('didNotWork');
     }
     if ('entry' in next) {
@@ -232,7 +229,14 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     setAsk((was) => ({ n: was.n + 1, ...('fix' in next ? { key: next.fix } : 'same' in next && { same: true }) }));
   };
 
+  // The buttons for these come with the same later parts, so nobody can tap one before it works.
+  const more = later.parts?.afterEntry({
+    store, now, session, form, fields, draft, entry, ended, key: status?.key, twice, numbers, foundAt, here, run, fresh, post, throwAway, setTwice, setShown, setTrouble, written, another, practise, goOn: () => setMoves((n) => n + 1),
+    noExample: () => setExample('gone'),
+  });
+
   return {
+    ...(more ?? {} as NonNullable<typeof more>), later,
     form, fields, reader, program, old: nameOf(program), now,
     wordsAgain: forgetting.wordsAgain, didNotWork,
     forgotten: forgetting.forgotten, unsent: forgetting.unsent,
@@ -253,74 +257,13 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     doubt: doubt && !entry,
     /** The same words for the shop that is here now. A record of the other shop is not here, so they are a new entry. */
     moveHere: () => setDraft((was) => ({ ...inPlace(was), row: undefined, clash: undefined, newer: undefined, seen: undefined, practice: false, shopId: here() })),
-    /** Reads the record under this number once more, whoever it is, and the person goes on with that. */
-    openAgain: () => void run(async (l) => { const { shopId, page } = store.get(); const { row } = draft; if (row && shopId && shopId === draft.shopId) anew(draft, (await l.find(form.id, row.key)).find((r) => r.key === row.key), shopId, page?.headRev); }),
-    useExample: () => void import('../phone/view/later').then(({ exampleFor }) => setDraft((was) => (isEmpty(inPlace(was)) ? withOrders(EMPTY, { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [], practice: practising(store.get()) }, fields, reader, true) : was))),
+    useExample: () => void laterParts().then(({ exampleFor }) => setDraft((was) => (isEmpty(inPlace(was)) ? withOrders(EMPTY, { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [], practice: practising(store.get()) }, fields, reader, true) : was))),
     another,
     /** Opens one entry of this phone again, with its answer. */
     show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); const old = now.mine.find((m) => m.id === jobId); if (old?.tried && !old.taken && !now.failed.has(jobId) && !shopEnded(now, old)) void run((l) => l.ask(jobId)); },
-    /** Its shop has ended: the same words as a new entry, for the shop that is here now or comes next. The person looks and taps Save. */
     ended,
-    intoNewShop() {
-      if (!entry) return;
-      if (now.link === 'ended') void run(async (l) => l.again());
-      // The next shop is not known yet, or it is this one.
-      fresh({ ...originOf(entry), values: wordsOf(entry), orders: entry.orders, unsure: [], shopId: now.link === 'ended' ? undefined : here(), from: entry.id });
-    },
-    /** No shop has it, and nothing will type it in any more. So the person may throw it away, and only the person. */
-    throwAway: entry && !entry.sample && !practising(now) && (status?.key === 'dropped' || (ended && status?.key === 'unknown')) ? () => throwAway(entry.id) : undefined,
-    /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
-    practise(newBook?: boolean) {
-      if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ ...originOf(entry), ...(ended ? { values: wordsOf(entry), orders: entry.orders, unsure: [], from: entry.id } : draftOf(entry)) });
-      // Somebody who has nothing open and wrote nothing still gets the example.
-      else if (entry || !isEmpty(draft)) another(); else setMoves((n) => n + 1);
-      practise(newBook);
-    },
-    changeIt: () => entry && fresh({ shopId: here(), ...originOf(entry), ...draftOf(entry) }),
-    /** Nobody could tell, or the shop gave up. It can be there all the same, so the shop is asked about the old number before anything else. */
-    tryAgain() {
-      if (!entry) return;
-      // The practice book itself knows what it has under this number, so there the same one is tried again.
-      void run(async (l) => { if (practising(now)) await l.send(entry); else if (await l.read(entry.id)) setTwice(entry.id); else await l.ask(entry.id); });
-    },
-    /** The person read that there can be two of it then, and wants it. Only here the same words get a new number. */
-    sendTwice() {
-      if (!entry || twice !== entry.id) return;
-      setTwice(undefined);
-      const origin = originOf(entry);
-      post({ ...entry, ...origin, id: numbers.start('add_another'), of: undefined, taken: undefined, proven: undefined, tried: undefined, refused: undefined, noted: undefined, sample: undefined }, parts.twice!.mayBeIn(store.get(), session, origin));
-    },
-    /** Asks what became of it. The number stays, so it can never go in twice. */
-    askAgain: () => entry && void run((l) => l.ask(entry.id)),
-    keepMine: () => entry && void run((l) => l.keepMine(entry).catch((error: { row?: RecordRow }) => {
-      // Somebody else has this number now. So the person sees the record first.
-      if (!error.row || !entry.shopId || entry.shopId !== store.get().shopId) throw error;
-      anew(draftOf(entry), error.row, entry.shopId, store.get().page?.headRev);
-    })).then((next) => { if (next) setShown(next); }),
-    note(noted: 'there' | 'missing') {
-      if (!entry) return;
-      setTwice(undefined);
-      if (!session.remember({ ...entry, noted })) return setTrouble('phoneFull');
-      store.set({ mine: session.list(store.get().shopId) });
-      void run(async (l) => l.look());
-    },
-    /** Puts what a pasted message says into the boxes. */
-    fill(values: Vals, unsure: string[]) {
-      written((was) => ({ ...was, values: { ...was.values, ...values }, unsure }), true);
-      setExample('gone');
-    },
-    /** The records that were found, with the shop they are in. */
-    async find(query: string) {
-      const { shopId, page } = store.get();
-      foundAt.current = page?.headRev;
-      const rows = await run((l) => l.find(form.id, query));
-      return rows && shopId && { shopId, rows };
-    },
-    /** A record is only opened in its own shop. */
-    open(row: RecordRow, shopId: string) { if (store.get().shopId === shopId) fresh({ values: { ...row.values }, row, shopId, at: foundAt.current, unsure: [] }); },
-    /** Nothing, when there is none. Then the page has said why, or the person did not want to wait. */
-    previewUndo: (jobId: string, signal?: AbortSignal) => run((l) => l.previewUndo(jobId, signal).catch((error): undefined => { if (!signal?.aborted) throw error; })),
-    undo: (preview: UndoPreview) => run((l) => l.undo(preview)),
+    /** Without the later parts there is no practice copy either, so then this only asks for them. */
+    practise: (newBook?: boolean) => (more ? more.intoPractice(newBook) : practise(newBook)),
     again: () => void run(async (l) => l.again()),
     t,
   };

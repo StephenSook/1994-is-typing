@@ -1,5 +1,6 @@
 import type { Form } from '@1994/contract';
 import { useCallback, useEffect, useRef } from 'react';
+import { laterParts } from '../phone/view/useLater';
 import type { Session } from '../session';
 import type { Line, NowStore } from './now';
 
@@ -48,7 +49,7 @@ export function useLine(connect: Connect | null, practise: Practise, session: Se
     };
   }, [connect, cloud, leave, now]);
 
-  const start = useCallback((newBook = false) => void import('../phone/view/later')
+  const start = useCallback((newBook = false) => void laterParts()
     .then(({ startPractice }) => startPractice({ now, session, practise, newBook, leave, open, cloud: connect ? cloud : undefined }))
     .catch((error: unknown) => { console.warn(error); now.set({ practice: 'broken' }); }), [cloud, connect, leave, now, open, practise, session]);
 

@@ -10,7 +10,7 @@ import { useWords } from '../../words/use';
 import { InputRow } from './InputRow';
 import { Note, noteFor } from './Note';
 import { PlainAnswer, PlainList } from './Plain';
-import { useLater } from './useLater';
+import type { useLater } from './useLater';
 import './phone.css';
 
 interface Props { phone: PhoneModel; onLanguage: (lang: Language) => void }
@@ -19,19 +19,8 @@ interface Props { phone: PhoneModel; onLanguage: (lang: Language) => void }
 export function PhoneView({ phone, onLanguage }: Props) {
   const { t, draftLabel } = useWords();
   const page = useRef<HTMLFormElement>(null);
-  const { entry, sample, status, phases, ask, draft } = phone;
-  const { parts: later, failed } = useLater(phone.moves);
-  // Nobody types while the power is off, so no row is lit then.
-  const now = status?.key === 'power_cut' ? undefined : [...phases].findLast(([, phase]) => phase === 'started')?.[0];
-
-  const phaseOf = (key: string) => (phases.get(key) === 'started' && key !== now ? undefined : phases.get(key));
-
-  // On a small phone the box being typed can be below the edge, or under the answer.
-  useEffect(() => {
-    const row = now && page.current?.querySelector<HTMLElement>('[data-phase="started"]');
-    if (row) later?.bringUp(page.current!, row);
-  }, [now, later]);
-
+  const { entry, sample, status, ask, draft } = phone;
+  const { parts: later, failed } = phone.later;
   // When all is typed the person sees the entry from its start again.
   const over = settled(phone.job);
   useEffect(() => { if (over) page.current?.scrollTo?.({ top: 0 }); }, [over]);
@@ -62,9 +51,8 @@ export function PhoneView({ phone, onLanguage }: Props) {
       </header>
       {entry ? (
         <div className="ph-rows" data-many={Object.values(entry.values).filter(Boolean).length > 5 || undefined}>
-          {phone.fields.filter((f) => entry.values[f.key]).map((field) => (later ?
-            <later.SentRow key={field.key} field={field} form={phone.form} value={shownAs(entry, field.key, phone.reader)} phase={phaseOf(field.key)} typed={now === field.key ? phone.now.typed : undefined} pattern={patternOf(phone, field.key)} old={phone.old} />
-            : <div key={field.key} className="row"><span className="row-label">{field.label}</span><span className="row-value"><bdi>{shownAs(entry, field.key, phone.reader)}</bdi></span></div>
+          {later ? <later.SentRows phone={phone} page={page} /> : phone.fields.filter((f) => entry.values[f.key]).map((field) => (
+            <div key={field.key} className="row"><span className="row-label">{field.label}</span><span className="row-value"><bdi>{shownAs(entry, field.key, phone.reader)}</bdi></span></div>
           ))}
         </div>
       ) : <OpenForm phone={phone} onLanguage={onLanguage} ask={ask} later={later} failed={failed} />}
@@ -134,10 +122,4 @@ function nextBox(e: KeyboardEvent<HTMLFormElement>) {
   if (!next) return;
   e.preventDefault();
   next.focus();
-}
-
-/** How the old program wrote a box, when it put marks of its own into it. From the receipt, or else not at all. */
-function patternOf({ job, entry }: PhoneModel, key: string): string | undefined {
-  const shown = job?.receipt?.fields.find((f) => f.key === key)?.shown?.trim();
-  return shown && /[^\p{L}\p{N} ]/u.test(shown) && shown !== entry?.values[key]?.toUpperCase() ? shown : undefined;
 }

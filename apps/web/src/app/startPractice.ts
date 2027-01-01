@@ -1,5 +1,6 @@
 import type { Session } from '../session';
-import { atRest, letGo, type NotStarted, type NowStore } from './now';
+import { letGo } from './letGo';
+import { atRest, type NotStarted, type NowStore } from './now';
 import type { Connect, Practise } from './useLine';
 
 const why = (error: unknown) => (error instanceof Error && 'why' in error ? (error.why as NotStarted) : 'broken');

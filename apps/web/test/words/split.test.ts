@@ -36,7 +36,7 @@ it('every part that loads later brings the other words before it shows one', () 
   expect(without).toEqual([]);
   // The walk really went through the page.
   expect(words).toBeGreaterThan(200);
-  expect(seen).toContain(join(src, 'desk/Desk.tsx'));
+  expect(seen).toContain(join(src, 'app/WithDesk.tsx'));
 });
 
 it('the two parts of the built list are the whole list', async () => {

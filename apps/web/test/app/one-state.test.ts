@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { UndoPreview } from '@1994/contract';
 import { sccv } from '../../src/app/programs/sccv';
 import { mayBeIn } from '../../src/app/twice';
-import { originOf } from '../../src/app/entry';
+import { originOf } from '../../src/app/again';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptFor } from '../../src/draft-assets/recorded';
 import { loadWords } from '../../src/words';

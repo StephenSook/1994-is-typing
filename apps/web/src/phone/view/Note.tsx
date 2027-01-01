@@ -6,20 +6,17 @@ import { NoSignal } from './NoSignal';
 import { reloadPage } from './useLater';
 
 type Kind = 'offline' | 'warn' | 'plain';
-interface Noted { kind: Kind; title: string; more?: string; act?: { label: string; run: () => void } }
+export interface Noted { kind: Kind; title: string; more?: string; act?: { label: string; run: () => void } }
 
 /** The one line above Save. Two facts are never mixed: this phone, and the old computer. */
-export function noteFor({ now, trouble, ask, old, form, draft, again, forgotten, elsewhere, moveHere, openAgain, doubt, saveTwice, wordsAgain }: PhoneModel, t: Said['t']): Noted | undefined {
+export function noteFor(model: PhoneModel, t: Said['t']): Noted | undefined {
+  const { now, trouble, old, form, draft, again, forgotten, elsewhere, moveHere, wordsAgain, later } = model;
   const { link, phone, waiting } = now;
   if (trouble) return { kind: 'warn', title: t(trouble) };
   if (elsewhere) return { kind: 'warn', title: t('wordsElsewhere'), act: { label: t('buttonNewShop'), run: moveHere } };
-  if (doubt) return { kind: 'warn', title: t('twiceAsk'), more: draft.row ? undefined : t('twiceHint'), act: { label: t('buttonTwice'), run: saveTwice } };
-  // Under this number there is a record, and nothing proves that it is the same one. So it is read again before anything is saved.
-  if (draft.row && draft.newer) return { kind: 'warn', title: t('conflict'), more: t('conflictHint'), act: { label: t('buttonReload'), run: openAgain } };
-  // Both wrote in the same box. What the book has now stands here, and what the person wrote stays in the box.
-  if (draft.row && draft.clash) return { kind: 'warn', title: t('conflict'), more: form.fields.filter((f) => draft.clash!.includes(f.key)).map((f) => `${f.label}: ${draft.row!.values[f.key] || '-'}`).join(', ') };
+  const asks = later.parts?.askNote(model, t);
+  if (asks) return asks;
   if (forgotten && isEmpty(draft)) return { kind: 'plain', title: t('forgotten') };
-  if (ask.same) return { kind: 'plain', title: t('noChange') };
   // The page speaks English because the words of this person did not come.
   if (wordsAgain) return { kind: 'warn', title: t('didNotWork'), act: { label: t('buttonRetry'), run: () => void wordsAgain().catch(() => reloadPage(isEmpty(draft))) } };
   if (waiting > 0 && (phone.offline || link !== 'open')) return { kind: 'offline', title: t('waiting_on_phone', { count: waiting }), more: t('ifLost') };
