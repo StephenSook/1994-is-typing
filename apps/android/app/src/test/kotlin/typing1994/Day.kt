@@ -367,13 +367,13 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     // ---------- the promises ----------
 
     /** Null = the book of the phone's shop holds exactly these words now, or the phone has no way to know that it does not any more. */
-    private fun wrongSaved(id: String, now: Now): String? {
+    private fun wrongSaved(id: String, now: Now, past: Boolean): String? {
         val shop = shops.values.find { id in it.work } ?: return "a job that no shop knows"
         val one = shop.work.getValue(id)
         val wish = wishes[id]
         return when {
             shop.shop.shopId != now.shopId -> "an entry of another shop"
-            shop.over && now.link != Link.Open -> "a shop that is over"
+            !past && shop.over && now.link != Link.Open -> "a shop that is over"
             one.job.state == JobState.Checking && (told[id] ?: 0) >= one.job.stateVersion -> "the machine still checks it, and the phone had heard so"
             !one.right -> "other words are in the book"
             wish?.kind == JobKind.Add && one.send["name"] != wish.name -> "other words were sent"
@@ -392,9 +392,12 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         }
         for (entry in now.mine) if (now.said(entry.id).status.say == Say.Saved) {
             saw("saved")
-            wrongSaved(entry.id, now)?.let { fail("B saved, but $it") }
-            if (now.page?.needSnapshot != false) fail("A saved while a new snapshot is needed")
-            if (next(LockCard(entry.id, JobState.Waiting, 0), now)?.state != JobState.Saved) fail("A the form and the lock screen say different things")
+            // With its time it says what was proven, while only the line is new. Without its time it is the present.
+            val past = now.said(entry.id).before != null
+            wrongSaved(entry.id, now, past)?.let { fail("B saved, but $it") }
+            if (past) saw("saved with its time")
+            if (if (past) entry.proven == null || now.page?.doubt == true && now.link != Link.Ended else now.page?.needSnapshot != false) fail("A saved while a new snapshot is needed")
+            if (!past && next(LockCard(entry.id, JobState.Waiting, 0), now)?.state != JobState.Saved) fail("A the form and the lock screen say different things")
         }
     }
 

@@ -89,8 +89,6 @@
     <string name="joinNew">अब से नई प्रविष्टियाँ दूसरी दुकान में जाएँगी।</string>
     <string name="joinedShop">दुकान %1$s, न्योते से</string>
     <string name="keepDraft">मेरा लिखा हुआ रखें</string>
-    <string name="keyboardLost">कनेक्शन टूट गया। पहले पुरानी स्क्रीन देखें।</string>
-    <string name="keyboardNo">यह फ़ोन कीबोर्ड का काम नहीं कर सकता।</string>
     <string name="keyboard_taken">कीबोर्ड कोई और इस्तेमाल कर रहा है</string>
     <string name="language">भाषा</string>
     <string name="lastJobs">मेरी पिछली एंट्रियाँ</string>
@@ -179,4 +177,5 @@
     <string name="writeNow">आप अभी लिख सकते हैं।</string>
     <string name="wrote">%1$s ने लिखा</string>
     <string name="yes">हाँ</string>
+    <string name="yours">आपकी</string>
 </resources>

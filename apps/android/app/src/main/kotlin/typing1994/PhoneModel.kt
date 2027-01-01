@@ -8,9 +8,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import typing1994.contract.EditsRow
+import typing1994.contract.Field
 import typing1994.contract.Form
 import typing1994.contract.JobState
 import typing1994.contract.JobKind
+import typing1994.contract.ReceiptView
 import typing1994.contract.RecordRow
 import typing1994.contract.Role
 import typing1994.contract.UndoPreview
@@ -37,8 +39,10 @@ import typing1994.logic.UndoCannot
 import typing1994.logic.UndoSlow
 import typing1994.logic.WouldLose
 import typing1994.logic.checkAll
+import typing1994.logic.asRead
 import typing1994.logic.fieldsFor
 import typing1994.logic.inOrder
+import typing1994.logic.letGo
 import typing1994.logic.mayBeIn
 import typing1994.logic.missing
 import typing1994.logic.originOf
@@ -58,6 +62,9 @@ data class Leaving(val stake: Stake, val writing: Writing) {
     /** More than the person has seen. */
     fun exceeds(agreed: Leaving) = stake.exceeds(agreed.stake) || writing != Writing.Nothing && writing != agreed.writing
 }
+
+/** One box of a conflict. mine = null: this person did not touch that box, so what the other one wrote stays. */
+data class Compared(val field: Field, val theirs: String, val mine: String?)
 
 class PhoneModel(val line: Line, val form: Form, val program: Program, private val scope: CoroutineScope, newId: () -> String = { java.util.UUID.randomUUID().toString() }, private val onSent: (String) -> Unit = {}) {
     val fields = fieldsFor(form, Role.Guest)
@@ -98,8 +105,13 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** True while the disk holds a draft too. */
     private var stored = false
 
+    /** The record of a conflict as it is now. It stands beside the person's own words, and only this version goes out with "Keep mine". */
+    var theirs by mutableStateOf<RecordRow?>(null); private set
+
     init {
+        line.onLetGo = ::letGo
         line.inForm = { draft.takeUnless { it.isEmpty }?.shopId }
+        if (!line.keeps()) trouble = Trouble.Full
         // What was being written when Android ended the app.
         line.held()?.let { held ->
             draft = held.draft
@@ -128,6 +140,16 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     /** Everything was deleted, so the form holds nothing either. */
     fun forget() { stored = false; fresh(); ask = Ask(); wouldLose = null }
+
+    /** What came out of the book goes, at the moment when this person may not see it any more. Their own words stay. */
+    private fun letGo() {
+        keepIt()
+        val less = draft.letGo(form)
+        if (less == draft) return
+        draft = less
+        // A join took the draft off the disk already, and then it must not come back.
+        if (stored && line.held() != null) hold()
+    }
 
     private fun launch(work: suspend (Line) -> Unit) = scope.launch { run(work) }
     /** Something that needs the old computer. When it fails the app says so, once, in words. */
@@ -205,7 +227,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (shown != null && !draft.isEmpty) { shown = null; trouble = null; mayDouble = false } else fresh()
     }
     /** Not into another shop than the one where it was found. */
-    fun open(found: Found) { if (found.shopId == line.shopId && !over) fresh(DraftEntry(found.row.values, found.row, shopId = found.shopId)) else trouble = if (over) Trouble.Failed else Trouble.Elsewhere }
+    fun open(found: Found) { if (found.shopId == line.shopId && !over && found.turn.let { it == null || it == line.news.value.turn }) fresh(DraftEntry(asRead(found.row, form, order), found.row, shopId = found.shopId)) else trouble = if (over) Trouble.Failed else Trouble.Elsewhere }
 
     fun show(id: String) {
         shown = id
@@ -228,7 +250,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         // This one is surely not in, and it goes off the list when the next one is kept.
         val origin = originOf(entry).let { o -> Origin(o.kin, line.news.value.mayBeIn(o.copy(heirs = o.heirs - entry.id))) }
         val row: EditsRow = entry.row ?: return fresh(DraftEntry(words(entry), shopId = if (over) null else line.shopId, replaces = entry.id, origin = origin))
-        fun open(record: RecordRow) = fresh(DraftEntry(record.values + words(entry), record, shopId = entry.shopId, replaces = entry.id, origin = origin))
+        fun open(record: RecordRow) = fresh(DraftEntry(asRead(record, form, order) + words(entry), record, shopId = entry.shopId, replaces = entry.id, origin = origin))
         entry.record?.let { return open(it) }
         val here = opened
         about { l -> val found = l.find(row.key); if (here == opened) open(checkNotNull(found.find { it.row.key == row.key }).row.copy(rowVersion = row.rowVersion, hash = row.seenHash)) }
@@ -261,7 +283,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (shown != entry.id) return
         // Written by an older app that did not ask for a box that 1994 needs. So the words go into the form, with that box asking.
         missing(entry, form, program)?.let { key ->
-            fresh(DraftEntry(entry.record?.values.orEmpty() + words(entry), entry.record, shopId = entry.shopId, origin = originOf(entry)))
+            fresh(DraftEntry(entry.record?.let { asRead(it, form, order) }.orEmpty() + words(entry), entry.record, shopId = entry.shopId, origin = originOf(entry)))
             ask = Ask(key = key, n = ask.n + 1)
             return
         }
@@ -299,10 +321,29 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         return true
     }
 
-    fun keepMine(entry: Mine) { val here = opened; about { l -> val id = l.keepMine(entry); if (here == opened) shown = id } }
+    /** First what stands there now. Nothing goes out before the person has seen it beside their own words. */
+    fun askMine(entry: Mine) {
+        if (shown != entry.id || entry.kind != JobKind.Edit || theirs != null || line.news.value.said(entry.id).status.say != Say.Conflict) return
+        val (here, turn) = opened to line.news.value.turn
+        about { l -> val now = l.theirs(entry); if (here == opened && turn == l.news.value.turn) theirs = now }
+    }
+    /** The person saw both. Only the version that stood on the screen goes out. */
+    fun keepMine(entry: Mine, seen: RecordRow) {
+        if (seen != theirs || shown != entry.id) return
+        theirs = null
+        val here = opened
+        about { l -> val id = l.keepMine(entry, seen); if (here == opened) shown = id }
+    }
+    /** Both answers, box by box: what this person wrote, and every box that the other one changed. */
+    fun compared(entry: Mine, theirs: RecordRow): List<Compared> {
+        val (now, before, mine) = Triple(asRead(theirs, form, order), entry.record?.let { asRead(it, form, order) }.orEmpty(), words(entry))
+        return fields.filter { it.key in mine || now[it.key].orEmpty() != before[it.key].orEmpty() }.map { Compared(it, now[it.key].orEmpty(), mine[it.key]) }
+    }
+    /** A receipt without the boxes that this person is not asked for. Those are not theirs to see. */
+    fun seen(receipt: ReceiptView) = receipt.copy(fields = receipt.fields.filter { box -> fields.any { it.key == box.key } })
     fun note(entry: Mine, noted: String) { about { it.note(entry, noted) } }
     /** Only an entry that was added can be taken back. A change has an old record under it. */
-    fun mayUndo(entry: Mine) = entry.kind == JobKind.Add && line.news.value.said(entry.id).status.say == Say.Saved
+    fun mayUndo(entry: Mine) = entry.kind == JobKind.Add && line.news.value.said(entry.id).let { it.status.say == Say.Saved && it.before == null && !it.status.offline }
     /** First what would go. A second tap while it waits changes nothing. */
     fun askUndo(entry: Mine) {
         if (shown != entry.id || !mayUndo(entry) || preparing || preview != null || takingBack) return
@@ -327,6 +368,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (preparing) line.stopUndo()
         preparing = false
         preview = null
+        theirs = null
     }
     /** The person said yes to what stands on the screen. */
     fun undo(preview: UndoPreview) {
@@ -343,6 +385,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
             } catch (e: CancellationException) { throw e } catch (_: OldPreview) {
                 // The book moved, or the time of the preview is over. So the person sees what would go now, and is asked again.
                 if (here == opened) prepare(id)
+            } catch (_: UndoCannot) {
+                if (here == opened) trouble = Trouble.UndoCannot
             } catch (e: Exception) {
                 // Without an answer nobody knows whether the shop has it. It is an entry of its own, and that one is asked about.
                 val wish = line.news.value.undoOf(id)

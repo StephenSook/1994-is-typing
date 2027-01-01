@@ -55,6 +55,7 @@ import typing1994.contract.Form
 import typing1994.contract.JobKind
 import typing1994.contract.Letters
 import typing1994.contract.ReceiptView
+import typing1994.contract.RecordRow
 import typing1994.logic.Link
 import typing1994.logic.Mine
 import typing1994.logic.Now
@@ -102,6 +103,7 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
                 else Column(Modifier.weight(1f)) {
                     Say(told.title, Type.answer, colour = ink)
                     told.more?.let { Say(it, Type.label, Modifier.padding(top = 2.dp), if (tone == Tone.Plain || tone == Tone.Good) look.muted else look.text) }
+                    told.line?.let { Say(it, Type.label, Modifier.padding(top = 2.dp).testTag("line"), look.muted) }
                 }
             }
             if (say == Say.Typing) told.more?.let { Say(it, Type.label, colour = look.muted) }
@@ -110,7 +112,7 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
             if (say == Say.Refused) job?.reason?.takeIf { !CODE.matches(it) }?.let { reason ->
                 Box(Modifier.background(Color.Black).padding(horizontal = 12.dp, vertical = 9.dp)) { PixelText(reason, Color.White, cell = if (reason.length > 22) 8 else 12) }
             }
-            if (say == Say.Saved) job?.receipt?.let { Proof(it, entry) }
+            if (say == Say.Saved) job?.receipt?.let { Proof(phone.seen(it), entry) }
             if (say == Say.Unsure && entry.noted != null) Say(words.t(R.string.noted), Type.label)
             phone.trouble?.let { Say(words.t(sayOf(it)), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop) }
             Next(now, entry, told, onGo)
@@ -125,10 +127,11 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
     val another = words.t(R.string.buttonAnother)
     if (entry.held) return Held(now, entry)
     if (phone.preparing || phone.takingBack || phone.preview != null) return Undo()
+    phone.theirs?.let { return Compare(entry, it) }
     when (told.say) {
         Say.Saved, Say.Undone, Say.ReadBack -> {
             MainButton(another, onClick = phone::another)
-            if (told.say == Say.Saved && entry.kind == JobKind.Add) QuietButton(words.t(R.string.buttonUndo)) { phone.askUndo(entry) }
+            if (phone.mayUndo(entry)) QuietButton(words.t(R.string.buttonUndo)) { phone.askUndo(entry) }
         }
         Say.Typing -> Unit
         Say.Refused, Say.Dropped -> if (told.say == Say.Dropped && told.ended) {
@@ -139,7 +142,7 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
         Say.SetAside -> if (phone.mayDouble) Twice(entry) else if (entry.mayChange) MainButton(words.t(R.string.buttonRetry)) { phone.tryAgain(entry) } else MainButton(another, onClick = phone::another)
         Say.Conflict -> if (entry.row == null) MainButton(another, onClick = phone::another) else Pair { side ->
             SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
-            MainButton(words.t(R.string.buttonMine), side) { phone.keepMine(entry) }
+            MainButton(words.t(R.string.buttonMine), side) { phone.askMine(entry) }
         }
         Say.Unsure -> if (told.ended) {
             Again(now)
@@ -161,6 +164,26 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
         else -> SecondButton(another, Modifier.fillMaxWidth(), onClick = phone::another)
     }
     if (told.say == Say.Unsure && now.page?.screen != null && now.sees) QuietButton(words.t(R.string.windowProgram)) { onGo(Page.Glass) }
+}
+
+/** What the other person wrote beside what this one wrote. Only then can the person say that theirs counts. */
+@Composable
+private fun Compare(entry: Mine, theirs: RecordRow) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    val phone = LocalParts.current.phone
+    val names = remember(words) { words.inWords(phone.form).fields.associate { it.key to it.label } }
+    for (box in phone.compared(entry, theirs)) Column(Modifier.fillMaxWidth().testTag("both-${box.field.key}").semantics(mergeDescendants = true) { }, Arrangement.spacedBy(2.dp)) {
+        Say(names[box.field.key] ?: box.field.label, Type.button)
+        for ((label, text) in listOfNotNull(R.string.found to box.theirs, box.mine?.let { R.string.yours to it })) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+            Say(words.t(label), Type.label, Modifier.weight(1f), look.muted)
+            Say(if (text.isEmpty()) "-" else isolate(text), Type.label, Modifier.weight(2f))
+        }
+    }
+    Pair { side ->
+        SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
+        MainButton(words.t(R.string.buttonMine), side) { phone.keepMine(entry, theirs) }
+    }
 }
 
 /** The shop has the number of this entry, and nobody knows whether its words are in the book. So a second one is only made after this question. */

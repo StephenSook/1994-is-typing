@@ -182,7 +182,8 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
     /** One question. Null = the shop has asked a machine for it, and there is none yet. */
     suspend fun previewUndo(target: String, head: Long): UndoPreview? {
         val said = call("preview_undo", buildJsonObject { put("target_job_id", target); put("expected_head", head) })
-        if (said is JsonNull) return null
+        // Nobody has made it yet. The shop says that in two ways.
+        if (said is JsonNull || said == buildJsonObject { put("state", "pending") }) return null
         val answer = Contract.PREVIEW.read(said)
         check(answer.expectedHead == head && answer.targetJobId == target) { "Wrong preview" }
         return answer

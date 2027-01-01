@@ -245,10 +245,10 @@ class SameTest {
     }
 
     @Test fun `a saved that comes with an older book leaves its version`() {
-        var page = receive(Page(shop.shopId), Recorded.snapshot.copy(shopId = shop.shopId, seq = 1, headRev = 50, eventNo = 1, jobs = emptyList()), 1)
-        page = receive(page, JobSaid(shop.shopId, page.fence, 2, "job", entry().id, JobKind.Add, JobState.Saved, 4, headRev = 41), 2)
+        var page = receive(Page(shop.shopId), Recorded.snapshot.copy(shopId = shop.shopId, seq = 1, headRev = 50, eventNo = 1, jobs = emptyList()))
+        page = receive(page, JobSaid(shop.shopId, page.fence, 2, "job", entry().id, JobKind.Add, JobState.Saved, 4, headRev = 41))
         assertEquals(true to 4L, page.needSnapshot to page.omitted[entry().id])
-        page = receive(page, Recorded.snapshot.copy(shopId = shop.shopId, seq = 3, headRev = 50, eventNo = 2, jobs = listOf(JobInSnapshot(entry().id, JobKind.Add, JobState.Typing, 3))), 3)
+        page = receive(page, Recorded.snapshot.copy(shopId = shop.shopId, seq = 3, headRev = 50, eventNo = 2, jobs = listOf(JobInSnapshot(entry().id, JobKind.Add, JobState.Typing, 3))))
         assertEquals(null, page.jobs[entry().id])
     }
 
@@ -342,15 +342,15 @@ class SameTest {
         val line = line()
         line.post(entry()); settle()
         val change = entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shop.shopId)
-        assertTrue(runCatching { line.keepMine(change) }.isFailure)
+        assertTrue(runCatching { line.keep(change) }.isFailure)
         val kept = line.news.value.mine.first { it.kind == JobKind.Edit }
         // The shop does not know the number yet, and says no to the second try. The first one can still be on its way.
         answers["keep_mine"] = { Reply(400, """{"code":"22000"}""") }
-        assertTrue(runCatching { line.keepMine(change) }.isFailure)
+        assertTrue(runCatching { line.keep(change) }.isFailure)
         assertEquals(kept.send, line.news.value.mine.find { it.id == kept.id }?.send)
         assertEquals(Say.Unsure, line.says(kept.id))
         // A change that never went out before goes away after a clear no.
-        assertTrue(runCatching { line.keepMine(change.copy(id = "0f0e0d0c-0b0a-4900-8807-060504030201")) }.isFailure)
+        assertTrue(runCatching { line.keep(change.copy(id = "0f0e0d0c-0b0a-4900-8807-060504030201")) }.isFailure)
         assertEquals(listOf(kept.id), line.news.value.mine.filter { it.kind == JobKind.Edit }.map { it.id })
     }
 }

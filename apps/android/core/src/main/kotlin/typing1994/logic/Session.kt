@@ -120,6 +120,9 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
 
     // ---------- the draft ----------
 
+    /** One small real write, so that a phone without room is found before somebody types. The word means nothing. */
+    fun keeps(): Boolean = keep.write(mapOf("room" to "1"))
+
     fun held(): Held? = read("held", Held.serializer())
     /** Null = nobody is doing anything. False = the phone is full, and the person has to know. */
     fun hold(held: Held?): Boolean = keep.write(mapOf("held" to held?.let { json(Held.serializer(), it) }))
@@ -185,15 +188,27 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     fun drop(id: String) = lists(waiting().filter { it.id != id }, mine().filter { it.id != id })
     /** A wish that goes out now. The same wish from before, that the shop never got, makes room for it. */
     fun remember(entry: Mine) = put(mapOf("mine" to json(mines, mine().filterNot { it.id != entry.id && it.kind == entry.kind && it.over != null && it.over == entry.over && !it.known }.with(entry))))
+    /** Since when the form could say Saved. Null = it cannot any more. */
+    fun prove(id: String, at: Long?) = put(mapOf("mine" to json(mines, mine().map { if (it.id == id) it.copy(proven = at) else it })))
+    /** This person may not see the book of this shop any more, so nothing that came out of it stays on the phone. */
+    fun letGo(shopId: String, form: Form) = keep.step {
+        fun List<Mine>.gone() = map { if (it.shopId == shopId) it.letGo() else it }
+        val held = held()
+        lists(waiting().gone(), mine().gone())
+        if (held != null && held.draft.row != null && held.draft.shopId == shopId) put(mapOf("held" to json(Held.serializer(), held.copy(draft = held.draft.letGo(form)))))
+    }
     fun note(id: String, noted: String) = put(mapOf("mine" to json(mines, mine().map { if (it.id == id) it.copy(noted = noted) else it })))
 
     /**
      * Whatever the shop says about an entry: it has it. So the entry waits for nothing here, an earlier refusal was not the last word, and the
      * highest version stays beside it, whatever comes late and after every restart.
      */
-    fun hear(job: JobInSnapshot, at: Long) = keep.step {
-        lists(waiting().filter { it.id != job.id }, mine().map { if (it.id == job.id) it.heard(job, at) else it })
-        last()?.let { stores(it.shopId).forget(job.id) }
+    fun hear(job: JobInSnapshot, at: Long) = hear(job.id) { it.heard(job, at) }
+    /** The same for a word that was weighed already, and had no room before. */
+    fun keeps(word: JobInSnapshot, at: Long) = hear(word.id) { it.keeps(word, at) }
+    private fun hear(id: String, with: (Mine) -> Mine) = keep.step {
+        lists(waiting().filter { it.id != id }, mine().map { if (it.id == id) with(it) else it })
+        last()?.let { stores(it.shopId).forget(id) }
     }
 
     /** The answer to a send, and the end of its place in the line. */

@@ -9,6 +9,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.LocaleList
+import android.os.SystemClock
 import android.util.Log
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +59,8 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
         seen = { open || following }, letters = letters,
         // The name of the mistake is enough. Its message could hold words of the shop.
         onError = { Log.w("typing1994", it.javaClass.simpleName) },
+        // Nobody can turn this clock, and it counts on while the phone sleeps.
+        steady = SystemClock::elapsedRealtime,
     )
     val phone = PhoneModel(line, form, program, scope, onSent = ::sent)
 

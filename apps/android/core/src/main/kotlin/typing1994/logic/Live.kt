@@ -36,6 +36,8 @@ class Live(
     private val onPage: (Page) -> Unit = {},
     private val onDoor: (DoorAnswer) -> Unit = {},
     private val onError: (Exception) -> Unit = {},
+    /** Counts on whatever somebody does to the clock on the wall. */
+    private val steady: () -> Long = now,
 ) {
     private val shopId = known.shopId
     var page = known; private set
@@ -47,11 +49,16 @@ class Live(
     private var resting = false
     /** Since when nobody looks. */
     private var away: Long? = null
+    /** When the machine last said a word. */
+    private var heardAt = 0L
     private var askedFullScreen = false
     private var retry: Job? = null
     private var ask: Job? = null
     private var firstSnapshot: Job? = null
     private var here: Job? = null
+
+    /** This person may see more or less than before, so what they were shown goes. */
+    fun letGo(answers: Map<String, JobInSnapshot>) { page = page.emptied(answers) }
 
     private fun update(next: Page) { page = next; onPage(next) }
 
@@ -90,7 +97,7 @@ class Live(
         here?.cancel()
         here = later(HERE_EVERY) {
             when {
-                (signalAge(page, now()) ?: 0) > LOST_AFTER -> again()
+                steady() - heardAt > LOST_AFTER -> again()
                 !seen() || send(ClientMessage("here")) -> sayHere()
             }
         }
@@ -99,8 +106,8 @@ class Live(
     /** The app came back to the screen or went away from it. */
     fun looked() {
         if (closed) return
-        if (!seen()) { away = away ?: now(); return }
-        val slept = away?.let { now() - it > SHORT_LOOK } == true
+        if (!seen()) { away = away ?: steady(); return }
+        val slept = away?.let { steady() - it > SHORT_LOOK } == true
         away = null
         if (resting) { failures = 0; open() } else if (page.seq > 0 && send(ClientMessage("here"))) {
             sayHere()
@@ -117,8 +124,9 @@ class Live(
     private fun message(from: Wire, text: String) {
         val event = if (text.length > LONGEST_ANSWER) null else Contract.liveEventOrNull(text)
         if (event == null || event.shopId != shopId) { badMessages++; return }
-        val next = receive(page, event, now())
+        val next = receive(page, event)
         if (next === page) return
+        heardAt = steady()
         update(next)
         if (wire !== from) return
         // A machine that goes down cannot answer. Ask the door for the next one.

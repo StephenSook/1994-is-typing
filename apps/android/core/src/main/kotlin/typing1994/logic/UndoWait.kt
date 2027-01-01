@@ -25,13 +25,13 @@ fun wordsOf(row: RowChange, keys: List<String>): List<String> = (row.after ?: ro
 internal val UndoPreview.showsARow get() = gone.any { wordsOf(it, emptyList()).isNotEmpty() }
 
 /** `ask` = one question, null = not yet. `ring` = wakes the machine. What comes of the ring changes nothing here. */
-internal class UndoWait(val id: String, private val scope: CoroutineScope, private val now: () -> Long, private val ask: suspend () -> UndoPreview?, private val ring: suspend () -> Unit) {
+internal class UndoWait(val id: String, private val scope: CoroutineScope, /** Counts on whatever somebody does to the clock on the wall. */ private val steady: () -> Long, private val ask: suspend () -> UndoPreview?, private val ring: suspend () -> Unit) {
     private val outcome = CompletableDeferred<UndoPreview?>()
     /** One question at a time. The next one waits for the answer of this one. */
     private var asked = false
     private var again: Job? = null
     /** Two minutes on the clock from the tap, also while the app is hidden. A timer of a sleeping phone comes too late, so the clock is asked too. */
-    private val until = now() + LONGEST
+    private val until = steady() + LONGEST
     private val stop = scope.launch { delay(LONGEST); fail(UndoSlow()) }
     private var front = false
     private var rung: Long? = null
@@ -51,7 +51,7 @@ internal class UndoWait(val id: String, private val scope: CoroutineScope, priva
     private fun fail(why: Exception) { outcome.completeExceptionally(why); still() }
     private fun still() { again?.cancel(); stop.cancel() }
     /** True when the time is over, and then it has ended. */
-    private fun isLate(): Boolean { if (now() < until) return false; fail(UndoSlow()); return true }
+    private fun isLate(): Boolean { if (steady() < until) return false; fail(UndoSlow()); return true }
 
     private fun question() {
         if (outcome.isCompleted || !front || asked || isLate()) return
@@ -66,9 +66,9 @@ internal class UndoWait(val id: String, private val scope: CoroutineScope, priva
                 preview != null -> return@launch end(preview)
                 why is Refusal && why.word?.isFinal == true -> return@launch fail(UndoCannot())
                 // The book has moved, or the question or its answer got lost. The next one can bring it.
-                why is IOException || why is Refusal && (why.word == Refusal.Word.BookMoved || (why.status ?: 0) >= 500) -> Unit
+                why is IOException || why is Refusal && (why.word?.isFinal == false || (why.status ?: 0) >= 500) -> Unit
                 why != null -> return@launch fail(why)
-                rung.let { it == null || now() - it >= RING } -> { rung = now(); scope.launch { ring() } }
+                rung.let { it == null || steady() - it >= RING } -> { rung = steady(); scope.launch { ring() } }
             }
             again = scope.launch { delay(NEXT); question() }
         }

@@ -207,7 +207,7 @@ class UndoTest {
 
     @Test fun `each refusal ends it at once`() = runTest {
         phone()
-        for (word in listOf("only_an_add", "not_saved", "changed_later", "cannot_rebuild")) {
+        for (word in listOf("only_an_add", "not_saved", "changed_later", "cannot_rebuild", "index", "preview_too_large")) {
             questions.clear()
             preview = { n, _ -> if (n == 1) none else no(word) }
             val going = tap()
@@ -216,6 +216,15 @@ class UndoTest {
             pass(60)
             assertEquals(word, listOf(0L, 2), questions)
         }
+    }
+
+    @Test fun `being made and no longer there are asked about again`() = runTest {
+        phone()
+        preview = { n, head -> when (n) { 1 -> Reply(200, """{"state":"pending"}"""); 2 -> no("no_preview"); else -> ready(head) } }
+        val going = tap()
+        pass(4)
+        assertEquals(id, going.await()!!.targetJobId)
+        assertEquals(listOf(0L, 2, 4), questions)
     }
 
     @Test fun `another error is the same as before`() = runTest {

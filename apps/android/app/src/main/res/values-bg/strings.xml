@@ -89,8 +89,6 @@
     <string name="joinNew">Новите записи отсега нататък отиват в другия магазин.</string>
     <string name="joinedShop">Магазин %1$s, с покана</string>
     <string name="keepDraft">Запази това, което пиша</string>
-    <string name="keyboardLost">Връзката прекъсна. Първо погледнете стария екран.</string>
-    <string name="keyboardNo">Този телефон не може да бъде клавиатура.</string>
     <string name="keyboard_taken">Клавиатурата е заета</string>
     <string name="language">Език</string>
     <string name="lastJobs">Моите последни записи</string>
@@ -179,4 +177,5 @@
     <string name="writeNow">Вече можете да пишете.</string>
     <string name="wrote">%1$s написа</string>
     <string name="yes">Да</string>
+    <string name="yours">Ваш</string>
 </resources>

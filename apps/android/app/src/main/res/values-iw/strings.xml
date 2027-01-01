@@ -90,8 +90,6 @@
     <string name="joinNew">מעכשיו רשומות חדשות הולכות לחנות האחרת.</string>
     <string name="joinedShop">חנות %1$s, לפי הזמנה</string>
     <string name="keepDraft">לשמור את מה שאני כותב</string>
-    <string name="keyboardLost">החיבור נותק. הסתכלו קודם על המסך הישן.</string>
-    <string name="keyboardNo">הטלפון הזה לא יכול לשמש מקלדת.</string>
     <string name="keyboard_taken">המקלדת בשימוש</string>
     <string name="language">שפה</string>
     <string name="lastJobs">הרישומים האחרונים שלי</string>
@@ -183,4 +181,5 @@
     <string name="writeNow">אפשר כבר לכתוב.</string>
     <string name="wrote">%1$s כתבה</string>
     <string name="yes">כן</string>
+    <string name="yours">שלך</string>
 </resources>

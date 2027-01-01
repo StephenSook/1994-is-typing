@@ -1,0 +1,113 @@
+package typing1994
+
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import typing1994.logic.Found
+import typing1994.logic.Link
+import typing1994.logic.Say
+import typing1994.logic.bare
+
+/** The form when the right to see the book goes, and when two people changed one record. The rules under it are in LetGoTest of the core. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29, 36], qualifiers = "en-w412dp-h915dp-420dpi")
+class LetGoFormTest {
+    @get:Rule(order = 0) val shop = TestShop()
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+
+    private val phone get() = shop.parts.phone
+    private val line get() = shop.parts.line
+    private fun word(id: Int) = rule.activity.getString(id)
+    private fun count(id: Int) = rule.onAllNodesWithTextCount(word(id))
+    private fun tap(id: Int) = rule.onNodeWithText(word(id)).performClick()
+    private fun boxes(key: String) = rule.onAllNodes(hasTestTag("box-$key")).fetchSemanticsNodes().size
+    private fun write(key: String, text: String) = rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-$key"))).performScrollTo().performTextReplacement(text)
+    private fun says(what: Say) = rule.until("$what") { phone.shown?.let { Words(rule.activity).told(line.news.value, it, shop.parts.program).say } == what }
+    private fun saved() {
+        for ((key, text) in listOf("name" to "Maria", "postcode" to "13010-000", "state" to "sp")) write(key, text)
+        tap(R.string.buttonSave)
+        says(Say.Saved)
+    }
+    private fun found(): Found {
+        var rows: List<Found>? = null
+        rule.runOnUiThread { shop.parts.scope.launchIn { rows = phone.find("maria") } }
+        rule.until("the record") { !rows.isNullOrEmpty() }
+        return rows!!.first()
+    }
+    private fun isOver() {
+        shop.set("""{"door":"ended"}""")
+        rule.runOnUiThread { line.again() }
+        rule.until("the end") { line.news.value.link == Link.Ended }
+        rule.waitForIdle()
+    }
+
+    @Test fun `the boxes of the book leave the form, and the person's own stay`() {
+        saved(); tap(R.string.buttonAnother)
+        val row = found()
+        rule.runOnUiThread { phone.open(row) }
+        rule.waitForIdle()
+        write("name", "Marta")
+        assertTrue("the control", phone.draft.values.size > 1 && boxes("postcode") == 1)
+        isOver()
+        assertEquals(mapOf("name" to "Marta"), phone.draft.values)
+        assertTrue(phone.draft.bare)
+        assertEquals("only the box that the person wrote in", 1 to 0, boxes("name") to boxes("postcode"))
+        rule.runOnUiThread { phone.another(); phone.open(row) }
+        assertNull("a row from before opens nothing", phone.draft.row)
+    }
+
+    @Test fun `a preview goes with the shop, and Saved stays with its time`() {
+        saved()
+        tap(R.string.buttonUndo)
+        rule.until("the question") { count(R.string.undoAsk) == 1 }
+        isOver()
+        assertNull(phone.preview)
+        assertEquals(listOf(0, 1, 0), listOf(count(R.string.undoAsk), count(R.string.saved), count(R.string.buttonUndo)))
+        assertEquals("the line has its own words", 1, rule.onAllNodes(hasTestTag("line"), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `keep mine first shows both, and sends with the second tap`() {
+        saved(); tap(R.string.buttonAnother)
+        val row = found()
+        rule.runOnUiThread { phone.open(row) }
+        rule.waitForIdle()
+        shop.set("""{"mode":"conflict"}""")
+        write("name", "Maria Lima")
+        tap(R.string.buttonSave)
+        says(Say.Conflict)
+        shop.set("""{"mode":"saved"}""")
+        val jobs = shop.jobs().size
+        tap(R.string.buttonMine)
+        rule.until("both") { rule.onAllNodes(hasTestTag("both-city")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("the first tap sends nothing", jobs, shop.jobs().size)
+        val seen = phone.theirs!!
+        assertEquals(listOf("name" to "Maria Lima", "city" to null), phone.compared(line.news.value.mine.first { it.id == phone.shown }, seen).map { it.field.key to it.mine }.sortedBy { it.first == "city" })
+        assertEquals("SOMEWHERE ELSE", seen.values["city"])
+        rule.onNodeWithText(word(R.string.buttonMine)).assertHeightIsAtLeast(44.dp)
+        tap(R.string.buttonMine)
+        says(Say.Saved)
+        assertEquals(seen.rowVersion, line.news.value.mine.first { it.id == phone.shown }.record?.rowVersion)
+    }
+
+    @Test fun `a receipt shows only the boxes that this person is asked for`() {
+        saved()
+        val receipt = line.news.value.job(phone.shown!!)!!.receipt!!
+        assertTrue("the control", receipt.fields.any { box -> phone.fields.none { it.key == box.key } })
+        assertEquals(emptyList<String>(), phone.seen(receipt).fields.map { it.key } - phone.fields.map { it.key }.toSet())
+    }
+}

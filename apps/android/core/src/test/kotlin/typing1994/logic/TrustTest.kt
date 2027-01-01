@@ -1,22 +1,12 @@
 package typing1994.logic
 
-import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job as Work
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -30,88 +20,7 @@ import typing1994.contract.*
  * The phone can stop after every single write. The world below keeps a copy of the file at each of these moments, and starts a phone from it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class TrustTest {
-    private val form = Recorded.form
-    private val shopA = Contract.GUEST.read(Recorded.value("requests/guest-shop"))
-    private val shopB = shopA.copy(shopId = UUID.randomUUID().toString(), guestCredential = "b".repeat(shopA.guestCredential.length))
-    private val start = Instant.parse(shopA.endsAt).toEpochMilli() - 3_600_000
-    /** The door of a later day must not be over already, or the phone knocks for ever. */
-    private val far = Instant.ofEpochMilli(start + 20_000_000).toString()
-    private val token = "t".repeat(24)
-    private val safe = object : Safe {
-        override fun seal(plain: String) = "sealed:" + plain.reversed()
-        override fun open(sealed: String) = sealed.drop(7).reversed()
-        override fun forget() = Unit
-    }
-
-    /** The servers. They live on when the phone stops. */
-    private inner class Servers {
-        /** The shop that each job was given to, for every time it was given. */
-        val given = mutableListOf<Pair<String, Job>>()
-        val jobs = mutableMapOf<String, JobInSnapshot>()
-        var opens = shopA
-        val instead = mutableMapOf<String, suspend (String) -> Reply>()
-        val asked = mutableListOf<String>()
-        fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else Contract.json.encodeToString(JobInSnapshot.serializer(), job))
-        fun text(body: String, name: String) = Contract.json.parseToJsonElement(body).jsonObject.getValue(name).jsonPrimitive.content
-        suspend fun answer(path: String, body: String): Reply {
-            asked += path
-            if (path == "add_job") Contract.JOB.read(Contract.json.parseToJsonElement(body).jsonObject.getValue("job")).let { given += it.shopId to it }
-            instead[path]?.let { return it(body) }
-            return when (path) {
-                "open_guest_shop" -> Reply(200, Contract.GUEST.write(opens).toString())
-                "join_guest_shop" -> Reply(200, Contract.GUEST.write(shopB).toString())
-                "door" -> Reply(200, Contract.DOOR.write(Contract.DOOR.read(Recorded.value("requests/door-answer-aws")).copy(endsAt = far)).toString())
-                "wake" -> Reply(200, """{"state":"on"}""")
-                "add_job" -> given.last().second.let { say(jobs.getOrPut(it.id) { JobInSnapshot(it.id, it.kind, JobState.Waiting, 1, queuePosition = 0) }) }
-                "read_job" -> say(jobs[text(body, "job_id")])
-                else -> Reply(200, "null")
-            }
-        }
-        fun shopsOf(id: String) = given.filter { it.second.id == id }.map { it.first }.distinct()
-    }
-
-    private class Stop(val keep: Map<String, String>, val lines: Map<String, MemoryLines>, val given: List<Pair<String, Job>>)
-
-    /** One phone with its file. */
-    private inner class Phone(private val scope: TestScope, val at: Servers, from: Stop? = null, val shift: Long = 0) {
-        val stops = mutableListOf<Stop>()
-        val keep: MemoryKeep = MemoryKeep { stopped() }
-        val lines get() = keep.lines
-        val wires = mutableListOf<FakeWire>()
-        val errors = mutableListOf<Exception>()
-        private val life = CoroutineScope(scope.backgroundScope.coroutineContext + SupervisorJob(scope.backgroundScope.coroutineContext[Work]))
-        private var dead = false
-        /** Somebody looks at the app. */
-        var looks = true
-        init {
-            from?.let { f -> keep.all += f.keep; f.lines.forEach { (id, l) -> lines[id] = l.copy(keep) } }
-        }
-        private fun stopped() { if (!dead) stops += Stop(keep.all.toMap(), lines.mapValues { it.value.copy() }, at.given.toList()) }
-        val session get() = Session(keep, safe, { start + scope.currentTime + shift }, keep::store) { Recorded.add.deviceId }
-        val line = Line(
-            Addresses("https://db.example.org", "k", "https://gate.example.org"), session, form, SCCV, life,
-            { _, url, _, body -> if (dead) throw OFFLINE else at.answer(url.substringAfterLast('/'), body ?: "null") },
-            { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, 
-            { start + scope.currentTime + shift }, { UUID.randomUUID().toString() }, seen = { looks }, disk = StandardTestDispatcher(scope.testScheduler), onError = { errors += it },
-        )
-        val now get() = line.news.value
-        fun kill() { dead = true; life.cancel() }
-        fun does(work: suspend () -> Unit): Work = life.launch { try { work() } catch (_: Exception) { } }
-        fun says(id: String) = now.said(id).status.say
-        fun snapshot(seq: Long = 1, head: Long = 41, jobs: List<JobInSnapshot> = emptyList()) =
-            wires.last().say(Recorded.snapshot.copy(shopId = shopHere(), seq = seq, headRev = head, eventNo = 100 + seq, jobs = jobs))
-        private fun shopHere() = session.last()!!.shopId
-    }
-
-    private fun entry(id: String = Recorded.add.id, name: String = "Maria") =
-        Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), mapOf("name" to name.uppercase(), "postcode" to "13010000", "state" to "SP", "group" to "N"))
-    private fun TestScope.settle(ms: Long = 120_000) { advanceTimeBy(ms); runCurrent() }
-    private fun saved(entry: Mine, version: Long = 4, rev: Long = 41): JobInSnapshot {
-        val fields = entry.send.map { (k, v) -> ReceiptField(k, v, v, v) } + ReceiptField("code", "7", "7", "7")
-        return JobInSnapshot(entry.id, entry.kind, JobState.Saved, version, receipt = ReceiptView(entry.id, Place.Cloud, entry.kind, rev, "aws", "CADCLI.DBF", 22, if (entry.kind == JobKind.Add) 23 else 22, 9000, fields, false))
-    }
-
+class TrustTest : TwoShops() {
     // ---------- 1: the same number never carries other words ----------
 
     @Test fun `when one of the two writes finds no room, nothing is kept and nothing goes out`() = runTest {
@@ -302,7 +211,6 @@ class TrustTest {
 
     // ---------- the number of a deleted customer goes to the next one ----------
 
-    private val ann = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(rowVersion = 3, values = mapOf("name" to "ANN", "city" to "RECIFE", "state" to "SP"))
     /** A change of Ann came too late for the record, and the person keeps their own words. True = the shop was asked for it. */
     private suspend fun TestScope.keeps(now: RecordRow): Boolean {
         val at = Servers()
@@ -313,7 +221,7 @@ class TrustTest {
         val mine = Mine(Recorded.add.id, JobKind.Edit, form.id, form.version, mapOf("city" to "Olinda"), mapOf("city" to "OLINDA"), EditsRow(ann.key, ann.rowVersion, ann.hash), shopId = shopA.shopId, record = ann)
         phone.line.post(mine); runCurrent()
         phone.snapshot(1, 41, listOf(JobInSnapshot(mine.id, JobKind.Edit, JobState.Conflict, 3)))
-        phone.does { phone.line.keepMine(phone.now.mine.first { it.id == mine.id }) }.join()
+        phone.does { phone.line.keep(phone.now.mine.first { it.id == mine.id }) }.join()
         phone.kill()
         return "keep_mine" in at.asked
     }
@@ -510,7 +418,7 @@ class TrustTest {
         val change = entry().copy(kind = JobKind.Edit, row = EditsRow("7", 3, "a".repeat(64)), record = THERE.copy(key = "7", rowVersion = 3, hash = "a".repeat(64), values = mapOf("name" to "X")), shopId = shopA.shopId)
         at.instead["find_records"] = { Reply(200, """[{"rev":41,"formId":"${form.id}","key":"7","rowVersion":4,"hash":"${"b".repeat(64)}","values":{"name":"X"},"copy":"${"c".repeat(64)}"}]""") }
         at.instead["keep_mine"] = { b -> asked += at.text(b, "request_id"); throw OFFLINE }
-        repeat(2) { assertTrue(runCatching { phone.line.keepMine(change) }.isFailure) }
+        repeat(2) { assertTrue(runCatching { phone.line.keep(change) }.isFailure) }
         assertEquals(2, asked.size); assertEquals(1, asked.distinct().size)
         phone.kill()
     }
@@ -542,7 +450,7 @@ class TrustTest {
     // ---------- delete everything ----------
 
     @Test fun `delete everything works whatever is stored and whatever the shop says about itself`() = runTest {
-        val far = Contract.json.encodeToString(GuestShop.serializer(), shopA.copy(guestCredential = safe.seal(shopA.guestCredential)))
+        val far = Contract.json.encodeToString(GuestShop.serializer(), shopA.copy(guestCredential = checkNotNull(safe.seal(shopA.guestCredential))))
         val broken = listOf("", "{", "null", "[]", "7", "\"x\"", "[{}]")
         val times = listOf("2027-01-08T20:15Z", "2027-01-08T20:15:00.0000000000Z", "never", "")
         val stored = listOf("shop", "waiting", "mine", "joined", "device", "held").flatMap { name -> broken.map { mapOf("shop" to far, name to it) } } +
@@ -558,7 +466,7 @@ class TrustTest {
 
     @Test fun `with a stored time that nobody can read the shop is over, and Save still keeps the entry`() = runTest {
         for (time in listOf("2027-01-08T20:15Z", "2027-01-08T20:15:00.0000000000Z", "never")) {
-            val stored = Contract.json.encodeToString(GuestShop.serializer(), shopA.copy(guestCredential = safe.seal(shopA.guestCredential), endsAt = time))
+            val stored = Contract.json.encodeToString(GuestShop.serializer(), shopA.copy(guestCredential = checkNotNull(safe.seal(shopA.guestCredential)), endsAt = time))
             val phone = Phone(this, Servers(), Stop(mapOf("shop" to stored), emptyMap(), emptyList()))
             assertNull(phone.session.shop())
             assertTrue(phone.line.post(entry()))

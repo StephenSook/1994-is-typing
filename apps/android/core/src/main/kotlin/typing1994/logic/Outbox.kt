@@ -29,9 +29,11 @@ class NoSuchJob : UnclearAnswer("No such job")
 class Refusal(val code: String?, val status: Int?, val word: Word? = null) : Exception("Request failed: ${code ?: status}") {
     /** Why the shop does not take an entry back, in the `details` of its answer. */
     enum class Word(val text: String) {
-        OnlyAnAdd("only_an_add"), NotSaved("not_saved"), ChangedLater("changed_later"), CannotRebuild("cannot_rebuild"), BookMoved("book_moved");
-        /** Another question brings no other answer. */
-        val isFinal get() = this != BookMoved
+        OnlyAnAdd("only_an_add"), NotSaved("not_saved"), ChangedLater("changed_later"), CannotRebuild("cannot_rebuild"), Index("index"), PreviewTooLarge("preview_too_large"),
+        /** The preview does not stand any more, and a new one can. */
+        BookMoved("book_moved"), NoPreview("no_preview");
+        /** Another question brings no other answer. A word that this app does not know is none of these: then it did not work, and nothing more is said. */
+        val isFinal get() = this != BookMoved && this != NoPreview
     }
 }
 

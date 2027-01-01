@@ -90,8 +90,6 @@
     <string name="joinNew">A partir de agora, os novos registros vão para a outra loja.</string>
     <string name="joinedShop">Na loja %1$s, por convite</string>
     <string name="keepDraft">Manter o que estou escrevendo</string>
-    <string name="keyboardLost">A conexão caiu. Olhe primeiro a tela antiga.</string>
-    <string name="keyboardNo">Este telefone não pode servir de teclado.</string>
     <string name="keyboard_taken">Teclado em uso</string>
     <string name="language">Idioma</string>
     <string name="lastJobs">Meus últimos registros</string>
@@ -183,4 +181,5 @@
     <string name="writeNow">Você já pode escrever.</string>
     <string name="wrote">%1$s escreveu</string>
     <string name="yes">Sim</string>
+    <string name="yours">Seu</string>
 </resources>

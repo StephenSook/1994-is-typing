@@ -79,3 +79,6 @@ class FakeWire(val url: String, val protocols: List<String>, val ears: Ears) : W
 fun goes(words: Map<String, String> = mapOf("name" to "MARIA", "state" to "SP")) = listOf(typing1994.contract.RowChange("CVBCLIEN.DBF", 23, "23", words, null, null, null))
 
 val OFFLINE get() = IOException("offline")
+
+/** Both taps of "Keep mine": the person sees the record as it is now, and sends the words over exactly that one. */
+internal suspend fun Line.keep(entry: Mine) = keepMine(entry, theirs(entry))

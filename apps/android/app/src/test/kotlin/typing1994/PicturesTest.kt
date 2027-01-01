@@ -89,7 +89,8 @@ class PicturesTest(private val name: String, private val phone: String, private 
         // A record that somebody else changed.
         rule.runOnUiThread { parts.scope.launchIn { parts.phone.find("SAMPLE")!!.first().let(parts.phone::open) } }
         rule.until("a record") { parts.phone.draft.row != null }
-        go("conflict"); write("city", "Santos"); keep("12-edit"); tap(R.string.buttonSave); says(Say.Conflict); keep("13-conflict"); again()
+        go("conflict"); write("city", "Santos"); keep("12-edit"); tap(R.string.buttonSave); says(Say.Conflict); keep("13-conflict")
+        tap(R.string.buttonMine); rule.until("both") { parts.phone.theirs != null }; keep("13-both"); again()
 
         // No network at all.
         go("saved"); shop.set("""{"net":"down"}"""); rule.runOnUiThread { parts.line.setOnline(false) }

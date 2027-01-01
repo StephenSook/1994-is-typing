@@ -107,7 +107,7 @@ class EntryTest {
         assertNull(letters.table("nobody knows")[0x84])
         assertEquals(0, letters.picture(null))
         assertTrue(letters.picture("A") > 0)
-        val screen = receive(receive(Page(Recorded.add.shopId), Recorded.snapshot, 0), Recorded.event("screen-full"), 1).screen!!
+        val screen = receive(receive(Page(Recorded.add.shopId), Recorded.snapshot), Recorded.event("screen-full")).screen!!
         assertEquals(80, letters.text(screen, 0, 0, 80).length)
     }
 }
@@ -149,8 +149,18 @@ class ProgramsTest {
         for (half in listOf("", "03/", "03/04/", "3/4", "word")) assertEquals(half, dateTurned(half, "mdy", "dmy"))
         assertEquals("nobody knows its order", "03/04/1990", dateTurned("03/04/1990", null, "dmy"))
         val row = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(values = mapOf("name" to "MARIA", "birthday" to "03/04/1990"))
-        val draft = DraftEntry(row.values + ("name" to "03/04/1990"), row, order = "mdy").inOrder(CUSTOMER, "dmy")
-        assertEquals("what stands in the record, and a name, stay", row.values + ("name" to "03/04/1990"), draft.values)
+        val draft = DraftEntry(asRead(row, CUSTOMER, "mdy") + ("name" to "03/04/1990"), row, order = "mdy").inOrder(CUSTOMER, "dmy")
+        assertEquals("a name stays", row.values + ("name" to "03/04/1990"), draft.values)
+    }
+
+    /** A record has its dates in the order of the old program. The person reads and writes them in their own, and the same letters can be another day. */
+    @Test fun `a date of a record is another one when the day is another one`() {
+        val row = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(values = mapOf("name" to "MARIA", "birthday" to "04/03/1990"))
+        val words = asRead(row, CUSTOMER, "mdy")
+        assertEquals("03/04/1990", words["birthday"])
+        fun sent(birthday: String) = DraftEntry(words + ("birthday" to birthday), row, order = "mdy").let { ready(it, CUSTOMER, guest, checkAll(it, CUSTOMER, guest, Reader("mdy")), "id", SCCV.fixed) }
+        for (sameDay in listOf("03/04/1990", "3/4/1990")) assertEquals(sameDay, Same, sent(sameDay))
+        assertEquals("the third of April", mapOf("birthday" to "03/04/90"), (sent("04/03/1990") as Go).entry.send)
     }
 
     @Test fun `each box that the program needs asks for itself`() {

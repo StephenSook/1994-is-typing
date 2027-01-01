@@ -91,8 +91,6 @@
     <string name="joinNew">Нові записи відтепер ітимуть до іншої крамниці.</string>
     <string name="joinedShop">Крамниця %1$s, за запрошенням</string>
     <string name="keepDraft">Залишити те, що я пишу</string>
-    <string name="keyboardLost">Зв\'язок перервався. Спершу погляньте на старий екран.</string>
-    <string name="keyboardNo">Цей телефон не може бути клавіатурою.</string>
     <string name="keyboard_taken">Клавіатура зайнята</string>
     <string name="language">Мова</string>
     <string name="lastJobs">Мої останні записи</string>
@@ -187,4 +185,5 @@
     <string name="writeNow">Уже можна писати.</string>
     <string name="wrote">Програма %1$s ввела</string>
     <string name="yes">Так</string>
+    <string name="yours">Ваш</string>
 </resources>

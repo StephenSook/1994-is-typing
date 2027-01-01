@@ -91,8 +91,6 @@
     <string name="joinNew">Nové záznamy půjdou odteď do druhého obchodu.</string>
     <string name="joinedShop">Obchod %1$s, na pozvánku</string>
     <string name="keepDraft">Ponechat, co píšu</string>
-    <string name="keyboardLost">Spojení se přerušilo. Nejdřív se podívejte na starou obrazovku.</string>
-    <string name="keyboardNo">Tento telefon nemůže sloužit jako klávesnice.</string>
     <string name="keyboard_taken">Klávesnice obsazena</string>
     <string name="language">Jazyk</string>
     <string name="lastJobs">Moje poslední záznamy</string>
@@ -187,4 +185,5 @@
     <string name="writeNow">Už můžete psát.</string>
     <string name="wrote">Program %1$s napsal</string>
     <string name="yes">Ano</string>
+    <string name="yours">Váš</string>
 </resources>

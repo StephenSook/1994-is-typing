@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -251,12 +252,12 @@ class PromiseTest {
         val change = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 1, "0".repeat(64)), shopId = shopA.shopId)
         line.join(token, true); settle()
         assertTrue(runCatching { line.post(change) }.isFailure)
-        assertTrue(runCatching { line.keepMine(change) }.isFailure)
+        assertTrue(runCatching { line.keep(change) }.isFailure)
     }
 
     // ---------- A: the highest version that is known ----------
 
-    @Test fun `while a new snapshot is needed nothing says Saved, on no surface`() = runTest {
+    @Test fun `while a new snapshot is needed Saved stands only with its time, and the lock screen does not say it anew`() = runTest {
         server()
         val line = line()
         line.post(entry()); settle()
@@ -266,7 +267,9 @@ class PromiseTest {
         assertEquals("the control", JobState.Saved, next(card, line.news.value)?.state)
         line.again(); settle()
         assertTrue(line.news.value.page!!.needSnapshot)
-        assertNotEquals(Say.Saved, line.says())
+        val said = line.news.value.said(entry().id)
+        assertEquals(Say.Saved to JobState.Saved, said.status.say to said.before)
+        assertNotNull("Saved from before always has its time", said.at)
         assertNotEquals(JobState.Saved, next(card, line.news.value)?.state)
         assertNull(line.news.value.job(entry().id))
     }
@@ -323,6 +326,20 @@ class PromiseTest {
             line.close()
             assertEquals("knows less: $less", 2L, line().news.value.mine.first { it.id == one.id }.last?.stateVersion)
         }
+    }
+
+    /** Its receipt is gone by then, and the word was weighed with it already. Weighed once more it would be "could not tell". */
+    @Test fun `a Saved that a full phone heard is written down as Saved`() = runTest {
+        server()
+        val line = line()
+        line.look(); settle()
+        line.post(entry()); settle()
+        keep.full = true
+        snapshot(1, saved())
+        keep.full = false
+        snapshot(2)
+        line.close()
+        assertEquals(JobState.Saved, line().news.value.mine.first { it.id == entry().id }.last?.state)
     }
 
     // ---------- C: asked before it is sent again ----------
@@ -424,15 +441,15 @@ class PromiseTest {
 
         numbers.clear()
         val change = entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shopA.shopId)
-        val kept = line.keepMine(change)
+        val kept = line.keep(change)
         fun kept(state: JobState, version: Long) = JobInSnapshot(kept, JobKind.Edit, state, version)
         snapshot(2, kept(JobState.Typing, 3))
-        assertEquals("the shop has it already", kept, line.keepMine(change))
+        assertEquals("the shop has it already", kept, line.keep(change))
         assertEquals(1, numbers.size)
         // The shop said no to it, so this is a new wish.
         snapshot(3, kept(JobState.Conflict, 5))
         answers["find_records"] = { Reply(200, "[" + row.toString().replace("\"rowVersion\":1", "\"rowVersion\":2") + "]") }
-        assertTrue(kept != line.keepMine(change))
+        assertTrue(kept != line.keep(change))
         assertEquals(2, numbers.size)
     }
 
@@ -482,14 +499,14 @@ class PromiseTest {
         answers["keep_mine"] = { throw OFFLINE }
         val line = line()
         line.post(entry()); settle()
-        assertTrue(runCatching { line.keepMine(entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shopA.shopId)) }.isFailure)
+        assertTrue(runCatching { line.keep(entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shopA.shopId)) }.isFailure)
         val kept = line.news.value.mine.first { it.kind == JobKind.Edit }
         assertEquals(Say.Unsure to entry().send, line.says(kept.id) to kept.send)
         assertTrue("the shop does not know it, and the app says so", runCatching { line.ask(kept.id) }.isFailure)
         assertTrue(line.news.value.mine.any { it.id == kept.id })
         // The next try gets a clear no. The first change still stands there with its words, and the call says that it failed.
         answers["keep_mine"] = { Reply(400, """{"code":"22000"}""") }
-        assertTrue(runCatching { line.keepMine(entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shopA.shopId)) }.isFailure)
+        assertTrue(runCatching { line.keep(entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shopA.shopId)) }.isFailure)
         assertEquals(entry().send, line.news.value.mine.first { it.id == entry().id }.send)
     }
 

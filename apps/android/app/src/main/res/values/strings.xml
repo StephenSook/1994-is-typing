@@ -90,8 +90,6 @@
     <string name="joinNew">New entries go to the other shop from now on.</string>
     <string name="joinedShop">Joined shop %1$s</string>
     <string name="keepDraft">Keep what I am writing</string>
-    <string name="keyboardLost">The connection broke. Look at the old screen first.</string>
-    <string name="keyboardNo">This phone cannot act as a keyboard.</string>
     <string name="keyboard_taken">Someone has the keyboard</string>
     <string name="language">Language</string>
     <string name="lastJobs">My last entries</string>
@@ -180,4 +178,5 @@
     <string name="writeNow">You can write now.</string>
     <string name="wrote">%1$s wrote</string>
     <string name="yes">Yes</string>
+    <string name="yours">Yours</string>
 </resources>

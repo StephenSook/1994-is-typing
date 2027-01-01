@@ -28,6 +28,8 @@ import typing1994.contract.*
     /** The last thing the shop said about it, and when. It is never shown as the present state. */
     val last: JobInSnapshot? = null,
     val lastAt: Long? = null,
+    /** Since when the form could say Saved, with a good receipt beside a picture of the book. Any newer word takes it away. */
+    val proven: Long? = null,
     /** The refused entry whose words the person took up again in this one. It makes room for this one in the same step. */
     val replaces: String? = null,
     /** The entry that this one takes back or insists on. So a second tap finds the first try, also under another number. */
@@ -43,7 +45,14 @@ import typing1994.contract.*
     /** Some shop spoke about it. */
     val known get() = last != null || taken
     /** With the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late. */
-    fun heard(job: JobInSnapshot, at: Long): Mine = latest(last, job.believed(this)).let { if (it == last) this else copy(last = it, lastAt = at) }
+    fun heard(job: JobInSnapshot, at: Long): Mine =
+        // The receipt holds what stands in the book. What stays on this phone is only the word about the entry, and when it was said.
+        keeps(job.believed(this).copy(receipt = null), at)
+    /** The same for a word that was weighed already. Its receipt is gone, so weighing it once more would take Saved away. */
+    fun keeps(word: JobInSnapshot, at: Long): Mine =
+        latest(last, word).let { if (it == last) this else copy(last = it, lastAt = at, proven = proven.takeIf { _ -> it.state == JobState.Saved }) }
+    /** The right to see the book is gone, and with it what the record held. The person's own words stay. */
+    fun letGo() = copy(record = record?.copy(values = emptyMap()), last = last?.copy(receipt = null))
     /** Only what the person wrote in the form can go back into it, or go out once more. Taking back an entry is no such thing. */
     val mayChange get() = kind == JobKind.Add || kind == JobKind.Edit && row != null
 }
@@ -69,18 +78,39 @@ fun dateTurned(text: String, from: String?, to: String?): String {
 }
 private val NO_DIGITS = Regex("[^0-9]+")
 
-/** Words from before, with their dates in the order of now. What still stands as it was in the record is not the person's own writing. */
-fun turned(words: Vals, form: Form, from: String?, to: String?, over: RecordRow? = null): Vals {
+/** Words from before, with their dates in the order of now. */
+fun turned(words: Vals, form: Form, from: String?, to: String?): Vals {
     val dates = form.fields.filter { it.kind == FieldKind.Date }.map { it.key }.toSet()
-    return words.mapValues { (key, text) -> if (key !in dates || over != null && text == over.values[key].orEmpty()) text else dateTurned(text, from, to) }
+    return words.mapValues { (key, text) -> if (key !in dates) text else dateTurned(text, from, to) }
 }
-fun DraftEntry.inOrder(form: Form, now: String?) = if (order == now) this else copy(values = turned(values, form, order, now, row), order = now)
+fun DraftEntry.inOrder(form: Form, now: String?) = if (order == now) this else copy(values = turned(values, form, order, now), order = now)
+
+/** The boxes of a record as this person reads them: every date in the order of their language, and not in the one of the old program. */
+fun asRead(record: RecordRow, form: Form, order: String?): Vals {
+    val dates = form.fields.filter { it.kind == FieldKind.Date }.associateBy { it.key }
+    return record.values.mapValues { (key, text) -> dates[key]?.let { dateTurned(text, it.box.date?.order, order) } ?: text }
+}
+/** Of a change only the boxes stay that the person wrote in. What came out of the book goes. */
+fun DraftEntry.letGo(form: Form): DraftEntry {
+    val old = row?.takeIf { it.values.isNotEmpty() } ?: return this
+    return copy(values = values.filter { (key, text) -> form.fields.find { it.key == key }?.let { differs(text, it, old, form, order) } == true }, row = old.copy(values = emptyMap()))
+}
+/** A change whose record nobody may show any more. Only the boxes are there that the person wrote in. */
+val DraftEntry.bare get() = row?.values?.isEmpty() == true
+
+/** Is this another word than the one in the record? Two dates are the same when they are the same day, however they are written. */
+private fun differs(typed: String, f: Field, record: RecordRow, form: Form, order: String?): Boolean {
+    if (typed == asRead(record, form, order)[f.key].orEmpty()) return false
+    if (f.kind != FieldKind.Date) return true
+    val now = check(f, form.text, typed, Reader(order)).send
+    return now.isNullOrEmpty() || check(f, form.text, record.values[f.key].orEmpty(), Reader(f.box.date?.order)).send != now
+}
 
 /** The boxes this draft sends. Of an old record only the changed ones go, so nothing else in it can be touched. */
-fun sends(draft: DraftEntry, fields: List<Field>): List<Field> = fields.filter { f -> draft.row?.let { draft.values[f.key].orEmpty() != it.values[f.key].orEmpty() } ?: true }
+fun sends(draft: DraftEntry, form: Form, fields: List<Field>): List<Field> = fields.filter { f -> if (draft.bare) f.key in draft.values else draft.row?.let { differs(draft.values[f.key].orEmpty(), f, it, form, draft.order) } ?: true }
 
 fun checkAll(draft: DraftEntry, form: Form, fields: List<Field>, reader: Reader): Map<String, Checked> =
-    sends(draft, fields).associate { it.key to check(it, form.text, draft.values[it.key].orEmpty(), reader) }
+    sends(draft, form, fields).associate { it.key to check(it, form.text, draft.values[it.key].orEmpty(), reader) }
 
 sealed interface Ready
 data class Go(val entry: Mine) : Ready
@@ -106,7 +136,7 @@ fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String
     val send = linkedMapOf<String, String>()
     // What nobody is asked for goes only into a new record.
     if (draft.row == null) send += fixed
-    for (f in sends(draft, fields)) {
+    for (f in sends(draft, form, fields)) {
         val raw = draft.values[f.key].orEmpty()
         // An emptied box of an old record is a change too. An empty box of a new one is nothing.
         if (raw.isBlank() && draft.row == null) continue

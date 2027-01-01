@@ -93,8 +93,6 @@
     <string name="joinNew">من الآن تذهب الإدخالات الجديدة إلى المتجر الآخر.</string>
     <string name="joinedShop">المتجر %1$s، بدعوة</string>
     <string name="keepDraft">احتفظ بما أكتبه</string>
-    <string name="keyboardLost">انقطع الاتصال. انظر إلى الشاشة القديمة أولًا.</string>
-    <string name="keyboardNo">لا يمكن لهذا الهاتف أن يعمل كلوحة مفاتيح.</string>
     <string name="keyboard_taken">لوحة المفاتيح مشغولة</string>
     <string name="language">اللغة</string>
     <string name="lastJobs">آخر إدخالاتي</string>
@@ -195,4 +193,5 @@
     <string name="writeNow">يمكنك الكتابة الآن.</string>
     <string name="wrote">كتب %1$s</string>
     <string name="yes">نعم</string>
+    <string name="yours">لك</string>
 </resources>

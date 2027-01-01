@@ -91,8 +91,6 @@
     <string name="joinNew">Новые записи теперь будут попадать в другой магазин.</string>
     <string name="joinedShop">Магазин %1$s, по приглашению</string>
     <string name="keepDraft">Оставить то, что я пишу</string>
-    <string name="keyboardLost">Связь прервалась. Сначала посмотрите на старый экран.</string>
-    <string name="keyboardNo">Этот телефон не может работать как клавиатура.</string>
     <string name="keyboard_taken">Клавиатура занята</string>
     <string name="language">Язык</string>
     <string name="lastJobs">Мои последние записи</string>
@@ -187,4 +185,5 @@
     <string name="writeNow">Уже можно писать.</string>
     <string name="wrote">Программа %1$s ввела</string>
     <string name="yes">Да</string>
+    <string name="yours">Ваша</string>
 </resources>

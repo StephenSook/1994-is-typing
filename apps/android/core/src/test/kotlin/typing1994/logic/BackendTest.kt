@@ -88,7 +88,8 @@ class BackendTest {
         val api = api()
         suspend fun refused(status: Int, body: String): Refusal { reply(status, body); return fails<Refusal> { api.previewUndo(job.id, 1) } }
         for (word in Refusal.Word.entries) assertEquals(word, refused(409, """{"code":"PT409","details":"${word.text}","message":"private"}""").also { assertFalse(it.message!!.contains("private")) }.word)
-        assertEquals(setOf("only_an_add", "not_saved", "changed_later", "cannot_rebuild", "book_moved"), Refusal.Word.entries.map { it.text }.toSet())
+        val final = setOf("only_an_add", "not_saved", "changed_later", "cannot_rebuild", "index", "preview_too_large")
+        assertEquals(final to setOf("book_moved", "no_preview"), Refusal.Word.entries.partition { it.isFinal }.let { (a, b) -> a.map { it.text }.toSet() to b.map { it.text }.toSet() })
         assertNull(refused(409, """{"code":"PT409","details":"something private"}""").word)
         assertNull(refused(409, """{"code":"PT409","details":{"a":1}}""").word)
         assertNull("only a 409 says it", refused(500, """{"code":"X","details":"not_saved"}""").word)

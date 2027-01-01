@@ -90,8 +90,6 @@
     <string name="joinNew">Les nouvelles fiches iront désormais à l\'autre magasin.</string>
     <string name="joinedShop">Magasin %1$s, sur invitation</string>
     <string name="keepDraft">Garder ce que j\'écris</string>
-    <string name="keyboardLost">La connexion est coupée. Regardez d\'abord l\'ancien écran.</string>
-    <string name="keyboardNo">Ce téléphone ne peut pas servir de clavier.</string>
     <string name="keyboard_taken">Clavier occupé</string>
     <string name="language">Langue</string>
     <string name="lastJobs">Mes dernières saisies</string>
@@ -183,4 +181,5 @@
     <string name="writeNow">Vous pouvez déjà écrire.</string>
     <string name="wrote">%1$s a écrit</string>
     <string name="yes">Oui</string>
+    <string name="yours">La vôtre</string>
 </resources>

@@ -89,8 +89,6 @@
     <string name="joinNew">Neue Einträge gehen ab jetzt an den anderen Laden.</string>
     <string name="joinedShop">Laden %1$s, per Einladung</string>
     <string name="keepDraft">Behalten, was ich schreibe</string>
-    <string name="keyboardLost">Die Verbindung ist abgerissen. Sieh zuerst auf den alten Bildschirm.</string>
-    <string name="keyboardNo">Dieses Telefon kann keine Tastatur sein.</string>
     <string name="keyboard_taken">Tastatur belegt</string>
     <string name="language">Sprache</string>
     <string name="lastJobs">Meine letzten Einträge</string>
@@ -179,4 +177,5 @@
     <string name="writeNow">Sie können schon schreiben.</string>
     <string name="wrote">%1$s schrieb</string>
     <string name="yes">Ja</string>
+    <string name="yours">Ihrer</string>
 </resources>

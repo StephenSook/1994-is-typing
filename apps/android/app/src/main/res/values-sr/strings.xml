@@ -90,8 +90,6 @@
     <string name="joinNew">Нови уноси од сада иду у другу радњу.</string>
     <string name="joinedShop">Радња %1$s, по позивници</string>
     <string name="keepDraft">Задржи то што пишем</string>
-    <string name="keyboardLost">Веза је прекинута. Прво погледајте стари екран.</string>
-    <string name="keyboardNo">Овај телефон не може да буде тастатура.</string>
     <string name="keyboard_taken">Тастатура је заузета</string>
     <string name="language">Језик</string>
     <string name="lastJobs">Моји последњи уноси</string>
@@ -183,4 +181,5 @@
     <string name="writeNow">Већ можете да пишете.</string>
     <string name="wrote">Програм %1$s је унео</string>
     <string name="yes">Да</string>
+    <string name="yours">Ваш</string>
 </resources>

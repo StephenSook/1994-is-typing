@@ -232,6 +232,12 @@ class PromiseAppTest {
         assertEquals("ANN", phone.draft.values["name"])
     }
 
+    @Test fun `a full phone is said before the person types`() {
+        assertNull("the control", phone.trouble)
+        day.setFull(true); day.stop(); day.start()
+        assertEquals(Trouble.Full, phone.trouble)
+    }
+
     @Test fun `after the end of a shop the person says what becomes of the words in the form`() {
         for (taking in listOf(true, false)) {
             write()

@@ -79,7 +79,8 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalFocusManager.current
     var query by rememberSaveable { mutableStateOf("") }
-    var rows by remember { mutableStateOf<List<Found>?>(null) }
+    // When the shop is over, or this person may see less now, what was found is not theirs to see any more.
+    var rows by remember(now.turn) { mutableStateOf<List<Found>?>(null) }
     var busy by remember { mutableStateOf(false) }
     // The box that names a record: the first one that must be filled in.
     val name = (parts.phone.fields.find { it.box.required } ?: parts.phone.fields.first()).key

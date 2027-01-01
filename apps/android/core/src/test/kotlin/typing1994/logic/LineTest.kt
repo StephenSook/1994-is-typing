@@ -436,11 +436,11 @@ class LineTest {
         val line = line()
         line.look(); runCurrent()
         val old = entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = guest.shopId)
-        val id = line.keepMine(old)
+        val id = line.keep(old)
         val now = line.news.value.mine.first()
         assertEquals(id, now.id)
         assertEquals(9L, now.row?.rowVersion)
-        assertTrue(runCatching { line.keepMine(old.copy(id = UUID.randomUUID().toString(), row = EditsRow("99", 1, "0".repeat(64)))) }.isFailure)
+        assertTrue(runCatching { line.keep(old.copy(id = UUID.randomUUID().toString(), row = EditsRow("99", 1, "0".repeat(64)))) }.isFailure)
     }
 
     @Test fun `joining takes the other shop and its line`() = runTest {

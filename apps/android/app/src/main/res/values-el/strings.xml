@@ -89,8 +89,6 @@
     <string name="joinNew">Οι νέες εγγραφές πηγαίνουν από εδώ και πέρα στο άλλο κατάστημα.</string>
     <string name="joinedShop">Κατάστημα %1$s, με πρόσκληση</string>
     <string name="keepDraft">Να μείνει αυτό που γράφω</string>
-    <string name="keyboardLost">Η σύνδεση κόπηκε. Κοιτάξτε πρώτα την παλιά οθόνη.</string>
-    <string name="keyboardNo">Αυτό το τηλέφωνο δεν μπορεί να γίνει πληκτρολόγιο.</string>
     <string name="keyboard_taken">Το πληκτρολόγιο χρησιμοποιείται</string>
     <string name="language">Γλώσσα</string>
     <string name="lastJobs">Οι τελευταίες μου εγγραφές</string>
@@ -179,4 +177,5 @@
     <string name="writeNow">Μπορείτε ήδη να γράψετε.</string>
     <string name="wrote">%1$s έγραψε</string>
     <string name="yes">Ναι</string>
+    <string name="yours">Δική σας</string>
 </resources>

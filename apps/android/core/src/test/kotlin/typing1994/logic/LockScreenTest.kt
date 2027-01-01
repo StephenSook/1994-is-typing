@@ -39,9 +39,9 @@ class LockScreenTest {
     }
 
     @Test fun lost_message_is_repaired_on_open() {
-        val page = receive(Page(add.shopId), Recorded.snapshot, 0)
-        val typing = receive(page, (Recorded.event("job-typing") as JobSaid).copy(seq = 2), 1)
-        val boxes = receive(typing, (Recorded.event("box-matched") as BoxSaid).copy(seq = 3), 2)
+        val page = receive(Page(add.shopId), Recorded.snapshot)
+        val typing = receive(page, (Recorded.event("job-typing") as JobSaid).copy(seq = 2))
+        val boxes = receive(typing, (Recorded.event("box-matched") as BoxSaid).copy(seq = 3))
         val now = Now(Link.Open, page = boxes)
         assertEquals(LockCard(add.id, JobState.Typing, 2, done = 1), next(card, now))
         // The app's own state can be older than a push. Then the card stays.

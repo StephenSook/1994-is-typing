@@ -11,9 +11,9 @@ import typing1994.contract.*
 class SaysTest {
     private val add = Recorded.add
     private val snapshot = Recorded.snapshot
-    private val base = receive(Page(add.shopId), snapshot, 0)
+    private val base = receive(Page(add.shopId), snapshot)
     private fun job(state: JobState) = Recorded.event("job-" + if (state == JobState.SetAside) "set-aside" else state.name.lowercase()) as JobSaid
-    private fun stateFor(state: JobState) = receive(base, job(state).copy(seq = 2), 1)
+    private fun stateFor(state: JobState) = receive(base, job(state).copy(seq = 2))
     private val saved = stateFor(JobState.Saved)
 
     @Test fun `every recorded state has its own word`() = JobState.entries.forEach { state ->
@@ -39,9 +39,9 @@ class SaysTest {
     }
 
     @Test fun `line, power and keyboard have their own words`() {
-        assertEquals(Say.PowerCut, says(receive(base, (Recorded.event("power-stopped") as PowerSaid).copy(seq = 2), 1), add.id).say)
-        assertEquals(Say.LinePaused, says(receive(base, (Recorded.event("line-paused") as LineSaid).copy(seq = 2), 1), add.id).say)
-        assertEquals(Say.KeyboardTaken, says(receive(base, (Recorded.event("keyboard-other") as KeyboardSaid).copy(seq = 2), 1), add.id).say)
+        assertEquals(Say.PowerCut, says(receive(base, (Recorded.event("power-stopped") as PowerSaid).copy(seq = 2)), add.id).say)
+        assertEquals(Say.LinePaused, says(receive(base, (Recorded.event("line-paused") as LineSaid).copy(seq = 2)), add.id).say)
+        assertEquals(Say.KeyboardTaken, says(receive(base, (Recorded.event("keyboard-other") as KeyboardSaid).copy(seq = 2)), add.id).say)
     }
 
     @Test fun `only a matching place uses a receipt`() {
@@ -49,7 +49,7 @@ class SaysTest {
         val success = mapOf(Place.Cloud to Say.Saved, Place.Practice to Say.SavedInBrowser, Place.OldPc to Say.ReadBack)
         for (place in Place.entries) {
             val receipt = row.receipt!!.copy(place = place)
-            val page = receive(base, snapshot.copy(seq = 2, headRev = receipt.rev, jobs = listOf(row.copy(receipt = receipt))), 1)
+            val page = receive(base, snapshot.copy(seq = 2, headRev = receipt.rev, jobs = listOf(row.copy(receipt = receipt))))
             for (mode in Place.entries) {
                 val status = says(page, add.id, Phone(mode = mode, storedJobId = add.id))
                 assertEquals(if (mode == place) success[mode] else Say.Refreshing, status.say)
@@ -62,23 +62,23 @@ class SaysTest {
     @Test fun `the receipt line comes from this job`() = JobKind.entries.forEach { kind ->
         val row = saved.jobs.getValue(add.id)
         val receipt = row.receipt!!.copy(kind = kind, rowsBefore = 45, rowsAfter = if (kind == JobKind.Add) 46 else 45)
-        val page = receive(base, snapshot.copy(seq = 2, headRev = receipt.rev, jobs = listOf(row.copy(kind = kind, receipt = receipt))), 1)
+        val page = receive(base, snapshot.copy(seq = 2, headRev = receipt.rev, jobs = listOf(row.copy(kind = kind, receipt = receipt))))
         assertEquals(if (kind == JobKind.Add) ReceiptLine(kind, 1, 45) else ReceiptLine(kind), says(page, add.id).line)
-        val wrong = receive(base, snapshot.copy(seq = 2, headRev = receipt.rev, jobs = listOf(row.copy(kind = kind, receipt = receipt.copy(jobId = UUID.randomUUID().toString())))), 1)
+        val wrong = receive(base, snapshot.copy(seq = 2, headRev = receipt.rev, jobs = listOf(row.copy(kind = kind, receipt = receipt.copy(jobId = UUID.randomUUID().toString())))))
         assertNotEquals(Say.Saved, says(wrong, add.id).say)
     }
 
     @Test fun `restore invalidates other receipts until the next snapshot`() {
         val id = UUID.randomUUID().toString()
         val success = job(JobState.Saved)
-        val page = receive(saved, success.copy(id = id, kind = JobKind.Restore, seq = 3, headRev = 9, receipt = success.receipt!!.copy(jobId = id, kind = JobKind.Restore, rev = 9)), 2)
+        val page = receive(saved, success.copy(id = id, kind = JobKind.Restore, seq = 3, headRev = 9, receipt = success.receipt!!.copy(jobId = id, kind = JobKind.Restore, rev = 9)))
         assertEquals(Say.Refreshing, says(page, add.id).say)
     }
 
     @Test fun `omitting an undone job cannot revive a late receipt`() {
-        val undone = receive(saved, job(JobState.Undone).copy(seq = 3, headRev = 9), 2)
-        val omitted = receive(undone, snapshot.copy(seq = 4, jobs = emptyList(), headRev = 9), 3)
-        assertNotEquals(Say.Saved, says(receive(omitted, job(JobState.Saved).copy(seq = 5, headRev = 9), 4), add.id).say)
+        val undone = receive(saved, job(JobState.Undone).copy(seq = 3, headRev = 9))
+        val omitted = receive(undone, snapshot.copy(seq = 4, jobs = emptyList(), headRev = 9))
+        assertNotEquals(Say.Saved, says(receive(omitted, job(JobState.Saved).copy(seq = 5, headRev = 9)), add.id).say)
     }
 
     @Test fun `the door says one thing and the phone says the same`() {
