@@ -54,9 +54,9 @@ fn a_new_number_must_be_written_as_the_program_writes_it() {
         let key = String::from_utf8_lossy(number).trim().to_owned();
         assert_eq!(answer(&input, &parent, &after, &key), Err("key"), "{key:?}");
     }
-    // Zero is a number like any other.
+    // The program goes on from the highest number, so it never gives a zero.
     let (input, parent, after) = member(b"    0");
-    assert_eq!(answer(&input, &parent, &after, "0"), Ok(()));
+    assert_eq!(answer(&input, &parent, &after, "0"), Err("key"));
 }
 
 /// The case of the review: the runner and the file agree on 023, and 23 is there already.
@@ -186,14 +186,14 @@ fn a_whole_book_brings_no_new_key_that_is_not_a_number() {
             keys.sort_unstable();
             assert_eq!(whole_book(kind, &input, &parent, &with(number), &[keys[0], keys[1], "22"]), Err("key"), "{kind} {key}");
         }
-        // One that was there before we came does not stop the work of today.
+        // One that was there before we came stops the work of today: nobody can say which key the program made of it.
         let (mut old, mut now) = (parent.clone(), with(b"*****"));
         old.files.get_mut(SOCIOS).expect("members")[last + 1..last + 6].copy_from_slice(b"*****");
         index_again(&mut old);
-        assert_eq!(whole_book(kind, &input, &old, &now, &["23"]), Ok(()), "{kind}");
+        assert_eq!(whole_book(kind, &input, &old, &now, &["23"]), Err("index"), "{kind}");
         now.files.get_mut(SOCIOS).expect("members")[last + 10] ^= 1;
         index_again(&mut now);
-        assert_eq!(whole_book(kind, &input, &old, &now, &["23", "*****"]), Ok(()), "{kind}");
+        assert_eq!(whole_book(kind, &input, &old, &now, &["23", "*****"]), Err("index"), "{kind}");
     }
 }
 
@@ -366,6 +366,8 @@ fn no_letter_has_two_bytes() {
 fn two_people(old: &str, new: &str) -> Result<(), &'static str> {
     let (mut input, mut parent, mut after) = replay("alankar");
     input.map.text.proven_letters += "ßµ";
+    // The program itself makes capitals in this box. Here only the rule of its index is asked, also for small letters.
+    input.map.boxes.iter_mut().for_each(|b| b.letters = contract::Letters::AsTyped);
     let table = text::Table::by_name(&input.map.text.storage.table).expect("table");
     let bytes = |name: &str| name.chars().map(|c| table.byte(c).expect("letter")).collect::<Vec<u8>>();
     let end = parent.files["ADDRESS.TRP"].len() - 1;

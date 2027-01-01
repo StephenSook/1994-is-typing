@@ -50,6 +50,8 @@ export function Page({ session, words, draftWord }: Props) {
   }, [s.found, session]);
 
   const [good, note] = [s.now === 'ended' && s.verdict?.published, s.lost !== undefined && live ? t('lost', { n: s.lost }) : ''];
+  // Every test passed, and still nobody can say that the date or a file is right. So the page does not say that every check passed.
+  const unproven = s.undated || s.unread;
   return (
     <>
       <header className="top">
@@ -63,12 +65,12 @@ export function Page({ session, words, draftWord }: Props) {
         </div>
 
         <div className="state">
-          <p className="badge" data-good={good || undefined}>{t(good ? 'learned' : live ? 'rough' : 'notLearned')}</p>
+          <p className="badge" data-good={(good && !unproven) || undefined}>{t(good ? (unproven ? 'unproven' : 'learned') : live ? 'rough' : 'notLearned')}</p>
           <button ref={button} type="button" aria-disabled={s.now === 'loading' || undefined}
             onClick={() => { if (live) session.pause(s.now !== 'paused'); else { pick(undefined); shown.current = 0; session.start(); } }}>
             {t(!live ? 'rerun' : s.now === 'paused' ? 'goOn' : 'pause')}
           </button>
-          <p className="now" role="status">{good ? '' : sentence(s, words)} {note}</p>
+          <p className="now" role="status">{good ? '' : sentence(s, words)} {s.undated && t('undated')} {s.unread && t('unread')} {note}</p>
         </div>
 
         <section className="desk" aria-label={t('practice')}>

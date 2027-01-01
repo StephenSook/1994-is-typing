@@ -11,7 +11,7 @@ pub fn column<'a>(t: &'a Table, name: &str) -> Result<&'a Column, Reason> {
 }
 
 /// `+023`, `23.0` and `23` are one number. None when it is no number, like the stars of a number that did not fit.
-fn number(s: &str) -> Option<String> {
+pub fn number(s: &str) -> Option<String> {
     let s = s.trim();
     let digits = s.strip_prefix(['-', '+']).unwrap_or(s);
     let (whole, part) = digits.split_once('.').unwrap_or((digits, ""));
@@ -33,6 +33,20 @@ fn by_value(file: &str, c: &Column) -> bool {
     is_number(c) || values::is_stock(file, c)
 }
 
+/// Two people can have one name, and the old program lets them. Numbers are given by the program, so two of them are a fault.
+/// A table with texts in another file is left out: there we look for a record by its key alone.
+pub fn may_repeat(t: &Table, c: &Column) -> bool {
+    c.kind == "C" && t.columns.iter().all(|c| c.kind != "M")
+}
+
+/// A job from a phone names its record by the key, so no other record may have the same one.
+pub fn alone(t: &Table, key: &str) -> Result<(), Reason> {
+    if t.live().filter(|r| r.key == key).nth(1).is_some() {
+        return Err(reason("key", &t.file, "cannot say: two records have this key, and nobody knows which one is meant"));
+    }
+    Ok(())
+}
+
 /// One name for every way to write this key. Every question about "the same record" goes through here.
 pub fn identity(file: &str, c: &Column, key: &str) -> String {
     number(key).filter(|_| by_value(file, c)).unwrap_or_else(|| key.to_owned())
@@ -52,28 +66,6 @@ pub fn capital(c: char) -> char {
         (Some(big), None) if big.to_lowercase().eq([c]) => big,
         _ => c,
     }
-}
-
-/// The letter under the accent, for the languages that we have programs in.
-pub fn without_accent(c: char) -> char {
-    const LETTERS: [(char, &str); 15] = [
-        ('A', "ÀÁÂÃÄÅ"),
-        ('C', "Ç"),
-        ('E', "ÈÉÊË"),
-        ('I', "ÌÍÎÏ"),
-        ('N', "Ñ"),
-        ('O', "ÒÓÔÕÖ"),
-        ('U', "ÙÚÛÜ"),
-        ('Y', "Ý"),
-        ('a', "àáâãäå"),
-        ('c', "ç"),
-        ('e', "èéêë"),
-        ('i', "ìíîï"),
-        ('n', "ñ"),
-        ('o', "òóôõö"),
-        ('u', "ùúûü"),
-    ];
-    LETTERS.iter().find(|(_, all)| all.contains(c)).map_or(c, |(plain, _)| *plain)
 }
 
 /// Compare additions with one another and with every old name, even a name removed in this visit.
@@ -101,6 +93,16 @@ pub fn is_new(before: &Table, map: &FormMap, c: &Column, new: &Row) -> Result<()
     Ok(())
 }
 
+/// The program gave this number by itself. It is above zero and above every number that lives.
+pub fn is_highest(before: &Table, key: &str) -> Result<(), Reason> {
+    let value = |s: &str| s.trim().parse::<i64>().ok();
+    let highest = before.live().filter_map(|r| value(&r.key)).fold(0, i64::max);
+    if value(key).is_none_or(|n| n <= highest) {
+        return Err(reason("key", &before.file, "the program gives a new record a number above all others, and this one is not"));
+    }
+    Ok(())
+}
+
 const NOT_AS_WRITTEN: &str = "the new key is not written as the program writes it";
 
 fn as_written(c: &Column, map: &FormMap, raw: &str, bytes: Option<&String>) -> bool {
@@ -117,8 +119,9 @@ pub fn brought(c: &Column, map: &FormMap, at_desk: bool, change: &RowChange) -> 
         return Ok(());
     }
     let raw = change.after.as_ref().and_then(|v| v.get(&c.name)).map_or("", String::as_str);
-    if number(raw).is_none() {
-        return Err(reason("key", &change.file, "a new key is not a number"));
+    let places = raw.trim().split_once('.').map_or(0, |(_, part)| part.len());
+    if number(raw).is_none() || places > usize::from(c.places) {
+        return Err(reason("key", &change.file, "a new key is not a number of this column"));
     }
     if at_desk && !as_written(c, map, raw, bytes) {
         return Err(reason("key", &change.file, NOT_AS_WRITTEN));

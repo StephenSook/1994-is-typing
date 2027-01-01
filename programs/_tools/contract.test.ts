@@ -32,6 +32,18 @@ describe.each(programs)('%s', (id) => {
     for (const s of map.sideChanges) expect(manifest.bookFiles).toContain(s.file);
   });
 
+  it('a_box_says_capitals_where_the_program_makes_them', () => {
+    const tried = Object.entries(JSON.parse(readFileSync(join(root, '../spikes/eac/boxes.json'), 'utf8'))[id] as Record<string, { letters: Record<string, string> }>);
+    expect(tried.length).toBeGreaterThan(0);
+    for (const file of ['form.json', 'map.json']) {
+      const boxes: { key: string; letters: string }[] = file === 'map.json' ? read(id, file).boxes : read(id, file).fields.map((f: { box: unknown }) => f.box);
+      for (const [key, { letters }] of tried) {
+        const becomes = [...'abcdefghijklmnopqrstuvwxyz'].map((c) => letters[c]).join('');
+        expect(boxes.find((b) => b.key === key)?.letters, `${file} ${key}`).toBe(becomes === 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' ? 'capitals' : 'as_typed');
+      }
+    }
+  });
+
   it('every_named_file_is_here', () => {
     const { fixedFiles, bookFiles } = read(id, 'manifest.json');
     for (const f of Object.keys(fixedFiles)) expect(existsSync(join(root, id, 'files', f)), f).toBe(true);

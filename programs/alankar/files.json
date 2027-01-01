@@ -1,0 +1,9 @@
+[
+  {"file": "ADDRESS.CDX", "role": "index", "of": "ADDRESS.TRP", "tags": [{"name": "ADDNAME", "rule": "ADDRESS->CLIENTID + ADDRESS->NAME", "head": "74baf890a2861bd3c0a0bf0d2a5e942971d07c3dd071f8d1661aa48504e5a050"}]},
+  {"file": "ADDRESS.TRP", "role": "table", "columns": "CLIENTID C10, DEPT C15, DESC C10, NAME C40, ADDRESS1 C35, ADDRESS2 C30, ADDRESS3 C25, PLACE C20, CITY C15, PINCODE N6, PHONE C25, FAX C25, TAGGED L1"},
+  {"file": "CLIENT.CDX", "role": "index", "of": "CLIENT.TRP", "tags": [{"name": "CLIENT", "rule": "CLIENT->CLIENTID", "head": "bfb5dcfe9514bacf453d65b3c4c32bc31f507a80f34d645c84c6484c09df95b3"}]},
+  {"file": "CLIENT.FPT", "role": "memo", "of": "CLIENT.TRP", "head": "a0f04f6345d745d1e300a2f2fe54be358ec8aacca618eaa181a4868b33a03eef"},
+  {"file": "CLIENT.TRP", "role": "table", "columns": "CLIENTID C10, CLIENTNAME C40, ADDRESS1 C35, ADDRESS2 C30, ADDRESS3 C25, PLACE C20, CITY C15, PINCODE N6, PHONE C25, FAX C25, FARE M10, ISSPLIT C1, TAGGED L1"},
+  {"file": "COLORS.DBF", "role": "table", "columns": "CODE N2, VALUE C15"},
+  {"file": "HEADER.TXT", "role": "kept", "why": "the address of the shop that the program prints on top of a page"}
+]
