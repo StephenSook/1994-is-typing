@@ -179,6 +179,7 @@ pub(crate) fn check(plan: &Plan, now: &Screen, rules: &Rules) -> Result<Option<P
     }
     let strange = |seen: &Screen, others: Option<Others>| strange(plan, (seen, now), rules, held, others, &lines, prompt.as_ref());
     match &rules.known {
+        Known::FirstTime if rules.own.as_ref().is_none_or(|cue| cue.trim().is_empty()) => no(Why::UnknownScreen, None, None),
         Known::FirstTime => Ok(prompt),
         Known::Form(seen, others) => strange(seen, Some(*others)).map_or(Ok(prompt), Err),
         Known::Before(all) => {

@@ -290,6 +290,9 @@ fn check_steps(map: &FormMap, boxes: &[Target]) -> Result<BTreeSet<usize>, Refus
     let presses = || parts.iter().flat_map(|p| p.iter().map(|s| &s.press)).chain(answers().flat_map(|a| &a.press));
     let automatic = saves_on_last(map);
     let blind = |s: &KeyStep| s.wait_for.as_ref().is_none_or(|w| w.trim().is_empty());
+    if let Some(i) = map.path_keys.iter().position(blind) {
+        return refuse(&format!("{} pathKeys[{i}] needs a waitFor cue", map.program_id));
+    }
     // A save cue can be a choice without a question mark. Only a fixed heading is already
     // proved by the form itself. A later status message needs its own area too.
     for answer in answers() {
@@ -313,7 +316,7 @@ fn check_steps(map: &FormMap, boxes: &[Target]) -> Result<BTreeSet<usize>, Refus
             }
         }
     }
-    if map.path_keys.first().is_some_and(blind) || (!automatic && map.end_keys.iter().any(blind)) || map.leave_keys.iter().any(blind) {
+    if (!automatic && map.end_keys.iter().any(blind)) || map.leave_keys.iter().any(blind) {
         return refuse("a key would go in without looking at the screen first");
     }
     if map.path_keys.is_empty() || answers().any(|a| a.when_shown.trim().is_empty() || a.press.is_empty()) {

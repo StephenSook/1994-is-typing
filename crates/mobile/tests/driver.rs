@@ -406,12 +406,12 @@ fn a_queued_key_is_checked_like_the_first() {
     }
 }
 
-/// A step on the way that names no words still looks for a question, also for one that this map knows elsewhere.
+/// A step on the way with a menu cue still looks for a question, also for one that this map knows elsewhere.
 #[test]
-fn a_step_without_words_looks_for_a_question() {
+fn a_menu_step_looks_for_a_question() {
     for words in ["", "Apagar tudo (S/N)?", "Deseja continuar (S/N)?", "Os dados estao corretos"] {
         let mut m = map();
-        m.path_keys.push(KeyStep { press: enter(), wait_for: None, line: None });
+        m.path_keys.push(m.path_keys[0].clone());
         let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
         let menu = Program::new().screen();
         assert_eq!(key(&settled(&mut s, &menu)), Some(enter()));
@@ -632,4 +632,68 @@ fn a_record_that_opens_without_a_key_does_not_start() {
     let mut m = map();
     m.open_row.keys.clear();
     assert!(matches!(Session::start(m, job(&values()), Mode::OldPc, walk()).err(), Some(Refused::Map(_))));
+}
+
+#[test]
+fn regression_blind_path() {
+    let mut m = map();
+    let down = Key::Key(NamedKey::Down);
+    m.path_keys[0].press = down.clone();
+    m.path_keys.push(KeyStep { press: down.clone(), wait_for: None, line: None });
+    match Session::start(m.clone(), job(&values()), Mode::OldPc, walk()) {
+        Err(Refused::Map(why)) => assert!(why.contains("pathKeys[1]"), "{why}"),
+        _ => panic!("blind path must be refused by name"),
+    }
+    m.path_keys[1].wait_for = m.path_keys[0].wait_for.clone();
+    let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
+    assert_eq!(key(&settled(&mut s, &Program::new().screen())), Some(down));
+    let other = Screen::from_parts(&[32; 2000], &[7; 2000], Rows::R25, (0, 0), &program::table()).unwrap();
+    assert_eq!(settled(&mut s, &with_words(&other, 1, 1, "OTHER MENU")), Action::Wait);
+}
+
+#[test]
+fn regression_missing_record_question() {
+    let mut s = session();
+    let mut old = Program::new();
+    until(&mut s, &mut old, |p| p.at == At::Known);
+    let screen = with_words(&old.screen(), 23, 13, &format!("{:<66}", " Codigo novo! Deseja cadastrar (S/N)?"));
+    assert!(matches!(settled(&mut s, &screen), Action::NeedsPerson(Stop { why: Why::NotThere, .. })));
+}
+
+#[test]
+fn regression_other_reopened_screen() {
+    let mut s = session();
+    let mut old = Program::new();
+    until(&mut s, &mut old, |p| p.at == At::Known);
+    let screen = with_words(&old.screen(), 2, 1, "OTHER MENU");
+    assert!(matches!(settled_end(&mut s, &screen), Action::NeedsPerson(Stop { why: Why::NotThere, .. })));
+}
+
+#[test]
+fn recorded_reopened_commands_are_allowed_only_in_the_help_area() {
+    let (cells, _) = program::recorded(15_217);
+    let commands = String::from_utf8(cells[23 * 80..24 * 80].to_vec()).unwrap();
+    for change_label in [false, true] {
+        let mut s = session();
+        let mut old = Program::new();
+        until(&mut s, &mut old, |p| p.at == At::Known);
+        let mut screen = with_words(&old.screen(), 23, 0, &commands);
+        if change_label {
+            screen = with_words(&screen, 23, 0, "X");
+        }
+        assert_eq!(matches!(settled(&mut s, &screen), Action::ReadBack { .. }), !change_label);
+    }
+}
+
+#[test]
+fn identifies_the_first_unmarked_address_book_step() {
+    let m: contract::FormMap = contract::read(&program::file("programs/alankar/map.json")).unwrap();
+    let mut j = job(&Vals::new());
+    let contract::Job::Add { form_id, values, .. } = &mut j.0 else { panic!() };
+    *form_id = m.form_id.clone();
+    for b in &m.boxes {
+        values.insert(b.key.clone(), b.choices.as_ref().map_or_else(|| "1".to_owned(), |choices| choices[0].clone()));
+    }
+    let refusal = Session::start(m, j, Mode::OldPc, walk()).err();
+    assert!(matches!(&refusal, Some(Refused::Map(why)) if why.contains("alankar") && why.contains("pathKeys[1]")), "{refusal:?}");
 }

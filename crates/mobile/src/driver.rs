@@ -476,8 +476,38 @@ impl Session {
         Next::Press(vec![steps[i].press.clone()], then, true, rules)
     }
 
+    // The lookup form was verified by its print. An existing record can replace
+    // its help text with commands, including the mapped delete command.
+    fn reopened(&self, screen: &Screen) -> bool {
+        if self.plan.is_form(screen) {
+            return true;
+        }
+        let Some(base) = self.base.as_ref().filter(|b| self.plan.is_form(b)) else { return false };
+        let changed = self.plan.changed(base, screen, false);
+        self.plan.map.after_save_answers.iter().filter_map(|a| a.line.as_ref()).any(|p| {
+            // A command can also occupy the blank padding before the question.
+            let mut start = p.col;
+            while start > 0 && base.letter_at(p.row, start - 1) == Some(' ') {
+                start -= 1;
+            }
+            let area = start..p.col.saturating_add(p.width);
+            let help: String = area.clone().filter_map(|c| screen.letter_at(p.row, c)).collect();
+            self.plan.map.danger_keys.iter().any(|d| {
+                let Key::Text(key) = &d.press else { return false };
+                d.label.strip_prefix(key).is_some_and(|rest| help.contains(&format!("<{key}>{rest}")))
+            }) && changed.iter().all(|&(r, c)| self.plan.is_box(r, c) || (r == p.row && area.contains(&c)))
+        })
+    }
+
     fn read_back(&self, screen: &Screen, lines: &[String], titled: bool) -> Next {
+        // A missing record can leave the last values behind its question.
+        if let Some(line) = lines.iter().find(|l| l.contains('?') || self.plan.is_known(l)) {
+            return Next::Stop(Why::NotThere, None, Some(line.trim().to_owned()));
+        }
         if titled && self.plan.all_there(screen) {
+            if !self.reopened(screen) {
+                return Next::Stop(Why::NotThere, None, None);
+            }
             let fields = self
                 .plan
                 .boxes
@@ -485,10 +515,6 @@ impl Session {
                 .map(|b| Shown { key: b.key.clone(), asked: b.asked.clone(), shown: b.shown(screen).unwrap_or_default() })
                 .collect();
             return Next::Go(Phase::Over(End::ReadBack(fields)));
-        }
-        // "New number! Shall I add it?" here means that the record is not in the book.
-        if let Some(line) = lines.iter().find(|l| l.contains('?')) {
-            return Next::Stop(Why::NotThere, None, Some(line.trim().to_owned()));
         }
         let field = self.plan.boxes.iter().find(|b| !b.holds(screen)).map(|b| b.key.clone());
         Next::Wait(Why::NotThere, field)
