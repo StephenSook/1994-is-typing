@@ -60,6 +60,9 @@ pub trait Checked {
 /// Every side can hold this one. A number beyond it is refused, also as a counter, a version or a revision.
 const MOST: u64 = 2_147_483_647;
 
+/// The largest message, in bytes of UTF-8.
+const MOST_BYTES: usize = 1_048_576;
+
 fn countable(v: &Value) -> bool {
     match v {
         Value::Number(n) => n.as_i64().is_some_and(|n| n.unsigned_abs() <= MOST),
@@ -72,6 +75,9 @@ fn countable(v: &Value) -> bool {
 /// Read a value and check its rules. Use this at every edge, never plain `serde_json::from_str`.
 /// Whatever does not come back out of the type is refused: a key that nobody knows, or a null where the key has to be left out.
 pub fn read<T: DeserializeOwned + Serialize + Checked>(json: &str) -> Result<T, String> {
+    if json.len() > MOST_BYTES {
+        return Err("the message is too large".to_owned());
+    }
     read_value(&serde_json::from_str(json).map_err(|e| e.to_string())?)
 }
 
