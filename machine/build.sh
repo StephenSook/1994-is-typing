@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts everything that the image needs into one folder. Usage: machine/build.sh FOLDER DOSBOX_ARCHIVE
+# Puts everything that the picture of the machine needs into one folder. Usage: machine/build.sh FOLDER DOSBOX_ARCHIVE
 # The archive is dosbox-staging-linux-x86_64-v0.83.1.tar.xz. The Dockerfile checks its hash.
 set -euo pipefail
 to=$1 dosbox=$2
