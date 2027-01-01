@@ -686,8 +686,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     stopUndo()
     let wait = UndoWait(id, clock: clock, ask: { [weak self] in
       // The book as this phone knows it now. It can have moved since the last question.
-      guard let head = self?.page?.headRev else { return nil }
-      return try await backend.previewUndo(id, head: head)
+      guard let page = self?.page else { return nil }
+      // A new picture is on its way. The head of the old one brings nothing, so the next question waits for it. Without a line the old
+      // head is the best that there is.
+      if page.needSnapshot, page.seq > 0 { throw ServerError(status: 409, word: .book_moved) }
+      return try await backend.previewUndo(id, head: page.headRev)
     }, ring: { backend.wakeQuietly() })
     undoing = wait
     defer { if undoing === wait { undoing = nil } }
@@ -773,8 +776,10 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// Is the app on the screen?
   public func look(_ now: Bool) async {
     seen = now
-    undoing?.look(now)
+    // First the book of now, and only then the question what would go from it.
+    if !now { undoing?.look(false) }
     await live?.look(now)
+    undoing?.look(seen)
   }
 
   private func later(_ seconds: TimeInterval, _ run: @escaping @MainActor () async -> Void) {

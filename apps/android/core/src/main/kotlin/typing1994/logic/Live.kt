@@ -18,6 +18,8 @@ fun interface Wires { fun open(url: String, protocols: List<String>, ears: Ears)
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
 private const val HERE_EVERY = 20_000L
 private const val LOST_AFTER = 45_000L
+/** After a longer absence what was known is old, also when the socket still looks well. */
+private const val SHORT_LOOK = 5_000L
 
 /** AWS reads the key and the port from the list of protocols, so neither is ever in an address or a log. */
 internal fun protocols(door: DoorAnswer) = listOf("lambda-microvms", "lambda-microvms.authentication.${door.token}", "lambda-microvms.port.${door.port}")
@@ -43,6 +45,8 @@ class Live(
     private var failures = 0
     private var generation = 0
     private var resting = false
+    /** Since when nobody looks. */
+    private var away: Long? = null
     private var askedFullScreen = false
     private var retry: Job? = null
     private var ask: Job? = null
@@ -92,10 +96,17 @@ class Live(
         }
     }
 
-    /** The app came back to the screen. */
+    /** The app came back to the screen or went away from it. */
     fun looked() {
-        if (closed || !seen()) return
-        if (resting) { failures = 0; open() } else if (page.seq > 0 && send(ClientMessage("here"))) sayHere()
+        if (closed) return
+        if (!seen()) { away = away ?: now(); return }
+        val slept = away?.let { now() - it > SHORT_LOOK } == true
+        away = null
+        if (resting) { failures = 0; open() } else if (page.seq > 0 && send(ClientMessage("here"))) {
+            sayHere()
+            // Nothing old is shown as the present until the machine has told it all again.
+            if (slept) { update(page.copy(needSnapshot = true)); askSnapshot() }
+        }
     }
 
     private fun askSnapshot() {

@@ -200,4 +200,31 @@ class LiveTest {
         assertEquals(listOf("here"), s.wires[0].asks())
         assertEquals(1, s.wires.size)
     }
+
+    /** The same case as in live.test.ts. */
+    @Test fun `after a longer look away nothing old is shown as the present`() = runTest {
+        val s = Setup(this)
+        s.wires[0].say(snapshot)
+        fun away(ms: Long) { s.shown = false; s.live.looked(); s.slept += ms; s.live.looked(); s.shown = true; s.live.looked() }
+        away(5_000)
+        assertEquals("five seconds are a short look", listOf("here"), s.wires[0].asks())
+        assertFalse(s.live.page.needSnapshot)
+        away(6_000)
+        assertEquals(listOf("here", "here", "need_snapshot"), s.wires[0].asks())
+        assertEquals(1, s.wires.size)
+        assertTrue(s.live.page.needSnapshot)
+        s.wires[0].say(snapshot.copy(seq = 2))
+        assertFalse(s.live.page.needSnapshot)
+        away(0)
+        assertEquals("the next short one counts for itself", 4, s.wires[0].sent.size)
+    }
+
+    @Test fun `a machine that does not answer after the sleep is lost`() = runTest {
+        val s = Setup(this)
+        s.wires[0].say(snapshot)
+        s.shown = false; s.live.looked(); s.slept = 30_000; s.shown = true; s.live.looked()
+        s.pass(5_000)
+        assertEquals(1, s.wires[0].closed)
+        assertTrue(s.live.page.needSnapshot)
+    }
 }

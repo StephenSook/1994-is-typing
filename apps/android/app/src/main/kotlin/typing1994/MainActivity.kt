@@ -63,9 +63,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         parts.open = true
-        parts.line.inFront(true)
         LiveUpdate.seen(this)
+        // First the book of now, and only then the question what an undo would take from it.
         parts.line.look()
+        parts.line.inFront(true)
     }
 
     override fun onStop() {

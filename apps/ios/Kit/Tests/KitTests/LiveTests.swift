@@ -213,4 +213,35 @@ import Testing
     await live.look(true)
     #expect(s.sent == [Self.here] && seen.sockets.count == 1)
   }
+  /// The same case as in live.test.ts.
+  @Test func after_a_longer_look_away_nothing_old_is_shown_as_the_present() async {
+    let live = await open(), s = seen.sockets[0]
+    s.say(Self.snapshot)
+    s.sent = []
+    await live.look(false)
+    timers.now += 4
+    await live.look(false)
+    timers.now += 1
+    await live.look(true)
+    #expect(s.sent == [Self.here] && !live.page.needSnapshot, "five seconds are a short look")
+    await live.look(false)
+    timers.now += 6
+    await live.look(true)
+    #expect(s.sent == [Self.here, Self.here, Self.ask] && seen.sockets.count == 1 && live.page.needSnapshot)
+    s.say(Self.snapshot.at(2))
+    #expect(!live.page.needSnapshot)
+    // The next short one counts for itself.
+    await live.look(false)
+    await live.look(true)
+    #expect(s.sent.count == 4 && !live.page.needSnapshot)
+  }
+  @Test func a_machine_that_does_not_answer_after_the_sleep_is_lost() async {
+    let live = await open(), s = seen.sockets[0]
+    s.say(Self.snapshot)
+    await live.look(false)
+    timers.now += 30
+    await live.look(true)
+    await timers.last(5).run()
+    #expect(s.closed == 1 && live.page.needSnapshot)
+  }
 }

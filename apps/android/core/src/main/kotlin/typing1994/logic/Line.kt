@@ -586,7 +586,13 @@ class Line(
         check(state.value.page != null && state.value.link != Link.Ended && !deleting) { "No shop" }
         stopUndo()
         // The book as this phone knows it now. It can have moved since the last question.
-        val wait = UndoWait(jobId, scope, now, ask = { client.previewUndo(jobId, state.value.page?.headRev ?: 0) }, ring = { quietly { client.wake() } })
+        val wait = UndoWait(jobId, scope, now, ask = {
+            val page = state.value.page
+            // A new picture is on its way. The head of the old one brings nothing, so the next question waits for it. Without a line the old
+            // head is the best that there is.
+            if (page != null && page.needSnapshot && page.seq > 0) throw Refusal(null, 409, Refusal.Word.BookMoved)
+            client.previewUndo(jobId, page?.headRev ?: 0)
+        }, ring = { quietly { client.wake() } })
         undoing = wait
         wait.look(front)
         return try { wait.value() } finally { if (undoing === wait) undoing = null }

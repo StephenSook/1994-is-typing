@@ -12,6 +12,8 @@ import Foundation
 @MainActor public final class Live {
   /// AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there.
   public static let hereEvery: TimeInterval = 20, lostAfter: TimeInterval = 45
+  /// After a longer absence what was known is old, also when the socket still looks well.
+  static let shortLook: TimeInterval = 5
 
   public private(set) var page: Page
   public private(set) var badMessages = 0
@@ -22,6 +24,8 @@ import Foundation
   private var closed = false, seen: Bool
   /// Hidden with no socket: wait until somebody looks.
   private var resting = false
+  /// Since when nobody looks.
+  private var away: Date?
   private var askedFullScreen = false
   private var failures = 0, generation = 0
   private var cancel: Cancel?, cancelConnect: Cancel?, cancelHere: Cancel?
@@ -84,11 +88,22 @@ import Foundation
   /// Is the app on the screen? A hidden app says nothing and does not come back by itself, so the machine may sleep.
   public func look(_ now: Bool) async {
     seen = now
-    if closed || !now { return }
+    if closed { return }
+    guard now else { return away = away ?? clock.now() }
+    let slept = away.map { clock.now().timeIntervalSince($0) > Self.shortLook } ?? false
+    away = nil
     if resting {
       failures = 0
       await open()
-    } else if page.seq > 0, send(.here) { sayHere() }
+    } else if page.seq > 0, send(.here) {
+      sayHere()
+      guard slept else { return }
+      // Nothing old is shown as the present until the machine has told it all again.
+      var old = page
+      old.needSnapshot = true
+      update(old)
+      askSnapshot()
+    }
   }
 
   /// false = it did not go out. A dead line starts again by itself.
