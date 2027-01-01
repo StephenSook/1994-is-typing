@@ -90,6 +90,7 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - A 401 or a 410 ends the shop, also at the preview of an undo. The call that wakes the machine hears it too. Only the calls around an invitation are left out. A late one from the session before ends nothing.
 - When the network goes, or the line was silent for 25 seconds, plain Saved goes at once. Only the answer to a question from after that brings it back. This holds when the phone slept with its timers: the old line is given up before anything is drawn.
 - A record that is being changed is read again by itself when the right is back. No answer: again with the growing wait. A no: only with Save.
+- After a no the app does not say that the connection is lost. Where an entry, an open record or found records stood, it says that the details can no longer be shown. An empty form says nothing.
 - A record that is being changed loses its values with them. Its key, its version and the boxes that the person touched stay, and Save reads the record again first.
 - What was typed waits after a 401 for the same person. It goes when another person signs in. A guest is the session itself, so a guest who opens a new shop is another person, and the app asks before anything goes.
 - **No value of the shop is ever written to the disk.** The phone keeps the version, the state and the time of the proof. So a restart reads the receipt again, and a full disk leaves nothing behind.
@@ -100,7 +101,27 @@ Two limits, accepted:
 - A doubt ("could not tell") that a full phone could not write down is lost when the app is closed. "Saved at" stays true by its time.
 - On the lock screen the app does not say Saved without an answer of the shop. While the app is closed nobody asks, so the lock screen says Saved only after the app was opened again. There is no push from the server yet.
 
-`RightsTests` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTests` holds what may confirm the right, `PersonTests` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTests` holds the class alone. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
+`RightsTests` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTests` holds what may confirm the right, `BackTests` holds the phone that comes back from no network, a sleep or a no, `PersonTests` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTests` holds the class alone. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
+
+### What a no of the shop does
+
+408, 429 and 5xx are no answer, and so is a 404, a lost network and an answer that nobody can read. They change nothing that is known. What the app asked by itself goes out again with the growing wait. After a tap on a search the person reads that it did not work.
+
+| Call | 401, 410 | 403 | 422 |
+|---|---|---|---|
+| `door` | Ends the shop | Hides the shop's values. The next try at the door waits longer each time | Like 403 |
+| `read_job` | Ends the shop | Hides the values and gives the line up. Asked again with the growing wait | Like 403 |
+| `find_records`: a search or a scan | Ends the shop | Hides the values and gives the line up. Asked again only with a tap | Too wide or too large: says so and hides nothing. Any other: like 403 |
+| `find_records`: the record being changed, by itself | Ends the shop | Like a search, and after that only Save reads it | Like a search |
+| `find_records`: the other change beside "Keep mine" | Ends the shop | Like a search | Like a search |
+| `preview_undo` | Ends the shop | Only this undo ends, and says why | Like 403 |
+| `request_undo`, `keep_mine` | Ends the shop | Only this wish is refused | Like 403 |
+| `add_job` | Ends the shop, and the entry waits for the person | This entry is refused with its code. When an earlier try may have arrived, the phone says that it does not know | Like 403 |
+| `wake` | Ends the shop | Nothing | Nothing |
+| `open_guest_shop`, `join_guest_shop` | No shop is ended. The person reads that it did not work | The same | The same |
+| `end_guest_shop`, `end_guest_session` | Counts as done | The person reads that it did not work, and nothing is deleted | Like 403 |
+
+A late answer to a question of the session before does none of this.
 
 ### One story, one answer
 
