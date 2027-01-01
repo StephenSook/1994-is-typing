@@ -52,10 +52,9 @@ class RightsTest {
         println(sum)
         assertTrue(sum + bad.map { (what, seeds) -> "\n$what: ${seeds.size} runs, seeds ${seeds.take(12)}" }.joinToString(""), bad.isEmpty())
         if (runs < 300) return
-        for (what in listOf("saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "damaged", "another state beside a damaged receipt", "unreadable"))
+        for (what in listOf("saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "asked before an answer", "said on the line", "another state in an answer", "damaged", "another state beside a damaged receipt", "unreadable",
+            "another person in the same shop", "picture of lower rights", "a no", "a no with the door under way", "values shown", "values hidden"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
-        // About one walk in a hundred has it. The stories have it each time.
-        if (runs >= 3000) assertTrue("never happened: asked before an answer", (seen["asked before an answer"] ?: 0) > 0 && (seen["late against saved"] ?: 0) > 0)
     }
 }
 
@@ -73,10 +72,13 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         val asks = mutableMapOf<String, Pair<Vals, String?>>()
         val over = mutableMapOf<String, String>()
     }
-    /** What the phone heard of one entry: the highest version, every state that was named under it, and if a receipt came with it that can be read. */
-    private class Heard(val version: Long, val states: MutableSet<JobState> = mutableSetOf(), var proof: Boolean = false)
-    private class Socket(val ears: Ears, val fuse: Fuse) : Wire {
+    /** What the phone heard of one entry: the highest version, every state that was named under it, and if an answer of read_job proves it that nothing has
+     *  disturbed since its question. */
+    private class Heard(val version: Long = 0, val states: MutableSet<JobState> = mutableSetOf(), var proof: Boolean = false)
+    private class Socket(val ears: Ears, val fuse: Fuse, /** The number of the way to the door that it came from. */ val from: Int) : Wire {
         var closed = false
+        /** It had a picture that counts. */
+        var pictured = false
         var seq = 0L
         override fun send(text: String) = !closed && !fuse.dead
         override fun close() { closed = true }
@@ -89,6 +91,12 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
     /** The disk has dice of its own, so the other steps of a walk stay as they were. */
     private val mishaps = Dice(seed xor 0x1994)
     private val spoils = Dice(seed xor 0x2027)
+    private val denying = Dice(seed xor 0x403)
+    private val living = Dice(seed xor 0x94)
+    /** The end of the walk, when nothing is damaged any more. */
+    private var calm = false
+    /** The last steps of the walk. Every question gets its answer now. */
+    private var ending = false
     private var steps = 0
     private var broken: String? = null
     private var counter = 0
@@ -100,6 +108,7 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
     private lateinit var scope: CoroutineScope
     private lateinit var db: Db
     private lateinit var line: Line
+    private lateinit var session: Session
     private lateinit var phone: PhoneModel
     private var socket: Socket? = null
     private var held = mutableListOf<CompletableDeferred<Unit>>()
@@ -113,15 +122,30 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
     private val heard = mutableMapOf<String, Heard>()
     private var rights = 0L
     private var last = 0L to 0L
-    /** How many pictures counted. An answer to a question from before the newest one proves nothing. */
+    /** How often something disturbed every entry, and one of them. An answer to a question from before that proves nothing. */
     private var shown = 0
+    private val told = mutableMapOf<String, Int>()
+    /** The undos that took the proof of their entry away already, each with its version. */
+    private val undos = mutableMapOf<String, Long>()
+    /**
+     * Every question and every way to the door has a number, and so has every no of the shop. Only what has a higher one than the last no confirms
+     * the right to see, and it does so for half a minute.
+     */
+    private var order = 0
+    private val noes = mutableMapOf<String?, Int>()
+    private val no get() = noes[who] ?: 0
+    private var allowed: Long? = null
+    private var denies = false
+    private var doors = 0
     private val pictures = mutableListOf<Pair<String, Snapshot>>()
     private val answers = mutableMapOf<String, MutableList<Pair<JobInSnapshot, Long>>>()
     private val previews = mutableMapOf<String, String>()
     private val here get() = line.news.value.shopId
-    /** The shop that the numbers above are about. An answer to a join can come later than the step that asked for it. */
+    /** The person in the shop. Another one in the same shop has other rights. */
+    private val who get() = session.withKey()?.guestCredential
+    /** The person that the numbers above are about. An answer to a join can come later than the step that asked for it. */
     private var about: String? = null
-    private fun moved() { if (here != about) { about = here; heard.clear(); rights = 0; last = 0L to 0L } }
+    private fun moved() { who.let { if (it != about) { about = it; heard.clear(); rights = 0; last = 0L to 0L; allowed = null; undos.clear() } } }
     private val mine get() = line.news.value.mine
 
     fun clear() { fuse.blow(); scope.cancel(); clock.runCurrent(); db.close(); context.deleteDatabase(file) }
@@ -144,10 +168,11 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         db.dead = { fuse.dead }
         db.fails = { !fuse.dead && stumble?.let { left -> stumble = if (left > 0) left - 1 else null; left == 0 }.also { if (it == true) { saw("failed write"); shaky = true; say("the disk fails") } } == true }
         val keys = object : Safe { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed; override fun forget() = Unit }
+        session = Session(db, keys, { now }, db::store, ::number, CUSTOMER)
         line = Line(
-            Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(db, keys, { now }, db::store, ::number, CUSTOMER), CUSTOMER, SCCV, scope,
+            Addresses("https://db.example.org", "k", "https://gate.example.org"), session, CUSTOMER, SCCV, scope,
             { _, url, _, body -> called(url.substringAfterLast('/'), Contract.json.parseToJsonElement(body ?: "null") as? JsonObject ?: JsonObject(emptyMap()), fuse) },
-            { _, _, ears -> Socket(ears, fuse).also { if (!fuse.dead) socket = it } }, { now }, ::number, disk = hands,
+            { _, words, ears -> Socket(ears, fuse, words.firstNotNullOf { KEY.find(it) }.groupValues[1].toInt()).also { if (!fuse.dead) socket = it } }, { now }, ::number, disk = hands,
         )
         phone = PhoneModel(line, CUSTOMER, SCCV, scope, ::number)
         line.setOnline(true)
@@ -160,36 +185,49 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
 
     // ---------- the shop ----------
 
-    /** How many answers the phone took in about each entry. Like a picture, each of them makes an answer that is still on its way worthless. */
-    private val told = mutableMapOf<String, Int>()
     private suspend fun called(name: String, ask: JsonObject, fuse: Fuse): Reply {
         if (fuse.dead) throw IOException("dead")
         // The shop that the question names. The phone can be in another one by the time that it gets here.
         val at = ((ask["shop_id"] ?: (ask["job"] as? JsonObject)?.get("shopId")) as? JsonPrimitive)?.contentOrNull ?: here
-        val answer = answer(name, ask, at)
-        val id = answer.said?.first?.id
-        val (before, under) = (shown to told[id]) to rights
+        moved()
+        // The key in the question says who asks. The phone can have changed the shop since it was written.
+        val (began, asked, person) = Triple(++order, now, (ask["guest_credential"] as? JsonPrimitive)?.contentOrNull ?: who)
+        if (name == "door" && denying.chance(30) && !ending) {
+            // The shop can say no to something else before the door has answered.
+            doors++
+            CompletableDeferred<Unit>().also { held += it }.await()
+            doors--
+            if (fuse.dead) throw IOException("dead")
+        }
+        if (name == "find_records" && denies) {
+            denies = false
+            saw(if (doors > 0) "a no with the door under way" else "a no"); say("no")
+            if (person == who) { noes[who] = ++order; allowed = null }
+            return Reply(403, "{}")
+        }
+        val answer = answer(name, ask, at, began)
+        val (job, under) = answer.said ?: (null to 0L)
+        val before = shown to told[job?.id]
         if (holds && dice.chance(50)) {
             saw("late answer")
             CompletableDeferred<Unit>().also { held += it }.await()
             if (fuse.dead) throw IOException("dead")
         }
-        if (before != shown to told[id]) {
-            saw(if (name != "read_job") "sent before a newer word" else if (before.first != shown) "asked before a picture" else "asked before an answer")
-            // It can take Saved away and never gives it: its version counts, and its receipt proves nothing.
-            answer.said?.let { (job, its) ->
-                val known = heard[job.id]
-                if (at == here && !fuse.dead && its >= rights && (known == null || job.stateVersion > known.version || job.stateVersion == known.version && known.states.any { it != job.state })) {
-                    if (line.news.value.said(job.id).status.say == Say.Saved) saw("late against saved")
-                    told.merge(job.id, 1, Int::plus)
-                }
-                if (at == here && !fuse.dead) hear(listOf(job.copy(receipt = null)), its)
-            }
-        }
-        else answer.said?.let { (job, its) -> if (at == here && !fuse.dead) { if (its >= rights && under == rights) told.merge(job.id, 1, Int::plus); hear(listOf(job), its) } }
+        if (job == null || person != who || fuse.dead) return Reply(answer.status, answer.text)
+        val isLate = before != shown to told[job.id] || now - asked >= Times.QUESTION_LIMIT
+        if (isLate) saw(if (name != "read_job") "sent before a newer word" else if (before.first != shown) "asked before a picture" else "asked before an answer")
+        val known = heard[job.id]
+        if (isLate && job.stateVersion == known?.version && known.states != setOf(job.state) && line.news.value.said(job.id).status.say == Say.Saved) saw("late against saved")
+        val old = under < rights
+        val raises = rights > 0 && under > rights
+        if (under > rights) { rights = under; allowed = null }
+        hint(job)
+        if (name != "read_job") return Reply(answer.status, answer.text)
+        if (!old && began > no && now - asked < Times.QUESTION_LIMIT) allowed = maxOf(allowed ?: asked, asked)
+        if (!isLate && !old && !raises && job.stateVersion >= (known?.version ?: 0) && job.receiptTooLarge != true && (job.state != JobState.Saved || job.receipt != null)) heard.getValue(job.id).proof = true
         return Reply(answer.status, answer.text)
     }
-    private fun answer(name: String, ask: JsonObject, at: String?): Answer {
+    private fun answer(name: String, ask: JsonObject, at: String?, began: Int): Answer {
         fun text(key: String) = (ask[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
         fun of(whole: Pair<JobInSnapshot, Long>?): Answer {
             val said = whole?.let { (job, under) -> spoilt(job) to under } ?: return Answer("null")
@@ -198,8 +236,13 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         }
         val ends = Instant.ofEpochMilli(START).plusSeconds(90_000).toString()
         when (name) {
-            "open_guest_shop", "join_guest_shop" -> shops.keys.first { it != at }.let { return Answer("""{"shopId":"$it","guestCredential":"only-for-this-test-$it","endsAt":"$ends"}""") }
-            "door" -> return Answer("""{"source":"aws","url":"wss://machine.example/live","token":"only-for-this-test","port":8080,"endsAt":"$ends","sees":"everything"}""")
+            "open_guest_shop", "join_guest_shop" -> {
+                val same = name == "join_guest_shop" && here != null && denying.chance(40)
+                if (same) saw("another person in the same shop")
+                val to = if (same) here else shops.keys.first { it != here }
+                return Answer("""{"shopId":"$to","guestCredential":"only-for-this-test-$began-$to","endsAt":"$ends"}""")
+            }
+            "door" -> return Answer("""{"source":"aws","url":"wss://machine.example/live","token":"only-for-this-test-$began","port":8080,"endsAt":"$ends","sees":"everything"}""")
             "wake" -> return Answer("""{"state":"starting"}""", status = 202)
         }
         val shop = shops[at] ?: return Answer("{}")
@@ -233,7 +276,9 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
             "read_job" -> {
                 val old = one(answers[text("job_id")].orEmpty())
                 if (old != null && dice.chance(25)) { saw("old answer"); return of(old) }
-                return of(said(text("job_id"), shop))
+                val job = said(text("job_id"), shop)
+                if (job != null && !calm && job.first.stateVersion > 1 && living.chance(10)) { saw("another state in an answer"); return of(another(job.first) to job.second) }
+                return of(job)
             }
             "find_records" -> {
                 val row = RecordRow(8, "customer", "23", 1, "0".repeat(64), mapOf("name" to "MARIA", "address" to "SECRET-${at!!.take(4)}-r${shop.rights}-"), "0".repeat(64))
@@ -252,7 +297,8 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
     }
     /** What the shop says of it now, for the rights of now. A Saved has its receipt, and the receipt names the rights it was made for. */
     private fun said(id: String, shop: Shop): Pair<JobInSnapshot, Long>? = shop.jobs[id]?.let { full(it, shop) to shop.rights }
-    private fun full(job: JobInSnapshot, shop: Shop): JobInSnapshot {
+    private fun full(whole: JobInSnapshot, shop: Shop): JobInSnapshot {
+        val job = if (whole.kind == JobKind.Undo) whole.copy(targetJobId = shop.over[whole.id]) else whole
         if (job.state != JobState.Saved) return job
         val (words, edits) = shop.asks[job.id] ?: (emptyMap<String, String>() to null)
         val key = edits ?: "7"
@@ -283,33 +329,64 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
 
     // ---------- what the phone hears ----------
 
-    private fun hear(jobs: List<JobInSnapshot>, under: Long) {
-        moved()
-        if (under < rights) return
-        rights = under
-        for (job in jobs) {
-            val one = heard[job.id]?.takeIf { it.version >= job.stateVersion } ?: Heard(job.stateVersion).also { heard[job.id] = it }
-            if (job.stateVersion == one.version) { one.states += job.state; if (job.receipt != null) one.proof = true }
+    /** One word about an entry, wherever it came from. It proves nothing. */
+    private fun hint(job: JobInSnapshot) {
+        val known = heard[job.id] ?: Heard()
+        if (job.stateVersion > known.version || job.stateVersion == known.version && job.state !in known.states) {
+            heard[job.id] = (if (job.stateVersion > known.version) Heard(job.stateVersion) else known).also { it.states += job.state; it.proof = false }
+            told.merge(job.id, 1, Int::plus)
         }
+        val target = job.targetJobId.takeIf { job.kind == JobKind.Undo && job.state == JobState.Saved && job.stateVersion > (undos[job.id] ?: 0) } ?: return
+        undos[job.id] = job.stateVersion
+        heard[target]?.proof = false
+        told.merge(target, 1, Int::plus)
     }
     /** The receipt is too large, or it is missing. The state and its version can still be read. */
-    private fun spoilt(job: JobInSnapshot) = if (job.receipt == null || !spoils.chance(8)) job else { saw("damaged"); job.copy(receipt = null, receiptTooLarge = true.takeIf { spoils.chance(50) }) }
-    private fun picture(at: String, whole: Snapshot, last: Boolean = false) {
-        val shot = if (last) whole else whole.copy(jobs = whole.jobs.map(::spoilt))
+    private fun spoilt(job: JobInSnapshot) = if (job.receipt == null || calm || !spoils.chance(8)) job else { saw("damaged"); job.copy(receipt = null, receiptTooLarge = true.takeIf { spoils.chance(50) }) }
+    private fun picture(at: String, whole: Snapshot) {
         val to = socket?.takeIf { !it.closed && at == here } ?: return
         moved()
-        if (shot.rightsVersion >= rights && shot.eventNo >= this.last.second && shot.headRev >= this.last.first) { this.last = shot.headRev to shot.eventNo; shown++; hear(shot.jobs, shot.rightsVersion) }
+        val shot = whole.copy(jobs = whole.jobs.map(::spoilt))
+        val low = shot.rightsVersion < rights
+        if (!low && shot.eventNo >= last.second && shot.headRev >= last.first) {
+            if (shot.rightsVersion > rights) { rights = shot.rightsVersion; allowed = null }
+            last = shot.headRev to shot.eventNo
+            shown++
+            shot.jobs.forEach(::hint)
+            if (to.from > no) allowed = now
+            to.pictured = true
+        }
         say("picture r${shot.rightsVersion} ${shot.jobs.map { "${it.id.take(4)} ${it.state} ${it.stateVersion}" }}")
         to.ears.message(Contract.json.encodeToString(Snapshot.serializer(), shot.copy(seq = ++to.seq)))
         rest()
+        if (low) { saw("picture of lower rights"); if (!to.closed) fail("G a line that brought lower rights stays") }
+    }
+    /** Something else under the same version. */
+    private fun another(job: JobInSnapshot) = JobInSnapshot(job.id, job.kind, if (job.state == JobState.Saved) JobState.Undone else JobState.Refused, job.stateVersion, receiptTooLarge = true.takeIf { spoils.chance(50) })
+    /** The phone has the newest picture, and the line says what happens next. */
+    private fun says(at: String, shop: Shop) {
+        val to = socket?.takeIf { !it.closed && it.pictured } ?: return
+        if (last != shop.head to shop.eventNo || line.news.value.page?.needSnapshot != false) return
+        val before = shop.jobs.toMap()
+        moves(shop)
+        last = shop.head to shop.eventNo
+        for (job in shop.jobs.values.filter { it != before[it.id] }.map { full(it, shop) }) {
+            saw("said on the line")
+            hint(job)
+            if (to.from > no) allowed = now
+            to.ears.message(Contract.json.encodeToString(JobSaid.serializer(), JobSaid(at, 7, ++to.seq, "job", job.id, job.kind, job.state, job.stateVersion, shop.head, receipt = job.receipt, targetJobId = job.targetJobId)))
+            rest()
+        }
     }
     private fun now(at: String): Snapshot = shops.getValue(at).let { shop -> Snapshot(at, 7, 0, "snapshot", shop.head, shop.eventNo, shop.rights, Power.On, false, shop.jobs.values.map { full(it, shop) }) }
-    private fun shows(at: String, last: Boolean = false) { val shot = now(at); pictures += at to shot; picture(at, shot, last) }
+    private fun shows(at: String) { val shot = now(at); pictures += at to shot; picture(at, shot) }
 
     /** After a start on a disk that had failed: of every entry the phone knows what it could write, and no more. */
     private fun kept() {
         heard.clear()
-        for (entry in mine) entry.mark?.let { heard[entry.id] = Heard(it.version, if (it.torn) mutableSetOf(JobState.Saved, JobState.Undone) else listOfNotNull(it.state).toMutableSet(), entry.last?.state == JobState.Saved) }
+        for (entry in mine) entry.facts?.let { heard[entry.id] = Heard(it.version, if (it.doubt == Facts.Doubt.Torn) mutableSetOf(JobState.Saved, JobState.Undone) else listOfNotNull(it.state).toMutableSet(), it.proven != null) }
+        undos.clear()
+        undos += session.operations(here)
     }
 
     // ---------- the walk ----------
@@ -333,7 +410,9 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         val at = here ?: return
         val shop = shops.getValue(at)
         // Nobody can read it, so it can have been about any entry.
-        socket?.takeIf { !it.closed && spoils.chance(5) }?.let { saw("unreadable"); say("unreadable"); shown++; it.ears.message("{") }
+        socket?.takeIf { !it.closed && spoils.chance(5) }?.let { saw("unreadable"); say("unreadable"); shown++; for (one in heard.values) one.proof = false; it.ears.message("{") }
+        if (denying.chance(8)) { denies = true; does { phone.find("NOBODY") }; denies = false; return }
+        if (living.chance(30)) says(at, shop)
         when (dice.roll(18)) {
             0, 1 -> writes()
             2 -> changes()
@@ -353,12 +432,13 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
                 val job = one(shot.jobs) ?: return
                 if (job.stateVersion == 1L) return
                 saw("torn")
-                val other = JobInSnapshot(job.id, job.kind, if (job.state == JobState.Saved) JobState.Undone else JobState.Refused, job.stateVersion, receiptTooLarge = true.takeIf { spoils.chance(50) })
+                val other = another(job)
                 if (other.receiptTooLarge == true) saw("another state beside a damaged receipt")
                 picture(at, shot.copy(jobs = shot.jobs.map { if (it.id == job.id) other else it }))
             }
             11, 12 -> {
                 saw("restart"); say("restart")
+                allowed = null
                 phone.hold()
                 fuse.blow()
                 for (one in held) one.complete(Unit)
@@ -369,7 +449,7 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
                 // What was heard and could not be written is known to nobody after this. Nothing that the rights forbade is left all the same.
                 if (shaky) {
                     kept()
-                    rights = minOf(rights, Session(db, NO_KEYS, { now }, db::store, ::number, CUSTOMER).rights(at))
+                    rights = minOf(rights, session.rights(at))
                     shaky = false
                 }
                 if (dice.chance(70)) shows(at)
@@ -417,29 +497,36 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
     // ---------- what always holds ----------
 
     private fun old(text: String, kind: String): Boolean = here?.let { at -> (1 until rights).any { "$kind-${at.take(4)}-r$it-" in text } } ?: false
+    /** Somebody has the list open, so the phone asks about its rows. */
+    private fun looks() { for (entry in mine) line.shows(entry.id, true); rest() }
     private fun check() {
         moved()
+        looks()
         val news = line.news.value
+        saw(if (news.mayShow) "values shown" else "values hidden")
+        if (news.mayShow && allowed.let { it == null || now - it >= Times.HIDE_VALUES_AFTER }) { say("allowed $allowed now $now no $no"); fail("G the shop's values stand there, and nothing confirmed the right to see them") }
         for (entry in mine) {
+            val its = heard[entry.id]
+            if (news.said(entry.id).status.say == Say.Undone && (its?.states != setOf(JobState.Undone) || !its.proof)) fail("A it says undone, and nothing proves it")
             if (news.said(entry.id).status.say == Say.Saved) {
                 saw("saved")
                 if (heard[entry.id]?.states != setOf(JobState.Saved)) fail("A it says saved, and the newest word is ${heard[entry.id]?.states}")
-                if (heard[entry.id]?.proof != true) fail("A it says saved, and no receipt came with the newest word")
+                if (heard[entry.id]?.proof != true) fail("A it says saved, and no answer proves the newest word")
             }
             // A version that nobody named may not be in the book.
-            if ((entry.mark?.version ?: 0) > (heard[entry.id]?.version ?: 0)) fail("F the phone keeps a version that no word of now named")
-            for (job in listOf(news.job(entry.id), news.answers[entry.id], news.page?.jobs?.get(entry.id))) if (old(job?.receipt?.device.orEmpty(), "DEVICE")) fail("B a receipt of older rights is shown")
+            if ((entry.facts?.version ?: 0) > (heard[entry.id]?.version ?: 0)) fail("F the phone keeps a version that no word of now named")
+            if (old(news.copy(mayShow = true).receipt(entry.id)?.device.orEmpty(), "DEVICE")) fail("B a receipt of older rights is shown")
             if (old(entry.record?.values?.values.orEmpty().joinToString(), "SECRET")) fail("B a record of older rights is kept")
         }
         if (old((phone.draft.values.values + phone.draft.row?.values?.values.orEmpty()).joinToString(), "SECRET")) fail("B a box of older rights stands in the form")
         if (old(phone.preview?.gone.orEmpty().mapNotNull { it.before }.flatMap { it.values }.joinToString(), "SECRET")) fail("B a preview of older rights is open")
         val disk = context.getDatabasePath(file).readBytes().toString(Charsets.ISO_8859_1)
         if ("DEVICE-" in disk) fail("B a receipt is on the disk")
-        // When the disk failed the words can still be there. Then the mark says that they may never be shown, and it is gone.
-        if (old(disk, "SECRET") && db.mayShow) fail("B a record of older rights is on the disk and may be shown")
+        if ("SECRET-" in disk) fail("B something of a record is on the disk")
     }
     /** At the end a newer version comes for every entry, and every one of them counts. */
     private fun ends() {
+        ending = true
         holds = false
         stumble = null
         for (one in held) one.complete(Unit)
@@ -454,14 +541,17 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         shop.head++
         shop.eventNo++
         steps++
-        shows(at, last = true)
+        calm = true
+        shows(at)
+        // An entry that was kept in the last step is in the list too.
+        looks()
         // An entry that is asked about waits for an answer, and the shop can give an old one first.
-        for (i in 0 until 8) if (mine.any { line.news.value.said(it.id).status.say == Say.Refreshing }) { clock.advanceTimeBy(20_000); rest() }
+        for (i in 0 until 40) if (mine.any { line.news.value.said(it.id).status.say in setOf(Say.Refreshing, Say.Checking) }) { clock.advanceTimeBy(20_000); rest() }
         for (entry in mine) if (shop.jobs[entry.id] != null && entry.kind != JobKind.Undo) line.news.value.said(entry.id).status.say.let { if (it != Say.Saved) fail("D a newer Saved does not count, it says $it") }
         check()
     }
     private companion object {
         const val FILE = "CVBCLIEN.DBF"
-        val NO_KEYS = object : Safe { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed; override fun forget() = Unit }
+        val KEY = Regex("only-for-this-test-([0-9]+)")
     }
 }
