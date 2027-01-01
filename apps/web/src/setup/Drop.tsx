@@ -1,9 +1,9 @@
 import { useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 
-interface Props { title: string; note: string; choose: string; folder?: boolean; onFiles: (list: FileList) => void; onDrop: (data: DataTransfer) => void; children: ReactNode }
+interface Props { title: string; note: string; choose: string; folder?: boolean; onFiles: (list: FileList) => void; onDrop: (data: DataTransfer) => void; children: ReactNode; more?: ReactNode }
 
 /** One place to drop into, which is also a normal button. */
-export function Drop({ title, note, choose, folder, onFiles, onDrop, children }: Props) {
+export function Drop({ title, note, choose, folder, onFiles, onDrop, children, more }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -16,6 +16,7 @@ export function Drop({ title, note, choose, folder, onFiles, onDrop, children }:
       <input ref={input} type="file" hidden {...(folder ? { webkitdirectory: '' } : { accept: '.txt,.asc,.prn,.bin,.scr,text/plain' })}
         onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ''; }} />
       <div className="said" role="status">{children}</div>
+      {more}
     </div>
   );
 }
