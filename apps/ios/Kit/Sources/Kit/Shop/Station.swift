@@ -89,6 +89,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   @ObservationIgnored private var seen = true
   /// See Storage: what began before "delete everything" writes nothing after it.
   @ObservationIgnored private var life = 0
+  /// Goes up with every sign-in and every shop. An answer from the session before is about somebody else, also in the same shop.
+  @ObservationIgnored private var session = 0
   /// Goes up whenever this phone goes into a shop or out of one, when its shop is over, and when this person may see more or less than before.
   /// Everything that waited for an answer meanwhile belongs to the time before, so it looks here first and then does nothing.
   public private(set) var turn = 0
@@ -180,6 +182,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     for i in mine.indices { mine[i].letGo() }
     for run in onLetGo { run() }
   }
+  /// The old screen, while it may be shown.
+  public var screen: ScreenState? { mayShow ? page?.screen : nil }
   /// The receipt of an entry, while it may be shown.
   public func receipt(_ id: String) -> ReceiptView? { mayShow ? job(id)?.receipt : nil }
   /// The shop said no to a question. What it gave goes at once, and what was asked before is from before the no.
@@ -371,14 +375,14 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
 
   private func door() async throws -> DoorAnswer {
-    let turn = turn
+    let (turn, session) = (turn, session)
     lineBegan = began()
     do {
       let answer = try await backend!.door()
       if turn == self.turn { failures = 0 }
       return answer
     } catch {
-      if turn == self.turn {
+      if turn == self.turn, session == self.session {
         // A slow failure from before the end does not open the shop again.
         let status = (error as? ServerError)?.status ?? 0
         if Outcome.shopOver.contains(status) { end() } else if link != .ended {
@@ -510,7 +514,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     asking = [:]
     (live, outbox, page, answers, failed, line, loose, looked, askedAt, withheld) = (nil, nil, nil, [:], [:], [:], [], nil, nil, [])
     (gone, owed, again, mayLook, rights, wiped, wiping) = ([:], nil, [], nil, 0, 0, 0)
-    (right, mayShow, records) = (Right(), false, [:])
+    // The numbers go on, so nothing that began for the person before confirms anything for the next one.
+    session += 1
+    right = Right()
+    right.refuse(order)
+    (mayShow, records) = (false, [:])
     hides?()
     phone = PhoneState(offline: phone.offline)
   }
@@ -806,10 +814,15 @@ public struct Found: Sendable, Equatable, Identifiable {
   private let words = WordCount()
   /// How a job stands now. An answer to a question from before the newest word about it says nothing, so the question goes out again.
   private func readNow(_ backend: Backend, _ id: String, _ shopId: String, _ kind: JobKind?) async throws -> JobInSnapshot {
+    let session = session
     for _ in 0..<4 {
       let before = words.of(id), number = began(), asked = clock.steady()
       let said: JobInSnapshot
-      do { said = try await backend.readJob(id, shopId: shopId, kind: kind) } catch let error as Unclear {
+      do {
+        said = try await backend.readJob(id, shopId: shopId, kind: kind)
+        guard session == self.session else { throw Misuse.anotherShop }
+      } catch let error as Unclear {
+        guard session == self.session else { throw Misuse.anotherShop }
         if before != words.of(id) {
           if case .damaged(let job) = error { late(job, in: shopId) }
           continue
@@ -818,7 +831,7 @@ public struct Found: Sendable, Equatable, Identifiable {
         if error == .noSuchJob, shopId == shop?.shopId, link != .ended { await ended(id) }
         throw error
       } catch {
-        if shopId == shop?.shopId { heardNo(error) }
+        if session == self.session { heardNo(error) }
         throw error
       }
       if before == words.of(id) {
@@ -929,9 +942,9 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   public func find(_ formId: String, _ query: String) async throws -> [Found] {
     guard let backend, let shop else { throw Misuse.noShop }
-    let turn = turn, rows: [RecordRow]
+    let (turn, session) = (turn, session), rows: [RecordRow]
     do { rows = try await backend.findRecords(formId, query) } catch {
-      if shop.shopId == self.shop?.shopId { heardNo(error) }
+      if session == self.session { heardNo(error) }
       throw error
     }
     try since(turn)
@@ -979,7 +992,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func checkNow(_ id: String) async throws {
     guard let backend else { throw Misuse.noShop }
     var turn = turn
-    let at = shop?.shopId
+    let (at, session) = (shop?.shopId, session)
     // The book can change while the answer is on its way. Then the answer may be about the time before, and it is asked for again.
     for _ in 0..<4 {
       let before = words.of(id), number = began(), asked = clock.steady()
@@ -987,7 +1000,7 @@ public struct Found: Sendable, Equatable, Identifiable {
       var answer: JobInSnapshot
       do { answer = try await backend.readJob(id, kind: mine.first { $0.id == id }?.kind) } catch Unclear.noSuchJob {
         guard turn == self.turn else {
-          guard at == shop?.shopId, link != .ended else { return }
+          guard session == self.session, link != .ended else { return }
           turn = self.turn
           continue
         }
@@ -996,7 +1009,7 @@ public struct Found: Sendable, Equatable, Identifiable {
         await ended(id)
         throw Unclear.noSuchJob
       } catch Unclear.damaged(let said) {
-        guard let at, at == shop?.shopId, link != .ended else { return }
+        guard let at, session == self.session, link != .ended else { return }
         if turn != self.turn || before != words.of(id) {
           late(said, in: at)
           turn = self.turn
@@ -1005,11 +1018,11 @@ public struct Found: Sendable, Equatable, Identifiable {
         try keepFacts(said, in: at)
         throw Unclear.damaged(said)
       } catch {
-        if at == shop?.shopId { heardNo(error) }
+        if session == self.session { heardNo(error) }
         throw error
       }
       // It is an answer for somebody who could see something else. The number stays, and the question goes out again.
-      if turn != self.turn, at == shop?.shopId, link != .ended {
+      if turn != self.turn, session == self.session, link != .ended, let at {
         late(answer, in: at)
         turn = self.turn
         continue

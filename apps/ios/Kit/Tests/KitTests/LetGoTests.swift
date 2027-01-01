@@ -288,7 +288,7 @@ import Testing
       await two.station.again()
       await until { two.world.sockets.last!.closed == 0 }
       #expect(!two.station.mayShow, "the door alone says nothing")
-      two.world.snapshot(1, [two.good(id, version: 4)])
+      two.world.snapshot(9, [two.good(id, version: 4)])
       await until { two.station.mayShow }
       #expect(two.station.mayShow && !two.station.shows(found))
     }

@@ -114,7 +114,7 @@ struct SentRow: View {
 
   private var phase: LiveEvent.BoxPhase? { station.page?.boxes[entry.id]?[field.key] }
   private var typed: String {
-    guard let screen = station.page?.screen, let table = OldType.letters?.table(screen.table) else { return "" }
+    guard let screen = station.screen, let table = OldType.letters?.table(screen.table) else { return "" }
     return typedSoFar(screen, table, at: field.box.at)
   }
   /// What the receipt found in the file for this box. Only from a job that is saved.

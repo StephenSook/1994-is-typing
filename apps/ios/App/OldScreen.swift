@@ -73,7 +73,7 @@ struct OldScreenView: View {
   var body: some View {
     NavigationStack {
       GeometryReader { place in
-        if let screen = station.page?.screen {
+        if let screen = station.screen {
           let fit = min(place.size.width / CGFloat(screen.cols), place.size.height / CGFloat(screen.rows) / 2)
           let cell = large ? OldType.cell(max(10, fit * 2), dots: dots) : OldType.cell(fit, dots: dots, atMost: true)
           let box = station.page?.boxNow.flatMap { now in form.fields.first { $0.key == now.key }?.box.at }

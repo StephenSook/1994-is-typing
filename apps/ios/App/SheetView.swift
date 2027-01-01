@@ -55,7 +55,7 @@ struct SheetView: View {
   // MARK: The top
 
   @ViewBuilder private var strip: some View {
-    if let screen = station.page?.screen, station.sees, box == nil, height != .compact {
+    if let screen = station.screen, station.sees, box == nil, height != .compact {
       LiveStrip(screen: screen, target: station.page?.boxNow, form: form, open: openScreen)
     }
   }
@@ -177,7 +177,7 @@ struct FootNote: View {
       }
     }
     else if let why = Words.why(station.link) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
-    else if station.link == .opening || station.page?.screen == nil && station.sees, let since = station.askedAt {
+    else if station.link == .opening || station.screen == nil && station.sees, let since = station.askedAt {
       TimelineView(.periodic(from: since, by: 1)) { time in
         let seconds = Int(time.date.timeIntervalSince(since))
         line(Words.machine_starting + ". " + (seconds < 4 ? Words.writeNow : Words.soFar(count: seconds)))

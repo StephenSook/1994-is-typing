@@ -29,6 +29,7 @@ import Foundation
   /// When the machine last said a word.
   private var heardAt: TimeInterval = 0
   private var askedFullScreen = false
+  private var asksTheDoor = false
   /// This line has brought a picture.
   private var pictured = false
   private var failures = 0, generation = 0
@@ -52,9 +53,11 @@ import Foundation
     if page.seq > 0 { update(page.reconnected()) }
     resting = !seen
     if resting { return }
+    asksTheDoor = true
     do {
       let answer = try await door()
       if closed || id != generation { return }
+      asksTheDoor = false
       onDoor(answer)
       if closed { return }
       switch answer {
@@ -153,8 +156,10 @@ import Foundation
     let next = page.receive(event)
     if next == page { return }
     heardAt = clock.steady()
+    // It was made for the time before this person's rights changed. So it says nothing, and the machine behind it knows nothing newer.
+    if case .snapshot(let shot) = event.body, shot.rightsVersion < page.rights { return retry() }
     words.message(event)
-    if case .snapshot = event.body { pictured = true }
+    if case .snapshot = event.body, !next.needSnapshot { pictured = true }
     if pictured { onWord() }
     update(next)
     guard socket === current else { return }
@@ -172,9 +177,10 @@ import Foundation
   }
 
   func hide() { page.hide() }
-  /// The shop said no to something else, so this line counts no more. The next one begins with its own question at the door.
+  /// The shop said no to something else, so this line counts no more, and neither does one that the door is asked about now. The next one
+  /// begins with its own question at the door.
   func giveUp() {
-    if socket != nil { retry() }
+    if socket != nil || asksTheDoor { retry() }
   }
   /// This person may see more or less than before, so what they were shown goes.
   func letGo(_ answers: [String: JobInSnapshot]) { page = page.emptied(answers) }
@@ -218,7 +224,7 @@ import Foundation
     generation += 1
     for stop in [cancel, cancelAsk, cancelConnect, cancelHere] { stop?() }
     (cancel, cancelAsk, cancelConnect, cancelHere) = (nil, nil, nil, nil)
-    (askedFullScreen, pictured) = (false, false)
+    (askedFullScreen, pictured, asksTheDoor) = (false, false, false)
     let old = socket
     socket = nil
     old?.close()

@@ -27,7 +27,8 @@ public struct Page: Sendable, Equatable {
   public var power: Power?
   public var paused = false
   public var lineReason: String?
-  public var screen: ScreenState?
+  /// Not for the screens of the app: they ask Station, which knows if this person may see it now.
+  var screen: ScreenState?
   public var bytes: LiveEvent.Bytes?
   public var needSnapshot = true
   /// A word was lost or could not be placed, so nobody knows what it said, until the next picture. A new connection alone is no such doubt.
