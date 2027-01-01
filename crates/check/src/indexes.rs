@@ -113,9 +113,9 @@ pub struct NotInIndex {
     pub index: String,
     /// The key of the record that the program finds instead.
     pub same_as: String,
-    /// The boxes of the form that the index is made of. Who may not see one of them may not see this note. An empty list says
-    /// that no box shows what the index is made of.
-    pub boxes: Vec<String>,
+    /// Every box of the form that the index is made of. Who may not see one of them may not see this note. None when that is not
+    /// known, or when a part of the index has no box: then only the owner of the shop may see the note. Never an empty list.
+    pub boxes: Option<Vec<String>>,
 }
 
 /// `table` and the index of it are proven.
@@ -128,14 +128,20 @@ pub fn left_out(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Vec<
             Some((a, b)) => a == b,
             None => named.iter().all(|name| a.bytes.get(*name) == b.bytes.get(*name)),
         };
-        let shown = map.boxes.iter().filter(|b| table.file == map.file && named.contains(&&b.column));
-        let boxes: Vec<String> = shown.map(|b| b.key.clone()).collect();
+        let boxes = key.as_ref().filter(|_| table.file == map.file).and_then(|k| boxes_of(k, map));
         let there: BTreeSet<u32> = index.entries.iter().map(|(n, _)| *n).collect();
         for row in table.live().filter(|r| !there.contains(&r.number)) {
             let Some(holder) = table.live().find(|r| there.contains(&r.number) && same(r, row)) else { continue };
-            // A file can hold two such lists. The record is named once, with the boxes of both.
+            // A file can hold two such lists. The record is named once, with the boxes of both. What is not known stays so.
             if let Some(n) = all.iter_mut().find(|n: &&mut NotInIndex| n.key == row.key) {
-                n.boxes.extend(boxes.iter().filter(|b| !n.boxes.contains(b)).cloned().collect::<Vec<_>>());
+                n.boxes = n.boxes.take().zip(boxes.clone()).map(|(mut all, more)| {
+                    more.into_iter().for_each(|b| {
+                        if !all.contains(&b) {
+                            all.push(b)
+                        }
+                    });
+                    all
+                });
                 continue;
             }
             let (file, index, same_as) = (table.file.clone(), f.file.clone(), holder.key.clone());
@@ -143,6 +149,19 @@ pub fn left_out(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Vec<
         }
     }
     all
+}
+
+/// The boxes of all columns of the key. None when one of the columns has no box.
+fn boxes_of(key: &Key, map: &FormMap) -> Option<Vec<String>> {
+    let mut all = Vec::new();
+    for column in key.columns() {
+        let before = all.len();
+        all.extend(map.boxes.iter().filter(|b| b.column == column).map(|b| b.key.clone()));
+        if all.len() == before {
+            return None;
+        }
+    }
+    (!all.is_empty()).then_some(all)
 }
 
 enum Why {
@@ -159,13 +178,15 @@ fn named<'a>(rule: &str, table: &'a Table) -> Vec<&'a String> {
 }
 
 /// The number of every row stands there once. A list of different keys leaves a row out only when another one that it has holds
-/// the same bytes in every column of the rule.
+/// the same bytes in every column of the rule. For a record that lives that one must live too.
 fn numbers(index: &Index, table: &Table) -> bool {
     let named = named(&index.rule, table);
     let cells = |row: &Row| named.iter().map(|name| row.bytes.get(*name).cloned()).collect::<Vec<_>>();
     let mut left: BTreeMap<u32, &Row> = table.rows.iter().map(|r| (r.number, r)).collect();
-    let Some(there) = index.entries.iter().map(|(n, _)| left.remove(n).map(cells)).collect::<Option<BTreeSet<_>>>() else { return false };
-    left.values().all(|row| index.unique && !named.is_empty() && there.contains(&cells(row)))
+    let there = index.entries.iter().map(|(n, _)| left.remove(n).map(|row| (cells(row), !row.deleted)));
+    let Some(there) = there.collect::<Option<BTreeSet<_>>>() else { return false };
+    let held = |row: &Row| there.contains(&(cells(row), true)) || row.deleted && there.contains(&(cells(row), false));
+    left.values().all(|row| index.unique && !named.is_empty() && held(row))
 }
 
 fn keys(index: &Index, table: &Table) -> Result<(), Why> {
@@ -194,4 +215,120 @@ fn keys(index: &Index, table: &Table) -> Result<(), Why> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use contract::Column;
+
+    /// A FoxPro file with lists of different keys. Each has a rule, the length of its key, and its records with their keys.
+    fn file(lists: &[(&str, u16, &[(u16, &str)])]) -> Vec<u8> {
+        let names: Vec<String> = (0..lists.len()).map(|i| format!("LIST{i:02}")).collect();
+        let places: Vec<(u16, &str)> = names.iter().enumerate().map(|(i, n)| (1536 * (i as u16 + 1), n.as_str())).collect();
+        let mut d = Vec::new();
+        for (kind, (rule, len, keys)) in std::iter::once((0xe0, ("", 10, &places[..]))).chain(lists.iter().map(|l| (0x61, *l))) {
+            let mut block = vec![0u8; 1536];
+            block[..4].copy_from_slice(&(d.len() as u32 + 1024).to_le_bytes());
+            block[12..14].copy_from_slice(&len.to_le_bytes());
+            block[14] = kind;
+            block[512..512 + rule.len()].copy_from_slice(rule.as_bytes());
+            let page = &mut block[1024..];
+            page[0] = 3;
+            page[2] = keys.len() as u8;
+            page[4..12].fill(0xff);
+            page[14..24].copy_from_slice(&[0xff, 0xff, 0, 0, 0xff, 0xff, 16, 8, 8, 4]);
+            let mut end = 512;
+            for (i, (record, key)) in keys.iter().enumerate() {
+                let item = u32::from(*record) | (u32::from(len) - key.len() as u32) << 24;
+                page[24 + 4 * i..28 + 4 * i].copy_from_slice(&item.to_le_bytes());
+                page[end - key.len()..end].copy_from_slice(key.as_bytes());
+                end -= key.len();
+            }
+            page[12..14].copy_from_slice(&((end - 24 - 4 * keys.len()) as u16).to_le_bytes());
+            d.extend(block);
+        }
+        d
+    }
+
+    const TWO: &[(u16, &str)] = &[(1, "ANNA")];
+
+    /// Two people with one name in every column. Only the first one is in the lists.
+    fn table(name: &str) -> Table {
+        let columns = ["NAME", "CITY", "SECRET"];
+        let row = |number| Row {
+            number,
+            key: number.to_string(),
+            deleted: false,
+            values: Default::default(),
+            bytes: columns.iter().map(|c| (c.to_string(), "414e4e41".to_owned())).collect(),
+        };
+        let column = |name: &str| Column { name: name.into(), kind: "C".into(), len: 4, places: 0 };
+        Table { file: name.into(), columns: columns.map(column).into(), rows: vec![row(1), row(2)] }
+    }
+
+    /// The word of the note about the boxes, when the table has the boxes `name` and `city` and none for SECRET.
+    fn told(table_name: &str, lists: &[(&str, u16, &[(u16, &str)])]) -> serde_json::Value {
+        let mut map: serde_json::Value = serde_json::from_str(include_str!("../../../programs/camera3/map.json")).expect("map");
+        map["file"] = "PEOPLE.DBF".into();
+        let boxes = map["boxes"].as_array_mut().expect("boxes");
+        boxes.truncate(2);
+        for (b, (key, column)) in boxes.iter_mut().zip([("name", "NAME"), ("city", "CITY")]) {
+            b["key"] = key.into();
+            b["column"] = column.into();
+        }
+        let map: FormMap = serde_json::from_value(map).expect("map");
+        let f: BookFile = serde_json::from_str(r#"{"file": "PEOPLE.CDX", "role": "index"}"#).expect("file");
+        let notes = left_out(&f, &file(lists), &table(table_name), &map);
+        assert_eq!(notes.len(), 1, "one note for the record");
+        assert_eq!((notes[0].key.as_str(), notes[0].same_as.as_str()), ("2", "1"));
+        serde_json::to_value(&notes[0]).expect("note")["boxes"].clone()
+    }
+
+    #[test]
+    fn a_note_names_all_boxes_of_its_index() {
+        assert_eq!(told("PEOPLE.DBF", &[("NAME", 4, TWO)]), serde_json::json!(["name"]));
+        assert_eq!(told("PEOPLE.DBF", &[("NAME+CITY", 8, &[(1, "ANNAANNA")])]), serde_json::json!(["name", "city"]));
+        assert_eq!(told("PEOPLE.DBF", &[("NAME", 4, TWO), ("CITY", 4, TWO)]), serde_json::json!(["name", "city"]));
+        assert_eq!(told("PEOPLE.DBF", &[("NAME", 4, TWO), ("UPPER(NAME)", 4, TWO)]), serde_json::json!(["name"]));
+    }
+
+    #[test]
+    fn an_index_with_a_column_that_no_box_shows_is_not_known() {
+        assert!(told("PEOPLE.DBF", &[("NAME+SECRET", 8, &[(1, "ANNAANNA")])]).is_null());
+        assert!(told("PEOPLE.DBF", &[("SECRET+NAME", 8, &[(1, "ANNAANNA")])]).is_null());
+        assert!(told("PEOPLE.DBF", &[("SECRET", 4, TWO)]).is_null());
+    }
+
+    #[test]
+    fn two_lists_of_which_one_is_not_known_are_not_known() {
+        assert!(told("PEOPLE.DBF", &[("NAME", 4, TWO), ("SECRET", 4, TWO)]).is_null());
+        assert!(told("PEOPLE.DBF", &[("SECRET", 4, TWO), ("NAME", 4, TWO)]).is_null());
+        // A third one does not make it known again.
+        assert!(told("PEOPLE.DBF", &[("NAME", 4, TWO), ("SECRET", 4, TWO), ("CITY", 4, TWO)]).is_null());
+    }
+
+    #[test]
+    fn an_index_of_another_table_is_not_known() {
+        assert!(told("OTHER.DBF", &[("NAME", 4, TWO)]).is_null());
+    }
+
+    #[test]
+    fn a_rule_that_cannot_be_read_whole_is_not_known() {
+        assert!(told("PEOPLE.DBF", &[("NAME+HIDDEN()", 4, TWO)]).is_null());
+        assert!(told("PEOPLE.DBF", &[("LEFT(NAME,4)", 4, TWO)]).is_null());
+        assert!(told("PEOPLE.DBF", &[("NAME", 4, TWO), ("LEFT(NAME,4)", 4, TWO)]).is_null());
+    }
+
+    /// Also where nobody reads the rule: a record that lives is not left out for one that is gone.
+    #[test]
+    fn a_record_that_is_gone_holds_no_key_for_one_that_lives() {
+        let data = file(&[("LEFT(NAME,4)", 4, TWO)]);
+        let mut people = table("PEOPLE.DBF");
+        assert!(tags(&data, &people, false).is_some());
+        people.rows[0].deleted = true;
+        assert!(tags(&data, &people, false).is_none());
+        people.rows[1].deleted = true;
+        assert!(tags(&data, &people, false).is_some());
+    }
 }

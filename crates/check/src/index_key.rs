@@ -32,6 +32,11 @@ impl<'a> Key<'a> {
         (joins && parts.iter().map(Part::width).sum::<usize>() == len).then_some(Self { parts })
     }
 
+    /// Every column that the key is made of.
+    pub fn columns(&self) -> impl Iterator<Item = &str> {
+        self.parts.iter().map(|p| p.column.name.as_str())
+    }
+
     /// The key of a row. None when nobody has seen what the program makes of one of its bytes.
     pub fn of(&self, row: &Row) -> Option<Vec<u8>> {
         Some(self.parts.iter().map(|p| p.of(row)).collect::<Option<Vec<_>>>()?.concat())
