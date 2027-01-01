@@ -57,7 +57,7 @@ January 1, 2027. In each text box without a pattern each letter from a to z and 
 
 **Tried through the gate.** `crates/mobile/tests/camera3.rs` lets the phone's gate type `SAMPLE, MARIA` and `SAMPLE, JOSÉ` against the screens of the real program, recorded after each key. All 30 keys are the same and the names are read back. The files hold `4d 41 52 49 41` and `4a 4f 53 90` (`camera3-eac-maria.json`, `camera3-eac-jose.json`). With the old rule the gate typed `Maria`, saw `MARIA` and stopped.
 
-**What this does not show.** With the real map the gate does not work in Camera 3 yet. Three steps of its way back to the record wait for no words, so no session starts. And the word of its danger key, `Exclusões`, stands in the menu in front of the form, so no key goes out. The test puts the words in and takes the danger key out, in its own copy only.
+**What this does not show.** Typing into a real old computer is not in the product ([MOBILE](../plan/MOBILE.md)), so no path of it uses this gate. With the real map the gate does not work in Camera 3 either. Three steps of its way back to the record wait for no words, so no session starts. And the word of its danger key, `Exclusões`, stands in the menu in front of the form, so no key goes out. The test puts the words in and takes the danger key out, in its own copy only.
 
 ## The saves
 
