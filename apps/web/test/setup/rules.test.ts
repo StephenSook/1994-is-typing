@@ -36,12 +36,12 @@ describe('the table', () => {
 
   // Each line of the table alone, in a shop where everything else is good.
   const expected: Record<string, 'works' | 'limits' | 'unknown' | 'leave'> = {
-    'screen letters': 'works', 'screen pictures': 'leave', 'screen unsure': 'limits', 'key no': 'works', 'key yes': 'leave', 'key unsure': 'limits', 'key seen': 'limits',
+    'screen letters': 'works', 'screen pictures': 'leave', 'screen failed': 'unknown', 'screen unsure': 'limits', 'key no': 'works', 'key yes': 'leave', 'key unsure': 'limits', 'key seen': 'limits',
     'pcs one': 'works', 'pcs several': 'leave', 'pcs unsure': 'limits', 'own bought': 'works', 'own free': 'works', 'own rent': 'leave', 'own unsure': 'limits',
     'job add': 'works', 'job change': 'limits', 'years no': 'works', 'years yes': 'limits', 'years unsure': 'limits',
     'letters en': 'works', 'letters pt': 'works', 'letters de': 'works', 'letters nl': 'works', 'letters stored': 'limits', 'letters rtl': 'unknown', 'letters other': 'leave',
-    'files dbase': 'works', 'files some': 'limits', 'files damaged': 'limits', 'files other': 'unknown', 'files unread': 'unknown', 'keys some': 'works', 'keys none': 'limits', 'keys odd': 'limits',
-    'system dos': 'works', 'system windows': 'leave', 'system none': 'unknown', 'system broken': 'unknown', 'system packed': 'limits', 'error200 seen': 'limits', 'error200 said': 'limits',
+    'files dbase': 'works', 'files some': 'limits', 'files damaged': 'unknown', 'files cut': 'unknown', 'files unchecked': 'limits', 'files apart': 'limits', 'files other': 'unknown', 'files unread': 'unknown', 'keys some': 'works', 'keys none': 'limits', 'keys odd': 'limits',
+    'system dos': 'works', 'system windows': 'leave', 'system none': 'unknown', 'system pick': 'unknown', 'system com': 'unknown', 'system tail': 'limits', 'system broken': 'unknown', 'system packed': 'limits', 'error200 seen': 'limits', 'error200 said': 'limits',
     'memory fits': 'works', 'memory more': 'limits', 'memory tooMuch': 'leave', 'memory above': 'limits', 'memory said': 'limits', 'serial seen': 'limits', 'print seen': 'limits',
   };
   it('has each line once, and this test knows them all', () => {
@@ -51,7 +51,7 @@ describe('the table', () => {
     const { point, when } = rule;
     const asked = point in QUESTIONS && (QUESTIONS[point as keyof typeof QUESTIONS] as readonly string[]).includes(when);
     const answers = asked ? { ...good, [point]: when } : point === 'letters' ? { ...good, letters: Object.entries(LETTERS).find(([, w]) => w === when)![0] as Answers['letters'] } : good;
-    const found = asked || point === 'letters' ? clean : [...clean.filter((f) => f.point !== point), { point, when, values: point === 'files' && when !== 'other' ? { n: 1, of: 2 } : undefined }];
+    const found = asked || point === 'letters' ? clean : [...clean.filter((f) => f.point !== point || ['unchecked', 'apart', 'tail'].includes(when)), { point, when, values: point === 'files' && when !== 'other' ? { n: 1, of: 2 } : undefined }];
     const sheet = weigh(answers, name === 'files unread' ? undefined : found);
     // Without a folder the doctor has nothing to say.
     expect(sheet.verdict).toBe(expected[name]);
@@ -75,7 +75,9 @@ describe('the answer', () => {
     expect(but('system')).toMatchObject({ verdict: 'unknown', missing: ['system'] });
     expect(but('system', { point: 'system', when: 'none' })).toMatchObject({ verdict: 'unknown', missing: ['system'] });
     expect(but('files', { point: 'files', when: 'other' })).toMatchObject({ verdict: 'unknown', missing: ['files'] });
-    for (const when of ['damaged', 'some']) expect(but('files', { point: 'files', when, values: { n: 0, of: 1, what: 'A.DBF' } }), when).toMatchObject({ verdict: 'unknown', missing: ['files'] });
+    expect(but('files', { point: 'files', when: 'some', values: { n: 0, of: 1, what: 'A.DBF' } })).toMatchObject({ verdict: 'unknown', missing: ['files'] });
+    // It is not missing. It is there and has to be put right, and its line says so.
+    for (const when of ['damaged', 'cut']) expect(but('files', { point: 'files', when, values: { n: 0, of: 1, what: 'A.DBF' } }), when).toMatchObject({ verdict: 'unknown', missing: [] });
     expect(weigh(good, [{ point: 'files', when: 'other' }, { point: 'system', when: 'none' }]).missing.toSorted()).toEqual(['files', 'system']);
     expect(weigh(good, [...clean, { point: 'system', when: 'broken', values: { what: 'B.EXE' } }]).verdict).toBe('unknown');
   });
@@ -103,19 +105,26 @@ describe('the answer', () => {
     expect(yes.notSeen).not.toContain('key');
   });
   it('puts the line that decides on top', () => {
-    expect(weigh({ ...good, own: 'rent', job: 'change' }, clean).points.slice(0, 3).map((r) => r.rule.mark)).toEqual(['notFound', 'partly', 'works']);
+    expect(weigh({ ...good, own: 'rent', job: 'change' }, clean).points.slice(0, 3).map((r) => r.rule.mark)).toEqual(['notFound', 'partly', 'yourWord']);
   });
   it('does not call a licence good that only the owner has read', () => {
     for (const own of ['bought', 'free'] as const) {
       const { points, verdict } = weigh({ ...good, own }, clean);
       expect(points.find((r) => r.rule.point === 'own')!.rule.mark).toBe('yourWord');
-      expect(points[0]!.rule.point).toBe('own');
+      const marks = points.map((r) => r.rule.mark);
+      expect(marks.lastIndexOf('yourWord')).toBeLessThan(marks.indexOf('works'));
       expect(verdict).toBe('works');
     }
   });
   it('shows damaged tables and tables of another kind as two lines', () => {
     const both: Finding[] = ['damaged', 'some'].map((when) => ({ point: 'files', when, values: { n: 1, of: 3, what: 'A.DBF' } }));
     expect(weigh(good, [...clean.filter((f) => f.point !== 'files'), ...both]).points.filter((r) => r.rule.point === 'files')).toHaveLength(2);
+  });
+  it('says nothing about files and troubles before the person says which program it is', () => {
+    const sheet = weigh(good, [{ point: 'system', when: 'pick', values: { n: 2 } }]);
+    expect(sheet).toMatchObject({ verdict: 'unknown', missing: ['system'], notSeen: [] });
+    expect(sheet.points.map((r) => r.rule.point)).not.toContain('files');
+    for (const when of ['none', 'broken']) expect(weigh(good, [...clean.filter((f) => f.point !== 'system'), { point: 'system', when }]).notSeen, when).toEqual([]);
   });
   it('names each trouble it did not see', () => { expect(weigh(good, clean).notSeen).toEqual(DOCTOR.filter((p: Point) => p !== 'system' && p !== 'memory')); });
 });

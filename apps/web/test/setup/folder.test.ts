@@ -1,6 +1,6 @@
 // What a person drops, counted while it is taken. The entries are made up, so a test can see how far the page walks.
 import { afterEach, expect, it, vi } from 'vitest';
-import { askDoctor, dropped, LIMIT, MOST_FILES, picked, walk } from '../../src/setup/folder';
+import { dropped, LIMIT, MOST_FILES, picked, walk } from '../../src/setup/folder';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 const sized = (name: string, size: number) => Object.defineProperty(new File([], name), 'size', { value: size });
@@ -43,11 +43,16 @@ it('does not make one shop out of two folders', async () => {
   expect(await dropped(drop(one('/SHOP1')))()).toHaveLength(1);
   expect(await dropped(drop(file('/A.EXE'), file('/A.DBF')))()).toHaveLength(2);
 });
-it('answers also when the worker cannot be made, cannot be told, or dies', async () => {
-  vi.stubGlobal('Worker', function Worker() { throw new Error('not allowed'); });
-  expect(await askDoctor({ folder: [] }).answer).toEqual({ problem: 'noReader' });
-  const made = (what: object) => { vi.stubGlobal('Worker', function Worker() { return { terminate() { /* nothing runs */ }, ...what }; }); return askDoctor({ folder: [] }, 20).answer; };
-  expect(await made({ postMessage() { throw new Error('cannot be copied'); } })).toEqual({ problem: 'cannotRead' });
-  expect(await made({ postMessage(this: { onerror(): void }) { this.onerror(); } })).toEqual({ problem: 'noReader' });
-  expect(await made({ postMessage() { /* never answers */ } })).toEqual({ problem: 'cannotRead' });
+it('a walk that nobody waits for any more opens nothing more', async () => {
+  [opened, lists] = [0, 0];
+  let gone = false;
+  let give: () => void = () => { /* set below */ };
+  const slow = { isFile: false, isDirectory: true, fullPath: '/A', createReader: () => ({ readEntries: (done: (e: FileSystemEntry[]) => void) => { lists++; give = () => { done(Array.from({ length: 250 }, (_, i) => file(`/A/${i}`))); }; } }) } as unknown as FileSystemEntry;
+  const walking = dropped(drop(slow))(() => gone).catch(() => 'stopped');
+  gone = true;
+  give();
+  await new Promise((done) => setTimeout(done, 20));
+  expect(opened).toBe(0);
+  expect(lists).toBe(1);
+  expect(await walking).toBe('stopped');
 });

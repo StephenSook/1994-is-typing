@@ -1,0 +1,158 @@
+// What one file is, told by its own bytes: a table, an index, a memo file, a program or something else. One file is one thing only,
+// so the same bytes can never count twice. Nothing is run.
+
+const latin = new TextDecoder('latin1');
+const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+export const base = (path: string) => path.split('/').at(-1)!;
+const kindOf = (path: string) => /\.([^.]*)$/.exec(base(path).toUpperCase())?.[1] ?? '';
+
+/** The kinds of dBase table, by their first byte. Our reader knows some of them. The others are named as another kind. */
+export const KINDS = [0x03, 0x04, 0x30, 0x43, 0x63, 0x83, 0x8b, 0xcb, 0xf5, 0xfb];
+/** Kind, day of the last change, and a head of whole fields of 32 bytes. That much is left of a table that was cut after 12 bytes. */
+export function isTable(b: Uint8Array): boolean {
+  if (b.length < 12 || !KINDS.includes(b[0]!)) return false;
+  const [head, row] = [view(b).getUint16(8, true), view(b).getUint16(10, true)];
+  // Some programs put one byte more behind the fields, and Visual FoxPro puts 263.
+  return b[2]! <= 12 && b[3]! <= 31 && row >= 2 && head >= 65 && ([1, 2].includes(head % 32) || (head - 263) % 32 === 1);
+}
+
+const INDEX = ['NTX', 'CDX', 'IDX', 'NDX', 'MDX'];
+const isNtx = (b: Uint8Array) => b.length >= 22 && [6, 7].includes(view(b).getUint16(0, true)) && view(b).getUint16(12, true) === view(b).getUint16(14, true) + 8 && view(b).getUint32(4, true) % 1024 === 0;
+const isCdx = (b: Uint8Array) => b.length >= 16 && view(b).getUint32(0, true) >= 1024 && view(b).getUint32(0, true) % 512 === 0 && between(view(b).getUint16(12, true), 1, 240) && (b[14]! & 0x60) > 0 && b[15]! <= 1;
+const isNdx = (b: Uint8Array) => b.length >= 20 && view(b).getUint32(0, true) < view(b).getUint32(4, true) && view(b).getUint32(4, true) * 512 === b.length && view(b).getUint16(18, true) === Math.ceil(view(b).getUint16(12, true) / 4) * 4 + 8;
+const between = (n: number, from: number, to: number) => n >= from && n <= to;
+/** The head of a memo file holds the number of its next free block, and then nothing for a long way. */
+function isMemo(b: Uint8Array): boolean {
+  if (b.length < 512 || b.subarray(24, 512).some((n) => n)) return false;
+  const [size, next] = blocks(b);
+  return next > 0 && between(next * size - b.length, -size, size);
+}
+/** The size of its blocks and the next free one. FoxPro writes the high byte first, dBase and Clipper the low one. */
+function blocks(b: Uint8Array): [size: number, next: number] {
+  const size = view(b).getUint16(6);
+  return size && !b[4] && !b[5] ? [size, view(b).getUint32(0)] : [512, view(b).getUint32(0, true)];
+}
+
+export type Shape = 'table' | 'index' | 'memo' | 'program' | 'part' | 'other';
+/** `tables`: the last parts of names that tables have in this folder. Alankar calls its tables .TRP, so a broken .TRP is a table too. */
+export function shapeOf(path: string, b: Uint8Array, tables: ReadonlySet<string>): Shape {
+  const kind = kindOf(path);
+  const program = kind === 'EXE' || kind === 'COM';
+  // Bytes come before names: a table stays a table when somebody calls it BOOK.COM.
+  if (isTable(b)) return 'table';
+  if (isNtx(b) || isCdx(b) || isNdx(b)) return 'index';
+  if (kind === 'DBT' || kind === 'FPT' || (program && isMemo(b))) return 'memo';
+  if (INDEX.includes(kind)) return 'index';
+  if (kind === 'DBF' || (!program && tables.has(kind))) return 'table';
+  return program ? 'program' : kind === 'OVL' || kind === 'OVR' ? 'part' : 'other';
+}
+export const tableNames = (files: [string, Uint8Array][]): ReadonlySet<string> => new Set(files.filter(([path, b]) => isTable(b) && !/\.(EXE|COM)$/i.test(path)).map(([path]) => kindOf(path)).filter(Boolean));
+
+/** Every page of a Clipper index that its root leads to. Each of 1,024 bytes, and each inside the file. */
+function ntxWhole(b: Uint8Array): boolean {
+  if (!isNtx(b) || b.length < 2048 || b.length % 1024) return false;
+  const v = view(b);
+  const item = v.getUint16(12, true);
+  const seen = new Set<number>();
+  const todo = [v.getUint32(4, true)];
+  for (let page = todo.pop(); page !== undefined; page = todo.pop()) {
+    if (page < 1024 || page % 1024 || page + 1024 > b.length || seen.has(page)) return false;
+    seen.add(page);
+    const count = v.getUint16(page, true);
+    if (4 + 2 * count > 1024) return false;
+    for (let i = 0; i <= count; i++) {
+      const at = v.getUint16(page + 2 + 2 * i, true);
+      if (at + (i < count ? item : 4) > 1024) return false;
+      const child = v.getUint32(page + at, true);
+      if (child) todo.push(child);
+    }
+  }
+  return true;
+}
+
+/** Every page of a FoxPro index: first the list of its names, then the tree of each name. */
+function cdxWhole(b: Uint8Array): boolean {
+  if (!isCdx(b) || b.length < 1536 || b.length % 512) return false;
+  const v = view(b);
+  const seen = new Set<number>();
+  const todo: [at: number, key: number, names: boolean][] = [[v.getUint32(0, true), v.getUint16(12, true), true]];
+  for (let next = todo.pop(); next; next = todo.pop()) {
+    const [at, key, names] = next;
+    if (at < 512 || at % 512 || at + 512 > b.length || seen.has(at)) return false;
+    seen.add(at);
+    const [leaf, count] = [(v.getUint16(at, true) & 2) > 0, v.getUint16(at + 2, true)];
+    for (const side of [v.getUint32(at + 4, true), v.getUint32(at + 8, true)]) if (side !== 0xffffffff && side + 512 > b.length) return false;
+    if (!leaf) {
+      if (12 + count * (key + 8) > 512) return false;
+      for (let i = 0; i < count; i++) todo.push([v.getUint32(at + 12 + i * (key + 8) + key + 4), key, names]);
+    } else if (names) {
+      // Each name leads to a head of its own, 1,024 bytes, and that to the root of its tree.
+      const [mask, size] = [v.getUint32(at + 14, true), b[at + 23]!];
+      if (24 + count * size > 512 || size < 1 || size > 8) return false;
+      for (let i = 0; i < count; i++) {
+        let low = 0;
+        for (let j = Math.min(size, 4) - 1; j >= 0; j--) low = low * 256 + b[at + 24 + i * size + j]!;
+        const head = (low & mask) >>> 0;
+        if (head % 512 || head + 1024 > b.length) return false;
+        todo.push([v.getUint32(head, true), v.getUint16(head + 12, true), false]);
+      }
+    }
+  }
+  return true;
+}
+
+/** Does all of this index or memo file seem to be there? It says nothing about whether an index fits its table. */
+export function isWhole(shape: 'index' | 'memo', path: string, b: Uint8Array): boolean {
+  if (b.length < 512) return false;
+  if (shape === 'memo') { const [size, next] = blocks(b); return (next - 1) * size < b.length; }
+  const kind = kindOf(path);
+  if (kind === 'NTX' || isNtx(b)) return ntxWhole(b);
+  if (kind === 'CDX' || isCdx(b)) return cdxWhole(b);
+  if (b.length % 512) return false;
+  if (kind === 'NDX') return isNdx(b);
+  return kind === 'MDX' ? b.length >= 2048 : view(b).getUint32(0, true) + 512 <= b.length && view(b).getUint32(8, true) <= b.length;
+}
+
+const EXTENDER = /DOS\/4GW?|DOS\/16M|DPMI16BI|PMODE\/W|CWSDPMI|Phar Lap/;
+/** `broken`: a part of it is not there, or its head lies. `com`: it has no head, so nobody can see if it is whole. */
+export interface Program { text: string; kind: 'dos' | 'windows' | 'above' | 'com' | 'broken'; needs: number; packed: boolean; tail: boolean }
+
+/** How long the second head is, with the list of its parts behind it. */
+function secondHead(v: DataView, text: string, at: number): number {
+  const word = (n: number) => v.getUint16(at + n, true);
+  const sign = text.slice(at, at + 2);
+  return sign === 'PE' ? 24 + word(20) + 40 * word(6) : sign === 'NE' ? word(34) + 8 * word(28) : sign === 'LE' || sign === 'LX' ? 176 : 0;
+}
+
+/** What the head of a program file says about it, when everything that it names is in the file. */
+export function program(path: string, b: Uint8Array): Program {
+  const text = latin.decode(b);
+  const it: Program = { text, kind: 'broken', needs: b.length + 256, packed: false, tail: false };
+  if (!/^(MZ|ZM)/.test(text)) {
+    // It is loaded as it is, in one piece of 64 KB, and a text is not a program.
+    if (kindOf(path) === 'COM' && b.length > 0 && b.length <= 0xff00 && !b.every((n) => between(n, 32, 126) || [9, 10, 13, 26].includes(n))) it.kind = 'com';
+    return it;
+  }
+  if (b.length < 28) return it;
+  const v = view(b);
+  const word = (at: number) => v.getUint16(at, true);
+  const [last, pages, places, head, least, list] = [word(2), word(4), word(6), word(8) * 16, word(10) * 16, word(24)];
+  const whole = pages * 512 - (last ? 512 - last : 0);
+  // Where its first step stands, counted round in 1 MB as the old computer does.
+  const first = head + ((word(22) * 16 + word(20)) & 0xfffff);
+  if (!pages || last >= 512 || head < 28 || whole > b.length || first >= whole || (places && (list < 28 || list + 4 * places > head))) return it;
+  // Before it starts, the old computer mends one address at each of these places.
+  for (let at = list; at < list + 4 * places; at += 4) if (head + word(at + 2) * 16 + word(at) + 2 > whole) return it;
+  it.needs = whole - head + least + 256;
+  it.packed = /^(LZ09|LZ91)/.test(text.slice(28, 32)) || /PKLITE|UPX!/.test(text.slice(0, 1024));
+  // A new kind of program has a small DOS part in front that only says "not in DOS". Its head then names the place of a second head.
+  const next = head >= 64 || list >= 64 ? v.getUint32(Math.min(60, b.length - 4), true) : 0;
+  const sign = next && next + 64 <= b.length && next + secondHead(v, text, next) <= b.length ? text.slice(next, next + 4) : '';
+  if (/^(NE|PE\0\0)/.test(sign)) it.kind = 'windows';
+  else if (/^(LE|LX)/.test(sign)) it.kind = 'above';
+  else if (list >= 64 && next) return it;
+  else it.kind = EXTENDER.test(text) ? 'above' : 'dos';
+  // Many programs bring more parts behind the first one, without a list of them in the head.
+  it.tail = it.kind !== 'windows' && b.subarray(whole).some((n) => n);
+  return it;
+}

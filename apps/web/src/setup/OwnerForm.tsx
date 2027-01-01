@@ -10,7 +10,7 @@ export function OwnerForm({ words, owner, step, needs, onChange }: { words: Word
     <section className="owner" aria-labelledby="owner" data-step={step.state}>
       <h2 id="owner">{t('owner')}</h2>
       {step.state !== 'stopped' && <div className="fields">
-        <label className="field"><span>{t('maker')}</span><input dir="auto" value={owner.maker} maxLength={80} autoComplete="off" onChange={(e) => { onChange({ maker: e.target.value }); }} /></label>
+        <label className="field"><span>{t('maker')}</span><input className="own" dir="auto" value={owner.maker} maxLength={80} autoComplete="off" onChange={(e) => { onChange({ maker: e.target.value }); }} /></label>
         <label className="field"><span>{t('country')}</span><select value={owner.country} onChange={(e) => { onChange({ country: e.target.value }); }}>
           <option value="" disabled>{t('choose')}</option>
           {places.map(([code, name]) => <option key={code} value={code}>{name}</option>)}

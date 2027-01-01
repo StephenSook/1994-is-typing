@@ -15,6 +15,11 @@ dark.addEventListener('change', lamp);
 /** A page in English is better than no page, when the words of another language do not come. English is always here. */
 const words = Promise.all([loadSetupWords(), loadWords()]).then(([own, site]) => ({ words: own, draftWord: own.draft ? site.t('draft') : undefined }), () => ({ words: say('en', en), draftWord: undefined }));
 
+/** All parts of our fonts, now. The browser fetches a part when its first letter shows, and then the answer on the sheet, or a chosen country,
+    could be read off the requests. */
+const fonts = () => { if ('fonts' in document) document.fonts.forEach((font) => { font.load().catch(() => { /* the font of the computer is good too */ }); }); };
+if (document.readyState === 'complete') fonts(); else addEventListener('load', fonts);
+
 void words.then(({ words, draftWord }) => {
   document.documentElement.lang = words.lang;
   document.documentElement.dir = words.dir;

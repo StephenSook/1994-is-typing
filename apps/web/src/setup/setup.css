@@ -12,6 +12,8 @@ h2 { font-size: 1.125rem; line-height: 1.35; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 a:hover { text-decoration-thickness: 2px; }
 button, input, select { font: inherit; color: inherit; }
+/* Words out of the person's own files: only fonts that are on their computer, so a rare letter in a name never fetches one. */
+.own { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif; }
 :is(a, button, select, .field input):focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 /* "Start again" puts the reader here. It is a place to go on from, not a thing to press. */
 h1:focus { outline: 0; }
@@ -36,20 +38,21 @@ h1 { font: 400 clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem)/0.92 var(--font-desk); let
 .said { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-4); }
 .said p { min-width: 0; font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .said .problem { color: var(--bad); }
-.said button { min-height: var(--touch); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
-.drop > button, .print button { min-height: var(--touch); padding: 0 var(--s-4); border: 2px solid var(--line); background: var(--paper); font-weight: var(--weight-strong); cursor: pointer; box-shadow: 3px 3px 0 var(--shadow); }
+/* One pixel more than the least: Firefox puts a control between two pixels and then measures 43.99. */
+.said button { min-height: calc(var(--touch) + 1px); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.drop > button, .print button { min-height: calc(var(--touch) + 1px); padding: 0 var(--s-4); border: 2px solid var(--line); background: var(--paper); font-weight: var(--weight-strong); cursor: pointer; box-shadow: 3px 3px 0 var(--shadow); }
 :is(.drop > button, .print button):active { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--shadow); }
 
 fieldset { min-width: 0; border: 0; }
 legend, .field > span { display: block; padding-block-end: var(--s-2); font-weight: var(--weight-strong); }
 .choices { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.choices label { position: relative; display: flex; align-items: center; gap: var(--s-2); min-height: var(--touch); padding: var(--s-1) var(--s-4) var(--s-1) var(--s-3); border: 1px solid var(--ink-soft); cursor: pointer; }
+.choices label { position: relative; display: flex; align-items: center; gap: var(--s-2); min-height: calc(var(--touch) + 1px); padding: var(--s-1) var(--s-4) var(--s-1) var(--s-3); border: 1px solid var(--ink-soft); cursor: pointer; }
 [dir='rtl'] .choices label { padding: var(--s-1) var(--s-3) var(--s-1) var(--s-4); }
 .choices label:has(:checked) { border-color: var(--line); box-shadow: inset 0 0 0 1px var(--line); background: var(--head); }
 .choices label:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
 .choices input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--ink); outline: 0; }
 .field { display: block; }
-.field :is(input, select) { width: 100%; max-width: 26rem; min-height: var(--touch); padding: 0 var(--s-3); border: 1px solid var(--ink-soft); border-radius: 0; background: var(--paper); text-overflow: ellipsis; }
+.field :is(input, select) { width: 100%; max-width: 26rem; min-height: calc(var(--touch) + 1px); padding: 0 var(--s-3); border: 1px solid var(--ink-soft); border-radius: 0; background: var(--paper); text-overflow: ellipsis; }
 /* Safari gives its own select one height, 25 px, whatever a page says. So it is drawn here, with an arrow of two halves. */
 .field select { appearance: none; padding-inline-end: 2.25rem; background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(-45deg, transparent 50%, var(--ink) 50%); background-repeat: no-repeat; background-size: 6px 6px; background-position: right 18px center, right 12px center; }
 [dir='rtl'] .field select { background-position: left 12px center, left 18px center; }
@@ -65,7 +68,7 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
 [data-verdict='limits'] .verdict { color: var(--warn); }
 [data-verdict='leave'] .verdict { color: var(--bad); }
 :is([data-verdict='open'], [data-verdict='unknown'], [data-verdict='reading']) .verdict { color: var(--ink-soft); }
-.person { margin-block-end: var(--s-4); }
+.person, .missing { margin-block-end: var(--s-4); }
 .sheet dl { display: grid; gap: 0 var(--s-5); grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr)); margin-block-end: var(--s-4); font-size: var(--size-label); }
 .sheet dl > div { padding-block: var(--s-1); }
 .sheet dt { color: var(--ink-soft); }
@@ -122,12 +125,12 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
   html, body { background: #fff; }
   main, .desk, .sheet { display: block; max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; position: static; }
   body { font-size: 9pt; line-height: 1.25; }
-  .verdict { font-size: 26pt; margin-block: 2mm; }
-  .person, .sheet dl { margin-block-end: 3mm; }
+  .verdict { font-size: 24pt; margin-block: 1mm; }
+  .person, .missing, .sheet dl { margin-block-end: 2mm; }
   .sheet header, .sheet dl, .grid p, .mark, .not-seen { font-size: inherit; }
-  .grid li { grid-template-columns: 32mm 30mm minmax(0, 1fr); padding-block: 0.9mm; break-inside: avoid; }
+  .grid li { grid-template-columns: 32mm 30mm minmax(0, 1fr); padding-block: 0.4mm; break-inside: avoid; }
   .grid p { grid-column: auto; }
   .grid a, .person a { padding: 0; font-size: 8pt; text-decoration: none; }
-  .sheet h3 { margin-block: 3mm 1mm; font-size: 11pt; }
+  .sheet h3 { margin-block: 2mm 0.5mm; font-size: 11pt; }
   .sheet footer { display: block; margin-block-start: 4mm; color: var(--ink-soft); }
 }

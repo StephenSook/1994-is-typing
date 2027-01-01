@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
+import { RULES } from '../../src/extras/fit/rules';
 import { say } from '../../src/setup/words';
 import { en, type Key } from '../../src/setup/words/en';
 import { languages } from '../../src/words';
@@ -26,4 +27,18 @@ it('every language of the site has every line, with the same places for words', 
   }
   expect(say('ar', en).t('wFits', { what: 'A.EXE', n: 12, of: 500 })).toMatch(/\u2068\S+ KB\u2069/);
   expect(say('en', en).draft).toBe(false);
+});
+
+/** What the first word of "Should work" was in each language. Nobody has started the shop's program, so the page may not say it. */
+const TOO_STRONG = /^(Should|يُفترض|Би трябвало|Mělo|Sollte|Μάλλον|Debería|باید|Ça devrait|אמור|चलना|Valószínűleg|Dovrebbe|Zou|Powinno|Deve|Должно|Требало|Çalış|Sınırlarla çalış|Має)/;
+it('no language promises that the program works, or that a year is right: we never started it', async () => {
+  expect(TOO_STRONG.test('Should work')).toBe(true);
+  for (const lang of languages) {
+    const words = lang === 'en' ? en : (await import(`../../src/setup/words/${lang}.ts`) as { default: Record<Key, string> }).default;
+    for (const key of ['works', 'limits'] as const) expect(words[key], lang).not.toMatch(TOO_STRONG);
+    // What our tests gave, and then that this program was not in them.
+    expect(words.wYearsOk.split(/[.\u0964]/).filter((part) => part.trim()), lang).toHaveLength(2);
+  }
+  expect(en.wYearsOk).toMatch(/wrong century.*not tested/);
+  for (const point of ['years', 'key']) expect(RULES.find((r) => r.point === point && r.when === 'no')!.mark, point).toBe('yourWord');
 });

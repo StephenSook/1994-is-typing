@@ -1,6 +1,7 @@
 // The answer on one sheet of paper. This is all that gets printed.
 import type { ReactNode } from 'react';
 import { brand } from '../../words/brand';
+import { Own } from '../../setup/Own';
 import type { Key, Words } from '../../setup/words';
 import type { Mark, Point } from './rules';
 import type { Row, Sheet as Weighed } from './verdict';
@@ -29,13 +30,16 @@ function Rows({ rows, words: { t } }: { rows: Row[]; words: Words }) {
     <li key={`${source} ${point} ${when}`} data-point={point} data-mark={mark} data-stop={stop}>
       <b>{t(POINT[point])}</b>
       <span className="mark"><svg viewBox="0 0 16 16" aria-hidden="true">{SHAPE[mark]}</svg>{t(MARK[mark])}</span>
-      <p>{t(why, values)} <Source file={from.file} t={t} /></p>
+      <p><Own text={t(why, values)} /> <Source file={from.file} t={t} /></p>
     </li>
   ));
 }
 
+/** `own`: these words came from the person's files or from their hand. */
+export interface Fact { name: string; value: string; own?: true }
+
 /** `reading`: a file is still being read, so there is no answer yet. `onAgain`: empties the whole page. */
-export function Sheet({ sheet, words, facts, reading, onAgain }: { sheet: Weighed; words: Words; facts: [string, string][]; reading: boolean; onAgain?: () => void }) {
+export function Sheet({ sheet, words, facts, reading, onAgain }: { sheet: Weighed; words: Words; facts: Fact[]; reading: boolean; onAgain?: () => void }) {
   const { t, list } = words;
   const { open, points, doctor, notSeen, missing } = sheet;
   const verdict = reading && sheet.verdict !== 'leave' ? 'reading' : sheet.verdict;
@@ -47,8 +51,8 @@ export function Sheet({ sheet, words, facts, reading, onAgain }: { sheet: Weighe
       </header>
       <p className="verdict" role="status">{verdict === 'open' ? t('open', { n: open }) : t(verdict)}</p>
       {(verdict === 'works' || verdict === 'limits') && <p className="person">{t('person')} <Source file={BLIND} t={t} /></p>}
-      {verdict === 'unknown' && <p className="person">{t('missing', { list: list(missing.map((p) => t(p === 'folder' ? 'folder' : POINT[p]))) })}</p>}
-      {facts.length > 0 && <dl>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd><bdi>{value}</bdi></dd></div>)}</dl>}
+      {verdict === 'unknown' && missing.length > 0 && <p className="missing">{t('missing', { list: list(missing.map((p) => t(p === 'folder' ? 'folder' : POINT[p]))) })}</p>}
+      {facts.length > 0 && <dl>{facts.map(({ name, value, own }) => <div key={name}><dt>{name}</dt><dd><bdi className={own && 'own'}>{value}</bdi></dd></div>)}</dl>}
       <ul className="grid"><Rows rows={points} words={words} /></ul>
       {(doctor.length > 0 || notSeen.length > 0) && <>
         <h3>{t('doctor')}</h3>

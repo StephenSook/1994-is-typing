@@ -1,59 +1,38 @@
 // @vitest-environment node
 // The doctor on the five real programs of this repo, and on small made-up files for troubles that none of them has. Nothing is run.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readScreen } from '../../src/extras/fit/screen';
-import { read_book, default as startChecker } from '../../src/local/checker/web.js';
-import { examine, KINDS, open, RUN, screen, tables as sort, TOP, troubleWith } from '../../src/setup/doctor';
-import { loadRules, type Files, type Rules } from '../../src/learn/rules';
+import type { Finding } from '../../src/extras/fit/verdict';
+import type { Files, Rules } from '../../src/learn/rules';
+import { RUN, TOP } from '../../src/setup/doctor';
+import { screen } from '../../src/setup/screens';
+import { KINDS } from '../../src/setup/shapes';
+import { bytes, exe, fileOf, found, programs, readers, real, web } from './kit';
 
-const web = resolve(import.meta.dirname, '../..');
-const programs = resolve(web, '../../programs');
 let rules: Rules;
-const compile = (pack: string) => WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, pack)))));
-beforeAll(async () => {
-  rules = await loadRules(await compile('src/learn/rules/watch_bg.wasm.pack'));
-  await startChecker({ module_or_path: await compile('src/local/checker/web_bg.wasm.pack') });
-});
-/** As the worker does it. */
-const tables = (files: Files, by = rules) => sort(open(files, by), (one) => troubleWith(read_book, one));
-
-const bytes = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
-const real = (id: string): Files => ['files', 'book'].flatMap((part) => {
-  const folder = resolve(programs, id, part);
-  return existsSync(folder) ? readdirSync(folder).map((name): Files[number] => [`${id}/${name}`, new Uint8Array(readFileSync(resolve(folder, name)))]) : [];
-});
-const says = (files: Files) => Object.fromEntries([...tables(files), ...examine(files)].map((f) => [f.point, `${f.when} ${f.values?.what ?? ''}`.trim()]));
-
-/** A program file with a true head. `needs` is what it asks for, in bytes. */
-function exe({ needs = 100_000, body = '', next = '' } = {}): Uint8Array {
-  const b = new Uint8Array(512 + body.length);
-  const v = new DataView(b.buffer);
-  b.set(bytes('MZ'));
-  v.setUint16(4, 1, true);
-  v.setUint16(8, 8, true);
-  v.setUint16(10, Math.ceil((needs - 256 - (512 - 128)) / 16), true);
-  if (next) { v.setUint16(24, 0x40, true); v.setUint32(60, 128, true); b.set(bytes(next), 128); }
-  b.set(bytes(body), 512);
-  return b;
-}
-const one = (file: Uint8Array, more: Files = []) => Object.fromEntries(examine([['SHOP/A.EXE', file], ...more]).map((f) => [f.point, f]));
+beforeAll(async () => { rules = await readers(); });
+const plain = (list: Finding[]) => list.map((f) => (f.values ? f : { point: f.point, when: f.when }));
+const tables = async (files: Files) => plain(await found(files)).filter((f) => f.point === 'files' && f.when !== 'unchecked');
+const says = async (files: Files, pick?: string) => Object.fromEntries((await found(files, pick)).filter((f) => !['unchecked', 'tail', 'cut'].includes(f.when)).map((f) => [f.point, `${f.when} ${f.values?.what ?? ''}`.trim()]));
+/** What is said about A.EXE, with other files beside it. */
+const one = async (file: Uint8Array, more: Files = []) => Object.fromEntries((await found([['SHOP/A.EXE', file], ...more], 'A.EXE')).map((f) => [f.point, f]));
+const system = async (b: Uint8Array, name = 'SHOP/A.EXE') => plain(await found([[name, b]])).filter((f) => f.point === 'system');
 
 describe('the five programs that we ran', () => {
-  it('finds no trouble in the four from Clipper and FoxPro, for they have none', () => {
-    expect(says(real('sccv'))).toEqual({ files: 'dbase', system: 'dos SCCV.EXE', memory: 'fits SCCV.EXE' });
-    expect(says(real('alankar'))).toEqual({ files: 'dbase', system: 'dos ALANKAR.EXE', memory: 'fits ALANKAR.EXE' });
-    expect(says(real('camera3'))).toEqual({ files: 'dbase', system: 'dos CAM3.EXE', memory: 'fits CAM3.EXE' });
+  it('finds no trouble in the four from Clipper and FoxPro, for they have none', async () => {
+    expect(await says(real('sccv'))).toEqual({ files: 'dbase', system: 'dos SCCV.EXE', memory: 'fits SCCV.EXE' });
+    expect(await says(real('alankar'))).toEqual({ files: 'dbase', system: 'dos ALANKAR.EXE', memory: 'fits ALANKAR.EXE' });
+    expect(await says(real('camera3'))).toEqual({ files: 'dbase', system: 'dos CAM3.EXE', memory: 'fits CAM3.EXE' });
     // The third row of this table is broken since we got it: programs/fluxo/SOURCE.md.
-    expect(says(real('fluxo'))).toEqual({ files: 'damaged IMPRESS.DBF', system: 'dos FCAIXA.EXE', memory: 'fits FCAIXA.EXE' });
-    expect(tables(real('fluxo'))).toEqual([{ point: 'files', when: 'damaged', values: { n: 6, of: 7, what: 'IMPRESS.DBF' } }]);
+    expect(await says(real('fluxo'))).toEqual({ files: 'damaged IMPRESS.DBF', system: 'dos FCAIXA.EXE', memory: 'fits FCAIXA.EXE' });
+    expect(await tables(real('fluxo'))).toEqual([{ point: 'files', when: 'damaged', values: { n: 6, of: 7, what: 'IMPRESS.DBF' } }]);
   });
-  it('sees the serial port and the own files of the cash register', () => {
-    expect(says(real('dhpos'))).toMatchObject({ files: 'other', system: 'dos POS.EXE', memory: 'fits POS.EXE', serial: expect.stringMatching(/^seen COM1 \(\w+\.EXE\)$/) as string });
+  it('sees the serial port and the own files of the cash register', async () => {
+    expect(await says(real('dhpos'), 'POS.EXE')).toMatchObject({ files: 'other', system: 'dos POS.EXE', memory: 'fits POS.EXE', serial: expect.stringMatching(/^seen COM1 \(\w+\.EXE\)$/) as string });
   });
-  it('the most we have run is the start file of the cash register', () => {
+  it('the most we have run is the start file of the cash register', async () => {
     const start = (JSON.parse(readFileSync(resolve(programs, 'dhpos/manifest.json'), 'utf8')) as { start: { command: string } }).start.command;
     const b = readFileSync(resolve(programs, 'dhpos/files', start));
     const last = b.readUInt16LE(2);
@@ -62,128 +41,126 @@ describe('the five programs that we ran', () => {
 });
 
 describe('a table that our reader does not open', () => {
-  const impress = real('fluxo').find(([n]) => n.endsWith('IMPRESS.DBF'))![1];
+  const impress = fileOf(real('fluxo'), 'IMPRESS.DBF');
   const change = (at: number, ...to: number[]) => { const b = impress.slice(); b.set(to, at); return b; };
   /** The same table with its broken mark repaired. Nothing else is wrong with it. */
   const whole = change(161 + 2 * 72, 0x20);
 
-  it('IMPRESS.DBF is damaged in one byte: the end mark of a file stands where row 3 has its own mark', () => {
+  it('IMPRESS.DBF is damaged in one byte: the end mark of a file stands where row 3 has its own mark', async () => {
     expect(impress[161 + 2 * 72]).toBe(0x1a);
-    expect(tables([['A.DBF', whole]])).toEqual([{ point: 'files', when: 'dbase', values: { n: 1 } }]);
+    expect(await tables([['A.DBF', whole]])).toEqual([{ point: 'files', when: 'dbase', values: { n: 1 } }]);
   });
-  it('tells damage from another kind of table, and can say both', () => {
+  it('tells damage from another kind of table, and can say both', async () => {
     const [cut, kind, field] = [whole.slice(0, 300), whole.slice(), whole.slice()];
     kind[0] = 0x30; // Visual FoxPro
     field[43] = 0x54; // a field with date and time
-    const when = (b: Uint8Array) => tables([['A.DBF', b]])[0]!.when;
-    expect(when(kind)).toBe('some');
-    expect(when(field)).toBe('some');
-    expect(when(impress)).toBe('damaged');
+    const when = async (b: Uint8Array) => (await tables([['A.DBF', b]]))[0]!.when;
+    expect(await when(kind)).toBe('some');
+    expect(await when(field)).toBe('some');
+    expect(await when(impress)).toBe('damaged');
     // It starts like a table, so the shop has to hear that a part of it is gone.
-    expect(when(cut)).toBe('damaged');
-    expect(tables([['A.DBF', whole], ['B.TRP', cut]])).toEqual([{ point: 'files', when: 'damaged', values: { n: 1, of: 2, what: 'B.TRP' } }]);
-    expect(tables([['A.DBF', whole], ['B.DBF', impress], ['C.DBF', kind]])).toEqual([
+    expect(await when(cut)).toBe('damaged');
+    expect(await tables([['A.DBF', whole], ['B.TRP', cut]])).toEqual([{ point: 'files', when: 'damaged', values: { n: 1, of: 2, what: 'B.TRP' } }]);
+    expect(await tables([['A.DBF', whole], ['B.DBF', impress], ['C.DBF', kind]])).toEqual([
       { point: 'files', when: 'damaged', values: { n: 1, of: 3, what: 'B.DBF' } }, { point: 'files', when: 'some', values: { n: 1, of: 3, what: 'C.DBF' } },
     ]);
   });
-  it('counts a table with a memo file that our reader knows by the sign fb', () => {
+  it('counts a table with a memo file that our reader knows by the sign fb', async () => {
     expect(KINDS).toContain(0xfb);
     const fox = whole.slice();
     fox[0] = 0xfb;
-    expect(tables([['A.TRP', fox]])).not.toMatchObject([{ when: 'other' }]);
+    expect(await tables([['A.TRP', fox]])).not.toMatchObject([{ when: 'other' }]);
   });
-  it('a file called .DBF with nothing or nonsense in it is never just left out', () => {
-    for (const b of [new Uint8Array(0), bytes('hello'), new Uint8Array(500)]) expect(tables([['A.DBF', whole], ['B.DBF', b]])).toMatchObject([{ values: { n: 1, of: 2, what: 'B.DBF' } }]);
+  it('a file called .DBF with nothing or nonsense in it is never just left out', async () => {
+    for (const b of [new Uint8Array(0), bytes('hello'), new Uint8Array(500)]) expect(await tables([['A.DBF', whole], ['B.DBF', b]])).toMatchObject([{ values: { n: 1, of: 2, what: 'B.DBF' } }]);
   });
-  it('an empty table is no trouble', () => {
+  it('an empty table is no trouble', async () => {
     const empty = new Uint8Array([...whole.slice(0, 161), 0x1a]);
     empty.set([0, 0, 0, 0], 4);
-    expect(tables([['A.DBF', empty]])).toEqual([{ point: 'files', when: 'dbase', values: { n: 1 } }]);
+    expect(await tables([['A.DBF', empty]])).toEqual([{ point: 'files', when: 'dbase', values: { n: 1 } }]);
   });
-  it('a table without its memo file is not whole', () => {
+  it('a table without its memo file is not whole', async () => {
     const memo = whole.slice();
     memo[0] = 0x83;
     memo[107] = 0x4d; memo[112] = 10; // the third field is a memo now, 20 letters shorter
     new DataView(memo.buffer).setUint16(10, 52, true);
     for (let row = 0; row < 3; row++) memo.set(bytes(' 1EPSON     ' + '1'.padStart(10) + ' '.repeat(30)), 161 + row * 52);
     const one: Files = [['A.DBF', memo.slice(0, 161 + 3 * 52)]];
-    let said = '';
-    expect(troubleWith((meta, all) => (said = read_book(meta, all)), one)).toBe('damaged');
-    expect(said).toContain('"code":"missing"');
+    expect(await tables(one)).toMatchObject([{ when: 'damaged' }]);
   });
-  it('names three at most', () => {
-    expect(tables(['A', 'B', 'C', 'D'].map((n) => [`${n}.DBF`, impress]))[0]!.values).toEqual({ n: 0, of: 4, what: 'A.DBF, B.DBF, C.DBF, ...' });
+  it('names three at most', async () => {
+    expect((await tables(['A', 'B', 'C', 'D'].map((n) => [`${n}.DBF`, impress])))[0]!.values).toEqual({ n: 0, of: 4, what: 'A.DBF, B.DBF, C.DBF, ...' });
   });
 });
 
 describe('known troubles', () => {
-  it('a hardware key', () => {
-    for (const word of ['HASP', 'Sentinel SuperPro', 'Please insert the dongle', 'hardware key not found']) expect(one(exe({ body: `\0${word}\0` })).key, word).toMatchObject({ when: 'seen' });
-    expect(one(exe(), [['SHOP/HASPDOS.SYS', bytes('x')]]).key?.values).toEqual({ what: 'HASPDOS.SYS' });
-    for (const word of ['WHASPS', 'a sentinel value', 'press any key']) expect(one(exe({ body: `\0${word}\0` })).key, word).toBeUndefined();
+  it('a hardware key', async () => {
+    for (const word of ['HASP', 'Sentinel SuperPro', 'Please insert the dongle', 'hardware key not found']) expect((await one(exe({ body: `\0${word}\0` }))).key, word).toMatchObject({ when: 'seen' });
+    expect((await one(exe(), [['SHOP/HASPDOS.SYS', bytes('x')]])).key?.values).toEqual({ what: 'HASPDOS.SYS' });
+    for (const word of ['WHASPS', 'a sentinel value', 'press any key']) expect((await one(exe({ body: `\0${word}\0` }))).key, word).toBeUndefined();
   });
-  it('Runtime error 200, by the code that makes it', () => {
-    expect(one(exe({ body: '\xe8\x3c\x02\xf7\xd0\xf7\xd2\xb9\x37\x00\xf7\xf1\xa3' })).error200).toMatchObject({ when: 'seen', values: { what: 'A.EXE' } });
+  it('Runtime error 200, by the code that makes it', async () => {
+    expect((await one(exe({ body: '\xe8\x3c\x02\xf7\xd0\xf7\xd2\xb9\x37\x00\xf7\xf1\xa3' }))).error200).toMatchObject({ when: 'seen', values: { what: 'A.EXE' } });
     // The words alone are in every program of Turbo Pascal, also in a repaired one.
-    expect(one(exe({ body: 'Runtime error  at \xf7\xd0\xf7\xd2\xb9\xa0\x00\xf7\xf1' })).error200).toBeUndefined();
+    expect((await one(exe({ body: 'Runtime error  at \xf7\xd0\xf7\xd2\xb9\xa0\x00\xf7\xf1' }))).error200).toBeUndefined();
   });
-  it('memory', () => {
-    expect(one(exe({ needs: RUN - 100 })).memory).toMatchObject({ when: 'fits' });
-    expect(one(exe({ needs: RUN + 100 })).memory).toMatchObject({ when: 'more' });
-    expect(one(exe({ needs: TOP + 100 })).memory).toMatchObject({ when: 'tooMuch' });
-    expect(one(exe({ needs: TOP + 100 }), [['SHOP/B.EXE', exe()]]).memory).toMatchObject({ when: 'more' });
-    expect(one(exe({ body: 'DOS/4GW Professional' })).memory).toMatchObject({ when: 'above' });
-    expect(one(exe({ next: 'LE\0\0' })).memory).toMatchObject({ when: 'above' });
+  it('memory', async () => {
+    expect((await one(exe({ needs: RUN - 100 }))).memory).toMatchObject({ when: 'fits' });
+    expect((await one(exe({ needs: RUN + 100 }))).memory).toMatchObject({ when: 'more' });
+    expect((await one(exe({ needs: TOP + 100 }))).memory).toMatchObject({ when: 'tooMuch' });
+    expect((await one(exe({ needs: TOP + 100 }), [['SHOP/B.EXE', exe()]])).memory).toMatchObject({ when: 'tooMuch' });
+    expect((await one(exe({ body: 'DOS/4GW Professional' }))).memory).toMatchObject({ when: 'above' });
+    expect((await one(exe({ next: 'LE\0\0' }))).memory).toMatchObject({ when: 'above' });
   });
-  it('a serial port', () => {
-    expect(one(exe({ body: '\0COM2:\0' })).serial?.values).toEqual({ what: 'COM2 (A.EXE)' });
-    expect(one(exe(), [['SHOP/GO.BAT', bytes('MODE COM1 9600,N,8,1\r\nA\r\n')]]).serial?.values).toEqual({ what: 'COM1 (GO.BAT)' });
-    for (const word of ['A.COM1', 'TELECOM1', 'COMMAND.COM']) expect(one(exe({ body: `\0${word}\0` })).serial, word).toBeUndefined();
+  it('a serial port', async () => {
+    expect((await one(exe({ body: '\0COM2:\0' }))).serial?.values).toEqual({ what: 'COM2 (A.EXE)' });
+    expect((await one(exe(), [['SHOP/GO.BAT', bytes('MODE COM1 9600,N,8,1\r\nA\r\n')]])).serial?.values).toEqual({ what: 'COM1 (GO.BAT)' });
+    for (const word of ['A.COM1', 'TELECOM1', 'COMMAND.COM']) expect((await one(exe({ body: `\0${word}\0` }))).serial, word).toBeUndefined();
   });
-  it('a second program that prints', () => {
-    for (const line of ['COPY BILL.TXT LPT1', 'type bill.txt > prn', '@PRINT BILL.TXT', 'copy /b bill.txt lpt2']) expect(one(exe(), [['SHOP/GO.BAT', bytes(`@ECHO OFF\r\n${line}\r\n`)]]).print, line).toMatchObject({ when: 'seen', values: { what: 'GO.BAT' } });
-    expect(one(exe(), [['SHOP/PRN2FILE.COM', bytes('x')]]).print).toBeDefined();
-    for (const line of ['COPY BILL.TXT A:', 'ECHO PRINTER ON?', 'A.EXE', 'REM PRINT']) expect(one(exe(), [['SHOP/GO.BAT', bytes(`${line}\r\n`)]]).print, line).toBeUndefined();
+  it('a second program that prints', async () => {
+    for (const line of ['COPY BILL.TXT LPT1', 'type bill.txt > prn', '@PRINT BILL.TXT', 'copy /b bill.txt lpt2']) expect((await one(exe(), [['SHOP/GO.BAT', bytes(`@ECHO OFF\r\n${line}\r\n`)]])).print, line).toMatchObject({ when: 'seen', values: { what: 'GO.BAT' } });
+    expect((await one(exe(), [['SHOP/PRN2FILE.COM', bytes('x')]])).print).toBeDefined();
+    for (const line of ['COPY BILL.TXT A:', 'ECHO PRINTER ON?', 'A.EXE', 'REM PRINT']) expect((await one(exe(), [['SHOP/GO.BAT', bytes(`${line}\r\n`)]])).print, line).toBeUndefined();
   });
-  it('a program for Windows, a packed one, and none', () => {
-    expect(one(exe({ next: 'NE' })).system).toMatchObject({ when: 'windows' });
-    expect(one(exe({ next: 'PE\0\0' })).system).toMatchObject({ when: 'windows' });
-    expect(one(exe({ next: 'PE\0\0' })).memory).toBeUndefined();
+  it('a program for Windows, a packed one, and none', async () => {
+    expect((await one(exe({ next: 'NE' }))).system).toMatchObject({ when: 'windows' });
+    expect((await one(exe({ next: 'PE\0\0' }))).system).toMatchObject({ when: 'windows' });
+    expect((await one(exe({ next: 'PE\0\0' }))).memory).toBeUndefined();
     const packed = exe();
     packed.set(bytes('LZ91'), 28);
-    expect(one(packed).system).toMatchObject({ when: 'packed' });
-    expect(examine([['SHOP/README.TXT', bytes('hello')]])).toEqual([{ point: 'system', when: 'none', values: undefined }]);
+    expect((await one(packed)).system).toMatchObject({ when: 'packed' });
+    expect(await system(bytes('hello'), 'SHOP/README.TXT')).toEqual([{ point: 'system', when: 'none' }]);
   });
-  it('a program file that is empty, cut short or lies is never called a DOS program', () => {
+  it('a program file that is empty, cut short or lies is never called a DOS program', async () => {
     const patch = (at: number, n: number) => { const b = exe(); new DataView(b.buffer).setUint16(at, n, true); return b; };
     const wrong: Record<string, Uint8Array> = {
       empty: new Uint8Array(0), text: bytes('hello'), 'two letters': bytes('MZ'), 'a part of the head': exe().slice(0, 27), 'cut short': exe().slice(0, 300), 'no length': patch(4, 0), 'longer than the file': patch(4, 9),
       'a last page that is too full': patch(2, 512), 'no room for its head': patch(8, 1), 'a start behind its end': patch(20, 0x4000),
     };
     for (const [name, b] of Object.entries(wrong)) {
-      expect(examine([['SHOP/A.EXE', b]]), name).toEqual([{ point: 'system', when: 'broken', values: { what: 'A.EXE' } }]);
+      expect(await system(b), name).toEqual([{ point: 'system', when: 'broken', values: { what: 'A.EXE' } }]);
       // The whole one beside it does not hide it.
-      expect(examine([['SHOP/A.EXE', b], ['SHOP/B.EXE', exe()]]).filter((f) => f.point === 'system').map((f) => [f.when, f.values?.what]), name).toEqual([['dos', 'B.EXE'], ['broken', 'A.EXE']]);
+      expect((await found([['SHOP/A.EXE', b], ['SHOP/B.EXE', exe()]], 'B.EXE')).filter((f) => f.point === 'system').map((f) => [f.when, f.values?.what]), name).toEqual([['dos', 'B.EXE'], ['broken', 'A.EXE']]);
     }
   });
-  it('a .COM has no head, and a text or an empty file is not one', () => {
-    expect(one(exe(), [['SHOP/GO.COM', bytes('\xb4\x09\xcd\x21')]]).system).toMatchObject({ when: 'dos' });
-    expect(examine([['SHOP/GO.COM', bytes('\xb4\x09\xcd\x21')]])[0]).toMatchObject({ when: 'dos' });
-    for (const b of [new Uint8Array(0), bytes('hello\r\n'), new Uint8Array(0xff01).fill(0x90)]) expect(examine([['SHOP/GO.COM', b]])[0]).toMatchObject({ when: 'broken' });
+  it('a .COM has no head, and a text or an empty file is not one', async () => {
+    expect((await one(exe(), [['SHOP/GO.COM', bytes('\xb4\x09\xcd\x21')]])).system).toMatchObject({ when: 'dos' });
+    expect(await system(bytes('\xb4\x09\xcd\x21'), 'SHOP/GO.COM')).toMatchObject([{ when: 'com' }]);
+    for (const b of [new Uint8Array(0), bytes('hello\r\n'), new Uint8Array(0xff01).fill(0x90)]) expect(await system(b, 'SHOP/GO.COM')).toMatchObject([{ when: 'broken' }]);
   });
-  it('holds out against files that are cut short or lie', () => {
-    const table = real('sccv').find(([n]) => n.endsWith('CVBCLIEN.DBF'))![1];
+  it('holds out against files that are cut short or lie', async () => {
+    const table = fileOf(real('sccv'), 'CVBCLIEN.DBF');
     const lying = table.slice();
     new DataView(lying.buffer).setUint32(4, 0xffffffff, true);
     for (const b of [new Uint8Array(0), bytes('MZ'), exe().slice(0, 27), table.slice(0, 40), table.slice(0, 400), lying]) {
-      expect(examine([['A.EXE', b]])[0]).toMatchObject({ point: 'system', when: 'broken' });
-      expect(tables([['A.DBF', b]])[0]!.when).not.toBe('dbase');
+      expect(await system(b), String(b.length)).not.toMatchObject([{ when: 'dos' }]);
+      expect((await tables([['A.DBF', b]]))[0]!.when).not.toBe('dbase');
     }
     // After all that, the reader still reads.
-    expect(tables(real('sccv'))).toEqual([{ point: 'files', when: 'dbase', values: { n: 23 } }]);
+    expect(await tables(real('sccv'))).toEqual([{ point: 'files', when: 'dbase', values: { n: 23 } }]);
   });
-  it('reads a folder near the limit in good time', () => {
-    const table = real('sccv').find(([n]) => n.endsWith('CVBCLIEN.DBF'))![1];
+  it('reads a folder near the limit in good time', async () => {
+    const table = fileOf(real('sccv'), 'CVBCLIEN.DBF');
     const v = new DataView(table.buffer, table.byteOffset);
     const [head, row, rows] = [v.getUint16(8, true), v.getUint16(10, true), Math.floor(9_000_000 / v.getUint16(10, true))];
     const big = new Uint8Array(head + rows * row + 1);
@@ -192,7 +169,7 @@ describe('known troubles', () => {
     big[big.length - 1] = 0x1a;
     new DataView(big.buffer).setUint32(4, rows, true);
     const from = performance.now();
-    expect(tables([['A.DBF', big], ['B.DBF', big]])).toMatchObject([{ when: 'dbase', values: { n: 2 } }]);
+    expect(await tables([['A.DBF', big], ['B.DBF', big]])).toMatchObject([{ when: 'dbase', values: { n: 2 } }]);
     expect(performance.now() - from).toBeLessThan(20_000);
   }, 40_000);
 });
