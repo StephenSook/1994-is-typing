@@ -188,7 +188,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           files: () => until(async () => { alive(); await moment(`files ${which()}`, pc); alive(); const now = out(pc); await moment(`read ${which()}`, pc); return now; }),
           // Reads the disk and switches off in one step, so nothing can be typed between the two.
           last: async () => {
-            const disk = await until(async () => { alive(); await moment(`files ${which()}`, pc).catch((error: unknown) => { pc.failed = true; throw error; }); alive(); const now = out(pc); pc.off = true; return now; });
+            const disk = await until(async () => { alive(); await moment(`files ${which()}`, pc).catch((error: unknown) => { pc.failed = dark = true; throw error; }); alive(); const now = out(pc); pc.off = true; return now; });
             await moment('gap', pc);
             return disk;
           },
