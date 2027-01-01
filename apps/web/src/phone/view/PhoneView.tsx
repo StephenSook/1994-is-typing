@@ -52,7 +52,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
   const foot = (
     <footer key="foot" className="ph-foot" tabIndex={-1}>
       {first && tag}
-      {entry && status ? (later ? <later.Answer phone={phone} /> : <p className="answer-title" role="status">{status.title}</p>) : (
+      {entry && status ? (later ? <later.Answer phone={phone} compact={first} /> : <p className="answer-title" role="status">{status.title}</p>) : (
         <>
           <Note note={noteFor(phone, t)} />
           <button type="submit" className="ph-main">{t('buttonSave')}</button>

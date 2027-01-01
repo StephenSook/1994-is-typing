@@ -81,10 +81,10 @@ for (const width of [320, 1440]) for (const forcedColors of ['none', 'active'] a
 test('restricted visitor gets the completed steps without a picture', async ({ page, shop }) => {
   await shop.set({ start: 0, letter: 2 });
   await door(page, 'no_screen');
-  await expect(page.locator('.strip .old-card')).toContainText('The old program is open');
-  await expect(page.locator('.strip .old-card li')).toHaveCount(3);
+  await expect(page.locator('.strip .old-card')).not.toContainText('The old program is open');
+  await expect(page.locator('.strip .old-card li')).toHaveCount(2);
   await expect(page.locator('.strip .old-card li[data-done]')).toHaveCount(2);
-  await expect(page.locator('.strip .old-card li:last-child:not([data-done])')).toContainText('The old program is open');
+  await expect(page.locator('.strip .old-card ul')).not.toContainText('The old program is open');
   await expect(page.locator('.wake, .crt canvas:visible, .crt-words:not(:empty)')).toHaveCount(0);
 });
 

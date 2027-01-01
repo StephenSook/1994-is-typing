@@ -27,7 +27,7 @@ export function OldComputer({ state, tiny, onView, ...look }: Props) {
   const silent = machine === 'on' ? silentFor : undefined;
   if (!now.sees && machine === 'on') {
     return <div className="old steps" style={look.glass === 'room' ? { width: 640 * (look.zoom ?? 1) + 40, height: 400 * (look.zoom ?? 1) + 40 } : undefined}><div className="old-card" dir={direction(lang)}>
-      <ul>{(['stepShop', 'stepMachine', 'stepProgram'] as const).map(key => <li key={key} data-done={key !== 'stepProgram' || undefined}>{t(key)}{key === 'stepProgram' && <span className="sr-only"> ({t('notYet')})</span>}</li>)}</ul>
+      <ul>{(['stepShop', 'stepMachine'] as const).map(key => <li key={key} data-done>{t(key)}</li>)}</ul>
     </div></div>;
   }
   return (

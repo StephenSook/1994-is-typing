@@ -77,7 +77,7 @@ export default function Desk(p: DeskProps) {
     Escape: () => stand?.(),
   });
   useFocusOnMove(root, standing);
-  useVisibleField(root);
+  useVisibleField(root, layout);
 
   const open = (id: WindowId) => { if (standing) sit(); windows.open(id); };
   const onCut = act.cut && (() => setAsking('power'));
@@ -125,70 +125,79 @@ function useFocusOnMove(root: RefObject<HTMLElement | null>, standing: boolean) 
   }, [root, standing]);
 }
 
-// A change of text size or window width can move the active field under
-// Save without moving focus. Scroll only the form, never the whole room.
-function useVisibleField(root: RefObject<HTMLElement | null>) {
+// Decide from the contents, not the height of the already constrained form.
+// The strip includes the old keyboard. The visual viewport excludes the phone keyboard.
+function useVisibleField(root: RefObject<HTMLElement | null>, layout: Layout) {
   useEffect(() => {
     const desk = root.current;
     const form = desk?.querySelector<HTMLElement>('.ph');
     if (!desk || !form || typeof ResizeObserver === 'undefined') return;
     const viewport = window.visualViewport;
+    const phone = layout === 'phone';
+    const bar = desk.querySelector<HTMLElement>('.bar');
+    const strip = desk.querySelector<HTMLElement>('.strip');
     const show = () => {
+      const top = viewport?.offsetTop ?? 0;
+      const height = viewport?.height ?? innerHeight;
+      if (phone && height < innerHeight && viewport?.scale === 1) desk.style.setProperty('--visible', height + 'px');
+      else desk.style.removeProperty('--visible');
+      const footer = form.querySelector<HTMLElement>('.ph-foot');
+      const row = form.querySelector<HTMLElement>('.row');
+      const space = phone ? height - (bar?.offsetHeight ?? 0) - (strip?.offsetHeight ?? 0) : form.clientHeight;
+      const short = space < (row?.offsetHeight ?? 0) + (footer?.offsetHeight ?? 0);
+      desk.classList.toggle('page-scroll', short);
+      const page = phone && short;
+      const field = form.querySelector<HTMLElement>(':is(input, select, textarea, button, a):focus');
+      const answer = footer?.querySelector<HTMLElement>('.answer:is([data-key=saved],[data-key=refused],[data-key=unsure])');
+      const title = answer?.querySelector('.answer-title');
+      const target = field ?? title;
+      if (!target) return;
+      // A compact result moves before the heading. Discard only the old
+      // page offset left by the previous, taller layout, never a user's focus.
+      if (!field && phone && scrollY && (!page || footer?.matches(':first-child'))) window.scrollTo(0, 0);
       const box = form.getBoundingClientRect();
       if (!box.height) return;
-      const footer = form.querySelector<HTMLElement>('.ph-foot');
-      // Leave room for a whole control, even before the first Tab.
       const scale = form.offsetHeight / box.height;
-      const available = Math.min(box.height, viewport?.height ?? innerHeight) * scale;
-      const released = form.toggleAttribute('data-release', available < (footer?.offsetHeight ?? 0) + 48);
-      const field = form.querySelector<HTMLElement>(':is(input, select, textarea, button, a):focus');
-      if (!field) return;
-      const r = field.getBoundingClientRect();
-      const top = viewport?.offsetTop ?? 0;
-      // On short landscape phones the form grows with its content and
-      // the document scrolls. Do not change the layout between press and click.
-      const onPage = box.height > (viewport?.height ?? innerHeight) && form.clientHeight === form.scrollHeight;
-      const start = onPage ? top : Math.max(top, box.top);
-      const end = Math.min(box.bottom, top + (viewport?.height ?? innerHeight),
-        footer && !footer.contains(field) && getComputedStyle(footer).position === 'sticky' ? footer.getBoundingClientRect().top : Infinity);
-      // When both edges cannot fit, always choose the same edge. Rounding
-      // once in form pixels avoids oscillation at fractional zoom levels.
-      const move = (released && !footer?.contains(field)) || (end - start - r.height) * scale < 1 || r.top < start
-        ? Math.floor((r.top - start) * scale)
-        : Math.max(0, Math.ceil((r.bottom - end) * scale));
-      if (move && onPage) window.scrollBy(0, move);
-      else if (move) form.scrollTop += move;
-    };
-    const resize = () => {
-      const small = viewport && viewport.height < innerHeight && viewport.scale === 1;
-      desk.toggleAttribute('data-keyboard', !!small);
-      if (small) {
-        desk.style.setProperty('--visible', viewport.height + 'px');
-        // The short page used to scroll as a whole. Its old offset can now hide the entire form.
-        if (desk.dataset.layout === 'phone' && form.matches(':focus-within')) window.scrollTo(0, 0);
-      } else desk.style.removeProperty('--visible');
-      show();
+      const sticky = footer && !footer.contains(target) && getComputedStyle(footer).position === 'sticky';
+      const start = page ? top : Math.max(top, box.top);
+      const end = Math.min(page ? Infinity : box.bottom, top + height, sticky ? footer.getBoundingClientRect().top : Infinity);
+      // The text range can extend beyond its line box at large text sizes.
+      const words = document.createRange();
+      if (!field) words.selectNodeContents(target);
+      const rect = field ? field.getBoundingClientRect() : words.getBoundingClientRect();
+      const mark = !field && answer?.querySelector('.answer-say svg')?.getBoundingClientRect();
+      const receipt = !field && answer?.querySelector('.checks-open')?.getBoundingClientRect();
+      const first = Math.min(rect.top, mark ? mark.top : Infinity);
+      const last = Math.max(rect.bottom, mark ? mark.bottom : 0, receipt ? receipt.bottom : 0);
+      if (first >= start && last <= end) return;
+      // If the target itself cannot fit, align once at its leading edge.
+      const move = first < start || last - first >= end - start
+        ? Math.floor((first - start) * scale)
+        : Math.ceil((last - end) * scale);
+      if (page) window.scrollBy(0, move);
+      else form.scrollTop += move;
     };
     const observer = new ResizeObserver(show);
     const watch = () => {
       observer.disconnect();
-      observer.observe(form);
-      for (const child of form.children) observer.observe(child);
+      for (const el of [bar, strip, form, ...form.children, form.querySelector('.row'), form.querySelector('.answer-title')])
+        if (el) observer.observe(el);
     };
     const changes = new MutationObserver(watch);
-    changes.observe(form, { childList: true });
+    changes.observe(form, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-key'] });
     watch();
-    resize();
-    viewport?.addEventListener('resize', resize);
+    show();
+    viewport?.addEventListener('resize', show);
     viewport?.addEventListener('scroll', show);
     form.addEventListener('focusin', show);
     return () => {
       observer.disconnect();
       changes.disconnect();
-      viewport?.removeEventListener('resize', resize);
+      viewport?.removeEventListener('resize', show);
       viewport?.removeEventListener('scroll', show);
-      desk.style.removeProperty('--visible');
       form.removeEventListener('focusin', show);
+      desk.classList.remove('page-scroll');
+      desk.style.removeProperty('--visible');
     };
-  }, [root]);
+  }, [root, layout]);
 }

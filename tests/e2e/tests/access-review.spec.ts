@@ -30,6 +30,9 @@ test('320 double size receipt values below labels', async ({ page, shop }) => {
   await page.goto('/');
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await page.locator('.checks-open').click();
+  const first = page.locator('.cards li').first();
+  await expect(first.locator('dt')).toHaveText(['Phone sent', 'Old screen shows', 'File holds']);
+  await expect(first.locator('dd')).toHaveText(['SAMPLE, MARIA', 'SAMPLE, MARIA', 'SAMPLE, MARIA']);
   const values = page.locator('.cards dd');
   await values.first().waitFor({ state: 'attached' });
   expect(await values.evaluateAll(all => all.every(el => el.clientWidth > 0 &&
@@ -40,16 +43,24 @@ for (const locale of ['he', 'ar', 'fa']) test.describe(locale, () => {
   test.use({ locale });
   for (const fail of [false, true]) test('telephone with later ' + (fail ? 'failed' : 'pending'), async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { value: 'hidden' }));
+    let held = false;
+    let failed = false;
+    page.on('requestfailed', request => { if (/\/later-.*\.js$/.test(request.url())) failed = true; });
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
     await page.route('**/later-*.js', async route => {
+      held = true;
       if (!fail) await pending;
+      held = false;
       await route.abort();
     });
     try {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       await page.locator('.ph-more').click();
       await page.locator('input[name=phone]').fill('12345678901');
+      await expect.poll(() => fail ? failed : held).toBe(true);
+      expect(held).toBe(!fail);
+      expect(failed).toBe(fail);
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
       const preview = page.locator('[data-field=phone] .row-pattern');
       await expect(preview).toContainText('(1234)567-8901');
@@ -80,8 +91,8 @@ test('no screen confirms only shop and power', async ({ page, shop }) => {
   await shop.set({ start: 0, letter: 2 });
   await door(page, 'no_screen');
   const steps = page.locator('.strip .old-card li');
-  await expect(steps).toHaveCount(3);
-  expect(await steps.evaluateAll(all => all.map(li => li.hasAttribute('data-done')))).toEqual([true, true, false]);
+  await expect(steps).toHaveCount(2);
+  expect(await steps.evaluateAll(all => all.map(li => li.hasAttribute('data-done')))).toEqual([true, true]);
 });
 
 test('focused box has a system outline in forced colours', async ({ page, shop }) => {
@@ -133,7 +144,10 @@ test('1440 by 844 proof parts fit', async ({ page, shop }) => {
   await shop.set({ start: 0, letter: 2 });
   await shop.afterExample();
   await shop.sitDown();
-  await page.locator('.proof-boxes').waitFor();
+  const receipt = page.locator('.win .proof');
+  await expect(receipt.locator('tbody tr').first()).toBeInViewport();
+  await receipt.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(receipt.locator('.parts')).toBeInViewport({ ratio: 1 });
   expect(await page.locator('.proof .parts').evaluate(el =>
     el.getBoundingClientRect().bottom <= el.closest('.office')!.getBoundingClientRect().bottom)).toBe(true);
 });

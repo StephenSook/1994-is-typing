@@ -58,9 +58,9 @@ test('the seated restricted steps have space without a picture', async ({ page, 
   await page.setViewportSize({ width: 1440, height: 844 });
   await shop.sitDown();
   const card = page.locator('.program-glass .old-card');
-  await expect(card.locator('li')).toHaveCount(3);
+  await expect(card.locator('li')).toHaveCount(2);
   await expect(card.locator('li[data-done]')).toHaveCount(2);
-  await expect(card.locator('li:last-child:not([data-done])')).toContainText('The old program is open');
+  await expect(card.locator('ul')).not.toContainText('The old program is open');
   expect(await card.evaluate(el => el.clientHeight >= el.scrollHeight && el.clientHeight > 0)).toBe(true);
   await expect(page.locator('.program-glass canvas')).toHaveCount(0);
 });

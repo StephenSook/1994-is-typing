@@ -99,11 +99,9 @@
   .win-close::before { inset: -17px; }
 }
 
-/* Proof. A long entry scrolls inside its window, and the three parts stay in view. */
-.win .proof { display: flex; flex-direction: column; max-height: var(--room); overflow-y: auto; }
-.proof-boxes { overflow-y: auto; }
+/* Keep the table at its natural height. The whole receipt scrolls together. */
+.win .proof { max-height: var(--room); overflow-y: auto; }
 .proof-boxes thead { position: sticky; top: 0; }
-.win .proof :is(.parts, .win-note) { flex: none; }
 .win .proof .win-note { padding-block: 10px 12px !important; border-top: 2px solid var(--ink); }
 .proof th, .proof td { padding: 3px 8px; overflow-wrap: anywhere; }
 .proof th:first-child { padding-inline-start: 14px; }

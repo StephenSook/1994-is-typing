@@ -23,7 +23,7 @@ const isCode = (reason: string) => /^[a-z0-9_]+$/.test(reason);
 const cellFor = (words: string) => (words.length > 22 ? 8 : 12);
 
 /** The foot of the phone after Save. One fact, one next step. */
-export function Answer({ phone }: { phone: PhoneModel }) {
+export function Answer({ phone, compact }: { phone: PhoneModel; compact: boolean }) {
   const { t } = useWords();
   const { status, job, entry, sample } = phone;
   if (!status || !entry) return null;
@@ -47,12 +47,13 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {TONES[key] === 'good' && <Tick size={40} />}
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
-          : <div><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}</div>}
+          : <div><p className="answer-title">{title}</p>{!compact && more && <p className="answer-line">{more}</p>}</div>}
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
       {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       {(key === 'saved' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} />}
+      {compact && more && <p className="answer-line">{more}</p>}
       {entry.noted && (key === 'unsure' || key === 'set_aside') && <p className="answer-line">{t('noted')}</p>}
 
       {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
