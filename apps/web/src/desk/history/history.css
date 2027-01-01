@@ -70,9 +70,8 @@ html:has([data-layout='phone'] .hist-over) { overflow: hidden; }
 
 /* What was seen last */
 .cut-card { position: absolute; z-index: 55; inset-block-end: 14px; inset-inline-start: 20px; box-sizing: border-box; width: min(520px, calc(100% - 40px)); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
-/* The room is one picture and never turns around. Its phone stands on the right in every language. */
-[data-layout='room'] > :is(.cut-card, .cut-armed) { left: 20px; right: auto; }
-[data-layout='stack'] > .cut-card { inset-block: auto; top: calc(var(--room) - 20px); translate: 0 -100%; }
+/* The room is one picture and never turns around. The power strip lies on the left and the phone stands on the right, so the card lies between them. */
+[data-layout='room'] > :is(.cut-card, .cut-armed) { left: max(20px, calc(var(--p) * 180 - var(--left))); right: auto; }
 .cut-card header { min-height: 48px; }
 .cut-pair { display: grid; grid-template-columns: minmax(0, 1fr) 140px; }
 .cut-pair > div { padding: 10px 14px; }
@@ -82,10 +81,16 @@ html:has([data-layout='phone'] .hist-over) { overflow: hidden; }
 .cut-pair h3 { color: var(--soft); }
 .cut-in .cut-end { padding: 10px 14px; border-top: 2px solid var(--ink); background: var(--head); }
 .cut-armed { position: absolute; z-index: 55; inset-block-end: 20px; inset-inline-start: 20px; margin: 0; padding: 10px 14px; max-width: calc(100% - 40px); box-sizing: border-box; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 4px 4px 0 2px var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
-[data-layout='stack'] > .cut-armed { inset-block: auto; top: calc(var(--room) - 20px); translate: 0 -100%; }
 /* On a phone it lies over the name of the form, between the old screen and the first box. */
 .cut-line, [data-layout='phone'] > .cut-armed { position: absolute; z-index: 40; inset: 267px 0 auto; box-sizing: border-box; max-width: none; min-height: 50px; box-shadow: none; border-bottom: 2px solid var(--ink); background: var(--head); color: var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
 .cut-line { display: flex; }
+/* In a low room the line lies under the buttons of the glass. Above the form it lies over them, on the edge of the glass. */
+[data-layout='room'] > .cut-line { inset: auto auto 14px max(20px, calc(var(--p) * 180 - var(--left))); z-index: 55; border: 0; box-shadow: 0 0 0 2px var(--ink); }
+[data-layout='stack'] > :is(.cut-line, .cut-armed) {
+  --p: clamp(0.945px, min(calc(var(--room) / 772), calc(100vw / 1120)), 1px);
+  --top: min(var(--p) * 387 - var(--room) / 2, var(--p) * 10);
+  inset: calc(var(--p) * 604 - var(--top)) auto auto calc(var(--p) * 180 - var(--left)); translate: 0 -100%; z-index: 55; border: 0; box-shadow: 0 0 0 2px var(--ink);
+}
 .cut-line button { border: 0; background: none; }
 .cut-line button:last-child::before { content: '\00d7'; font-size: 30px; }
 .cut-line button:first-child { flex: 1; text-align: start; text-decoration: underline; text-underline-offset: 4px; }

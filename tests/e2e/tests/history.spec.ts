@@ -116,7 +116,8 @@ test('a copy goes back after one question', async ({ page, shop }) => {
 });
 
 test('the visitor picks the moment of the power cut, and that moment goes to the gate', async ({ page, shop }) => {
-  await shop.set({ letter: 40 });
+  // So slow that the entry is still being typed when the question is answered, also on a busy computer.
+  await shop.set({ letter: 400 });
   const asked: unknown[] = [];
   // The stand-in shop cuts at once, whatever moment is asked for. So the gate itself is played here: it takes the request and waits.
   const cutId = '7d7d7d7d-42b8-4e89-b572-3596e1c9cede';
@@ -186,21 +187,25 @@ test('on a phone the last sight before a power cut is one line, and a page after
   await expect(page.getByRole('dialog', { name: 'Last seen before the power stopped' })).toContainText('SAMPLE');
 });
 
-for (const lang of ['en', 'ar', 'de']) {
-  test(`the card about the power covers neither the form nor the buttons under the glass: ${lang}`, async ({ page, shop }) => {
+for (const [lang, width, height] of [['en', 1440, 900], ['ar', 1440, 900], ['de', 1440, 900], ['en', 1920, 1080], ['de', 1280, 800], ['ar', 820, 1180], ['en', 1000, 1400]] as const) {
+  test(`what is said about the power covers neither the form nor anything that can be pressed: ${lang} ${width}`, async ({ page, shop }) => {
+    await page.setViewportSize({ width, height });
     await page.addInitScript((l) => localStorage.setItem('phone.language', l), lang);
     await shop.set({ letter: 60 });
     await page.goto('/');
     await page.locator('.ph [data-phase="matched"]').first().waitFor();
     await page.locator('[data-tape=power]').click();
     await page.locator('.ask button').last().click();
-    const card = page.locator('.cut-card');
-    await card.waitFor();
+    const said = page.locator('.cut-card, .cut-line');
+    await said.waitFor();
     // The last sentence is the longest one.
-    await expect(card.locator('.cut-pair')).toContainText('23', { timeout: 15000 });
-    const over = await card.evaluate((el) => {
+    if (await said.locator('.cut-pair').count()) await expect(said.locator('.cut-pair')).toContainText('23', { timeout: 15000 });
+    await page.locator('[data-tape=power]:enabled').waitFor();
+    await page.locator('.thing:enabled').first().waitFor();
+    const over = await said.evaluate((el) => {
       const a = el.getBoundingClientRect();
-      return ['.phone-slot', '[data-tape]'].flatMap((what) => [...document.querySelectorAll(what)]).filter((e) => { const b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map((e) => e.className || e.textContent);
+      const inside = a.left >= 0 && a.right <= innerWidth && a.top >= 0 && a.bottom <= innerHeight;
+      return [...document.querySelectorAll('.phone-slot, .tapes button, .tapes a, .thing')].filter((e) => { const b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map((e) => e.getAttribute('data-thing') ?? (e.className || e.textContent)).concat(inside ? [] : ['outside the window']);
     });
     expect(over).toEqual([]);
   });
