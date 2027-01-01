@@ -18,6 +18,8 @@ interface Props {
  *  test/phone/careful.test.ts goes through all files and finds a button that does such a thing without it. */
 export function Careful({ what, className, busy, onAnswer, children }: Props) {
   const [, draw] = useState(0);
+  /** How many answers it gave. After each one the question has to stand for a second again. */
+  const [given, give] = useState(0);
   const [first] = useState(() => readFirst());
 
   useEffect(() => {
@@ -35,15 +37,17 @@ export function Careful({ what, className, busy, onAnswer, children }: Props) {
     document.addEventListener('visibilitychange', look);
     look();
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look); };
-  }, [first, what]);
+  }, [first, what, given]);
 
   const quiet = busy || !first.ripe(what);
-  const down = ({ pointerId }: PointerEvent) => {
-    first.begins(what);
+  /** A busy page hears late of an early tap. Some browsers give it the time at which the page heard of it. But the button was not drawn ready then. */
+  const begins = (at: number, by: number | 'key') => { first.begins(what, quiet ? -Infinity : at, by); };
+  const down = ({ pointerId, timeStamp }: PointerEvent) => {
+    begins(timeStamp, pointerId);
     // It can go up anywhere, also outside of this button.
     const up = (e: globalThis.PointerEvent) => {
       if (e.pointerId !== pointerId) return;
-      first.ends();
+      if (e.type === 'pointerup') first.ends(pointerId); else first.leaves(pointerId);
       window.removeEventListener('pointerup', up, true);
       window.removeEventListener('pointercancel', up, true);
     };
@@ -54,9 +58,9 @@ export function Careful({ what, className, busy, onAnswer, children }: Props) {
     // Not `disabled`: that would throw the keyboard off the button.
     <button
       type="button" className={className} aria-disabled={quiet} style={quiet ? QUIET : undefined} onPointerDown={down}
-      onKeyDown={(e: KeyboardEvent) => { if (e.key !== 'Enter' && e.key !== ' ') return; if (e.repeat) first.repeats(); else first.begins(what, true); }}
-      onKeyUp={() => first.ends()} onBlur={() => first.leaves()}
-      onClick={(e) => { if (first.answers(what) && !busy) onAnswer(e); }}
+      onKeyDown={(e: KeyboardEvent) => { if (e.key !== 'Enter' && e.key !== ' ') return; if (e.repeat) first.repeats(); else begins(e.timeStamp, 'key'); }}
+      onKeyUp={() => first.ends('key')} onBlur={() => first.leaves('key')}
+      onClick={(e) => { if (!quiet && first.answers(what, e.detail > 0)) { give((n) => n + 1); onAnswer(e); } }}
     >{children}</button>
   );
 }
