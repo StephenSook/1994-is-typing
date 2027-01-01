@@ -224,9 +224,14 @@ The test that needs a person, on a phone and a spare computer:
 2. Pair the computer with the phone in the settings of the phone.
 3. A small debug screen with one button "type HELLO" is still to be written.
    It must call `start`, `connect` and then the letters of `KeyboardReports`.
+   After a break it stays Lost until a person looked and `lookedAgain` is called.
 4. Open a text editor on the computer and press the button. It must show HELLO.
 5. Walk away until the line breaks. The app must say "The connection broke.
    Look at the old screen first." and type nothing when it comes back.
+
+If the phone cannot let a key go, it ends the connection, so that the old
+computer does not repeat that key. Tests show this with a made-up connection.
+No real Bluetooth connection was tried.
 
 Never try this first on a computer with real records.
 

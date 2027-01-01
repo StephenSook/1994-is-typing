@@ -73,6 +73,8 @@ interface KeyRoad {
     /** Check the connection and send under the same lock. */
     fun send(expected: KeyConnection, report: ByteArray): Boolean
     fun interrupted()
+    /** A key may still be held down on this connection. End it, because the old computer then lets the key go. */
+    fun drop(expected: KeyConnection)
 }
 
 sealed interface Typed
@@ -111,6 +113,7 @@ class KeyTyper(private val road: KeyRoad, private val layout: Layout, private va
                         delay(pause)
                     } finally {
                         released = road.send(link, NOTHING_PRESSED)
+                        if (!released) road.drop(link)
                     }
                     if (!released) return Stopped(i)
                     delay(pause)

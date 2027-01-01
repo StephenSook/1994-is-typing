@@ -64,12 +64,25 @@ class BluetoothKeyboard(private val context: Context) : KeyRoad {
         if (hid != null) said.value = KeyboardState.Lost
     }
 
+    @Synchronized override fun drop(expected: KeyConnection) {
+        if (expected != connection) return
+        val device = to ?: return
+        interrupted()
+        val ending = try { hid?.disconnect(device) == true } catch (_: SecurityException) { false }
+        // Only a new connection may be looked at and typed on. If the system does not end this one, the whole keyboard goes.
+        if (ending) to = null else stop()
+    }
+
     /** Capture this number before looking again. A reconnect during the look invalidates it. */
     val pendingLook: Long?
         @Synchronized get() = if (needsLook && to != null) number else null
 
     @Synchronized fun lookedAgain(at: Long) {
         if (pendingLook != at) return
+        // A key can still be held from before the break. If it cannot be let go, nothing more is typed.
+        val device = to ?: return
+        val letGo = try { hid?.sendReport(device, KEYS.toInt(), NOTHING_PRESSED) == true } catch (_: SecurityException) { false }
+        if (!letGo) return
         needsLook = false
         said.value = KeyboardState.Connected
     }
@@ -93,8 +106,10 @@ class BluetoothKeyboard(private val context: Context) : KeyRoad {
         to = null
         said.value = KeyboardState.Off
         if (service == null) return
-        if (device != null) { service.sendReport(device, KEYS.toInt(), NOTHING_PRESSED); service.disconnect(device) }
-        service.unregisterApp()
+        try {
+            if (device != null) { service.sendReport(device, KEYS.toInt(), NOTHING_PRESSED); service.disconnect(device) }
+            service.unregisterApp()
+        } catch (_: SecurityException) { } // Without the permission the system ends the connection itself.
         adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, service)
     }
 

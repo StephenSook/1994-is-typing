@@ -17,7 +17,9 @@ class KeyboardReportsTest {
         var interrupted = false
         var attempts = 0
         override val connection get() = if (connected) KeyConnection(number, device) else null
+        val dropped = mutableListOf<KeyConnection>()
         override fun interrupted() { interrupted = true }
+        override fun drop(expected: KeyConnection) { if (connection == expected) { dropped += expected; connected = false } }
         override fun send(expected: KeyConnection, report: ByteArray): Boolean {
             if (connection != expected) return false
             attempts++
@@ -130,6 +132,31 @@ class KeyboardReportsTest {
         assertTrue(road.interrupted)
         assertEquals(2, road.attempts)
         assertEquals(1, road.sent.size)
+    }
+
+    @Test fun a_link_that_refuses_the_release_is_dropped() = runTest {
+        for (cancel in listOf(false, true)) {
+            val road = Road(left = 1)
+            val link = road.connection
+            val typing = async { KeyTyper(road, Layout.US).key("Enter") }
+            testScheduler.runCurrent()
+            if (cancel) typing.cancel() else assertEquals(Stopped(0), typing.await())
+            testScheduler.runCurrent()
+            assertEquals("the key may still be down, and only the end of the link lets it go", listOf(link), road.dropped)
+            assertTrue(road.interrupted)
+            assertNull(road.connection)
+        }
+    }
+
+    @Test fun a_good_release_or_a_new_link_drops_nothing() = runTest {
+        for (reconnect in listOf(false, true)) {
+            val road = Road()
+            val typing = async { KeyTyper(road, Layout.US).key("Enter") }
+            testScheduler.runCurrent()
+            if (reconnect) road.number++
+            assertEquals(if (reconnect) Stopped(0) else AllTyped, typing.await())
+            assertTrue(road.dropped.isEmpty())
+        }
     }
 
     @Test fun cancellation_never_releases_on_a_new_link() = runTest {
