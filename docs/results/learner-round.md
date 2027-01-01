@@ -29,7 +29,7 @@ An AI agent of ours found these keys and words in earlier work. No person gave t
 
 - Every program also gets its start line and its letter table. `sccv`, `camera3` and `signa` get a keyboard setting. `sccv` and `camera3` are named as Portuguese and `signa` as Italian. `dhpos` gets a longer wait for a quiet screen, one second.
 - No program gets a list of yes answers at the start.
-- During a run the learner asks about keys. Our AI agent answers, and a yes holds for one key on one screen. For a screen that it has seen in an earlier run, a small script repeats the answer that the agent gave then. Such an answer is knowledge from an earlier run. The table of the results gives three numbers for each program: the questions, the keys decided, and how many of the questions the script answered.
+- During a run the learner asks about keys. Our AI agent answers, and a yes holds for one key on one screen. For a screen that it has seen in an earlier run, a small script repeats the answer that the agent gave then, for the same words at the same step. Such an answer is knowledge from an earlier run. The table of the results gives three numbers for each program: the questions, the keys decided, and how many of the questions the script answered.
 
 ## What counts as learned
 
@@ -39,11 +39,9 @@ All of these, and the learner decides it, not we:
 2. Five records were saved, found in the files by the checker, and read back after a new start.
 3. Five more records, made after the map was fixed, came out the same way.
 
-The wrong value decides nothing. Its answer is written down.
-
 ## What counts as usable with the cloud typist
 
-`learn/ready.py` runs once for each learned map, with the driver of commit 56cb0092. The driver types two records into fresh copies. One sorts first and one sorts last. Both must be in the files, and both must be found again after a new start. Everything else counts as not usable, and the words of the driver stand beside it.
+`learn/ready.py` runs once for each learned map, with the driver of commit 56cb0092. The driver types two records into fresh copies. One has a name early in the alphabet and one a late one. Where they stand in the order of the program is not looked at. Both must be in the files, and both must be found again after a new start. Everything else counts as not usable, and the words of the driver stand beside it.
 
 The way to a record in `alankar` needs one word of the shop. The map leaves that place open. So the table says "usable after one shop text is filled in" when the two records pass with that word, and never only "usable".
 

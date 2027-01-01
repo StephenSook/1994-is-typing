@@ -37,7 +37,7 @@ The program is ChessClubDB, "Chess Club Program" version 2.1, by Stephen W. Mako
 | Bad record | not tried | not tried |
 | False yes | 0 | 0 |
 
-A person gave: the folder with its source file, the start line `CHESSCLB.EXE`, letter table 437, `Enter` to the form, and `Down Down Enter` to look at a member. In run 2 the person also answered the question of the learner, "Which key saves the record?", with "Enter". The learner has no way to use that answer, so nothing changed.
+An AI agent of ours gave: the folder with its source file, the start line `CHESSCLB.EXE`, letter table 437, `Enter` to the form, and `Down Down Enter` to look at a member. In run 2 the agent also answered the question of the learner, "Which key saves the record?", with "Enter". The learner has no way to use that answer, so nothing changed.
 
 What went wrong:
 
@@ -64,6 +64,32 @@ Written and pushed while the learner is being repaired, and before the second pr
 2. The learner does not get the source or the envelope.
 3. The person may give the layout of the record file, as `docs/learner.md` allows. The tester works it out from files that the program wrote on throw-away copies, never from the source. It counts as a gift, and the result says so in its first line.
 4. If the tester can not work out the layout, or the program does not start, that is written down, and it is no pass.
+
+## Rules changed on January 1, 2027, before the envelope was opened
+
+The second program is still sealed, and nobody who works on the learner has seen it. These rules were written first. Where they differ from the rules above, they replace them for the second test. The first test keeps its result.
+
+**The bad record is not tested any more.** The old rule 4 wanted a wrong value to be refused. We took this check out of the learner. A box can drop a letter, or a run can stop halfway, and then "no file changed" looks the same as a refusal. Three reviews in a row found a new way to get that answer wrong. So the learner does not say it any more, and the test does not count it. This makes the test easier by one point, and we say so beside the result.
+
+**Who answers.** An AI agent of ours gives the keys and answers the questions. No person does.
+
+**What the first run is.** It is everything from the first start of the learner to its last word, with no change to the code. When the learner asks a question, gets an answer and starts again, that still is the same run. Each such restart is counted. One more run is allowed after it, with more gifts and the same code. Both are written down in full, and the first one is the result.
+
+**What is counted, for each run:**
+
+- each key of a path and each word that was given
+- each answer to a question of the learner or of the program
+- each key on a screen that got a yes, and each that got a no
+- each restart, and why
+- the layout of the record file. It is worked out only from records that the program wrote on throw-away copies, and the result says from which.
+
+**The 13 boxes.** The envelope says 13, by the files of the program. Each one gets exactly one of four words: learned, filled in by the program, left out, or not proven. The result names how many of each. The test is passed only when a form is written, every box that a person fills in is learned, and 5 of 5 test records and 5 of 5 new ones are in the file and were shown again. A form that leaves out a box which a person fills in is written down as "a part of the form", and it is no pass.
+
+**The new records.** Five numbers in a row decide their values. At each start of the learner the computer draws the first one, between 1000 and 66,535. Nobody picks it, and the switch `--unseen` stays unused. The learner makes the records only after the map is fixed. The files of every copy stay in the private folder of the run. The tester looks for all ten records there in a second way, without the code of the learner, and keeps the folders of both runs.
+
+**The typist of the cloud is a second result.** It gets two records, one with an early name and one with a late name. Its result does not change the first one.
+
+**What is frozen.** The commit, the image of the emulator and the built learner, each with its hash, are written here before the envelope is opened.
 
 ## The second result
 

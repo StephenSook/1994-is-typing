@@ -141,7 +141,7 @@
         {
           "id": "learn",
           "asked": "Does it work out a form that nobody mapped for it?",
-          "result": "Yes for our 4 programs, after repairs. In each one, 5 of 5 test records and 5 of 5 new ones were in the file, and the box of the wrong value did not take its first letter. The first try failed in all 4.",
+          "result": "Yes for our 4 programs, after repairs. In each one, 5 of 5 test records and 5 of 5 new ones were in the file. The first try failed in all 4.",
           "tries": "One full run of each program on one commit, 1 of 1 passed",
           "ran": "An emulator on one Mac",
           "when": {
@@ -152,24 +152,24 @@
           "sources": [
             {
               "file": "docs/learner.md",
-              "line": 16,
-              "text": "Each saved 5 of 5 test records, then 5 of 5 new ones, and the box of the wrong value did not take its first letter."
+              "line": 18,
+              "text": "Each saved 5 of 5 test records, then 5 of 5 new ones."
             },
             {
               "file": "docs/learner.md",
-              "line": 17,
+              "line": 19,
               "text": "Its first try failed on every program."
             },
             {
               "file": "docs/learner.md",
-              "line": 25,
+              "line": 27,
               "text": "The four product programs passed 1 of 1."
             }
           ],
           "more": [
             {
               "file": "docs/learner.md",
-              "line": 21,
+              "line": 23,
               "text": "the three red runs stay in the list"
             }
           ],
