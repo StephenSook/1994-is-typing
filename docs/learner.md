@@ -13,7 +13,7 @@ It writes `form.json`, `map.json`, `report.json` and `page.md`. When it cannot l
 
 ## How well it works
 
-All of this was measured with earlier states of the learner, and [finder.json](results/finder.json) names the commit of each run. Since then the rules got stricter. No line here says that the learner of today passes.
+All of this was measured with earlier states of the learner, and [finder.json](results/finder.json) names the commit of each run. Since then the rules got stricter. No line of this list says that the learner of today passes. Its own runs stand [below the list](#the-learner-of-today).
 
 - It wrote a tested form for our four programs. Each saved 5 of 5 test records, then 5 of 5 new ones.
 - Its first try failed on every program. We repaired general faults while we looked at these same programs.
@@ -29,6 +29,27 @@ All of this was measured with earlier states of the learner, and [finder.json](r
 - Nobody has tried the repaired learner on a program that none of us has seen.
 
 Every run of these rounds, with its reason, is in finder.json. Single runs after them are not in it. The rules of the next round were [written down before it](results/learner-round.md).
+
+### The learner of today
+
+Earlier code called more programs learned. This code asks for more proof, and two programs that were learned before, `camera3` and `dhpos`, are no longer learned. The old results stay in finder.json under their old commit.
+
+These are single runs from the work on the learner, one for each program, and not the counted round. An AI agent of ours gave every key and every yes.
+
+| Program | Earlier code | This code | Why |
+|---|---|---|---|
+| `sccv` | learned | learned, 5 of 5 and 5 of 5 | |
+| `alankar` | learned | learned, 5 of 5 and 5 of 5 | The cloud typist can use the map after one shop text is filled in. |
+| `own-club` | learned | learned, 5 of 5 and 5 of 5 | Our own small program. |
+| `own-boats` | learned | learned, 5 of 5 and 5 of 5 | Our own small program. |
+| `camera3` | learned | not learned | It counts its records itself, and no box holds that number. The empty form already shows the number that the next record gets. So the number on the screen does not prove that a record was saved. |
+| `dhpos` | learned | not learned | It writes the time of day into a file each time it starts. When a copy only looks, no file may change, and the learner cannot tell a clock in a file from a change that we made. |
+| `chessclub` | not learned | not learned | The record is in the file. But after a new start the program shows it in other places than the form. |
+| `signa` | not learned | not learned | Two boxes have no proven column: `societa` and `anno`. |
+
+The first five in the table ran on commit cf5071c2, and `dhpos`, `chessclub` and `signa` on 87eb81eb. Between the two, only what was left for lists of an older learner went out.
+
+**The file rule and its price.** A copy that only looks at a record may leave each file as it was, or exactly as an empty visit leaves it. Some programs build an index again at each start. Then the learner makes one more empty visit, on the same files that the look starts from. In these runs that cost one extra copy out of 72 for `chessclub`, and none for the others.
 
 ## What a person gives
 
