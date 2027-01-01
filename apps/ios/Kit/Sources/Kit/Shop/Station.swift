@@ -186,6 +186,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// The last word about the right to see was a no, so the line is not lost. The shop says that this person may not see it.
   public private(set) var saysNo = false
+  /// Is the line open? Its first picture came, and it did not end since then.
+  public var hasLine: Bool { book.line == .open }
   /// The old screen, while it may be shown.
   public var screen: ScreenState? { mayShow ? page?.screen : nil }
   /// The receipt of an entry, while it may be shown.
@@ -810,7 +812,9 @@ public struct Found: Sendable, Equatable, Identifiable {
   private var seenNow: [String] {
     let ids = [opened].compactMap(\.self) + mine.map(\.id).filter(rows.contains) + [noticed].compactMap(\.self)
     var all: [String] = []
-    for id in ids.flatMap({ id in [id] + mine.filter { $0.kind == .undo && $0.over == id }.map(\.id) }) where !all.contains(id) {
+    // Before a forgotten undo goes once more, the phone has to know what stands there of the entry that it takes back.
+    func with(_ id: String) -> [String] { [id] + mine.filter { $0.kind == .undo && $0.over == id }.map(\.id) + (isForgotten(id) ? mine.filter { $0.id == id }.compactMap(\.over) : []) }
+    for id in ids.flatMap(with) where !all.contains(id) {
       if let entry = mine.first(where: { $0.id == id }), isHere(entry), line[id] == nil { all.append(id) }
     }
     return all
@@ -928,6 +932,31 @@ public struct Found: Sendable, Equatable, Identifiable {
     guard let outbox else { throw Misuse.noShop }
     await outbox.setOnline(mayGoOut)
   }
+  /// Did the shop have this entry once, and say since then that it has no such number?
+  public func isForgotten(_ id: String) -> Bool { link != .ended && mine.contains { $0.id == id && isHere($0) } && book.facts(id)?.gone == true }
+  /// The person says that a forgotten entry goes once more. The same words go under the same number (rule 18). An undo needs a new look at
+  /// what would go, so that one goes through undo().
+  public func sendAgain(_ id: String) async throws {
+    guard isForgotten(id), let outbox, let shop, let entry = mine.first(where: { $0.id == id }), entry.mayChange else { throw Misuse.noShop }
+    let turn = turn, job = try body(entry, shop.shopId)
+    begins(id)
+    // What the disk still has to hear about the time before comes first.
+    await writing?.value
+    try since(turn)
+    do { try await outbox.sendAgain(job) } catch {
+      // It could not be kept. So it says again what the disk says of it.
+      await reread()
+      throw error
+    }
+    await reread()
+  }
+  /// Nothing that was heard of this number counts any more.
+  private func begins(_ id: String) {
+    book.forgets(id)
+    unwritten.remove(id)
+    told[id] = nil
+    if let i = mine.firstIndex(where: { $0.id == id }) { mine[i].facts = nil }
+  }
   /// Asks whether the shop knows this number at all. False only when the shop itself said that it does not.
   public func isThere(_ id: String) async throws -> Bool {
     // One that still waits on this phone goes out under its own number. The shop cannot know it yet, and that would mean nothing.
@@ -976,9 +1005,10 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func keep(_ entry: Entry, _ now: RecordRow, _ turn: Int) async throws -> String {
     guard let backend, let row = entry.row, entry.shopId == shop?.shopId else { throw Misuse.noShop }
     guard same(now.key, row.key) else { throw Misuse.anotherRecord }
-    if let first = try await askedBefore(.edit, entry.id) { return first }
+    let first = try await askedBefore(.edit, entry.id)
+    if let first, !isForgotten(first) { return first }
     guard var next = try still(entry, since: turn) else { throw Misuse.oldPreview }
-    next.begin(as: number(for: "keep", entry.id, String(now.rowVersion), now.hash), .edit, at: clock.now())
+    next.begin(as: first ?? number(for: "keep", entry.id, String(now.rowVersion), now.hash), .edit, at: clock.now())
     (next.record, next.row, next.over, next.replaces, next.kin, next.heirs) = (now, .init(now), entry.id, nil, nil, nil)
     let id = next.id
     return try await asked(next, turn) { try await backend.keepMine(id, over: entry.id, rowVersion: now.rowVersion, seenHash: now.hash) }
@@ -1038,10 +1068,11 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func takeBack(_ preview: UndoPreview, _ entry: Entry, _ turn: Int) async throws -> String {
     guard let backend, entry.shopId == shop?.shopId else { throw Misuse.noShop }
     guard preview.targetJobId == entry.id else { throw Misuse.oldPreview }
-    if let first = try await askedBefore(.undo, entry.id) { return first }
+    let first = try await askedBefore(.undo, entry.id)
+    if let first, !isForgotten(first) { return first }
     // Asked last, because the book can move while the shop answers.
     guard link != .ended, entry.shopId == shop?.shopId, page?.needSnapshot == false, isOfNow(preview), let receipt = book.receipt(entry.id), preview.takes(receipt), var next = try still(entry, since: turn) else { throw Misuse.oldPreview }
-    next.begin(as: number(for: "undo", preview.previewId), .undo, at: clock.now())
+    next.begin(as: first ?? number(for: "undo", preview.previewId), .undo, at: clock.now())
     (next.over, next.goneRow) = (entry.id, receipt.changedRowKey)
     (next.replaces, next.kin, next.heirs, next.record) = (nil, nil, nil, nil)
     let id = next.id
@@ -1066,8 +1097,10 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// that remembers the next.
   private func askedBefore(_ kind: JobKind, _ over: String) async throws -> String? {
     guard let first = mine.first(where: { $0.kind == kind && $0.over == over }) else { return nil }
+    // The shop had it and forgot it. The person says it once more, and it goes under the same number (rule 18).
+    if isForgotten(first.id) { return first.id }
     if let state = first.state { return state.isNotIn ? nil : first.id }
-    if try await isThere(first.id) { return first.id }
+    if try await isThere(first.id) || isForgotten(first.id) { return first.id }
     return nil
   }
   /// `began` = the turn when the person said it, before the shop was asked anything.
@@ -1075,6 +1108,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     let turn = began
     try since(turn)
     let life = life, before = mine.contains { $0.id == entry.id }
+    if isForgotten(entry.id) { begins(entry.id) }
     // Written down first: when the answer gets lost, the shop may have taken it, and the phone still knows its number.
     remember(entry)
     sending.insert(entry.id)
@@ -1130,8 +1164,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   public func sendWaiting() async {
     guard !deleting, link != .ended else { return }
     let session = session
-    woken = true
-    await outbox?.setOnline(true)
+    woken = !seen // The person can be back by now. Then the phone itself knows its signal.
+    await outbox?.setOnline(woken || mayGoOut)
     guard let backend, let left = try? await outbox?.count(), left > 0, session == self.session, link != .ended else { return }
     // Something is left. When the shop is over, no wake helps it, and only the door knows that for sure.
     do { _ = try await backend.door() } catch let error as ServerError where Outcome.shopOver.contains(error.status) {
@@ -1140,7 +1174,6 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// The app is on the screen again, so the line goes on.
   public func sendAgain() async {
-    woken = false
     await outbox?.setOnline(mayGoOut)
   }
   /// The system woke the app to send, so there is a way to the server.
@@ -1163,13 +1196,19 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// Is the app on the screen?
   public func look(_ now: Bool) async {
     seen = now
-    if now { wakes() }
+    if now {
+      // The person has the app before them, so what the phone says about its signal counts again.
+      woken = false
+      wakes()
+    }
     rest()
     // First the book of now, and only then the question what would go from it.
     if !now { undoing?.look(false) }
     if now, let run = owed {
       owed = nil
       await run()
+      // The person can have left meanwhile.
+      guard seen else { return }
     }
     await live?.look(now)
     undoing?.look(seen)

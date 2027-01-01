@@ -67,12 +67,18 @@ public struct Book: Sendable, Equatable {
     var plain = false
     /// Why it needs a question: its last answer was late, the last picture did not name it, the person tapped "Try again".
     var late = false, unnamed = false, tried = false
-    /// Nobody asks before that moment. How many questions in a row had no answer.
-    var wait: TimeInterval = 0, fails = 0
+    /// Nobody asks before its end. How many questions in a row had no answer.
+    var wait: Wait?, fails = 0
     /// How many answers in a row came late.
     var lates = 0
     /// When it was asked about last.
     var asked: TimeInterval
+  }
+  /// The end of a wait is one point in the time in which somebody may ask, and that time stands still while nobody may (rule 10). So no wait
+  /// holds longer than it is, whether it began before the phone was put away, while it was away, or a moment after it came back.
+  struct Wait: Sendable, Equatable {
+    /// `rested` = all the rest until the wait began. Work in the background asks while the others rest, so for it the time goes on.
+    var end: TimeInterval, rested: TimeInterval
   }
   struct Call: Sendable, Equatable {
     var id: String, at: TimeInterval, date: Date, late = false
@@ -97,6 +103,8 @@ public struct Book: Sendable, Equatable {
   private var lineBegan = 0
   /// Since when nobody may ask: no network, or the app is away. The waits stand still (rule 10).
   private var rests: TimeInterval?
+  /// How long all the rests were that are over.
+  private var rested: TimeInterval = 0
 
   public init(shopId: String, rights: Int = 0, operations: [String: Int] = [:], after order: Int = 0) {
     (self.shopId, self.rights, self.operations, self.order, right) = (shopId, rights, operations, order, Right(after: order))
@@ -341,7 +349,10 @@ public struct Book: Sendable, Equatable {
   /// The first late answer is asked again at once. After the second one in a row the next question waits, or a shop that stays behind is
   /// asked without end.
   private mutating func cameLate(_ id: String, _ time: TimeInterval) {
-    if all[id]!.lates > 0 { all[id]!.wait = max(all[id]!.wait, time + Times.wait(after: all[id]!.lates)) }
+    if all[id]!.lates > 0 {
+      let next = wait(time, Times.wait(after: all[id]!.lates))
+      if next.end > all[id]!.wait?.end ?? -.infinity { all[id]!.wait = next }
+    }
     all[id]!.lates += 1
     all[id]!.late = true
   }
@@ -358,14 +369,24 @@ public struct Book: Sendable, Equatable {
   private mutating func fail(_ id: String, _ time: TimeInterval, _ seconds: TimeInterval = 0) {
     all[id]!.fails += 1
     all[id]!.late = true
-    all[id]!.wait = time + max(seconds, Times.wait(after: all[id]!.fails))
+    all[id]!.wait = wait(time, max(seconds, Times.wait(after: all[id]!.fails)))
+  }
+  private func wait(_ time: TimeInterval, _ seconds: TimeInterval) -> Wait {
+    let all = rested + (rests.map { time - $0 } ?? 0)
+    return Wait(end: time - all + seconds, rested: all)
   }
   /// An entry that went out and has no answer. It is followed under its own number (rule 2).
   public mutating func follow(_ id: String, _ time: TimeInterval) { all[id, default: One(asked: time)].late = true }
   /// The person tapped "Try again", so nothing waits any more.
   public mutating func tryAgain(_ id: String, _ time: TimeInterval) {
     guard all[id] != nil else { return follow(id, time) }
-    (all[id]!.tried, all[id]!.wait, all[id]!.fails, all[id]!.lates) = (true, 0, 0, 0)
+    (all[id]!.tried, all[id]!.wait, all[id]!.fails, all[id]!.lates) = (true, nil, 0, 0)
+  }
+  /// The person says that an entry which the shop forgot goes once more, under its number. Its versions begin at 1 again, so nothing that was
+  /// heard before counts, and no answer to a question from before (rule 18).
+  public mutating func forgets(_ id: String) {
+    for n in calls.keys where calls[n]!.id == id { calls[n] = nil }
+    all[id] = nil
   }
   /// Gives up every question whose time is over, and names their entries.
   public mutating func giveUp(_ time: TimeInterval) -> [String] {
@@ -382,9 +403,7 @@ public struct Book: Sendable, Equatable {
       rests = time
       for n in calls.keys { calls[n]!.cut = true }
     } else if let since = rests {
-      rests = nil
-      // A question of the work in the background can have failed meanwhile, so its wait began later than the rest did.
-      for (id, one) in all where one.wait > since { all[id]!.wait = min(one.wait + time - since, max(one.wait, time + Times.longestWait)) }
+      (rests, rested) = (nil, rested + time - since)
       // A question that was cut off counts as never asked.
       for n in calls.keys where calls[n]!.cut && isOver(calls[n]!, time) { calls[n]!.over = true }
     }
@@ -405,7 +424,7 @@ public struct Book: Sendable, Equatable {
     let going = running
     var later = going.map { $0.at + Times.questionLimit }
     guard going.count < 3 else { return (nil, later.min()) }
-    func due(_ one: One, _ at: TimeInterval) -> TimeInterval { max(at, one.wait) }
+    func due(_ one: One, _ at: TimeInterval) -> TimeInterval { one.wait.map { max(at, $0.end + max(rested, $0.rested)) } ?? at }
     for (ids, always) in [(must, true), (rests == nil ? seen : [], false)] {
       for id in ids where !going.contains(where: { $0.id == id }) {
         guard let one = all[id] else {
@@ -433,7 +452,7 @@ private extension Book.One {
     (facts.proven, plain, receipt) = (nil, false, nil)
   }
   /// An answer came in its time, so nothing is owed any more.
-  mutating func answered(_ time: TimeInterval) { (late, unnamed, tried, wait, fails, lates, asked) = (false, false, false, 0, 0, 0, time) }
+  mutating func answered(_ time: TimeInterval) { (late, unnamed, tried, wait, fails, lates, asked) = (false, false, false, nil, 0, 0, time) }
 }
 extension JobState {
   /// Only these two are believed over an answer alone.

@@ -31,7 +31,7 @@ import Testing
     #expect(steps >= runs * 25)
     if runs >= 60 { for what in ["saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
                                   "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without a receipt",
-                                  "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number", "saved with its time"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
+                                  "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number", "a forgotten number went again", "saved with its time"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
   }
 }
 
@@ -47,7 +47,10 @@ import Testing
   /// For what the app does out of sight, and for a shop that forgets a number.
   private var flows: Dice
   /// How often the phone asked for a machine or for the door, and the number that the shop forgets for one answer.
-  private var rung = 0, forgot: String?, forgotten: String?
+  private var rung = 0, forgot: String?
+  /// The shop said that it does not know these numbers, and no word about them came since. true = the person sent it once more after that
+  /// (rule 18): its versions begin again, and nobody has to ask first. Once, and then the next one needs a new answer.
+  private var denied: [String: Bool] = [:], deniedBefore: [String: Bool] = [:]
   /// How often the shop was asked for a preview.
   private var questions = 0, under = 0
   private let seed: UInt64, talk: Bool, timers = Timers(now: moment(LiveTests.aws.endsAt)! - 100_000)
@@ -188,15 +191,16 @@ import Testing
           hear(job)
           out[job.id] = true
           if call.path == "read_job", !pictured { saw("answer before the first picture") }
-        } else { out[about.id] = false }
+        } else { (out[about.id], denied[about.id]) = (false, false) }
       }
     }
     return (data, status)
   }
   /// An entry is on its way to a shop.
   private func left(_ id: String, _ shop: String) {
-    if out[id] == true { saw("asked for twice"); fail("C an entry went out again before the shop was asked about its number") }
+    if out[id] == true, denied[id] != false { saw("asked for twice"); fail("C an entry went out again before the shop was asked about its number") }
     out[id] = true
+    if denied[id] != nil { denied[id] = true }
     everLeft.insert(id)
     guard let wish = wishes[id] ?? saving else { return fail("E an entry went out that nobody saved") }
     if let written = wish.shop, written != shop { fail("E words went into another shop") }
@@ -241,9 +245,8 @@ import Testing
       return (json(made, shop: shop.shop.shopId), 200, (job.id, made))
     case "read_job":
       let id = text("job_id")
-      if id == forgot { (forgot, forgotten) = (nil, id); return (Data("null".utf8), 200, nil) }
-      // A picture came meanwhile, so the phone asks once more, and now the shop knows it again.
-      if id == forgotten { forgotten = nil }
+      if id == forgot { forgot = nil; return (Data("null".utf8), 200, (id, nil)) }
+      // Asked once more, the shop knows it again.
       // Only one from before that the phone could know is asked for: about anything newer it cannot know better.
       if how == .old, let old = shop.before.last(where: { $0.jobs.contains { $0.id == id } })?.jobs.first(where: { $0.id == id }), old.stateVersion <= told[id] ?? 0 {
         saw("older answer")
@@ -283,11 +286,16 @@ import Testing
   private var heardNo: Set<String> = []
   /// The line may say saved without a receipt. Nothing is proven by it.
   private func isBare(_ job: JobInSnapshot) -> Bool { job.state == .saved && job.receipt == nil }
-  private func hear(_ job: JobInSnapshot) {
+  /// The shop never said anything about it to this phone. Or it goes once more, and the shop said nothing since.
+  private func isOpen(_ id: String) -> Bool { told[id] == nil || denied[id] != nil && station.book.facts(id) == nil }
+  private func hear(_ job: JobInSnapshot, old: Bool = false) {
     if [.refused, .undone].contains(job.state) { heardNo.insert(job.id) }
     let newest = job.stateVersion >= told[job.id] ?? 0
     if job.stateVersion == here?.work[job.id]?.job.stateVersion { stale.remove(job.id) }
-    told[job.id] = max(told[job.id] ?? 0, job.stateVersion)
+    // After "no such number" the versions begin again, also with the word of an older picture to a phone that just started.
+    told[job.id] = denied[job.id] != nil ? job.stateVersion : max(told[job.id] ?? 0, job.stateVersion)
+    // An older picture says nothing to a phone that knows a newer one. The shop's word of now ends it.
+    if !old { denied[job.id] = nil }
     // Without room it is known only as long as the app lives.
     // An old answer alone writes nothing.
     if full { soft.insert(job.id) } else if newest { soft.remove(job.id); vague.remove(job.id) }
@@ -304,7 +312,7 @@ import Testing
     switch body {
     case .snapshot(let shot):
       if shot.jobs.contains(where: isBare) { saw("saved without a receipt") }
-      for job in shot.jobs { hear(job) }
+      for job in shot.jobs { hear(job, old: shot.eventNo != shop.eventNo) }
       if station.mine.contains(where: { entry in told[entry.id] != nil && !shot.jobs.contains { $0.id == entry.id } }) { saw("picture without a known job") }
       (pictured, missed) = (true, shot.eventNo != shop.eventNo)
       // With a picture everything that was heard is written down, when there is room.
@@ -351,10 +359,10 @@ import Testing
       }
       if said.status.name == .saved, said.known == nil, station.job(entry.id)?.state != .saved { fail("A the form and the lock screen say different things") }
       // The shop can say that it has no such number, and then its versions begin again.
-      if entry.facts?.gone != true || forgotten != entry.id, entry.facts?.version ?? 0 < told[entry.id] ?? 0, await isLost(entry.id) { fail("A a version that was known is forgotten") }
+      if denied[entry.id] == nil || entry.facts?.gone == false, entry.facts?.version ?? 0 < told[entry.id] ?? 0, await isLost(entry.id) { fail("A a version that was known is forgotten") }
       if said.status.name == .undone { saw("undone") }
       if said.status.name == .checking { saw("checking") }
-      if said.status.name == .waiting_on_phone, everLeft.contains(entry.id) { fail("F it waits on this phone, and it went out") }
+      if said.status.name == .waiting_on_phone, everLeft.contains(entry.id), denied[entry.id] != false { fail("F it waits on this phone, and it went out") }
       if [.refused, .dropped].contains(said.status.name), let one = shops.values.first(where: { $0.work[entry.id] != nil })?.work[entry.id], one.job.state == .saved, told[entry.id] ?? 0 < one.job.stateVersion {
         fail("C it says no about an entry that is in the book")
       }
@@ -369,7 +377,7 @@ import Testing
     }
     for entry in shown where wishes[entry.id] == nil { fail("E an entry is still here after it went away, or was never taken: \(where_)") }
     // F. What is open now is counted, each in its kind.
-    let open = wishes.filter { station.shop != nil && $0.value.shop == station.shop!.shopId && told[$0.key] == nil }
+    let open = wishes.filter { station.shop != nil && $0.value.shop == station.shop!.shopId && isOpen($0.key) }
     // On a busy computer the last write can still be under way. One that never comes is a failure.
     for _ in 0..<200 where stake.never + stake.unknown + stake.refused > open.count + soft.count && !fuse.dead {
       try? await Task.sleep(for: .milliseconds(10))
@@ -412,6 +420,7 @@ import Testing
       if fuse.dead { await afterDeath() }
       // What was heard is on the disk now, if there is room.
       for (id, version) in told where !soft.contains(id) { toldBefore[id] = version }
+      deniedBefore = denied.merging(deniedBefore.filter { soft.contains($0.key) }) { now, _ in now }
       if broken == nil { await check("") }
       if broken != nil { break }
     }
@@ -424,7 +433,11 @@ import Testing
     // Heard at the moment of its death: nobody here knows whether that still got to the disk.
     vague.formUnion(soft)
     for (id, version) in told where version != toldBefore[id] { vague.insert(id) }
+    // Where the versions began again, the word from the moment of its death can be there or not, so only the lower one is sure.
+    let heard = told
     (told, socket, soft) = (toldBefore, nil, [])
+    denied.merge(deniedBefore) { now, _ in now }
+    for id in denied.keys { if let one = heard[id], let before = told[id] { told[id] = min(one, before) } }
     trouble = []
     do { try start() } catch { return fail("the storage does not open again") }
     let place = try? await storage.place(), mine = (try? await storage.mine()) ?? []
@@ -505,10 +518,15 @@ import Testing
     await rest()
     guard !fuse.dead, forgot == nil else { forgot = nil; return }
     saw("a forgotten number")
-    if forgotten != nil, station.said(id).status.name == .saved { fail("C saved, and the shop does not know the number") }
+    if denied[id] != nil, station.said(id).status.name == .saved { fail("C saved, and the shop does not know the number") }
     if station.isSurelyOver(id) { fail("C it says no about an entry that was saved") }
-    // The same question again, and now the shop knows it.
+    // The same tap again sends it once more, and the shop knows it again. The machine had it, so the person is asked first.
     await taps { await $0.ask() }
+    await rest()
+    // Not the dice: the days that were picked by hand would become other ones.
+    guard !fuse.dead, form.mayDouble, steps % 3 > 0 else { return }
+    saw("a forgotten number went again")
+    await taps { await $0.typeTwice(id) }
     await rest()
   }
   /// Now and then the phone dies in the middle of a step.
@@ -685,6 +703,7 @@ import Testing
       say("opens a shop")
       let before = station.shop?.shopId
       (leaving, mayLose) = (before, false)
+      let open = Set(wishes.keys.filter(isOpen))
       await form.openShop()
       if let goes = form.wouldLose, !fuse.dead {
         honest(goes)
@@ -694,7 +713,7 @@ import Testing
         await form.lose(goes, taking: taking)
       } else if !fuse.dead, let before, station.shop?.shopId != before, wishes.values.contains(where: { $0.shop == before && true }) {
         // Nothing of it was open, so nobody had to be asked. What was settled goes with its shop.
-        if wishes.contains(where: { $0.value.shop == before && told[$0.key] == nil && !vague.contains($0.key) }) { fail("F a shop went away with open entries and nobody was asked") }
+        if wishes.contains(where: { $0.value.shop == before && open.contains($0.key) && isOpen($0.key) && !vague.contains($0.key) }) { fail("F a shop went away with open entries and nobody was asked") }
       }
       if fuse.dead { mayLose = true; return }
       if let before, station.shop?.shopId != before { forget(before); follow() }
@@ -710,7 +729,7 @@ import Testing
   }
   /// The question tells the numbers as they are.
   private func honest(_ goes: FormModel.Leaving, everything: Bool = false) {
-    let open = wishes.filter { (everything && $0.value.shop == nil || $0.value.shop == station.shop?.shopId && $0.value.shop != nil) && told[$0.key] == nil }.count
+    let open = wishes.filter { (everything && $0.value.shop == nil || $0.value.shop == station.shop?.shopId && $0.value.shop != nil) && isOpen($0.key) }.count
     if !(open - vague.count...open + soft.count).contains(goes.stake.never + goes.stake.unknown + goes.stake.refused) { fail("F the question tells another number than there is") }
     // Words of no shop go along into one's own by themselves, so nobody is asked about them.
     if goes.writing == .nothing, !form.isEmpty, form.invited != nil || written(form.values["name"]!) != nil { fail("F the question says nothing about the words in the form") }

@@ -80,6 +80,15 @@ public enum Outcome: Sendable {
     Task { await drain() }
   }
 
+  /// See Storage.sendAgain.
+  func sendAgain(_ job: CloudJob) async throws {
+    try job.check()
+    guard !closed else { throw Misuse.closed }
+    try await storage.sendAgain(job, life: life)
+    if !closed { onChange(try await count(), nil) }
+    Task { await drain() }
+  }
+
   public func setOnline(_ value: Bool) async {
     online = value
     cancel?()

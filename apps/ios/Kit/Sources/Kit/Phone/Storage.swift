@@ -247,6 +247,21 @@ public actor Storage {
       try run("UPDATE mine SET shop = ? WHERE id = ?", [.text(shop), .text(id)])
     }
   }
+  /// The shop forgot an entry that it had, and the person says that it goes once more: the same body under the same number (rule 18). It stands
+  /// in the line as one that the shop does not know, so it goes out without a question, also after the next start.
+  public func sendAgain(_ job: CloudJob, life: Int) throws {
+    let body = try Contract.write(job), digest = Data(SHA256.hash(data: body))
+    let (shop, id) = (job.job.shopId, job.job.id)
+    guard life == self.life, !left.contains(shop) else { throw Misuse.closed }
+    try inOneStep {
+      if let known = try rows("SELECT digest FROM ids WHERE shop = ? AND id = ?", [.text(shop), .text(id)]).first {
+        guard known.data(0) == digest else { throw Misuse.sameNumberOtherBody }
+      } else { try run("INSERT INTO ids VALUES (?, ?, ?)", [.text(shop), .text(id), .data(digest)]) }
+      for table in ["line", "failed"] { try run("DELETE FROM \(table) WHERE \(Self.number) = ?", [.text(id)]) }
+      try run("INSERT INTO line (shop, body, checking) VALUES (?, ?, ?)", [.text(shop), .data(body), .int(Step.again.rawValue)])
+      try change(id) { ($0.facts, $0.noted) = (nil, nil) }
+    }
+  }
   /// `besides` = the places that wait for a while, and the others go past them.
   public func first(shop: String, besides: Set<Int64> = []) throws -> Waiting? {
     try rows("SELECT place, body, checking FROM line WHERE shop = ? ORDER BY place", [.text(shop)]).first { !besides.contains($0.int(0)) }.map { Waiting(place: $0.int(0), body: $0.data(1), step: Step(rawValue: $0.int(2)) ?? .ask) }

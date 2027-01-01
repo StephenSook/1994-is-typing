@@ -342,9 +342,29 @@ import Observation
       }
     }
   }
+  /// "Try again" for an entry that says that nobody can tell. The shop is asked about its number. An entry that the shop had and then forgot
+  /// goes once more instead, and keeps its number (rule 18): asking about that one would only bring the same answer again.
+  public func ask() async {
+    guard let entry else { return }
+    guard station.isForgotten(entry.id) else { return await about { try await self.station.ask(entry.id) } }
+    // Nothing is taken back that the person did not see first.
+    if entry.kind == .undo, let over = entry.over { if !preparing, preview == nil, !takingBack { await prepare(over) } } else if !entry.mayChange { await about { try await self.station.ask(entry.id) } }
+    // The machine had it in its hands, or the same words went out under another number too. So they can stand in the book already.
+    else if entry.mayBeTyped || !others(entry).isEmpty { mayDouble = true } else { await sendAgain(entry) }
+  }
+  private func sendAgain(_ entry: Entry) async {
+    guard retrying.insert(entry.id).inserted else { return }
+    defer { retrying.remove(entry.id) }
+    await about { try await self.station.sendAgain(entry.id) }
+  }
   /// The person saw the warning.
   public func typeTwice(_ id: String) async {
-    guard let entry, entry.id == id, entry.mayChange, [.unsure, .set_aside].contains(station.said(id).status.name), retrying.insert(id).inserted else { return }
+    guard let entry, entry.id == id, entry.mayChange, [.unsure, .set_aside].contains(station.said(id).status.name) else { return }
+    if station.isForgotten(id) {
+      mayDouble = false
+      return await sendAgain(entry)
+    }
+    guard retrying.insert(id).inserted else { return }
     defer { retrying.remove(id) }
     mayDouble = false
     await again(entry)
@@ -365,11 +385,6 @@ import Observation
     // What was said about the one before is not about this one.
     if shown != id { (trouble, mayDouble) = (nil, false) }
     shown = id
-  }
-  /// Asks once more what became of the entry on the screen, with its own number.
-  public func ask() async {
-    guard let entry else { return }
-    await about { try await self.station.ask(entry.id) }
   }
   /// First what stands there now. Nothing goes out before the person has seen it beside their own words.
   public func askMine() async {
@@ -452,17 +467,18 @@ import Observation
     (preparing, preview, theirs) = (false, nil, nil)
   }
   public func undo(_ preview: UndoPreview) async {
-    guard let entry, preview == self.preview else { return }
+    // On the screen is the entry itself, or an undo of it that the shop forgot.
+    guard let shown = self.entry, preview == self.preview, let entry = station.mine.first(where: { $0.id == preview.targetJobId }), shown.id == entry.id || shown.over == entry.id else { return }
     let here = opened
     (self.preview, trouble) = (nil, nil)
-    approved.insert(entry.id)
-    defer { approved.remove(entry.id) }
+    approved.formUnion([entry.id, shown.id])
+    defer { approved.subtract([entry.id, shown.id]) }
     do {
       let id = try await station.undo(preview, of: entry)
-      if here == opened { shown = id }
+      if here == opened { self.shown = id }
     } catch Misuse.oldPreview {
       // The book moved, or the time of the preview is over. So the person sees what would go now, and is asked again.
-      approved.remove(entry.id)
+      approved.subtract([entry.id, shown.id])
       if here == opened { await prepare(entry.id) }
     } catch UndoTrouble.cannot {
       if here == opened { trouble = .undoCannot }
@@ -470,7 +486,7 @@ import Observation
       station.onError(error)
       guard here == opened else { return }
       // Without an answer nobody knows whether the shop has it. It is an entry of its own, and that one is asked about.
-      if let wish = station.mine.first(where: { $0.kind == .undo && $0.over == entry.id && $0.state?.isNotIn != true }) { shown = wish.id } else { trouble = .failed }
+      if let wish = station.mine.first(where: { $0.kind == .undo && $0.over == entry.id && $0.state?.isNotIn != true }) { self.shown = wish.id } else { trouble = .failed }
     }
   }
   /// A shop of one's own. When something of the shop before would go away, nothing happens until the person has seen what.

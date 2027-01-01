@@ -40,11 +40,12 @@ public struct Page: Sendable, Equatable {
     case job
   }
 
-  /// Sequence numbers restart on every connection.
+  /// Sequence numbers restart on every connection. And what the one before said last is not what stands on the old screen now, so the new one
+  /// brings the whole screen again.
   public func reconnected() -> Page {
     var page = self
+    page.hide()
     (page.seq, page.needSnapshot, page.keyboard) = (0, true, nil)
-    page.needFullScreen = needFullScreen || screen != nil
     return page
   }
   /// This person's rights are others now, so nothing that was shown stays. What was read before anybody knew the rights is from this connection.

@@ -295,6 +295,8 @@ private let invitation = "abcd-1234"
     try await two.station.storage.remember(entry, life: 0)
     let typing = JobInSnapshot(id: entry.id, kind: .add, state: .typing, stateVersion: 3)
     two.world.say(.job(.init(headRev: 41, job: typing)), 2)
+    // After each write of an entry the app reads the list again. So does a note on another one.
+    try await two.station.note(.missing, on: two.station.mine[0].id)
     await until { two.station.mine.first { $0.id == entry.id }?.last?.stateVersion == 3 }
     #expect(two.station.mine.first { $0.id == entry.id }?.last?.stateVersion == 3)
     await until { (try? await two.station.storage.mine().first { $0.id == entry.id }?.last?.stateVersion) == 3 }

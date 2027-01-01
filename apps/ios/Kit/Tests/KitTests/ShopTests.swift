@@ -160,6 +160,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     // The first try is lost on its way. Asked again, the shop does not know the number, so the same one goes again.
     let answer = world.server.answer
     world.server.answer = { call in if call.path == "add_job" { throw URLError(.networkConnectionLost) }; return try await answer(call) }
+    await world.station.look(false)
     await world.station.sendWaiting()
     #expect(try await world.station.atStake() == Stake(never: 1, unknown: 1))
     world.server.answer = answer

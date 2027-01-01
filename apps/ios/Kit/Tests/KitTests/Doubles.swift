@@ -66,7 +66,8 @@ import Testing
   var sent: [String] = [], closed = 0
   let door: Door
   init(_ door: Door) { self.door = door }
-  func send(_ text: String) throws { sent.append(text) }
+  var onSend: (String) -> Void = { _ in }
+  func send(_ text: String) throws { sent.append(text); onSend(text) }
   func close() { closed += 1 }
   func say(_ event: LiveEvent) { onMessage?(String(decoding: try! Contract.write(event), as: UTF8.self)) }
 }

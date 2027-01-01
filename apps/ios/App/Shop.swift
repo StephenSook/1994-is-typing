@@ -9,7 +9,9 @@ import UIKit
   let station: Station, form: FormModel, sender: Sender?, lock = LockScreen()
   private let watch = NWPathMonitor()
   private var beginning: Task<Void, Never>?, round: Task<Void, Never>?
-  private var active = false
+  private var active: Bool { front.active }
+  private lazy var front = Front(station, form, begin: { [unowned self] in await begin() }, stop: { [sender] in await sender?.stop() },
+                                 send: { [unowned self] in await sendAway { await $0.outbox?.drain() } })
   private let offline: Bool
   /// See lowBattery.
   let battery: () -> Int?
@@ -75,23 +77,8 @@ import UIKit
     if !active { await sendAway { await $0.sendWaiting() } }
   }
 
-  func here() async {
-    active = true
-    await begin()
-    await sender?.stop()
-    await station.sendAgain()
-    await station.look(true)
-  }
-
-  /// The app leaves the screen. It gets a few seconds to finish what it is sending. For what is left the system wakes the app when
-  /// the server can be reached.
-  func away() async {
-    active = false
-    // First the words in the form: the system may close the app at any moment from now on.
-    await form.hold()
-    await station.look(false)
-    await sendAway { await $0.outbox?.drain() }
-  }
+  func here() async { await front.here() }
+  func away() async { await front.away() }
 
   /// One round without a screen. A second reason to send joins the round that runs.
   private func sendAway(_ send: @escaping @MainActor (Station) async -> Void) async {
@@ -104,7 +91,7 @@ import UIKit
     await work.value
   }
   private func sendForAWhile(_ send: @escaping @MainActor (Station) async -> Void) async {
-    guard station.sendsLater, let sender, let outbox = station.outbox else { return }
+    guard !active, station.sendsLater, let sender, let outbox = station.outbox else { return }
     var task = UIBackgroundTaskIdentifier.invalid
     task = UIApplication.shared.beginBackgroundTask {
       UIApplication.shared.endBackgroundTask(task)
