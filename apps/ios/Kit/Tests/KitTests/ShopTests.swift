@@ -667,6 +667,10 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect([manifest["id"], manifest["name"], manifest["yearProof"]] == [Program.sccv.id, Program.sccv.name, Program.sccv.yearProof].map { .text($0) })
     #expect(Program.sccv.year == 1994)
     #expect(Program.sccv.fixed == ["group": "N"])
+    // The box that the machine fills by itself is the key of the map.
+    struct Map: Decodable { struct Box: Decodable { var key: String, column: String }; var keyColumn: String, boxes: [Box] }
+    let map = try JSONDecoder().decode(Map.self, from: Data(contentsOf: folder.appending(path: "map.json")))
+    #expect(Program.sccv.byMachine == Set(map.boxes.filter { $0.column == map.keyColumn }.map(\.key)) && Program.sccv.byMachine.count == 1)
     try form.check()
   }
 }

@@ -6,13 +6,15 @@ public struct Program: Sendable, Equatable {
   public var id: String, name: String, year: Int?, yearProof: String
   /// What goes into boxes of a new record that nobody is asked for.
   public var fixed: Vals = [:]
+  /// The key column of the map. No phone sends it, so a receipt shows what the machine found and nothing that was asked.
+  public var byMachine: Set<String> = []
   /// The old program goes by its year, but only when its own files prove that year.
   public var provenYear: Int? { yearProof.trimmed.isEmpty ? nil : year }
   public var called: String { provenYear.map(String.init) ?? name }
 
   /// From programs/sccv/manifest.json.
   public static let sccv = Program(id: "sccv", name: "S.C.C.V.", year: 1994,
-                                   yearProof: "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". 34 of its source files carry a date in 1994 at the top, such as 20/05/94 in CVMTCLI.PRG", fixed: ["group": "N"])
+                                   yearProof: "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". 34 of its source files carry a date in 1994 at the top, such as 20/05/94 in CVMTCLI.PRG", fixed: ["group": "N"], byMachine: ["code"])
 }
 
 extension Form {

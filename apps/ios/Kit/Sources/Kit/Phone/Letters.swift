@@ -99,9 +99,11 @@ public struct ReceiptChecks: Sendable, Equatable {
 
 extension ReceiptView.Line {
   private func field(_ form: Form?) -> Field? { form?.fields.first { $0.key == key } }
-  func shownRight(_ form: Form?) -> Bool { if let asked, let shown { Kit.agrees(asked, shown, field(form)) } else { false } }
+  /// What has to stand in the box. Nobody asks for the number that the machine finds, so there the file says which one it is, and it may not be empty.
+  private var wanted: String? { asked ?? (Program.sccv.byMachine.contains(key) && found?.isEmpty == false ? found : nil) }
+  func shownRight(_ form: Form?) -> Bool { if let wanted, let shown { Kit.agrees(wanted, shown, field(form)) } else { false } }
   /// The file holds the very same text. The marks and the zeros that the form allows are only there on the screen.
-  var foundRight: Bool { if let asked, let found { same(asked, found) } else { false } }
+  var foundRight: Bool { if let wanted, let found { same(wanted, found) } else { false } }
   /// The whole evidence for one box.
   func proves(_ form: Form?) -> Bool { foundRight && (notSeenOnScreen == true || shownRight(form)) }
   /// Two things that stand there and are not the same. What the screen says of a box that it cannot show is no evidence, for or against.

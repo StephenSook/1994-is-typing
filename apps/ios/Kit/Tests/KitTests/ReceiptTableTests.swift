@@ -15,7 +15,7 @@ struct ReceiptCase: Decodable, Sendable, CustomTestStringConvertible {
 
 @MainActor @Suite struct ReceiptTableTests {
   /// A file with fewer cases than it had is not a file that we agree with.
-  private let cases = 62
+  private let cases = 71
 
   @Test func no_case_is_lost_and_none_says_something_that_this_runner_does_not_know() throws {
     #expect(ReceiptCase.all.count >= cases)
@@ -31,15 +31,19 @@ struct ReceiptCase: Decodable, Sendable, CustomTestStringConvertible {
   @Test(arguments: ReceiptCase.all) func the_form_the_list_the_lock_screen_and_what_is_kept_say_the_same(_ one: ReceiptCase) async throws {
     let world = try World(), id = one.job.id, form = Form.sccvCustomer
     try await world.station.openGuestShop()
+    // The contract refuses the receipt of another job or kind, so no message brings it here. The rule does not take it for evidence either.
+    let foreign = one.job.receipt.map { $0.jobId != id || $0.kind != one.job.kind } ?? false
+    #expect(((try? one.job.check()) == nil) == foreign)
     var entry = Entry(id: id, kind: one.sent.kind, formId: form.id, formVersion: form.version, values: one.sent.values, send: one.sent.values, at: world.timers.now)
     (entry.row, entry.shopId) = (one.sent.row, world.guest.shopId)
+    if foreign { #expect(one.job.proof(for: entry, head: one.headRev) == .open) }
     try await world.station.storage.remember(entry, life: 0)
     try world.restart()
     await world.station.begin()
     await until { world.sockets.count == 2 }
     world.say(.snapshot(.init(headRev: one.headRev, eventNo: 100, power: .on, paused: false, jobs: [])), 1)
     world.jobs[id] = one.job
-    // An answer about something else does not come through the door of the database. The machine can still say it.
+    // An answer about something else does not come through the door of the database. The machine can still say it, and then the phone throws it away.
     do { try await world.station.read(id) } catch Unclear.answer { world.say(.job(.init(headRev: one.headRev, job: one.job)), 2) }
     #expect((world.station.said(id).status.name == .saved) == one.saved, "the form: \(one.why)")
     #expect((world.station.job(id)?.state == .saved) == one.saved, "the list: \(one.why)")
