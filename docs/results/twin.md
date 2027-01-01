@@ -281,7 +281,7 @@ The first run found a real fault in ours: 3 of 21 got past it, all three where s
 
 Our first repair (commits `c989046` and `6e946a3`) put the work of the desk into the book by itself. A review found 14 faults in it: in some orders an entry was typed twice, in others work of the desk was still lost. That repair was taken out before any second run.
 
-Now the copy looks at every file of the old computer right before its first key and again before that computer goes. When there is something that it did not write, it stops, keeps those files and its own last good book, and asks a person which one to take. It does not put two books together any more. So on these three faults it is careful and not clever: a person has to answer. What it still cannot see stands in [the rules of the practice copy](../spikes/practice.md#rules-it-keeps).
+Now the copy looks at every file of the old computer right before its first key and again before that computer goes. When there is something that it did not write, it stops, keeps those files and its own last good book, and asks a person which one to take. It does not put two books together any more. So on these three faults it is careful and not clever: a person has to answer. What it still cannot see stands in [the rules of the practice copy](../spikes/practice.md#when-the-old-computer-holds-something-that-we-did-not-type).
 
 ### The rule for the second run
 
