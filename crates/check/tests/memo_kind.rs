@@ -236,51 +236,68 @@ fn a_text_of_another_form_behind_a_deleted_row_is_refused_too() {
     }
 }
 
+/// A memo file of this length with this head and these parts.
+fn blocks(len: usize, head: [u8; 4], parts: &[(usize, &[u8])]) -> Vec<u8> {
+    let mut d = vec![0; len];
+    d[..4].copy_from_slice(&head);
+    parts.iter().for_each(|(at, part)| d[*at..at + part.len()].copy_from_slice(part));
+    d
+}
+
+/// The save in a book with this memo file. Its one row leads to this block. The list is made from a file without a text.
+fn beside(version: u8, pointer: u8, texts: &str, data: &[u8]) -> (Input, BookSource, BookSource) {
+    let (mut i, mut before, mut after) = save(0x83, b"WORD\x1a\x1a");
+    i.map.side_changes.last_mut().expect("texts").file = texts.into();
+    let put = |book: &mut BookSource, pointer: u8, data: &[u8]| {
+        let mut table = notes(version);
+        let at = table.len() - 2;
+        table[at] = pointer;
+        book.files.remove(TEXTS);
+        book.files.extend([(TABLE.into(), table), (texts.into(), data.to_vec())]);
+    };
+    let mut good = before.clone();
+    put(&mut good, b' ', &blocks(512, [1, 0, 0, 0], &[]));
+    saves::as_another(&mut i, &[&good]);
+    put(&mut before, b'0' + pointer, data);
+    put(&mut after, b'0' + pointer, data);
+    (i, before, after)
+}
+
+const IV_TEXT: &[u8] = b"\xff\xff\x08\0\x09\0\0\0A";
+
 /// dBASE IV and FoxPro have blocks of other sizes too. A pointer then leads to another place than the one that we look at, and
 /// an end mark can stand there by chance. The head of the file tells: it counts the blocks up to the end of the file, and with
 /// blocks of 512 bytes that is another number.
 #[test]
 fn a_memo_file_with_blocks_of_another_size_is_refused() {
-    let file = |len: usize, head: [u8; 4], parts: &[(usize, &[u8])]| {
-        let mut d = vec![0; len];
-        d[..4].copy_from_slice(&head);
-        parts.iter().for_each(|(at, part)| d[*at..at + part.len()].copy_from_slice(part));
-        d
-    };
-    let text: &[u8] = b"\xff\xff\x08\0\x09\0\0\0A";
     let fox: &[u8] = b"\0\0\0\x01\0\0\0\x01A";
     let cases = [
-        ("dBASE IV, 1024, cut behind its text", 1, 1032, file(1033, [2, 0, 0, 0], &[(20, &[0, 4]), (512, b"\x1a"), (1024, text)])),
-        ("dBASE IV, 1024", 1, 1032, file(2048, [2, 0, 0, 0], &[(20, &[0, 4]), (512, b"\x1a"), (1024, text)])),
-        ("dBASE IV, 1024, nothing said of the size", 1, 1032, file(2048, [2, 0, 0, 0], &[(512, b"\x1a"), (1024, text)])),
-        ("FoxPro, 64", 9, 584, file(5120, [0, 0, 0, 80], &[(7, &[64]), (576, fox), (4608, b"\x1a")])),
-        ("FoxPro, 1024", 1, 1032, file(2048, [0, 0, 0, 2], &[(6, &[4]), (512, b"\x1a"), (1024, fox)])),
+        ("dBASE IV, 1024, cut behind its text", 1, 1032, blocks(1033, [2, 0, 0, 0], &[(20, &[0, 4]), (512, b"\x1a"), (1024, IV_TEXT)])),
+        ("dBASE IV, 1024", 1, 1032, blocks(2048, [2, 0, 0, 0], &[(20, &[0, 4]), (512, b"\x1a"), (1024, IV_TEXT)])),
+        ("dBASE IV, 1024, nothing said of the size", 1, 1032, blocks(2048, [2, 0, 0, 0], &[(512, b"\x1a"), (1024, IV_TEXT)])),
+        ("FoxPro, 64", 9, 584, blocks(5120, [0, 0, 0, 80], &[(7, &[64]), (576, fox), (4608, b"\x1a")])),
+        ("FoxPro, 1024", 1, 1032, blocks(2048, [0, 0, 0, 2], &[(6, &[4]), (512, b"\x1a"), (1024, fox)])),
     ];
+    let why = "cannot say: the head of the memo file counts other blocks than the file has, so nobody knows where its long texts stand";
     for (name, pointer, at, data) in cases {
         for (version, texts) in [(0x83, TEXTS), (0xfb, TEXTS), (0xf5, FOXTEXTS)] {
             // Under the FoxPro name this is about a file that says no size. With a size it is read as a FoxPro file.
             if version == 0xf5 && data[6..8] != [0, 0] {
                 continue;
             }
-            let (mut i, mut before, mut after) = save(0x83, b"WORD\x1a\x1a");
-            i.map.side_changes.last_mut().expect("texts").file = texts.into();
-            for book in [&mut before, &mut after] {
-                let mut table = notes(version);
-                *table.iter_mut().rev().nth(1).expect("pointer") = b'0' + pointer;
-                book.files.remove(TEXTS);
-                book.files.extend([(TABLE.into(), table), (texts.into(), data.clone())]);
-            }
-            // The list is made from a file without a text, which can be read.
-            let mut good = before.clone();
-            let whole = good.files.get_mut(texts).expect("texts");
-            whole.truncate(512);
-            whole[..8].copy_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0]);
-            *good.files.get_mut(TABLE).expect("table").iter_mut().rev().nth(1).expect("pointer") = b' ';
-            saves::as_another(&mut i, &[&good]);
+            let (i, before, after) = beside(version, pointer, texts, &data);
             for book in [&after, &harmed(&after, texts, at)] {
-                let why = "cannot say: the head of the memo file counts other blocks than the file has, so nobody knows where its long texts stand";
                 assert_eq!(said(&i, &before, book), Err(format!("file {texts}: {why}")), "{name}, {version:x}");
             }
         }
     }
+}
+
+/// A limit, written down in docs/plan/DATABASE.md, point 37. This head was made by hand: it counts blocks of 512 bytes, and the
+/// text stands where only blocks of 1024 lead. No program that we know writes such a file, and we do not see this change.
+#[test]
+fn a_head_that_lies_about_its_blocks_is_believed() {
+    let (i, before, after) = beside(0x83, 1, TEXTS, &blocks(2048, [4, 0, 0, 0], &[(512, b"\x1a"), (1024, IV_TEXT)]));
+    assert_eq!(said(&i, &before, &after), Ok(()));
+    assert_eq!(said(&i, &before, &harmed(&after, TEXTS, 1032)), Ok(()));
 }
