@@ -38,7 +38,7 @@ export function exe({ needs = 100_000, body = '', next = '' } = {}): Uint8Array 
   v.setUint16(4, 2, true);
   v.setUint16(8, 8, true);
   v.setUint16(10, Math.ceil((needs - 256 - (1024 - 128)) / 16), true);
-  if (next) { v.setUint16(24, 0x40, true); v.setUint32(60, 128, true); b.set(bytes('This program needs Windows'), 72); second(b, next, 128); }
+  if (next) { v.setUint16(24, 0x40, true); v.setUint32(60, 128, true); b.set(bytes('This program requires Microsoft Windows.'), 72); second(b, next, 128); }
   b.set(bytes(body), 512);
   // Its last step. A program of zeros alone is no program.
   b.set(bytes('\xb4\x4c\xcd\x21'), 1016);
