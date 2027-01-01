@@ -39,6 +39,12 @@ public struct Proofs: Sendable, Equatable {
     if job.torn { marks[next.id]?.torn = true }
     return job
   }
+  /// A late word can take Saved away, but it can never give it. Does this one know of something that `known` does not hold? Nothing of it is kept.
+  static func speaksAgainst(_ known: Mark, _ late: JobInSnapshot) -> Bool {
+    if late.stateVersion != known.version { return late.stateVersion > known.version }
+    guard let said = late.claim, let state = known.state else { return false }
+    return said != state
+  }
   /// The mark after one more word. A state belongs to its version whatever the rights are, so two different ones under one version tear it.
   static func weigh(_ old: Mark?, _ next: JobInSnapshot) -> Mark? {
     let said = next.claim

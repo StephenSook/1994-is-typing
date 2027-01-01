@@ -11,6 +11,8 @@
   /// The numbers of this moment, for every entry: the shop can answer a send with the job that came first, under another number.
   func now() -> (String) -> Int { { [pictures, words] in pictures + words[$0, default: 0] } }
   func one(_ id: String) { words[id, default: 0] += 1 }
+  /// One that nobody could read can have been about any entry.
+  func unread() { pictures += 1 }
   /// A picture counts for every entry, because one that it leaves out may have been taken back.
   func message(_ event: LiveEvent) {
     switch event.body {

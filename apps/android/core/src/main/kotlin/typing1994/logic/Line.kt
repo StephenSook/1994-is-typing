@@ -67,6 +67,8 @@ data class Now(
     val typed: String? = null,
     /** Saved entries of which the shop says that it does not know their number. Only a word from after the question brings Saved back. */
     val gone: Map<String, Gone> = emptyMap(),
+    /** Saved entries of which a late answer said something else. Only an answer to a newer question brings Saved back. */
+    val doubted: Set<String> = emptySet(),
     /** Goes up when this phone goes into a shop or out of one, when its shop is over, and when this person may see more or less than before. */
     val turn: Int = 0,
 ) {
@@ -96,9 +98,16 @@ data class Now(
             val job = live.believed(entry)
             val open = live.state == JobState.Saved && live.proof(entry, page?.headRev) == Proof.Open
             // A book that this phone has not seen can have undone it.
-            return if (open || job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended || id in gone)) Past(job, entry?.lastAt) else Present(job)
+            return if (open || job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended || id in gone || id in doubted)) Past(job, entry?.lastAt) else Present(job)
         }
         return entry?.last?.let { Past(it, entry.lastAt) }
+    }
+
+    /** What a late answer says can only take Saved away. */
+    internal fun isShaken(late: JobInSnapshot): Boolean {
+        val said = known(late.id).let { (it as? Present)?.job ?: (it as? Past)?.job }
+        val marks = listOfNotNull(mine.find { it.id == late.id }?.mark, page?.proofs?.marks?.get(late.id))
+        return said?.state == JobState.Saved && marks.isNotEmpty() && marks.all { Proofs.speaksAgainst(it, late) }
     }
 
     /** Nothing of it is in the book, or can still get there. */
@@ -147,7 +156,7 @@ data class Now(
             if (open.say != Say.Refreshing) return Said(open.copy(offline = phone.offline, waiting = phone.waiting), link, ended)
         }
         val before = past?.job?.state
-        if ((before == JobState.Saved && entry?.proven != null || before == JobState.Undone) && (ended || page?.needSnapshot != false && page?.doubt != true))
+        if ((before == JobState.Saved && entry?.proven != null || before == JobState.Undone) && (ended || id !in doubted && page?.needSnapshot != false && page?.doubt != true))
             return say(if (before == JobState.Saved) Say.Saved else Say.Undone).copy(before = before, at = entry?.proven ?: past.at)
         val status = says((page ?: Page("")).let { p -> p.copy(jobs = if (job == null) p.jobs - id else p.jobs + (id to job)) }, id, phone)
         // What was known is never said as the state of now.
@@ -258,8 +267,15 @@ class Line(
     }
     /** The same for a question that goes out now. An answer whose receipt nobody can read stays unclear, but the version and the state that it names are kept. */
     private suspend fun counts(at: String, ask: suspend () -> JobInSnapshot): JobInSnapshot = try { counts(ask(), at) } catch (e: DamagedAnswer) { noted(counts(e.job, at), at); throw e }
+    /** An answer that came after a newer word. It gives nothing. Higher rights count all the same, and what it knows better takes Saved away until the next answer. */
+    private fun late(job: JobInSnapshot, at: String) {
+        if (at != shop?.shopId || state.value.link == Link.Ended || job.rights < rights) return
+        if (job.rights > rights) raise(job.rights)
+        if (state.value.isShaken(job)) state.update { it.copy(doubted = it.doubted + job.id) }
+    }
     private fun noted(job: JobInSnapshot, at: String) {
         if (at != shop?.shopId || state.value.link == Link.Ended) return
+        state.update { it.copy(doubted = it.doubted - job.id) }
         state.value.page?.proofs?.let { book -> state.update { it.copy(page = it.page?.copy(proofs = book.note(job))) } }
         live?.note(job)
         val entry = state.value.mine.find { it.id == job.id } ?: return
@@ -275,7 +291,7 @@ class Line(
             val version = maxOf(s.page?.jobs?.get(id)?.stateVersion ?: 0, s.answers[id]?.stateVersion ?: 0, s.highest(id), s.gone[id]?.version ?: 0)
             val own = s.mine.any { it.id == id }
             s.copy(
-                answers = s.answers - id, page = s.page?.ended(id), mine = s.mine.map { if (it.id == id) it.ended() else it },
+                answers = s.answers - id, doubted = s.doubted - id, page = s.page?.ended(id), mine = s.mine.map { if (it.id == id) it.ended() else it },
                 gone = if (own) s.gone + (id to Now.Gone(s.page?.eventNo ?: 0, version)) else s.gone,
             )
         }
@@ -290,12 +306,13 @@ class Line(
         repeat(READS) {
             val before = words.of(id)
             val said = try { client.readJob(id, at) } catch (e: CancellationException) { throw e } catch (e: UnclearAnswer) {
-                if (words.of(id) != before) return@repeat
+                if (words.of(id) != before) { if (e is DamagedAnswer) late(e.job, at); return@repeat }
                 if (e is DamagedAnswer) noted(counts(e.job, at), at)
                 if (e is NoSuchJob && at == shop?.shopId) ended(id)
                 throw e
             }
             if (words.of(id) == before) return counts(said, at)
+            late(said, at)
         }
         throw UnclearAnswer("New words come too fast")
     }
@@ -303,14 +320,14 @@ class Line(
      * The answer to a call that sends something for an entry. When a newer word about the entry came first it says nothing, and the caller asks how
      * the entry stands. A clear no goes through: it is about the call and not about the entry.
      */
-    private suspend fun inTime(id: String, send: suspend () -> JobInSnapshot): JobInSnapshot {
+    private suspend fun inTime(id: String, at: String, send: suspend () -> JobInSnapshot): JobInSnapshot {
         val before = words.now()
-        fun isLate(said: JobInSnapshot) = listOf(id, said.id).any { before(it) != words.of(it) }
+        fun isLate(said: JobInSnapshot) = listOf(id, said.id).any { before(it) != words.of(it) }.also { if (it) late(said, at) }
         val said = try { send() } catch (e: DamagedAnswer) { throw if (isLate(e.job)) LateAnswer() else e }
         return if (isLate(said)) throw LateAnswer() else said
     }
     /** One entry goes out of the line. A newer word can have taken it out of the line already, and then the line asks nobody about it any more. */
-    private suspend fun sent(client: Backend, job: Job, at: String) = try { counts(at) { inTime(job.id) { client.addJob(job) } } } catch (e: LateAnswer) {
+    private suspend fun sent(client: Backend, job: Job, at: String) = try { counts(at) { inTime(job.id, at) { client.addJob(job) } } } catch (e: LateAnswer) {
         if (at == shop?.shopId && job.id !in state.value.line) scope.launch { quietly { check(job.id) } }
         throw e
     }
@@ -383,11 +400,14 @@ class Line(
         val was = state.value
         // Nobody can be asked any more, so it is only what was known, with its time.
         if (was.link == Link.Ended) return heard(job)
-        if (job.stateVersion < was.highest(job.id)) return
         val page = was.page ?: remembered(checkNotNull(shop).shopId)
-        val (next, now) = page.weigh(job, was.answers[job.id]) ?: return
+        val (next, now) = job.takeIf { it.stateVersion >= was.highest(it.id) }?.let { page.weigh(it, was.answers[it.id]) } ?: run {
+            // It is older than what is known, so it settles nothing.
+            if (job.id in was.doubted) askLater(job.id, UnclearAnswer("Older than what is known"))
+            return
+        }
         live?.weigh(job, was.answers[job.id])
-        state.update { it.copy(page = next, answers = it.answers + (job.id to now), gone = it.gone - job.id) }
+        state.update { it.copy(page = next, answers = it.answers + (job.id to now), gone = it.gone - job.id, doubted = it.doubted - job.id) }
         heard(now)
         mark()
     }
@@ -472,7 +492,7 @@ class Line(
         again.clear()
         marks = emptyMap()
         onLetGo(false)
-        state.update { it.copy(page = null, answers = emptyMap(), gone = emptyMap(), turn = it.turn + 1) }
+        state.update { it.copy(page = null, answers = emptyMap(), gone = emptyMap(), doubted = emptySet(), turn = it.turn + 1) }
         return openLine(client, next)
     }
 
@@ -775,7 +795,7 @@ class Line(
             val heard = words.of(jobId)
             val said = try { checkNotNull(api).readJob(jobId).ifStill(asked) } catch (e: DamagedAnswer) {
                 Unit.ifStill(asked)
-                if (state.value.turn != turn || words.of(jobId) != heard) return@repeat
+                if (state.value.turn != turn || words.of(jobId) != heard) { late(e.job, here); return@repeat }
                 noted(try { counts(e.job, here) } catch (_: UnclearAnswer) { return@repeat }, here)
                 throw e
             } catch (e: NoSuchJob) {
@@ -790,9 +810,8 @@ class Line(
             }
             if (state.value.link == Link.Ended) return
             // It is an answer for somebody who could see something else. The number stays, and the question goes out again.
-            if (state.value.turn != turn) return@repeat
-            // It was asked before the newest word about this entry came in, so it says nothing.
-            if (words.of(jobId) != heard) return@repeat
+            // Or it was asked before the newest word about this entry came in, so it gives nothing.
+            if (state.value.turn != turn || words.of(jobId) != heard) { late(said, here); return@repeat }
             // A late one from before the rights changed. The next one is of now.
             val job = try { counts(said, here) } catch (_: UnclearAnswer) { return@repeat }
             if (book() == before) return answered(job)
@@ -872,7 +891,7 @@ class Line(
         since(turn) { session.remember(entry) }
         refresh()
         try {
-            val answer = try { inTime(entry.id) { run(checkNotNull(api)) } } catch (_: LateAnswer) { null }.ifStill(asked)
+            val answer = try { inTime(entry.id, here) { run(checkNotNull(api)) } } catch (_: LateAnswer) { null }.ifStill(asked)
             // The same shop, and another right to see or a newer word about it. The number stays, and the shop is asked about it.
             if (answer == null || turn != state.value.turn && state.value.link != Link.Ended) scope.launch { quietly { check(entry.id) } } else answered(counts(answer, here))
         } catch (e: Refusal) {

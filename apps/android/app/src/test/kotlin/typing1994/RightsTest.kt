@@ -52,10 +52,10 @@ class RightsTest {
         println(sum)
         assertTrue(sum + bad.map { (what, seeds) -> "\n$what: ${seeds.size} runs, seeds ${seeds.take(12)}" }.joinToString(""), bad.isEmpty())
         if (runs < 300) return
-        for (what in listOf("saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "damaged", "another state beside a damaged receipt"))
+        for (what in listOf("saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "damaged", "another state beside a damaged receipt", "unreadable"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
         // About one walk in a hundred has it. The stories have it each time.
-        if (runs >= 3000) assertTrue("never happened: asked before an answer", (seen["asked before an answer"] ?: 0) > 0)
+        if (runs >= 3000) assertTrue("never happened: asked before an answer", (seen["asked before an answer"] ?: 0) > 0 && (seen["late against saved"] ?: 0) > 0)
     }
 }
 
@@ -162,6 +162,8 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
 
     /** How many answers the phone took in about each entry. Like a picture, each of them makes an answer that is still on its way worthless. */
     private val told = mutableMapOf<String, Int>()
+    /** Entries that said Saved when a late answer knew a higher version. Saved is over until an answer in time. */
+    private val shaken = mutableSetOf<String>()
     private suspend fun called(name: String, ask: JsonObject, fuse: Fuse): Reply {
         if (fuse.dead) throw IOException("dead")
         // The shop that the question names. The phone can be in another one by the time that it gets here.
@@ -177,9 +179,12 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         if (before != shown to told[id]) {
             saw(if (name != "read_job") "sent before a newer word" else if (before.first != shown) "asked before a picture" else "asked before an answer")
             // It proves nothing and raises nothing, whatever it says. So here it says something that the shop never had.
-            answer.said?.let { (job, _) -> return Reply(answer.status, answer.text.replace("\"stateVersion\":${job.stateVersion}", "\"stateVersion\":${job.stateVersion + 2}")) }
+            answer.said?.let { (job, its) ->
+                if (at == here && !fuse.dead && its >= rights && line.news.value.said(job.id).status.say == Say.Saved) { saw("late against saved"); shaken += job.id }
+                return Reply(answer.status, answer.text.replace("\"stateVersion\":${job.stateVersion}", "\"stateVersion\":${job.stateVersion + 2}"))
+            }
         }
-        else answer.said?.let { (job, its) -> if (at == here && !fuse.dead) { if (its >= rights && under == rights) told.merge(job.id, 1, Int::plus); hear(listOf(job), its) } }
+        else answer.said?.let { (job, its) -> if (at == here && !fuse.dead) { if (its >= rights && under == rights) { told.merge(job.id, 1, Int::plus); shaken -= job.id }; hear(listOf(job), its) } }
         return Reply(answer.status, answer.text)
     }
     private fun answer(name: String, ask: JsonObject, at: String?): Answer {
@@ -325,6 +330,8 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
     private fun step() {
         val at = here ?: return
         val shop = shops.getValue(at)
+        // Nobody can read it, so it can have been about any entry.
+        socket?.takeIf { !it.closed && spoils.chance(5) }?.let { saw("unreadable"); say("unreadable"); shown++; it.ears.message("{") }
         when (dice.roll(18)) {
             0, 1 -> writes()
             2 -> changes()
@@ -350,6 +357,7 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
             }
             11, 12 -> {
                 saw("restart"); say("restart")
+                shaken.clear()
                 phone.hold()
                 fuse.blow()
                 for (one in held) one.complete(Unit)
@@ -414,6 +422,7 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         for (entry in mine) {
             if (news.said(entry.id).status.say == Say.Saved) {
                 saw("saved")
+                if (entry.id in shaken) fail("C it still says saved, and a late answer knew more")
                 if (heard[entry.id]?.states != setOf(JobState.Saved)) fail("A it says saved, and the newest word is ${heard[entry.id]?.states}")
                 if (heard[entry.id]?.proof != true) fail("A it says saved, and no receipt came with the newest word")
             }
@@ -446,6 +455,8 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         shop.eventNo++
         steps++
         shows(at, last = true)
+        // A Saved that a late answer spoke against waits for an answer in time, and the shop can give an old one first.
+        for (i in 0 until 8) if (mine.any { line.news.value.said(it.id).status.say == Say.Refreshing }) { clock.advanceTimeBy(20_000); rest() }
         for (entry in mine) if (shop.jobs[entry.id] != null && entry.kind != JobKind.Undo) line.news.value.said(entry.id).status.say.let { if (it != Say.Saved) fail("D a newer Saved does not count, it says $it") }
         check()
     }

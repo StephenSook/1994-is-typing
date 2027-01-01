@@ -141,6 +141,7 @@ import Foundation
     case .lost:
       badMessages += 1
       // What it said can be anything, so nothing good is said any more until the machine has told it all again.
+      words.unread()
       var next = page
       (next.needSnapshot, next.doubt) = (true, true)
       update(next)

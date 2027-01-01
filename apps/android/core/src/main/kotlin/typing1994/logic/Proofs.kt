@@ -40,6 +40,9 @@ data class Proofs(
     }
 
     companion object {
+        /** A late word can take Saved away, but it can never give it. Does this one know of something that `known` does not hold? Nothing of it is kept. */
+        fun speaksAgainst(known: Mark, late: JobInSnapshot): Boolean =
+            late.stateVersion > known.version || late.stateVersion == known.version && known.state.let { it != null && late.claim != null && late.claim != it }
         /** The mark after one more word. A state belongs to its version whatever the rights are, so two different ones under one version tear it. */
         fun weigh(old: Mark?, next: JobInSnapshot): Mark? {
             val said = next.claim

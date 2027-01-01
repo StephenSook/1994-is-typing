@@ -137,6 +137,7 @@ class Live(
         if (heard !is Event || !heard.whole) badMessages++
         if (heard is Lost) {
             // What it said can be anything, so nothing good is said any more until the machine has told it all again.
+            words.unread()
             update(page.copy(needSnapshot = true, doubt = true))
             if (wire === from) askSnapshot()
         }

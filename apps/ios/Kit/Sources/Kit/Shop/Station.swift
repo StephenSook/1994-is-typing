@@ -113,6 +113,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// Saved entries of which the shop says that it does not know their number, with the picture and the version of that moment. Only a word
   /// from after the question brings Saved back.
   private var gone: [String: (picture: Int, version: Int)] = [:]
+  /// Saved entries of which a late answer said something else. Only an answer to a newer question brings Saved back.
+  private var doubted: Set<String> = []
   /// Entries that are asked about again at the first picture, because what was known of them had to go.
   @ObservationIgnored private var again: Set<String> = []
   /// What waits until somebody looks again.
@@ -442,7 +444,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     for stop in asking.values { stop() }
     asking = [:]
     (live, outbox, page, answers, failed, line, loose, looked, askedAt, withheld) = (nil, nil, nil, [:], [:], [:], [], nil, nil, [])
-    (gone, owed, again, mayLook, rights, wiped, wiping) = ([:], nil, [], nil, 0, 0, 0)
+    (gone, doubted, owed, again, mayLook, rights, wiped, wiping) = ([:], [], nil, [], nil, 0, 0, 0)
     phone = PhoneState(offline: phone.offline)
   }
   /// A shop that is over, and nothing of it is left.
@@ -518,7 +520,7 @@ public struct Found: Sendable, Equatable, Identifiable {
                       send: { [weak self] job in
                         do {
                           guard let self else { return try await backend.addJob(job) }
-                          let said = try await inTime(job.job.id) { try await backend.addJob(job) }
+                          let said = try await inTime(job.job.id, in: shop.shopId) { try await backend.addJob(job) }
                           return try counts(said, in: shop.shopId)
                         } catch Unclear.damaged(let said) { try self?.keepFacts(said, in: shop.shopId); throw Unclear.damaged(said) } catch let error as Unclear where error == Self.late {
                           self?.askBesideLine(job.job.id, in: shop.shopId)
@@ -629,10 +631,15 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func took(_ job: JobInSnapshot) {
     // Nobody can be asked any more, so it is only what was known, with its time.
     guard link != .ended else { return news(job) }
-    guard job.stateVersion >= highest(job.id), var page = page ?? shop.map({ remembered($0.shopId) }), let now = page.weigh(job, answers[job.id]) else { return }
+    guard job.stateVersion >= highest(job.id), var page = page ?? shop.map({ remembered($0.shopId) }), let now = page.weigh(job, answers[job.id]) else {
+      // It is older than what is known, so it settles nothing.
+      if doubted.contains(job.id) { askLater(job.id, after: Unclear.answer("Older than what is known")) }
+      return
+    }
     live?.weigh(job, answers[job.id])
     let job = now
     gone[job.id] = nil
+    doubted.remove(job.id)
     (self.page, answers[job.id]) = (page, job)
     news(job)
     mark()
@@ -671,9 +678,23 @@ public struct Found: Sendable, Equatable, Identifiable {
     words.one(job.id)
     return job
   }
+  /// An answer that came after a newer word. It gives nothing. Higher rights count all the same, and what it knows better takes Saved away
+  /// until the next answer.
+  private func late(_ job: JobInSnapshot, in shopId: String?) {
+    guard shopId == shop?.shopId, link != .ended, job.rights >= rights else { return }
+    if job.rights > rights { raise(to: job.rights) }
+    let marks = [mine.first { $0.id == job.id }?.mark, page?.proofs.marks[job.id]].compactMap(\.self)
+    guard var said = switch known(job.id) { case .now(let one), .before(let one, _): one; case .nothing: nil as JobInSnapshot? } else { return }
+    guard said.state == .saved, !marks.isEmpty, marks.allSatisfy({ Proofs.speaksAgainst($0, job) }), doubted.insert(job.id).inserted else { return }
+    // Saved without its receipt: the lock screen says that it is being checked.
+    said.receipt = nil
+    withheld.insert(job.id)
+    onNews(said)
+  }
   /// An answer whose receipt nobody can read stays unclear, but the version and the state that it names are kept.
   private func keepFacts(_ job: JobInSnapshot, in shopId: String) throws {
     guard shopId == shop?.shopId, link != .ended else { return }
+    defer { doubted.remove(job.id) }
     _ = try counts(job, in: shopId)
     page?.note(job)
     live?.note(job)
@@ -688,6 +709,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     if let own, let word = page?.jobs[id] ?? answers[id] { mine[own].hear(word, at: clock.now()) }
     if own != nil { gone[id] = (page?.eventNo ?? 0, max(page?.jobs[id]?.stateVersion ?? 0, highest(id), answers[id]?.stateVersion ?? 0, gone[id]?.version ?? 0)) }
     answers[id] = nil
+    doubted.remove(id)
     page?.ended(id)
     live?.ended(id)
     if let own {
@@ -706,12 +728,16 @@ public struct Found: Sendable, Equatable, Identifiable {
       let before = words.of(id)
       let said: JobInSnapshot
       do { said = try await backend.readJob(id, shopId: shopId, kind: kind) } catch let error as Unclear {
-        if before != words.of(id) { continue }
+        if before != words.of(id) {
+          if case .damaged(let job) = error { late(job, in: shopId) }
+          continue
+        }
         if case .damaged(let job) = error { try keepFacts(job, in: shopId) }
         if error == .noSuchJob, shopId == shop?.shopId, link != .ended { await ended(id) }
         throw error
       }
       if before == words.of(id) { return try counts(said, in: shopId) }
+      late(said, in: shopId)
     }
     throw Unclear.answer("New words come too fast")
   }
@@ -719,9 +745,13 @@ public struct Found: Sendable, Equatable, Identifiable {
   private static let late = Unclear.answer("A newer word came first")
   /// The answer to a call that sends something for an entry. When a newer word about the entry came first it says nothing, and the caller asks
   /// how the entry stands. A clear no goes through: it is about the call and not about the entry.
-  private func inTime(_ id: String, _ send: () async throws -> JobInSnapshot) async throws -> JobInSnapshot {
+  private func inTime(_ id: String, in shopId: String?, _ send: () async throws -> JobInSnapshot) async throws -> JobInSnapshot {
     let before = words.now()
-    func isLate(_ said: JobInSnapshot) -> Bool { [id, said.id].contains { before($0) != words.of($0) } }
+    func isLate(_ said: JobInSnapshot) -> Bool {
+      guard [id, said.id].contains(where: { before($0) != words.of($0) }) else { return false }
+      late(said, in: shopId)
+      return true
+    }
     do {
       let said = try await send()
       if isLate(said) { throw Self.late }
@@ -795,7 +825,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func tell(_ job: JobInSnapshot) {
     if [.saved, .unsure].contains(job.state), self.job(job.id)?.state != job.state { withheld.insert(job.id); return }
     withheld.remove(job.id)
-    onNews(job)
+    // The list keeps no receipt, and without one the lock screen says that the entry is being checked.
+    onNews(job.state == .saved ? self.job(job.id) ?? job : job)
   }
 
   public func note(_ noted: Entry.Noted, on id: String) async throws {
@@ -867,15 +898,27 @@ public struct Found: Sendable, Equatable, Identifiable {
         throw Unclear.noSuchJob
       } catch Unclear.damaged(let said) {
         guard let at, at == shop?.shopId, link != .ended else { return }
-        if turn != self.turn || before != words.of(id) { turn = self.turn; continue }
+        if turn != self.turn || before != words.of(id) {
+          late(said, in: at)
+          turn = self.turn
+          continue
+        }
         try keepFacts(said, in: at)
         throw Unclear.damaged(said)
       }
       // It is an answer for somebody who could see something else. The number stays, and the question goes out again.
-      if turn != self.turn, at == shop?.shopId, link != .ended { turn = self.turn; continue }
+      if turn != self.turn, at == shop?.shopId, link != .ended {
+        late(answer, in: at)
+        turn = self.turn
+        continue
+      }
       guard turn == self.turn, let at else { return }
-      // It was asked before the newest word about this entry came in, so it says nothing.
-      if before != words.of(id) { continue }
+      // It was asked before the newest word about this entry came in, so it gives nothing.
+      if before != words.of(id) {
+        late(answer, in: at)
+        turn = self.turn
+        continue
+      }
       // A late one from before the rights changed. The next one is of now.
       do { answer = try counts(answer, in: at) } catch { continue }
       turn = self.turn
@@ -1035,7 +1078,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     }
     do {
       var answer: JobInSnapshot
-      do { answer = try await inTime(entry.id, run) } catch let error as Unclear where error == Self.late {
+      do { answer = try await inTime(entry.id, in: entry.shopId, run) } catch let error as Unclear where error == Self.late {
         // Somebody said something newer of it meanwhile. That stands while the shop is asked.
         guard life == self.life else { throw Misuse.anotherShop }
         askQuietly(entry.id)
@@ -1141,7 +1184,7 @@ public struct Found: Sendable, Equatable, Identifiable {
       let job = live.believed(for: entry)
       let open = live.state == .saved && live.proof(for: entry, head: page?.headRev) == .open
       // A book that this phone has not seen can have undone it.
-      if open || job.state == .saved && (page?.needSnapshot != false || link == .ended || gone[id] != nil) { return .before(job, entry?.lastAt ?? clock.now()) }
+      if open || job.state == .saved && (page?.needSnapshot != false || link == .ended || gone[id] != nil || doubted.contains(id)) { return .before(job, entry?.lastAt ?? clock.now()) }
       return .now(job)
     }
     if let last = entry?.last, let at = entry?.lastAt { return .before(last, at) }
@@ -1190,7 +1233,7 @@ public struct Found: Sendable, Equatable, Identifiable {
       let status = says(open, id, PhoneState(machine: .aws))
       if status.name != .refreshing { return Said(status: Status(name: status.name, offline: phone.offline, waiting: phone.waiting, line: status.line), why: nil) }
     }
-    if let before, before.0.state == .saved ? entry?.proven != nil : before.0.state == .undone, over || page.needSnapshot && !page.doubt {
+    if let before, before.0.state == .saved ? entry?.proven != nil : before.0.state == .undone, over || !doubted.contains(id) && page.needSnapshot && !page.doubt {
       return Said(status: Status(name: before.0.state == .saved ? .saved : .undone, offline: phone.offline, waiting: phone.waiting), why: link, known: .init(state: before.0.state, at: entry?.proven ?? before.1, kind: before.0.kind))
     }
     let status = says(page, id, phone)

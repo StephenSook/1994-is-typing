@@ -15,6 +15,8 @@ class WordCount {
     /** The numbers of this moment, for every entry: the shop can answer a send with the job that came first, under another number. */
     fun now(): (String) -> Int { val (then, each) = pictures to words.toMap(); return { then + (each[it] ?: 0) } }
     fun one(id: String) { words[id] = (words[id] ?: 0) + 1 }
+    /** One that nobody could read can have been about any entry. */
+    fun unread() { pictures++ }
     /** A picture counts for every entry, because one that it leaves out may have been taken back. */
     fun message(e: LiveEvent) = when (e) {
         is Snapshot -> pictures++

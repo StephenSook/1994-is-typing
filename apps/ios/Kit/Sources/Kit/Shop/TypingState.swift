@@ -17,6 +17,8 @@ public struct TypingState: Codable, Sendable, Hashable {
     guard let old, old.id == next.id, old.stateVersion >= next.stateVersion else { return next }
     // Two different things under one version, or the shop does not know it any more: nobody can tell.
     if old.stateVersion == next.stateVersion, next.state == .unsure { return next }
+    // Its proof came, or a late word spoke against it.
+    if old.stateVersion == next.stateVersion, old.state == .saved, next.state == .saved, (old.rev == nil) != (next.rev == nil) { return next }
     return old.stateVersion == next.stateVersion && old.state == .waiting && next.state == .waiting ? next : old
   }
 

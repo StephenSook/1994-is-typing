@@ -18,11 +18,11 @@ import Testing
     print("RIGHTS runs \(runs) seen \(seen.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
     for (what, seeds) in bad.sorted(by: { $0.key < $1.key }) { Issue.record("\(what): \(seeds.count) runs, seeds \(seeds.prefix(12))") }
     guard runs >= 300 else { return }
-    for what in ["saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "damaged", "another state beside a damaged receipt"] {
+    for what in ["saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "damaged", "another state beside a damaged receipt", "unreadable"] {
       #expect(seen[what, default: 0] > 0, "never happened: \(what)")
     }
     // About one walk in a hundred has it. The stories have it each time.
-    if runs >= 3000 { #expect(seen["asked before an answer", default: 0] > 0, "never happened: asked before an answer") }
+    if runs >= 3000 { #expect(seen["asked before an answer", default: 0] > 0 && seen["late against saved", default: 0] > 0, "never happened: asked before an answer") }
   }
 }
 
@@ -163,16 +163,21 @@ import Testing
     if answer != nil, before != shown || toldBefore != told[id] {
       saw(path != "read_job" ? "sent before a newer word" : before != shown ? "asked before a picture" : "asked before an answer")
       // It proves nothing and raises nothing, whatever it says. So here it says something that the shop never had.
-      if var late = answer { late.job.stateVersion += 2; data = json(late) }
+      if var late = answer {
+        if at == here, !fuse.dead, late.rightsVersion >= rights, station.said(id).status.name == .saved { saw("late against saved"); shaken.insert(id) }
+        late.job.stateVersion += 2; data = json(late)
+      }
     }
     else if let answer, at == here, !fuse.dead {
-      if answer.rightsVersion >= rights, under == rights { told[id, default: 0] += 1 }
+      if answer.rightsVersion >= rights, under == rights { told[id, default: 0] += 1; shaken.remove(id) }
       hear([answer.job], answer.rightsVersion)
     }
     return (data, 200)
   }
   /// How many answers the phone took in about each entry. Like a picture, each of them makes an answer that is still on its way worthless.
   private var told: [String: Int] = [:]
+  /// Entries that said Saved when a late answer knew a higher version. Saved is over until an answer in time.
+  private var shaken: Set<String> = []
   private var previews: [String: String] = [:]
   private func words(_ job: Job) -> Vals { switch job.ask { case .add(let one), .edit(let one, _): one.values; default: [:] } }
   /// What the shop says of it now, for the rights of now. A Saved has its receipt, and the receipt names the rights it was made for.
@@ -268,6 +273,8 @@ import Testing
   }
   private func step() async {
     guard let at = here else { return }
+    // Nobody can read it, so it can have been about any entry.
+    if let socket, socket.closed == 0, spoils.chance(5) { saw("unreadable"); say("unreadable"); shown += 1; socket.onMessage?("{") }
     switch dice.roll(18) {
     case 0, 1: await writes()
     case 2: await changes()
@@ -294,6 +301,7 @@ import Testing
     case 11, 12:
       saw("restart")
       say("restart")
+      shaken = []
       await form.hold()
       fuse.blow()
       for gate in held { gate.release() }
@@ -382,6 +390,7 @@ import Testing
       let said = station.said(entry.id), heard = heard[entry.id]
       if said.status.name == .saved {
         saw("saved")
+        if shaken.contains(entry.id) { fail("C it still says saved, and a late answer knew more") }
         if heard?.states != [.saved] { fail("A it says saved, and the newest word is \(heard?.states.map(\.rawValue).sorted() ?? [])\(said.known == nil ? "" : ", with its time")") }
         if heard?.proof != true { fail("A it says saved, and no receipt came with the newest word") }
       }
@@ -425,6 +434,11 @@ import Testing
     steps += 1
     shows(at, last: true)
     await rest()
+    // A Saved that a late answer spoke against waits for an answer in time, and the shop can give an old one first.
+    for _ in 0..<8 where station.mine.contains(where: { station.said($0.id).status.name == .refreshing }) {
+      await time()
+      await rest()
+    }
     for entry in station.mine { say("\(entry.id.prefix(4)) \(entry.kind) \(station.said(entry.id).status.name)") }
     for entry in station.mine where shops[at]!.jobs[entry.id] != nil && entry.kind != .undo && station.said(entry.id).status.name != .saved { fail("D a newer Saved does not count, it says \(station.said(entry.id).status.name)") }
     await check()
