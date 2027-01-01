@@ -15,16 +15,19 @@ export const emptyDesk = ({ page }: Pick<Now, 'page'>, open: readonly WindowId[]
 export function useIdle(may: boolean): boolean {
   const [idle, setIdle] = useState(false);
   useEffect(() => {
-    if (!may || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (!may) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let wait: ReturnType<typeof setTimeout>;
     const touched = () => {
       setIdle(false);
       clearTimeout(wait);
-      wait = setTimeout(() => setIdle(true), IDLE_MS);
+      if (!reduced?.matches) wait = setTimeout(() => setIdle(true), IDLE_MS);
     };
+    reduced?.addEventListener('change', touched);
     touched();
     for (const name of TOUCHES) window.addEventListener(name, touched, { passive: true });
     return () => {
+      reduced?.removeEventListener('change', touched);
       clearTimeout(wait);
       setIdle(false);
       for (const name of TOUCHES) window.removeEventListener(name, touched);

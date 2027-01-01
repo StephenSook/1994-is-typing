@@ -1,0 +1,21 @@
+{
+  "name": "reader",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "types": "tsc -p .",
+    "rules": "playwright test --project=rules",
+    "rehearse": "playwright test --project=rules --project=webkit",
+    "listen": "playwright test --project=webkit"
+  },
+  "devDependencies": {
+    "@guidepup/guidepup": "0.41.1",
+    "@guidepup/playwright": "0.22.0",
+    "@guidepup/setup": "0.30.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "typescript": "6.0.3"
+  }
+}

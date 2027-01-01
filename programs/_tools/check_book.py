@@ -4,7 +4,8 @@ no_original_name_remains: every text the original tables hold about a person (wh
 letters or more from the name columns), looked for in the raw bytes of every file of the book. Deleted rows,
 indexes and the space between rows are raw bytes too. The same search must find names in the original, or it proves nothing.
 """
-import hashlib, os, re, sys
+import hashlib, json, os, re, sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dbf, people
@@ -19,6 +20,14 @@ HARMLESS = (b"QTDE_DIAS", b"GUGUERRA", b"CONTA DO CAIXA")
 # The program's own files. They never change, and they may name their maker, which is his right.
 FIXED = (".EXE", ".HLP", ".PIC")
 COMMON = {b"RUA", b"SAMPLE", b"EXEMPLO", b"CENTRO", b"ROAD", b"NAGAR", b"BANCO", b"CONTA", b"CAIXA"}
+
+
+def require_book(program, folder):
+    manifest = Path(__file__).resolve().parents[1] / program / "manifest.json"
+    names = json.loads(manifest.read_text())["bookFiles"]
+    missing = [name for name in names if not (Path(folder) / name).is_file()]
+    if not names or missing:
+        sys.exit(f"FAIL {program}: missing book files: " + ", ".join(missing))
 
 
 def folder_sha(folder):
@@ -62,6 +71,7 @@ def found_in(folder, needles, fixed=False):
 
 if __name__ == "__main__":
     program, original, book = sys.argv[1:4]
+    require_book(program, book)
     whole, words = original_people(original)
     before = found_in(original, whole | words)
     after = found_in(book, whole | words)

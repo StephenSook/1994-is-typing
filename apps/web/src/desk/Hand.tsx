@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { OldScreenView } from '../look/crt';
 import { Inside } from '../look/desktop/Inside';
 import { PixelPicture } from '../look/desktop/PixelPicture';
@@ -16,7 +16,7 @@ const SMALL_ROWS = 12;
 
 interface Props {
   state: DeskState;
-  bar: (sitter: ReactNode) => ReactNode;
+  bar: (sitter: ReactNode, desk: RefObject<HTMLButtonElement | null>) => ReactNode;
   width: number;
   windows: ReturnType<typeof useWindows>;
   onView: (view: OldScreenView | null) => void;
@@ -34,11 +34,17 @@ export function Hand({ state, bar, width, windows, onView, onPet }: Props) {
   const near = at && { row: at[0], col: at[1], length: at[2] };
   const small = !whole && !box && sharp;
   const mine = state.now.page?.keyboard?.holder === 'person' && state.now.page.keyboard.mine;
+  const desk = useRef<HTMLButtonElement>(null);
+  const had = useRef(mine);
+  useEffect(() => {
+    if (had.current && !mine && (!document.activeElement || document.activeElement === document.body)) desk.current?.focus();
+    had.current = mine;
+  }, [mine]);
   const sheet = windows.asked && windows.stack.includes(windows.asked.id) ? windows.asked.id : undefined;
   const off = machine === 'off';
   return (
     <>
-      {bar(<button type="button" className="bar-cat" aria-label={t('cat')} onClick={pet}><PixelPicture name={off ? 'catAwake' : 'cat'} size={2} />{purr}</button>)}
+      {bar(<button type="button" className="bar-cat" aria-label={t('cat')} onClick={pet}><PixelPicture name={off ? 'catAwake' : 'cat'} size={2} />{purr}</button>, desk)}
       <section className="strip" aria-label={t('computer')} data-whole={whole || undefined}>
         <div className="strip-glass">
           <OldComputer state={state} zoom={small ? 0.5 : 1} follow={whole || small ? null : { rows: SMALL_ROWS, near }} onView={onView} />

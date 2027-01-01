@@ -4,7 +4,7 @@ import { THEMES, type ThemeKey } from '../look/desktop/themes';
 import { WINDOW_IDS, WINDOWS, type useWindows } from '../look/desktop/windows';
 import { brand } from '../words';
 import { useWords } from '../words/use';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { Layout } from './useSize';
 
 interface Props {
@@ -29,6 +29,7 @@ interface Props {
   onStand?: () => void;
   /** Sits on the edge of the bar, where the words leave room. */
   sitter?: ReactNode;
+  desk?: RefObject<HTMLButtonElement | null>;
 }
 
 /** The bar on top: the name, and three short menus. */
@@ -49,13 +50,13 @@ export function Bar(p: Props) {
     { key: 'sound', label: t('buttonSound'), hint: key('M'), checked: p.sound, onPick: () => p.onSound(!p.sound) },
     { key: 'night', label: t('buttonNight'), checked: p.night, onPick: () => p.onNight(!p.night) },
     { key: 'bell', label: t('bell'), onPick: p.onBell },
-    ...(phone ? [] : [{ key: 'keys', label: t('letterKeys'), hint: 'M N T Z', checked: p.letterKeys, onPick: () => p.onLetterKeys(!p.letterKeys) }]),
+    { key: 'keys', label: t('letterKeys'), hint: phone ? undefined : 'M N T Z', checked: p.letterKeys, onPick: () => p.onLetterKeys(!p.letterKeys) },
     ...(phone && p.onTake ? [{ key: 'take', label: t('buttonTake'), onPick: p.onTake }] : []),
     ...(p.onCut ? [{ key: 'power', label: t('buttonPower'), onPick: p.onCut }] : []),
     ...(p.onForget ? [{ key: 'forget', label: t('forget'), onPick: p.onForget }] : []),
   ];
   const one = (key: string, label: string, items: MenuItem[]) => (
-    <Menu label={label} items={items} open={menu === key} onOpen={(open) => p.onMenu(open ? key : menu === key ? undefined : menu)} />
+    <Menu buttonRef={key === 'desk' ? p.desk : undefined} label={label} items={items} open={menu === key} onOpen={(open) => p.onMenu(open ? key : menu === key ? undefined : menu)} />
   );
   return (
     <header className="bar">
@@ -75,10 +76,16 @@ export function SoundButton({ on, onChange }: { on: boolean; onChange: (on: bool
   const { t } = useWords();
   return (
     <button type="button" className="bar-sound" aria-pressed={on} aria-label={t('buttonSound')} onClick={() => onChange(!on)}>
-      <svg width="22" height="18" viewBox="0 0 11 9" shapeRendering="crispEdges" fill="currentColor" aria-hidden="true">
-        <path d="M0 3h2v3H0zM2 2h1v5H2zM3 1h1v7H3zM4 0h1v9H4z" />
-        {on ? <path d="M7 3h1v3H7zM9 1h1v7H9zM8 1h1v1H8zM8 7h1v1H8z" /> : <path d="M6 3h1v1H6zM7 4h1v1H7zM8 5h1v1H8zM8 3h1v1H8zM6 5h1v1H6zM9 2h1v1H9zM9 6h1v1H9z" />}
-      </svg>
+      <SoundIcon on={on} />
     </button>
+  );
+}
+
+export function SoundIcon({ on }: { on: boolean }) {
+  return (
+    <svg width="22" height="18" viewBox="0 0 11 9" shapeRendering="crispEdges" fill="currentColor" aria-hidden="true">
+      <path d="M0 3h2v3H0zM2 2h1v5H2zM3 1h1v7H3zM4 0h1v9H4z" />
+      {on ? <path d="M7 3h1v3H7zM9 1h1v7H9zM8 1h1v1H8zM8 7h1v1H8z" /> : <path d="M6 3h1v1H6zM7 4h1v1H7zM8 5h1v1H8zM8 3h1v1H8zM6 5h1v1H6zM9 2h1v1H9zM9 6h1v1H9z" />}
+    </svg>
   );
 }

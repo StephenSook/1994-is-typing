@@ -5,11 +5,11 @@
   scripts/deploy --env production --yes-production
   scripts/deploy --check URL [--commit ID]   only check an address against a commit
 """
-import argparse, gzip, os, pathlib, re, shutil, subprocess, sys, time, urllib.error, urllib.request
+import argparse, gzip, zlib, os, pathlib, re, shutil, subprocess, sys, time, urllib.error, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST = ROOT / "apps" / "web" / "dist"
-ENCODINGS = ["identity", "gzip", "gzip, deflate, br, zstd"]
+ENCODINGS = ["identity", "gzip", "gzip, deflate, br, zstd"]  # the last one is what a browser asks for: the edge keeps a copy of its own for it
 
 
 def run(*cmd, env=None):
@@ -30,9 +30,20 @@ def get(url, encoding="identity"):
 
 
 def text(kind, body):
-    if kind == "gzip":
-        return gzip.decompress(body).decode()
-    return body.decode() if not kind else None  # br and zstd: only the status and the size count
+    """The page as text, or None. A form that this computer cannot open counts as unreadable, not as good."""
+    try:
+        if kind.lower() == "gzip":
+            return gzip.decompress(body).decode()
+        if kind.lower() in ("br", "zstd"):
+            tool = {"br": "brotli", "zstd": "zstd"}[kind.lower()]
+            return subprocess.run([tool, "-d", "-c"], input=body, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=20).stdout.decode()
+        if kind.lower() in ("", "identity"):
+            return body.decode()
+    except FileNotFoundError as e:
+        sys.exit(f"install {e.filename} to read the copy that browsers get (brew install brotli zstd)")
+    except (OSError, EOFError, UnicodeError, zlib.error, subprocess.SubprocessError):
+        return None
+    return None
 
 
 def check(url, commit):
@@ -44,26 +55,38 @@ def check(url, commit):
         page = text(kind, body)
         if status != 200 or not body:
             bad.append(f"{e}: status {status}, {len(body)} bytes")
-        elif page is not None and f'content="{commit}"' not in page:
+        elif page is None:
+            bad.append(f"{e}: unreadable {kind or 'plain'} page")
+        elif f'content="{commit}"' not in page:
             bad.append(f"{e}: another commit is served")
         files |= set(re.findall(r'(?:src|href)="(/[^"]+)"', page or ""))
         print(f"  {e:24} {status} {kind or 'plain':5} {len(body)} bytes")
     if not files:
         bad.append("the page names no files")
     for f in sorted(files):
-        status, _, body = get(url + f.lstrip("/"))
-        if status != 200 or not body:
-            bad.append(f"{f}: status {status}")
+        status, kind, body = get(url + f.lstrip("/"))
+        if status != 200 or not body or kind.lower() not in ("", "identity"):
+            bad.append(f"{f}: status {status}, encoding {kind or 'plain'}")
     print(f"  {len(files)} files named by the page")
     return bad
 
 
 def main():
-    a = argparse.ArgumentParser()
-    a.add_argument("--env", default="preview"); a.add_argument("--yes-production", action="store_true"); a.add_argument("--check"); a.add_argument("--commit", default="HEAD")
+    # A shortened word must not count as a yes, so no abbreviations.
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    a.add_argument("--env", choices=["preview", "production"]); a.add_argument("--yes-production", action="store_true"); a.add_argument("--check"); a.add_argument("--commit")
     o = a.parse_args()
-    commit = run("git", "rev-parse", "--short=12", o.commit).strip()
-    if not o.check:
+    if o.check is None and o.commit is not None:
+        a.error("--commit requires --check")
+    if o.check is not None and (o.env or o.yes_production):
+        a.error("--check only looks. It takes no --env and no --yes-production")
+    if o.check is not None and not re.match(r"https?://[^/\s]+", o.check):
+        a.error("--check needs a whole address")
+    if o.yes_production and o.env != "production":
+        a.error("--yes-production goes with --env production")
+    o.env = o.env or "preview"
+    commit = run("git", "rev-parse", "--short=12", "--verify", "--end-of-options", (o.commit if o.commit is not None else "HEAD") + "^{commit}").strip()
+    if o.check is None:
         if o.env == "production" and not o.yes_production:
             sys.exit("production needs --yes-production, and a person's yes")
         if run("git", "status", "--porcelain").strip():
@@ -86,4 +109,5 @@ def main():
     sys.exit("NOT OK")
 
 
-main()
+if __name__ == "__main__":
+    main()

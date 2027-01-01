@@ -81,9 +81,9 @@ export default function Desk(p: DeskProps) {
   const open = (id: WindowId) => { if (standing) sit(); windows.open(id); };
   const onCut = act.cut && (() => setAsking('power'));
   const shared: Omit<RoomViewProps, 'width' | 'height' | 'standing'> = { state, night, onNight, sound, onSound, onSit: sit, onCut, onOpen: open, onBell: p.onBell, play };
-  const bar = (sitter?: ReactNode) => (
+  const bar = (sitter?: ReactNode, desk?: RefObject<HTMLButtonElement | null>) => (
     <Bar
-      sitter={sitter} layout={layout} windows={windows} theme={p.theme} onTheme={p.onTheme} sound={sound} onSound={onSound} letterKeys={letterKeys} onLetterKeys={setLetterKeys}
+      desk={desk} sitter={sitter} layout={layout} windows={windows} theme={p.theme} onTheme={p.onTheme} sound={sound} onSound={onSound} letterKeys={letterKeys} onLetterKeys={setLetterKeys}
       night={night} onNight={onNight} onStand={stand} menu={menu} onMenu={setMenu} onTake={act.take} onCut={onCut} onForget={act.forget && (() => setAsking('forget'))}
       onBell={() => { play('bell'); p.onBell(); }} onAnother={p.onAnother}
     />
