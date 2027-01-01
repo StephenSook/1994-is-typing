@@ -54,6 +54,12 @@ import Testing
     await rest()
     return going
   }
+  /// A waiting that does not end is a fault, and not a test that stands still.
+  func ends(_ going: Task<Void, Never>, _ place: SourceLocation = #_sourceLocation) async {
+    await rest()
+    if form.preparing { Issue.record("it still waits", sourceLocation: place); form.keepIt() }
+    await going.value
+  }
   func ready(_ head: Int) -> (Data, Int) { (json(UndoPreview(previewId: "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11", targetJobId: id, expectedHead: head, gone: [], laterJobs: 0, endsAt: world.guest.endsAt)), 200) }
   static func no(_ word: String) -> (Data, Int) { (Data(#"{"code":"PT409","details":"\#(word)"}"#.utf8), 409) }
 }
@@ -65,7 +71,7 @@ import Testing
     let going = await one.tap()
     #expect(one.form.preparing && one.form.preview == nil && one.questions == [0] && one.rings == [0])
     await one.pass(4)
-    await going.value
+    await one.ends(going)
     #expect(one.questions == [0, 2, 4] && one.rings == [0] && !one.form.preparing && one.form.preview?.targetJobId == one.id && one.form.trouble == nil)
     await one.pass(60)
     #expect(one.questions.count == 3 && one.rings.count == 1, "nothing goes on after it")
@@ -81,7 +87,7 @@ import Testing
     await one.pass(119)
     #expect(one.form.preparing && one.form.trouble == nil)
     await one.pass(1)
-    await going.value
+    await one.ends(going)
     #expect(one.questions == Array(stride(from: 0, to: 120, by: 2)) && one.rings == Array(stride(from: 0, to: 120, by: 10)))
     #expect(one.form.trouble == .undoSlow && !one.form.preparing && one.form.preview == nil)
     await one.pass(60)
@@ -97,7 +103,7 @@ import Testing
     await one.pass(119)
     #expect(one.questions == [0] && one.form.preparing, "never two at once")
     await one.pass(1)
-    await going.value
+    await one.ends(going)
     #expect(one.form.trouble == .undoSlow)
     gate.release()
     await one.rest()
@@ -121,7 +127,7 @@ import Testing
     one.preview = { _, head in one.rings.count > 5 ? one.ready(head) : (Data("null".utf8), 200) }
     let going = await one.tap()
     await one.pass(52)
-    await going.value
+    await one.ends(going)
     #expect(one.rings == [0, 10, 20, 30, 40, 50] && one.form.preview != nil && one.form.trouble == nil)
   }
   @Test func a_ring_that_never_answers_holds_nothing_up() async throws {
@@ -142,7 +148,7 @@ import Testing
     other.stateVersion = 9
     one.world.say(.job(.init(headRev: 43, job: other)), 3)
     await one.pass(2)
-    await going.value
+    await one.ends(going)
     #expect(one.heads == [42, 43] && one.form.preview?.expectedHead == 43 && one.form.trouble == nil)
   }
   @Test func a_lost_call_and_a_broken_server_are_not_the_end() async throws {
@@ -153,7 +159,7 @@ import Testing
     }
     let going = await one.tap()
     await one.pass(4)
-    await going.value
+    await one.ends(going)
     #expect(one.questions == [0, 2, 4] && one.form.preview != nil && one.form.trouble == nil)
   }
   @Test(arguments: ["only_an_add", "not_saved", "changed_later", "cannot_rebuild"]) func a_refusal_ends_it_at_once(_ word: String) async throws {
@@ -161,7 +167,7 @@ import Testing
     one.preview = { n, _ in n == 1 ? (Data("null".utf8), 200) : Taking.no(word) }
     let going = await one.tap()
     await one.pass(2)
-    await going.value
+    await one.ends(going)
     #expect(one.form.trouble == .undoCannot && one.form.preview == nil && !one.form.preparing)
     await one.pass(60)
     #expect(one.questions == [0, 2])
@@ -177,7 +183,7 @@ import Testing
     one.preview = { _, head in await gate.wait(); return one.ready(head) }
     let going = await one.tap()
     one.form.keepIt()
-    await going.value
+    await one.ends(going)
     #expect(!one.form.preparing && one.form.trouble == nil)
     gate.release()
     await one.rest()
@@ -188,22 +194,33 @@ import Testing
     let next = await one.tap()
     #expect(one.form.preparing)
     await one.pass(2)
-    await next.value
+    await one.ends(next)
     #expect(one.form.preview != nil)
     one.form.keepIt()
     #expect(one.form.preview == nil && one.world.station.said(one.id).status.name == .saved && !one.world.server.paths.contains("request_undo"))
   }
+  @Test func kept_and_tapped_again_at_once_the_new_waiting_goes_on() async throws {
+    let one = try await Taking(), first = await one.tap()
+    one.form.keepIt()
+    let next = await one.tap()
+    await first.value
+    #expect(one.form.preparing, "the end of the first one does not touch the second")
+    one.preview = { _, head in one.ready(head) }
+    await one.pass(2)
+    await one.ends(next)
+    #expect(one.form.preview != nil)
+  }
   @Test func leaving_the_entry_stops_it() async throws {
     let one = try await Taking(), going = await one.tap()
     one.form.another()
-    await going.value
+    await one.ends(going)
     await one.pass(60)
     #expect(one.questions == [0] && !one.form.preparing && one.form.trouble == nil && one.form.preview == nil)
   }
   @Test func another_shop_or_the_end_of_this_one_stops_it() async throws {
     let one = try await Taking(), going = await one.tap()
     try await one.world.station.deleteEverything()
-    await going.value
+    await one.ends(going)
     await one.pass(60)
     #expect(one.questions == [0] && !one.form.preparing && one.form.preview == nil)
 
@@ -211,7 +228,7 @@ import Testing
     two.world.server.answer = { call in call.path == "door" ? (Data(), 404) : (Data("null".utf8), 200) }
     await two.world.station.again()
     await until { two.world.station.link == .ended }
-    await over.value
+    await two.ends(over)
     #expect(!two.form.preparing && two.form.preview == nil && two.form.trouble == nil)
   }
   @Test func away_from_the_screen_it_asks_nothing_and_then_goes_on() async throws {
@@ -227,7 +244,7 @@ import Testing
     await one.pass(116)
     #expect(one.form.preparing)
     await one.pass(1)
-    await going.value
+    await one.ends(going)
     #expect(one.form.trouble == .undoSlow)
   }
   @Test func away_and_back_during_a_question_asks_no_second_one() async throws {
@@ -239,7 +256,7 @@ import Testing
     await one.pass(5)
     #expect(one.questions == [0] && one.most == 1)
     gate.release()
-    await going.value
+    await one.ends(going)
     #expect(one.form.preview != nil)
   }
   @Test func two_taps_are_one_waiting() async throws {
@@ -248,7 +265,8 @@ import Testing
     let a = await one.tap(), b = await one.tap()
     async let c = one.world.station.previewUndo(one.id)
     await one.pass(4)
-    _ = await (a.value, b.value)
+    await one.ends(a)
+    await one.ends(b)
     #expect(try await c == one.form.preview && one.questions == [0, 2, 4] && one.most == 1)
   }
   @Test func only_an_entry_that_was_added_can_be_taken_back() async throws {

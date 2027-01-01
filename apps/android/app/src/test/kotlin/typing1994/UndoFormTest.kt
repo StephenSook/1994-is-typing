@@ -75,6 +75,18 @@ class UndoFormTest {
         assertEquals("nothing was taken back", "saved", shop.jobs().single().getValue("state").toString().trim('"'))
     }
 
+    @Test fun `kept and tapped again at once, the new waiting goes on`() {
+        saved("never")
+        val entry = shop.parts.line.news.value.mine.single()
+        rule.runOnUiThread { phone.askUndo(entry) }
+        rule.until("one question") { questions() == 1 }
+        rule.runOnUiThread { phone.keepIt(); phone.askUndo(entry) }
+        rule.waitForIdle()
+        assertTrue("the end of the first one does not touch the second", phone.preparing)
+        shop.set("""{"undo":"soon"}""")
+        rule.until("the question") { count(R.string.undoAsk) == 1 }
+    }
+
     @Test fun `leaving the entry stops it`() {
         saved("never")
         val id = phone.shown!!
@@ -125,5 +137,9 @@ class UndoFormTest {
         says(Say.Saved)
         assertEquals(0, count(R.string.buttonUndo))
         assertEquals(1, count(R.string.buttonAnother))
+        rule.runOnUiThread { phone.askUndo(shop.parts.line.news.value.mine.first { it.id == phone.shown }) }
+        rule.waitForIdle()
+        assertFalse(phone.preparing)
+        assertEquals(0, questions())
     }
 }
