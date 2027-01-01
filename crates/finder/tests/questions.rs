@@ -14,7 +14,7 @@ fn screen(lines: &[(usize, usize, &str)]) -> Frame {
     let mut f = Frame { rows: 25, cursor: (24, 79), cells: vec![32; 2000], colours: vec![7; 2000] };
     for (row, col, words) in lines {
         for (i, c) in words.chars().enumerate() {
-            f.cells[row * 80 + col + i] = t.byte(c).expect("a letter of cp437");
+            f.cells[row * 80 + col + i] = t.byte(c).or((0..32).find(|b| t.picture(*b) == Some(c))).expect("a letter or a sign of cp437");
         }
         if let Some(at) = words.find("/N)").or(words.find("/E)")) {
             f.cursor = (*row, col + words[..at].chars().count() + 4);
@@ -358,7 +358,9 @@ fn a_dangerous_word_belongs_to_its_own_key() {
         ("Save<F2> Delete<Enter>", "Enter", "F2"),
         ("Ctrl-End=Delete  End=Last", "CtrlEnd", "End"),
         ("To delete press Enter", "Enter", "F2"),
-        ("Enter confirms it and then deletes the record", "Enter", "F2"),
+        ("Enter confirms this and later deletes the record", "Enter", "F2"),
+        ("\u{2191} Delete", "Up", "Down"),
+        ("\u{2190} Delete", "Backspace", "Up"),
         ("(F2/Enter) Delete", "Enter", "F3"),
     ] {
         assert!(line(text, stopped), "{stopped} in {text}");
@@ -368,7 +370,7 @@ fn a_dangerous_word_belongs_to_its_own_key() {
 
 #[test]
 fn words_that_only_look_like_keys_make_no_legend() {
-    for text in ["Down payment", "Left over: 5", "Up to 10 boxes", "Right"] {
+    for text in ["Down payment", "Left over: 5", "Up to 10 boxes", "Right", "\u{2191} Search", "\u{2192} 5"] {
         assert!(screen(&[(5, 4, text)]).keys(&table()).is_empty(), "{text}");
     }
 }
