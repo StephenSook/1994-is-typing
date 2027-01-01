@@ -126,30 +126,18 @@ fn opens_again(w: &mut Watch, map: &FormMap, full: &Page, values: &Vals) {
     }
 }
 
-/// DRAWN screens. The window is where Alankar's own source puts it (MSG_CLS.PRG): over eight boxes, with its title bar
-/// on the first of them. The map has no `line` for it.
+/// The real form of Alankar with a DRAWN window over eight boxes. The map has no `line` for it.
 #[test]
 fn window_over_the_boxes_is_answered_by_its_words() {
     let values = sample("alankar");
-    let window = |full: &Page, chosen: usize| {
-        let mut page = full.clone().at(13, 24);
-        let line = "─".repeat(42);
-        page = page.put(9, 18, &" ".repeat(44)).put(10, 18, &format!("┌{line}┐")).put(15, 18, &format!("└{line}┘"));
-        for row in 11..15 {
-            page = page.put(row, 18, &format!("│{}│", " ".repeat(42)));
-        }
-        page = page.put(9, 18, "- Confirm Changes").put(11, 20, "What is Your Choice");
-        page.put(13, 22, "[Change it]  [Save]  [Cancel]").paint(13, [22, 35][chosen], 6, 0x70)
-    };
     let esc = Key::Key(NamedKey::Esc);
     let (mut w, full) = drawn_form("alankar", &values);
-    let full = full.put(24, 1, "F2-print  F4-edit  F7-select DEL-delete  INS-insert   ESC-go to main menu");
-    // That footer stood there from the start, in the real program. Here the form is drawn without it, so it is a new word.
-    assert!(matches!(w.until(&full), Action::Unsure(_)));
+    // A new word outside the boxes, and no window around it.
+    assert!(matches!(w.until(&full.put(18, 30, "Reindexing")), Action::Unsure(_)));
 
     let (mut w, full) = drawn_form("alankar", &values);
-    assert_eq!(w.until(&window(&full, 0)), Action::Key(Key::Key(NamedKey::Right)));
-    assert_eq!(w.until(&window(&full, 1)), Action::Key(ENTER));
+    assert_eq!(w.until(&save_window(&full, 0)), Action::Key(Key::Key(NamedKey::Right)));
+    assert_eq!(w.until(&save_window(&full, 1)), Action::Key(ENTER));
     assert_eq!(w.until(&full), Action::StartChecking);
     let map = map("alankar");
     let view = full.clone().put(1, 60, "VIEW MODE  ").put(24, 1, "INS-insert").at(24, 0);
@@ -159,7 +147,7 @@ fn window_over_the_boxes_is_answered_by_its_words() {
 
     // A box beside the window is still read on the screen of the save key.
     let (mut w, full) = drawn_form("alankar", &values);
-    let end = w.until(&window(&full.put(8, 14, "SAMPLE, MARIO"), 0));
+    let end = w.until(&save_window(&full.put(8, 14, "SAMPLE, MARIO"), 0));
     assert!(matches!(&end, Action::Unsure(why) if why.contains("name")), "{end:?}");
 }
 

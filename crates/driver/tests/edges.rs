@@ -64,7 +64,7 @@ fn address_book(second: &str) -> contract::Vals {
 #[test]
 fn typed_words_are_no_question() {
     let (mut w, full) = drawn_form("alankar", &address_book("is not found"));
-    let ask = |words: &str| full.clone().put(20, 20, words).put(22, 20, "[Change it]  [Save]  [Cancel]").at(22, 20);
+    let ask = |words: &str| window(&full, (17, 20), 36, "", &[words, "[Change it]  [Save]  [Cancel]"]).at(20, 22);
     assert!(matches!(w.until(&ask("What is Your Choice")), Action::Key(_)));
     // The map knows "[Save]". It does not know what else stands in that window.
     let (mut w, _) = drawn_form("alankar", &address_book("is not found"));
@@ -72,8 +72,7 @@ fn typed_words_are_no_question() {
     assert!(matches!(&end, Action::NeedsPerson(why) if why.contains("Delete this record ?")), "{end:?}");
     // The same for an answer that the map gives by its words.
     let (mut w, _) = drawn_form("alankar", &address_book(""));
-    let end =
-        w.until(&full.clone().put(17, 18, " ".repeat(20).as_str()).put(20, 20, "Client is not found").put(21, 20, "Erase the client ?"));
+    let end = w.until(&window(&full, (17, 20), 36, "", &["Client is not found", "Erase the client ?"]));
     assert!(matches!(&end, Action::NeedsPerson(why) if why.contains("Erase the client ?")), "{end:?}");
 }
 
