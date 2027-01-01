@@ -57,8 +57,14 @@ export const disturbed = (page: Page, id: string): Page => unproven({ ...page, w
 
 /** What is known of this entry, or what its word says, when that is not older. */
 interface Word { state?: JobInSnapshot['state']; reason?: string; rest?: string; /** Nobody could read all of it. */ damaged?: Damaged }
+/** A word that leaves the reason out takes none away that another word named for the same version. */
+function reasoned<J extends JobInSnapshot>({ jobs }: Page, job: J): J {
+  const was = jobs.get(job.id);
+  return job.reason === undefined && was?.stateVersion === job.stateVersion && was.state === job.state && was.reason !== undefined ? { ...job, reason: was.reason } : job;
+}
 /** One word about an entry: its version, its state and its reason count, whoever said it and however late. It proves nothing. */
-function word(page: Page, job: JobInSnapshot, { damaged, ...said }: Word): Page {
+function word(page: Page, one: JobInSnapshot, { damaged, ...said }: Word): Page {
+  const job = reasoned(page, one);
   const { id, stateVersion } = job;
   const known = page.book.get(id);
   const book = new Map(page.book);
@@ -101,16 +107,16 @@ export function answer(page: Page, job: JobAnswer, { at, late, fits }: Came): Pa
   const now = under(page, job.rightsVersion);
   const final = FINAL.has(job.state);
   // What an answer says under lower rights was written for what this person could see before, so its reason and its receipt are compared with nothing and not shown.
-  const same = job.rightsVersion === now.rights && { reason: job.reason ?? '', ...(fits && job.receipt && { rest: textOf(job.receipt) }) };
-  const was = now.jobs.get(job.id);
-  const said = word(now, same ? job : { ...job, reason: was?.stateVersion === job.stateVersion ? was.reason : undefined }, { state: job.state, ...same });
+  const same = job.rightsVersion === now.rights && { reason: job.reason, ...(fits && job.receipt && { rest: textOf(job.receipt) }) };
+  const heard = reasoned(now, same ? job : { ...job, reason: undefined });
+  const said = word(now, heard, { state: job.state, ...same });
   if (late) return said;
   const { id } = job;
   const [asks, proofs] = [new Set(said.asks), new Map(said.proofs)];
   asks.delete(id);
   if (said.book.get(id)?.torn) return { ...said, asks };
   if (final) proofs.set(id, fits ? { at, ...(sure(page) && { plain: true as const }) } : 'unfit'); else proofs.delete(id);
-  return { ...said, asks, proofs, jobs: new Map(said.jobs).set(id, final && fits ? told(said, job) : bare(job)) };
+  return { ...said, asks, proofs, jobs: new Map(said.jobs).set(id, final && fits ? told(said, heard) : bare(heard)) };
 }
 
 /** The shop does not have this number. So nothing that was heard of it counts any more, and the next word about it is the first one. */
@@ -154,7 +160,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const said = (job: JobInSnapshot): Word => {
     const damaged = unread?.get(job);
     if (damaged) return { state: damaged.state, damaged };
-    return { state: job.state, reason: next.live || e.t === 'snapshot' || next.local ? job.reason ?? '' : undefined, ...(next.local && job.receipt && { rest: textOf(job.receipt) }) };
+    return { state: job.state, reason: next.live || e.t === 'snapshot' || next.local ? job.reason : undefined, ...(next.local && job.receipt && { rest: textOf(job.receipt) }) };
   };
   if (e.t === 'record' && e.op === 'too_large') {
     next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);

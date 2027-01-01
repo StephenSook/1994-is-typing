@@ -139,3 +139,15 @@ it('an entry that a picture of the practice copy does not name is forgotten, and
   // The cloud can be asked, so there it stays until an answer comes, and an older word changes nothing.
   expect(play(initial(add.shopId))).toEqual(['typing', 'checking', 'checking']);
 });
+
+const no = (reason?: string) => ({ id: add.id, kind: 'add' as const, state: 'refused' as const, stateVersion: 3, ...(reason !== undefined && { reason }) });
+const line = (page: typeof fresh, reason?: string) => receive(page, { ...saved, seq: page.seq + 1, ...no(reason), receipt: undefined }, 1);
+const told = (page: typeof fresh, reason?: string) => answered(page, no(reason));
+const shown = (page: typeof fresh) => { const job = page.jobs.get(add.id)!; return [job.state, job.reason]; };
+it.each([['line and line', line, line], ['line and answer', line, told], ['answer and line', told, line], ['answer and answer', told, told]] as const)('a reason that is left out is no second content, and the one that was named stays: %s', (_, one, two) => {
+  expect(shown(two(one(fresh), 'CODIGO JA CADASTRADO'))).toEqual(['refused', 'CODIGO JA CADASTRADO']);
+  expect(shown(two(one(fresh, 'CODIGO JA CADASTRADO')))).toEqual(['refused', 'CODIGO JA CADASTRADO']);
+  expect(shown(two(one(fresh, 'CODIGO JA CADASTRADO'), 'ESTADO INVALIDO'))).toEqual(['unsure', undefined]);
+  // A third word is still compared with the first reason that was named.
+  expect(shown(two(two(one(fresh, 'CODIGO JA CADASTRADO')), 'ESTADO INVALIDO'))).toEqual(['unsure', undefined]);
+});
