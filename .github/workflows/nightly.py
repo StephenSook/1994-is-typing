@@ -20,28 +20,28 @@ DULL = "never happened: "
 
 
 class Kind:
-    """How to play some days, how to see that they were really played, and where a failure names its day."""
+    """How to play some days, how to see that the test began and that the days were really played, where a failure names its day, and why it broke without one."""
 
-    def __init__(self, folder, runs, command, env, played, bad, report=None):
+    def __init__(self, folder, runs, command, env, began, played, bad, why, report=None):
         self.folder, self.runs, self.command, self.env = folder, runs, command, env
-        self.played, self.bad, self.report = played, bad, report
+        self.began, self.played, self.bad, self.why, self.report = began, played, bad, why, report
 
 
 KINDS = {
     "android": Kind(
         "apps/android", 2500, ["./gradlew", "--console=plain", ":app:testDebugUnitTest", "--tests", "*RandomTest", "--rerun"],
-        ("RUNS", "FIRST"), r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)",
+        ("RUNS", "FIRST"), r"<testcase ", r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)", r'<failure message="(.*?)"',
         "app/build/test-results/testDebugUnitTest/TEST-typing1994.RandomTest.xml"),
     "iphone": Kind(
         ".", 1500, ["swift", "test", "--package-path", "apps/ios/Kit", "--filter", "RandomTests"],
-        ("RUNS", "FIRST"), r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)"),
+        ("RUNS", "FIRST"), r"Test no_day_breaks_a_promise\(\) started", r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)", r"(?:Fatal|Caught) error: (.*)"),
     "web": Kind(
         ".", 4000, ["pnpm", "--filter", "web", "exec", "vitest", "run", "test/whole/whole.test.ts", "--reporter=verbose"],
-        ("WHOLE_RUNS", "WHOLE_SEED"), r'\u2713.*\b{runs} random stories[\s\S]*\["status \w+",(\d+)\]', r"\bseed (\d+), after"),
+        ("WHOLE_RUNS", "WHOLE_SEED"), r"[\u2713\u00d7].* random stories", r'\u2713.*\b{runs} random stories[\s\S]*\["status \w+",(\d+)\]', r"\bseed (\d+), after", r"\u2192 (.*)"),
     # One start number is one long walk here. A failure names the round, and the walk up to that round repeats it.
     "rust": Kind(
         ".", 400_000, ["rustup", "run", "stable", "cargo", "test", "--release", "--locked", "-p", "check", "--test", "random_saves", "--", "--nocapture"],
-        ("RANDOM_SAVES", "RANDOM_SEED"), r"\b{runs} saves, (\d+) accepted", r"WRONG .*\(round (\d+)\)"),
+        ("RANDOM_SAVES", "RANDOM_SEED"), r"(?m)^running \d+ tests", r"\b{runs} saves, (\d+) accepted", r"WRONG .*\(round (\d+)\)", r"panicked at (.*)"),
 }
 
 
@@ -87,6 +87,14 @@ def play(kind, runs, first, limit=None):
     return (None if code is None else code == 0), said
 
 
+def reason(kind, said):
+    """Why it broke, without the numbers, which are others each time. None: the test never began, so no day can be to blame."""
+    if not re.search(kind.began, said):
+        return None
+    found = re.search(kind.why, said)
+    return re.sub(r"[\da-f-]*\d[\da-f-]*", "#", found.group(1)) if found else ""
+
+
 def one_bad_day(kind, runs, first, said, until):
     """The number that the test names. When it stopped without one, halves are tried until one day is left."""
     if named := re.search(kind.bad, said):
@@ -99,10 +107,10 @@ def one_bad_day(kind, runs, first, said, until):
         good, words = play(kind, half, low, max(1, until - time.monotonic()))
         if good is None:
             return None
-        if good or DULL in words:
-            low, count = low + half, count - half
-        elif named := re.search(kind.bad, words):
+        if named := re.search(kind.bad, words):
             return int(named.group(1))
+        if good or reason(kind, words) != reason(kind, said):
+            low, count = low + half, count - half
         else:
             count = half
     return low if count == 1 else None
@@ -127,20 +135,25 @@ def night(name, kind, runs, first):
     if good:
         tell(f"::error::{what}: the command was green, but nothing shows that the days were played.")
         return 1
+    whole = spelled(kind, runs, first)
+    if reason(kind, said) is None:
+        tell(f"::error::{what}: the build or the start failed after {took}. No day was played, so no start number is to blame. Again: {whole}")
+        return 1
     until = time.monotonic() + LOOK
     day = one_bad_day(kind, runs, first, said, until)
     if day is None:
-        tell(f"::error::{what} failed after {took} and names no single number. The whole part: {spelled(kind, runs, first)}")
+        tell(f"::error::{what} failed after {took} and names no single number. The whole part: {whole}")
         return 1
     # In rust the number that starts it stays, and the walk ends at the bad round.
     again = (day + 1, first) if kind.env[1] == "RANDOM_SEED" else (1, day)
     second, words = play(kind, *again, max(60, until - time.monotonic()))
     print(words[-6_000:])
-    # A very short walk in rust is also red when it brought too few good saves. That is not the same failure.
-    if second is False and kind.env[1] == "RANDOM_SEED" and not re.search(kind.bad, words):
-        second = True
-    sure = {False: "It failed again when played alone.", True: "Played alone it was good, so it also needs what came before it, or luck.", None: "Played alone it did not end in time."}[second]
-    tell(f"::error::{what} failed after {took}. Start number {again[1]} repeats it: {spelled(kind, *again)}  {sure}")
+    # Red alone is not enough. It must name the same day again, or break for the same reason when it named none.
+    if second is False and (str(day) in re.findall(kind.bad, words) if re.search(kind.bad, said + words) else reason(kind, words) == reason(kind, said)):
+        tell(f"::error::{what} failed after {took}. Start number {again[1]} repeats it: {spelled(kind, *again)}  It failed again when played alone.")
+    else:
+        how = "did not end in time" if second is None else "did not fail the same way"
+        tell(f"::error::{what} failed after {took}. It points to {day}, but played alone that {how}. The whole part: {whole}")
     return 1
 
 
@@ -155,14 +168,18 @@ def selftest():
     code = (
         "import os,sys\nruns,first=int(os.environ['RUNS']),int(os.environ['FIRST'])\nbad,how=int(sys.argv[1]),sys.argv[2]\n"
         "hit=first<=bad<first+runs\n"
-        "if how=='silent' and hit: sys.exit('it broke')\n"
+        "if how=='unbuilt': sys.exit('error: cannot find X in scope')\n"
+        "print('Test no_day_breaks_a_promise() started.')\n"
+        "if how=='silent' and hit: sys.exit('Fatal error: it broke')\n"
+        "if how=='luck' and runs>1: sys.exit(f'A promise: 1 runs, seeds [{first}]')\n"
+        "if how=='another' and hit: sys.exit('Fatal error: '+('it broke' if runs>1 else 'no room'))\n"
         "if how=='dull': sys.exit('never happened: saved')\n"
         "if how!='empty': print(f'RANDOM runs {runs} steps {0 if how==\"still\" else runs*30}')\n"
         "if hit: sys.exit(f'A promise: 1 runs, seeds [{bad}]')\n")
     made = []
 
     def fake(bad, how):
-        return Kind(".", 100, [sys.executable, "-c", code, str(bad), how], ("RUNS", "FIRST"), KINDS["iphone"].played, KINDS["iphone"].bad)
+        return Kind(".", 100, [sys.executable, "-c", code, str(bad), how], ("RUNS", "FIRST"), *[getattr(KINDS["iphone"], what) for what in ("began", "played", "bad", "why")])
 
     global tell
     real, tell = tell, made.append
@@ -171,11 +188,14 @@ def selftest():
             (0, "named", 0, ["all good"]),
             (537, "named", 1, ["Start number 537 repeats it: RUNS=1 FIRST=537", "failed again"]),
             (537, "silent", 1, ["Start number 537 repeats it"]),
+            (0, "unbuilt", 1, ["the build or the start failed", "no start number is to blame"]),
+            (0, "luck", 1, ["did not fail the same way", "The whole part: RUNS=100 FIRST=500"]),
+            (537, "another", 1, ["did not fail the same way", "The whole part: RUNS=100 FIRST=500"]),
             (0, "empty", 1, ["nothing shows"]),
             (0, "still", 1, ["nothing shows"]),
             (0, "dull", 1, ["names no single number"]),
         ]:
-            must(night("fake", fake(bad, how), 100, 500) == red and all(w in made[-1] for w in words), f"{how}: {made[-1:]}")
+            must(night("fake", fake(bad, how), 100, 500) == red and all(w in made[-1] for w in words) and ("repeats it" in made[-1]) == (bad == 537 and how != "another"), f"{how}: {made[-1:]}")
     finally:
         tell = real
     # What the real tests print when they fail.
