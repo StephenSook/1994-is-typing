@@ -35,13 +35,16 @@ const known = (practice: Practice, now: NowStore) => {
   return { stored: practice.stored(), fate, question: question && { number: question.number, kept: !!question.files, usable: question.usable, under, up } };
 };
 
+/** Before a book is open, and after it is gone, nothing is known about its records. */
+const NOTHING = { stored: undefined, fate: undefined, question: undefined };
+
 /** Changes with each new book, so that the other tabs hear of it. */
 const BOOK = 'book';
 const cannot = () => Promise.reject(Error('The practice copy cannot do this'));
 
 export async function openPracticeLine({ session, now, form: whole, newBook, onGone, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
   const form = forPractice(whole);
-  now.set({ form, fate: undefined }); // no word about the records of an older book
+  now.set({ form, ...NOTHING });
   let practice: Practice | undefined;
   // Another tab began a new book, or this one was asleep and heard nothing of it. Then the answers here are about a book that is gone.
   const look = () => { if (document.visibilityState === 'visible') void practice?.check(); };
@@ -58,7 +61,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   try {
     if (newBook) { await clear(); session.empty(); session.keepSetting(BOOK, crypto.randomUUID()); now.set({ mine: [] }); }
     practice = await open({
-      onGone() { stopLooking(); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
+      onGone() { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
       onEvent(event) {
         const page = receive(now.get().page ?? initial(event.shopId), event, Date.now());
         if (practice) onTheList(practice);

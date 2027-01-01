@@ -49,7 +49,7 @@ export function useLine(connect: Connect | null, practise: Practise, session: Se
   const start = useCallback((newBook = false) => {
     const own = session.practice();
     const { link } = now.get();
-    const blank = { shopId: undefined, askedAt: undefined, quietFrom: undefined, typed: undefined, cut: undefined, lostAt: undefined, form: undefined, stored: undefined, question: undefined };
+    const blank = { shopId: undefined, askedAt: undefined, quietFrom: undefined, typed: undefined, cut: undefined, lostAt: undefined, form: undefined };
     leave();
     now.set({ ...atRest(true, own.mine(), 0), ...blank, link: 'opening', phone: { mode: 'practice' }, practice: 'starting', askedAt: Date.now() });
     // It did not start, or its book is gone. Either way nothing that it said stays on the page.

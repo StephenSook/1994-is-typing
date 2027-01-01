@@ -31,8 +31,10 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const { key, title, more } = status;
   const Ask = phone.now.question?.under(entry.id);
   const reason = job?.reason;
+  const good = TONES[key] === 'good';
   // The browser is full. A new practice book is the only thing here that makes room.
-  const twice = !sample && phone.twice && (key === 'unsure' || key === 'set_aside');
+  const stuck = key === 'unsure' || key === 'set_aside';
+  const twice = !sample && phone.twice && stuck;
   const noRoom = key === 'set_aside' && phone.practising && (reason === 'storage_full' || phone.now.practice === 'full');
   const said = key === 'refused' && reason && !isCode(reason) && reason;
   const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={main ? 'ph-main' : 'ph-second'} onClick={onClick}>{label}</button>;
@@ -47,7 +49,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {/* While an entry is on its way there is a signal. Only a phone without one, or a line that is down, shows the mark. */}
         {(key === 'offline' || (key === 'waiting_on_phone' && more)) && <NoSignal size={28} />}
         {(key === 'refused' || key === 'dropped') && <Cross size={26} />}
-        {TONES[key] === 'good' && <Tick size={40} />}
+        {good && <Tick size={40} />}
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
           : <div><p className="answer-title">{title}</p>{more && !Ask && <p className="answer-line">{more}</p>}</div>}
@@ -56,9 +58,9 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
       {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       {(key === 'saved' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} />}
-      {entry.noted && (key === 'unsure' || key === 'set_aside') && <p className="answer-line">{t('noted')}</p>}
+      {entry.noted && stuck && <p className="answer-line">{t('noted')}</p>}
 
-      {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || sample) && next}
+      {(good || key === 'undone' || sample) && next}
       {!sample && (key === 'dropped' || key === 'unknown') && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
       {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
       {!sample && key === 'unknown' && !phone.ended && button(t('buttonRetry'), phone.askAgain, true)}
