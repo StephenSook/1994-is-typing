@@ -30,4 +30,4 @@ const records = (got.Ok as { formId: string; key: string; values: Record<string,
   return r;
 });
 if (out) writeFileSync(out, pack(files));
-console.log(JSON.stringify({ manifest, form, map, start: { sha: bookSha(files), object: `programs/${id}/start`, records } }));
+process.stdout.write(`${JSON.stringify({ manifest, form, map, start: { sha: bookSha(files), object: `programs/${id}/start`, records } })}\n`);
