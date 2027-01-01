@@ -11,7 +11,7 @@ import { OwnerForm } from './OwnerForm';
 import { uploadStep, type Need, type Owner } from './upload';
 import type { Key, Words } from './words';
 
-type Problem = 'tooBig' | 'noFiles' | 'cannotRead' | 'notText' | 'noScreen';
+type Problem = 'tooBig' | 'noFiles' | 'cannotRead' | 'noReader' | 'notText' | 'noScreen';
 /** What came out of one drop. The files themselves are let go as soon as they are read. */
 type Read = { state: 'none' } | { state: 'reading' } | { state: 'problem'; problem: Problem } | { state: 'read'; name: string; n: number; bytes: number; found: Finding[] };
 const NONE: Read = { state: 'none' };
@@ -52,7 +52,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
   const screen = useRead();
   const found = ({ read }: typeof folder) => (read.state === 'read' ? read.found : undefined);
   const sheet = weigh(answers, found(folder), found(screen));
-  const step = uploadStep(answers, owner, folder.read.state === 'read', sheet.verdict);
+  const step = uploadStep(answers, owner, folder.read.state === 'read', sheet);
 
   const answer = (next: Partial<Answers>) => { setAnswers((a) => ({ ...a, ...next })); };
   const tell = ({ read, clear }: typeof folder) => {
@@ -90,7 +90,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
           </div>
           <Questions words={words} answers={{ ...answers, screen: answers.screen ?? (found(screen) ? 'letters' : undefined) }} onAnswer={answer} />
         </div>
-        <div className="desk"><Sheet sheet={sheet} words={words} facts={step.state === 'stopped' ? facts.slice(0, 1) : facts} /></div>
+        <div className="desk"><Sheet sheet={sheet} words={words} facts={step.state === 'stopped' ? facts.slice(0, 1) : facts} reading={false} /></div>
         <OwnerForm words={words} owner={owner} step={step} needs={needs} onChange={(next) => { setOwner((o) => ({ ...o, ...next })); }} />
       </main>
     </>

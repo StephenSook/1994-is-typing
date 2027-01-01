@@ -1,19 +1,22 @@
 // What the owner has to tell before a program may be uploaded, and when that stops. The upload itself does not exist yet.
-import type { Answers, Verdict } from '../extras/fit/verdict';
+import type { Answers, Sheet } from '../extras/fit/verdict';
 
 export interface Owner { maker: string; country: string; zone: string; drive: string }
 export type Need = 'folder' | 'maker' | 'own' | 'letters' | 'country' | 'zone' | 'drive' | 'pcs';
-export type Step = { state: 'stopped' } | { state: 'missing'; missing: Need[] } | { state: 'ready' };
+/** `reading`, `open` and `unknown`: the owner told everything, but the answer itself is not there yet. */
+export type Step = { state: 'stopped' | 'reading' | 'unknown' | 'ready' } | { state: 'open'; n: number } | { state: 'missing'; missing: Need[] };
 
-/** A rented program stops first, whatever else was said. So does every program that should be left alone. */
-export function uploadStep(answers: Answers, owner: Owner, folder: boolean, verdict: Verdict): Step {
+/** A rented program stops first, whatever else was said. So does every program that should be left alone. `folder`: it was read. */
+export function uploadStep(answers: Answers, owner: Owner, folder: boolean, { verdict, open }: Pick<Sheet, 'verdict' | 'open'>, reading = false): Step {
   if (answers.own === 'rent' || verdict === 'leave') return { state: 'stopped' };
+  if (reading) return { state: 'reading' };
   const has: Record<Need, boolean> = {
     folder, maker: owner.maker.trim() !== '', own: answers.own !== undefined && answers.own !== 'unsure', letters: answers.letters !== undefined,
     country: owner.country !== '', zone: owner.zone !== '', drive: owner.drive !== '', pcs: answers.pcs === 'one',
   };
   const missing = (Object.keys(has) as Need[]).filter((need) => !has[need]);
-  return missing.length ? { state: 'missing', missing } : { state: 'ready' };
+  if (missing.length) return { state: 'missing', missing };
+  return verdict === 'open' ? { state: 'open', n: open } : { state: verdict === 'unknown' ? 'unknown' : 'ready' };
 }
 
 /** The countries of ISO 3166-1. */

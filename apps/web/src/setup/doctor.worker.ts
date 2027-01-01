@@ -8,7 +8,7 @@ import checker from '../local/checker/web_bg.wasm.pack?url';
 import { examine, open, screen, tables, troubleWith } from './doctor';
 
 export type DoctorAsk = { folder: { path: string; file: File }[] } | { screen: File };
-export type DoctorAnswer = { found: Finding[] } | { problem: 'notText' | 'noScreen' | 'cannotRead' };
+export type DoctorAnswer = { found: Finding[] } | { problem: 'notText' | 'noScreen' | 'cannotRead' | 'noReader' };
 
 async function wasm(url: string): Promise<WebAssembly.Module> {
   const answer = await fetch(url, { credentials: 'omit', redirect: 'error' });
@@ -17,21 +17,27 @@ async function wasm(url: string): Promise<WebAssembly.Module> {
   const bytes = raw[0] === 0x1f && raw[1] === 0x8b ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
   return WebAssembly.compile(bytes);
 }
-const reader = async (): Promise<Rules> => loadRules(await wasm(pack));
+/** Both parts of our reader, every time and before a file is opened. So what is fetched tells nobody what the files hold. */
+async function readers(): Promise<Rules> {
+  const [rules, book] = await Promise.all([wasm(pack), wasm(checker)]);
+  await startChecker({ module_or_path: book });
+  return loadRules(rules);
+}
 const read = async (file: File) => new Uint8Array(await file.arrayBuffer());
 
-async function answer(ask: DoctorAsk): Promise<DoctorAnswer> {
+async function answer(ask: DoctorAsk, rules: Rules): Promise<DoctorAnswer> {
   if ('screen' in ask) {
     const got = readScreen(await read(ask.screen));
-    return 'problem' in got ? got : { found: screen(got.lines, await reader()) };
+    return 'problem' in got ? got : { found: screen(got, rules) };
   }
   const files: Files = await Promise.all(ask.folder.map(async ({ path, file }): Promise<Files[number]> => [path, await read(file)]));
-  const seen = open(files, await reader());
-  // The checker says why. It is only fetched when there is something to ask.
-  if (seen.refused.length) await startChecker({ module_or_path: await wasm(checker) });
-  return { found: [...tables(seen, (one) => troubleWith(read_book, one)), ...examine(files)] };
+  return { found: [...tables(open(files, rules), (one) => troubleWith(read_book, one)), ...examine(files)] };
 }
 
-self.onmessage = ({ data }: MessageEvent<DoctorAsk>) => {
-  answer(data).then((a) => { self.postMessage(a); }, () => { self.postMessage({ problem: 'cannotRead' } satisfies DoctorAnswer); });
-};
+async function tell(ask: DoctorAsk): Promise<DoctorAnswer> {
+  const rules = await readers().catch(() => undefined);
+  if (!rules) return { problem: 'noReader' };
+  return answer(ask, rules).catch((): DoctorAnswer => ({ problem: 'cannotRead' }));
+}
+
+self.onmessage = ({ data }: MessageEvent<DoctorAsk>) => { void tell(data).then((a) => { self.postMessage(a); }); };

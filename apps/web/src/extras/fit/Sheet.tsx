@@ -25,8 +25,8 @@ const BLIND = 'docs/results/blind.md';
 const Source = ({ file, t }: { file: string; t: Words['t'] }) => <a href={HOME + file} aria-label={t('source', { file })}><bdi dir="ltr">{file.split('/').at(-1)}</bdi></a>;
 
 function Rows({ rows, words: { t } }: { rows: Row[]; words: Words }) {
-  return rows.map(({ rule: { point, when, mark, stop, why, from }, values }) => (
-    <li key={`${point} ${when}`} data-point={point} data-mark={mark} data-stop={stop}>
+  return rows.map(({ rule: { point, when, mark, stop, why, from }, source, values }) => (
+    <li key={`${source} ${point} ${when}`} data-point={point} data-mark={mark} data-stop={stop}>
       <b>{t(POINT[point])}</b>
       <span className="mark"><svg viewBox="0 0 16 16" aria-hidden="true">{SHAPE[mark]}</svg>{t(MARK[mark])}</span>
       <p>{t(why, values)} <Source file={from.file} t={t} /></p>
@@ -34,9 +34,11 @@ function Rows({ rows, words: { t } }: { rows: Row[]; words: Words }) {
   ));
 }
 
-export function Sheet({ sheet, words, facts }: { sheet: Weighed; words: Words; facts: [string, string][] }) {
+/** `reading`: a file is still being read, so there is no answer yet. `onAgain`: empties the whole page. */
+export function Sheet({ sheet, words, facts, reading, onAgain }: { sheet: Weighed; words: Words; facts: [string, string][]; reading: boolean; onAgain?: () => void }) {
   const { t, list } = words;
-  const { verdict, open, points, doctor, notSeen } = sheet;
+  const { open, points, doctor, notSeen, missing } = sheet;
+  const verdict = reading && sheet.verdict !== 'leave' ? 'reading' : sheet.verdict;
   return (
     <section className="sheet" aria-labelledby="answer" data-verdict={verdict}>
       <header>
@@ -45,6 +47,7 @@ export function Sheet({ sheet, words, facts }: { sheet: Weighed; words: Words; f
       </header>
       <p className="verdict" role="status">{verdict === 'open' ? t('open', { n: open }) : t(verdict)}</p>
       {(verdict === 'works' || verdict === 'limits') && <p className="person">{t('person')} <Source file={BLIND} t={t} /></p>}
+      {verdict === 'unknown' && <p className="person">{t('missing', { list: list(missing.map((p) => t(p === 'folder' ? 'folder' : POINT[p]))) })}</p>}
       {facts.length > 0 && <dl>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd><bdi>{value}</bdi></dd></div>)}</dl>}
       <ul className="grid"><Rows rows={points} words={words} /></ul>
       {(doctor.length > 0 || notSeen.length > 0) && <>
@@ -53,7 +56,10 @@ export function Sheet({ sheet, words, facts }: { sheet: Weighed; words: Words; f
         {notSeen.length > 0 && <p className="not-seen">{t('notSeen', { list: list(notSeen.map((p) => t(POINT[p]))) })}</p>}
       </>}
       <footer><bdi dir="ltr">{brand}</bdi></footer>
-      <button type="button" className="print" onClick={() => { print(); }}>{t('print')}</button>
+      <div className="print">
+        <button type="button" onClick={() => { print(); }}>{t('print')}</button>
+        {onAgain && <button type="button" onClick={onAgain}>{t('again')}</button>}
+      </div>
     </section>
   );
 }

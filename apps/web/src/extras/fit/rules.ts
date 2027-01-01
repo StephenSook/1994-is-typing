@@ -5,8 +5,8 @@ import type { Key } from '../../setup/words/en';
 /** `yourWord`: we checked nothing, the owner said so. It is no reason against, and no proof either. */
 export type Mark = 'works' | 'yourWord' | 'partly' | 'notFound' | 'notTried';
 export type Point = 'screen' | 'key' | 'pcs' | 'own' | 'job' | 'years' | 'letters' | 'files' | 'keys' | 'system' | 'error200' | 'memory' | 'serial' | 'print';
-/** `stop`: with this one, leave the program where it is. */
-export interface Rule { point: Point; when: string; mark: Mark; stop?: true; why: Key; from: { file: string; says: string } }
+/** `stop`: with this one, leave the program where it is. `wait`: as long as this line stands, nobody can say yes, also not with limits. */
+export interface Rule { point: Point; when: string; mark: Mark; stop?: true; wait?: true; why: Key; from: { file: string; says: string } }
 
 const from = (file: string, says: string) => ({ file, says });
 const PLAN = 'docs/plan/TASKS.md';
@@ -48,21 +48,23 @@ export const RULES: readonly Rule[] = [
   { point: 'letters', when: 'de', mark: 'works', why: 'wTested', from: from(COUNTRIES, '| German, table 437 | Kiosk 1.2C, rebuilt in 2026 from its source of 1993 | 5 of 5 | 5 of 5 |') },
   { point: 'letters', when: 'nl', mark: 'works', why: 'wTested', from: from(COUNTRIES, '| Dutch, table 437 | Marjan 3.50, 1992, unchanged | 5 of 5 | 5 of 5 |') },
   { point: 'letters', when: 'stored', mark: 'partly', why: 'wStored', from: from(PLAN, 'typed into the emulator, shown on its screen and stored by DOS with the right bytes: English, Spanish, French, German, Portuguese (two tables), Turkish, Polish, Czech, Hungarian, Icelandic, Lithuanian, Greek, Russian, Bulgarian, Ukrainian, Hebrew, Arabic.') },
-  { point: 'letters', when: 'rtl', mark: 'partly', why: 'wRtl', from: from(PLAN, 'Hebrew and Arabic still need their order and joined shapes handled.') },
-  { point: 'letters', when: 'other', mark: 'notTried', why: 'wOther', from: WONT('letters we have not proven') },
+  { point: 'letters', when: 'rtl', mark: 'partly', wait: true, why: 'wRtl', from: from(PLAN, 'Hebrew and Arabic still need their order and joined shapes handled.') },
+  { point: 'letters', when: 'other', mark: 'notFound', stop: true, why: 'wOther', from: WONT('letters we have not proven') },
 
   { point: 'files', when: 'dbase', mark: 'works', why: 'wDbase', from: from('docs/spikes/2d.md', 'all four are dBase programs with text screens') },
   { point: 'files', when: 'some', mark: 'partly', why: 'wSome', from: from(COUNTRIES, 'Our checker reads tables with rows of one size only.') },
   { point: 'files', when: 'damaged', mark: 'partly', why: 'wDamaged', from: from('programs/fluxo/SOURCE.md', '`IMPRESS.DBF` has a broken third row since we got it. Our reader refuses that file.') },
-  { point: 'files', when: 'other', mark: 'partly', why: 'wLayout', from: from(LEARNER, 'It does not make up the layout of a file that is not dBase.') },
-  { point: 'files', when: 'unread', mark: 'notTried', why: 'wNoFolder', from: from(LEARNER, 'It does not make up the layout of a file that is not dBase.') },
+  { point: 'files', when: 'other', mark: 'partly', wait: true, why: 'wLayout', from: from(LEARNER, 'It does not make up the layout of a file that is not dBase.') },
+  { point: 'files', when: 'unread', mark: 'notTried', wait: true, why: 'wNoFolder', from: from(LEARNER, 'It does not make up the layout of a file that is not dBase.') },
 
   { point: 'keys', when: 'some', mark: 'works', why: 'wKeys', from: from('docs/spikes/2d.md', 'read the keys and answers from the screen') },
   { point: 'keys', when: 'none', mark: 'notFound', why: 'wNoKeys', from: from(LEARNER, 'the keys that show a saved record') },
+  { point: 'keys', when: 'odd', mark: 'notTried', why: 'wOddLetters', from: WONT('letters we have not proven') },
 
   { point: 'system', when: 'dos', mark: 'works', why: 'wDos', from: from(TYPING, 'The text came out right in four programs') },
   { point: 'system', when: 'windows', mark: 'notFound', stop: true, why: 'wWindows', from: WONT('pictures instead of text') },
-  { point: 'system', when: 'none', mark: 'notFound', why: 'wNoProgram', from: from(LEARNER, 'How the program starts, and its letter table.') },
+  { point: 'system', when: 'none', mark: 'notFound', wait: true, why: 'wNoProgram', from: from(LEARNER, 'How the program starts, and its letter table.') },
+  { point: 'system', when: 'broken', mark: 'notTried', wait: true, why: 'wBroken', from: from(LEARNER, 'How the program starts, and its letter table.') },
   { point: 'system', when: 'packed', mark: 'notTried', why: 'wPacked', from: WONT('A start-up doctor names known failures in plain words') },
 
   { point: 'error200', when: 'seen', mark: 'notTried', why: 'wError', from: from(MACHINE, 'cpu_cycles = 20000') },

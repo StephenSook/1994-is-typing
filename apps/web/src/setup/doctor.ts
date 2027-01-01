@@ -22,16 +22,25 @@ const PRINTER = /^(DOSPRN|PRN2FILE|PRINTFIL|LPT2FILE)/;
 /** A line of a start file that sends something to the printer itself. */
 const PRINTS = /^\s*@?\s*(PRINT\s|(COPY|TYPE|ECHO)\b.*(>|\s)\s*(PRN|LPT[1-3])\b)/im;
 
-interface Program { name: string; text: string; kind: 'dos' | 'windows' | 'above'; needs: number; packed: boolean }
+interface Program { name: string; text: string; kind: 'dos' | 'windows' | 'above' | 'broken'; needs: number; packed: boolean }
 
 /** What the head of a program file says about it. */
 function program(name: string, b: Uint8Array): Program {
   const text = latin.decode(b);
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const it: Program = { name, text, kind: 'dos', needs: b.length + 256, packed: false };
-  if (b.length < 28 || !/^(MZ|ZM)/.test(text)) return it;
+  if (!/^(MZ|ZM)/.test(text)) {
+    // A .COM has no head. It is loaded as it is, in one piece of 64 KB, and a text is not a program.
+    if (!name.endsWith('.COM') || !b.length || b.length > 0xff00 || b.every((n) => (n >= 32 && n < 127) || n === 9 || n === 10 || n === 13 || n === 26)) it.kind = 'broken';
+    return it;
+  }
+  if (b.length < 28) { it.kind = 'broken'; return it; }
   const [last, pages, head, least] = [v.getUint16(2, true), v.getUint16(4, true), v.getUint16(8, true) * 16, v.getUint16(10, true) * 16];
-  it.needs = pages * 512 - (last ? 512 - last : 0) - head + least + 256;
+  const whole = pages * 512 - (last ? 512 - last : 0);
+  // Where its first step stands, counted round in 1 MB as the old computer does.
+  const start = head + ((v.getUint16(22, true) * 16 + v.getUint16(20, true)) & 0xfffff);
+  if (!pages || last >= 512 || head < 28 || whole > b.length || start >= whole) { it.kind = 'broken'; return it; }
+  it.needs = whole - head + least + 256;
   it.packed = /^(LZ09|LZ91)/.test(text.slice(28, 32)) || /PKLITE|UPX!/.test(text.slice(0, 1024));
   // A new kind of program has a small DOS part in front that only says "not in DOS".
   const next = b.length >= 64 && v.getUint16(24, true) >= 0x40 ? v.getUint32(60, true) : 0;
@@ -46,20 +55,27 @@ function seen(files: { name: string; text: string }[], what: RegExp): string | u
   for (const { name, text } of files) { const m = what.exec(text); if (m) return `${m[1] ?? m[0]} (${name})`; }
 }
 
+/** A long list would push the rest off the printed page. */
+const few = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? ', ...' : '');
+
 export function examine(files: Files): Finding[] {
   const all = files.map(([path, bytes]) => ({ name: base(path), bytes }));
+  // A part that the program loads by itself, .OVL or .OVR, can have any shape.
   const programs = all.filter((f) => PROGRAM.test(f.name)).map((f) => program(f.name, f.bytes));
   const scripts = all.filter((f) => /\.(BAT|CFG|INI|SYS)$/.test(f.name) && f.bytes.length < 256 * 1024).map((f) => ({ name: f.name, text: latin.decode(f.bytes) }));
   const main = programs.filter((p) => /\.(EXE|COM)$/.test(p.name));
-  const dos = main.filter((p) => p.kind !== 'windows');
+  const broken = main.filter((p) => p.kind === 'broken');
+  const dos = main.filter((p) => p.kind === 'dos' || p.kind === 'above');
   const out: Finding[] = [];
   const say = (point: Finding['point'], when: string, values?: Finding['values']) => { out.push({ point, when, values }); };
 
   // The largest program is most likely the one that people start.
   const big = dos.toSorted((a, b) => b.needs - a.needs)[0];
   if (!main.length) say('system', 'none');
-  else if (!big) say('system', 'windows', { what: main[0]!.name });
-  else say('system', big.packed ? 'packed' : 'dos', { what: big.name });
+  else if (main.every((p) => p.kind === 'windows')) say('system', 'windows', { what: main[0]!.name });
+  else if (big) say('system', big.packed ? 'packed' : 'dos', { what: big.name });
+  // It may be the very one that people start, so it is said even beside a whole one.
+  if (broken.length) say('system', 'broken', { what: few(broken.map((p) => p.name)) });
 
   const above = dos.find((p) => p.kind === 'above');
   if (above) say('memory', 'above', { what: above.name });
@@ -80,12 +96,14 @@ export function examine(files: Files): Finding[] {
 }
 
 const stem = (path: string) => path.replace(/\.[^.\\/]*$/, '').toUpperCase();
-/** Is this the head of a dBase table? The name does not tell: Alankar calls its tables .TRP. */
+/** The kinds of dBase table, by their first byte. Our reader knows some of them. The others are named as another kind. */
+export const KINDS = [0x03, 0x04, 0x30, 0x43, 0x63, 0x83, 0x8b, 0xcb, 0xf5, 0xfb];
+/** Does this start like a dBase table? The name does not tell: Alankar calls its tables .TRP. Whether it is whole is for the reader to say. */
 function dbase(b: Uint8Array): boolean {
-  if (b.length < 65 || ![0x03, 0x04, 0x30, 0x43, 0x63, 0x83, 0x8b, 0xcb, 0xf5].includes(b[0]!)) return false;
+  if (b.length < 44 || !KINDS.includes(b[0]!)) return false;
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const [rows, head, row] = [v.getUint32(4, true), v.getUint16(8, true), v.getUint16(10, true)];
-  return head >= 65 && head <= b.length && row >= 2 && head + rows * row <= b.length + 1 && b[1] !== 0 && b[2]! <= 12 && b[3]! <= 31;
+  const [head, row] = [v.getUint16(8, true), v.getUint16(10, true)];
+  return head >= 65 && row >= 2 && b[1] !== 0 && b[2]! <= 12 && b[3]! <= 31 && /^[A-Za-z_\x80-\xff][\w\x80-\xff]{0,10}(\0|$)/.test(latin.decode(b.subarray(32, 43))) && /[A-Z0-9+@]/.test(String.fromCharCode(b[43]!));
 }
 
 /** The dBase tables of a folder, and each one that our reader would not open, with its memo file. */
@@ -95,7 +113,7 @@ export type Trouble = 'some' | 'damaged' | undefined;
 
 /** Opens each table with the reader that the checker uses too. */
 export function open(files: Files, rules: Rules): Tables {
-  const found = files.filter(([, b]) => dbase(b));
+  const found = files.filter(([path, b]) => /\.DBF$/i.test(path) || dbase(b));
   const refused: Files[] = [];
   for (const [path, bytes] of found) {
     // Each table stands alone with its memo file. Together they would be copied once for every table.
@@ -118,8 +136,7 @@ export function tables({ of, refused }: Tables, trouble: (one: Files) => Trouble
   if (!bad.length) return [{ point: 'files', when: 'dbase', values: { n } }];
   return (['damaged', 'some'] as const).flatMap((when): Finding[] => {
     const names = bad.filter((b) => b.when === when).map((b) => b.name);
-    // A long list would push the rest off the printed page.
-    const what = names.slice(0, 3).join(', ') + (names.length > 3 ? ', ...' : '');
+    const what = few(names);
     return names.length ? [{ point: 'files', when, values: { n, of, what } }] : [];
   });
 }
@@ -140,19 +157,40 @@ export function troubleWith(readBook: (meta: string, bytes: Uint8Array) => strin
   return no.code === 'unknown_type' || (no.code === 'bad_header' && no.at === 0) ? 'some' : 'damaged';
 }
 
+/** The letter tables of old computers, the most common first. */
+const TABLES = ['cp437', 'cp850', 'cp860', 'cp852', 'cp857', 'cp863', 'cp865', 'cp861', 'cp775', 'cp866', 'cp855', 'cp1125', 'cp737', 'cp869', 'cp862'];
+
+/** The screen as bytes of one old table. A letter that no table has comes back in `lacks`. */
+function cellsOf({ lines, old }: { lines: string[]; old: boolean }, rules: Rules): { table: string; rows: number; bytes: number[] } | { lacks: string } {
+  const rows = [25, 43, 50].find((n) => lines.length <= n)!;
+  // eslint-disable-next-line no-control-regex
+  const text = Array.from({ length: rows }, (_, r) => { const line = lines[r] ?? ''; return line + ' '.repeat(80 - [...line].length); }).join('').replace(/[\0-\x1f]/g, ' ');
+  if (old) return { table: 'cp437', rows, bytes: Array.from(text, (c) => c.charCodeAt(0)) };
+  for (const table of TABLES) {
+    const bytes = rules.ask('encode', { table, text });
+    if (bytes?.length === rows * 80) return { table, rows, bytes };
+  }
+  const odd = [...new Set(text)].filter((c) => c > '~');
+  const none = odd.filter((c) => TABLES.every((table) => !rules.ask('encode', { table, text: c })));
+  return { lacks: (none.length ? none : odd).slice(0, 6).join(' ') };
+}
+
 /** One saved screen: is it an error that we know, and does it tell its keys? */
-export function screen(lines: string[], rules: Rules): Finding[] {
-  const text = lines.join('\n');
+export function screen(got: { lines: string[]; old: boolean }, rules: Rules): Finding[] {
+  const text = got.lines.join('\n');
   const out: Finding[] = [{ point: 'screen', when: 'letters' }];
   if (/runtime error 200\b/i.test(text)) out.push({ point: 'error200', when: 'said' });
   if (/(not enough|insufficient|out of) memory|too big to fit in memory|runtime error 203\b/i.test(text)) out.push({ point: 'memory', when: 'said' });
   const key = KEY.exec(text)?.[1];
   if (key) out.push({ point: 'key', when: 'seen', values: { what: key } });
   if (out.length > 1) return out;
-  const cells = Array.from({ length: 25 }, (_, r) => Array.from((lines[r] ?? '').slice(0, 80).padEnd(80), (c) => (c.codePointAt(0)! < 256 ? c.codePointAt(0)! : 63).toString(16).padStart(2, '0')).join('')).join('');
-  const frame: Frame = { rows: 25, cursor: [0, 0], cells, colours: '07'.repeat(2000) };
-  const keys = rules.ask('look', { frame, table: 'cp437' }).keys;
-  const what = [...new Set(keys.map((k) => `${k.key} ${k.word}`.trim()))].slice(0, 4).join(', ');
+  const cells = cellsOf(got, rules);
+  if ('lacks' in cells) return [...out, { point: 'keys', when: 'odd', values: { what: cells.lacks } }];
+  const { table, rows, bytes } = cells;
+  const frame: Frame = { rows, cursor: [0, 0], cells: bytes.map((n) => n.toString(16).padStart(2, '0')).join(''), colours: '07'.repeat(rows * 80) };
+  const keys = rules.ask('look', { frame, table }).keys;
+  // The same old byte is another letter in another table. Then the key is named without its word.
+  const what = [...new Set(keys.map((k) => (got.old && /[^ -~]/.test(k.word) ? k.key : `${k.key} ${k.word}`.trim())))].slice(0, 4).join(', ');
   out.push(keys.length ? { point: 'keys', when: 'some', values: { what } } : { point: 'keys', when: 'none' });
   return out;
 }

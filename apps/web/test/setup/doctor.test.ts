@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readScreen } from '../../src/extras/fit/screen';
 import { read_book, default as startChecker } from '../../src/local/checker/web.js';
-import { examine, open, RUN, screen, tables as sort, TOP, troubleWith } from '../../src/setup/doctor';
+import { examine, KINDS, open, RUN, screen, tables as sort, TOP, troubleWith } from '../../src/setup/doctor';
 import { loadRules, type Files, type Rules } from '../../src/learn/rules';
 
 const web = resolve(import.meta.dirname, '../..');
@@ -79,11 +79,21 @@ describe('a table that our reader does not open', () => {
     expect(when(kind)).toBe('some');
     expect(when(field)).toBe('some');
     expect(when(impress)).toBe('damaged');
-    // A table that is cut short does not even look like one, so it is not counted.
-    expect(when(cut)).toBe('other');
+    // It starts like a table, so the shop has to hear that a part of it is gone.
+    expect(when(cut)).toBe('damaged');
+    expect(tables([['A.DBF', whole], ['B.TRP', cut]])).toEqual([{ point: 'files', when: 'damaged', values: { n: 1, of: 2, what: 'B.TRP' } }]);
     expect(tables([['A.DBF', whole], ['B.DBF', impress], ['C.DBF', kind]])).toEqual([
       { point: 'files', when: 'damaged', values: { n: 1, of: 3, what: 'B.DBF' } }, { point: 'files', when: 'some', values: { n: 1, of: 3, what: 'C.DBF' } },
     ]);
+  });
+  it('counts a table with a memo file that our reader knows by the sign fb', () => {
+    expect(KINDS).toContain(0xfb);
+    const fox = whole.slice();
+    fox[0] = 0xfb;
+    expect(tables([['A.TRP', fox]])).not.toMatchObject([{ when: 'other' }]);
+  });
+  it('a file called .DBF with nothing or nonsense in it is never just left out', () => {
+    for (const b of [new Uint8Array(0), bytes('hello'), new Uint8Array(500)]) expect(tables([['A.DBF', whole], ['B.DBF', b]])).toMatchObject([{ values: { n: 1, of: 2, what: 'B.DBF' } }]);
   });
   it('an empty table is no trouble', () => {
     const empty = new Uint8Array([...whole.slice(0, 161), 0x1a]);
@@ -144,12 +154,29 @@ describe('known troubles', () => {
     expect(one(packed).system).toMatchObject({ when: 'packed' });
     expect(examine([['SHOP/README.TXT', bytes('hello')]])).toEqual([{ point: 'system', when: 'none', values: undefined }]);
   });
+  it('a program file that is empty, cut short or lies is never called a DOS program', () => {
+    const patch = (at: number, n: number) => { const b = exe(); new DataView(b.buffer).setUint16(at, n, true); return b; };
+    const wrong: Record<string, Uint8Array> = {
+      empty: new Uint8Array(0), text: bytes('hello'), 'two letters': bytes('MZ'), 'a part of the head': exe().slice(0, 27), 'cut short': exe().slice(0, 300), 'no length': patch(4, 0), 'longer than the file': patch(4, 9),
+      'a last page that is too full': patch(2, 512), 'no room for its head': patch(8, 1), 'a start behind its end': patch(20, 0x4000),
+    };
+    for (const [name, b] of Object.entries(wrong)) {
+      expect(examine([['SHOP/A.EXE', b]]), name).toEqual([{ point: 'system', when: 'broken', values: { what: 'A.EXE' } }]);
+      // The whole one beside it does not hide it.
+      expect(examine([['SHOP/A.EXE', b], ['SHOP/B.EXE', exe()]]).filter((f) => f.point === 'system').map((f) => [f.when, f.values?.what]), name).toEqual([['dos', 'B.EXE'], ['broken', 'A.EXE']]);
+    }
+  });
+  it('a .COM has no head, and a text or an empty file is not one', () => {
+    expect(one(exe(), [['SHOP/GO.COM', bytes('\xb4\x09\xcd\x21')]]).system).toMatchObject({ when: 'dos' });
+    expect(examine([['SHOP/GO.COM', bytes('\xb4\x09\xcd\x21')]])[0]).toMatchObject({ when: 'dos' });
+    for (const b of [new Uint8Array(0), bytes('hello\r\n'), new Uint8Array(0xff01).fill(0x90)]) expect(examine([['SHOP/GO.COM', b]])[0]).toMatchObject({ when: 'broken' });
+  });
   it('holds out against files that are cut short or lie', () => {
     const table = real('sccv').find(([n]) => n.endsWith('CVBCLIEN.DBF'))![1];
     const lying = table.slice();
     new DataView(lying.buffer).setUint32(4, 0xffffffff, true);
     for (const b of [new Uint8Array(0), bytes('MZ'), exe().slice(0, 27), table.slice(0, 40), table.slice(0, 400), lying]) {
-      expect(() => examine([['A.EXE', b]])).not.toThrow();
+      expect(examine([['A.EXE', b]])[0]).toMatchObject({ point: 'system', when: 'broken' });
       expect(tables([['A.DBF', b]])[0]!.when).not.toBe('dbase');
     }
     // After all that, the reader still reads.
@@ -175,18 +202,48 @@ describe('one saved screen', () => {
   const menu = Buffer.from(frames.find((s) => s.step === 'main-menu')!.cells, 'base64');
   const rows = Array.from({ length: 25 }, (_, r) => menu.subarray(r * 80, r * 80 + 80));
   const old = Uint8Array.from(Buffer.concat(rows.flatMap((r) => [r, Buffer.from('\r\n')])));
-  const lines = (b: Uint8Array) => { const got = readScreen(b); if ('problem' in got) throw new Error(got.problem); return got.lines; };
+  const lines = (b: Uint8Array) => { const got = readScreen(b); if ('problem' in got) throw new Error(got.problem); return got; };
 
   it('reads a real screen as an old text file, from Notepad, and as the 4,000 bytes of the screen itself', () => {
     const memory = new Uint8Array(4000).fill(0x1f);
     menu.forEach((c, i) => { memory[2 * i] = c; });
-    const text = rows.map((r) => r.toString('latin1')).join('\r\n');
+    // What a person sees, with the lines and corners of the old table as true signs.
+    const text = rules.ask('look', { frame: { rows: 25, cursor: [0, 0], cells: menu.toString('hex'), colours: '07'.repeat(2000) }, table: 'cp437' }).lines.join('\r\n');
+    expect(text).toMatch(/[\u2500-\u259f]/);
     const saved = new Uint8Array([0xfd, 0, 0xb8, 0, 0, 0xa0, 0x0f, ...memory]);
     const files = { old, memory, saved, utf8: new TextEncoder().encode(text), notepad: new Uint8Array([0xff, 0xfe, ...Buffer.from(text, 'utf16le')]) };
     for (const [name, b] of Object.entries(files)) {
-      expect(lines(b).join('\n'), name).toContain('Controle de Concessionaria Versao 1.0');
+      expect(lines(b).lines.join('\n'), name).toContain('Controle de Concessionaria Versao 1.0');
       expect(screen(lines(b), rules), name).toEqual([{ point: 'screen', when: 'letters' }, { point: 'keys', when: 'some', values: { what: 'F1 Espaco de Disco, F2 Calculadora' } }]);
     }
+  });
+  it('a file whose lines were turned into other letters on the way is not read as if it were right', () => {
+    const wrong = new TextEncoder().encode(rows.map((r) => r.toString('latin1')).join('\r\n'));
+    expect(screen(lines(wrong), rules).at(-1)).toMatchObject({ point: 'keys', when: 'odd' });
+  });
+  const keys = (text: string) => screen(lines(new TextEncoder().encode(text)), rules).filter((f) => f.point === 'keys');
+  it('reads the whole screen that it accepts: a key in row 26 and one that ends in column 80', () => {
+    expect(keys('\r\n'.repeat(25) + 'F1 Help')).toEqual([{ point: 'keys', when: 'some', values: { what: 'F1 Help' } }]);
+    expect(keys('\r\n'.repeat(49) + 'F1 Help')).toEqual([{ point: 'keys', when: 'some', values: { what: 'F1 Help' } }]);
+    expect(keys('NAME\r\n' + ' '.repeat(73) + 'F1 Help')).toEqual([{ point: 'keys', when: 'some', values: { what: 'F1 Help' } }]);
+    expect(keys('\u{1f600}'.normalize() + '\r\nF1 Help')).toMatchObject([{ when: 'odd' }]);
+  });
+  it('refuses a screen that is larger than the ones we read', () => {
+    expect(readScreen(bytes(' '.repeat(74) + 'F1 Help'))).toEqual({ problem: 'noScreen' });
+    expect(readScreen(bytes('a\r\n'.repeat(51)))).toEqual({ problem: 'noScreen' });
+  });
+  it('a tab goes to the next column of eight', () => { expect(readScreen(bytes('AB\tC\tD'))).toMatchObject({ lines: ['AB      C       D'] }); });
+  it('keeps each letter: through the old table that has it, and never as another one', () => {
+    for (const word of ['F1 Jos\u00e9', 'F1 Joa\u0303o', 'F1 \u0391\u03c1\u03c7\u03ae', 'F1 \u041f\u043e\u043c\u043e\u0449\u044c']) expect(keys(word), word).toEqual([{ point: 'keys', when: 'some', values: { what: word.normalize() } }]);
+  });
+  it('names the letter that no old table has, and then tells no keys', () => {
+    expect(keys('F1 Help \u4e2d \u{1f600}')).toEqual([{ point: 'keys', when: 'odd', values: { what: '\u4e2d \u{1f600}' } }]);
+    // Each of these has a table, but no table has both.
+    expect(keys('F1 \u0394\u044f')).toEqual([{ point: 'keys', when: 'odd', values: { what: '\u0394 \u044f' } }]);
+  });
+  it('does not guess a letter of an old file that does not name its table', () => {
+    // 82 is another letter in the Greek and the Russian table.
+    expect(screen(lines(bytes('F1 Jos\x82\r\n')), rules).at(-1)).toEqual({ point: 'keys', when: 'some', values: { what: 'F1' } });
   });
   it('says no to pictures, programs and long texts', () => {
     for (const b of [bytes('\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x05\0'), bytes('GIF89a\0\x01\0\x02\0\0\0'), exe()]) expect(readScreen(b)).toHaveProperty('problem');
