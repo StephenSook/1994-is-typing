@@ -1,4 +1,5 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
+import type { ComponentType } from 'react';
 import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
 import { proofOf } from '../phone/match';
 import type { Tricks } from '../local/tricks';
@@ -6,6 +7,8 @@ import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
 import type { Mine } from '../session';
 
+/** What the question needs of the phone. */
+export interface Asks { question?: Now['question']; run(work: (line: Line) => Promise<unknown>): Promise<unknown> }
 export interface Now {
   /** off = this build has no address of an old computer. resting = nobody looked at the page yet. */
   link: 'off' | 'resting' | 'opening' | 'open' | 'lost' | 'ended' | 'busy' | 'closed' | 'old';
@@ -45,8 +48,8 @@ export interface Now {
   /** Entries that this browser has written down together with their receipt. */
   stored?: ReadonlySet<string>;
   /** The practice copy found something that it did not type, or could not look. Nothing is typed until a person answers, and this entry asks.
-   *  kept: what was found is kept apart. usable: the shop can go on with it. */
-  question?: { id?: string; kept: boolean; usable: boolean };
+   *  kept: what was found is kept apart. usable: the shop can go on with it. Ask: how the page asks, which comes with the copy. */
+  question?: { id?: string; kept: boolean; usable: boolean; Ask: ComponentType<{ phone: Asks }>; up(now: Now, shown: Mine | undefined, begun: boolean): string | undefined };
 }
 /** damaged = the kept book is not what was kept. elsewhere = another tab has it. broken = anything else, such as a file that did not come. */
 export type NotStarted = 'damaged' | 'open_elsewhere' | 'full' | 'closed' | 'broken';

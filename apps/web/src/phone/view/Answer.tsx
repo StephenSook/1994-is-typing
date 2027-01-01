@@ -29,6 +29,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const { status, job, entry, sample } = phone;
   if (!status || !entry) return null;
   const { key, title, more } = status;
+  const Ask = phone.question?.id === entry.id ? phone.question.Ask : undefined;
   const reason = job?.reason;
   // The browser is full. A new practice book is the only thing here that makes room.
   const twice = phone.twice && (key === 'unsure' || key === 'set_aside');
@@ -49,7 +50,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {TONES[key] === 'good' && <Tick size={40} />}
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
-          : <div><p className="answer-title">{title}</p>{more && !phone.question && <p className="answer-line">{more}</p>}</div>}
+          : <div><p className="answer-title">{title}</p>{more && !Ask && <p className="answer-line">{more}</p>}</div>}
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
@@ -65,15 +66,8 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {!sample && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : button(t('buttonRetry'), phone.tryAgain, true))}
       {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{button(t('buttonNewBook'), () => phone.practise(true), true)}</>}
       {!sample && key === 'conflict' && <div className="answer-pair">{button(t('buttonTheirs'), phone.another)}{button(t('buttonMine'), phone.keepMine, true)}</div>}
-      {/* The copy found something that it did not type. Both books are kept until a person takes one of them. */}
-      {key === 'unsure' && phone.question && (phone.question.kept ? (
-        <div className="undo" role="group" aria-label={t('restoreAsk')}>
-          <p className="undo-ask">{t('restoreAsk')}</p>
-          <p className="answer-line">{t('restoreHint')}</p>
-          <div className="answer-pair">{phone.question.usable && button(t('buttonKeep'), () => phone.choose('found'), true)}{button(t('buttonRestore'), () => phone.choose('last'))}</div>
-        </div>
-      ) : button(t('buttonRetry'), () => phone.choose('last'), true))}
-      {!sample && key === 'unsure' && !phone.question && !entry.noted && !twice && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}
+      {key === 'unsure' && Ask && <Ask phone={phone} />}
+      {!sample && key === 'unsure' && !Ask && !entry.noted && !twice && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}
       {!sample && twice && (
         <div className="undo" role="group" aria-label={t('twiceAsk')}>
           <p className="undo-ask">{t('twiceAsk')}</p>
@@ -81,7 +75,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
           <div className="answer-pair">{button(t('buttonThere'), () => phone.note('there'))}{button(t('buttonTwice'), phone.sendTwice)}</div>
         </div>
       )}
-      {!sample && key === 'unsure' && !phone.question && entry.noted && !twice && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
+      {!sample && key === 'unsure' && !Ask && entry.noted && !twice && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
       {!sample && !['typing', 'saved', 'undone', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && button(t('buttonReload'), () => location.reload(), true)}

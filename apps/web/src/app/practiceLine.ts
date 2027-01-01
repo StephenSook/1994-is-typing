@@ -4,9 +4,10 @@ import type { Form } from '@1994/contract';
 import { clearPractice, openPractice, whyNot, type Practice } from '../local';
 import { forPractice } from '../local/sccv';
 import { openTricks } from '../local/tricks';
+import { Ask } from '../phone/view/Ask';
 import { initial, receive } from '../phone/store';
 import type { Mine, Session } from '../session';
-import type { Line, NowStore } from './now';
+import { jobOf, type Line, type Now, type NowStore } from './now';
 import { withPage } from './withPage';
 
 interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
@@ -14,7 +15,12 @@ interface Options { session: Session; now: NowStore; form: Form; newBook?: boole
 /** What the copy knows besides its messages: the entries that are kept with their receipt, and what a person has to decide. */
 const known = (practice: Practice) => {
   const question = practice.question();
-  return { stored: practice.stored(), question: question && { id: question.id, kept: !!question.files, usable: question.usable } };
+  /** Not while somebody writes, or looks at an entry that waits for nothing. */
+  const up: NonNullable<Now['question']>['up'] = (at, shown, begun) => {
+    const id = question?.id;
+    return id !== shown?.id && at.mine.some((m) => m.id === id) && (shown ? jobOf(at, shown.id)?.state === 'waiting' : !begun) ? id : undefined;
+  };
+  return { stored: practice.stored(), question: question && { id: question.id, kept: !!question.files, usable: question.usable, Ask, up } };
 };
 
 /** Changes with each new book, so that the other tabs hear of it. */
