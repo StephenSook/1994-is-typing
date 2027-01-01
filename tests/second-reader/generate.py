@@ -72,9 +72,8 @@ def memo_case(kind, key, rng=None, page="cp437"):
     if kind in ("deleted-memo", "missing-memo"):
         memo, ext = b"", "-"
     valid = kind not in {"dbt-cut", "iv-cut", "fpt-cut", "fpt-header", "fpt-wrong-type", "missing-memo"}
-    value = text.decode() if kind == "fpt-header" else None
     iv_text = text.decode(page) if kind == "iv" else None
-    return Case(kind, data, bytes(memo), page, key, ext, valid, value, iv_text)
+    return Case(kind, data, bytes(memo), page, key, ext, valid, iv_text=iv_text)
 
 
 def witnesses():

@@ -36,13 +36,14 @@ every byte. The generator also tests the two empty tables with a row present.
 
 | Case | Decision and evidence |
 | --- | --- |
-| fpt-header | Python is right. Rust accepts bytes inside the header as a memo at [reader.rs line 174](../../crates/dbf/src/reader.rs#L174). [FoxPro](https://www.vfphelp.com/help/html/74f53aef-fd56-4f1a-a413-4f045922db21.htm) reserves the first 512 bytes. The short FPT has an empty block at offset 8. Generated full headers contain a block with text X. |
-| memo-version | Python is right to refuse a memo descriptor in a 0x03 table. [The version table](https://www.dbf2002.com/dbf-file-format.html) says 0x03 has no memo. [Rust](../../crates/dbf/src/reader.rs#L42) accepts M based on width alone. |
-| iv | Rust lacks dBASE IV 0x8B support at [line 10](../../crates/dbf/src/reader.rs#L10). Python reads the [IV DBT layout](https://old-file-viewer.bobpritchett.com/docs/dbase-xbase-format) and compares the decoded value to the generated text. This is a coverage gap. Rust refuses the table. |
-| date, logical, numeric, float | Python rejects impossible dates, invalid logical flags and letters in numbers. [Rust](../../crates/dbf/src/reader.rs#L117) returns the text. The [field rules](https://old-file-viewer.bobpritchett.com/docs/dbase-xbase-format) support rejecting these as typed values. Refusing the whole table is a test policy. |
-| stars | Python treats overflow as unreadable. [Rust](../../crates/dbf/src/reader.rs#L117) returns the stars. The [dBASE handbook, REPLACE](https://www.terrellamedia.com/wp-content/uploads/2022/01/dBASE-Language-Handbook-by-David-M-Kalman-Final.pdf#page=344) describes this overflow marker. It does not give the original amount. |
-| yes | Both represent true. Python normalizes Y to T. Rust preserves Y. The [logical field description](https://old-file-viewer.bobpritchett.com/docs/dbase-xbase-format) permits both letters. |
-| heading | Rust makes the better choice for the form. Slots 553 and 765 contain NUL in TAX. Python preserves the control character. [Rust](../../crates/fixed/src/reader.rs#L110) omits the field. NUL is outside the [map's tax choices](../../programs/dhpos/map.json). The test checks all other values. The smallest register still needs 2,000 slots. |
+| fpt-header | No difference any more. Python was right: [FoxPro](https://www.vfphelp.com/help/html/74f53aef-fd56-4f1a-a413-4f045922db21.htm) reserves the first 512 bytes. Rust took bytes inside the header as a memo and refuses them since December 31, 2026. The comparison fails if that comes back. |
+| memo-version | Python is right about the format: a 0x03 table has no memo ([version table](https://www.dbf2002.com/dbf-file-format.html)). The Rust reader takes an M column there. None of our five programs has such a table. The three with a memo in S.C.C.V. say 0x83, the two of Alankar and Camera 3 say 0xF5. |
+| iv | Rust has no dBASE IV support (0x8B) and refuses the table. Python reads the [IV DBT layout](https://old-file-viewer.bobpritchett.com/docs/dbase-xbase-format). None of our five programs writes it. A refusal is safe. |
+| date | Python is right that the day does not exist. The Rust reader shows the text, because it also shows a book that somebody brings. The file check refuses such a date in every row. |
+| logical, numeric, float | Python refuses the whole table, and Rust shows the text. The file check refuses such a value in every cell that the job wrote. In an old row it stays as it was. |
+| stars | Rust is right to show them: the old programs write stars when a number is too long for its place ([dBASE handbook, REPLACE](https://www.terrellamedia.com/wp-content/uploads/2022/01/dBASE-Language-Handbook-by-David-M-Kalman-Final.pdf#page=344)). The amount is lost. The file check refuses new ones and leaves old ones alone. |
+| yes | Both mean true. Python turns Y into T. Rust keeps Y. The [logical field description](https://old-file-viewer.bobpritchett.com/docs/dbase-xbase-format) permits both letters. |
+| heading | Rust makes the better choice for the form. Slots 553 and 765 contain NUL in TAX. Python preserves the control character. [Rust](../../crates/fixed/src/reader.rs) omits the field. NUL is outside the [map's tax choices](../../programs/dhpos/map.json). The test checks all other values. The smallest register still needs 2,000 slots. |
 
 ## Limits and controls
 

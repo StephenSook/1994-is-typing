@@ -42,6 +42,13 @@ class Compare(unittest.TestCase):
         self.assertEqual(compare.run(small), 0)
         self.assertEqual(compare.run(small, strict=True), 1)
 
+    def test_memo_in_the_header(self):
+        # Rust took this text once. Both refuse it now, and it must not come back as a known difference.
+        case = next(c for c in witnesses() if c.name == "fpt-header")
+        left = compare.python_read(case)
+        self.assertEqual(compare.judge(case, left, {"error": "BadHeader", "at": 65}), "agree")
+        self.assertEqual(compare.judge(case, left, [[1, "", {"A": ""}]]), "unexpected")
+
     def test_seed(self):
         books = list(generated(23, 100))
         self.assertEqual(books, list(generated(23, 100)))
