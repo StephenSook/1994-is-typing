@@ -107,29 +107,107 @@ for (const keys of [false, true]) test('3 no repeat reveal after ' + (keys ? 'ol
   if (keys) await expect(page.locator('.old-keys input')).toBeFocused();
 });
 
-for (const [width, height] of [[768,720],[844,390]] as const) test('4 the result reaches the screen while later is held at ' + width, async ({ page, shop }) => {
+for (const [width, height, scale] of [[768,720,100],[844,390,100],[390,844,100],[320,480,200]] as const) test('4 the result reaches the screen while later is held at ' + width, async ({ page, shop }) => {
   await page.setViewportSize({ width, height });
   await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }));
   let held = false;
-  await page.route('**/assets/later-*.js', () => { held = true; return new Promise<void>(() => undefined); });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/assets/later-*.js', async route => { held = true; await pending; await route.continue(); });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => held).toBe(true);
   await page.locator('.bar-sound').waitFor();
+  await page.evaluate(size => { document.documentElement.style.fontSize = size + '%'; }, scale);
   await shop.person('Silva');
   await page.evaluate(() => { Reflect.deleteProperty(document, 'visibilityState'); document.dispatchEvent(new Event('visibilitychange')); });
   await shop.save.evaluate(el => el.addEventListener('click', () => scrollTo(0, 0), { once: true }));
   await shop.save.click();
   await expect(shop.answer).toHaveText('Saved');
   await settle(page);
-  const result = await page.locator('.answer-title').evaluate(el => {
+  const measure = () => page.locator('.answer-title').evaluate(el => {
     const range = document.createRange();
     range.selectNodeContents(el);
     const r = range.getBoundingClientRect();
     return { key: el.closest('.answer')?.getAttribute('data-key') ?? null, top: r.top, bottom: r.bottom,
       hit: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
   });
+  const result = await measure();
   console.warn('MEASURE 4', width, JSON.stringify(result));
   expect(result).toMatchObject({ key: 'saved', hit: true });
   expect(result.top >= 0 && result.bottom <= height).toBe(true);
   expect(await page.locator('.checks-open').count()).toBe(0);
+  expect.soft(await page.locator('.ph-rows .row').count()).toBe(3);
+  release();
+  await page.locator('.checks-open').waitFor();
+  await settle(page);
+  const loaded = await measure();
+  console.warn('RELEASE', width, result.top, loaded.top);
+  expect(loaded).toEqual(result);
+});
+
+test('the small viewport cannot put Save over State', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 768, height: 575 });
+  await shop.afterExample();
+  await keyboard(page, 640);
+  await shop.field('State').focus();
+  await settle(page);
+  const result = await state(page);
+  console.warn('SMALL', JSON.stringify(result));
+  expect(result.visible && result.bottom <= result.save).toBe(true);
+  expect(await page.locator('.ph-foot').evaluate(e => getComputedStyle(e).position)).not.toBe('sticky');
+});
+
+test('a focused Save button is never followed', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await shop.afterExample();
+  await shop.save.focus();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await keyboard(page, 190);
+  await expect(shop.save).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+for (const action of ['touch', 'scroll', 'type']) test('a pending save respects ' + action, async ({ page, shop }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await shop.afterExample();
+  await shop.set({ hold: true });
+  await shop.person('Silva');
+  await shop.save.click();
+  await page.locator('.answer[data-key=checking]').waitFor();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  if (action === 'touch') await page.dispatchEvent('.bar', 'pointerdown', { pointerType: 'touch' });
+  if (action === 'type') await page.keyboard.press('x');
+  if (action === 'scroll') await page.mouse.wheel(0, 42);
+  await settle(page);
+  const before = await page.evaluate(() => scrollY);
+  await shop.set({ hold: false });
+  await page.locator('.answer[data-key=saved]').waitFor();
+  await settle(page);
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+});
+
+test('a repeated result after reconnect is not another reveal', async ({ page, shop }) => {
+  const { enter, snapshot } = await import('../grid/run.ts');
+  await shop.set({ hold: true });
+  await enter(page);
+  await page.evaluate(() => {
+    const scroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function(options) {
+      if (this.matches('.answer-say')) document.body.dataset.reveals =
+        (document.body.dataset.reveals ?? '') + this.closest('.answer')!.getAttribute('data-key') + ' ';
+      scroll.call(this, options);
+    };
+  });
+  await shop.save.click();
+  await page.locator('.checks-open').waitFor();
+  const received = page.waitForEvent('websocket').then(socket => socket.waitForEvent('framereceived', event => String(event.payload).includes('"t":"keyboard"')));
+  await shop.act('drop');
+  await received;
+  await page.locator('.checks-open').waitFor();
+  await settle(page);
+  for (const state of ['checking', 'saved', 'unsure', 'checking', 'unsure']) {
+    await snapshot(page, state);
+    await page.locator('.answer[data-key=' + state + ']').waitFor();
+  }
+  expect(await page.locator('body').getAttribute('data-reveals')).toBe('saved unsure ');
 });

@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Keyb
 import type { PhoneModel } from '../../app/usePhone';
 import { firstBoxes } from '../../app/reader';
 import { isEmpty } from '../../app/entry';
-import { settled } from '../../app/now';
 import type { Language } from '../../words';
 import { useWords } from '../../words/use';
 import { InputRow } from './InputRow';
@@ -24,15 +23,56 @@ export function PhoneView({ phone, onLanguage }: Props) {
 
   const phaseOf = (key: string) => (phases.get(key) === 'started' && key !== now ? undefined : phases.get(key));
 
-  // On a small phone the box being typed can be below the edge, or under the answer.
+  const id = entry?.id;
+  const key = status?.key;
+  const touched = useRef(false);
+  const shown = useRef(new Set<string>());
+  useLayoutEffect(() => {
+    if (!id) return;
+    touched.current = false;
+    const stop = () => { touched.current = true; };
+    const inputs = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'input'];
+    for (const event of inputs) window.addEventListener(event, stop);
+    return () => { for (const event of inputs) window.removeEventListener(event, stop); };
+  }, [id]);
+
+  // Losing the connection can replace the answer, without changing the entry.
+  useLayoutEffect(() => {
+    if (!id || !key || !['saved', 'refused', 'unsure'].includes(key)) return;
+    const result = id + ':' + key;
+    if (shown.current.has(result)) return;
+    shown.current.add(result);
+    if (touched.current) return;
+    // Start from the top of the new sheet, even if Save was far down the old one.
+    if (window.scrollY) window.scrollTo(0, 0);
+    page.current?.querySelector('.answer-say')?.scrollIntoView?.({ block: 'nearest' });
+  }, [id, key]);
+
   useEffect(() => {
     const row = now && page.current?.querySelector<HTMLElement>('[data-phase="started"]');
-    if (row) bringUp(page.current!, row);
-  }, [now]);
+    if (row && !touched.current) later?.bringUp(page.current!, row);
+  }, [now, later]);
 
-  // When all is typed the person sees the entry from its start again.
-  const over = settled(phone.job);
-  useLayoutEffect(() => { if (over) page.current?.scrollTo?.({ top: 0 }); }, [over]);
+  useEffect(() => {
+    const form = page.current!;
+    const view = window.visualViewport;
+    const show = () => {
+      const field = form.querySelector<HTMLElement>('input:focus, textarea:focus, select:focus');
+      if (!field) return;
+      field.scrollIntoView?.({ block: 'nearest' });
+      if (!view) return;
+      if (view.height === innerHeight && form.scrollHeight > form.clientHeight) window.scrollTo(0, 0);
+      const { top, bottom } = field.getBoundingClientRect();
+      if (top < view.offsetTop) window.scrollBy(0, top - view.offsetTop);
+      else if (bottom > view.offsetTop + view.height) window.scrollBy(0, bottom - view.offsetTop - view.height);
+    };
+    form.addEventListener('focusin', show);
+    view?.addEventListener('resize', show);
+    return () => {
+      form.removeEventListener('focusin', show);
+      view?.removeEventListener('resize', show);
+    };
+  }, []);
 
   // The button that was used goes away. The keyboard goes to what came instead: the answer, or the head of the form.
   // After "Forget everything" the page is new, and the keyboard begins at the empty form.
@@ -42,19 +82,22 @@ export function PhoneView({ phone, onLanguage }: Props) {
     if (seen.current === moves) return;
     seen.current = moves;
     page.current?.querySelector<HTMLElement>(entry ? '.ph-foot' : '.ph-head h2')?.focus({ preventScroll: true });
-    page.current?.scrollTo?.({ top: 0 });
+    if (!entry) page.current?.scrollTo?.({ top: 0 });
   }, [moves, entry]);
 
   const [compact, setCompact] = useState(false);
-  useEffect(() => later?.watchSize(page.current!, setCompact), [later]);
+  useLayoutEffect(() => watchSize(page.current!, setCompact), []);
   const first = compact && status?.key === 'saved';
   const tag = sample && <span className="ph-tag">{t('example')}</span>;
   const foot = (
     <footer key="foot" className="ph-foot" tabIndex={-1}>
       {first && tag}
       {entry && status ? (later ? <later.Answer phone={phone} compact={first} /> : (
-        <div className="answer" data-key={status.key}>
-          <div className="answer-say" role="status"><p className="answer-title">{status.title}</p></div>
+        <div className="answer" data-key={key} data-tone={key === 'saved' ? 'good' : undefined}>
+          <div className="answer-say">
+            {key === 'saved' && <span className="pending-tick" aria-hidden="true">&#10003;</span>}
+            <div><p className="answer-title" role="status">{status.title}</p>{!first && status.more && <p className="answer-line">{status.more}</p>}</div>
+          </div>
         </div>
       )) : (
         <>
@@ -81,24 +124,22 @@ export function PhoneView({ phone, onLanguage }: Props) {
       </header>
       {entry ? (
         <div className="ph-rows" data-many={Object.values(entry.values).filter(Boolean).length > 5 || undefined}>
-          {later && phone.fields.filter((f) => entry.values[f.key]).map((field) => (
+          {phone.fields.filter((f) => entry.values[f.key]).map((field) => later ? (
             <later.SentRow key={field.key} field={field} form={phone.form} value={entry.values[field.key]!} phase={phaseOf(field.key)} typed={now === field.key ? phone.now.typed : undefined} pattern={patternOf(phone, field.key)} old={phone.old} />
+          ) : (
+            <div className="row" key={field.key}><span className="row-label">{field.label}</span>
+              <span className="row-value row-still"><bdi>{entry.values[field.key]}</bdi></span>
+              {phaseOf(field.key) === 'matched' && patternOf(phone, field.key) && (
+                <p className="row-more row-pattern"><span>{t('wrote', { program: phone.old })}</span>
+                  <bdi dir="ltr">{patternOf(phone, field.key)}</bdi></p>
+              )}
+            </div>
           ))}
         </div>
       ) : <OpenForm phone={phone} onLanguage={onLanguage} ask={ask} later={later} />}
       {!first && foot}
     </form>
   );
-}
-
-/** Moves only the form. The browser's own scrollIntoView moves the whole page too, and then the old screen above is cut off. */
-function bringUp(form: HTMLElement, row: HTMLElement) {
-  const [all, own, foot] = [form, row, form.querySelector('.ph-foot')!].map((el) => el.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
-  // In the room the form is drawn larger or smaller than it is. The scroll counts in its own pixels.
-  const scale = all.height / form.offsetHeight || 1;
-  const [below, above] = [own.bottom - Math.min(foot.top, all.bottom), own.top - all.top];
-  if (below > 0) form.scrollTop += Math.ceil(below / scale) + 8;
-  else if (above < 0) form.scrollTop += Math.floor(above / scale) - 8;
 }
 
 function OpenForm({ phone, onLanguage, ask, later }: Props & { ask: PhoneModel['ask']; later: ReturnType<typeof useLater> }) {
@@ -155,4 +196,17 @@ function nextBox(e: KeyboardEvent<HTMLFormElement>) {
 function patternOf({ job, entry }: PhoneModel, key: string): string | undefined {
   const shown = job?.receipt?.fields.find((f) => f.key === key)?.shown?.trim();
   return shown && /[^\p{L}\p{N} ]/u.test(shown) && shown !== entry?.values[key]?.toUpperCase() ? shown : undefined;
+}
+
+// Read the same container query that lays out the heading. A font change
+// can resize the heading without resizing the viewport or the form.
+function watchSize(form: HTMLElement, setCompact: (value: boolean) => void) {
+  const head = form.querySelector('header')!;
+  const read = () => setCompact(getComputedStyle(head).getPropertyValue('--compact') === '1');
+  read();
+  if (typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(read);
+  observer.observe(form);
+  observer.observe(head);
+  return () => observer.disconnect();
 }

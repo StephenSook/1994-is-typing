@@ -79,11 +79,11 @@ body { background: #fff; color: #1c1e1b; }
 .desk[data-slab='big'] .ph { zoom: 1.5; }
 
 /* On a phone: a strip of the old screen above, the form below. */
-.desk[data-layout='phone'] { height: var(--visible, 100svh); grid-template: 48px auto minmax(0, 1fr) / minmax(0, 1fr); background: #fff; }
+.desk[data-layout='phone'] { height: auto; overflow: visible; grid-template: 48px auto auto / minmax(0, 1fr); background: #fff; }
 [data-layout='phone'] > .bar { padding: 0 2px; }
 [data-layout='phone'] > .bar h1 { padding-inline-end: 6px; }
 [data-layout='phone'] > .bar h1 svg { display: none; }
-[data-layout='phone'] > .phone-slot { box-sizing: border-box; width: 100%; max-width: 560px; justify-self: center; }
+[data-layout='phone'] > .phone-slot { position: relative; container: slot / inline-size; box-sizing: border-box; width: 100%; max-width: 560px; justify-self: center; }
 .strip { position: relative; padding: 8px 0 9px; background: linear-gradient(#e4d8c4, #cbbda6); border-bottom: 2px solid #3a3226; }
 .strip-glass { direction: ltr; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 200px; overflow: hidden; background: #000; box-shadow: inset 0 0 0 2px #15120d; }
 .strip-wait { margin: 0; padding: 0 24px; color: #fff; font: 400 30px/32px 'Jersey 20', 'Jersey 20 near', monospace; text-align: center; text-wrap: balance; }
@@ -91,9 +91,20 @@ body { background: #fff; color: #1c1e1b; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-/* Until the strip, one row and the footer have been measured, let the page grow. */
-.desk[data-layout='phone']:not(.form-fits) { height: auto; min-height: 100svh; overflow: visible; grid-template-rows: 48px auto auto; }
-[data-layout='phone']:not(.form-fits) .ph { height: auto; overflow: visible; }
+/* Height media queries use the large viewport. Match it with lvh, so a
+   changing address bar cannot substitute a shorter svh or dvh after the
+   query passes. The outer page can still scroll when the bars are visible.
+   Extra rows, notes and enlarged type can always grow the page. */
+[data-layout='phone'] .ph { height: auto; overflow: visible; }
+@media (min-width: 20em) and (min-height: 45em) {
+  .desk[data-layout='phone']:not(:has(.old-keys, .old-card, .ph-note:not(:empty))) {
+    min-height: 100lvh;
+    grid-template-rows: 48px auto minmax(14.75rem, 1fr);
+  }
+  @container slot (min-width: 18rem) {
+    [data-layout='phone']:not(:has(.old-keys, .old-card, .ph-note:not(:empty))) .ph { position: absolute; inset: 0; overflow-y: auto; }
+  }
+}
 
 /* A cropped slice of the program gives no useful context for a large verdict. */
 [data-layout='phone']:has(.ph-foot:first-child) .strip:not(:has(.old-card, .old-keys)) { display: none; }

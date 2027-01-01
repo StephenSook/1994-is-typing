@@ -8,7 +8,11 @@ import type { OldScreenView } from '../look/crt';
 import { Office } from '../look/desktop/Office';
 import { useWindows, type WindowId } from '../look/desktop/windows';
 import type { ThemeKey } from '../look/desktop/themes';
-import type { SoundName } from '../look/sound';
+import { handOver } from '../app/download';
+import { isEmpty } from '../app/entry';
+import { boxNow, practising, savedBy, settled, type NowStore } from '../app/now';
+import type { PhoneModel } from '../app/usePhone';
+import { useSounds } from '../app/useSounds';
 import { direction } from '../words';
 import { useWords } from '../words/use';
 import { Bar } from './Bar';
@@ -25,10 +29,11 @@ import './desk.css';
 const RoomView = lazy(() => import('./RoomView'));
 const UnderRoom = lazy(() => import('./UnderRoom'));
 
-export interface DeskProps extends Pick<DeskState, 'now' | 'form' | 'program' | 'old' | 'boxKey'> {
+export interface DeskProps extends Pick<DeskState, 'now' | 'form' | 'program'> {
   /** The element that holds the old computer and the phone. */
   root: RefObject<HTMLElement | null>;
-  act: DeskActs;
+  phone: PhoneModel;
+  store: NowStore;
   layout: Layout;
   width: number;
   height: number;
@@ -40,16 +45,31 @@ export interface DeskProps extends Pick<DeskState, 'now' | 'form' | 'program' | 
   onTheme: (theme: ThemeKey) => void;
   night: boolean;
   onNight: (on: boolean) => void;
-  sound: boolean;
-  onSound: (on: boolean) => void;
-  play: (name: SoundName) => void;
-  onBell: () => void;
-  /** Another entry. Missing while the last one is still on its way, or when nothing was sent. */
-  onAnother?: () => void;
 }
 
 export default function Desk(p: DeskProps) {
-  const { now, form, root, layout, width, height, act, night, onNight, sound, onSound, play, onSit } = p;
+  const { now, form, root, layout, width, height, phone, night, onNight, onSit } = p;
+  const { on: sound, set: onSound, play } = useSounds(p.store);
+  const { run, unsent } = phone;
+  const machine = machineOf(now);
+  const boxKey = boxNow(now)?.key;
+  const onBell = () => { if (!phone.entry && isEmpty(phone.draft)) phone.useExample(); };
+  // As the phone says it: another entry only when nothing of the last one is open. After a refusal the words are still needed.
+  const done = phone.job && (phone.sample ? settled(phone.job) : !!savedBy(now, phone.job) || phone.job.state === 'undone');
+  const onAnother = done ? phone.another : undefined;
+  const keyboard = now.page?.keyboard;
+  const mine = keyboard?.holder === 'person' && keyboard.mine;
+  const runs = now.sees && now.link === 'open' && machine === 'on';
+  const ready = !practising(now) && runs;
+  const act: DeskActs = {
+    practise: phone.practise,
+    forget: { run: () => void phone.forget(), unsent },
+    ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) handOver(...found); }) }),
+    ...((ready || (runs && now.practice === 'open')) && { cut: () => void run((l) => l.cut()) }),
+    ...(ready && { restore: (rev: number) => void run((l) => l.restore(rev)) }),
+    ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),
+    ...(mine && { give: () => void run(async (l) => l.giveKeyboard()), press: (key) => void run(async (l) => l.press(key)) }),
+  };
   const [deskView, setDeskView] = useState<OldScreenView | null>(null);
   const [roomView, setRoomView] = useState<OldScreenView | null>(null);
   const [there, setThere] = useState<'desk' | 'screen'>('desk');
@@ -58,11 +78,10 @@ export default function Desk(p: DeskProps) {
   const [menu, setMenu] = useState<string>();
   const [letterKeys, setLetterKeys] = useState(true);
   const windows = useWindows(width - COLUMN[slabOf(width, height) ?? 'flat'], height - BAR, direction(useWords().lang) === 'rtl');
-  const machine = machineOf(now);
   // The clock runs only while there is a picture that can grow old.
   const silentFor = silence(now, useClock(machine === 'on' ? now.page?.lastSignal : undefined));
-  const box = useMemo(() => (machine === 'on' ? form.fields.find((f) => f.key === p.boxKey)?.box.at : undefined), [form, p.boxKey, machine]);
-  const state: DeskState = { now, form, program: p.program, old: p.old, machine, box, boxKey: box && p.boxKey, silentFor, act };
+  const box = useMemo(() => (machine === 'on' ? form.fields.find((f) => f.key === boxKey)?.box.at : undefined), [form, boxKey, machine]);
+  const state: DeskState = { now, form, program: p.program, old: phone.old, machine, box, boxKey: box && boxKey, silentFor, act };
 
   const room = noRoom ? null : roomFor(width, height);
   const standing = layout === 'room' || layout === 'stack';
@@ -72,21 +91,20 @@ export default function Desk(p: DeskProps) {
     m: () => onSound(!sound),
     // The colours belong to the desktop, so from the room the way leads there first. A phone has no such menu.
     t: () => { if (layout === 'phone') return; if (standing) sit(); setMenu('look'); },
-    n: () => p.onAnother?.(),
+    n: () => onAnother?.(),
     z: () => { if (standing) sit(); else stand?.(); },
     Escape: () => stand?.(),
   });
   useFocusOnMove(root, standing);
-  useVisibleField(root, layout);
 
   const open = (id: WindowId) => { if (standing) sit(); windows.open(id); };
   const onCut = act.cut && (() => setAsking('power'));
-  const shared: Omit<RoomViewProps, 'width' | 'height' | 'standing'> = { state, night, onNight, sound, onSound, onSit: sit, onCut, onOpen: open, onBell: p.onBell, play };
+  const shared: Omit<RoomViewProps, 'width' | 'height' | 'standing'> = { state, night, onNight, sound, onSound, onSit: sit, onCut, onOpen: open, onBell, play };
   const bar = (sitter?: ReactNode) => (
     <Bar
       sitter={sitter} layout={layout} windows={windows} theme={p.theme} onTheme={p.onTheme} sound={sound} onSound={onSound} letterKeys={letterKeys} onLetterKeys={setLetterKeys}
       night={night} onNight={onNight} onStand={stand} menu={menu} onMenu={setMenu} onTake={act.take} onCut={onCut} onForget={act.forget && (() => setAsking('forget'))}
-      onBell={() => { play('bell'); p.onBell(); }} onAnother={p.onAnother}
+      onBell={() => { play('bell'); onBell(); }} onAnother={onAnother}
     />
   );
   const purr = () => play('purr');
@@ -105,7 +123,7 @@ export default function Desk(p: DeskProps) {
       )}
       {layout === 'phone' && <Hand state={state} bar={bar} width={width} onView={setDeskView} onPet={purr} windows={windows} />}
       {layout === 'flat' && <>{bar()}<Office state={state} windows={windows} onView={setDeskView} onPet={purr} /></>}
-      <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} dark={machine === 'off'} />
+      <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} dark={machine === 'off'} />
       {asking === 'power' && <PowerQuestion onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.cut?.(); }} />}
       {asking === 'forget' && act.forget && <ForgetQuestion unsent={act.forget.unsent} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.forget!.run(); }} />}
       {layout === 'phone' && !room && p.under && createPortal(<Guard instead={null}><Suspense><UnderRoom {...shared} width={width} onSit={() => scrollTo({ top: 0, behavior: 'smooth' })} /></Suspense></Guard>, p.under)}
@@ -123,85 +141,4 @@ function useFocusOnMove(root: RefObject<HTMLElement | null>, standing: boolean) 
     if (has && has !== document.body && !has.closest('[inert]')) return;
     root.current?.querySelector<HTMLElement>(standing ? '[data-tape="sit"]' : '.bar-stand')?.focus({ preventScroll: true });
   }, [root, standing]);
-}
-
-// Decide from the contents, not the height of the already constrained form.
-// The strip includes the old keyboard. The visual viewport excludes the phone keyboard.
-function useVisibleField(root: RefObject<HTMLElement | null>, layout: Layout) {
-  const shown = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    const desk = root.current;
-    const form = desk?.querySelector<HTMLElement>('.ph');
-    if (!desk || !form || typeof ResizeObserver === 'undefined') return;
-    const viewport = window.visualViewport;
-    const phone = layout === 'phone';
-    const bar = desk.querySelector<HTMLElement>('.bar');
-    const strip = desk.querySelector<HTMLElement>('.strip');
-    const show = () => {
-      const top = viewport?.offsetTop ?? 0;
-      const height = viewport?.height ?? innerHeight;
-      if (phone && height < innerHeight && viewport?.scale === 1) desk.style.setProperty('--visible', height + 'px');
-      else desk.style.removeProperty('--visible');
-      const footer = form.querySelector<HTMLElement>('.ph-foot');
-      const row = form.querySelector<HTMLElement>('.row');
-      const space = phone ? height - (bar?.offsetHeight ?? 0) - (strip?.offsetHeight ?? 0) : form.clientHeight;
-      const fits = !!row && !!footer && space >= row.offsetHeight + footer.offsetHeight;
-      const returning = phone && fits && !desk.classList.contains('form-fits');
-      desk.classList.toggle('form-fits', fits);
-      const page = phone && !fits;
-      const field = form.querySelector<HTMLElement>(':is(input, select, textarea, button, a):focus');
-      const answer = footer?.querySelector<HTMLElement>('.answer:is([data-key=saved],[data-key=refused],[data-key=unsure])');
-      // A result is an event, not a scroll target for every viewport change.
-      const key = answer?.dataset.key;
-      const reveal = key && key !== shown.current;
-      shown.current = key;
-      const target = field ?? (reveal && answer?.querySelector('.answer-title'));
-      if (!target || (!field && desk.querySelector('.old-keys :focus'))) return;
-      // Drop the outer offset before reading the new inner scroll bounds.
-      if (phone && scrollY && (field ? returning : !page || footer?.matches(':first-child'))) window.scrollTo(0, 0);
-      const box = form.getBoundingClientRect();
-      if (!box.height) return;
-      const scale = form.offsetHeight / box.height;
-      const sticky = footer && !footer.contains(target) && getComputedStyle(footer).position === 'sticky';
-      const start = page ? top : Math.max(top, box.top);
-      const end = Math.min(page ? Infinity : box.bottom, top + height, sticky ? footer.getBoundingClientRect().top : Infinity);
-      // The text range can extend beyond its line box at large text sizes.
-      const words = document.createRange();
-      if (!field) words.selectNodeContents(target);
-      const rect = field ? field.getBoundingClientRect() : words.getBoundingClientRect();
-      const mark = !field && answer?.querySelector('.answer-say svg')?.getBoundingClientRect();
-      const receipt = !field && answer?.querySelector('.checks-open')?.getBoundingClientRect();
-      const first = Math.min(rect.top, mark ? mark.top : Infinity);
-      const last = Math.max(rect.bottom, mark ? mark.bottom : 0, receipt ? receipt.bottom : 0);
-      if (first >= start && last <= end) return;
-      // If the target itself cannot fit, align once at its leading edge.
-      const move = first < start || last - first >= end - start
-        ? Math.floor((first - start) * scale)
-        : Math.ceil((last - end) * scale);
-      if (page) window.scrollBy(0, move);
-      else form.scrollTop += move;
-    };
-    const observer = new ResizeObserver(show);
-    const watch = () => {
-      observer.disconnect();
-      for (const el of [bar, strip, form, ...form.children, form.querySelector('.row'), form.querySelector('.answer-title')])
-        if (el) observer.observe(el);
-    };
-    const changes = new MutationObserver(watch);
-    changes.observe(form, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-key'] });
-    watch();
-    show();
-    viewport?.addEventListener('resize', show);
-    viewport?.addEventListener('scroll', show);
-    form.addEventListener('focusin', show);
-    return () => {
-      observer.disconnect();
-      changes.disconnect();
-      viewport?.removeEventListener('resize', show);
-      viewport?.removeEventListener('scroll', show);
-      form.removeEventListener('focusin', show);
-      desk.classList.remove('form-fits');
-      desk.style.removeProperty('--visible');
-    };
-  }, [root, layout]);
 }

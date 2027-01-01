@@ -6,15 +6,12 @@ export { LastJobs } from './LastJobs';
 export { SentRow } from './SentRow';
 export { exampleFor } from '../../app/example';
 
-// Read the same container query that lays out the heading. A font change
-// can resize the heading without resizing the viewport or the form.
-export function watchSize(form: HTMLElement, setCompact: (value: boolean) => void) {
-  const head = form.querySelector('header')!;
-  const read = () => setCompact(getComputedStyle(head).getPropertyValue('--compact') === '1');
-  read();
-  if (typeof ResizeObserver === 'undefined') return;
-  const observer = new ResizeObserver(read);
-  observer.observe(form);
-  observer.observe(head);
-  return () => observer.disconnect();
+/** Moves only the form. The browser's own scrollIntoView moves the whole page too, and then the old screen above is cut off. */
+export function bringUp(form: HTMLElement, row: HTMLElement) {
+  const [all, own, foot] = [form, row, form.querySelector('.ph-foot')!].map((el) => el.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
+  // In the room the form is drawn larger or smaller than it is. The scroll counts in its own pixels.
+  const scale = all.height / form.offsetHeight || 1;
+  const [below, above] = [own.bottom - Math.min(foot.top, all.bottom), own.top - all.top];
+  if (below > 0) form.scrollTop += Math.ceil(below / scale) + 8;
+  else if (above < 0) form.scrollTop += Math.floor(above / scale) - 8;
 }

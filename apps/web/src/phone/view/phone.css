@@ -5,7 +5,7 @@
   --warn: #7a4a00; --warn-soft: #fff1d6; --stop: #9b1c1c; --stop-soft: #fde8e6;
   --link: #ffe23d; --old-blue: #0000aa; --focus: #1f5fd1;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
-  container: phone / inline-size;
+  container: phone / inline-size; overflow-wrap: anywhere;
   display: flex; flex-direction: column; height: 100%; box-sizing: border-box; margin: 0;
   overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
   background: #fff; color: var(--text);
@@ -155,7 +155,7 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 /* Everything that is not needed for the first entry stays behind one quiet button. */
 .ph .ph-more { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 20px; color: var(--muted); font-weight: 560; text-align: start; }
 .ph-more b { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; margin-inline-start: 10px; padding: 0 6px; border-radius: 6px; background: var(--ok-soft); color: var(--ok); font-size: 0.9375rem; font-weight: 600; }
-.extras { display: grid; border-top: 1px solid var(--line); }
+.extras { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
 .ph .tool { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 20px; border-bottom: 1px solid var(--line); text-align: start; font-weight: 500; }
 .tool-language select { min-height: 48px; max-width: 60%; border: 0; background: none; color: var(--action); font: inherit; font-weight: 560; text-align: end; }
 .tool-language select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -184,12 +184,17 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 .undo { display: grid; gap: 8px; }
 .undo-ask { font-weight: 620; }
 
-/* The answer and Save stay in view while the boxes scroll. Not with very large text: then they would cover the boxes. */
-@container phone (width >= 18rem) {
-  .desk.form-fits .ph-foot { position: sticky; bottom: 0; z-index: 2; background: #fff; }
-  /* For the browser a box under the answer is in view. So a box that is being typed, or has the keyboard, asks for the height of the answer too. */
-  .desk.form-fits .ph > :not(.ph-foot) :is(.row, input, select, button, a) { scroll-margin-block-end: 11.5rem; }
+/* The fixed phone has room for the strip, two rows and Save.
+   A note or a verdict can be arbitrarily tall and stays in flow. */
+@media (min-width: 20em) and (min-height: 45em) {
+  @container phone (min-width: 18rem) {
+    .desk:not(:has(.old-keys, .old-card, .ph-note:not(:empty))) .ph-foot:has(> .ph-main) {
+      position: sticky; bottom: 0; z-index: 2; background: #fff;
+    }
+    .ph:has(.ph-foot > .ph-main) .row-value, .ph-more { scroll-margin-block-end: 6rem; }
+  }
 }
+.answer-say { scroll-margin-block: 4px 4rem; }
 
 /* On a big screen the phone has room, so the rows open up. */
 @media (min-width: 1200px) and (min-height: 860px) {
@@ -211,6 +216,9 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 }
 
 @container phone (width < 18rem) {
+  .ph .tool-language { flex-wrap: wrap; }
+  .tool-language select { max-width: 100%; }
+  input.row-value, select.row-value { height: max(48px, 1.5rem); }
   .row { grid-template-columns: minmax(0, 1fr) auto; padding-block: 6px; }
   .row-label { grid-column: 1 / -1; padding: 4px 0 0; }
   .row[data-open]:has(input:not([type='radio']), select)::after { inset-inline-start: 20px; }
@@ -235,4 +243,35 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
   .ph-foot .ph-tag { justify-self: start; }
   .answer[data-key='saved'] .answer-say { gap: 8px; }
   .answer[data-key='saved'] .answer-title { text-wrap: auto; }
+}
+
+/* Preserve the focused row as the scroll anchor when adjacent rows reflow. */
+[data-layout='phone'] .ph { scroll-snap-type: y proximity; }
+.ph .row-value:focus { scroll-snap-align: start; }
+/* Balance the one-pixel bottom rule so centred boxes start on a whole pixel. */
+@container phone (min-width: 18rem) {
+  .row[data-open] { padding-top: 1px; }
+}
+.pending-tick { flex: none; width: 40px; height: 40px; text-align: center; font: bold 32px/40px system-ui; color: var(--ok); }
+/* Leave room for the complete translated verdict and its English gloss. */
+@container phone (width < 10rem) {
+  .answer-title { font-size: 1rem; line-height: 1.25; }
+  .answer-say { scroll-margin-block: 8px; }
+}
+
+/* The receipt toggle, Add another and Undo normally sit below Saved.
+   Keep their tracks while the controls load. Wide forms share the last row. */
+.answer[data-key='saved'] {
+  --actions: calc(36px + 14px + 56px);
+  --undo: calc(14px + 48px);
+}
+.ph:has(.ph-tag) .answer[data-key='saved'] { --undo: 0px; }
+@container phone (width >= 30rem) {
+  .answer[data-key='saved'] { --undo: 0px; }
+}
+.answer:has(.pending-tick)::after { content: ''; height: calc(var(--actions) + var(--undo)); }
+@media (min-width: 20em) and (min-height: 45em) {
+  @container phone (18rem <= width < 30rem) {
+    .answer[data-key='saved'] .answer-say { scroll-margin-bottom: calc(14px + var(--actions) + var(--undo) + 20px); }
+  }
 }

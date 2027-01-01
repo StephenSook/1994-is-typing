@@ -50,6 +50,7 @@ export async function enter(page: Page) {
       constructor(url: string | URL, protocols?: string | string[]) {
         super(url, protocols);
         wire.live = this;
+        wire.seq = 0;
         this.addEventListener('message', event => {
           const msg = JSON.parse(event.data);
           if (event.isTrusted && msg.seq <= wire.seq) {
@@ -75,7 +76,7 @@ export async function enter(page: Page) {
 }
 
 const versions = new WeakMap<Page, number>();
-async function snapshot(page: Page, state: string) {
+export async function snapshot(page: Page, state: string) {
   const version = (versions.get(page) ?? 100) + 1;
   versions.set(page, version);
   const { saved, seq } = await page.evaluate(() => {
@@ -113,11 +114,11 @@ async function snapshot(page: Page, state: string) {
   return power === 'starting' ? 'machine_starting' : power !== 'on' ? 'power_cut' : state;
 }
 
-// A result is revealed on arrival only. Let the page settle in this variant
-// before delivering the checked entry again, without moving either scrollbar.
+// A replay of the same entry is a reconnect. Each variant needs its own
+// submission and checked receipt before we can replay other outcomes.
 export async function arrive(page: Page, state: string, scale: number) {
-  await snapshot(page, 'checking');
-  await page.locator('.answer[data-key=checking]').waitFor();
+  await snapshot(page, 'saved');
+  await page.locator('.answer[data-key=saved] .ph-main').click();
   await page.evaluate(async scale => {
     document.documentElement.style.fontSize = scale === 200 ? '200%' : '';
     dispatchEvent(new Event('resize'));
@@ -125,8 +126,18 @@ export async function arrive(page: Page, state: string, scale: number) {
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
   }, scale);
-  await snapshot(page, state);
-  await page.locator('.answer[data-key=' + state + ']').waitFor();
+  const previous = await page.evaluate(() => (window as unknown as Wire).saved.id);
+  for (const [key, value] of Object.entries({ name: 'Silva ' + versions.get(page), postcode: '50010000', state: 'PE' }))
+    await page.locator('input[name=' + key + ']').fill(value);
+  await page.locator('.ph-foot > .ph-main').click();
+  await page.locator('.answer[data-key=saved]').waitFor();
+  if (previous === await page.evaluate(() => (window as unknown as Wire).saved.id)) throw Error('Repeated entry');
+  if (state !== 'saved') {
+    await snapshot(page, 'checking');
+    await page.locator('.answer[data-key=checking]').waitFor();
+    await snapshot(page, state);
+    await page.locator('.answer[data-key=' + state + ']').waitFor();
+  }
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise(requestAnimationFrame);
