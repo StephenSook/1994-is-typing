@@ -68,6 +68,17 @@ export function initial(shopId: string): Page {
   };
 }
 
+/**
+ * May Saved and Undone stand there without their time? Only on a line that is open and whose picture is not missing: docs/plan/CONTRACT.md, rule 12. live.ts
+ * gives up a line that said nothing for too long.
+ */
+export const sure = (page: Page) => page.live && !page.needSnapshot;
+/**
+ * From here on the picture is missing. This is the one place that says so, and in the same step every proof goes back to its time: the line ended or said
+ * nothing, the network or the right went, somebody slept, or something was lost. Only an answer in time to a later question gives the plain word back.
+ */
+export const doubtful = (page: Page): Page => ({ ...page, needSnapshot: true, proofs: new Map([...page.proofs].map(([id, on]) => [id, typeof on === 'object' ? { at: on.at } : on])) });
+
 /** A job without what came out of the book. */
 export const bare = ({ receipt: _, receiptTooLarge: __, ...job }: JobInSnapshot): JobInSnapshot => job;
 
@@ -75,9 +86,9 @@ export const bare = ({ receipt: _, receiptTooLarge: __, ...job }: JobInSnapshot)
  * The page of a shop without the values that it was told. What is known of the versions and the proofs stays, so an older word is not believed later, and
  * so does what the shop said of the entries of this person. `now`: what this person may see from here on.
  */
-export const emptied = (page: Page, now: Partial<Pick<Page, 'sees' | 'rights'>> = {}): Page => ({
-  ...page, ...now, boxes: new Map(), large: new Map(), keyboard: undefined, paused: false, lineReason: undefined, lastSignal: undefined, screen: undefined, bytes: undefined,
-  needSnapshot: true, needFullScreen: false, book: raise(page.book), jobs: new Map([...page.jobs].filter(([id]) => page.own(id)).map(([id, job]) => [id, bare(job)])),
+export const emptied = (page: Page, now: Partial<Pick<Page, 'sees' | 'rights'>> = {}): Page => doubtful({
+  ...page, ...now, boxes: new Map(), large: new Map(), keyboard: undefined, paused: false, lineReason: undefined, screen: undefined, bytes: undefined,
+  needFullScreen: false, book: raise(page.book), jobs: new Map([...page.jobs].filter(([id]) => page.own(id)).map(([id, job]) => [id, bare(job)])),
 });
 
 /** What this phone wrote down about one of its entries: no value of the book is in it. */

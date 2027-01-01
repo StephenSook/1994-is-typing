@@ -3,8 +3,8 @@
 import type { JobInSnapshot, JobState } from '@1994/contract';
 
 /** What this browser wrote down, whichever of its tabs did it: for each entry its version and the times of the questions whose answers proved it. */
-export interface Marks { at: Map<string, { version: number; times: Set<number> }>; ops: Map<string, number> }
-export const marks = (): Marks => ({ at: new Map(), ops: new Map() });
+export interface Marks { at: Map<string, { version: number; times: Set<number> }>; ops: Map<string, number>; /** How often the shop did not have this number. */ gone: Map<string, number> }
+export const marks = (): Marks => ({ at: new Map(), ops: new Map(), gone: new Map() });
 
 export class Known {
   private all = 0;
@@ -19,10 +19,23 @@ export class Known {
   private readonly good = new Map<string, { state: JobState; version: number; holds: boolean; stamp: string; /** Or it came after something that took its right away. */ either?: true }>();
   /** What came since the page was quiet, and the moment at which it came: the shop of the page, and how often somebody said no. */
   private fresh: { id: string; mark?: { version: number; times: Set<number> }; stamp: string; was: string }[] = [];
+  /** How many of those this page knows. */
+  private readonly read = new Map<string, number>();
   constructor(private readonly kept: Marks) {}
 
   /** What this phone wrote down before this page began. */
-  begins(id: string, version: number, state?: JobState) { this.trace('begins', id, version, state); this.version.set(id, version); if (state) this.state.set(id, state); else this.torn.set(id, version); }
+  begins(id: string, version: number, state?: JobState) { this.trace('begins', id, version, state); this.read.set(id, this.kept.gone.get(id) ?? 0); this.version.set(id, version); if (state) this.state.set(id, state); else this.torn.set(id, version); }
+  /**
+   * This page takes over the work, and reads what the one before wrote down. When the shop did not have the number meanwhile, all that was heard of it is over,
+   * in every page of this browser: rule 18. So what is written down counts, and not what this page heard before. Else the newer of the two counts.
+   */
+  takes(id: string, { version, state }: { version: number; state?: JobState }) {
+    const has = this.version.get(id) ?? 0;
+    const over = (this.kept.gone.get(id) ?? 0) > (this.read.get(id) ?? 0);
+    if (over) this.forgets(id);
+    if (over || version > has || (version === has && !state)) this.begins(id, version, state);
+  }
+  private forgets(id: string) { for (const all of [this.version, this.state, this.torn, this.good]) all.delete(id); this.read.set(id, this.kept.gone.get(id) ?? 0); }
   /** What happened to this entry so far. The same text before and after a question means that nothing came between. */
   stamp(id: string) { return `${this.all} ${this.one.get(id) ?? 0}`; }
   /** Rule 4: it can be about every entry. `lost`: also the time of a proof counts no longer. */
@@ -53,7 +66,9 @@ export class Known {
   gone(id: string, moment: string) {
     this.trace('gone', id);
     const mark = this.kept.at.get(id);
-    for (const all of [this.version, this.state, this.torn, this.good, this.kept.at]) all.delete(id);
+    this.kept.gone.set(id, (this.kept.gone.get(id) ?? 0) + 1);
+    this.kept.at.delete(id);
+    this.forgets(id);
     this.one.set(id, (this.one.get(id) ?? 0) + 1);
     if (mark) this.fresh.push({ id, mark, stamp: this.stamp(id), was: moment });
   }
@@ -64,7 +79,18 @@ export class Known {
    * heard that no after its question went out counts the answer for nothing, also when the shop had said no before.
    */
   settle(moment: string, no: boolean) {
-    for (const { id, mark, stamp, was } of this.fresh.splice(0)) if (no || stamp !== this.stamp(id) || was !== moment) { if (mark) this.kept.at.set(id, mark); else { const good = this.good.get(id); if (good) good.either = true; } }
+    const all = this.fresh.splice(0);
+    const sure = ({ id, stamp, was }: (typeof all)[number]) => !no && stamp === this.stamp(id) && was === moment;
+    for (const [n, one] of all.entries()) {
+      if (sure(one)) continue;
+      const { id, mark } = one;
+      const good = this.good.get(id);
+      if (!mark) { if (good) good.either = true; continue; }
+      // It was asked about once more after that, and the answer proved it for sure. Then only the time of that question counts.
+      if (all.slice(n + 1).some((next) => next.id === id && !next.mark && sure(next))) continue;
+      const since = this.kept.at.get(id);
+      this.kept.at.set(id, since ? { version: since.version, times: new Set([...since.times, ...(since.version === mark.version ? mark.times : [])]) } : mark);
+    }
   }
 
   isTorn(id: string) { return (this.torn.get(id) ?? 0) >= (this.version.get(id) ?? 1); }

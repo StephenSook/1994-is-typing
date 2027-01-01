@@ -220,7 +220,6 @@ export const en = {
   trashEmpty: "The trash is empty.",
   trashOld: "This file needs a newer computer.",
   nothing: "Nothing to type.",
-  bytesNone: "The file has not changed.",
   bytesChanged: "Changed in {file}",
   confirmHint: "The note says not to. Your entry is checked again when it comes back.",
   cutFailed: "The power could not be cut.",

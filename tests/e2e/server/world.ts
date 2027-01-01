@@ -341,7 +341,7 @@ export class World {
     const target = this.targets.get(job.id)!;
     this.move(job.id, 'typing');
     const before = this.rows;
-    const gone = job.kind === 'undo' ? { targetJobId: target, goneRowKey: this.jobs.get(target)?.receipt?.changedRowKey, laterJobsSame: true as const } : {};
+    const gone = job.kind === 'undo' ? { targetJobId: target, goneRowKey: this.jobs.get(target)?.receipt?.changedRowKey, laterJobsSame: true as const } : { sameAsRev: Number(target) };
     if (job.kind === 'undo') {
       this.rows--;
       this.records = this.records.filter((r) => r.key !== gone.goneRowKey);

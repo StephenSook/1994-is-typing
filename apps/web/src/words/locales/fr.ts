@@ -223,7 +223,6 @@ export default {
     trashEmpty: "La corbeille est vide.",
     trashOld: "Ce fichier demande un ordinateur plus récent.",
     nothing: "Rien à taper.",
-    bytesNone: "Le fichier n'a pas changé.",
     bytesChanged: "Modifié dans {file}",
     confirmHint: "Le mot dit de ne pas le faire. Votre saisie sera revérifiée au retour.",
     cutFailed: "Le courant n'a pas pu être coupé.",

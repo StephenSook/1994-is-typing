@@ -15,7 +15,7 @@ export { PixelText } from '../../desk/PixelText';
 export { afterEntry } from '../../app/afterEntry';
 export { exampleFor } from '../../app/example';
 export { exampleLeaves } from '../../app/exampleLeaves';
-export { openAgain, reread } from '../../app/reread';
+export { openAgain, readOn, reread } from '../../app/reread';
 export { takeSample } from '../../app/sample';
 export { forgetBrowser } from '../../app/forget';
 export { startPractice } from '../../app/startPractice';

@@ -2,20 +2,20 @@
 // Loaded after the first screen. It writes what it hears into the one store and invents nothing.
 import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type UndoPreview } from '@1994/contract';
 import { backend } from '../phone/backend';
-import { ANSWER_IN } from '../phone/clocks';
+import { ANSWER_IN, LONGEST_WAIT } from '../phone/clocks';
 import { live } from '../phone/live';
-import { emptied, initial, seeded, heardOf, type Page } from '../phone/page';
+import { doubtful, emptied, initial, seeded, heardOf, sure, type Page } from '../phone/page';
 import { answer, disturbed, forget, reconnect } from '../phone/store';
 import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
-import { NoSuchJob, readable, UnclearAnswer } from '../phone/answer';
+import { NoSuchJob, readable, refusedPreview, UnclearAnswer } from '../phone/answer';
 import { fits, previewFits } from '../phone/match';
 import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';
 import { asker, type Said } from './asker';
 import { after, type Happened, NEW } from './job';
-import { elsewhere, hidden, inEpoch, jobOf, letGo, LetGo, over as isOver, savedBy, settled, told, type Line, type Now, type NowStore } from './now';
+import { elsewhere, hidden, inEpoch, jobOf, letGo, LetGo, over as isOver, savedBy, settled, told, mayLeave, type Line, type Now, type NowStore } from './now';
 import { previews, Refused, waitForPreview } from './preview';
 import { stands } from './seen';
 import { isNo, sight, type Asked } from './sight';
@@ -48,11 +48,15 @@ const MOST_OPS = 100;
 const CUT_ENDS = new Set(['ready', 'failed']);
 /** What asks for values of the shop. A no to one of these is about all of them. */
 const READS: ReadonlySet<string> = new Set(['readJob', 'findRecords', 'door']);
+/** After so long without a no the next one is the first one again. Longer than the longest wait, else every no would be the first one. */
+const CALM = 2 * LONGEST_WAIT;
 const noRoom = () => new DOMException('This browser has no room', 'QuotaExceededError');
 const status = (error: unknown) => (error && typeof error === 'object' && 'status' in error ? Number(error.status) : 0);
 
 export function openLine({ addresses, session, now, form, onError = () => undefined, clock = ownClock, request, rpc, Socket = WebSocket }: Options): Line {
-  const place = { gate: addresses.gate, request, onWakeError: onError };
+  /** A ring goes out by itself too, and a no to it says as much as one to a question. */
+  const onWakeError = (error: unknown) => { saidNo('wake', error, shop?.shopId); onError(error); };
+  const place = { gate: addresses.gate, request, onWakeError };
   // A visitor who comes back within the life of the shop gets the same shop again.
   const kept = session.shop();
   const server = backend(rpc ? { ...place, rpc, session: who(kept) } : { ...place, url: addresses.url, publishableKey: addresses.key, session: who(kept) });
@@ -75,6 +79,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const waits = previews();
   let cancelLook: (() => void) | undefined;
   let failures = 0;
+  /** How often in a row the shop said no to a question of an open line, and when the last time was. */
+  let [noes, lastNo] = [0, -Infinity];
   let starts = 0;
   let cancel: (() => void) | undefined;
 
@@ -82,7 +88,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** All of it goes at once: what the page knows, what is on its way, and who waits for a preview. */
   const drop = (more: Partial<Now> = {}) => { waits.stop(new LetGo()); right.forget(); questions.drop(); now.set({ ...letGo(now.get()), ...more }); };
   const right = sight({ steady: clock.steady ?? clock.now, later: clock.later, hide() { socket?.letGo(); now.set(hidden(now.get())); } });
-  const confirm = (asked?: Asked) => { if (right.confirm(asked) && !now.get().valuesShown) now.set({ valuesShown: true }); };
+  const confirm = (asked?: Asked) => { if (right.confirm(asked) && !now.get().valuesShown) now.set({ valuesShown: true, refused: false }); };
   /** What the page knows goes into the store here and nowhere else, so nothing that came before the right was confirmed is shown. */
   const put = (page: Page) => now.set(withPage(now.get(), now.get().valuesShown ? page : emptied(page), form));
   const epoch = () => now.get().epoch;
@@ -124,10 +130,11 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   /** One question about one entry. Only here Saved and Undone can come from: docs/plan/CONTRACT.md, "Only an answer to read_job proves". */
   async function ask1(id: string): Promise<Said> {
-    const [at, asked, heard, known, rights] = [clock.now(), right.asks(), words(id), versionOf(id), now.get().page?.rights ?? 0];
+    const [at, asked, heard] = [clock.now(), right.asks(), words(id)];
     let over = false;
     const going = api.readJob(id, shop!.shopId).catch((error: unknown) => (error instanceof NoSuchJob ? null : readable(error))).then((job): Said => {
-      const undisturbed = !over && heard === words(id);
+      // A device that slept can hear the answer before the clock.
+      const undisturbed = !over && asked.at + ANSWER_IN > (clock.steady ?? clock.now)() && heard === words(id);
       if (!job) {
         // What was heard of this number is over. The next job under it begins at its first version.
         if (undisturbed && (versionOf(id) || entryOf(id)?.taken)) { missing(id); mine(); turn((page) => forget(page, id)); }
@@ -137,7 +144,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const good = undisturbed && same && !right.since(asked) && job.stateVersion >= versionOf(id);
       if (!over && same) confirm(asked);
       weigh(job, at, !good);
-      return { job, good, old: job.stateVersion < known || job.rightsVersion < rights };
+      return { job, good };
     });
     return inTime(going, () => { over = true; });
   }
@@ -178,7 +185,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // Whoever named them, the picture or the database: what this person may see is another thing now. So all of it goes. What was asked for goes on.
     if (before?.rights && page.rights > before.rights) { right.forget(); now.set(hidden(now.get())); }
     // A line that has brought its picture says with each message that this person may see what is there.
-    if (page.live && page.seq !== seq) confirm();
+    if (sure(page) && page.seq !== seq) confirm(); else right.look();
     seq = page.seq;
     put(page);
     // The machine named it, so the shop has it, also one that it said no to or did not find. That stays known when the next answer does not come.
@@ -186,6 +193,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     for (const { id } of named) learn(id, { it: 'answer' });
     if (named.length) mine();
     keepMarks();
+    // The line is open, and its picture is missing from now on. That can take long, so the shop is asked about each Saved at once: rule 9.
+    if (before && sure(before) && page.live && !sure(page)) for (const id of page.proofs.keys()) questions.must(id);
     questions.pump();
   };
 
@@ -211,15 +220,16 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     } catch (error) {
       // It asked for a shop that is over by now. That says nothing about this page.
       if (error instanceof LetGo) throw error;
-      if (now.get().link !== 'ended') lost();
+      if (now.get().link !== 'ended') lost(isNo(status(error)));
       throw error;
     }
   }
 
-  const lost = () => now.set({ link: 'lost', lostAt: now.get().lostAt ?? clock.now() });
+  const lost = (refused = false) => now.set({ link: 'lost', refused, lostAt: now.get().lostAt ?? clock.now() });
 
   /** The shop of this visitor is gone. What waited for it was never typed in. */
   function ended() {
+    cancel?.();
     socket?.close();
     socket = undefined;
     if (shop) session.forgetShop(shop.shopId);
@@ -230,19 +240,23 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     count();
   }
 
-  function open() {
-    if (closed || !shop) return;
-    const had = !!socket;
-    socket?.close();
+  /** The line ends, and what it knew goes on. That it ended can have hidden something, and it counts once: one that ended before hides nothing more. */
+  function shut() {
+    const had = socket?.close();
     socket = undefined;
-    // What this line knew goes on. That it ended can have hidden something.
     if (had && now.get().page) onPage(reconnect(now.get().page!));
     now.set({ link: 'opening', askedAt: now.get().page?.screen ? undefined : now.get().askedAt ?? clock.now(), quietFrom: now.get().quietFrom ?? clock.now() });
+  }
+  function open() {
+    cancel?.();
+    if (closed || !shop) return;
+    shut();
     socket = live({ shopId: shop.shopId, known: now.get().page ?? undefined, door, Socket, clock, onPage, onDoor, onError });
     void api.wake().catch(() => undefined); // onWakeError already heard it
   }
 
   async function start() {
+    cancel?.();
     if (closed) return;
     const own = ++starts;
     let at = epoch();
@@ -290,6 +304,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   async function openEntries({ shopId }: GuestShop, over: () => boolean) {
     outbox?.close();
+    outbox = undefined;
     if (!session.keepOutbox(shopId)) throw noRoom();
     async function readOwn(id: string) {
       const job = await questions.want(id);
@@ -391,8 +406,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (is === 401 || is === 410) return ended();
     if (!READS.has(name) || !isNo(is)) return;
     right.refuse();
-    // The line that asked at the door comes back by itself.
-    if (socket && name !== 'door') open();
+    now.set({ refused: true });
+    // The line that asked at the door comes back by itself. But this can be the no to an earlier line, and another one is open by now.
+    if (!socket || (name === 'door' && socket.opening)) return;
+    // A new line can bring the values back, and then the same question and the same no come again. So after each no in a row the next line waits longer.
+    const at = (clock.steady ?? clock.now)();
+    if (at - lastNo > CALM) noes = 0;
+    lastNo = at;
+    shut();
+    if (noes++) later(waitAfter(noes - 2), open); else open();
   }
   /** What became of a job that went out without the form and got no answer. */
   async function settle(entry: Mine, person = false) {
@@ -401,6 +423,20 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   /** It has no words of a person, so nothing of it stays. */
   function notThere(id: string) { session.drop(id); mine(); }
+
+  /** A job without the form goes out, for the first time or once more. */
+  async function wish(entry: Mine, run: () => Promise<JobAnswer>): Promise<JobAnswer> {
+    if (!session.remember({ ...entry, ...NEW, tried: true }, (e) => mayLeave(now.get(), e))) throw noRoom();
+    mine();
+    try { return await sent(entry.id, run); } catch (error) {
+      // After a clear no the next try is a new one.
+      if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(entry.id);
+      throw error;
+    }
+  }
+  /** False: the book went on, or this preview is over. Then the person has to see another one first. */
+  const undone = (going: Promise<unknown>) => going.then(() => true, (error: unknown) => { if (!['new_head', 'new_preview'].includes(refusedPreview((error as { details?: unknown } | null)?.details))) throw error; return false; });
+  const takeBack = (id: string, { of, preview }: Pick<Mine, 'of' | 'preview'>) => api.requestUndo(id, preview!).catch(notSaved(of!));
 
   /**
    * A job that this page asked for without the form. It is remembered under its own number before it goes.
@@ -419,15 +455,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const id = before && !ended && before.preview === from?.preview ? before.id : crypto.randomUUID();
     if (!job) {
       may();
-      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, ...NEW, id, kind, of, shopId: here, tried: true };
       inThisShop(here);
-      if (!session.remember(entry)) throw noRoom();
-      mine();
-      try { job = await sent(id, () => run(id)); } catch (error) {
-        // After a clear no the next try is a new one.
-        if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(id);
-        throw error;
-      }
+      job = await wish({ formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here }, () => run(id));
     }
     // Also the number of an earlier yes, when that one was on its way all the time.
     return job.id;
@@ -436,6 +465,11 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function ask(jobId: string) {
     const entry = entryOf(jobId);
     inThisShop(entry?.shopId);
+    if (entry!.kind === 'undo' && entry!.preview) {
+      // The person said yes to this preview. When the shop does not have that yes, it goes once more under its own number.
+      if (!(await questions.want(jobId, true))) await undone(wish(entry!, () => takeBack(jobId, entry!)));
+      return;
+    }
     if (entry!.of !== undefined) return settle(entry!, true);
     // From here on it can go out again, so nobody says any more that the shop does not have it.
     if (!session.mark(jobId, after(entry!, { it: 'retry', known: versionOf(jobId) }))) throw noRoom();
@@ -465,7 +499,11 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (!receipt || !previewFits(preview, receipt, form)) throw Error('Wrong preview');
   }
 
-  const network = (said?: Event) => now.set({ phone: { ...now.get().phone, offline: said ? said.type === 'offline' : !navigator.onLine } });
+  const network = (said?: Event) => {
+    const offline = said ? said.type === 'offline' : !navigator.onLine;
+    now.set({ phone: { ...now.get().phone, offline } });
+    if (offline) turn(doubtful); else socket?.back();
+  };
   window.addEventListener('online', network);
   window.addEventListener('offline', network);
   // It can have come back while this page had no line, and then nobody heard of it.
@@ -535,7 +573,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       takes(preview);
       // The person read what goes in one version of the book. In a newer one it can be something else.
       const still = () => { if (head() !== preview.expectedHead) throw Error('The book went on after this preview'); };
-      await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId).catch(notSaved(preview.targetJobId)), { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) }, still);
+      const from = { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) };
+      return undone(asked('undo', preview.targetJobId, (id) => takeBack(id, { ...from, of: preview.targetJobId }), from, still));
     },
     async restore(to) {
       // The person read what goes, in one version of the book. Over a newer one it would take out what nobody saw.
@@ -547,7 +586,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     read: readNow,
     again() {
       failures = 0;
-      if (now.get().link === 'ended') { shop = null; outbox?.close(); outbox = undefined; drop({ page: null, shopId: undefined, failed: new Map() }); void start(); } else open();
+      if (now.get().link === 'ended') { shop = null; outbox?.close(); outbox = undefined; drop({ page: null, shopId: undefined, failed: new Map() }); }
+      // Only a start that came to its end has a shop on the page and a way out for its entries. One that found no room has neither.
+      if (outbox) open(); else void start();
     },
     close() {
       closed = true;

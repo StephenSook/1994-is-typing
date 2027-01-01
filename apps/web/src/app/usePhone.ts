@@ -8,10 +8,11 @@ import { nameOf } from '../words';
 import { readBy, withOrders } from './dates';
 import { checkAll, EMPTY, isEmpty, onlyOwn, ready, type Draft } from './entry';
 import type { Refused } from './preview';
-import { boxNow, inEpoch, jobOf, LetGo, over as isOver, pageOf, practising, told, type Line, type Now, type NowStore } from './now';
+import { boxNow, cutOff, inEpoch, jobOf, LetGo, over as isOver, pageOf, practising, told, mayLeave, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
+import type { Misses } from './reread';
 import { shopEnded } from './whichShop';
 import { OVER } from '../phone/says';
 import { laterParts, useLater } from '../phone/view/useLater';
@@ -119,14 +120,22 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const { row, at } = draft;
   const rev = row && draft.shopId === now.shopId && now.valuesShown && !now.page?.needSnapshot ? now.page?.headRev : undefined;
   const key = row?.key;
+  const [missed, setMissed] = useState(0);
+  const misses = useRef<Misses>({ fails: 0, until: 0 });
   const how = useMemo(() => ({ fields, reader, name: fields[0]!.key }), [fields, reader]);
   useEffect(() => {
     if (rev === undefined || rev === at) return;
     let left = false;
-    void Promise.all([laterParts(), line().then((l) => l.find(form.id, key!))])
-      .then(([{ reread }, rows]) => { if (!left) setDraft((was) => reread(was, rows.find((r) => r.key === key), rev, how)); }).catch((error: unknown) => { console.warn(error); const { says } = error as Partial<Refused>; if (says && !left) setTrouble(says); });
-    return () => { left = true; };
-  }, [rev, at, key, gone, line, form, how]);
+    let stop = () => { left = true; };
+    void laterParts().then(({ readOn, reread }) => {
+      if (!left) stop = readOn({
+        misses: misses.current, key: key!, shown: missed, find: () => line().then((l) => l.find(form.id, key!)),
+        came: (now) => { setMissed(0); setDraft((was) => reread(was, now, rev, how)); },
+        missed(fails, error) { setMissed(fails); const says = (error as Partial<Refused> | undefined)?.says; if (says) setTrouble(says); },
+      });
+    }, console.warn);
+    return () => stop();
+  }, [rev, at, key, gone, missed, line, form, how]);
 
   // The last entries under the form. Three are enough at first, and all that no shop has: what this browser keeps of a customer can always be seen here.
   const kin = now.mine.filter((m) => !m.sample);
@@ -152,7 +161,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     const next = { ...written, shopId: written.shopId ?? here(), ...(rest && { heirs: [...rest, written.id] }) };
     // First on this phone, then to the shop. So a phone that dies now has lost nothing. What it cannot keep goes nowhere, and the form stays.
     // The list comes first: an entry that is only there is seen, and one that waits also goes.
-    if ((rest && !parts.twice!.tellAll(session, next, next.heirs!)) || !session.remember(next) || !session.wait(next)) {
+    if ((rest && !parts.twice!.tellAll(session, next, next.heirs!)) || !session.remember(next, (e) => mayLeave(store.get(), e)) || !session.wait(next)) {
       session.drop(next.id);
       return setTrouble(session.lasting ? 'phoneFull' : 'practiceClosed');
     }
@@ -229,7 +238,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   // The buttons for these come with the same later parts, so nobody can tap one before it works.
   const more = later.parts?.afterEntry({
-    store, now, session, form, draft, entry, ended, key: status?.key, twice, numbers, here, run, fresh, post, throwAway, setTwice, setTrouble, written, another, practise, goOn: () => setMoves((n) => n + 1),
+    store, now, session, form, draft, entry, ended, key: status?.key, twice, numbers, here, run, fresh, post, throwAway, setTwice, setTrouble, written, another, practise, setShown, goOn: () => setMoves((n) => n + 1),
     noExample: () => setExample('gone'),
   });
 
@@ -260,10 +269,12 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     moveHere: () => setDraft((was) => ({ ...asNew(inPlace(was)), practice: false, shopId: here() })),
     /** What the shop has in this record now, with the words of the person in it. */
     openAgain: () => { if (draft.newer) { const { newer, at } = draft; setDraft((was) => later.parts!.openAgain(was, newer, at!, how)); } },
+    /** So often in a row the open record could not be read. It is asked for by itself, or at once after a tap. */
+    missed, readAgain: () => { misses.current.key = undefined; setMissed(0); },
     useExample: () => void laterParts().then(({ exampleFor }) => setDraft((was) => (isEmpty(inPlace(was)) ? withOrders(EMPTY, { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [], practice: practising(store.get()) }, fields, reader, true) : was))).catch(didNotWork),
     another,
-    /** Opens one entry of this phone again, with its answer. */
-    show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); const old = now.mine.find((m) => m.id === jobId); if (old?.tried && !old.taken && !now.failed.has(jobId) && !shopEnded(now, old)) void run((l) => l.ask(jobId)); },
+    /** Opens one entry of this phone again, with its answer. One that the shop had and does not have any more goes only after a yes. */
+    show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); const old = now.mine.find((m) => m.id === jobId); if (old?.tried && !old.taken && !old.gone && !now.failed.has(jobId) && !shopEnded(now, old)) void run((l) => l.ask(jobId)); },
     ended,
     /** Without the later parts there is no practice copy either, so then this only asks for them. */
     practise: (newBook?: boolean) => (more ? more.intoPractice(newBook) : practise(newBook)),
@@ -296,7 +307,7 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   // Who may not see the old screen cannot look there.
   const unsureHint = now.sees ? t('unsureHint') : t('unsureElse');
   const local = practising(now);
-  const link = local || ended ? undefined : now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined;
+  const link = local || ended ? undefined : now.phone.offline ? t('offline') : now.link === 'lost' ? t(cutOff(now) ? 'lostLine' : 'noDetails') : undefined;
   // Saved and Undone say what is so at this moment. Without a network nobody knows that, so they get the time of their proof, and so they do on a line that ended.
   const at = !local && typeof on === 'object' && (link || from.key === 'saved_at' || from.key === 'undone_at') ? on.at : undefined;
   const over = OVER.has(from.key);
@@ -306,10 +317,14 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
     const marked = !job!.receipt && from.key.startsWith('saved');
     const more = marked ? t('noDetails') : from.more;
     if (at === undefined) return { ...said, at: on.at, marked, more };
+    // One sentence is enough.
+    if (more === link) said.link = undefined;
     const when = new Date(at);
     const date = words.date(when, { dateStyle: 'medium' });
     const time = words.date(when, { timeStyle: 'short' });
-    if (from.key.startsWith('undone')) return { ...said, at, key: 'undone_at', title: t('undone'), more: `${date}, ${time}` };
+    // These two have no sentence with a time in it, so it stands beside them.
+    const undone = from.key.startsWith('undone');
+    if (undone || job!.kind === 'restore') return { ...said, at, key: undone ? 'undone_at' : 'saved_at', title: from.title, more: `${date}, ${time}` };
     return { ...said, at, marked, more, key: 'saved_at', title: when.toDateString() === new Date().toDateString() ? t('saved_at', { time }) : t('saved_on', { date, time }) };
   }
   // A person at the keyboard runs in the same line too.
@@ -327,8 +342,8 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
     return { ...said, key: 'machine_starting' as const, title: t('practiceStarting'), more: t('waits') };
   }
   // It was on its way and no answer is here, so this phone cannot tell if it went out at all. Its shop is being asked, or will be as soon as there is a line.
-  if (!job && went && said.key !== 'old_app' && (!entry?.taken || said.key === 'idle')) return { ...said, key: entry?.taken ? 'checking' as const : 'refreshing' as const, title: t(entry?.taken ? 'checking' : 'checkArrived'), more: now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined };
-  const closed = { off: t('notConnected'), busy: t('full'), closed: t('off'), lost: t('lostLine') }[now.link as 'off'];
+  if (!job && went && said.key !== 'old_app' && (!entry?.taken || said.key === 'idle')) return { ...said, key: entry?.taken ? 'checking' as const : 'refreshing' as const, title: t(entry?.taken ? 'checking' : 'checkArrived'), more: now.phone.offline ? t('offline') : cutOff(now) ? t('lostLine') : undefined };
+  const closed = { off: t('notConnected'), busy: t('full'), closed: t('off'), lost: cutOff(now) ? t('lostLine') : undefined }[now.link as 'off'];
   if (said.key === 'waiting_on_phone' && closed && !now.phone.offline) return { ...said, more: closed };
   if (said.key === 'machine_wait' && now.link === 'closed') return { ...said, title: t('off'), more: t('safe') };
   return said;

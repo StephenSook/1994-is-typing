@@ -50,12 +50,15 @@ it('a question that got no answer is asked again after a while, each time after 
   expect(asked).toHaveBeenCalledTimes(many + 1);
 });
 
-it('a database that is older than the page is asked with growing waits too, and not in a circle', async () => {
-  const { clock, asked, one, silent } = open({ ask: async (id) => ({ job: job(id) as never, good: false, old: true }) });
+it('a database that stays behind what the line said is asked with growing waits too, and not in a circle', async () => {
+  const { clock, asked, one, silent } = open({ ask: async (id) => ({ job: job(id) as never, good: false }) });
   one.pump();
+  await clock.settle();
+  // The first late answer is asked again at once. After the second one it waits.
+  expect(asked).toHaveBeenCalledTimes(2);
   await clock.pass(10000);
-  expect(asked.mock.calls.length).toBeGreaterThan(3);
-  expect(asked.mock.calls.length).toBeLessThanOrEqual(6);
+  expect(asked.mock.calls.length).toBeGreaterThan(4);
+  expect(asked.mock.calls.length).toBeLessThanOrEqual(7);
   // It did answer, so nobody says that it does not.
   expect(silent).not.toHaveBeenCalled();
 });

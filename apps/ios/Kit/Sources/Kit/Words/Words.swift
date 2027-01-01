@@ -110,8 +110,6 @@ public enum Words {
   public static var byNumber: String { String(localized: "byNumber", table: "Words", bundle: .module) }
   /// Changed in {file}
   public static func bytesChanged(file: String) -> String { String(localized: "bytesChanged \(apart(file))", table: "Words", bundle: .module) }
-  /// The file has not changed.
-  public static var bytesNone: String { String(localized: "bytesNone", table: "Words", bundle: .module) }
   /// Cannot see the screen.
   public static var cameraLost: String { String(localized: "cameraLost", table: "Words", bundle: .module) }
   /// This phone cannot scan. Type it instead.

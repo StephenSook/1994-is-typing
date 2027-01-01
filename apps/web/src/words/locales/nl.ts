@@ -221,7 +221,6 @@ export default {
     trashEmpty: "De prullenbak is leeg.",
     trashOld: "Voor dit bestand is een nieuwere computer nodig.",
     nothing: "Niets te typen.",
-    bytesNone: "Het bestand is niet veranderd.",
     bytesChanged: "Veranderd in {file}",
     confirmHint: "Op het briefje staat van niet. Je invoerregel wordt daarna opnieuw gecontroleerd.",
     cutFailed: "De stroom kon niet worden uitgeschakeld.",

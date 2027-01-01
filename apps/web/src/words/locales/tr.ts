@@ -221,7 +221,6 @@ export default {
     trashEmpty: "Çöp kutusu boş.",
     trashOld: "Bu dosya daha yeni bir bilgisayar istiyor.",
     nothing: "Yazılacak bir şey yok.",
-    bytesNone: "Dosya değişmedi.",
     bytesChanged: "{file} dosyasındaki değişiklikler",
     confirmHint: "Notta kapatmayın yazıyor. Elektrik geri geldiğinde kaydınız yeniden kontrol edilir.",
     cutFailed: "Elektrik kesilemedi.",

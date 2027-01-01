@@ -45,7 +45,7 @@
 .program-foot > p:first-child:not(.sr-only), .program-foot > .bytes { flex: 1 1 auto; }
 .program-foot > .win-button { flex: none; }
 .bytes { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.bytes figcaption, .bytes-none { color: var(--soft); }
+.bytes figcaption { color: var(--soft); }
 .bytes-row { display: flex; gap: 2px; overflow: hidden; }
 .bytes-row span { display: grid; width: 24px; justify-items: center; font-size: 20px; line-height: 20px; }
 .bytes-row b { font-weight: 400; min-height: 20px; white-space: pre; }

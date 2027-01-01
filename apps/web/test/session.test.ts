@@ -124,12 +124,14 @@ it.each(['mine', 'waiting'])('a browser that has no room to write down what stay
   }
 });
 
-it('remembers only the last jobs, the newest first', () => {
+it('remembers only the last jobs, the newest first, and each one that is not surely over', () => {
   const s = openSession(box);
-  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true });
-  s.remember({ ...entry('18'), taken: true });
+  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true }, () => true);
+  s.remember({ ...entry('18'), taken: true }, () => true);
   expect(s.mine()).toHaveLength(12);
   expect(s.mine().slice(0, 3).map((e) => e.id)).toEqual(['18', '19', '17']);
+  for (let i = 20; i < 40; i++) s.remember({ ...entry(String(i)), taken: true }, (e) => e.id !== '20');
+  expect(s.mine().map((e) => e.id).slice(-2)).toEqual(['28', '20']);
 });
 
 it('an entry that no shop has never falls out of the list, and is counted once', () => {
@@ -137,7 +139,7 @@ it('an entry that no shop has never falls out of the list, and is counted once',
   s.remember(entry('first'));
   s.wait(entry('first'));
   s.remember({ ...entry('example'), sample: true });
-  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true });
+  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true }, () => true);
   expect(s.mine().at(-1)!.id).toBe('first');
   expect(s.unsent()).toEqual({ never: 1, unknown: 0, refused: 0 });
 });

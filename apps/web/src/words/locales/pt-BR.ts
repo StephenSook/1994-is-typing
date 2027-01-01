@@ -223,7 +223,6 @@ export default {
     trashEmpty: "A lixeira está vazia.",
     trashOld: "Este arquivo precisa de um computador mais novo.",
     nothing: "Nada para digitar.",
-    bytesNone: "O arquivo não mudou.",
     bytesChanged: "Mudou em {file}",
     confirmHint: "O bilhete diz que não. Seu registro é verificado de novo na volta.",
     cutFailed: "Não foi possível cortar a energia.",

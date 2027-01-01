@@ -221,7 +221,6 @@ export default {
     trashEmpty: "Der Papierkorb ist leer.",
     trashOld: "Diese Datei braucht einen neueren Rechner.",
     nothing: "Nichts zu tippen.",
-    bytesNone: "Die Datei ist unverändert.",
     bytesChanged: "Geändert in {file}",
     confirmHint: "Auf dem Zettel steht: nicht ausschalten. Ihr Eintrag wird danach erneut geprüft.",
     cutFailed: "Der Strom ließ sich nicht abschalten.",

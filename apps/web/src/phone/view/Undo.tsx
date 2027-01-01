@@ -55,7 +55,7 @@ export function Undo({ phone, jobId, onOpen }: Props) {
           <div className="answer-pair">
             {keepIt}
             {/* A list that was read again is another question. */}
-            <Careful what={`undo ${at.previewId}`} className="ph-second" onAnswer={() => { go('sending'); void phone.undo(at).then(() => go(undefined)); }}>{t('buttonUndo')}</Careful>
+            <Careful what={`undo ${at.previewId}`} className="ph-second" onAnswer={() => { go('sending'); void phone.undo(at).then((went) => { if (went !== false) go(undefined); else if (!waiting.current!.signal.aborted) void ask(); }); }}>{t('buttonUndo')}</Careful>
           </div>
         </div>
       )}

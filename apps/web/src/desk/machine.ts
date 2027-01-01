@@ -1,4 +1,5 @@
 import type { Now } from '../app/now';
+import { sure } from '../phone/page';
 import { machineSays } from '../phone/says';
 import type { MachineState } from './types';
 
@@ -15,11 +16,11 @@ export function machineOf({ cut, link, page, phone, sees, askedAt }: Now): Machi
   return link === 'opening' || link === 'open' || link === 'resting' ? 'starting' : 'none';
 }
 
-/** Milliseconds without a word, when that is long enough to matter. */
+/** Milliseconds without a word, when that is long enough to matter. On a line that is dead or waits for its picture each second does: what stands there is the past. */
 export function silence({ page, phone }: Now, seconds: number | undefined): number | undefined {
   if (!page?.screen || seconds === undefined) return undefined;
   const local = phone.mode === 'practice'; // A computer in this browser cannot lose its connection.
   const busy = [...page.jobs.values()].some((j) => j.state === 'typing' || j.state === 'checking');
   const quiet = seconds * 1000;
-  return !local && quiet > (busy ? QUIET.busy : QUIET.resting) ? quiet : undefined;
+  return !local && quiet > (!sure(page) ? 0 : busy ? QUIET.busy : QUIET.resting) ? quiet : undefined;
 }

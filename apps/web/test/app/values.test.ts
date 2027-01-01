@@ -165,6 +165,32 @@ it.each([[403, false], [400, false], [404, true]])('a door that says %i does not
   expect(page.see().shown).toBe(shown);
   page.line.close();
 });
+it('the page knows if the last thing that it heard was a no, or nothing at all', async () => {
+  const page = await open();
+  const now = () => { const { link, refused } = page.now.get(); return { link, refused }; };
+  const { door } = page.gate;
+  page.database.read_job = async () => { throw no(403); };
+  page.gate.door = async () => new Response(null, { status: 403 });
+  await page.line.read(J.id).catch(quiet);
+  await page.clock.settle();
+  expect(now()).toEqual({ link: 'lost', refused: true });
+  // The network is gone as well. That is another reason, and it is the newer one.
+  page.gate.door = async () => { throw new TypeError('no network'); };
+  page.line.again();
+  await page.clock.settle();
+  expect(now()).toEqual({ link: 'lost', refused: false });
+  page.gate.door = async () => new Response(null, { status: 403 });
+  page.line.again();
+  await page.clock.settle();
+  expect(now().refused).toBe(true);
+  page.gate.door = door;
+  page.line.again();
+  await page.clock.settle();
+  await page.hear({ ...table([J], 8) }, screen('main-menu') as never);
+  expect(page.see().shown).toBe(true);
+  expect(now()).toEqual({ link: 'open', refused: false });
+  page.line.close();
+});
 it.each([401, 410])('a %i to a question ends the session', async (status) => {
   const page = await open();
   page.database.read_job = async () => { throw no(status); };

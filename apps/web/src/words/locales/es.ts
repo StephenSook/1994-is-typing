@@ -223,7 +223,6 @@ export default {
     trashEmpty: "La papelera está vacía.",
     trashOld: "Este archivo necesita un ordenador más nuevo.",
     nothing: "Nada que escribir.",
-    bytesNone: "El archivo no ha cambiado.",
     bytesChanged: "Cambios en {file}",
     confirmHint: "La nota dice que no. Tu registro se comprueba otra vez al volver.",
     cutFailed: "No se pudo cortar la corriente.",
