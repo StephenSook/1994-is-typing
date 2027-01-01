@@ -32,6 +32,9 @@ pub enum Why {
     CannotRead,
     /// The program does not show the record again.
     NotThere,
+    /// The old program shows every value, but on a screen that we do not know.
+    /// The record may already be there. Look for it before anybody types it again.
+    MayAlreadyBeThere,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -506,7 +509,12 @@ impl Session {
         }
         if titled && self.plan.all_there(screen) {
             if !self.reopened(screen) {
-                return Next::Stop(Why::NotThere, None, None);
+                // The program can still be drawing, so it gets time. Nothing here tries the save again.
+                if self.looks <= PATIENCE {
+                    return Next::Wait(Why::MayAlreadyBeThere, None);
+                }
+                let changed = self.base.as_ref().and_then(|b| self.strange_line(b, screen));
+                return Next::Stop(Why::MayAlreadyBeThere, None, changed.map(|(_, line)| line));
             }
             let fields = self
                 .plan

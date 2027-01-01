@@ -665,8 +665,27 @@ fn regression_other_reopened_screen() {
     let mut s = session();
     let mut old = Program::new();
     until(&mut s, &mut old, |p| p.at == At::Known);
+    // Every value is there, so the record can be too. Nobody may hear that it is missing and type it again.
     let screen = with_words(&old.screen(), 2, 1, "OTHER MENU");
-    assert!(matches!(settled_end(&mut s, &screen), Action::NeedsPerson(Stop { why: Why::NotThere, .. })));
+    let answers: Vec<_> = (0..2 * PATIENCE).map(|_| s.see(Look::Clear(&screen))).collect();
+    let end = answers.iter().position(|a| *a != Action::Wait).unwrap();
+    assert!(end > QUIET as usize, "a screen that is still being drawn gets time");
+    for after in &answers[end..] {
+        let Action::NeedsPerson(stop) = after else { panic!("{after:?}") };
+        assert_eq!((stop.why, stop.save_was_pressed), (Why::MayAlreadyBeThere, true));
+        assert!(stop.says.as_ref().is_some_and(|line| line.starts_with("OTHER MENU")), "{stop:?}");
+    }
+}
+
+/// The values come first and the line with the commands a moment later.
+#[test]
+fn a_reopened_record_that_is_drawn_slowly_is_read_back() {
+    let mut s = session();
+    let mut old = Program::new();
+    until(&mut s, &mut old, |p| p.at == At::Known);
+    let half = with_words(&old.screen(), 23, 12, &" ".repeat(68));
+    assert!((0..3 * QUIET).all(|_| s.see(Look::Clear(&half)) == Action::Wait));
+    assert!(matches!(settled(&mut s, &old.screen()), Action::ReadBack { .. }));
 }
 
 #[test]

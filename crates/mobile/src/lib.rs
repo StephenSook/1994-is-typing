@@ -271,7 +271,11 @@ pub enum WhyStopped {
     NothingHappened,
     CameraMoved,
     CannotRead,
+    /// The program does not show the record again.
     NotThere,
+    /// The old program shows every value, but on a screen that we do not know.
+    /// The record may already be there. Look for it before anybody types it again.
+    MayAlreadyBeThere,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -340,6 +344,7 @@ fn action(inner: driver::Action) -> Result<Action, CoreError> {
                 W::CameraMoved => WhyStopped::CameraMoved,
                 W::CannotRead => WhyStopped::CannotRead,
                 W::NotThere => WhyStopped::NotThere,
+                W::MayAlreadyBeThere => WhyStopped::MayAlreadyBeThere,
             },
             field: stop.field,
             says: stop.says,
@@ -416,7 +421,9 @@ impl Session {
             let mut inside = self.inside.lock().map_err(|_| CoreError::Broken)?;
             let answer = match &seen {
                 Seen::Clear { screen } if screen.table != inside.driver.table() => return Err(CoreError::OtherTable),
-                Seen::Clear { screen } if inside.last_key.is_some_and(|(reader, _)| screen.reader != reader) => inside.driver.see(Look::Moved),
+                Seen::Clear { screen } if inside.last_key.is_some_and(|(reader, _)| screen.reader != reader) => {
+                    inside.driver.see(Look::Moved)
+                }
                 Seen::Clear { screen } => {
                     if inside.last_taken.is_some_and(|last| screen.taken <= last) {
                         return Err(CoreError::OldPicture);

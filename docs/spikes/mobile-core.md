@@ -20,7 +20,11 @@ It needs the Rust targets of both phones, `cargo-ndk` 4.1.2, NDK 28.2.13676358 a
 2. Give it each picture with a time that goes up. It answers with a screen, or with the cells it is not sure of.
 3. Give each answer to the `Session`, also the unsure ones.
 4. On `Send`, send that one key. Then call `start_again` on the reader.
-5. `NeedsPerson` and `ReadBack` are ends. Nothing is typed after them.
+5. `NeedsPerson` and `ReadBack` are ends. Nothing is typed after them, and nothing starts a second try by itself.
+
+**The camera.** Until the first `start_again` a person may still aim the phone: the reader says `Moved` once and finds the screen again. After that its position is fixed. If the camera moves after a key, the session stops with `CameraMoved`. A new reader counts as a moved camera too. If it moves after `start_again` but before the first key, make a new reader and keep the same camera clock.
+
+**The record may already be there.** `MayAlreadyBeThere` comes when the old program shows every value again, but on a screen that this core does not know. Tell the person: "The record may already be there. Look for it in the old program before you type it again." The core accepts two screens as read back: the form as the map knows it, and that form with commands in place of its help line, as S.C.C.V. shows them. Any other program that adds a counter or another heading ends here, after the save.
 
 ## The one gate for keys
 
@@ -33,7 +37,13 @@ Only `gate.rs` can make a key, and the type of the key says so. One key needs on
 
 A false stop is possible and safe. A customer whose name holds a danger word needs a person. A program that always shows its delete key in the menu does not work with this mode.
 
+## Maps that are refused
+
+Each key on the way to the form needs its own `waitFor` words. Without them the session does not start, and the reason names the program and the key, like `alankar pathKeys[1] needs a waitFor cue`. The learner writes such words only for the first key of a menu. So a learned map that needs more than one key in a menu is refused here until somebody adds them.
+
 ## What is not proven
+
+- This part is switched off. It has never met a real old computer, a real camera or a paired keyboard.
 
 - No picture is from a real camera. All of them are drawn.
 - No speed on a phone was measured.
