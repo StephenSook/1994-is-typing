@@ -578,11 +578,11 @@ class Map(unittest.TestCase):
         self.assertEqual(told["earlier"], [dict(name="Anna")])
         self.assertEqual({t["part"] for t in told["tries"]}, {"test", "unseen"})
 
-    def words(self, open_row, show=(), texts=None, menu="1. New  F. Last", good=True, moving=False, old=(), shows=lambda name: True, signs=()):
+    def words(self, open_row, show=(), texts=None, menu="1. New  F. Last", good=True, moving=False, old=(), shows=lambda name: True, signs=(), stays=None, asks=None):
         """The words of two proven records. The program is played: one menu in front of every key."""
         k = learn.Learner.__new__(learn.Learner)
         m = dict(startKeys=[dict(press=dict(key="Enter"))], pathKeys=[], endKeys=[dict(press=dict(key="F10"))], leaveKeys=[], openRow=open_row, boxes=[dict(key="name", at=[3, 10, 10], column="NAME")],
-                 expectTitle=dict(row=1, col=1, text="Customers"), keyColumn="NAME", afterSaveAnswers=[], dangerKeys=[])
+                 expectTitle=dict(row=1, col=1, text="Customers"), keyColumn="NAME", afterSaveAnswers=[], dangerKeys=[], maskedCells=[])
         k.s, k.form_opened, k.texts, k.private = types.SimpleNamespace(table="cp437", home=""), None, texts or {}, types.SimpleNamespace(clean=lambda x: x)
         k.record, k.new, k.setup, k.say = lambda s: dict(name=f"Sample {s}"), lambda part: part, lambda **_: None, lambda *_: None
         k.each, k.old, self.asked = (lambda jobs: [f(*rest) for f, *rest in jobs]), (lambda ts: [t in old for t in ts]), []
@@ -593,12 +593,18 @@ class Map(unittest.TestCase):
             if op == "words":
                 self.asked.append(more["moment"])
                 return dict(new=["Sample 17", "Secretword", "Shop Words", "Good words"], old=["Standing"])
+            if op == "line":
+                return dict(line=dict(row=23, col=9, width=71, text=asks) if more["cue"] in asks and len(more["on"]) == 2 else None)
             return dict(lines=[menu]) if op == "look" else Stand()(op, **more)
 
         k.brain = brain
         made = [("startKeys", 0, dict(n=0)), ("endKeys", 0, dict(n=1))]
+        if asks:
+            m["afterSaveAnswers"] = [dict(whenShown="New number", press=[dict(text="Y")])]
+        if not asks:
+            k.question_lines = lambda *_: None
         real = learn.type_record, learn.open_again
-        learn.type_record = lambda *_, **__: dict(signs=list(signs), after="x", stop=None, before=made, run=dict(last=dict(n=9)))
+        learn.type_record = lambda *_, **__: dict(signs=list(signs), stays=stays, asked_on=[("New number", dict(n=3))] if asks else [], after="x", stop=None, before=made, run=dict(last=dict(n=9)))
         learn.open_again = lambda *_, **__: dict(run=1, before=[("startKeys", 0, dict(n=0))] + [("openRow", i, dict(n=5 + i)) for i in range(len(open_row["keys"]))])
         try:
             return k.fill_words(dict(map=m))["map"], k.not_ready
@@ -637,6 +643,37 @@ class Map(unittest.TestCase):
         self.assertEqual(self.words(way())[1], [])
         [why] = self.words(way(), signs=["stock"])[1]
         self.assertIn("stock", why)
+
+    def test_a_map_that_leaves_another_window_open_is_not_ready(self):
+        """Red before: the program of a car shop goes on with a second form after the save. The map said ready, and the driver stopped there."""
+        way = lambda: dict(by="key", keys=[dict(press=dict(key="F7"))])
+        self.assertIn("'Consorcios'", self.words(way(), stays="Consorcios")[1][0])
+        self.assertIn("does not go away", self.words(way(), stays="")[1][0])
+
+    def test_a_question_on_one_row_gets_its_line_and_no_text_of_the_shop(self):
+        """Red before: the program wipes that line after the answer, and without it in the map the driver took this for something unknown."""
+        way = lambda: dict(by="key", keys=[dict(press=dict(key="F7"))])
+        line = lambda asks, **more: self.words(way(), asks=asks, **more)[0]["afterSaveAnswers"][0].get("line")
+        self.assertEqual(line("New number! Add (Y/N)?")["text"], "New number! Add (Y/N)?")
+        self.assertIsNone(line("New number for Sample 17?"), "a value of the record")
+        self.assertIsNone(line("New number for Anna?", old=["New number for Anna?"]))
+        self.assertIsNone(line("New number for rosebud?", texts={"start-1": "rosebud"}))
+
+    def test_a_letter_that_goes_on_in_another_window_is_never_typed(self):
+        """Red before: S opens a second form after the save. The map offered S and said nothing."""
+        def took(stays):
+            k = learn.Learner.__new__(learn.Learner)
+            k.boxes, k.base, k.say = [dict(key="group", whose="letter", at=[16, 64, 1], first="S", column="G")], dict(group="S"), lambda *_: None
+            k.with_values = lambda records: [dict(landed=dict(found=dict(group=["G"])) if r["group"] in stays else None, stop=None, stays=stays.get(r["group"])) for r in records]
+            k.choices()
+            return k.boxes[0], k.base["group"]
+
+        box, base = took(dict(S="Consorcios", N=None))
+        self.assertEqual((box["choices"], sorted(box["took"]), base), (["N"], ["N", "S"], "N"))
+        self.assertIn("Consorcios", box["further"])
+        for same in (None, "Consorcios"):  # with no other way the letters stay, and the whole map is not ready
+            box, _ = took(dict(S=same, N=same))
+            self.assertEqual((sorted(box["choices"]), box.get("further")), (["N", "S"], None))
 
     def test_a_record_at_the_edge_keeps_the_kind_of_every_value(self):
         k = learn.Learner.__new__(learn.Learner)

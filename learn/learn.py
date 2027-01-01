@@ -85,6 +85,7 @@ class Learner:
     def __init__(self, a, private=None):
         self.private = private or Out(Brain)  # one list of private texts for the whole run, and one way out
         self.a, self.t0, self.copies, self.work = a, time.time(), 0, a.work
+        self.title = None  # of the form, once it is open
         self.asked = []  # questions that only a person can answer, seen on the way
         self.texts = {}  # what a person gave to type. It never leaves this process but to the old program
         self.told = [one if isinstance(one, dict) else ask.told(one) for one in a.answer]
@@ -272,7 +273,7 @@ class Learner:
         inside = {r * 80 + c + i for r, c, n in [b["at"] for b in self.boxes] + self.kept_boxes for i in range(n)}
         rules = [{"key": b["key"], "screen": "main", "at": b["at"], "column": b["key"], "required": True, "maxBytes": b["at"][2], "letters": "as_typed", "readBack": "trimmed"} for b in self.boxes]
         return dict(startKeys=self.start_steps, pathKeys=self.menu_steps, boxes=rules, maskedCells=[list(b) for b in self.kept_boxes] + runs(set(self.s.idle) - inside),
-                    endKeys=end, afterSaveAnswers=self.between + after, leaveKeys=leave, keyColumn="")
+                    endKeys=end, afterSaveAnswers=self.between + after, leaveKeys=leave, keyColumn="", expectTitle=self.title)
 
     def record(self, seed, only=None):
         """Values for one record. With `only`, all boxes keep the values of seed 1 but this one."""
@@ -580,10 +581,18 @@ class Learner:
         todo = [(x, v) for x in self.boxes if x["whose"] == "letter" and x["at"][2] == 1 for v in dict.fromkeys([x["first"], *"SNYXMFQZ"])]
         got = self.with_values([{**self.base, x["key"]: v} for x, v in todo])
         for x in self.boxes:
-            took = [v for (y, v), g in zip(todo, got) if y is x and g["landed"] and not g["stop"] and x["column"] in g["landed"]["found"].get(x["key"], [])]
+            good = [(v, g["stays"]) for (y, v), g in zip(todo, got) if y is x and g["landed"] and not g["stop"] and x["column"] in g["landed"]["found"].get(x["key"], [])]
+            took = [v for v, _ in good]
             if took and not {"Q", "Z"} <= set(took):
-                x["choices"] = took
+                x["took"] = x["choices"] = took
                 self.say(f"the box {x['key']} takes {' '.join(took)}")
+                more = [(v, words) for v, words in good if words is not None]
+                if more and len(more) < len(good):
+                    # The map fills one form. A letter that goes on in another window would leave that window open and say nothing.
+                    x["choices"] = [v for v, words in good if words is None]
+                    x["further"] = "; ".join(f"{v} goes on in {f'the window {words!r}' if words else 'another step'} after the save, and this form does not fill that" for v, words in more)
+                    self.base = {**self.base, x["key"]: x["choices"][0]}
+                    self.say(f"the box {x['key']} gets only {' '.join(x['choices'])}: {x['further']}")
 
     def short_lists(self):
         """A box of one to three letters often takes only what the program has in a list, like the states of a country. Which of our
@@ -626,6 +635,7 @@ class Learner:
             raise NotLearned("two copies never opened the same form")
         self.s.idle = sorted(set(self.s.idle) | differ)
         self.form_opened = a
+        self.title = self.brain("title", frame=a, table=self.s.table, first=self.boxes[0]["at"], covered=[b["at"] for b in self.boxes] + self.kept_boxes)["title"]
 
     def build(self, open_row):
         lost = [x["key"] for x in self.boxes if not x["column"]]
@@ -724,14 +734,14 @@ class Learner:
             made = type_record(self.s, m, values, self.new("words"), check=True)
             again = open_again(self.setup(folder=str(made["after"])), m, values, self.new("words-again"), self.form_opened) if made["after"] and not made["stop"] else None
             good = again and again["run"] and self.proof(m, values, made, again)
-            return [made["before"], again["before"], made["run"]["last"], made["signs"]] if good and good["state"] != "notSaved" and good["openedAgain"] else None
+            return dict(before=(made["before"], again["before"]), last=made["run"]["last"], **{k: made[k] for k in ("signs", "stays", "asked_on")}) if good and good["state"] != "notSaved" and good["openedAgain"] else None
 
         got = self.each([(one, v) for v in records])
         if all(got):
             values = [v for r in records for v in r.values()]
             boxes = [b["at"] for b in m["boxes"]]
             for run, names in enumerate((("startKeys", "pathKeys", "endKeys", "leaveKeys"), ("openRow",))):
-                rows = list(zip(*(g[run] for g in got)))  # the same key in each record
+                rows = list(zip(*(g["before"][run] for g in got)))  # the same key in each record
                 for i, same in enumerate(rows):
                     name, n, _ = same[0]
                     if name not in names or len({s[:2] for s in same}) > 1:
@@ -742,17 +752,36 @@ class Learner:
                         continue
                     frames = lambda at: [s[2] for s in rows[at]]
                     last = name == "endKeys" and next((k for k in range(i + 1, len(rows)) if rows[k][0][0] != name), None)
-                    gone = (frames(last) if last else [g[2] for g in got]) if name == "endKeys" else []
+                    gone = (frames(last) if last else [g["last"] for g in got]) if name == "endKeys" else []
                     words = self.words(dict(on=frames(i), before=frames(i - 1) if i else [], gone=gone, boxes=boxes, title=m["expectTitle"]), also=values, old=n == 0)
                     if words:
                         step["waitFor"] = words
+            self.question_lines(m, got, values)
         self.not_ready = self.brain("ready", map=m)["why"]
-        if signs := sorted({key for g in got if g for key in g[3]}):
+        if signs := sorted({key for g in got if g for key in g["signs"]}):
             self.not_ready.append(f"the learner knows this form, but the driver of the cloud cannot read its boxes yet. While a value goes in, the program draws signs of its own beside it: {', '.join(signs)}")
+        for words in sorted({g["stays"] for g in got if g and g["stays"] is not None}):
+            self.not_ready.append(f"after the save the program goes on in the window {words!r}, and this map does not fill it" if words else "after the save the form does not go away, so the driver of the cloud cannot see that it is done")
         if m["openRow"]["by"] == "last" and not all(self.each([(one, self.at_the_edge(first)) for first in (True, False)])):
             self.not_ready.append("after a new start the keys of this map show the newest record only when its name comes first or last in the order of the program")
         self.say("the driver of the cloud can use this map" if not self.not_ready else f"not ready for the driver of the cloud: {'; '.join(self.not_ready)}")
         return built
+
+    def question_lines(self, m, got, values):
+        """The line on which a question stands, for the driver of the cloud: a program often wipes it after the answer. Only when the program
+        showed it on one row, in every record the same. A question in a window gets none."""
+        holes = [b["at"] for b in m["boxes"]] + m["maskedCells"]
+        asked = [(a, a["whenShown"], [[f for words, f in g["asked_on"] if words == a["whenShown"]] for g in got]) for a in m["afterSaveAnswers"]]
+        asked += [(s, s["waitFor"], [[f for name, i, f in g["before"][0] if (name, i) == ("endKeys", n)] for g in got]) for n, s in enumerate(m["endKeys"]) if s.get("waitFor")]
+        for to, cue, frames in asked:
+            line = all(frames) and self.brain("line", form=self.form_opened, on=[f for some in frames for f in some], cue=cue, holes=holes, table=self.s.table)["line"]
+            if line and self.sayable(line["text"], values):
+                to["line"] = line
+
+    def sayable(self, text, also=()):
+        """Is this no text of a person, no value of the shop and nothing that we typed?"""
+        typed = [bare(v) for v in self.texts.values() if len(v) > 1] + [bare(v) for v in also if len(bare(v)) > 2]
+        return not any(t and t in bare(text) for t in typed) and not self.old([text])[0] and self.private.clean([text]) == [text]
 
     def at_the_edge(self, first):
         """A record that comes first or last when the program sorts by any text or number of it. Only the first two letters of a proven kind
@@ -821,7 +850,7 @@ class Learner:
     def bad_record(self):
         for x in self.boxes:
             g = {k: v for k, v in x["guess"].items() if k != "mask"}
-            got = self.brain("bad", want={**g, "choices": x.get("choices", [])})["bad"]
+            got = self.brain("bad", want={**g, "choices": x.get("took", [])})["bad"]
             if got:
                 return {**self.record(16), x["key"]: got[0]}, dict(box=x["key"], what=got[1])
         return None, None
@@ -851,7 +880,7 @@ class Learner:
     def report(self, built, fail):
         a, get = self.a, lambda name, default=None: getattr(self, name, default)
         mine = [x for x in get("boxes", [])]
-        boxes = [{k: x.get(k) for k in ("key", "at", "whose", "column", "proof", "required", "choices", "pool", "capitals")}
+        boxes = [{k: x.get(k) for k in ("key", "at", "whose", "column", "proof", "required", "choices", "further", "pool", "capitals")}
                  | dict(kind=x["guess"]["kind"], mask=x["guess"].get("mask"), first=None if x["whose"] == "borrowed" else x["first"], firstLength=len(x["first"])) for x in mine]
         by_itself = self.filled_by_program() if get("columns") else {}
         under = self.brain("understood", folder=self.pair[0]["after"], table=self.s.table, file=self.file, known=sorted({x["column"] for x in mine if x["column"]} | set(by_itself))) if get("columns") else None
@@ -916,6 +945,7 @@ def page(r, form):
             limit = " ".join(b["choices"]) if b.get("choices") else f"{b['maxBytes']} letters" + (f", pattern {b['mask']}" if b.get("mask") else "")
             lines.append(f"| {f['label']} | {f['oldLabel']} | {f['kind']} | {limit} | {'yes' if b['required'] else 'no'} |")
         lines.append("")
+        lines += [f"The box {x['key']}: {x['further']}.\n" for x in r["boxes"] if x.get("further")]
     if r["understood"]:
         u = r["understood"]
         gaps = ", ".join(f"{g['at']} to {g['at'] + g['len'] - 1}" for g in u["unknown"]) or "none"

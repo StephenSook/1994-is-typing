@@ -346,6 +346,26 @@ class Letters(Case):
                 pass
             self.assertEqual([k for k in p.came_on("View") if k == "Enter"], [], f"it came with look {look}")
 
+    def test_what_stays_after_the_save_is_seen(self):
+        """The form goes away, or it stays, or another window with boxes of its own comes."""
+        m = dict(self.MAP, expectTitle=dict(row=5, col=20, text="Customers"))
+        form, values = [(5, 20, "Customers"), (9, 5, "Name"), (9, 16, "Anna")], {"last-name": "Anna"}
+        p = Program(form, [[9, 16, 4]], (9, 16))
+        c = self.copy(p, kind=follow.Typist, more=(m,))
+        c.form, c.opened = c.f, [c.f]
+
+        def after(lines, lit, cursor, **more):
+            p.draw(lines, lit, cursor)
+            c.still(0)
+            c.map = dict(m, **more)
+            return c.stays(values)
+
+        self.assertEqual(after(form, [[9, 16, 4]], (9, 16)), "", "the form is still there")
+        self.assertIsNone(after([(5, 20, "Main menu"), (9, 5, "Customers"), (10, 5, "Cars")], (), (24, 0)))
+        second = [(5, 20, "Customers"), (8, 10, "\u250c" + "\u2500" * 12 + " Car groups " + "\u2500" * 12 + "\u2510"), (12, 12, "Number:")]
+        self.assertEqual(after(second, [[12, 20, 6]], (12, 20)), "Car groups")
+        self.assertIsNone(after(second, [[12, 20, 6]], (12, 20), expectTitle=None), "before the title is known nothing is said")
+
     def test_a_clock_is_no_box_to_pass_with_enter(self):
         """The cells that move stand in the map beside the boxes that are left alone."""
         p = Program([(9, 5, "Name"), (12, 5, "View"), (13, 5, "Edit")], [[12, 5, 4]], (12, 5), lambda p, key: None)

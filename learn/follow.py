@@ -19,7 +19,7 @@ def one_space(text):
 class Typist(Copy):
     def __init__(self, setup, out, map):
         super().__init__(setup, out)
-        self.map, self.answered, self.sent, self.at_box = map, [], {}, None
+        self.map, self.answered, self.asked_on, self.sent, self.at_box = map, [], [], {}, None
         self.signs = set()  # boxes with signs of the program itself while a value goes in
         self.before = []  # the screen in front of each key of the map: (which keys, the how manieth, the screen)
 
@@ -51,6 +51,7 @@ class Typist(Copy):
             if q["whenShown"] not in ends and any(q["whenShown"] in line for line in lines):
                 if self.answered[-3:] == [q["whenShown"]] * 3:
                     raise Stop(f"the question {q['whenShown']!r} does not go away")
+                self.asked_on.append((q["whenShown"], self.f))
                 for press in q["press"]:
                     self.do(press)
                 self.answered.append(q["whenShown"])
@@ -184,17 +185,38 @@ class Typist(Copy):
         self.play("leaveKeys")
         self.still(0.5)
 
+    def stays(self, values):
+        """What still stands there after the save. None: the form went away, and nothing new asks for anything. Else the words of the new
+        window, or nothing when it is the form itself or when it has no words that we may repeat."""
+        title = self.map.get("expectTitle")
+        if not title:
+            return None
+        form = self.lines()[title["row"]][title["col"] :].startswith(title["text"])
+        read = lambda b: self.brain("read_box", frame=self.f, table=self.s.table, rule=b)["shown"]
+        typed = all(read(b) == values.get(b["key"], "") for b in self.map["boxes"])
+        here = self.look()["here"]
+        known = [b["at"] for b in self.map["boxes"]] + self.map["maskedCells"]
+        asks = self.where(self.f, self.form, [])[0] in ("question", "answers")
+        if not form and not typed and not asks and (not here or here in known):
+            return None
+        if not here or here in known:
+            return ""
+        over = self.brain("title", frame=self.f, table=self.s.table, first=here, covered=[])["title"]
+        words = [" ".join(over["text"].split())] if over else []
+        return next((w for w, old, c in zip(words, self.brain("old", folder=self.s.home, table=self.s.table, texts=words)["old"], self.s.private.clean(words)) if not old and w == c and not self.has_typed(w)), "")
+
 
 def type_record(setup, map, values, out, check=False, loose=False):
     """One record in one copy. Says where it stopped, when it did. What is saved is not its business."""
     try:
         with Typist(setup, out, map) as c:
-            stop, open = None, None
+            stop, open, stays = None, None, None
             c.extra = []
             try:
                 c.open_form(check)
                 c.fill(values, loose)
                 c.save(explore=loose)
+                stays = c.stays(values)
             except (Stop, Stuck, Danger) as e:
                 c.note("stopped", why=str(e))
                 stop, open = str(e), e.open if isinstance(e, Asked) else None
@@ -202,10 +224,10 @@ def type_record(setup, map, values, out, check=False, loose=False):
                     open = ask.question("program", [], ["how to go on after this question"], words=e.asked)
             kept = c.keep()
             shown = {at: raw.decode(setup.table, "replace") for at, raw in c.shown.items()}
-            return dict(shown=shown, signs=sorted(c.signs), after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered,
+            return dict(shown=shown, signs=sorted(c.signs), asked_on=c.asked_on, stays=stays, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered,
                         sent=c.sent, before=c.before, at_box=c.at_box if stop else None, run=dict(steps=c.run, last=c.f))
     except (Gone, RuntimeError) as e:
-        return dict(shown={}, signs=[], after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, before=[], at_box=None, run=None)
+        return dict(shown={}, signs=[], asked_on=[], stays=None, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, before=[], at_box=None, run=None)
 
 
 def asks_for(steps):

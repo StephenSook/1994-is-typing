@@ -2,7 +2,7 @@
 //! knows. The words come from screens of proven records and from nowhere else.
 
 use super::{Frame, look::border, words};
-use contract::{FormMap, Key, KeyStep, OpenBy, Title};
+use contract::{FormMap, Key, KeyStep, OpenBy, QuestionLine, Title};
 use serde::{Deserialize, Serialize};
 use text::Table;
 
@@ -86,6 +86,42 @@ pub fn words(moment: &Moment, table: &Table) -> Words {
         list.sort_by_key(|w| std::cmp::Reverse(w.chars().count()));
     }
     got
+}
+
+/// The message line on which the program asks this, when it is one: on every screen the same words in the same place, and nothing else of
+/// the empty form is different, apart from the boxes. A question in a window has no line. `holes`: the boxes, the clocks and the dates.
+pub fn line(form: &Frame, on: &[Frame], cue: &str, holes: &[(u8, u8, u8)], table: &Table) -> Option<QuestionLine> {
+    let hole = |row: usize, col: usize| {
+        holes.iter().any(|&(r, c, n)| usize::from(r) == row && (usize::from(c)..usize::from(c) + usize::from(n)).contains(&col))
+    };
+    let one = |now: &Frame| {
+        if now.rows != form.rows {
+            return None;
+        }
+        let other = |row: usize| {
+            let (was, is) = (form.letters(table, row), now.letters(table, row));
+            (0..is.len()).filter(|&c| was[c] != is[c] && !hole(row, c)).collect::<Vec<_>>()
+        };
+        let mut rows = (0..now.rows).map(|r| (r, other(r))).filter(|(_, cells)| !cells.is_empty());
+        let (Some((row, cells)), None) = (rows.next(), rows.next()) else { return None };
+        let words = now.letters(table, row);
+        let begin = words.windows(cue.chars().count().max(1)).position(|w| w.iter().collect::<String>() == cue)?;
+        // It begins where the line begins to differ, at the first letter of that word, and goes on to the frame or to the edge.
+        let mut from = begin.min(cells[0]);
+        while from > 0 && words[from - 1] != ' ' && !border(words[from - 1]) && words[from] != ' ' {
+            from -= 1;
+        }
+        let from = (from..=begin).find(|&c| words[c] != ' ')?;
+        let to = (from..words.len()).find(|&c| border(words[c])).unwrap_or(words.len());
+        let all_in = cells.iter().all(|c| (from..to).contains(c) || words[*c] == ' ' && *c < from && form.letters(table, row)[*c] == ' ');
+        if !all_in || (from..to).any(|c| hole(row, c)) {
+            return None;
+        }
+        let text = words[from..to].iter().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+        text.contains(cue).then_some(QuestionLine { row: row as u8, col: from as u8, width: (to - from) as u8, text })
+    };
+    let first = one(on.first()?)?;
+    on.iter().all(|now| one(now).as_ref() == Some(&first)).then_some(first)
 }
 
 /// Is this text a place for something that only a person or a record knows, like `{code}`?

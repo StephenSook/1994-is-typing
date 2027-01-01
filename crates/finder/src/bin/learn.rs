@@ -136,6 +136,13 @@ enum Ask {
         moment: cue::Moment,
         table: String,
     },
+    Line {
+        form: look::Frame,
+        on: Vec<look::Frame>,
+        cue: String,
+        holes: Vec<(u8, u8, u8)>,
+        table: String,
+    },
     Ready {
         map: Box<FormMap>,
     },
@@ -331,6 +338,10 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
         Ask::Words { moment, table } => {
             moment.on.iter().chain(&moment.before).chain(&moment.gone).try_for_each(whole)?;
             serde_json::to_value(cue::words(&moment, &letters(&table)?))?
+        }
+        Ask::Line { form, on, cue, holes, table } => {
+            on.iter().chain([&form]).try_for_each(whole)?;
+            json!({ "line": cue::line(&form, &on, &cue, &holes, &letters(&table)?) })
         }
         Ask::Ready { map } => json!({ "why": cue::not_ready(&map) }),
         Ask::Build { seen, before, afters } => {
