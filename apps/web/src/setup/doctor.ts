@@ -11,7 +11,7 @@
 import type { Finding } from '../extras/fit/verdict';
 import type { Files, Rules } from '../learn/rules';
 import { compare, which, type Compared, type Known } from './known';
-import { base, dosName, hasForm, isBlank, isBroken, isMemo, program, shapeOf, tableName, UNLISTED, UNOPENED, wantsMemo, type Program, type Shape } from './shapes';
+import { base, dosName, hasForm, isBlank, isBroken, isMemo, isTable, program, shapeOf, tableName, UNLISTED, UNOPENED, wantsMemo, type Program, type Shape } from './shapes';
 
 /** What the old computer has for programs: 640 KB without our own printer helper. */
 export const TOP = 640 * 1024 - 16_880;
@@ -22,8 +22,8 @@ const kb = (bytes: number) => Math.ceil(bytes / 1024);
 const latin = new TextDecoder('latin1');
 /** Names of the makers of such keys, as they write them, and plain words for them. */
 export const KEY = /(?<![A-Za-z])(HASP|HARDLOCK|Hardlock|SENTINEL|SuperPro|SUPERPRO|DESkey|KEYLOK|[Dd]ongle|DONGLE|[Hh]ardware [Kk]ey|HARDWARE KEY)(?![A-Za-z])/;
-/** Only a program or a driver. A shop can have a table with such a name. */
-const KEY_FILE = /^(HASP|HARDLOCK|SENTINEL|KEYLOK)[^.]*\.(EXE|COM|SYS|VXD|DLL|386)$/i;
+/** The drivers of such keys, by their whole names. Any other file can begin with the same letters, like HASPAID.EXE. */
+const KEY_FILE = /^(HASPDOS\.SYS|HASPNT\.SYS|HASP95DL\.VXD|HASPVDD\.DLL|HARDLOCK\.(SYS|VXD)|SENTINEL\.(SYS|VXD|386)|SENTDOS\.SYS)$/i;
 /** The start of the unit CRT of Turbo Pascal 7: not ax, not dx, mov cx 55, div cx. On a fast computer the result has no room, and that is error 200. */
 const CRT = '\xf7\xd0\xf7\xd2\xb9\x37\x00\xf7\xf1';
 const SERIAL = /(?<![A-Za-z0-9.])COM[1-4](?![A-Za-z0-9])/i;
@@ -214,7 +214,8 @@ function bookOf(all: One[], states: Map<One, State>, sameName: Map<string, One[]
   say('twins', tables.filter((f) => placesOf.get(base(f.dos))!.size > 1));
   say('some', at('some'));
   say('opened', at('opened'), inFolders(at('opened')));
-  if (tables.every((f) => states.get(f) === 'some')) out.push({ point: 'files', when: 'other' });
+  // A table can have the name of a memo file. It was not checked, so nobody says that there is none.
+  if (tables.every((f) => states.get(f) === 'some') && !memos.some((f) => isTable(f.bytes))) out.push({ point: 'files', when: 'other' });
   return out;
 }
 
