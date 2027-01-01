@@ -33,12 +33,14 @@ fn whole_recorded_save_from_menu_to_verified() {
         }
     }
     let Action::ScreenVerified(seen) = w.until(&recorded(15217)) else { panic!("not verified") };
-    // The receipt of the recorded run was made by other code. It holds the same fields, asked and found.
+    // The receipt of the recorded run was made by other code. It holds the same fields, with what the file holds.
     let flow: serde_json::Value = serde_json::from_str(&file("packages/contract/recorded/flows/sccv-add-customer.json")).unwrap();
     let receipt = flow["value"].as_array().unwrap().last().unwrap()["receipt"]["fields"].as_array().unwrap().clone();
     assert_eq!(receipt.len(), seen.boxes.len());
     for (told, seen) in receipt.iter().zip(&seen.boxes) {
-        assert_eq!((told["key"].as_str(), told["asked"].as_str()), (Some(seen.key.as_str()), Some(seen.shown.as_str())));
+        assert_eq!((told["key"].as_str(), told["found"].as_str()), (Some(seen.key.as_str()), Some(seen.shown.as_str())));
+        // Nobody asks for the number that the program itself picks, so a receipt may leave that one out. Every other box was asked for.
+        assert!(told["asked"] == told["found"] || (seen.key == "code" && told.get("asked").is_none()), "{told}");
     }
 }
 
