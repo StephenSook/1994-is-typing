@@ -381,7 +381,7 @@ class PromiseTest {
             var sends = 0
             answers["add_job"] = { if (sends++ == 0) throw OFFLINE else Reply(409, "{}") }
             val line = line()
-            line.post(entry()); settle(1500)
+            line.post(entry()); settle(600)
             answers["read_job"] = { throw OFFLINE }
             settle(3000)
             assertEquals(2, sends)
@@ -533,7 +533,7 @@ class PromiseTest {
         answers["read_job"] = { say(saved().with { copy(rev = 1) }) }
         line.read(entry().id)
         assertEquals("the control: the answer is known", JobState.Saved, line.news.value.answers[entry().id]?.state)
-        assertNotEquals("its receipt is from after the book that this phone knows", Say.Saved, line.says())
+        assertEquals("its receipt is from after the book that this phone knows, and that says nothing about it", Say.Saved, line.says())
         answers["read_job"] = { throw OFFLINE }
         book(2, 2); settle()
         assertTrue("the book went on, and this entry can have been taken back in it", line.says() != Say.Saved)

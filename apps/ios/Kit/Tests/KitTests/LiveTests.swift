@@ -47,8 +47,7 @@ import Testing
   @Test func validates_every_message_and_requests_a_full_screen_for_a_missing_frame() async {
     let live = await open(), s = seen.sockets[0]
     s.say(Self.snapshot)
-    var bad = Self.saved.at(2)
-    bad = bad.withJob { $0.job.receipt = nil }
+    let bad = Self.saved.at(2).withJob { $0.job.queuePosition = 3 }
     // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
     s.say(bad)
     #expect(state(live) == .unsure && !live.page.needSnapshot)
@@ -119,7 +118,7 @@ import Testing
     s.say(Self.saved.at(6))
     s.say(Self.saved.at(7))
     #expect(live.page.needSnapshot && s.sent == [Self.ask] && s.closed == 0)
-    let wait = timers.last(5)
+    let wait = timers.last(8)
     s.say(Self.snapshot.at(8))
     #expect(!live.page.needSnapshot && wait.cancelled)
   }
@@ -127,7 +126,7 @@ import Testing
     let live = await open(), s = seen.sockets[0]
     s.say(Self.snapshot)
     s.say(Self.saved.at(6))
-    await timers.last(5).run()
+    await timers.last(8).run()
     #expect(s.closed == 1)
     live.close()
   }
@@ -179,35 +178,45 @@ import Testing
     _ = await open(source)
     #expect(seen.sockets.isEmpty && timers.all.isEmpty)
   }
-  @Test func says_every_20_seconds_that_somebody_is_looking() async {
+  @Test func says_every_10_seconds_that_somebody_is_looking() async {
     _ = await open()
     let s = seen.sockets[0]
-    #expect(!timers.all.contains { $0.seconds == 20 })
+    #expect(!timers.all.contains { $0.seconds == 10 })
     s.say(Self.snapshot)
     s.sent = []
     for n in 1...3 {
-      timers.now = Self.end - 90 + Double(n * 20)
-      await timers.last(20).run()
+      timers.now = Self.end - 90 + Double(n * 10)
+      await timers.last(10).run()
       #expect(s.sent.count { $0 == Self.here } == n)
       s.say(Recorded.event("here").at(1 + n))
     }
     #expect(seen.sockets.count == 1)
   }
-  @Test func treats_45_silent_seconds_as_a_lost_machine() async {
+  @Test func treats_25_silent_seconds_as_a_lost_machine() async {
     let live = await open()
     seen.sockets[0].say(Self.snapshot)
-    timers.now = Self.end - 90 + 46
-    await timers.last(20).run()
+    timers.now = Self.end - 90 + 26
+    await timers.last(10).run()
     #expect(seen.sockets[0].closed == 1 && live.page.needSnapshot)
     await timers.all.last!.run()
     #expect(seen.sockets.count == 2)
   }
+  @Test func the_silence_is_counted_from_the_last_word_and_not_from_the_last_turn_to_speak() async {
+    _ = await open()
+    let s = seen.sockets[0]
+    s.say(Self.snapshot)
+    for _ in 1...2 { timers.now += 10; await timers.last(10).run() }
+    #expect(timers.all.last!.seconds == 5 && s.closed == 0)
+    timers.now += 5
+    await timers.all.last!.run()
+    #expect(s.closed == 1)
+  }
   @Test func the_clock_on_the_wall_does_not_hide_a_lost_machine() async {
     let live = await open()
     seen.sockets[0].say(Self.snapshot)
-    timers.now += 46
+    timers.now += 26
     timers.moved = -3600
-    await timers.last(20).run()
+    await timers.last(10).run()
     #expect(seen.sockets[0].closed == 1 && live.page.needSnapshot)
   }
   @Test func a_hidden_app_says_nothing_does_not_wake_the_machine_and_comes_back_when_somebody_looks() async {
@@ -215,7 +224,7 @@ import Testing
     s.say(Self.snapshot)
     await live.look(false)
     s.sent = []
-    await timers.last(20).run()
+    await timers.last(10).run()
     #expect(s.sent.isEmpty)
     s.onClose?() // AWS cuts it after a minute
     await timers.all.last!.run()
@@ -259,7 +268,7 @@ import Testing
     await live.look(false)
     timers.now += 30
     await live.look(true)
-    await timers.last(5).run()
+    await timers.last(8).run()
     #expect(s.closed == 1 && live.page.needSnapshot)
   }
 }

@@ -22,6 +22,7 @@ import typing1994.logic.Ears
 import typing1994.logic.Http
 import typing1994.contract.LONGEST_ANSWER
 import typing1994.logic.Reply
+import typing1994.logic.Times
 import typing1994.logic.Wire
 import typing1994.logic.Wires
 
@@ -39,7 +40,7 @@ private class Once(text: String) : RequestBody() {
 /** scope runs on the main thread, and so does everything that the socket says. */
 class Net(private val scope: CoroutineScope) : Http, Wires {
     // Following a redirect could carry the key of the shop to another server.
-    private val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
+    private val client = OkHttpClient.Builder().callTimeout(Times.QUESTION_LIMIT, TimeUnit.MILLISECONDS).followRedirects(false).followSslRedirects(false).build()
     private val sockets = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build()
 
     override suspend fun call(method: String, url: String, headers: Map<String, String>, body: String?): Reply = suspendCancellableCoroutine { waiting ->

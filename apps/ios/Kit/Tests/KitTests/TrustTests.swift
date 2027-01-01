@@ -53,8 +53,8 @@ private let invitation = "abcd-1234"
     func said(_ id: String) -> Status.Name { station.said(id).status.name }
     /// Runs the timer that waits to send again.
     func again() async {
-      await until { self.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
-      if let timer = world.timers.all.last(where: { !$0.cancelled && $0.seconds == 1 }) { timer.cancelled = true; await timer.run() }
+      await until { self.world.timers.all.contains { !$0.cancelled && $0.seconds == 0.5 } }
+      if let timer = world.timers.all.last(where: { !$0.cancelled && $0.seconds == 0.5 }) { timer.cancelled = true; await timer.run() }
     }
     /// The answer of a machine that typed exactly this entry.
     func good(_ id: String, version: Int = 4, rev: Int = 41) -> JobInSnapshot {
@@ -175,11 +175,11 @@ private let invitation = "abcd-1234"
       return (Data("{}".utf8), status)
     }
     let (_, id) = try await two.open()
-    await until { times == 1 && two.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
+    await until { times == 1 && two.world.timers.all.contains { !$0.cancelled && $0.seconds == 0.5 } }
     // First it is asked about, and the shop does not know the number. Then it goes out again.
     await two.again()
-    await until { two.world.timers.all.contains { !$0.cancelled && $0.seconds == 2 } }
-    if let timer = two.world.timers.all.last(where: { !$0.cancelled && $0.seconds == 2 }) { timer.cancelled = true; await timer.run() }
+    await until { two.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
+    if let timer = two.world.timers.all.last(where: { !$0.cancelled && $0.seconds == 1 }) { timer.cancelled = true; await timer.run() }
     await until { times == 2 }
     try await Task.sleep(for: .milliseconds(20))
     #expect(times == 2 && two.said(id) != .dropped)

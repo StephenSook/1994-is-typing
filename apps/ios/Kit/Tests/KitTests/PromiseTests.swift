@@ -575,7 +575,7 @@ import Testing
     two.world.jobs[id] = two.good(id, rev: 1)
     try await two.station.read(id)
     #expect(two.station.answers[id]?.state == .saved, "the control")
-    #expect(two.said(id) != .saved, "its receipt is from after the book that this phone knows")
+    #expect(two.said(id) == .saved, "its receipt is from after the book that this phone knows, and that says nothing about it")
     two.instead["read_job"] = { _ in throw URLError(.timedOut) }
     snapshot(2, 2)
     #expect(two.said(id) != .saved, "the book went on, and this entry can have been taken back in it")

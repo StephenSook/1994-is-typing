@@ -156,14 +156,13 @@ public enum Outcome: Sendable {
     return nil
   }
 
-  /// The wait after the last failure. It grows to a minute.
-  public var pause: TimeInterval { Self.pause(failures) }
-  private static func pause(_ failures: Int) -> TimeInterval { min(60, pow(2, Double(max(0, failures - 1)))) }
+  /// The wait after the last failure.
+  public var pause: TimeInterval { Times.wait(after: failures) }
 
   /// The shop answered, and nobody can read what it says about this one. It stays an open question, and it never goes out again because of that.
   private func putAside(_ place: Int64) {
     unclear[place, default: 0] += 1
-    aside[place] = later(Self.pause(unclear[place]!)) { [weak self] in
+    aside[place] = later(Times.wait(after: unclear[place]!)) { [weak self] in
       self?.aside[place] = nil
       await self?.drain()
     }

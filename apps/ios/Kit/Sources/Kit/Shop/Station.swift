@@ -277,8 +277,8 @@ public struct Found: Sendable, Equatable, Identifiable {
       onError(error)
       if let status = (error as? ServerError)?.status, [401, 403, 404, 410].contains(status), shop != nil { return end() }
       link = .lost
-      later(min(30, pow(2, Double(failures)))) { [weak self] in await self?.start() }
       failures += 1
+      later(Times.wait(after: failures)) { [weak self] in await self?.start() }
     }
   }
 
@@ -1188,7 +1188,7 @@ public struct Found: Sendable, Equatable, Identifiable {
       // Two different things were said under this version, perhaps before the app was closed. Only a higher one can settle it.
       if [entry?.mark, page?.proofs.marks[id]].contains(where: { $0?.torn == true && $0?.version == live.stateVersion }) { return .now(Page.neither(live)) }
       let job = live.believed(for: entry)
-      let open = live.state == .saved && live.proof(for: entry, head: page?.headRev) == .open
+      let open = live.state == .saved && live.proof(for: entry) == .open
       // A book that this phone has not seen can have undone it.
       if open || job.state == .saved && (page?.needSnapshot != false || link == .ended || gone[id] != nil) { return .before(job, entry?.lastAt ?? clock.now()) }
       return .now(job)

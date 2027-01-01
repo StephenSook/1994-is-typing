@@ -138,21 +138,20 @@ class SameTest {
             "another kind" to saved().with { copy(kind = JobKind.Undo) },
             "another kind of both" to saved().copy(kind = JobKind.Undo).with { copy(kind = JobKind.Undo) },
             "a practice copy" to saved().with { copy(place = Place.Practice) },
-            "after the head" to saved().with { copy(rev = 99) },
         )
         for ((why, job) in wrong) {
             keep.clear(); server()
             val line = line()
             line.post(entry()); settle()
             picture(1, 41)
-            // The contract lets no event with the receipt of another entry or from after the head through, and the client no such answer.
+            // The contract lets no event with the receipt of another entry through, and the client no such answer.
             // So what can come, comes over both ways.
-            when (why) { "another entry", "another kind", "another kind of both" -> refused(2, job); "after the head" -> Unit; else -> news(2, job) }
+            when (why) { "another entry", "another kind", "another kind of both" -> refused(2, job); else -> news(2, job) }
             answers["read_job"] = { say(job) }
             try { line.read(entry().id) } catch (_: Exception) { }
             settle()
             // An entry with a receipt that the contract refuses, or of another kind, is an entry that nobody can tell of, and at once. The
-            // other two say nothing about it, and the shop is asked again.
+            // other one says nothing about it, and the shop is asked again.
             // An undo that nobody can read can have changed other entries, so the whole book is asked about again.
             val word = when (why) {
                 "another entry", "another kind" -> JobState.Unsure to Say.Unsure
@@ -163,12 +162,10 @@ class SameTest {
             assertEquals("the lock screen: $why", word.first, next(LockCard(entry().id, JobState.Waiting, 0), line.news.value)?.state)
             assertNotEquals("the list: $why", JobState.Saved, line.news.value.job(entry().id)?.state)
             assertNotEquals("the lock screen: $why", JobState.Saved, next(LockCard(entry().id, JobState.Waiting, 0), line.news.value)?.state)
-            if (why != "after the head") {
-                assertNotEquals("the lock screen from a push: $why", JobState.Saved, next(LockCard(entry().id, JobState.Waiting, 0), JobSaid(shop.shopId, 1, 9, "job", job.id, job.kind, job.state, job.stateVersion, headRev = 41, receipt = job.receipt), entry())?.state)
-                assertNotEquals("the disk: $why", JobState.Saved, line().news.value.mine.single().last?.state)
-                ends(line)
-                assertNotEquals("the history: $why", JobState.Saved, line.news.value.said(entry().id).before)
-            }
+            assertNotEquals("the lock screen from a push: $why", JobState.Saved, next(LockCard(entry().id, JobState.Waiting, 0), JobSaid(shop.shopId, 1, 9, "job", job.id, job.kind, job.state, job.stateVersion, headRev = 41, receipt = job.receipt), entry())?.state)
+            assertNotEquals("the disk: $why", JobState.Saved, line().news.value.mine.single().last?.state)
+            ends(line)
+            assertNotEquals("the history: $why", JobState.Saved, line.news.value.said(entry().id).before)
             line.close()
         }
     }
@@ -180,7 +177,7 @@ class SameTest {
         server()
         answers["add_job"] = { throw OFFLINE }
         val line = line()
-        line.post(entry()); settle(1500)
+        line.post(entry()); settle(600)
         assertEquals("the control", mapOf(entry().id to Step.Again), line.news.value.line)
         return line
     }
@@ -222,7 +219,7 @@ class SameTest {
         }
         assertEquals("the control", Step.Sent, line.news.value.line[entry().id])
         check("no answer")
-        settle(1500)
+        settle(600)
         assertEquals("the control", Step.Again, line.news.value.line[entry().id])
         check("while it waits to go again")
         line.setOnline(false)

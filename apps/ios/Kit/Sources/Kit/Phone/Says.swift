@@ -72,7 +72,7 @@ public func says(_ page: Page, _ id: String, _ phone: PhoneState = PhoneState())
   case .undone: return status(.undone)
   case .dropped: return status(.dropped)
   }
-  guard !page.needSnapshot, let receipt = job.receipt, job.id == id, job.proof(for: nil, head: page.headRev, place: phone.mode) == .good else { return status(.refreshing) }
+  guard !page.needSnapshot, let receipt = job.receipt, job.id == id, job.proof(for: nil, place: phone.mode) == .good else { return status(.refreshing) }
   switch phone.mode {
   // The app has no practice copy, so it can never have stored one. It never says saved for it.
   case .practice: return status(.practice)

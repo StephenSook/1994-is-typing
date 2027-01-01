@@ -88,6 +88,8 @@ typealias Vals = Map<String, String>
     val id: String, val kind: JobKind, val state: JobState, val stateVersion: Long, val queuePosition: Int? = null, val reason: String? = null, val receipt: ReceiptView? = null,
     /** The receipt did not fit into the message. So nobody can tell what is in the file, and no part of the app says Saved or Undone over it. */
     val receiptTooLarge: Boolean? = null,
+    /** The entry that an undo takes back, also where the receipt is not there. */
+    val targetJobId: String? = null,
     /** Nobody could read what the machine said of it last. This app puts it there, and it goes into no message and onto no disk. */
     @Transient val unread: Boolean = false,
     /** The rights of this person when this was said, and if two different things were said under one version. This app puts both there. 0 = nobody knows. */
@@ -108,9 +110,9 @@ typealias Vals = Map<String, String>
  */
 @Serializable data class JobAnswer(
     val shopId: String, val rightsVersion: Long, val draftId: String? = null, val id: String, val kind: JobKind, val state: JobState, val stateVersion: Long,
-    val queuePosition: Int? = null, val reason: String? = null, val receipt: ReceiptView? = null, val receiptTooLarge: Boolean? = null,
+    val queuePosition: Int? = null, val reason: String? = null, val receipt: ReceiptView? = null, val receiptTooLarge: Boolean? = null, val targetJobId: String? = null,
 ) {
-    val job get() = JobInSnapshot(id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge, rights = rightsVersion)
+    val job get() = JobInSnapshot(id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge, targetJobId, rights = rightsVersion)
 }
 
 /** Everything the machine tells a phone. */
@@ -127,11 +129,12 @@ typealias Vals = Map<String, String>
 @Serializable data class BoxSaid(override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val jobId: String, val key: String, val phase: BoxPhase) : LiveEvent
 @Serializable data class JobSaid(
     override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val id: String, val kind: JobKind, val state: JobState, val stateVersion: Long, val headRev: Long,
-    val queuePosition: Int? = null, val reason: String? = null, val receipt: ReceiptView? = null, val receiptTooLarge: Boolean? = null, @Transient val unread: Boolean = false,
+    val queuePosition: Int? = null, val reason: String? = null, val receipt: ReceiptView? = null, val receiptTooLarge: Boolean? = null, val targetJobId: String? = null,
+    @Transient val unread: Boolean = false,
     /** Of an entry that could only be read in part. */
     @Transient val named: JobState? = null, @Transient val torn: Boolean = false,
 ) : LiveEvent {
-    val job get() = JobInSnapshot(id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge, unread, torn = torn, named = named)
+    val job get() = JobInSnapshot(id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge, targetJobId, unread, torn = torn, named = named)
 }
 @Serializable data class RecordSaid(
     override val shopId: String, override val fence: Long, override val seq: Long, val t: String, val op: String, val rev: Long, val formId: String,

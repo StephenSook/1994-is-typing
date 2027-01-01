@@ -10,8 +10,6 @@ import Foundation
 }
 
 @MainActor public final class Live {
-  /// AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there.
-  public static let hereEvery: TimeInterval = 20, lostAfter: TimeInterval = 45
   /// After a longer absence what was known is old, also when the socket still looks well.
   static let shortLook: TimeInterval = 5
 
@@ -84,7 +82,7 @@ import Foundation
       self.retry()
     }
     schedule(remaining - min(30, remaining / 2))
-    cancelConnect = clock.later(8) { [weak self, weak current] in
+    cancelConnect = clock.later(Times.pictureLimit) { [weak self, weak current] in
       guard let self, let current, self.socket === current, self.cancelConnect != nil else { return }
       self.retry()
     }
@@ -183,7 +181,7 @@ import Foundation
   private func askSnapshot() {
     guard cancelAsk == nil, send(.need_snapshot) else { return }
     let id = generation
-    cancelAsk = clock.later(5) { [weak self] in
+    cancelAsk = clock.later(Times.pictureLimit) { [weak self] in
       guard let self, id == self.generation, !self.closed else { return }
       self.retry()
     }
@@ -191,10 +189,11 @@ import Foundation
 
   private func sayHere() {
     cancelHere?()
-    let id = generation
-    cancelHere = clock.later(Self.hereEvery) { [weak self] in
+    let id = generation, silent = clock.steady() - heardAt
+    // The silence can be over its limit before the next turn to speak.
+    cancelHere = clock.later(min(Times.hereEvery, max(0, Times.lostAfter - silent))) { [weak self] in
       guard let self, id == self.generation, !self.closed else { return }
-      if self.clock.steady() - self.heardAt > Self.lostAfter { return self.retry() }
+      if self.clock.steady() - self.heardAt >= Times.lostAfter { return self.retry() }
       if !self.seen || self.send(.here) { self.sayHere() }
     }
   }
@@ -226,8 +225,8 @@ import Foundation
     disconnect()
     update(page.reconnected())
     if closed { return }
-    schedule(min(30, 0.5 * pow(2, Double(failures))))
     failures += 1
+    schedule(Times.wait(after: failures))
   }
 }
 

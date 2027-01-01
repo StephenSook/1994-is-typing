@@ -8,18 +8,17 @@ enum Proof: Sendable {
   case good
   /// It speaks against the words that were sent. Nobody can say what is in the book.
   case bad
-  /// There is none yet: the receipt is not there, it is about something else, or it is from after the book that this phone has seen.
+  /// There is none yet: the receipt is not there, or it is about something else.
   case open
 }
 
 extension JobInSnapshot {
-  /// Whose job, which kind, which place, which revision, and every box. `entry` = what this phone sent, nil for a job that is not its own.
-  /// `head` = the revision of the book in the picture of now, nil for what is kept and only shown with its time.
-  func proof(for entry: Entry?, head: Int? = nil, place: Place = .cloud, form: Form = .sccvCustomer) -> Proof {
+  /// Whose job, which kind, which place, and every box. `entry` = what this phone sent, nil for a job that is not its own.
+  /// The newest book that this phone was told about says nothing about it.
+  func proof(for entry: Entry?, place: Place = .cloud, form: Form = .sccvCustomer) -> Proof {
     guard let receipt, receipt.jobId == id, receipt.kind == kind, receipt.place == place else { return .open }
     if let entry, entry.id != id || entry.kind != kind { return .bad }
     guard receipt.agrees(with: entry, form) else { return .bad }
-    if let head, receipt.rev > head { return .open }
     return .good
   }
 

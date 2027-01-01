@@ -36,7 +36,7 @@ class LockScreenTest {
     @Test fun `anything that is not the contract is no push`() {
         assertNull(pushed("{"))
         assertNull(pushed("""{"state":"saved"}"""))
-        assertNull(pushed(Recorded.value("bad/saved-event-without-receipt").toString()))
+        assertNull(pushed(Recorded.value("bad/saved-after-the-head").toString()))
         assertNull("a screen never comes by push", pushed(Recorded.value("events/screen-full").toString()))
     }
 

@@ -267,13 +267,12 @@ class Outbox(
 
     private fun retryLater() {
         if (!online || closed) return
-        val ms = wait(failures++)
+        val ms = Times.waitAfter(++failures)
         pause = scope.launch { delay(ms); pause = null; drain() }
     }
-    private fun wait(failures: Int) = minOf(60_000L, 1000L shl minOf(failures, 6))
     private fun putAside(n: Long) {
         val times = unclear.merge(n, 1, Int::plus)!!
-        aside[n] = scope.launch { delay(wait(times - 1)); aside -= n; drain() }
+        aside[n] = scope.launch { delay(Times.waitAfter(times)); aside -= n; drain() }
     }
 
     /** The network came or went, or somebody wants it now. A pause ends in both cases. */

@@ -54,7 +54,7 @@ fun says(page: Page, id: String, phone: Phone = Phone()): Status {
     if (job.state == JobState.Waiting) return status(Say.Waiting).copy(position = job.queuePosition!! + 1L)
     if (job.state != JobState.Saved) return status(Say.valueOf(job.state.name))
     val receipt = job.receipt
-    if (page.needSnapshot || receipt == null || job.id != id || job.proof(null, page.headRev, phone.mode) != Proof.Good) return status(Say.Refreshing)
+    if (page.needSnapshot || receipt == null || job.id != id || job.proof(null, phone.mode) != Proof.Good) return status(Say.Refreshing)
     return when (phone.mode) {
         Place.Practice -> status(if (phone.storedJobId == id) Say.SavedInBrowser else Say.Practice)
         Place.OldPc -> status(Say.ReadBack)

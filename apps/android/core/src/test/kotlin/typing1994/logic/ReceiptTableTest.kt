@@ -66,17 +66,15 @@ class ReceiptTableTest {
             val without = case["formWithout"]?.jsonArray?.map { it.jsonPrimitive.content }
             if (hides != null || without != null) {
                 val form = CUSTOMER.copy(fields = CUSTOMER.fields.filter { it.key !in without.orEmpty() }.map { f -> f.copy(hiddenFor = hides?.get(f.key)?.let { Contract.json.decodeFromJsonElement<List<Role>>(it) } ?: f.hiddenFor) })
-                return@flatMap listOf("the rule" to (job.state == JobState.Saved && job.proof(entry, head, form = form) == Proof.Good == saved)).wrong()
+                return@flatMap listOf("the rule" to (job.state == JobState.Saved && job.proof(entry, form = form) == Proof.Good == saved)).wrong()
             }
             val now = Now(Link.Open, shopId = "s", page = Page("s", headRev = head, jobs = mapOf(job.id to job), power = Power.On, needSnapshot = false), mine = listOfNotNull(entry))
             if (entry == null) return@flatMap listOf("the list" to (now.job(job.id)?.state == JobState.Saved == saved)).wrong()
-            // What is kept is shown with its time, so there a book that this phone has not seen yet is no reason.
-            val kept = saved || job.state == JobState.Saved && job.receipt!!.rev > now.page!!.headRev
             listOf(
                 "the form" to (now.said(job.id).status.say == Say.Saved == saved),
                 "the list" to (now.job(job.id)?.state == JobState.Saved == saved),
                 "the lock screen" to (next(LockCard(job.id, JobState.Waiting, 0), now)?.state == JobState.Saved == saved),
-                "what is kept" to (entry.heard(job, 1).last?.state == JobState.Saved == kept),
+                "what is kept" to (entry.heard(job, 1).last?.state == JobState.Saved == saved),
             ).wrong()
         }
         assertEquals("", wrong.joinToString("\n"))

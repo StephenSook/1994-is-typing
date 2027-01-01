@@ -10,21 +10,20 @@ enum class Proof {
     Good,
     /** It speaks against the words that were sent. Nobody can say what is in the book. */
     Bad,
-    /** There is none yet: the receipt is not there, it is about something else, or it is from after the book that this phone has seen. */
+    /** There is none yet: the receipt is not there, or it is about something else. */
     Open,
 }
 
 /**
- * Whose job, which kind, which place, which revision, and every box. entry = what this phone sent, null for a job that is not its own.
- * head = the revision of the book in the picture of now, null for what is kept and only shown with its time.
+ * Whose job, which kind, which place, and every box. entry = what this phone sent, null for a job that is not its own.
+ * The newest book that this phone was told about says nothing about it.
  */
-fun JobInSnapshot.proof(entry: Mine?, head: Long? = null, at: Place = Place.Cloud, form: Form = CUSTOMER): Proof {
+fun JobInSnapshot.proof(entry: Mine?, at: Place = Place.Cloud, form: Form = CUSTOMER): Proof {
     val r = receipt
     return when {
         r == null || r.jobId != id || r.kind != kind || r.place != at -> Proof.Open
         entry != null && (entry.id != id || entry.kind != kind) -> Proof.Bad
         !agrees(r, entry, form) -> Proof.Bad
-        head != null && r.rev > head -> Proof.Open
         else -> Proof.Good
     }
 }

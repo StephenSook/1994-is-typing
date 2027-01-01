@@ -15,9 +15,6 @@ interface Ears { fun message(text: String); fun gone() }
 /** Opens a socket. Its ears must be called on the same thread as everything else here. */
 fun interface Wires { fun open(url: String, protocols: List<String>, ears: Ears): Wire }
 
-/** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
-private const val HERE_EVERY = 20_000L
-private const val LOST_AFTER = 45_000L
 /** After a longer absence what was known is old, also when the socket still looks well. */
 private const val SHORT_LOOK = 5_000L
 
@@ -92,7 +89,7 @@ class Live(
     private fun again() {
         disconnect()
         update(reconnect(page))
-        if (!closed) schedule(minOf(30_000L, 500L shl minOf(failures++, 6)))
+        if (!closed) schedule(Times.waitAfter(++failures))
     }
 
     private fun schedule(ms: Long) { retry = later(ms) { open() } }
@@ -106,9 +103,10 @@ class Live(
 
     private fun sayHere() {
         here?.cancel()
-        here = later(HERE_EVERY) {
+        // The silence can be over its limit before the next turn to speak.
+        here = later((Times.LOST_AFTER - (steady() - heardAt)).coerceIn(0, Times.HERE_EVERY)) {
             when {
-                steady() - heardAt > LOST_AFTER -> again()
+                steady() - heardAt >= Times.LOST_AFTER -> again()
                 !seen() || send(ClientMessage("here")) -> sayHere()
             }
         }
@@ -129,7 +127,7 @@ class Live(
 
     private fun askSnapshot() {
         if (ask != null || !send(ClientMessage("need_snapshot"))) return
-        ask = later(5000) { again() }
+        ask = later(Times.PICTURE_LIMIT) { again() }
     }
 
     private fun message(from: Wire, text: String) {
@@ -203,7 +201,7 @@ class Live(
         })
         wire = current
         schedule(remaining - minOf(30_000, remaining / 2))
-        firstSnapshot = later(8000) { if (wire === current) again() }
+        firstSnapshot = later(Times.PICTURE_LIMIT) { if (wire === current) again() }
     }
 
     fun close() { closed = true; disconnect() }

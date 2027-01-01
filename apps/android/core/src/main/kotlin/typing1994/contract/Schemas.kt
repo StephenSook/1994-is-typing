@@ -228,23 +228,25 @@ private val recordRowRule = shape("rev" to count, "formId" to id, "key" to some,
 private val power = one("on", "stop_asked", "stopped", "starting")
 private val cursor = row(whole(0, 49), whole(0, 79))
 private val jobParts = arrayOf<Pair<String, Any>>(
-    "id" to uuid, "kind" to jobKind, "state" to jobState, "stateVersion" to fromOne, "queuePosition" to maybe(count), "reason" to maybe(reason), "receipt" to maybe(receiptViewRule), "receiptTooLarge" to maybe(onlyTrue),
+    "id" to uuid, "kind" to jobKind, "state" to jobState, "stateVersion" to fromOne, "queuePosition" to maybe(count), "reason" to maybe(reason), "receipt" to maybe(receiptViewRule), "receiptTooLarge" to maybe(onlyTrue), "targetJobId" to maybe(uuid),
 )
 /** Nothing is decided yet. Such an entry carries no receipt and no value, so a picture has room for all of them. */
 private val OPEN = setOf("waiting", "typing", "checking")
-/** The one list of what a job carries in each state, for a picture, an answer and a message. docs/plan/CONTRACT.md, "What a state carries". */
+/** The one list of what a job carries in each state, for a picture, an answer and a message. Only an answer proves, so only that one asks for the receipt of a saved job. docs/plan/CONTRACT.md, "What a state carries". */
 private fun Rule.ofJob() = and { j, wrong ->
     val state = j.say("state")
     if ((state == "waiting") != ("queuePosition" in j)) wrong("queuePosition", "a waiting job, and no other one, has its place in line")
     if (state == "saved" && "reason" in j) wrong("reason", "nothing went wrong, so there is no reason")
-    if (state == "saved" && "receipt" !in j && "receiptTooLarge" !in j) wrong("receipt", "saved needs its receipt")
     if (state in OPEN && "receipt" in j) wrong("receipt", "an open job has no receipt")
     if ("receiptTooLarge" in j && ("receipt" in j || state in OPEN)) wrong("receiptTooLarge", "it has its receipt, or the receipt was too large")
     val r = j["receipt"]?.jsonObject
     if (r != null && (r.say("jobId") != j.say("id") || r.say("kind") != j.say("kind"))) wrong("receipt", "the receipt of another job or kind")
+    if ("targetJobId" in j && (j.say("kind") != "undo" || r != null && r["targetJobId"] != j["targetJobId"])) wrong("targetJobId", "only an undo has a target, and it has one")
 }
 internal val JOB_IN_SNAPSHOT = shape(*jobParts).ofJob()
-private val jobAnswerRule = shape(*jobParts, "shopId" to uuid, "rightsVersion" to fromOne, "draftId" to maybe(uuid)).ofJob()
+private val jobAnswerRule = shape(*jobParts, "shopId" to uuid, "rightsVersion" to fromOne, "draftId" to maybe(uuid)).ofJob().and { j, wrong ->
+    if (j.say("state") == "saved" && "receipt" !in j && "receiptTooLarge" !in j) wrong("receipt", "saved needs its receipt")
+}
 
 private fun event(t: String, vararg more: Pair<String, Any>) = shape("shopId" to uuid, "fence" to fromOne, "seq" to fromOne, "t" to one(t), *more)
 private val keyboard = arrayOf("holder" to one("person"), "until" to moment)

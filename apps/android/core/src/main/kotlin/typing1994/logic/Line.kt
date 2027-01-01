@@ -94,7 +94,7 @@ data class Now(
             // Two different things were said under this version, perhaps before the app was closed. Only a higher one can settle it.
             if (listOf(entry?.mark, page?.proofs?.marks?.get(id)).any { it?.torn == true && it.version == live.stateVersion }) return Present(neither(live))
             val job = live.believed(entry)
-            val open = live.state == JobState.Saved && live.proof(entry, page?.headRev) == Proof.Open
+            val open = live.state == JobState.Saved && live.proof(entry) == Proof.Open
             // A book that this phone has not seen can have undone it.
             return if (open || job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended || id in gone)) Past(job, entry?.lastAt) else Present(job)
         }
@@ -545,7 +545,7 @@ class Line(
             Unit.ifStill(asked)
             if (live != null) return // It is in the shop. What could not be written now is tried again with the next look.
             state.update { it.copy(link = Link.Lost) }
-            later(minOf(30_000L, 1000L shl minOf(failures++, 5))) { begin() }
+            later(Times.waitAfter(++failures)) { begin() }
         }
     }
 

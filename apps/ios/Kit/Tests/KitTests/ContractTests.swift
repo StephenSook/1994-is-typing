@@ -15,8 +15,8 @@ import Testing
 
   /// The number of files on the disk, so that an empty walk can never pass.
   @Test func every_file_and_every_schema_is_walked() throws {
-    #expect(Recorded.good.count >= 96)
-    #expect(Recorded.bad.count >= 35)
+    #expect(Recorded.good.count >= 130)
+    #expect(Recorded.bad.count >= 100)
     #expect(Set(Recorded.good.map(\.schema)) == Set(Schemas.all.keys))
     let source = try String(contentsOf: Recorded.repo.appending(path: "packages/contract/src/index.ts"), encoding: .utf8)
     let list = try #require(source.firstMatch(of: /SCHEMAS = \{([^}]*)\}/)).1
@@ -83,12 +83,23 @@ import Testing
     }
   }
   @Test func the_list_of_odd_cases_is_whole() {
-    #expect(Odd.all.count >= 427)
+    #expect(Odd.all.count >= 436)
     #expect(Odd.all.allSatisfy { Schemas.all[$0.schema] != nil })
   }
   @Test(arguments: Odd.all) func every_odd_case_gets_the_answer_that_stands_in_the_file(_ odd: Odd) throws {
     let read = try #require(Schemas.all[odd.schema]), data = try Contract.write(odd.value)
     #expect(((try? read(data)) != nil) == odd.good)
+  }
+
+  /// The times that all clients share. A new one in the file has to come into this app too.
+  @Test func the_times_are_those_of_the_file() throws {
+    let file = Recorded.repo.appending(path: "packages/contract/clocks.json")
+    #expect(try JSONDecoder().decode([String: Double].self, from: Data(contentsOf: file)) == [
+      "hereEvery": Times.hereEvery, "lostAfter": Times.lostAfter, "askTheRightAfter": Times.askTheRightAfter, "hideValuesAfter": Times.hideValuesAfter,
+      "questionLimit": Times.questionLimit, "pictureLimit": Times.pictureLimit, "askOpenEntriesEvery": Times.askOpenEntriesEvery,
+      "firstWait": Times.firstWait, "longestWait": Times.longestWait,
+    ])
+    #expect((1...9).map { Times.wait(after: $0) } == [0.5, 1, 2, 4, 8, 16, 30, 30, 30])
   }
 
   @Test func null_is_not_the_same_as_missing() throws {

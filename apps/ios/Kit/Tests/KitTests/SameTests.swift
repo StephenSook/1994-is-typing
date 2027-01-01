@@ -93,7 +93,7 @@ import Testing
     #expect(other.believed(for: change).state == .unsure, "another record")
   }
 
-  @Test(arguments: ["another entry", "another kind", "another kind of both", "a practice copy", "after the head"])
+  @Test(arguments: ["another entry", "another kind", "another kind of both", "a practice copy"])
   func a_receipt_of_something_else_is_saved_nowhere(_ how: String) async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
@@ -102,15 +102,14 @@ import Testing
     case "another entry": job.receipt!.jobId = newNumber()
     case "another kind": job.receipt!.kind = .undo
     case "another kind of both": (job.kind, job.receipt!.kind) = (.undo, .undo)
-    case "a practice copy": job.receipt!.place = .practice
-    default: job.receipt!.rev = 99
+    default: job.receipt!.place = .practice
     }
-    // The contract lets no event with the receipt of another entry or from after the head through, and the client no such answer.
+    // The contract lets no event with the receipt of another entry through, and the client no such answer.
     // So what can come, comes over both ways.
     #expect(((try? job.check()) == nil) == ["another entry", "another kind", "another kind of both"].contains(how))
-    if how != "after the head" { two.world.say(.job(.init(headRev: 41, job: job)), 2) }
-    // An entry with a receipt that the contract refuses, or of another kind, is an entry that nobody can tell of, and at once. The other
-    // two say nothing about it, and the shop is asked again.
+    two.world.say(.job(.init(headRev: 41, job: job)), 2)
+    // An entry with a receipt that the contract refuses, or of another kind, is an entry that nobody can tell of, and at once. The
+    // other one says nothing about it, and the shop is asked again.
     let speaks = how == "another entry" || how.contains("kind")
     two.world.jobs[id] = job
     _ = try? await two.station.read(id)
@@ -118,7 +117,6 @@ import Testing
     #expect(two.said(id) == (speaks && how != "another kind of both" ? .unsure : .refreshing), "the form")
     #expect(two.station.job(id)?.state != .saved, "the list")
     #expect(!two.world.news.contains { $0.state == .saved || !speaks && $0.state == .unsure }, "the lock screen")
-    if how == "after the head" { return }
     try await Task.sleep(for: .milliseconds(20))
     #expect(try await two.station.storage.mine().first?.last?.state != .saved, "the disk")
     await theShopEnds(two)
@@ -160,7 +158,7 @@ import Testing
     let two = try Two()
     two.instead["add_job"] = { _ in throw URLError(.timedOut) }
     let (_, first) = try await two.open()
-    await until { two.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
+    await until { two.world.timers.all.contains { !$0.cancelled && $0.seconds == 0.5 } }
     await until { two.station.waiting == 0 }
     #expect(two.said(first) == .unsure && two.station.said(first).sent && two.station.waiting == 0, "nothing else happened that would look at the line again")
     let (_, second) = try await two.save("Jose")

@@ -9,6 +9,8 @@ public struct JobInSnapshot: Contracted, Equatable {
   public var reason: String?, receipt: ReceiptView?
   /// The receipt did not fit into the message. So nobody can tell what is in the file, and no part of the app says Saved or Undone over it.
   public var receiptTooLarge: Bool?
+  /// The entry that an undo takes back, also where the receipt is not there.
+  public var targetJobId: String?
   /// Nobody could read what the machine said of it last, and this names that one time. This app puts it there. It goes into no message and onto no disk.
   public var unread: UUID?
   /// The rights of this person when this was said (0 = nobody knows), and if two different things were said under one version. This app puts both there.
@@ -19,7 +21,7 @@ public struct JobInSnapshot: Contracted, Equatable {
   public var claim: JobState? { torn ? nil : named ?? (unread == nil ? state : nil) }
   /// Nobody can tell which version or which state this is about.
   public var dark: Bool { unread != nil && named == nil }
-  private enum CodingKeys: CodingKey { case id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge }
+  private enum CodingKeys: CodingKey { case id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge, targetJobId }
   public func check() throws {
     try Rule.uuid(id, "id")
     try Rule.positive(stateVersion, "stateVersion")
@@ -27,12 +29,16 @@ public struct JobInSnapshot: Contracted, Equatable {
     try receipt?.check()
     try need(receipt.map { $0.jobId == id && $0.kind == kind } ?? true, "the receipt of another job or kind")
     try Rule.reason(reason)
-    // The one list of what a job carries in each state, for a picture, an answer and a message. docs/plan/CONTRACT.md, "What a state carries".
+    // The one list of what a job carries in each state, for a picture, an answer and a message. Only an answer proves, so only JobAnswer asks for
+    // the receipt of a saved job. docs/plan/CONTRACT.md, "What a state carries".
     try need(!open || receipt == nil, "nothing is decided yet, so there is no receipt")
     try need(receiptTooLarge == nil || receiptTooLarge == true && receipt == nil && !open, "it has its receipt, or the receipt was too large")
-    try need(state != .saved || receipt != nil || receiptTooLarge == true, "saved needs its receipt")
     try need((state == .waiting) == (queuePosition != nil), "a waiting job, and no other one, has its place in line")
     try need(state != .saved || reason == nil, "nothing went wrong, so there is no reason")
+    if let targetJobId {
+      try Rule.uuid(targetJobId, "targetJobId")
+      try need(kind == .undo && receipt.map { $0.targetJobId == targetJobId } ?? true, "only an undo has a target, and it has one")
+    }
   }
   /// Nothing is decided yet.
   fileprivate var open: Bool { [.waiting, .typing, .checking].contains(state) }
@@ -65,6 +71,7 @@ public struct JobAnswer: Contracted, Equatable {
     try Rule.positive(rightsVersion, "rightsVersion")
     if let draftId { try Rule.uuid(draftId, "draftId") }
     try job.check()
+    try need(job.state != .saved || job.receipt != nil || job.receiptTooLarge == true, "saved needs its receipt")
   }
 }
 
@@ -242,7 +249,7 @@ public enum ClientMessage: Contracted, Equatable {
   /// n counts the presses of this lease, so a repeated message types once.
   case press(jobId: String, lease: Int, n: Int, press: Key)
   case learn(programId: String)
-  /// Every 20 s while the app is on the screen. AWS cuts a silent socket after 60 s.
+  /// Every 10 s while the app is on the screen. AWS cuts a silent socket after 60 s.
   case here
 
   private enum Keys: CodingKey { case t, jobId, lease, n, press, programId }

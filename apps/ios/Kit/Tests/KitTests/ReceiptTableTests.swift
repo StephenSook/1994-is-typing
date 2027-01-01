@@ -64,9 +64,9 @@ struct ReceiptCase: Decodable, Sendable, CustomTestStringConvertible {
     // phone shows the entry of another device.
     form.fields.removeAll { one.formWithout?.contains($0.key) == true }
     for i in form.fields.indices { if let roles = one.hiddenFor?[form.fields[i].key] { form.fields[i].hiddenFor = roles } }
-    #expect((one.job.state == .saved && one.job.proof(for: entry, head: one.headRev, form: form) == .good) == one.saved, "the rule: \(one.why)")
+    #expect((one.job.state == .saved && one.job.proof(for: entry, form: form) == .good) == one.saved, "the rule: \(one.why)")
     guard let entry, one.hiddenFor == nil, one.formWithout == nil else { return }
-    if foreign { #expect(one.job.proof(for: entry, head: one.headRev) == (one.job.receipt.map { $0.jobId != id || $0.kind != one.job.kind } == true ? .open : .bad)) }
+    if foreign { #expect(one.job.proof(for: entry) == (one.job.receipt.map { $0.jobId != id || $0.kind != one.job.kind } == true ? .open : .bad)) }
     try await world.station.storage.remember(entry, life: 0)
     try world.restart()
     await world.station.begin()

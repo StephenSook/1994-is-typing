@@ -49,7 +49,7 @@ class LiveTest {
         assertFalse(wire.url.contains(aws.token!!))
         wire.say(snapshot)
         // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
-        wire.ears.message(Contract.json.encodeToString(LiveEvent.serializer(), saved.copy(seq = 2, receipt = null)))
+        wire.ears.message(Contract.json.encodeToString(LiveEvent.serializer(), saved.copy(seq = 2, queuePosition = 3)))
         assertEquals(JobState.Unsure, s.state())
         assertTrue(wire.sent.isEmpty())
         wire.ears.message("null")
@@ -88,12 +88,12 @@ class LiveTest {
     @Test fun `renews before the end and ignores the old socket`() = runTest {
         val s = Setup(this, aws, aws.copy(endsAt = Instant.ofEpochMilli(end + 600_000).toString()))
         s.wires[0].say(snapshot)
-        for (n in 2..3) { s.pass(20_000); s.wires[0].say(HereSaid(add.shopId, 2, n.toLong(), "here")) }
-        s.pass(20_000)
+        for (n in 2..6) { s.pass(10_000); s.wires[0].say(HereSaid(add.shopId, 2, n.toLong(), "here")) }
+        s.pass(10_000)
         assertEquals(2, s.wires.size)
         assertEquals(1, s.wires[0].closed)
         s.wires[0].ears.gone()
-        s.wires[0].say(saved.copy(seq = 4))
+        s.wires[0].say(saved.copy(seq = 7))
         assertTrue(s.live.page.needSnapshot)
         s.wires[1].say(snapshot)
         assertFalse(s.live.page.needSnapshot)
@@ -129,9 +129,10 @@ class LiveTest {
         assertEquals(listOf("need_snapshot"), wire.asks())
         wire.say(snapshot.copy(seq = snapshot.seq + 7))
         assertFalse(s.live.page.needSnapshot)
-        s.pass(5000); assertEquals(0, wire.closed)
+        s.pass(8000); assertEquals(0, wire.closed)
         wire.say(saved.copy(seq = snapshot.seq + 20))
-        s.pass(5000); assertEquals(1, wire.closed)
+        s.pass(7999); assertEquals(0, wire.closed)
+        s.pass(1); assertEquals(1, wire.closed)
     }
 
     @Test fun `gives each socket eight seconds for its first snapshot`() = runTest {
@@ -168,18 +169,18 @@ class LiveTest {
         for (source in listOf("old-pc", "old-app")) Setup(this, door(source)).let { it.pass(60_000); assertTrue(it.wires.isEmpty()); assertEquals(1, it.asked) }
     }
 
-    @Test fun `says every 20 seconds that somebody looks, and 45 silent seconds are a lost machine`() = runTest {
+    @Test fun `says every 10 seconds that somebody looks, and 25 silent seconds are a lost machine`() = runTest {
         val long = aws.copy(endsAt = Instant.ofEpochMilli(end + 600_000).toString())
         val s = Setup(this, long, long)
         val wire = s.wires[0]
         wire.say(snapshot)
         for (n in 1..3) {
-            s.pass(20_000)
+            s.pass(10_000)
             assertEquals(n, wire.asks().count { it == "here" })
             wire.say(HereSaid(add.shopId, snapshot.fence, snapshot.seq + n, "here"))
         }
-        s.pass(40_000); assertEquals(0, wire.closed)
-        s.pass(20_000); assertEquals(1, wire.closed)
+        s.pass(24_999); assertEquals(0, wire.closed)
+        s.pass(1); assertEquals(1, wire.closed)
         s.pass(500); assertEquals(2, s.wires.size)
     }
 

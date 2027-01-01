@@ -100,7 +100,7 @@ public struct Clock {
   public static let network: Send = {
     let config = URLSessionConfiguration.ephemeral
     config.requestCachePolicy = .reloadIgnoringLocalCacheData
-    config.timeoutIntervalForRequest = 20
+    config.timeoutIntervalForRequest = Times.questionLimit
     let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
     return { request in
       let (bytes, response) = try await session.bytes(for: request)
