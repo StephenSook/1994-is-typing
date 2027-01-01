@@ -36,6 +36,7 @@ export const worst = () => {
   writeFileSync(join(to, 'OTHER.DBF'), other);
   cpSync(join(repo, 'programs/sccv/files'), join(to, 'ANOTHER PROGRAM'), { recursive: true });
   cpSync(join(repo, 'programs/sccv/book'), join(to, 'ANOTHER PROGRAM'), { recursive: true });
+  cpSync(join(to, 'BANCO.DBF'), join(to, 'ANOTHER PROGRAM/BANCO.DBF'));
   return to;
 };
 export const folder = (page: Page) => page.locator('input[type=file][webkitdirectory]');
@@ -53,13 +54,12 @@ export async function answer(page: Page, change: Partial<typeof GOOD> = {}, lett
 const TROUBLES = 'HASP not found\r\nNot enough memory\r\nRuntime error 200 at 0D3A:0091.\r\n';
 /** Everything on the sheet at once: each answer that is not a plain yes, and the findings of a folder beside those of a screen. */
 export async function fillAll(page: Page) {
+  await answer(page, { screen: 'unsure', key: 'unsure', pcs: 'unsure', own: 'unsure', job: 'change', years: 'yes' }, 'es');
   await folder(page).setInputFiles(worst());
   await pick(page, 'POS.EXE');
-  await answer(page, { screen: 'unsure', key: 'unsure', pcs: 'unsure', own: 'unsure', job: 'change', years: 'yes' }, 'he');
-  for (const point of ['error200', 'serial', 'print', 'key'] as const) await row(page, point).last().waitFor();
+  for (const point of ['error200', 'serial', 'print', 'key'] as const) await row(page, point).waitFor();
   await file(page).setInputFiles({ name: 'ERROR.TXT', mimeType: 'text/plain', buffer: Buffer.from(TROUBLES) });
-  for (const [point, n] of [['error200', 2], ['memory', 2], ['system', 3], ['files', 5]] as const) await expect(row(page, point), point).toHaveCount(n);
-  await expect(row(page, 'key')).toHaveCount(3);
+  for (const [point, n] of [['known', 1], ['error200', 2], ['memory', 2], ['system', 3], ['files', 5], ['key', 3], ['screen', 2]] as const) await expect(row(page, point).locator('p'), point).toHaveCount(n);
   await page.locator('.owner input').fill('Sample Software and Sons, Limited');
   await page.locator('.owner select').nth(0).selectOption('BA');
   await page.locator('.owner select').nth(2).selectOption('C');

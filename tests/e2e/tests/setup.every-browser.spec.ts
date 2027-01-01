@@ -1,5 +1,5 @@
 // /setup in every browser, with real old programs from this repo. The files are only read, never run.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -20,7 +20,7 @@ const outgoing = (page: Page) => {
 const opened = async (page: Page) => {
   const asked = outgoing(page);
   await page.goto('/setup/');
-  await expect(verdict(page)).toHaveText('Questions left: 7');
+  await expect(verdict(page)).toHaveText('We cannot say yet');
   await page.waitForLoadState('networkidle');
   return asked;
 };
@@ -31,26 +31,26 @@ test('a real program folder is read on this computer, and nothing of it is sent'
   const asked = await opened(page);
   const before = asked.length;
   await answer(page);
-  // Without the folder it says no kind of yes, and names what is missing.
   await expect(verdict(page)).toHaveText('We cannot say yet');
-  await expect(page.locator('.missing')).toHaveText(/^Still missing: \u2068Your program's folder\u2069$/);
-  await expect(row(page, 'files')).toHaveAttribute('data-mark', 'notTried');
-  // Another folder is another shop. What was said before it is gone.
+  await expect(page.locator('.next')).toHaveText(/^Still missing: \u2068Your program's folder\u2069$/);
+  await expect(page.locator('.never li')).toHaveCount(4);
+  // What was said before the first folder stays.
   await folder(page).setInputFiles(shop('sccv'));
   await expect(page.locator('.said').first()).toContainText('SCCV');
-  await expect(verdict(page)).toHaveText('Questions left: 7');
-  await answer(page);
-  await expect(verdict(page)).toHaveText('Worth a try, with limits');
-  await expect(row(page, 'files').filter({ hasText: 'Index files that we did not check: 15.' })).toHaveCount(1);
-  await expect(row(page, 'files').filter({ hasText: 'We can read all dBase tables in the folder: 23.' })).toHaveCount(1);
+  await expect(verdict(page)).toHaveText('We found nothing that stops it');
+  await expect(page.locator('.next')).toHaveText('The next step is a try with a copy.');
+  await expect(row(page, 'known')).toContainText('the same as in \u2068S.C.C.V.\u2069, a program that we tested.');
+  await expect(row(page, 'files')).toContainText('CVBCLIEN.DBF');
   await expect(row(page, 'system')).toContainText('SCCV.EXE');
-  await expect(page.locator('.not-seen')).toContainText('Runtime error 200');
-  await expect(page.locator('.person')).toContainText('Nobody has run your program here yet.');
+  await expect(page.locator('.never li')).toHaveCount(4);
   expect(asked.slice(before)).toEqual([]);
   await noFaults(page);
   expect(errors).toEqual([]);
-  await page.getByRole('button', { name: 'Take out the folder' }).click();
-  await expect(verdict(page)).toHaveText('We cannot say yet');
+  // Another folder is another shop. What was said before it is gone.
+  await folder(page).setInputFiles(shop('alankar'));
+  await expect(page.locator('.said').first()).toContainText('ALANKAR');
+  await expect(page.locator('.next')).toContainText('Hardware key');
+  await expect(page.locator('.questions input:checked')).toHaveCount(0);
 });
 
 test('what the page fetches is the same for every folder, and tells nothing about it', async ({ browser }) => {
@@ -65,9 +65,9 @@ test('what the page fetches is the same for every folder, and tells nothing abou
   for (const name of ['\u0141\u00d3D\u0179.EXE', '\u0416\u0423\u041a.EXE', '\u1ea0\u1ed8.EXE', '\u03a9\u2192\u221e.EXE']) writeFileSync(join(odd, name), 'x');
   const cases: [name: string, folder: string, then: (page: Page) => Promise<unknown>][] = [
     ['normal', shop('sccv'), async (page) => { await expect(row(page, 'system').first()).toContainText('SCCV.EXE'); await answer(page, {}, 'de'); await page.getByLabel('Country of the shop').selectOption('PL'); }],
-    ['too large', big, (page) => expect(page.getByText(/^This folder has more than/)).toBeVisible()],
+    ['too large', big, (page) => expect(page.locator('.said').getByText(/^This folder has more than/)).toBeVisible()],
     ['at the limit', limit, (page) => expect(row(page, 'system')).toContainText('No DOS program')],
-    ['damaged', shop('fluxo'), (page) => expect(row(page, 'files').first()).toContainText('IMPRESS.DBF')],
+    ['damaged', shop('fluxo'), (page) => expect(row(page, 'files')).toContainText('IMPRESS.DBF')],
     ['odd names', odd, async (page) => { await page.locator('.which select').selectOption({ index: 1 }); await expect(row(page, 'system')).toContainText('.EXE'); }],
   ];
   const lists: Record<string, string[]> = {};
@@ -90,7 +90,7 @@ test('what the page fetches is the same for every folder, and tells nothing abou
   for (const [name, list] of Object.entries(lists)) expect(list, name).toEqual(lists.normal);
 });
 
-test('the cash register gets no yes, for nobody has read its own kind of files', async ({ page }) => {
+test('the cash register is known by its files, and a folder that lacks one of them is told which', async ({ page }) => {
   await page.goto('/setup/');
   await folder(page).setInputFiles(shop('dhpos'));
   // It has fourteen programs, and only the person knows which one they start.
@@ -98,9 +98,14 @@ test('the cash register gets no yes, for nobody has read its own kind of files',
   await pick(page, 'POS.EXE');
   await answer(page, {}, 'en');
   await expect(row(page, 'serial')).toContainText('COM1');
-  await expect(row(page, 'files')).toContainText('No dBase table.');
+  await expect(row(page, 'files')).toContainText('We worked out how this program builds its files.');
+  await expect(verdict(page)).toHaveText('We found nothing that stops it');
+  const less = shop('sccv', 'LESS');
+  rmSync(join(less, 'CVBCLIEN.DBF'));
+  await folder(page).setInputFiles(less);
+  await expect(row(page, 'known')).toContainText('In our copy of \u2068S.C.C.V.\u2069, but not here: \u2068CVBCLIEN.DBF\u2069.');
+  await answer(page);
   await expect(verdict(page)).toHaveText('We cannot say yet');
-  await expect(page.locator('.missing')).toHaveText(/^Still missing: \u2068Files\u2069$/);
 });
 
 test('rented_program_upload_stops', async ({ page }) => {
@@ -114,7 +119,7 @@ test('rented_program_upload_stops', async ({ page }) => {
   await expect(page.locator('.step')).toContainText('The upload is not open yet, so nothing was sent.');
   await expect(page.locator('.sheet dl')).toContainText('Sample Software');
   await page.getByRole('radio', { name: 'We rent it' }).check();
-  await expect(verdict(page)).toHaveText('Leave it alone, or replace it');
+  await expect(verdict(page)).toHaveText('This stops it');
   await expect(row(page, 'own')).toContainText('Ask its maker.');
   await expect(page.locator('.step')).toHaveText('This stops here. This program will not be uploaded.');
   await expect(page.getByLabel('Maker of the program')).toHaveCount(0);
@@ -129,7 +134,8 @@ test('one screen saved as text answers for the screens and shows its keys, and a
   await file(page).setInputFiles({ name: 'MENU.TXT', mimeType: 'text/plain', buffer: text });
   await expect(row(page, 'keys')).toContainText('F1 Espaco de Disco, F2 Calculadora');
   await expect(page.locator('[data-point="screen"] input[value="letters"]')).toBeChecked();
-  await expect(verdict(page)).toHaveText('Questions left: 6');
+  await expect(row(page, 'screen')).toContainText('letters, 80 by 25');
+  await expect(page.locator('.next')).not.toContainText('Screens');
   await file(page).setInputFiles({ name: 'ERROR.TXT', mimeType: 'text/plain', buffer: Buffer.from('C:\\SHOP>GO\r\nRuntime error 200 at 0D3A:0091.\r\n') });
   await expect(row(page, 'error200')).toContainText('the computer is too fast');
   await file(page).setInputFiles(join(repo, 'apps/web/public/room/room-day-phone.avif'));
@@ -145,8 +151,8 @@ test('a folder over 20 MB is not read', async ({ page }) => {
   writeFileSync(join(big, 'A.DAT'), Buffer.alloc(20_000_001));
   await page.goto('/setup/');
   await folder(page).setInputFiles(big);
-  await expect(page.getByText(/^This folder has more than .20 MB./)).toBeVisible();
-  await expect(row(page, 'files')).toHaveAttribute('data-mark', 'notTried');
+  await expect(page.locator('.said').getByText(/^This folder has more than .20 MB./)).toBeVisible();
+  await expect(row(page, 'files')).toHaveCount(0);
 });
 
 test('all of it works with the keyboard alone', async ({ page, browserName }) => {
@@ -163,12 +169,12 @@ test('all of it works with the keyboard alone', async ({ page, browserName }) =>
   await page.keyboard.press(tab); // take out
   await page.keyboard.press(tab); // choose text file
   for (let i = 0; i < 6; i++) { await page.keyboard.press(tab); await page.keyboard.press('Space'); }
-  await expect(verdict(page)).toHaveText('Questions left: 1');
+  await expect(page.locator('.next')).toHaveText('Still missing: \u2068Language\u2069');
   await page.keyboard.press(tab);
   await expect(page.locator('.questions select')).toBeFocused();
   await page.keyboard.type('Port');
   await expect(page.locator('.questions select')).toHaveValue('pt');
-  await expect(verdict(page)).toHaveText('Worth a try, with limits');
+  await expect(verdict(page)).toHaveText('We found nothing that stops it');
 
   // On to a control, never with the mouse. The links of the sheet stand between.
   const reach = async (target: Locator) => {
@@ -186,7 +192,7 @@ test('all of it works with the keyboard alone', async ({ page, browserName }) =>
   await expect(page.getByLabel('Country of the shop')).toHaveValue('BR');
   await reach(page.getByLabel('Drive letter it lived on'));
   await page.keyboard.type('C');
-  await expect(page.locator('.step')).toContainText('Everything is here.');
+  await expect(page.locator('.step')).toContainText('No answer is missing here.');
 
   await file(page).setInputFiles({ name: 'MENU.TXT', mimeType: 'text/plain', buffer: Buffer.from('F1 Help\r\n') });
   await expect(row(page, 'keys')).toContainText('F1 Help');
@@ -197,7 +203,7 @@ test('all of it works with the keyboard alone', async ({ page, browserName }) =>
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name })).toHaveCount(0);
   }
-  await expect(verdict(page)).toHaveText('Questions left: 7');
+  await expect(verdict(page)).toHaveText('We cannot say yet');
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
 
@@ -220,10 +226,15 @@ for (const lang of ['en', 'ar'] as const) for (const scheme of ['light', 'dark']
   });
 }
 
-test('a damaged table is named, with what our reader has against it', async ({ page }) => {
+test('a damaged table is named first', async ({ page }) => {
   await page.goto('/setup/');
   await folder(page).setInputFiles(shop('fluxo'));
-  await expect(row(page, 'files').first()).toContainText('We can read 6 of 7 dBase tables. Our reader finds damage in: \u2068IMPRESS.DBF\u2069.');
+  // We have it in this state since we got it, so it is no new damage.
+  await expect(row(page, 'files')).toContainText('Damaged, and also damaged in our test copy: \u2068IMPRESS.DBF\u2069.');
+  const broken = shop('fluxo', 'BROKEN');
+  truncateSync(join(broken, 'BANCO.DBF'), 100);
+  await folder(page).setInputFiles(broken);
+  await expect(row(page, 'files').locator('p').first()).toHaveText('Damaged table: \u2068BANCO.DBF\u2069. Please try a fresh copy.');
   await answer(page);
   await expect(verdict(page)).toHaveText('We cannot say yet');
 });
@@ -231,8 +242,8 @@ test('a damaged table is named, with what our reader has against it', async ({ p
 test('a licence that only the owner has read is their word, not our check', async ({ page }) => {
   await page.goto('/setup/');
   await answer(page);
-  await expect(row(page, 'own')).toContainText('your word');
-  await expect(row(page, 'own')).toHaveAttribute('data-mark', 'yourWord');
+  await expect(row(page, 'own')).toContainText('your answer');
+  await expect(row(page, 'own')).toHaveAttribute('data-mark', 'said');
 });
 
 test('a page that cannot start its worker says so, and does not wait for ever', async ({ page }) => {
