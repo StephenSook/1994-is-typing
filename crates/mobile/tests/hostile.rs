@@ -13,7 +13,7 @@ use contract::Rows;
 use oldscreen::driver::{Action as Act, Look, Session as Driver};
 use oldscreen::*;
 use pages::{alphabet, page, random};
-use program::{Program, file, job_json, table, values};
+use program::{Program, file, job_json, pictures, pictures_json, table, values, with_words};
 use screen::Screen;
 
 fn drawn() -> ShopLetters {
@@ -158,6 +158,12 @@ fn nonsense_pictures_give_no_screen() {
 #[test]
 fn broken_json_is_an_error() {
     let (map, job) = (file("programs/sccv/map.json"), job_json("old_pc", &values()));
+    let screens = pictures_json();
+    for broken in ["", "[]", "{", "[1]", &screens[..screens.len() - 9], &screens.replace("\"filling\"", "\"opened\""), &"[".repeat(100_000)]
+    {
+        let why = Session::start(&map, &job, WriteMode::OldPc, walk(), broken).err();
+        assert!(matches!(why, Some(CoreError::BadMap { .. })), "{why:?}");
+    }
     let mut next = random(5);
     let (mut started, mut refused) = (0, 0);
     for round in 0..3000 {
@@ -175,7 +181,7 @@ fn broken_json_is_an_error() {
             }
         }
         let (m, j) = (String::from_utf8_lossy(&m), String::from_utf8_lossy(&j));
-        match Session::start(&m, &j, WriteMode::OldPc, walk()) {
+        match Session::start(&m, &j, WriteMode::OldPc, walk(), &screens) {
             Ok(_) => started += 1,
             Err(why) => {
                 refused += 1;
@@ -187,13 +193,13 @@ fn broken_json_is_an_error() {
     println!("{started} started, {refused} refused");
     assert!(started > 100 && refused > 1000);
     let long = " ".repeat(300_000);
-    assert!(matches!(Session::start(&long, &job, WriteMode::OldPc, walk()), Err(CoreError::BadMap { .. })));
+    assert!(matches!(Session::start(&long, &job, WriteMode::OldPc, walk(), &screens), Err(CoreError::BadMap { .. })));
     let deep = "[".repeat(100_000);
-    assert!(matches!(Session::start(&map, &deep, WriteMode::OldPc, walk()), Err(CoreError::BadJob { .. })));
+    assert!(matches!(Session::start(&map, &deep, WriteMode::OldPc, walk(), &screens), Err(CoreError::BadJob { .. })));
     // A value of the wrong kind sits in the message of serde. It must not come out.
     let secret = job.replace("\"placeVersion\":1", "\"placeVersion\":\"MARIA\"");
     assert_ne!(secret, job);
-    let why = Session::start(&map, &secret, WriteMode::OldPc, walk()).err().unwrap();
+    let why = Session::start(&map, &secret, WriteMode::OldPc, walk(), &screens).err().unwrap();
     assert!(!format!("{why:?} {why}").contains("MARIA"));
 }
 
@@ -205,7 +211,7 @@ fn any_order_of_looks_keeps_the_promises() {
     let (mut ends, mut backs) = (0, 0);
     for round in 0..160 {
         let mut old = Program::new();
-        let mut s = Driver::start(program::map(), program::job(&values()), contract::Mode::OldPc, program::walk()).unwrap();
+        let mut s = Driver::start(program::map(), program::job(&values()), contract::Mode::OldPc, program::walk(), &pictures()).unwrap();
         let mut over: Option<Act> = None;
         // Some rounds are quiet, so that a few reach the end.
         let wild = round % 4;
@@ -215,13 +221,10 @@ fn any_order_of_looks_keeps_the_promises() {
             let strange = wild > 0 && next().is_multiple_of(400 / wild);
             let mut screen = old.screen();
             if strange {
-                let mut pairs: Vec<u8> =
-                    (0..25).flat_map(|r| (0..80).map(move |c| (r, c))).flat_map(|(r, c)| [screen.byte_at(r, c).unwrap(), 7]).collect();
                 for _ in 0..1 + next() % 40 {
-                    let at = next() as usize % 2000;
-                    pairs[2 * at] = 32 + (next() % 90) as u8;
+                    let letter = char::from(32 + (next() % 90) as u8).to_string();
+                    screen = with_words(&screen, (next() % 25) as u8, (next() % 80) as u8, &letter);
                 }
-                screen = Screen::from_vram(&pairs, Rows::R25, &table()).unwrap();
             }
             let look = match next() % 40 {
                 0 => Look::NotSure,

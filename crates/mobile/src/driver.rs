@@ -2,14 +2,15 @@
 //!
 //! It is small on purpose and apart from the driver of the server. A camera sees no cursor and no file.
 //! A last letter can close the form. Only the reopened record can show that value again.
-mod lookup;
-
-use crate::form::{Plan, Refused, saves_on_last};
-use crate::gate::{self, Gate, Known, Others, Refusal, Rules, Settled, Watch};
+//! So the whole way is fixed before the first key: one exact picture for each key, in one order. A screen that does not
+//! fit its picture in every letter and every colour gets no key, and there is no other way to go on.
+use crate::form::{Plan, Refused};
 pub use crate::gate::{Cleared, QUIET};
-use contract::{Answer, FormMap, Key, KeyStep, Mode, NamedKey, OldPcJob, QuestionLine};
+use crate::gate::{Gate, Refusal, Settled};
+pub use crate::pictures::{Moment, Picture};
+use crate::pictures::{Page, Script};
+use contract::{FormMap, Key, Mode, OldPcJob};
 use screen::Screen;
-use std::collections::{BTreeMap, VecDeque};
 
 /// The words for the end of a job on an old computer.
 pub const READ_BACK: &str = "Read back on the screen";
@@ -30,8 +31,13 @@ pub enum Why {
     NothingHappened,
     CameraMoved,
     CannotRead,
-    /// The program does not show the record again.
+    /// The old program itself says that it has no record with this number.
     NotThere,
+    /// Something was not as expected after the save key, whatever it was.
+    /// The record may already be there. Look for it before anybody types it again.
+    MayAlreadyBeThere,
+    /// The keyboard could not send the key that this session asked for.
+    KeyNotSent,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,53 +113,20 @@ impl Default for Walk {
     }
 }
 
-#[derive(Debug, Clone)]
-enum Phase {
-    Path(usize),
-    FormOpens,
-    Fill(usize),
-    Typed(usize),
-    End(usize),
-    AfterSave,
-    Leave(usize),
-    Open(usize),
-    AskForRow,
-    RowTyped(usize, Option<usize>),
-    ReadBack,
-    Over(End),
-}
-
-enum Next {
-    Wait(Why, Option<String>),
-    Go(Phase),
-    /// The keys, the phase after them, whether each one must change the screen, and what must be true for it.
-    Press(Vec<Key>, Phase, bool, Rules),
-    Stop(Why, Option<String>, Option<String>),
-}
-
 pub struct Session {
     plan: Plan,
-    walk: Walk,
-    phase: Phase,
+    script: Script,
+    /// The step that is next. After the last one the record must be on the screen.
+    at: usize,
+    over: Option<End>,
     gate: Gate,
-    /// More keys of the same step. Each one passes the gate on its own quiet screen.
-    queue: VecDeque<(Key, bool, Rules)>,
     looks: u32,
-    /// The newest form that was accepted without a question on it.
-    base: Option<Screen>,
-    /// The cells of the questions that were answered since then.
-    gone: BTreeMap<u8, crate::prompt::Prompt>,
-    /// The screens on the way to the form. After the save the program comes back to them.
-    path: Vec<Screen>,
-    pressed: bool,
-    save_pressed: bool,
 }
-
-const ENTER: Key = Key::Key(NamedKey::Enter);
 
 impl Session {
     /// The program is already running, so the map's own start keys are not used here.
-    pub fn start(map: FormMap, job: OldPcJob, mode: Mode, walk: Walk) -> Result<Self, Refused> {
+    /// Every picture was recorded from the real program before. Without the whole set nothing starts.
+    pub fn start(map: FormMap, job: OldPcJob, mode: Mode, walk: Walk, pictures: &[Picture]) -> Result<Self, Refused> {
         if mode != Mode::OldPc {
             return Err(Refused::NotForAnOldPc);
         }
@@ -161,19 +134,8 @@ impl Session {
         if walk.pass_after.iter().any(|k| !plan.boxes.iter().any(|b| b.key == *k)) {
             return Err(Refused::Map("a box to pass after is not in this form".into()));
         }
-        Ok(Self {
-            plan,
-            walk,
-            phase: Phase::Path(0),
-            gate: Gate::default(),
-            queue: VecDeque::new(),
-            looks: 0,
-            base: None,
-            gone: BTreeMap::new(),
-            path: Vec::new(),
-            pressed: false,
-            save_pressed: false,
-        })
+        let script = Script::new(&plan, &walk, pictures)?;
+        Ok(Self { plan, script, at: 0, over: None, gate: Gate::default(), looks: 0 })
     }
 
     /// The table that the screens must have been read with.
@@ -181,16 +143,22 @@ impl Session {
         &self.plan.map.text.screen.table
     }
 
+    /// Every key that can go out after the one that saves, in order, with its name in the map. There are no others.
+    pub fn keys_after_save(&self) -> Vec<(String, Key)> {
+        let later = self.script.steps.iter().skip_while(|s| !s.saves).skip(1);
+        later.map(|s| (s.name.clone(), s.key.clone())).collect()
+    }
+
     /// One look, one answer. Give every look, also the ones that were not clear.
     pub fn see(&mut self, look: Look) -> Action {
-        if let Phase::Over(end) = &self.phase {
+        if let Some(end) = &self.over {
             return end.clone().into();
         }
         self.looks += 1;
         let screen = match look {
             Look::Clear(screen) => screen,
             // A stand that moved in the middle of a word can hide what was typed.
-            Look::Moved if self.pressed => return self.stop(Why::CameraMoved, None, None),
+            Look::Moved if self.at > 0 => return self.stop(Why::CameraMoved, None, None),
             Look::Moved | Look::NotSure | Look::Counting => {
                 self.gate.forget();
                 return match look {
@@ -200,297 +168,126 @@ impl Session {
                 };
             }
         };
-        let now = match self.gate.look(&self.plan, screen) {
-            Watch::Settled(now) => now,
-            Watch::StillChanging => return self.wait(Why::UnknownScreen, None),
-            Watch::NothingHappened => return self.wait(Why::NothingHappened, None),
+        let Some(now) = self.gate.look(&self.plan, screen) else {
+            return if self.looks > PATIENCE { self.stop(Why::UnknownScreen, None, None) } else { Action::Wait };
         };
-        if let Some((key, visible, rules)) = self.queue.pop_front() {
-            return self.press(now, key, visible, &rules);
-        }
-        // Each turn moves one phase on, so this ends.
-        for _ in 0..8 {
-            match self.next(&now) {
-                Next::Go(phase) => self.phase = phase,
-                Next::Wait(why, field) => return self.wait(why, field),
-                Next::Stop(why, field, says) => return self.stop(why, field, says),
-                Next::Press(keys, phase, visible, rules) => {
-                    // The later keys of a step know the screen from before the first one.
-                    let later = Rules { known: Known::Form(screen.clone(), Others::Same), ..rules.clone() };
-                    if matches!(self.phase, Phase::Path(_)) {
-                        self.path.push(screen.clone());
-                    }
-                    self.queue = keys.into_iter().map(|k| (k, visible, later.clone())).collect();
-                    let Some((first, ..)) = self.queue.pop_front() else { return self.stop(Why::UnknownScreen, None, None) };
-                    self.phase = phase;
-                    return self.press(now, first, visible, &rules);
-                }
+        let Some(step) = self.script.steps.get(self.at) else { return self.read_back(now) };
+        match self.gate.clear(&self.plan, now, step) {
+            Ok(cleared) => {
+                self.looks = 0;
+                self.at += 1;
+                Action::Press(cleared)
             }
-            if let Phase::Over(end) = &self.phase {
-                return end.clone().into();
+            Err(Refusal::Danger(row)) => {
+                let says = self.plan.lines(screen).get(row).map(|l| l.trim().to_owned());
+                self.stop(Why::DangerKey, None, says)
+            }
+            Err(Refusal::Differs(cells)) => {
+                let (why, field, says) = self.what_is_wrong(screen, &cells);
+                // In these cases more looks cannot make it right again. After the save a message may still go away.
+                let for_good = matches!(why, Why::FormAlreadyOpen | Why::UnknownQuestion | Why::WrongPlace | Why::ShowsSomethingElse);
+                if self.looks > PATIENCE || (for_good && !self.save_pressed()) { self.stop(why, field, says) } else { Action::Wait }
             }
         }
-        self.stop(Why::UnknownScreen, None, None)
     }
 
-    fn wait(&mut self, why: Why, field: Option<String>) -> Action {
-        if self.looks > PATIENCE { self.stop(why, field, None) } else { Action::Wait }
+    /// The looks before this one do not count any more, because they come from another reader or another run of it.
+    pub fn restart_count(&mut self) {
+        self.gate.forget();
     }
 
+    /// The last key did not go out, or not in full. The screen cannot always show that, so nothing more is typed.
+    pub fn key_failed(&mut self) -> Action {
+        match &self.over {
+            Some(end) => end.clone().into(),
+            None => self.stop(Why::KeyNotSent, None, None),
+        }
+    }
+
+    /// A key that can save went out.
+    fn save_pressed(&self) -> bool {
+        self.script.steps[..self.at].iter().any(|s| s.saves)
+    }
+
+    /// The one end for everything that is not as it should be.
     fn stop(&mut self, why: Why, field: Option<String>, says: Option<String>) -> Action {
-        let end = End::NeedsPerson(Stop { why, field, says, save_was_pressed: self.save_pressed });
-        self.queue.clear();
-        self.phase = Phase::Over(end.clone());
+        let save_was_pressed = self.save_pressed();
+        // Only the program's own answer about this number can say that the record is not there.
+        let why = if save_was_pressed && why != Why::NotThere { Why::MayAlreadyBeThere } else { why };
+        self.end(End::NeedsPerson(Stop { why, field, says, save_was_pressed }))
+    }
+
+    fn end(&mut self, end: End) -> Action {
+        self.over = Some(end.clone());
         end.into()
     }
 
-    fn press(&mut self, now: Settled, key: Key, visible: bool, rules: &Rules) -> Action {
-        match self.gate.clear(&self.plan, now, rules, key, visible) {
-            Err(Refusal { why, field, says }) => self.stop(why, field, says),
-            Ok((cleared, answered)) => {
-                self.looks = 0;
-                self.pressed = true;
-                if let Some(prompt) = answered {
-                    self.gone.insert(prompt.row, prompt);
-                }
-                // Any key of the ending can be the one that saves.
-                self.save_pressed |= matches!(self.phase, Phase::End(_) | Phase::AfterSave);
-                Action::Press(cleared)
-            }
-        }
-    }
-
-    /// The first line that changed outside every box, apart from the lines of a question we know.
-    fn strange_line(&self, old: &Screen, new: &Screen) -> Option<(u8, String)> {
-        let lines = self.plan.lines(new);
-        self.plan
-            .changed(old, new, false)
-            .into_iter()
-            .filter(|&(r, c)| !self.plan.is_box(r, c))
-            .find(|&(r, _)| !lines.get(usize::from(r)).is_some_and(|l| self.plan.is_known(l)))
-            .map(|(r, _)| (r, lines.get(usize::from(r)).map_or_else(String::new, |l| l.trim().to_owned())))
-    }
-
-    /// The keys for a question of the map that is on the screen, and its words. The save question has its own step.
-    fn answer(&self, lines: &[String]) -> Option<&Answer> {
-        let map = &self.plan.map;
-        let ends = |words: &String| map.end_keys.iter().any(|s| s.wait_for.as_ref() == Some(words));
-        map.after_save_answers.iter().find(|a| !ends(&a.when_shown) && lines.iter().any(|l| crate::prompt::mentions(l, &a.when_shown)))
-    }
-
-    /// The words of a step are there. A step without words is always due.
-    fn due(step: &KeyStep, lines: &[String]) -> bool {
-        step.wait_for.as_ref().is_none_or(|w| lines.iter().any(|l| crate::prompt::mentions(l, w)))
-    }
-
-    /// A step after the save. A map with no words for it was refused at the start.
-    fn step_back(&self, step: &KeyStep, phase: Phase, screen: &Screen, lines: &[String]) -> Next {
-        match &step.wait_for {
-            Some(own) if Self::due(step, lines) => self.later(vec![step.press.clone()], own, step.line.clone(), phase, screen),
-            _ => Next::Wait(Why::UnknownScreen, None),
-        }
-    }
-
-    fn next(&mut self, screen: &Screen) -> Next {
-        let lines = self.plan.lines(screen);
-        let titled = self.plan.has_title(screen);
-        match self.phase.clone() {
-            Phase::Path(0) if titled => Next::Stop(Why::FormAlreadyOpen, None, None),
-            Phase::Path(i) => {
-                let steps = &self.plan.map.path_keys;
-                let then = if i + 1 == steps.len() { Phase::FormOpens } else { Phase::Path(i + 1) };
-                if !Self::due(&steps[i], &lines) {
-                    return Next::Wait(Why::UnknownScreen, None);
-                }
-                let rules = Rules {
-                    own: steps[i].wait_for.clone(),
-                    line: steps[i].line.clone(),
-                    form: None,
-                    known: Known::FirstTime,
-                    gone: BTreeMap::new(),
-                };
-                Next::Press(vec![steps[i].press.clone()], then, true, rules)
-            }
-            Phase::FormOpens => {
-                if !self.plan.is_form(screen) {
-                    return Next::Wait(Why::NotTheForm, None);
-                }
-                if let Some(b) = self.plan.boxes.iter().find(|b| !b.is_empty(screen)) {
-                    return Next::Stop(Why::BoxNotEmpty, Some(b.key.clone()), None);
-                }
-                // The map has a print of this screen, so here every fixed word of it is known.
-                self.accept(screen);
-                Next::Go(Phase::Fill(0))
-            }
-            Phase::Fill(i) => self.fill(i, screen, &lines),
-            Phase::Typed(i) => self.typed(i, screen, &lines),
-            Phase::End(i) => self.end(i, &lines),
-            Phase::AfterSave => {
-                if let Some(answer) = self.answer(&lines) {
-                    return self.later(answer.press.clone(), &answer.when_shown, answer.line.clone(), Phase::AfterSave, screen);
-                }
-                if let Some(line) = self.plan.unknown_question(&lines) {
-                    return Next::Stop(Why::UnknownQuestion, None, Some(line));
-                }
-                if saves_on_last(&self.plan.map) && !Self::due(&self.plan.map.end_keys[0], &lines) {
-                    return Next::Wait(Why::UnknownScreen, None);
-                }
-                Next::Go(if self.plan.map.leave_keys.is_empty() { Phase::Open(0) } else { Phase::Leave(0) })
-            }
-            // A question can be late. While the old form stands there, its keys would go into the form.
-            Phase::Leave(0) | Phase::Open(0) if self.answer(&lines).is_some() => Next::Go(Phase::AfterSave),
-            Phase::Leave(i) => {
-                let steps = &self.plan.map.leave_keys;
-                let then = if i + 1 == steps.len() { Phase::Open(0) } else { Phase::Leave(i + 1) };
-                self.step_back(&steps[i], then, screen, &lines)
-            }
-            // The typed form must be gone, its title and its values. Else the read-back would only show what we typed.
-            Phase::Open(0) if titled || self.plan.all_there(screen) => Next::Wait(Why::UnknownScreen, None),
-            Phase::Open(i) => self.open_step(i, screen, &lines),
-            Phase::AskForRow => {
-                let Some(i) = self.plan.open_by else { return Next::Go(Phase::ReadBack) };
-                self.lookup(i, None, screen)
-            }
-            Phase::RowTyped(i, step) => self.row_typed(i, step, screen),
-            Phase::ReadBack => self.read_back(screen, &lines, titled),
-            Phase::Over(end) => Next::Go(Phase::Over(end)),
-        }
-    }
-
-    /// The form became the known one, with nothing left over from a question.
-    fn accept(&mut self, screen: &Screen) {
-        self.base = Some(screen.clone());
-        self.gone.clear();
-    }
-
-    /// What must be true before a key of the form: the title, the first boxes, and no new words around them.
-    /// An answered question may have changed its own line, and the program may have drawn the patterns of the empty boxes.
-    fn on_form(&self, boxes: usize) -> Rules {
-        let others = if self.gone.is_empty() { Others::Same } else { Others::Empty };
-        // No form seen yet: then nothing is known, and an empty list lets no key out.
-        let known = self.base.clone().map_or(Known::Before(Vec::new()), |form| Known::Form(form, others));
-        Rules { own: None, line: None, form: Some(0..boxes), known, gone: self.gone.clone() }
-    }
-
-    /// After the save the screen is the form that we filled, or one from the way in, or one that nobody has seen yet.
-    /// A question gets its answer only on a screen of the first two kinds.
-    fn after_save(&self, own: &str, question: bool, screen: &Screen) -> Known {
-        let shows = |s: &Screen| self.plan.lines(s).iter().any(|l| crate::prompt::mentions(l, own));
-        if let Some(form) = self.base.as_ref().filter(|form| self.plan.has_title(screen) && (question || shows(form))) {
-            return Known::Form(form.clone(), Others::EmptyOrOurs);
-        }
-        let seen: Vec<_> = self.path.iter().filter(|s| question || shows(s)).cloned().collect();
-        if seen.is_empty() && !question { Known::FirstTime } else { Known::Before(seen) }
-    }
-
-    /// A key after the save. The program can still say that it writes, so a strange line gets some time to go away.
-    fn later(&self, keys: Vec<Key>, own: &str, line: Option<QuestionLine>, phase: Phase, screen: &Screen) -> Next {
-        let known = self.after_save(own, line.is_some(), screen);
-        let rules = Rules { own: Some(own.to_owned()), line, form: None, known, gone: self.gone.clone() };
-        match gate::check(&self.plan, screen, &rules) {
-            Err(Refusal { why: Why::UnknownScreen, .. }) => Next::Wait(Why::UnknownScreen, None),
-            _ => Next::Press(keys, phase, true, rules),
-        }
-    }
-
-    fn fill(&mut self, i: usize, screen: &Screen, lines: &[String]) -> Next {
-        // The gate would find these too. Here they are told before a box that is not empty.
-        if let Some(row) = self.plan.danger_line(screen) {
-            return Next::Stop(Why::DangerKey, None, lines.get(row).map(|l| l.trim().to_owned()));
-        }
-        if let Some(line) = self.plan.unknown_question(lines) {
-            return Next::Stop(Why::UnknownQuestion, None, Some(line));
-        }
-        if let Some(answer) = self.answer(lines) {
-            let rules = Rules { own: Some(answer.when_shown.clone()), line: answer.line.clone(), ..self.on_form(i) };
-            return Next::Press(answer.press.clone(), Phase::Fill(i), true, rules);
-        }
-        if !self.plan.has_title(screen) {
-            return Next::Wait(Why::NotTheForm, None);
-        }
-        let Some(b) = self.plan.boxes.get(i) else { return Next::Go(Phase::End(0)) };
-        if !b.is_empty(screen) {
-            return Next::Stop(Why::BoxNotEmpty, Some(b.key.clone()), None);
-        }
-        let (value, key) = (b.asked.clone(), b.key.clone());
-        let rules = self.on_form(i);
-        let saves = i + 1 == self.plan.boxes.len() && saves_on_last(&self.plan.map);
-        let moves = b.is_full() && self.walk.full_box_moves_on;
-        self.accept(screen);
-        // This group can close the form. Check all earlier boxes now and never queue a pass after it.
-        if saves && (value.is_empty() || moves) {
-            let last = if value.is_empty() { ENTER } else { Key::Text(value) };
-            return Next::Press(vec![last], Phase::AfterSave, true, rules);
-        }
-        if value.is_empty() {
-            // The camera cannot see the cursor go on. The next text shows where it is.
-            let passes = usize::from(self.walk.pass_after.contains(&key));
-            return Next::Press(vec![ENTER; 1 + passes], Phase::Fill(i + 1), false, rules);
-        }
-        Next::Press(vec![Key::Text(value)], Phase::Typed(i), true, rules)
-    }
-
-    fn typed(&mut self, i: usize, screen: &Screen, lines: &[String]) -> Next {
-        let Some(base) = &self.base else { return Next::Stop(Why::UnknownScreen, None, None) };
-        let b = &self.plan.boxes[i];
-        let elsewhere = self.plan.changed(base, screen, false).into_iter().any(|(r, c)| self.plan.is_box(r, c) && !b.covers(r, c));
-        let strange = self.strange_line(base, screen);
-        if elsewhere || strange.is_some() {
-            return Next::Stop(Why::WrongPlace, Some(b.key.clone()), strange.map(|s| s.1));
-        }
-        if !b.holds(screen) {
-            return Next::Wait(Why::ShowsSomethingElse, Some(b.key.clone()));
-        }
-        let mut keys = Vec::new();
-        let asks = lines.iter().any(|l| self.plan.is_known(l));
-        if i + 1 == self.plan.boxes.len() && saves_on_last(&self.plan.map) {
-            if asks {
-                self.save_pressed = true;
-                return Next::Go(Phase::AfterSave);
-            }
-            return Next::Press(vec![ENTER], Phase::AfterSave, true, self.on_form(i + 1));
-        }
-        if !(asks || b.is_full() && self.walk.full_box_moves_on) {
-            keys.push(ENTER);
-        }
-        if !asks && self.walk.pass_after.contains(&b.key) {
-            keys.push(ENTER);
-        }
-        let rules = self.on_form(i + 1);
-        // With a question on it this is not the form that must come back after the answer. The box is checked by its value.
-        if !asks {
-            self.accept(screen);
-        }
-        let then = Phase::Fill(i + 1);
-        if keys.is_empty() { Next::Go(then) } else { Next::Press(keys, then, false, rules) }
-    }
-
-    fn end(&self, i: usize, lines: &[String]) -> Next {
-        let steps = &self.plan.map.end_keys;
-        if !Self::due(&steps[i], lines) {
-            return Next::Wait(Why::UnknownScreen, None);
-        }
-        let then = if i + 1 == steps.len() { Phase::AfterSave } else { Phase::End(i + 1) };
-        // Every box, on this very screen. The words of this step may be new, and the words of the step before may be gone.
-        let rules = Rules { own: steps[i].wait_for.clone(), line: steps[i].line.clone(), ..self.on_form(self.plan.boxes.len()) };
-        Next::Press(vec![steps[i].press.clone()], then, true, rules)
-    }
-
-    fn read_back(&self, screen: &Screen, lines: &[String], titled: bool) -> Next {
-        if titled && self.plan.all_there(screen) {
-            let fields = self
+    /// The whole opened record, every letter and every colour of the screen.
+    fn read_back(&mut self, now: Settled) -> Action {
+        let fits = |page: &Page| page.differs(&self.plan, &now).is_empty();
+        if fits(&self.script.shown) {
+            let fields: Option<Vec<Shown>> = self
                 .plan
                 .boxes
                 .iter()
-                .map(|b| Shown { key: b.key.clone(), asked: b.asked.clone(), shown: b.shown(screen).unwrap_or_default() })
+                .filter(|b| b.holds(&now))
+                .map(|b| Some(Shown { key: b.key.clone(), asked: b.asked.clone(), shown: b.shown(&now)? }))
                 .collect();
-            return Next::Go(Phase::Over(End::ReadBack(fields)));
+            return match fields {
+                Some(fields) if fields.len() == self.plan.boxes.len() => self.end(End::ReadBack(fields)),
+                _ => self.stop(Why::MayAlreadyBeThere, None, None),
+            };
         }
-        // "New number! Shall I add it?" here means that the record is not in the book.
-        if let Some(line) = lines.iter().find(|l| l.contains('?')) {
-            return Next::Stop(Why::NotThere, None, Some(line.trim().to_owned()));
+        if self.script.missing.as_ref().is_some_and(fits) {
+            return self.stop(Why::NotThere, None, None);
         }
-        let field = self.plan.boxes.iter().find(|b| !b.holds(screen)).map(|b| b.key.clone());
-        Next::Wait(Why::NotThere, field)
+        if self.looks <= PATIENCE {
+            return Action::Wait;
+        }
+        let cells = self.script.shown.differs(&self.plan, &now);
+        let field = self.plan.boxes.iter().find(|b| !b.holds(&now)).map(|b| b.key.clone());
+        let says = self.odd_line(&now, &cells);
+        self.stop(Why::MayAlreadyBeThere, field, says)
+    }
+
+    /// The first line that is not as expected, without the boxes, because a person could have typed there.
+    fn odd_line(&self, screen: &Screen, cells: &[(u8, u8)]) -> Option<String> {
+        let &(row, _) = cells.iter().find(|&&(r, c)| !self.plan.is_box(r, c))?;
+        let free = |col: u8| if self.plan.is_box(row, col) { ' ' } else { screen.letter_at(row, col).unwrap_or(' ') };
+        let line: String = (0..contract::Rows::COLS as u8).map(free).collect();
+        Some(line.trim().to_owned()).filter(|l| !l.is_empty() && self.plan.has_title(screen))
+    }
+
+    /// Words for the person. They never send a key.
+    fn what_is_wrong(&self, screen: &Screen, cells: &[(u8, u8)]) -> (Why, Option<String>, Option<String>) {
+        let (steps, boxes) = (&self.script.steps, &self.plan.boxes);
+        let typed = steps[..self.at].iter().rev().find_map(|s| s.fills);
+        let name = |i: usize| boxes.get(i).map(|b| b.key.clone());
+        if self.at == 0 && self.plan.has_title(screen) {
+            return (Why::FormAlreadyOpen, None, None);
+        }
+        if self.at > 0 && steps[self.at - 1].page.differs(&self.plan, screen).is_empty() {
+            return (Why::NothingHappened, typed.and_then(name), None);
+        }
+        let lines = self.plan.lines(screen);
+        let odd = |row: usize| cells.iter().any(|&(r, _)| usize::from(r) == row);
+        if let Some((_, line)) = lines.iter().enumerate().find(|(i, l)| odd(*i) && (l.contains('?') || self.plan.is_known(l))) {
+            return (Why::UnknownQuestion, None, Some(line.trim().to_owned()));
+        }
+        let says = self.odd_line(screen, cells);
+        if !steps[self.at].form {
+            return (Why::UnknownScreen, None, says);
+        }
+        if !self.plan.has_title(screen) {
+            return (Why::NotTheForm, None, None);
+        }
+        let wrong = |i: &usize| cells.iter().any(|&(r, c)| boxes[*i].covers(r, c));
+        match (typed, (0..boxes.len()).filter(|i| Some(*i) != typed).find(wrong)) {
+            (None, Some(other)) => (Why::BoxNotEmpty, name(other), None),
+            (None, None) => (Why::NotTheForm, None, says),
+            (Some(own), Some(_)) => (Why::WrongPlace, name(own), None),
+            (Some(own), None) if wrong(&own) => (Why::ShowsSomethingElse, name(own), None),
+            (Some(own), None) => (Why::WrongPlace, name(own), says),
+        }
     }
 }

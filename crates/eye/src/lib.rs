@@ -16,6 +16,9 @@ pub use grid::Grid;
 pub use matching::{Cell, Hidden, Ink};
 use screen::Screen;
 
+/// Equal pictures in a row before a screen counts.
+pub const EQUAL: u8 = 3;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
     Geometry,
@@ -81,7 +84,7 @@ impl Reader {
         for i in 0..self.rows.count() * 80 {
             let mut patch = grid.patch(frame, self.rows, i);
             let uncertainty = light.correct(&grid, self.rows.count(), i, &mut patch);
-            let cell = distance::recognize(&patch, &self.font, &self.inks, &model, uncertainty);
+            let cell = distance::recognize(&patch, &self.inks, &model, uncertainty);
             if matching::glare(&patch, &self.inks, cell.error) {
                 reflections.push(i);
             }
@@ -91,9 +94,14 @@ impl Reader {
         Ok(Observation { grid, cells })
     }
 
-    /// Drop the old run when capture pauses or the application sends a key.
+    /// Setup or recovery with a new camera position.
     pub fn reset(&mut self) {
         self.anchor = None;
+        self.restart_count();
+    }
+
+    /// After a key the next pictures must settle at the same position.
+    pub fn restart_count(&mut self) {
         self.previous = None;
     }
 
@@ -102,17 +110,29 @@ impl Reader {
         self.read_with_visibility(frame).map(|reading| reading.screen)
     }
 
-    /// Use this version when the driver needs colour information.
+    /// During a typing job, only explicit recovery may move the reference.
+    pub fn read_fixed(&mut self, frame: &GrayImage) -> Result<Screen, Doubt> {
+        self.observe(frame).map(|reading| reading.screen)
+    }
+
+    /// Standalone capture reports movement once and then starts recovery.
     pub fn read_with_visibility(&mut self, frame: &GrayImage) -> Result<Reading, Doubt> {
+        let result = self.observe(frame);
+        if matches!(&result, Err(doubt) if doubt.reason == Reason::Moved) {
+            self.reset();
+        }
+        result
+    }
+
+    fn observe(&mut self, frame: &GrayImage) -> Result<Reading, Doubt> {
         let last = self.previous.take();
-        let anchor = self.anchor.take();
         let Observation { grid, cells } = self.inspect(frame).map_err(Doubt::frame)?;
-        if anchor.as_ref().is_some_and(|previous| previous.moved(&grid)) {
+        if self.anchor.as_ref().is_some_and(|previous| previous.moved(&grid)) {
             return Err(Doubt::frame(Reason::Moved));
         }
         // Keep the first grid even when a cell is hidden. Small shifts
         // between consecutive frames can add up to a whole cell.
-        self.anchor = anchor.or(Some(grid));
+        self.anchor.get_or_insert(grid);
         let mut doubt = Doubt::frame(Reason::Uncertain);
         let mut data = Vec::with_capacity(2 * cells.len());
         let mut hidden_foreground = Vec::new();
@@ -137,10 +157,10 @@ impl Reader {
         let screen = Screen::from_vram(&data, self.rows, &self.font.table).map_err(|_| Doubt::frame(Reason::Font))?;
         let reading = Reading { screen, hidden_foreground, hidden_background };
         let count = match last {
-            Some((old, n)) if old == reading => (n + 1).min(3),
+            Some((old, n)) if old == reading => (n + 1).min(EQUAL),
             _ => 1,
         };
         self.previous = Some((reading.clone(), count));
-        if count < 3 { Err(Doubt::frame(Reason::Waiting)) } else { Ok(reading) }
+        if count < EQUAL { Err(Doubt::frame(Reason::Waiting)) } else { Ok(reading) }
     }
 }

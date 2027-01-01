@@ -5,7 +5,7 @@ mod pages;
 use camera::{Camera, face};
 use contract::{GrayImage, Rows};
 use eye::{Font, Ink, Observation, Reader, Reason};
-use pages::{Page, alphabet, page, recorded};
+use pages::{Page, alphabet, apart, page, recorded};
 use std::time::Instant;
 use text::Table;
 
@@ -270,6 +270,7 @@ fn glare_is_doubt_not_a_guess() {
 
 #[test]
 fn look_alikes_are_doubt() {
+    // A chart with two letters of the same dots is refused, see pairs.rs. In a drawn font they stay, and are never sure.
     let pairs = [(b'0', b'O'), (b'1', b'l'), (b'1', b'I'), (b'5', b'S'), (b'8', b'B'), (39, 96)];
     let mut p = page(shop(), Rows::R25, 764);
     let mut font = face(&p);
@@ -278,17 +279,24 @@ fn look_alikes_are_doubt() {
     }
     font[b'X' as usize] = Some([0x5a; 16]);
     // Calibration uses known labels and a different layout from the test.
-    let mut chart = page(shop(), Rows::R25, 91);
-    chart.attrs.fill(7);
-    let letters = alphabet(shop());
-    for (i, b) in chart.bytes.iter_mut().enumerate() {
-        *b = letters[i % letters.len()];
-    }
-    let known = Camera { noise: 2., ..Default::default() }.draw(&chart, &font);
-    let learned = Font::learn(shop(), chart.rows, &known, &chart.bytes, PAIRS[0]).unwrap();
-    let mut r = Reader::new(p.rows, learned, &PAIRS).unwrap();
-    for (i, &(_, b)) in pairs.iter().enumerate() {
-        p.bytes[i] = b;
+    let learn = |letters: &[u8]| {
+        let mut chart = page(shop(), Rows::R25, 91);
+        chart.attrs.fill(7);
+        for (i, b) in chart.bytes.iter_mut().enumerate() {
+            *b = letters[i % letters.len()];
+        }
+        let known = Camera { noise: 2., ..Default::default() }.draw(&chart, &font);
+        Font::learn(shop(), chart.rows, &known, &chart.bytes, PAIRS[0])
+    };
+    // No picture can tell these letters apart, so the chart that holds both is refused.
+    let all = apart(shop());
+    assert_eq!(learn(&all).err(), Some(Reason::Font));
+    let one_each: Vec<u8> = all.iter().copied().filter(|b| pairs.iter().all(|p| p.1 != *b)).collect();
+    let mut r = Reader::new(p.rows, learn(&one_each).unwrap(), &PAIRS).unwrap();
+    for b in &mut p.bytes {
+        if !one_each.contains(b) {
+            *b = b'0';
+        }
     }
     p.bytes[6] = b'X';
     let photo = Camera::default().draw(&p, &font);
@@ -298,15 +306,16 @@ fn look_alikes_are_doubt() {
     score.report("learned");
     assert_eq!(o.cells[6].byte, Some(b'X'));
     assert!(score.exact > 1700);
-    let err = r.read(&photo).unwrap_err();
-    for (i, &(a, b)) in pairs.iter().enumerate() {
-        assert!(err.cells.contains(&(0, i as u8)));
-        assert_eq!(o.cells[i].byte, None);
-        assert_eq!(o.cells[i].margin, 0);
-        for c in [a, b] {
-            assert!(o.cells[i].candidates.contains(&c));
-        }
+    // A letter that the chart does not have is doubt, not its neighbour.
+    for (i, b) in b"OlISB".iter().copied().enumerate() {
+        p.bytes[i] = b;
     }
+    let real = face(&p);
+    let o = r.inspect(&Camera::default().draw(&p, &real)).unwrap();
+    for (i, cell) in o.cells[..5].iter().enumerate() {
+        assert_eq!(cell.byte, None, "{i}");
+    }
+    assert!(r.read(&photo).is_err());
 }
 
 #[test]
@@ -360,4 +369,6 @@ mod regressions;
 
 mod blind;
 mod calibration;
+mod displays;
 mod holdout;
+mod pairs;

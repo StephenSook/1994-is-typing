@@ -3,7 +3,10 @@
 package typing1994.logic
 
 import java.text.Normalizer
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 /** One key with what is held down beside it. usage is the number of the key in the USB HID tables. */
 data class Stroke(val usage: Int, val held: Int = 0)
@@ -62,8 +65,20 @@ enum class Layout(plain: String, shifted: String, altGr: String = "", private va
     }
 }
 
-/** The road to the old computer. send is false when the report did not go out. */
-interface KeyRoad { val connected: Boolean; fun send(report: ByteArray): Boolean }
+/** Even reconnecting to the same device gives a new number. */
+data class KeyConnection(val number: Long, val device: Any)
+
+interface KeyRoad {
+    val connection: KeyConnection?
+    /** One owner for the whole typing, not only for one key. False when somebody else has the line. */
+    fun hold(by: Any): Boolean
+    fun leave(by: Any)
+    /** Checks the owner and the connection and sends, all under the same lock. */
+    fun send(by: Any, expected: KeyConnection, report: ByteArray): Boolean
+    fun interrupted()
+    /** A key may still be held down on this connection. End it, because the old computer then lets the key go. */
+    fun drop(expected: KeyConnection)
+}
 
 sealed interface Typed
 data object AllTyped : Typed
@@ -72,34 +87,64 @@ data class NoKey(val letter: String) : Typed
 /** The line broke after this many whole letters. What stands on the old screen must be read before anything else is typed. */
 data class Stopped(val after: Int) : Typed
 
-/** Types one group of letters and never two groups at once. */
-class KeyTyper(private val road: KeyRoad, private val layout: Layout, private val pause: Long = 15) {
-    private var busy = false
+/**
+ * Types one group of letters and never two groups at once. With its first key it takes the whole line, and no other typer can
+ * put a key in between until this one is closed.
+ */
+class KeyTyper(private val road: KeyRoad, private val layout: Layout, private val pause: Long = 15) : AutoCloseable {
+    private val busy = AtomicBoolean()
+
+    /** The job is over. Now somebody else may type. */
+    override fun close() {
+        check(!busy.get()) { "A key group is still going" }
+        road.leave(this)
+    }
 
     suspend fun text(group: String): Typed {
-        val letters = lettersOf(group)
-        val strokes = letters.map { layout.strokes(it) ?: return NoKey(it) } // Before the first key, so that no half word goes out.
-        return press(strokes)
+        val link = road.connection ?: return Stopped(0)
+        val strokes = lettersOf(group).map { layout.strokes(it) ?: return NoKey(it) }
+        return press(link, strokes)
     }
 
-    suspend fun key(name: String): Typed = NAMED_KEYS[name]?.let { press(listOf(listOf(it))) } ?: NoKey(name)
+    suspend fun key(name: String): Typed {
+        val stroke = NAMED_KEYS[name] ?: return NoKey(name)
+        return press(road.connection ?: return Stopped(0), listOf(listOf(stroke)))
+    }
 
-    private suspend fun press(all: List<List<Stroke>>): Typed {
-        check(!busy) { "One key group at a time" }
-        busy = true
+    private suspend fun press(link: KeyConnection, all: List<List<Stroke>>): Typed {
+        check(busy.compareAndSet(false, true)) { "One key group at a time" }
+        var complete = false
         try {
+            if (!road.hold(this)) {
+                complete = true // The line of the other one is not broken by this.
+                error("Somebody else is typing on this line")
+            }
             all.forEachIndexed { i, strokes ->
-                for (stroke in strokes) {
-                    if (!put(report(stroke))) return Stopped(i)
-                    // A key that is not let go repeats for ever. If this report is lost too, the lost connection lets it go.
-                    if (!put(NOTHING_PRESSED)) return Stopped(i)
+                for ((index, stroke) in strokes.withIndex()) {
+                    currentCoroutineContext().ensureActive()
+                    if (!road.send(this, link, report(stroke))) {
+                        // The system said no, but nobody knows whether the key went down.
+                        road.drop(link)
+                        return Stopped(i)
+                    }
+                    // Release even if the delay is cancelled.
+                    val released: Boolean
+                    try {
+                        delay(pause)
+                    } finally {
+                        released = road.send(this, link, NOTHING_PRESSED)
+                        if (!released) road.drop(link)
+                    }
+                    if (!released) return Stopped(i)
+                    delay(pause)
+                    if (road.connection != link) return Stopped(if (index == strokes.lastIndex) i + 1 else i)
                 }
             }
+            complete = true
             return AllTyped
         } finally {
-            busy = false
+            if (!complete) road.interrupted()
+            busy.set(false)
         }
     }
-
-    private suspend fun put(report: ByteArray) = (road.connected && road.send(report)).also { if (it) delay(pause) }
 }

@@ -23,6 +23,8 @@ fn blurred(pixels: &[u8; 128], spread: i32) -> [i32; 128] {
 pub(super) struct Template {
     pub byte: u8,
     pub bits: u128,
+    /// For each dot its level in this letter, from paper 0 to ink 1, and the level it would have as the other kind.
+    pub levels: [(f32, f32); 128],
     groups: [u8; 32],
     count: f64,
     energy: f64,
@@ -43,7 +45,13 @@ impl Model {
                 let dots = std::array::from_fn(|i| ((bits >> (127 - i)) & 1) as u8);
                 let energy = blurred(&dots, spread).iter().map(|&v| (f64::from(v) / f64::from(UNIT)).powi(2)).sum();
                 let groups = std::array::from_fn(|i| ((bits >> (124 - 4 * i)) & 15) as u8);
-                Template { byte, bits, groups, count: f64::from(bits.count_ones()), energy }
+                let seen = blurred(&dots, spread);
+                let levels = std::array::from_fn(|i| {
+                    let own = seen[i] as f32 / UNIT as f32;
+                    let turned = (1. - 4. * blur) * if dots[i] == 1 { -1. } else { 1. };
+                    (own, own + turned)
+                });
+                Template { byte, bits, levels, groups, count: f64::from(bits.count_ones()), energy }
             })
             .collect();
         Self { letters, spread }

@@ -3,7 +3,7 @@
 **Keep old PC typing off until hardware tests pass.** The reader released
 all 21 clear SCCV screens on the third frame. On the final blind test it
 released 20 of 21 middle screens within six frames. It released no hard
-screens. All 29 tests passed with zero sure errors on the final build.
+screens. That build passed 29 tests, the present one 42, with zero sure errors.
 
 ## Measured results
 
@@ -46,6 +46,27 @@ two estimates of the light could change the visible colour. I reserved
 fresh settings and seeds for the final blind run. Treat both sets as seen
 for future work.
 
+### After the rule against every other letter
+
+On 2026-12-31 the rule for the telling dots was made stricter, and a second lit
+area gives doubt. The tables above are from before. These are the same
+sets with the present code. They were seen before, so this is a regression
+run and no blind test.
+
+| Present build | Letters right | Doubt | Wrong | Pages by frame 6 | Mean ms |
+|---|---:|---:|---:|---:|---:|
+| Final blind set, easy | 252,000 | 0 | 0 | 21/21 | 33 |
+| Same, middle | 251,960 | 40 | 0 | 20/21 | 32 |
+| Same, hard | 131,038 | 120,962 | 0 | 0/21 | 26 |
+| First blind set, easy | 252,000 | 0 | 0 | 21/21 | 27 |
+| Same, middle | 251,993 | 7 | 0 | 20/21 | 28 |
+| Same, hard | 141,466 | 110,534 | 0 | 0/21 | 27 |
+| Round 1 holdout, now tuning | 41,208 | 792 | 0 | | |
+| Calibration charts | 47,538 | 462 | 0 | | |
+| Glare | 5,820 | 180 | 0 | | |
+
+The times were taken while other builds ran on the same Mac.
+
 ## How to use the reader
 
 1. Choose the proven `text::Table`, `contract::Rows` and complete allowed
@@ -59,8 +80,9 @@ for future work.
    to `read_with_visibility`. Use `read` only if the caller needs just the
    normalized `screen::Screen`. Both methods advance the same history.
 4. Stop on `Doubt`. Use zero-based row and column pairs. An empty list
-   means a frame-level refusal. Call `reset` after a key, pause or move.
-   Never send keys from `inspect`.
+   means a frame-level refusal. Call `restart_count` after a key or a pause.
+   Call `reset` only at setup. After a key it would hide a moved camera, so
+   a typing job uses `read_fixed`. Never send keys from `inspect`.
 5. Require three consecutive complete equal readings after normalization.
    A disagreement starts a new run. A shift over 0.75 pixel at any of nine
    points stops the run. Frames never vote.
@@ -92,9 +114,28 @@ The reader estimates blur from light at the border. It compares all 128
 grey samples with every blurred letter and ink. The 48,000 calibration cells
 in `tests/eye/calibration.rs` set the limits from the outer 0.1% tails.
 Root mean square error must be at most 9 grey levels. The gap between the
-two lowest squared errors must be at least 19% of their sum. For letters
-one or two dots apart, each differing dot needs separation of at least 0.45
-on a scale from 0 at the midpoint to 1 at the expected level.
+two lowest squared errors must be at least 19% of their sum. The best letter is
+then held against every other letter of the font, on the dots that tell those
+two apart, on a scale from 0 at the midpoint to 1 at the expected level. With
+one or two such dots each needs at least 0.45. With more of them their mean
+needs 0.45, and no single dot may be past the midpoint towards the other letter.
+The telling dots may also not be much worse than the rest of the same letter
+(0.15 and five times its noise), because then something lies over just them.
+One `Doubt` in any of the looks starts the count again.
+
+`tests/eye/pairs.rs` turns each letter into each other one, dot by dot. The
+reader may say the first, the second only at its full shape, and doubt between.
+
+`Font::learn` refuses a chart with two letters that differ in fewer than two
+dots, and one with a letter that is all full or all empty when the table does
+not say so. A shop whose screen font has such letters cannot use this reader.
+The drawn font keeps them, but never reads them as sure.
+
+**Limits.** In drawn pictures, dots that kept 20 percent of their light were
+always doubt. With 15 percent or less they can read as the other letter. A letter that is not on the chart is
+unknown. A second lit area in the photo gives doubt for the whole frame. A
+second screen that is dark, that touches the first one, or that stands inside
+it is not seen. So the person is asked to keep only one screen in the picture.
 
 I lowered only `MIN_SEPARATION` to 0.10 in a test build.
 `distinguishing_dots_must_be_clean` read B as A at (0, 1). The wrong

@@ -103,9 +103,10 @@ jobs:
         run: |
           if [ -f apps/web/src/words/en.ts ]; then python3 apps/android/words/strings.py --check
           else echo "::warning::the word list of the web is not on this branch, so the words were not compared"; fi
+      # The last one builds the tests for a real phone. It does not run them.
       - name: Rules, screens, lint and the small unsigned build
         working-directory: apps/android
-        run: ./gradlew --console=plain :core:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+        run: ./gradlew --console=plain :core:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:assembleDebugAndroidTest
   spec:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

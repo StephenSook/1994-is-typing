@@ -42,7 +42,7 @@ fn distinguishing_dots_must_be_clean() {
     let mut p = page(shop(), Rows::R25, 281);
     p.attrs.fill(7);
     let mut pictures = face(&p);
-    for (dots, grey) in [(1u8, 97), (3, 97), (1, 102), (3, 102)] {
+    for (dots, grey) in [(1u8, 97), (3, 97), (7, 97), (1, 102), (3, 102), (7, 102)] {
         let mut b = pictures[65].unwrap();
         b[1] = dots;
         pictures[66] = Some(b);
@@ -50,8 +50,12 @@ fn distinguishing_dots_must_be_clean() {
             *byte = 65 + (i % 2) as u8;
         }
         let chart = Camera::default().draw(&p, &pictures);
-        let font = Font::learn(shop(), p.rows, &chart, &p.bytes, PAIRS[0]).unwrap();
-        let r = Reader::new(p.rows, font, &PAIRS[..1]).unwrap();
+        let learned = Font::learn(shop(), p.rows, &chart, &p.bytes, PAIRS[0]);
+        if dots == 1 {
+            assert_eq!(learned.err(), Some(Reason::Font), "one dot is too few");
+            continue;
+        }
+        let r = Reader::new(p.rows, learned.unwrap(), &PAIRS[..1]).unwrap();
         let mut photo = Camera::default().draw(&p, &pictures);
         // Dim just the distinctive dots of B past the midpoint towards A.
         for y in 82..84 {
@@ -76,14 +80,15 @@ fn grey_match_keeps_the_runner_up() {
     let r = Reader::new(p.rows, font, &PAIRS[2..]).unwrap();
     let mut photo = Camera::default().shoot(&p);
     let dots = face(&p)[65].unwrap();
-    // One bad dot cannot turn A into B. B must still count in the lead.
+    // One bad dot cannot turn A into B. It is doubt, and B must still count in the lead.
     for y in 80..82 {
         let at = y * photo.width + 80;
         photo.pixels[at..at + 2].fill(if dots[0] & 128 == 0 { 95 } else { 102 });
     }
     let o = r.inspect(&photo).unwrap();
     let c = &o.cells[0];
-    assert_eq!(c.byte, Some(b'A'));
+    assert_eq!(c.byte, None);
+    assert!(c.candidates.contains(&b'A') && c.candidates.contains(&b'B'));
     assert!(c.margin > 0 && c.margin < 100, "{c:?}");
 }
 
@@ -95,14 +100,14 @@ fn hidden_ink_order_cannot_hide_a_faint_dot() {
     p.attrs.fill(8);
     let mut pictures = face(&p);
     let mut dot = [0; 16];
-    dot[4] = 128;
+    dot[4] = 192;
     pictures[46] = Some(dot);
     let weak = Ink::new(8, 110, 44);
     let chart = Camera::default().draw(&p, &pictures);
     let mut photo = chart.clone();
     for y in 88..90 {
         let i = y * photo.width + 80;
-        photo.pixels[i..i + 2].fill(70);
+        photo.pixels[i..i + 4].fill(70);
     }
     for inks in [[PAIRS[0], weak], [weak, PAIRS[0]]] {
         let font = Font::learn(shop(), p.rows, &chart, &p.bytes, weak).unwrap();

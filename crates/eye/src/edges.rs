@@ -14,6 +14,49 @@ pub(super) struct Border {
     pub rectangle: Option<[usize; 4]>,
 }
 
+/// Lit dots apart from the largest lit area. A speck of a few dots is noise.
+const SPECK: usize = 16;
+
+/// True when something else in the photo is lit too, like a second display. Then nobody can say which one is ours.
+fn another_light(image: &GrayImage, threshold: u8) -> bool {
+    // Runs of lit dots, joined with the touching runs of the row above.
+    let mut parent: Vec<usize> = Vec::new();
+    let mut size: Vec<usize> = Vec::new();
+    fn root(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            parent[i] = parent[parent[i]];
+            i = parent[i];
+        }
+        i
+    }
+    let mut above: Vec<(usize, usize, usize)> = Vec::new();
+    for row in image.pixels.chunks_exact(image.width) {
+        let mut runs = Vec::new();
+        let (mut x, mut first) = (0, 0);
+        while let Some(start) = row[x..].iter().position(|&v| v > threshold).map(|n| x + n) {
+            x = row[start..].iter().position(|&v| v <= threshold).map_or(row.len(), |n| start + n);
+            let id = parent.len();
+            parent.push(id);
+            size.push(x - start);
+            while above.get(first).is_some_and(|a| a.1 < start) {
+                first += 1;
+            }
+            // Dots that touch at a corner belong together.
+            for &(_, _, other) in above[first..].iter().take_while(|a| a.0 <= x) {
+                let (a, b) = (root(&mut parent, other), root(&mut parent, id));
+                if a != b {
+                    parent[a] = b;
+                    size[b] += size[a];
+                }
+            }
+            runs.push((start, x, id));
+        }
+        above = runs;
+    }
+    let areas = (0..parent.len()).filter(|&i| parent[i] == i && size[i] >= SPECK).count();
+    areas > 1
+}
+
 pub(super) fn trace(image: &GrayImage) -> Option<Border> {
     let (w, h) = (image.width, image.height);
     if w < 640 || h < 400 || w.max(h) > 16384 || image.pixels.len() != w * h {
@@ -38,6 +81,9 @@ pub(super) fn trace(image: &GrayImage) -> Option<Border> {
     }
     let noise = *surround.select_nth_unstable(mid).1;
     let threshold = dark.saturating_add(noise.saturating_mul(5).max(8));
+    if another_light(image, threshold) {
+        return None;
+    }
     let mut corners = [(0, 0); 4];
     let mut best = [i32::MIN; 4];
     for (y, row) in image.pixels.chunks_exact(w).enumerate() {

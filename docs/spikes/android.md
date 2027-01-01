@@ -224,9 +224,25 @@ The test that needs a person, on a phone and a spare computer:
 2. Pair the computer with the phone in the settings of the phone.
 3. A small debug screen with one button "type HELLO" is still to be written.
    It must call `start`, `connect` and then the letters of `KeyboardReports`.
+   After a break it stays Lost until a person looked and `lookedAgain` is called.
 4. Open a text editor on the computer and press the button. It must show HELLO.
 5. Walk away until the line breaks. The app must say "The connection broke.
    Look at the old screen first." and type nothing when it comes back.
+
+The rules are in `KeyLine`, apart from the calls to Android:
+
+- The chosen computer is written down before the phone connects. Any other one
+  that connects is turned away and gets nothing. If that happens while the line
+  is in use, the chosen one lets its key go and is disconnected too.
+- One `KeyTyper` owns the line from its first key until `close`.
+- After every break the state is Lost until a person looked.
+- If the phone cannot let a key go, it ends the connection, so that the old
+  computer does not repeat that key.
+- If the permission is gone, each step of the cleanup is still tried.
+
+Tests show this with a made-up Android. No real Bluetooth connection was tried.
+If Android refuses every one of these steps, a key can stay down. Then only
+Bluetooth off, or the keyboard of the old computer, ends it.
 
 Never try this first on a computer with real records.
 

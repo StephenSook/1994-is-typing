@@ -14,7 +14,7 @@ use camera::Camera;
 use contract::{Mode, Rows};
 use oldscreen::driver::{Action, Look, Session};
 use pages::{Page, alphabet};
-use program::{Program, job, job_json, map, table, values, walk};
+use program::{Program, job, job_json, map, pictures, pictures_json, table, values, walk};
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -31,7 +31,7 @@ fn main() {
     let mut old = Program::new();
     // A lamp in the glass, over the middle of the menu.
     write("glare.grey", Camera { glare: Some(255), ..Default::default() }, &old);
-    let mut session = Session::start(map(), job(&values()), Mode::OldPc, walk()).unwrap();
+    let mut session = Session::start(map(), job(&values()), Mode::OldPc, walk(), &pictures()).unwrap();
     let mut steps = Vec::new();
     let mut fields = Vec::new();
     while fields.is_empty() {
@@ -61,7 +61,7 @@ fn main() {
         "width": size.0, "height": size.1, "table": table().name(), "tableSha": table().sha_hex(), "letters": letters,
         "inks": [[7, 177, 44], [0x4f, 244, 84], [0x31, 60, 137], [8, 110, 44], [23, 177, 60], [31, 244, 60], [55, 177, 137]],
         "map": serde_json::to_string(&map()).unwrap(), "job": job_json("old_pc", &values()), "cloudJob": job_json("cloud", &values()),
-        "passAfter": walk().pass_after, "steps": steps, "fields": fields,
+        "pictures": pictures_json(), "passAfter": walk().pass_after, "steps": steps, "fields": fields,
     });
     std::fs::write(folder.join("script.json"), script.to_string()).unwrap();
 }
