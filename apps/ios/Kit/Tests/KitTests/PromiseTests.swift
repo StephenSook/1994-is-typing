@@ -10,7 +10,7 @@ import Testing
 
   @Test func a_receipt_with_hidden_boxes_is_still_held_against_the_words_of_this_entry() async throws {
     let two = try Two(), (_, id) = try await two.open("Ann")
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let good = two.good(id), name = good.receipt!.fields.firstIndex { $0.key == "name" }!
     let wrong: [(String, (inout ReceiptView) -> Void)] = [
       ("another person", { $0.fields[name] = .init(key: "name", asked: "BOB", shown: "ANN", found: "BOB", notSeenOnScreen: nil) }),
@@ -34,7 +34,7 @@ import Testing
   }
   @Test func signs_count_in_a_box_of_words_and_a_pattern_only_where_the_form_has_one() async throws {
     let two = try Two(), (_, id) = try await two.open("A-B")
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let good = two.good(id)
     func say(_ n: Int, _ key: String, shown: String, found: String) -> Status.Name {
       var job = good
@@ -213,7 +213,7 @@ import Testing
 
   @Test func while_a_new_snapshot_is_needed_nothing_says_saved() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     two.world.say(.power(.stopped), 2)
     #expect(two.station.page?.needSnapshot == true, "the control")
     two.world.jobs[id] = two.good(id)
@@ -226,7 +226,7 @@ import Testing
 
   @Test(arguments: [false, true]) func an_undone_entry_does_not_come_back_as_saved_over_a_new_connection(_ restart: Bool) async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let old = two.good(id)
     two.world.snapshot(2, [old])
     #expect(two.said(id) == .saved, "the control")
@@ -270,7 +270,7 @@ import Testing
 
   @Test func it_is_not_there_leads_to_a_warning_when_the_shop_knows_the_number() async throws {
     let two = try Two(), (form, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     var bad = two.good(id)
     bad.receipt!.fields.removeAll { $0.key == "name" }
     two.world.jobs[id] = bad
@@ -286,7 +286,7 @@ import Testing
   /// A lost answer to "take it back" is a question too, and it counts as one that nobody knows about.
   @Test func a_wish_with_a_lost_answer_is_asked_about_before_it_goes_again() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     var number = "", tries = 0
     two.instead["request_undo"] = { call in
       if case .object(let body) = call.body, case .text(let one)? = body["request_id"] { number = one }
@@ -463,7 +463,7 @@ import Testing
   }
   @Test func one_wish_is_one_job_also_with_two_taps_and_after_it_was_done() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     var numbers: [String] = []
     let takes: @MainActor (FakeServer.Call) async throws -> (Data, Int) = { call in
       guard case .object(let body) = call.body, case .text(let number)? = body["request_id"] else { return (Data(), 400) }
