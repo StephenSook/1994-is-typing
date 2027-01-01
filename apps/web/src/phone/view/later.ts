@@ -9,4 +9,5 @@ export { exampleFor } from '../../app/example';
 export { reread } from '../../app/reread';
 export { takeSample } from '../../app/sample';
 export { forgetBrowser } from '../../app/forget';
+export { startPractice } from '../../app/startPractice';
 export { handOver } from '../../app/download';
