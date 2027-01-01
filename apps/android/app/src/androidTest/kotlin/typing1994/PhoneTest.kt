@@ -11,13 +11,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import typing1994.contract.JobState
 import typing1994.logic.LockCard
-import typing1994.logic.NOTHING_PRESSED
 
 /** What only the real system of a phone can answer. Nothing here pairs, and nothing here looks outside our app. */
 @RunWith(AndroidJUnit4::class)
@@ -44,7 +44,7 @@ class PhoneTest {
         val end = System.currentTimeMillis() + 10_000
         while (keyboard.state.value == KeyboardState.Starting && System.currentTimeMillis() < end) Thread.sleep(50)
         val got = keyboard.state.value
-        assertFalse("nothing is connected, so nothing goes out", keyboard.send(NOTHING_PRESSED))
+        assertNull("nothing is connected, so nothing goes out", keyboard.connection)
         instrumentation.runOnMainSync { keyboard.stop() }
         assertEquals(KeyboardState.Off, keyboard.state.value)
         if (must) assertEquals(KeyboardState.Ready, got) else assertTrue("$got", got == KeyboardState.Ready || got == KeyboardState.NotHere)
