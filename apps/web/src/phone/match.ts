@@ -4,7 +4,7 @@ import type { ReceiptView, Role, UndoPreview } from '@1994/contract';
 import { customer } from '../app/programs/sccv';
 import { judge, newRows, type Sent, type Told } from './proof';
 
-export { newRows, proofOf, type Reading, type Sent, type Told } from './proof';
+export { newRows, fits, type Reading, type Sent, type Told } from './proof';
 
 type Box = ReceiptView['fields'][number];
 

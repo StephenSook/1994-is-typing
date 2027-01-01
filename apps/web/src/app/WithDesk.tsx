@@ -30,6 +30,7 @@ export default function WithDesk({ store, phone, ...rest }: Props) {
   // As the phone says it: another entry only when nothing of the last one is open. After a refusal the words are still needed.
   const done = phone.job && (phone.sample ? settled(phone.job) : ['saved', 'saved_at', 'undone', 'undone_at'].includes(phone.status!.key));
   const act: DeskActs = {
+    see: store.see,
     practise: phone.practise,
     forget: { run: () => void phone.forget(), unsent: unsentWords(phone.unsent(), t) },
     ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) (await laterParts()).handOver(...found); }) }),

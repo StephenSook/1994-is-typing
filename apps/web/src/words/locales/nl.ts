@@ -284,6 +284,7 @@ export default {
     },
     didNotWork: "Dat lukte niet. Probeer het opnieuw.",
     noAnswer: "De oude computer antwoordt niet.",
+    shopSilent: "De winkel antwoordt niet.",
     invitedAsk: "Meedoen met de winkel die je uitnodigt?",
     joinLeaves: "Deze browser verlaat de huidige winkel.",
     joinGoes: "Nieuwe invoerregels gaan naar de andere winkel.",

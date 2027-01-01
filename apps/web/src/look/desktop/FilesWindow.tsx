@@ -4,9 +4,10 @@ import { Question } from '../../desk/Question';
 import { practising } from '../../app/now';
 import { seenNow, type Seen } from '../../app/seen';
 import type { DeskState } from '../../desk/types';
+import { useSeen } from '../../desk/useSeen';
 import { whyEmpty } from '../../desk/whatNow';
 import { useWords } from '../../words/use';
-import { copiesOf } from './copies';
+import { copiesOf, savedIds } from './copies';
 
 /** Every saved entry made a full copy of the shop's files. Any of them can be put back. */
 export function FilesWindow({ state }: { state: DeskState }) {
@@ -15,6 +16,7 @@ export function FilesWindow({ state }: { state: DeskState }) {
   /** What the question is about: this copy, over the book that was on the page then. */
   const [asking, setAsking] = useState<Seen & { rev: number }>();
   const local = practising(state.now);
+  useSeen(state.act, 'files', savedIds(state.now));
   // The practice copy keeps its newest book and no older one.
   const copies = copiesOf(state.now).slice(0, local ? 1 : undefined);
   const head = state.now.page?.headRev;

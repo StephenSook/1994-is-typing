@@ -14,22 +14,20 @@ export type Happened =
   | { it: 'retry'; known: number };
 
 /** Nobody knows anything of a new number, also when its words were sent before under another one. */
-export const NEW: Partial<Mine> = { taken: undefined, tried: undefined, gone: undefined, since: undefined, ended: undefined, torn: undefined, proven: undefined, doubt: undefined, refused: undefined, noted: undefined, sample: undefined };
+export const NEW: Partial<Mine> = { taken: undefined, tried: undefined, gone: undefined, had: undefined, heard: undefined, refused: undefined, noted: undefined, sample: undefined };
 
 /** The shop had it once, as far as this phone was told. */
-const hadIt = (e: Mine, known = 0) => known > 0 || !!e.taken || !!e.gone || e.since !== undefined;
+const hadIt = (e: Mine, known = 0) => known > 0 || !!e.taken || !!e.gone || !!e.had;
 
 /**
- * An entry that the shop had can have been typed in, whatever is said later. So a missing answer makes it "could not tell", and only an answer that
- * names it ends the doubt. `since` stays until then: a receipt up to that version was seen before the doubt, and is no answer to it.
+ * An entry that the shop had can have been typed in, whatever is said later. So a missing answer makes it "could not tell", and only a word that names it
+ * again ends the doubt. Its versions are over then, because the next job under this number begins at its first one.
  */
 export function after(e: Mine, what: Happened): Partial<Mine> {
-  const doubt = (known: number): Partial<Mine> => ({ gone: true, tried: true, proven: undefined, doubt: undefined, refused: undefined, since: Math.max(e.since ?? 0, known) });
   switch (what.it) {
     case 'goes': return { tried: true };
-    case 'answer': return { taken: true, refused: undefined, gone: undefined, since: undefined, ended: undefined };
-    case 'no': return hadIt(e, what.known) ? doubt(what.known) : { taken: undefined, tried: undefined, refused: true };
-    case 'missing': return hadIt(e, what.known) ? doubt(what.known) : { taken: undefined, tried: undefined, refused: true };
-    case 'retry': return { taken: undefined, proven: undefined, doubt: undefined, tried: true, refused: undefined, gone: undefined, ...(hadIt(e) && { since: Math.max(e.since ?? 0, what.known) }) };
+    case 'answer': return { taken: true, refused: undefined, gone: undefined, had: undefined };
+    case 'no': case 'missing': return { taken: undefined, heard: undefined, ...(hadIt(e, what.known) ? { gone: true, tried: true, refused: undefined } : { tried: undefined, refused: true }) };
+    case 'retry': return { taken: undefined, tried: true, refused: undefined, gone: undefined, had: hadIt(e, what.known) || undefined, heard: undefined };
   }
 }

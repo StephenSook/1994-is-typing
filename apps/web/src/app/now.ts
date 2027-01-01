@@ -1,8 +1,6 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
 import type { CutStatus, Form, JobInSnapshot, Key, RecordRow, ReceiptView, UndoPreview } from '@1994/contract';
-import { proofOf, type Behind } from '../phone/proof';
-import { emptied, type Page } from '../phone/page';
-import { neither } from '../phone/proofs';
+import { emptied, initial, seeded, settled, type Page } from '../phone/page';
 import type { Phone } from '../phone/says';
 import type { Mine } from '../session';
 import type { Seen } from './seen';
@@ -31,6 +29,8 @@ export interface Now {
   left?: Pick<Now, 'page' | 'shopId'>;
   /** Entries that the shop refused to take at all, with its code. They were never typed. UNKNOWN: nobody could tell. */
   failed: ReadonlyMap<string, string>;
+  /** Entries about which the shop did not answer three times in a row. */
+  silent: ReadonlySet<string>;
   /** Entries that are only on this phone. One that went out and has no answer is not among them. */
   waiting: number;
   /** This visitor's last entries, the newest first. */
@@ -87,18 +87,16 @@ export interface Line {
 }
 
 export const atRest = (connected: boolean, mine: readonly Mine[], waiting: number): Now => ({
-  link: connected ? 'resting' : 'off', shop: false, page: null, epoch: 0, gone: 0, valuesShown: false, working: true, failed: new Map(), phone: { mode: 'cloud' }, waiting, mine, sees: true,
+  link: connected ? 'resting' : 'off', shop: false, page: null, epoch: 0, gone: 0, valuesShown: false, working: true, failed: new Map(), silent: new Set(), phone: { mode: 'cloud' }, waiting, mine, sees: true,
 });
 
-/** What is left of a page without the values of the shop: the versions, and how far the entries of this person are. */
-export const bare = (page: Page, { mine }: Pick<Now, 'mine'>) => emptied(page, {}, (id) => mine.some((e) => e.id === id));
 /** The values of the shop go. Everything that is on its way goes on. */
-export const hidden = (now: Now) => ({ gone: now.gone + 1, valuesShown: false, page: now.page && bare(now.page, now), typed: undefined } satisfies Partial<Now>);
+export const hidden = (now: Now) => ({ gone: now.gone + 1, valuesShown: false, page: now.page && emptied(now.page), typed: undefined } satisfies Partial<Now>);
 /**
- * The one place where a page lets go of a shop: another shop, the end of it, the practice copy or another tab. Nothing that it was told stays, and no
+ * The one place where a page lets go of a shop: another shop, the end of it, the practice copy or another tab. No value that it was told stays, and no
  * answer to a question from before comes in any more.
  */
-export const letGo = (now: Now) => ({ ...hidden(now), page: now.page && emptied(now.page), epoch: now.epoch + 1, cut: undefined } satisfies Partial<Now>);
+export const letGo = (now: Now) => ({ ...hidden(now), epoch: now.epoch + 1, silent: new Set(), cut: undefined } satisfies Partial<Now>);
 
 /** The page let go meanwhile. That is no fault, so nobody is told. */
 export class LetGo extends Error {}
@@ -112,28 +110,21 @@ export async function inEpoch<T>(store: Pick<NowStore, 'get'>, work: () => Promi
 
 /** The one source of truth. A very small store, so that the first page needs no library for it. */
 export function openNow(first: Now) {
-  /**
-   * What this phone wrote down about its entries goes into the book of the page. What the machine said before the last doubt is no proof any more: only
-   * a newer word, or a new answer, is. And a version with two contents stays one that nobody can tell, also after a reload.
-   */
-  function whole(next: Now): Now {
-    const { page } = next;
-    const known = (e: Mine) => (elsewhere(next, e) ? Infinity : page?.book.get(e.id)?.version ?? 0);
-    const torn = next.mine.filter((e) => e.torn !== undefined && known(e) <= e.torn && !(known(e) === e.torn && page?.book.get(e.id)?.torn));
-    const stale = next.mine.filter((e) => e.since !== undefined && !elsewhere(next, e) && (page?.jobs.get(e.id)?.stateVersion ?? Infinity) <= e.since);
-    if (!page || !(stale.length + torn.length)) return next;
-    const [jobs, book] = [new Map(page.jobs), new Map(page.book)];
-    for (const { id, torn: version } of torn) { book.set(id, { version: version!, torn: true }); const job = jobs.get(id); if (job) jobs.set(id, neither({ ...job, stateVersion: version! })); }
-    for (const { id, since, ended } of stale) { jobs.delete(id); if (!ended && since! > versionOf(next, id)) book.set(id, { version: since! }); }
-    return { ...next, page: { ...page, jobs, book } };
-  }
-  let now = whole(first);
+  let now = first;
   const heard = new Set<() => void>();
+  const tell = () => { for (const run of heard) run(); };
+  const drawn = new Map<string, readonly string[]>();
   return {
     get: () => now,
+    /** The entries that are drawn now, the open one first. Only about these the shop is asked. Each place that draws some says so here, and says it is over with none. */
+    drawn: () => [...new Set(['open', 'list'].flatMap((place) => drawn.get(place) ?? []).concat(...drawn.values()))],
+    see(place: string, ids: readonly string[] = []) {
+      if (ids.length) drawn.set(place, ids); else drawn.delete(place);
+      tell();
+    },
     set(change: Partial<Now>) {
-      now = whole({ ...now, ...change });
-      for (const run of heard) run();
+      now = { ...now, ...change };
+      tell();
     },
     subscribe(run: () => void) {
       heard.add(run);
@@ -145,31 +136,28 @@ export type NowStore = ReturnType<typeof openNow>;
 
 /** An entry belongs to its shop and its number together. What another shop says under the same number is not about it. */
 export const elsewhere = ({ page }: Pick<Now, 'page'>, entry: Pick<Mine, 'shopId'> | undefined) => !!page && !!entry?.shopId && entry.shopId !== page.shopId;
+/** What is known of an entry stands on the page of its shop. When that one is over, or not open yet, it is what this phone wrote down. */
+export const pageOf = (now: Pick<Now, 'page' | 'mine'>, id: string): Page => {
+  const entry = now.mine.find((m) => m.id === id);
+  return now.page && !elsewhere(now, entry) ? now.page : seeded(initial(entry?.shopId ?? ''), entry ? [entry] : []);
+};
 /** One job as we know it now. */
-export const jobOf = ({ page, mine }: Pick<Now, 'page' | 'mine'>, id: string): JobInSnapshot | undefined =>
-  (elsewhere({ page }, mine.find((m) => m.id === id)) ? undefined : page?.jobs.get(id));
-/** The newest version that anybody named of this job. 0: nobody did. */
-export const versionOf = ({ page }: Pick<Now, 'page'>, id: string) => page?.book.get(id)?.version ?? 0;
+export const jobOf = (now: Pick<Now, 'page' | 'mine'>, id: string): JobInSnapshot | undefined => pageOf(now, id).jobs.get(id);
+/** Is it over, so that nothing more is to come? Saved and Undone are over when an answer proved them. */
+export const over = (now: Pick<Now, 'page' | 'mine'>, id: string) => {
+  const job = jobOf(now, id);
+  return settled(job) && (!['saved', 'undone'].includes(job!.state) || ![undefined, 'gone'].includes(pageOf(now, id).proofs.get(id) as undefined));
+};
 
-/** The page cannot tell, only because nobody could read the newest word, or because a late one spoke against Saved. The shop can say it again. */
-export function unread({ page, mine }: Pick<Now, 'page' | 'mine'>, id: string): boolean {
-  const [proof, job] = [page?.book.get(id), jobOf({ page, mine }, id)];
-  return job?.state === 'saved' ? !job.receipt : job?.state === 'unsure' && !proof?.torn && proof?.state !== 'unsure';
-}
-
-type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form' | 'stored'>;
-/** All that this phone knows itself about a job: the entry behind its number, the form it was written in, and if it was proven before. */
-export const told = ({ mine, phone, form, stored, page }: Known): Phone & { behind: Behind } => ({
-  ...phone, form, stored,
-  behind: (id) => mine.find((m) => m.id === id && !elsewhere({ page }, m)),
+/** All that this phone knows itself: its entries behind their numbers, and the form they were written in. */
+export const told = ({ mine, phone, form, stored, page }: Pick<Now, 'mine' | 'phone' | 'page' | 'form' | 'stored'>): Phone => ({
+  ...phone, form, stored, behind: (id) => mine.find((m) => m.id === id && !elsewhere({ page }, m)),
 });
-/** The one rule about a receipt, for the phone, the desk and the room. */
-export const provenBy = (now: Known, job: JobInSnapshot): ReceiptView | 'unsure' | undefined => (now.page ? proofOf(job, { page: now.page, ...told(now) }) : undefined);
-/** The receipt that stands behind Saved, or none. */
-export function savedBy(now: Known, job: JobInSnapshot | undefined): ReceiptView | undefined {
-  const proof = job?.state === 'saved' ? provenBy(now, job) : undefined;
-  return proof === 'unsure' ? undefined : proof;
-}
+/** The receipt that stands behind Saved or Undone, or none. Every receipt on a page was looked at when it came. */
+export const provenBy = ({ page }: Pick<Now, 'page'>, job: JobInSnapshot | undefined): ReceiptView | undefined =>
+  (job?.receipt && typeof page?.proofs.get(job.id) === 'object' ? (job.receipt as ReceiptView) : undefined);
+/** The one behind Saved. */
+export const savedBy = (now: Pick<Now, 'page'>, job: JobInSnapshot | undefined) => (job?.state === 'saved' ? provenBy(now, job) : undefined);
 
 /** The box that the machine types into at this moment, and the job it is for. */
 export function boxNow({ page }: Now): { jobId: string; key: string } | undefined {

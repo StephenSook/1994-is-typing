@@ -284,6 +284,7 @@ export default {
     },
     didNotWork: "Ez nem sikerült. Próbálja újra.",
     noAnswer: "A régi gép nem válaszol.",
+    shopSilent: "A bolt nem válaszol.",
     invitedAsk: "Belép a boltba, amely meghívta?",
     joinLeaves: "Ez a böngésző elhagyja a mostani boltját.",
     joinGoes: "Az új bejegyzések a másik boltba mennek.",

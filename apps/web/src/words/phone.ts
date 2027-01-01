@@ -54,6 +54,9 @@ export function phoneWords(t: Translate) {
       case 'database_asleep': return words(t(key), t('moment'));
       case 'power_cut': return words(t(key), t('checkingEntry'));
       case 'line_paused': case 'keyboard_taken': return words(t(key), t('waits'));
+      // With its time it is the same sentence. The page puts the time beside it: statusOf.
+      case 'undone_at': return words(t('undone'));
+      case 'saved_at': return words(t('saved'), line && savedLine(line));
       default: return words(t(key));
     }
   }

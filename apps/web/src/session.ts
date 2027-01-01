@@ -1,6 +1,7 @@
 // Who is visiting, and where the servers are. Everything that must outlive a reload of the page is kept here.
 import type { GuestShop, JobKind, Vals } from '@1994/contract';
 import { parts } from './app/parts';
+import type { Heard } from './phone/page';
 
 export interface Addresses { url: string; key: string; gate: string }
 
@@ -25,16 +26,10 @@ export interface Mine {
   tried?: boolean;
   /** That shop had it, and said later that it has no such number. So nobody can say what became of it. */
   gone?: boolean;
-  /** Up to this version the words of the machine about it are older than the last question, so they prove nothing any more. */
-  since?: number;
-  /** The shop said that it has no such number, so the versions up to `since` are over. The next job under it begins at its first one. */
-  ended?: boolean;
-  /** Two different things were said about this version of it, so nobody can tell until a higher one comes. */
-  torn?: number;
-  /** When this entry of this phone was proven saved in its shop. Nothing out of the book stands here. Only `markOf` says what it is. */
-  proven?: number;
-  /** Saved was taken away after that, and nobody has proven it again. Until then the page does not speak of the proof. */
-  doubt?: true;
+  /** The shop had it before it went out once more, after a person asked for that. */
+  had?: boolean;
+  /** What the shop said of it last, and if an answer proved it: phone/page.ts. Nothing out of the book stands here. */
+  heard?: Heard;
   /** The preview that a person said yes to, and until when its request can still arrive. */
   preview?: string;
   until?: number;
@@ -250,7 +245,7 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     },
     /** Another tab works from here on, and what it writes down counts. Only a doubt stays: that tab cannot know of it, and one more question ends it. */
     quiet() {
-      for (const [id, { gone, tried, since, ended }] of unwritten) if (gone) unwritten.set(id, { gone, tried, since, ended, proven: undefined }); else unwritten.delete(id);
+      for (const [id, { gone, tried }] of unwritten) if (gone) unwritten.set(id, { gone, tried, heard: undefined }); else unwritten.delete(id);
     },
     /** The same for what is known already, whether there is room or not. What the store does not take, this page remembers until it is closed. */
     know(id: string, more: Partial<Mine>) { if (!this.mark(id, more) && mayWrite()) unwritten.set(id, { ...unwritten.get(id), ...more }); },

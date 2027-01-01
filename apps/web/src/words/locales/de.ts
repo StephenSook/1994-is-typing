@@ -284,6 +284,7 @@ export default {
     },
     didNotWork: "Das hat nicht geklappt. Bitte noch einmal versuchen.",
     noAnswer: "Der alte Rechner antwortet nicht.",
+    shopSilent: "Der Laden antwortet nicht.",
     invitedAsk: "Dem Laden beitreten, der Sie einlädt?",
     joinLeaves: "Dieser Browser verlässt seinen jetzigen Laden.",
     joinGoes: "Neue Einträge gehen an den anderen Laden.",

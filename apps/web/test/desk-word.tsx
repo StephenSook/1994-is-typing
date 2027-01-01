@@ -11,7 +11,7 @@ import { WordsContext, type Said } from '../src/words/use';
 export function deskWord(now: Now, id: string, words: Said): string | undefined {
   const job = jobOf(now, id);
   if (!job) return undefined;
-  const state = { now: { ...now, page: { ...now.page!, jobs: new Map([[id, job]]) } }, program: sccv } as unknown as DeskState;
+  const state = { now: { ...now, page: { ...now.page!, jobs: new Map([[id, job]]) } }, program: sccv, act: {} } as unknown as DeskState;
   const box = document.createElement('div');
   box.innerHTML = renderToStaticMarkup(<WordsContext value={words}><LineWindow state={state} /></WordsContext>);
   return box.querySelector('li > span')?.textContent ?? undefined;

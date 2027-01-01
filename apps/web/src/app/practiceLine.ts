@@ -3,9 +3,10 @@
 import type { Form } from '@1994/contract';
 import { clearPractice, openPractice, whyNot, type Practice } from '../local';
 import { forPractice } from '../local/sccv';
+import { fits } from '../phone/match';
 import { initial, receive } from '../phone/store';
 import type { Mine, Session } from '../session';
-import type { Line, NowStore } from './now';
+import { told, type Line, type NowStore } from './now';
 import { withPage } from './withPage';
 
 interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
@@ -27,7 +28,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
     practice = await open({
       onGone() { stopLooking(); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
       onEvent(event) {
-        const page = receive(now.get().page ?? initial(event.shopId), event, performance.now());
+        const page = receive(now.get().page ?? { ...initial(event.shopId), local: (job) => fits(job, { ...told(now.get()), mode: 'practice' }) }, event, performance.now());
         now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && { stored: practice.stored() }) });
       },
     });

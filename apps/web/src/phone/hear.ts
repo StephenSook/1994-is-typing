@@ -13,8 +13,10 @@ const Id = JobInSnapshot.shape.id;
 const Version = JobInSnapshot.shape.stateVersion;
 const Kind = JobInSnapshot.shape.kind;
 const State = JobInSnapshot.shape.state;
-/** A state says something only together with its version. */
-const left = (job: Record<string, unknown>): Damaged => (Version.safeParse(job.stateVersion).success ? { state: State.safeParse(job.state).data } : {});
+/** A state says something only together with its version. Without a kind it can be an undo or a restore. */
+const left = (job: Record<string, unknown>, page: Page): Damaged => ({
+  ...(Version.safeParse(job.stateVersion).success && { state: State.safeParse(job.state).data }), ...(!Kind.safeParse(job.kind).success && !page.jobs.has(String(job.id)) && { any: true as const }),
+});
 const fields = (value: unknown): Record<string, unknown> => (value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
 /**
@@ -45,7 +47,7 @@ export function hear(data: unknown, page: Page): Heard {
   if (said.t === 'job') {
     const job = noWord(said, page);
     const event = job && LiveEvent.safeParse({ shopId, fence, seq, headRev, t: 'job', ...job }).data;
-    return event ? { event, unread: new Map([[job!, left(said)]]) } : { lost: true };
+    return event?.t === 'job' ? { event, unread: new Map([[event, left(said, page)]]) } : { lost: true };
   }
   if (said.t !== 'snapshot' || !Array.isArray(said.jobs)) return { lost: true };
   const frame = LiveEvent.safeParse({ ...said, jobs: [] }).data;
@@ -61,5 +63,5 @@ export function hear(data: unknown, page: Page): Heard {
   // Each entry can be read, and the picture is refused: it names more of them than a shop can have. So nobody can tell which ones are right.
   const all = { ...frame, jobs: [...jobs, ...unread] };
   if (!damaged.length || !LiveEvent.safeParse(all).success) return { lost: true };
-  return { event: all, unread: new Map(unread.map((job, n) => [job, left(fields(damaged[n]))])) };
+  return { event: all, unread: new Map(unread.map((job, n) => [job, left(fields(damaged[n]), page)])) };
 }

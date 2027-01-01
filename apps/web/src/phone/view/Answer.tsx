@@ -54,13 +54,14 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
-      {(key === 'saved' || key === 'saved_at' || key === 'saved_in_browser') && !marked && job?.receipt && <Proof receipt={job.receipt as ReceiptView} form={phone.form} sent={entry.send} />}
+      {(key === 'saved' || key === 'saved_at' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} form={phone.form} sent={entry.send} />}
       {entry.noted && unclear && <p className="answer-line">{t('noted')}</p>}
 
       {(key === 'saved' || key === 'saved_at' || key === 'undone' || key === 'undone_at' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
       {sample && key === 'typing' && next}
       {!sample && (key === 'dropped' || key === 'unknown') && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
       {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
+      {!sample && status.shopSilent && key !== 'unknown' && button(t('buttonRetry'), phone.askNow, true)}
       {!sample && key === 'unknown' && !phone.ended && button(t('buttonRetry'), phone.askAgain, true)}
       {!sample && sees && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : button(t('buttonRetry'), phone.tryAgain, true))}
       {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{button(t('buttonNewBook'), () => phone.practise(true), true)}</>}

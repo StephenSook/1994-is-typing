@@ -1,16 +1,20 @@
 import { practising } from '../../app/now';
 import type { DeskState } from '../../desk/types';
+import { useSeen } from '../../desk/useSeen';
 import { whyEmpty } from '../../desk/whatNow';
 import { useWords } from '../../words/use';
-import { copiesOf, lastProof } from './copies';
+import { copiesOf, lastProof, savedIds } from './copies';
 import { PixelPicture } from './PixelPicture';
 
 const PARTS = [{ icon: 'typist', words: 'partTypes' }, { icon: 'reader', words: 'partReads' }, { icon: 'plug', words: 'partPower' }] as const;
 
 /** The last saved entry, three times: as it was sent, as the old screen showed it, as the file holds it. */
-export function ProofWindow({ state: { now, form } }: { state: DeskState }) {
+export function ProofWindow({ state: { now, form, act } }: { state: DeskState }) {
   const { t } = useWords();
   const receipt = lastProof(now, form);
+  // The newest one that can be shown is enough. As long as there is none, it can be any of them.
+  const ids = savedIds(now);
+  useSeen(act, 'proof', receipt ? ids.slice(0, ids.indexOf(receipt.jobId) + 1) : ids);
   // What this phone sent is known here. Everything else in the receipt was filled in by the machine, whatever the receipt calls it.
   const own = receipt && now.mine.find((e) => e.id === receipt.jobId)?.send;
   const hidden = !receipt && copiesOf(now).some((r) => r.hidden.length > 0 || r.restricted || r.fields.length > 0);

@@ -290,6 +290,7 @@ export default {
     },
     didNotWork: "To se nepovedlo. Zkuste to znovu.",
     noAnswer: "Starý počítač neodpovídá.",
+    shopSilent: "Obchod neodpovídá.",
     invitedAsk: "Připojit se k obchodu, který vás zve?",
     joinLeaves: "Tento prohlížeč opustí svůj nynější obchod.",
     joinGoes: "Nové záznamy jdou do druhého obchodu.",

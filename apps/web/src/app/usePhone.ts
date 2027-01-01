@@ -1,21 +1,20 @@
 import type { Field, Form } from '@1994/contract';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
-import { initial, isOld } from '../phone/page';
+import { isOld } from '../phone/page';
 import { UNKNOWN, type Mine, type Session, type Unsent } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
 import { readBy, withOrders } from './dates';
 import { checkAll, EMPTY, isEmpty, onlyOwn, ready, type Draft } from './entry';
 import type { Refused } from './preview';
-import { boxNow, elsewhere, inEpoch, jobOf, LetGo, practising, savedBy, settled, told, unread, type Line, type Now, type NowStore } from './now';
+import { boxNow, inEpoch, jobOf, LetGo, over as isOver, pageOf, practising, told, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
 import { shopEnded } from './whichShop';
 import { OVER } from '../phone/says';
 import { laterParts, useLater } from '../phone/view/useLater';
-import { waitAfter } from '../phone/wait';
 
 interface Options {
   store: NowStore; now: Now; form: Form; program: ProgramNamed; words: Said;
@@ -62,6 +61,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const [example, setExample] = useState<'before' | 'shown' | 'gone'>('before');
   const [numbers] = useState(() => jobNumbers());
   const turn = useRef(0);
+  const [allRows, setAllRows] = useState(false);
   /** Counts each time the person goes on to something else, so the keyboard can go there too. */
   const [moves, setMoves] = useState(0);
 
@@ -70,11 +70,10 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   // The example goes in by itself. The phone shows it only while the person has not begun, and gives the empty form back.
   const sampleId = session.sample();
-  const sampleJob = sampleId ? jobOf(now, sampleId) : undefined;
   const typing = !!sampleId && boxNow(now)?.jobId === sampleId;
   const begun = !!shown || !isEmpty(draft);
   if (example === 'before' && typing) setExample(begun ? 'gone' : 'shown');
-  const over = example === 'shown' && settled(sampleJob);
+  const over = example === 'shown' && !!sampleId && isOver(now, sampleId);
   /** A hand was seen in this visit: a pointer, a touch or a wheel. Who only listens has none, and the example waits for them. */
   const hand = useRef(false);
   useEffect(() => {
@@ -129,19 +128,13 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     return () => { left = true; };
   }, [rev, at, key, gone, line, form, how]);
 
-  const known = !!entry && !!jobOf(now, entry.id) && !unread(now, entry.id);
-  // Without a line this also keeps the values of the shop on the page, because each answer says that this person may see them.
-  // The machine lists only the last jobs. One that fell out of its list is read from the database, and so is one of which its word was damaged.
-  const lost = entry?.taken && (!known || !now.valuesShown) && now.shop && now.link !== 'opening' ? entry.id : undefined;
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    let left = false;
-    let failures = 0;
-    // A question that got no answer is asked again, or the page would say for ever that it is checking.
-    const read = () => void line().then((l) => l.read(lost!)).catch((error: unknown) => { console.warn(error); if (!left) timer = setTimeout(read, waitAfter(failures++)); });
-    if (lost) read();
-    return () => { left = true; clearTimeout(timer); };
-  }, [lost, line, gone]);
+  // The last entries under the form. Three are enough at first, and all that no shop has: what this browser keeps of a customer can always be seen here.
+  const kin = now.mine.filter((m) => !m.sample);
+  const rows = kin.filter((m, i) => allRows || later.failed || i < 3 || !m.taken);
+  // Only about what is drawn the shop is asked.
+  const open = id ?? '';
+  const list = id ? '' : rows.map((m) => m.id).join();
+  useEffect(() => { store.see('open', open ? [open] : []); store.see('list', list ? list.split(',') : []); return () => { store.see('open'); store.see('list'); }; }, [store, open, list]);
 
   const status = entry && statusOf(now, entry.id, words, program);
   const ended = !!entry && shopEnded(now, entry);
@@ -244,6 +237,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     nothingWritten: () => isEmpty(latest.current),
     forgotten: forgetting.forgotten, unsent: forgetting.unsent,
     forget: () => forgetting.forget().catch(didNotWork),
+    rows, more: kin.length - rows.length, showAll: () => setAllRows(true),
     draft, checks, ask, trouble, entry, run, moves, elsewhere: elsewhere(), twice: !!entry && twice === entry.id,
     sample: !!entry?.sample, practising: practising(now),
     status,
@@ -278,57 +272,57 @@ export type PhoneModel = ReturnType<typeof usePhone>;
 
 /** The one word about an entry. The phone, its lists and the desk all ask here, so they can never say two things. Only the store and the database's own answers decide it. */
 export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed): Omit<ReturnType<Said['status']>, 'key'> & {
-  key: ReturnType<Said['status']>['key'] | 'unknown' | 'dropped' | /** It was, when this phone heard of it last. */ 'saved_at' | 'undone_at'; /** When that was proven. */ at?: number; /** Saved or undone, and its receipt can no longer be shown. */ marked?: boolean;
+  key: ReturnType<Said['status']>['key'] | 'unknown' | 'dropped'; /** When the question went out whose answer proved it. */ at?: number; /** The shop did not answer three times in a row. */ shopSilent?: boolean; /** Saved or undone, and its receipt can no longer be shown. */ marked?: boolean;
   /** What is wrong with the connection, next to a result that it changes nothing about. */ link?: string;
 } {
   const { t, status } = words;
   const job = jobOf(now, id);
   const entry = now.mine.find((m) => m.id === id);
   const failed = now.failed.get(id);
-  // A question that failed takes nothing away from an entry that was proven. It is asked again.
-  const why = failed === UNKNOWN && entry?.proven !== undefined ? undefined : failed ?? (entry?.refused ? 'refused' : undefined);
+  const page = pageOf(now, id);
+  const on = page.proofs.get(id);
+  // The shop named it, so it has it, whatever was said to a request of this phone.
+  const why = job ? undefined : failed ?? (entry?.refused ? 'refused' : undefined);
   const ended = !!entry && shopEnded(now, entry);
   const went = !!(entry?.tried || entry?.taken);
   // Only an entry that never left this phone waits on it.
   const waiting = entry && !went ? Math.max(1, now.waiting) : 0;
-  const from = status(now.page && !elsewhere(now, entry) ? now.page : initial(''), id, { ...told(now), waiting }, program);
+  const from = status(page, id, { ...told(now), waiting }, program);
   // Who may not see the old screen cannot look there.
   const unsureHint = now.sees ? t('unsureHint') : t('unsureElse');
-  const link = practising(now) ? undefined : now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined;
-  const said = { ...from, ...(from.key === 'unsure' && { more: unsureHint }), ...(OVER.has(from.key) && { link }) };
-  // It was proven while the shop was open. Now its receipt is gone, or this person may not see all of it, and it is saved all the same.
-  // The same when it was taken back: then the undo has the proof.
-  const silent = ended || (!!link && !job);
-  const certain = (m?: Mine) => (m?.doubt ? undefined : m?.proven);
-  const back = silent ? certain(entry?.kind === 'undo' ? entry : now.mine.find((m) => m.kind === 'undo' && m.of === id)) : undefined;
-  const proven = back ?? certain(entry);
-  // Without a line nobody knows if it is saved at this moment. So the words speak of the time of its proof, and without one they say nothing.
-  if (from.key === 'saved' && link && proven === undefined) return { ...said, key: 'refreshing' as const, title: t('refreshing') };
-  if (proven !== undefined && !practising(now) && (silent ? !job : from.key === 'saved' && (link || !savedBy(now, job)))) {
-    const when = new Date(proven);
+  const local = practising(now);
+  const link = local || ended ? undefined : now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined;
+  // Saved and Undone say what is so at this moment. Without a network nobody knows that, so they get the time of their proof, and so they do on a line that ended.
+  const at = !local && typeof on === 'object' && (link || from.key === 'saved_at' || from.key === 'undone_at') ? on.at : undefined;
+  const over = OVER.has(from.key);
+  const said = { ...from, ...(from.key === 'unsure' && { more: unsureHint }), ...((over || from.key === job?.state) && { link }), ...(!over && now.silent.has(id) && { shopSilent: true, link: t('shopSilent') }) };
+  if (!local && typeof on === 'object' && over) {
+    // Its receipt went with the right to see it.
+    const marked = !job!.receipt && from.key.startsWith('saved');
+    const more = marked ? t('noDetails') : from.more;
+    if (at === undefined) return { ...said, at: on.at, marked, more };
+    const when = new Date(at);
     const date = words.date(when, { dateStyle: 'medium' });
     const time = words.date(when, { timeStyle: 'short' });
-    const gone = ended || !link ? { marked: true, more: t('noDetails') } : { marked: !savedBy(now, job), more: job && said.more };
-    if (back !== undefined) return { ...said, ...gone, at: proven, key: 'undone_at' as const, title: t('undone'), link, more: [`${date}, ${time}`, gone.more].filter(Boolean).join('. ') };
-    if (!silent && !link) return { ...said, ...gone, more: `${date}, ${time}. ${gone.more}` };
-    return { ...said, ...gone, at: proven, key: 'saved_at' as const, title: when.toDateString() === new Date().toDateString() ? t('saved_at', { time }) : t('saved_on', { date, time }), link };
+    if (from.key.startsWith('undone')) return { ...said, at, key: 'undone_at', title: t('undone'), more: `${date}, ${time}` };
+    return { ...said, at, marked, more, key: 'saved_at', title: when.toDateString() === new Date().toDateString() ? t('saved_at', { time }) : t('saved_on', { date, time }) };
   }
   // A person at the keyboard runs in the same line too.
   if (job?.kind === 'desk' && from.key === 'typing') return { ...said, title: t(entry ? 'keyboardMine' : 'keyboard_taken'), more: undefined };
   if (entry?.gone && !job && !ended) return { ...said, key: 'unsure' as const, title: t('unsure'), more: unsureHint };
-  if (!settled(job) && (why !== undefined || ended)) {
+  if (!over && (why !== undefined || ended)) {
     const more = ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined;
     // It went out and no answer came, so the shop can have it. That is not the same as "not typed".
     if (why === UNKNOWN || (why === undefined && went)) return { ...said, key: 'unknown' as const, title: t('unsure'), more };
     return { ...said, key: 'dropped' as const, title: t('dropped'), more };
   }
-  if (practising(now)) {
+  if (local) {
     if (job) return said;
     if (now.practice === 'full' || now.practice === 'closed') return { ...said, key: 'set_aside' as const, title: t('set_aside'), more: t(now.practice === 'full' ? 'practiceNoRoom' : 'practiceClosed') };
     return { ...said, key: 'machine_starting' as const, title: t('practiceStarting'), more: t('waits') };
   }
   // It was on its way and no answer is here, so this phone cannot tell if it went out at all. Its shop is being asked, or will be as soon as there is a line.
-  if (!job && went && said.key !== 'old_app' && (!entry?.taken || said.key === 'idle')) return { ...said, key: 'refreshing' as const, title: t(entry?.taken ? 'refreshing' : 'checkArrived'), more: now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined };
+  if (!job && went && said.key !== 'old_app' && (!entry?.taken || said.key === 'idle')) return { ...said, key: entry?.taken ? 'checking' as const : 'refreshing' as const, title: t(entry?.taken ? 'checking' : 'checkArrived'), more: now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined };
   const closed = { off: t('notConnected'), busy: t('full'), closed: t('off'), lost: t('lostLine') }[now.link as 'off'];
   if (said.key === 'waiting_on_phone' && closed && !now.phone.offline) return { ...said, more: closed };
   if (said.key === 'machine_wait' && now.link === 'closed') return { ...said, title: t('off'), more: t('safe') };

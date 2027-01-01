@@ -2,7 +2,7 @@ import type { JobKind } from '@1994/contract';
 import type { Status } from '../phone/says';
 import type { Checked } from '../phone/rules';
 
-type RequiredKey = Status['key'] | Checked['problems'][number]['code'] | JobKind;
+type RequiredKey = Exclude<Status['key'], 'undone_at'> | Checked['problems'][number]['code'] | JobKind;
 export const en = {
   idle: "Ready",
   waiting: "Waiting",
@@ -283,6 +283,7 @@ export const en = {
   },
   didNotWork: "That did not work. Please try again.",
   noAnswer: "The old computer does not answer.",
+  shopSilent: "The shop does not answer.",
   invitedAsk: "Join the shop that invited you?",
   joinLeaves: "This browser leaves the shop it is in now.",
   joinGoes: "New entries go to the other shop.",

@@ -290,6 +290,7 @@ export default {
     },
     didNotWork: "To się nie udało. Spróbuj ponownie.",
     noAnswer: "Stary komputer nie odpowiada.",
+    shopSilent: "Sklep nie odpowiada.",
     invitedAsk: "Dołączyć do sklepu, który zaprasza?",
     joinLeaves: "Ta przeglądarka opuszcza obecny sklep.",
     joinGoes: "Nowe wpisy trafiają do drugiego sklepu.",

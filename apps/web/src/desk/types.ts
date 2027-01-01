@@ -41,6 +41,8 @@ export interface DeskState {
 
 /** Things a person can ask of the old computer here. One that is missing cannot be done now. */
 export interface DeskActs {
+  /** Which entries a place draws. With none it draws nothing any more. */
+  see?: (place: string, ids?: readonly string[]) => void;
   cut?: () => void;
   take?: () => void;
   give?: () => void;

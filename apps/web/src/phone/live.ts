@@ -1,8 +1,8 @@
-import { ClientMessage, DoorAnswer, type Door, type JobAnswer, type Key } from '@1994/contract';
+import { ClientMessage, DoorAnswer, type Door, type Key } from '@1994/contract';
 import { HERE_EVERY, LOST_AFTER, PICTURE_IN } from './clocks';
 import { hear } from './hear';
 import { emptied } from './page';
-import { answer, forget, initial, lost as shaken, receive, reconnect, signalAge, type Page } from './store';
+import { initial, lost as shaken, receive, reconnect, signalAge, type Page } from './store';
 import { waitAfter } from './wait';
 
 /** After a look away of this length the browser may have dropped messages, also when the socket still looks open. */
@@ -60,6 +60,7 @@ export function live(options: Options) {
   let cancelAsk: (() => void) | undefined; // set while a new snapshot is on its way
   let lease = 0;
   let pressed = 0;
+  let trying = false;
 
   function update(next: Page) {
     page = next;
@@ -68,6 +69,7 @@ export function live(options: Options) {
 
   function disconnect() {
     generation++;
+    trying = false;
     cancel?.();
     cancelAsk?.();
     cancelConnect?.();
@@ -90,8 +92,9 @@ export function live(options: Options) {
   }
 
   function retry() {
+    const had = !!socket;
     disconnect();
-    update(reconnect(page));
+    update(reconnect(page, had));
     if (!closed) schedule(waitAfter(failures++));
   }
 
@@ -178,6 +181,7 @@ export function live(options: Options) {
     if (page.seq) update(reconnect(page));
     resting = !sight.seen();
     if (resting) return;
+    trying = true;
     try {
       const door = DoorAnswer.parse(await options.door());
       if (closed || id !== generation) return;
@@ -215,18 +219,17 @@ export function live(options: Options) {
     get badMessages() { return badMessages; },
     send,
     /** What the shop gave goes, because nobody could confirm the right to see it. The next picture brings it back. */
-    letGo(keeps?: (id: string) => boolean) { page = emptied(page, {}, keeps); },
-    /** The database does not have this job. */
-    forget(id: string) { const next = forget(page, id); if (next !== page) update(next); },
+    letGo() { page = emptied(page); },
+    /** True from the question at the door until the first picture, or until the next wait. */
+    get opening() { return trying && !page.live; },
     /** The database said something about a job. */
-    answer(job: JobAnswer, late?: boolean) {
-      const next = answer(page, job, late);
+    change(run: (page: Page) => Page) {
+      const next = run(page);
       if (next === page) return;
-      const [ask, more] = [next.needSnapshot && !page.needSnapshot, page.rights && next.rights > page.rights];
+      const more = page.rights && next.rights > page.rights;
       update(next);
       // What this line says is for what this person could see before. So one new line opens, and that one is left alone until its first picture.
       if (more && socket) void open();
-      else if (ask) askSnapshot();
     },
     /** One key for the old program. Only the person who holds the keyboard has a lease, and each press has its number. */
     press(press: Key) {

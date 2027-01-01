@@ -284,6 +284,7 @@ export default {
     },
     didNotWork: "Bu olmadı. Lütfen yeniden deneyin.",
     noAnswer: "Eski bilgisayar yanıt vermiyor.",
+    shopSilent: "Dükkân yanıt vermiyor.",
     invitedAsk: "Davet eden dükkâna katılınsın mı?",
     joinLeaves: "Bu tarayıcı şimdiki dükkânından ayrılır.",
     joinGoes: "Yeni kayıtlar öteki dükkâna gider.",

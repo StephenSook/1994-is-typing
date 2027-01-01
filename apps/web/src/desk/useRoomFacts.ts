@@ -3,7 +3,7 @@ import type { Now } from '../app/now';
 import type { OldScreenView } from '../look/crt';
 import type { Room, RoomState } from '../look/room';
 import { useWords } from '../words/use';
-import { disksOf, lettersTyped, newReceipt, papersOf, powerOf, printed, receiptIds } from './roomFacts';
+import { disksOf, doneIds, lettersTyped, newReceipt, papersOf, powerOf, printed } from './roomFacts';
 import type { DeskState, OldPicture } from './types';
 
 /** This much of the brightest colour on the old screen lights the desk fully. */
@@ -33,7 +33,7 @@ export function useRoomFacts({ now, machine, program }: DeskState, view: OldScre
   const light = useLight(view, now.page?.screen);
   // Receipts that were there when the page opened are old. The printer writes only what happens now.
   const [before, setBefore] = useState<ReadonlySet<string>>();
-  if (!before && now.page && !now.page.needSnapshot) setBefore(receiptIds(now));
+  if (!before && now.page && !now.page.needSnapshot) setBefore(doneIds(now));
   return {
     ...powerOf(machine), light: machine === 'on' ? light : 0, papers: papersOf(now),
     printed: before ? printed(newReceipt(now, before), program, t) : [], disks: disksOf(program), program: machine === 'on' ? program.id : null,

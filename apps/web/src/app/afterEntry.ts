@@ -68,6 +68,8 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
     },
     /** Asks what became of it. The number stays, so it can never go in twice. */
     askAgain: () => entry && void run((l) => l.ask(entry.id)),
+    /** The shop did not answer, and the person does not want to wait for the next question. */
+    askNow: () => entry && void run((l) => l.read(entry.id).catch(() => undefined)),
     note(noted: 'there' | 'missing') {
       if (!entry) return;
       setTwice(undefined);

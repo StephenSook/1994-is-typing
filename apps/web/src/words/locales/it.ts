@@ -287,6 +287,7 @@ export default {
     },
     didNotWork: "Non ha funzionato. Riprova.",
     noAnswer: "Il vecchio computer non risponde.",
+    shopSilent: "Il negozio non risponde.",
     invitedAsk: "Entrare nel negozio che ti invita?",
     joinLeaves: "Questo browser lascia il negozio in cui è ora.",
     joinGoes: "Le nuove voci vanno all'altro negozio.",

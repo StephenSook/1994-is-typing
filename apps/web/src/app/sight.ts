@@ -9,6 +9,7 @@ interface Options { steady: () => number; later: (ms: number, run: () => Promise
 export function sight({ steady, later, hide }: Options) {
   let last = -Infinity;
   let refused = 0;
+  let dark = false;
   let cancel: (() => void) | undefined;
   /** Also for a page that somebody looks at again: its timers can have slept. */
   function look() {
@@ -22,15 +23,20 @@ export function sight({ steady, later, hide }: Options) {
   const forget = () => { refused++; last = -Infinity; cancel?.(); cancel = undefined; };
   return {
     asks, look,
+    /** For how long nobody confirmed the right. */
+    age: () => (dark ? Infinity : steady() - last),
+    /** Somebody said no, and nobody has said yes since. Then the shop is asked at once. */
+    get dark() { return dark; },
     /** The shop answered, or said something on a line that is open for this person. False: that says nothing about now. */
     confirm({ at, after }: Asked = asks()): boolean {
       if (after !== refused || at + HIDE_AFTER <= steady()) return false;
       last = Math.max(last, at);
+      dark = false;
       look();
       return true;
     },
     /** A 403, or other rights. Only a question from after this one counts. */
-    refuse() { forget(); hide(); },
+    refuse() { forget(); dark = true; hide(); },
     /** Was anything refused since this question went out? */
     since: ({ after }: Asked) => after !== refused,
     forget,

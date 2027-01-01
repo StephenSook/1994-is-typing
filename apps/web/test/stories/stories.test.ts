@@ -82,7 +82,8 @@ it.each(stories)('$name', async (story) => {
       }
       case 'list': {
         await own.does(() => phone().another());
-        const rows = own.tab.now.get().mine.map((m) => m.id);
+        await own.does(() => phone().showAll());
+        const rows = phone().rows.map((m) => m.id);
         for (const entry of [id, ...more.values()]) expect(rows, 'the row can be seen').toContain(entry);
         return;
       }
@@ -145,13 +146,11 @@ it.each(stories)('$name', async (story) => {
   if (story.lines !== undefined) expect(own.lines, story.about).toBe(story.lines);
   if (story.questions !== undefined) expect(own.asked, story.about).toHaveLength(story.questions);
   if (story.atOnce !== undefined) expect(own.atOnce, story.about).toBe(story.atOnce);
-  // The page does not have these three yet. They are read by the names that it will give them, so they are red and not left out.
-  const has = now.get() as { valuesShown?: boolean };
-  const status = phone().status as { at?: number; shopSilent?: boolean } | undefined;
-  if (story.values !== undefined) expect(has.valuesShown, story.about).toBe(story.values);
+  const status = statusOf(now.get(), id, words, sccv);
+  if (story.values !== undefined) expect(now.get().valuesShown, story.about).toBe(story.values);
   if (story.records !== undefined) expect(own.found, story.about).toBe(story.records);
-  if (story.at !== undefined) expect(status?.at, story.about).toBe(own.asked[story.at - 1]);
-  if (story.tryAgain !== undefined) expect(!!status?.shopSilent, story.about).toBe(story.tryAgain);
+  if (story.at !== undefined) expect(status.at, story.about).toBe(own.asked[story.at - 1]);
+  if (story.tryAgain !== undefined) expect(!!status.shopSilent, story.about).toBe(story.tryAgain);
   if (story.form) expect(Object.fromEntries(Object.entries(phone().draft.values).filter(([, value]) => value)), story.about).toEqual(story.form);
   for (const { values } of own.sent) expect(values).toEqual(story.send);
   if (story.asks !== undefined) {
@@ -176,6 +175,7 @@ it('a yes to an undo gets its answer, and the phone and the desk have one word f
   await own.machine({ ...table([job], 8), seq: 1 }, false);
   const preview: UndoPreview = { previewId: crypto.randomUUID(), targetJobId: id, expectedHead: 8, gone: [goneRow], laterJobs: 0, endsAt: LATER };
   await own.undo(id, { answer: 'records', records: preview as never });
+  await own.read({ answer: 'job', job });
   const undo = await own.yes(preview, { answer: 'job', job: { id: 'id:asked', kind: 'undo', state: 'waiting', stateVersion: 1, queuePosition: 0 } });
   const said = (one: string) => statusOf(own.tab.now.get(), one, words, sccv).key;
   expect([said(id), said(undo)]).toEqual(['saved', 'waiting']);
