@@ -333,6 +333,7 @@ end $$;
 
 create function cases.two_sign_ins_are_two_at_the_keyboard() returns setof text language plpgsql as $$
 declare
+  v_header text;
   shop uuid := t.real_shop('padaria');
   one text;
 begin
@@ -345,8 +346,11 @@ begin
   perform public.take_keyboard(t.id(2));
   return next isnt((select j.request ->> 'sessionId' from private.jobs j where j.id = t.id(2)), one, 'the keyboard is for the one that asked');
   return next is((select j.request ->> 'deviceId' from private.jobs j where j.id = t.id(2)), public.may_open(shop) ->> 'session', 'and it does not carry the device of the other one');
-  perform set_config('test.jwt', '', true);
-  return next throws_ok(format('select public.take_keyboard(%L)', t.id(3)), 'PT403', null, 'without the number of the sign-in nobody can tell them apart, so nobody types');
+  foreach v_header in array array['', '{}', '{"x-sign-in": ""}', '{"x-sign-in": "one"}', '{"x-sign-in": "00000000-0000-4000-8000-00000000000A"}', '{"x-sign-in": "00000000-0000-4000-8000-000000000001 "}'] loop
+    perform set_config('request.headers', v_header, true);
+    return next throws_ok(format('select public.take_keyboard(%L)', t.id(3)), 'PT403', null, 'without a good number nobody can tell the phones apart, so nobody types: ' || v_header);
+    return next ok(public.may_open(shop) ->> 'session' is not null, 'but the person still comes in');
+  end loop;
 end $$;
 
 create function cases.a_second_phone_joins_and_leaves() returns setof text language plpgsql as $$

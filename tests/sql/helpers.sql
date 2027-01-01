@@ -43,9 +43,10 @@ begin
   return s.id;
 end $$;
 
--- `phone`: two sign-ins of one person have two session numbers in their tokens.
+-- `phone`: each page of one person sends its own number. Like on Amplify, SQL does not get the `sid` of the token.
 create function t.sign_in(who text, phone text default 'one') returns void language sql as $$
-  select set_config('test.uid', coalesce(who, ''), true), set_config('test.jwt', case when who is null then '' else jsonb_build_object('sub', who, 'sid', who || ' ' || phone)::text end, true)
+  select set_config('test.uid', coalesce(who, ''), true), set_config('test.jwt', case when who is null then '' else jsonb_build_object('sub', who)::text end, true),
+         set_config('request.headers', case when who is null then '' else jsonb_build_object('x-sign-in', overlay(overlay(md5(who || ' ' || phone) placing '4' from 13) placing 'a' from 17)::uuid)::text end, true)
 $$;
 
 create function t.job(shop uuid, id uuid, more jsonb) returns jsonb language sql stable as $$
