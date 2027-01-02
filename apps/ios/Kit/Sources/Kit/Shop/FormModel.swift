@@ -81,11 +81,18 @@ import Observation
     return doubt ? .doubt : nothingChanged ? .same : over ? .over : nil
   }
   /// The lines over Save, from above. What keeps Save back always stands first. An error of something else never hides it, and is not lost either.
-  public enum Note: Sendable, Equatable { case why(WhyNot), trouble(Trouble) }
-  public var notes: [Note] {
-    guard let why = whyNot else { return trouble.map { [.trouble($0)] } ?? [] }
-    guard let trouble, why != .unread(trouble), why != .elsewhere || trouble != .elsewhere else { return [.why(why)] }
-    return [.why(why), .trouble(trouble)]
+  /// `line` = what this phone and its line to the old computer say.
+  public enum Note: Sendable, Equatable { case why(WhyNot), line, trouble(Trouble) }
+  public var notes: [Note] { Self.notes(whyNot, trouble, lineTalks: station.phone.offline || station.link != .open) }
+  static func notes(_ why: WhyNot?, _ trouble: Trouble?, lineTalks: Bool) -> [Note] {
+    guard let why else { return trouble.map { [.trouble($0)] } ?? [] }
+    var notes: [Note] = [.why(why)]
+    if case .unread(let cause) = why, lineTalks {
+      // Nothing failed yet, so the line is the whole reason. Else its state stands under the reason, because the next reading waits for it.
+      if cause == nil { notes = [.line] } else { notes.append(.line) }
+    }
+    if let trouble, why != .unread(trouble), why != .elsewhere || trouble != .elsewhere { notes.append(.trouble(trouble)) }
+    return notes
   }
   /// This would go away with the shop. The person is asked, and `lose` goes on.
   public var wouldLose: Leaving?

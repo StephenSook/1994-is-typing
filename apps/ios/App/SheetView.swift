@@ -180,6 +180,7 @@ struct FootNote: View {
         ForEach(notes.indices, id: \.self) { i in
           switch notes[i] {
           case .why(let why): reason(why)
+          case .line: state
           case .trouble(let trouble): Trouble(trouble: trouble)
           }
         }
@@ -194,11 +195,7 @@ struct FootNote: View {
         Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(QuietButton())
       }
     case .elsewhere: Trouble(trouble: .elsewhere)
-    case .unread(let trouble):
-      if station.phone.offline { offline }
-      else if let why = Words.why(station, stood: true) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
-      else if let trouble { Trouble(trouble: trouble) }
-      else if station.link == .open { line(Words.moment) } else { starting }
+    case .unread(let trouble): if let trouble { Trouble(trouble: trouble) } else { line(Words.moment) }
     case .doubt:
       VStack(spacing: 2) {
         line(Words.twiceAsk, nil, Paint.warn)
@@ -209,6 +206,12 @@ struct FootNote: View {
       .asks(question, "save")
     case .same: line(Words.noChange)
     }
+  }
+  /// What keeps the next reading of the record waiting: this phone, or its line.
+  @ViewBuilder private var state: some View {
+    if station.phone.offline { offline }
+    else if let why = Words.why(station, stood: true) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
+    else { starting }
   }
   private var offline: some View { line(Words.offline + ". " + Words.sendLater, "wifi.slash", Paint.warn) }
   /// The line to the old computer is not there yet.

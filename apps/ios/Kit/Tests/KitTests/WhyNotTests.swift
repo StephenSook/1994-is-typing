@@ -83,6 +83,36 @@ import Testing
     #expect(form.notes.first == .why(why), "\(form.notes)")
     #expect(form.notes.contains(.trouble(.tooWide)) == error, "an error of something else is not lost: \(form.notes)")
   }
+  /// Every pair of a reason and a state of the line. What the line says never takes the place of the reason, and is not lost under it.
+  @Test func the_reason_stands_first_whatever_the_line_says() {
+    let whys: [FormModel.WhyNot] = [.over, .elsewhere, .unread(.failed), .unread(.tooLarge), .unread(.tooWide), .doubt, .same]
+    for why in whys { for talks in [false, true] { for trouble in [nil, .tooWide, .failed] as [FormModel.Trouble?] {
+      let notes = FormModel.notes(why, trouble, lineTalks: talks), same = trouble.map { why == .unread($0) } ?? true
+      #expect(notes.first == .why(why), "\(notes)")
+      #expect(notes.contains(.line) == (talks && { if case .unread = why { true } else { false } }()), "\(why), \(talks): \(notes)")
+      #expect(notes.contains { $0 == trouble.map { .trouble($0) } } == !same, "an error of something else is not lost, and the same one is said once: \(notes)")
+    } } }
+    // Nothing failed yet. The line is the whole reason then, or it takes a moment.
+    #expect(FormModel.notes(.unread(nil), nil, lineTalks: true) == [.line])
+    #expect(FormModel.notes(.unread(nil), nil, lineTalks: false) == [.why(.unread(nil))])
+  }
+  /// The same with the real shop: the record is too large, and then the phone goes offline, or all computers are busy.
+  @Test(arguments: [true, false]) func a_record_that_could_not_be_read_keeps_its_reason_when_the_line_goes(_ offline: Bool) async throws {
+    let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    await until { two.station.link == .open }
+    await bare(two, form) { _ in (Data("{\"details\":\"answer_too_large\"}".utf8), 422) }
+    await until { form.whyNot == .unread(.tooLarge) }
+    #expect(form.notes == [.why(.unread(.tooLarge))], "the control: \(form.notes)")
+    if offline { await two.station.setOffline(true) } else {
+      two.instead["door"] = { _ in (Data("{\"kind\":\"wait\",\"retryAfterMs\":3000}".utf8), 202) }
+      await two.station.again()
+      await until { two.station.link != .open }
+    }
+    #expect(two.station.phone.offline || two.station.link != .open, "the control: \(two.station.link)")
+    #expect(form.notes == [.why(.unread(.tooLarge)), .line], "\(form.notes)")
+  }
   /// The error of a reading lives with that reading. When the next one works it is over, and nothing keeps Save back any more.
   @Test func the_error_of_a_reading_goes_when_the_next_one_works() async throws {
     let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))

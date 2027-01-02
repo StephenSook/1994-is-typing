@@ -349,7 +349,8 @@ fun NoteLine(now: Now, form: Form) {
             QuietButton(words.t(R.string.buttonTwice), enabled = canRead("save")) { phone.saveTwice(words.reader) }
         }
         WhyNot.Same -> OneLine(words.t(R.string.noChange))
-        is WhyNot.Unread -> if (now.phone.offline || why.trouble == null) LineNote(now, otherwise = words.t(R.string.moment)) else LineNote(now, otherwise = null) { Wrong(why.trouble) }
+        // Nothing failed yet, so the line is the whole reason, or it takes a moment. Else its state stands under the reason.
+        is WhyNot.Unread -> if (why.trouble == null) LineNote(now, otherwise = words.t(R.string.moment)) else { Wrong(why.trouble); LineNote(now, otherwise = null) }
         null -> if (also == null) News(now, form)
     }
     also?.let { Wrong(it) }
@@ -367,7 +368,7 @@ private fun News(now: Now, form: Form) {
 }
 /** What this phone and its line say. When they say nothing, `otherwise`. */
 @Composable
-private fun LineNote(now: Now, otherwise: String?, or: @Composable () -> Unit = {}) {
+private fun LineNote(now: Now, otherwise: String?) {
     val words = LocalWords.current
     val parts = LocalParts.current
     if (now.phone.offline) return OneLine(words.t(R.string.offline) + ". " + words.t(R.string.offlineHint), LocalLook.current.warn, waits = true)
@@ -380,7 +381,7 @@ private fun LineNote(now: Now, otherwise: String?, or: @Composable () -> Unit = 
         Link.OldApp -> words.t(R.string.tooOld)
         else -> otherwise
     }
-    if (text != null) OneLine(text) else or()
+    if (text != null) OneLine(text)
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
