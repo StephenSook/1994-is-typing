@@ -136,7 +136,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
           {(phone.practising || draftLabel) && <small>{[phone.practising ? t('practiceCopy') : '', draftLabel].filter(Boolean).join(', ')}</small>}
         </div>
         {!first && tag}
-        {!entry && isEmpty(draft) && <button type="button" className="ph-quiet" onClick={phone.useExample}>{t('buttonExample')}</button>}
+        {!entry && isEmpty(draft) && <button type="button" className="ph-quiet" aria-busy={phone.loadingExample} disabled={phone.loadingExample} onClick={phone.useExample}>{t(phone.loadingExample ? 'moment' : 'buttonExample')}</button>}
       </header>
       {entry ? (
         <div className="ph-rows" data-many={Object.values(entry.values).filter(Boolean).length > 5 || undefined}>

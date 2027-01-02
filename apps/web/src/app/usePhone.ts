@@ -59,9 +59,9 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const [twice, setTwice] = useState<string>();
   /** The words of an old entry are in the form, and they may be in the book already. The person is asked before they go again. */
   const [doubt, setDoubt] = useState(false);
-  const [example, setExample] = useState<'before' | 'shown' | 'gone'>('before');
+  const [example, setExample] = useState<'before' | 'shown' | 'gone' | 'loading'>('before');
   const [numbers] = useState(() => jobNumbers());
-  const turn = useRef(0);
+  const [turn, setTurn] = useState(0);
   const [allRows, setAllRows] = useState(false);
   /** Counts each time the person goes on to something else, so the keyboard can go there too. */
   const [moves, setMoves] = useState(0);
@@ -212,7 +212,18 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     another();
   };
 
+  // A request belongs to this empty form. Typing, leaving or saving cancels it.
+  const loadingExample = example === 'loading';
+  if (loadingExample && (begun || later.failed || later.parts)) {
+    setExample('gone');
+    if (!begun && later.parts) {
+      setTurn(turn + 1);
+      setDraft(withOrders(EMPTY, { shopId: here(), values: later.parts.exampleFor(form, fields, turn + 1, reader), unsure: [], practice: practising(now) }, fields, reader, true));
+    } else if (later.failed) setTrouble('didNotWork');
+  }
+
   const save = (sure = false) => {
+    if (loadingExample) setExample('gone');
     if (elsewhere()) return setAsk((was) => ({ n: was.n + 1 }));
     // The person has not seen what the shop has in this record now. The page says so above this button.
     if (draft.bare || draft.newer) return setAsk((was) => ({ n: was.n + 1 }));
@@ -271,7 +282,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     openAgain: () => { if (draft.newer) { const { newer, at } = draft; setDraft((was) => later.parts!.openAgain(was, newer, at!, how)); } },
     /** So often in a row the open record could not be read. It is asked for by itself, or at once after a tap. */
     missed, readAgain: () => { misses.current.key = undefined; setMissed(0); },
-    useExample: () => void laterParts().then(({ exampleFor }) => setDraft((was) => (isEmpty(inPlace(was)) ? withOrders(EMPTY, { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [], practice: practising(store.get()) }, fields, reader, true) : was))).catch(didNotWork),
+    loadingExample, useExample: () => setExample('loading'),
     another,
     /** Opens one entry of this phone again, with its answer. One that the shop had and does not have any more goes only after a yes. */
     show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); const old = now.mine.find((m) => m.id === jobId); if (old?.tried && !old.taken && !old.gone && !now.failed.has(jobId) && !shopEnded(now, old)) void run((l) => l.ask(jobId)); },
