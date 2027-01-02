@@ -760,7 +760,7 @@ class Ends(unittest.TestCase):
 class Asks(unittest.TestCase):
     """Every question that exists takes an answer, on the command line and at the terminal, and uses it."""
 
-    GOOD = dict(program=("Y", "Y"), way=("Y", "Y"), save=("F10 Enter", ["F10", "Enter"]), column=("LNAME", "LNAME"), letters=("cp860", 860), allow=None, show=('Down "=F" @last-name', ["Down", "=F", "@last-name"]))
+    GOOD = dict(program=("Y", "Y"), way=("Y", "Y"), save=("F10 Enter", ["F10", "Enter"]), column=("LNAME", "LNAME"), letters=("cp860", 860), allow=None, show=('Down "=F" @last_name', ["Down", "=F", "@last_name"]))
     BAD = dict(program=" ", way=" ", save="press ten", column=" ", letters="greek", show='Down "=F')
 
     def test_every_question_is_made_in_one_place(self):
@@ -771,7 +771,7 @@ class Asks(unittest.TestCase):
 
     def test_every_answer_is_read_on_the_command_line(self):
         for kind, (text, read) in {k: v for k, v in self.GOOD.items() if v}.items():
-            words = dict(words="Really = go (Y/N)?") if kind in ("program", "way") else dict(box="last-name") if kind == "column" else {}
+            words = dict(words="Really = go (Y/N)?") if kind in ("program", "way") else dict(box="last_name") if kind == "column" else {}
             q = ask.question(kind, **words)["question"]
             told = ask.told(f"{q}={text}")
             self.assertEqual(told, dict(question=q, answer=text), kind)
@@ -802,9 +802,9 @@ class Asks(unittest.TestCase):
     def test_answers_of_our_own_questions_are_used_and_listed(self):
         with tempfile.TemporaryDirectory() as t:
             top = pathlib.Path(t).resolve()
-            given = ["Which letters does the shop use?=860", "Which keys show a saved record?=Down @last-name =F", "Which key saves the record?=F10"]
+            given = ["Which letters does the shop use?=860", "Which keys show a saved record?=Down @last_name =F", "Which key saves the record?=F10"]
             k = Texts.learner(self, top, answer=given)
-            self.assertEqual((k.a.letters, k.s.table, k.a.show, k.answers["save"]), (860, "cp860", ["Down", "={last-name}", "={show-3}"], ["F10"]))
+            self.assertEqual((k.a.letters, k.s.table, k.a.show, k.answers["save"]), (860, "cp860", ["Down", "={last_name}", "={show-3}"], ["F10"]))
             self.assertEqual(len(k.report(None, one.NotLearned("x"))["given"]["answers"]), 3)
             k.found_table, k.first_form = None, dict(cells="")
             k.brain = lambda op, folder, screens: dict(proven="cp437")
@@ -834,17 +834,17 @@ class Asks(unittest.TestCase):
 
 
 class Shows(unittest.TestCase):
-    """@last-name on the way to a record is what that record holds in the box."""
+    """@last_name on the way to a record is what that record holds in the box."""
 
     def test_a_box_name_is_no_text_of_a_person(self):
         texts = {}
-        self.assertEqual(one.placeholders("show", ["@last-name", "=F"], texts), ["={last-name}", "={show-2}"])
+        self.assertEqual(one.placeholders("show", ["@last_name", "=F"], texts), ["={last_name}", "={show-2}"])
         self.assertEqual(texts, {"show-2": "F"})
 
     def test_the_value_of_the_record_is_typed(self):
         c = copy([""], {})
-        c.values, c.look = {"last-name": "Olive", "sex": "F"}, lambda before=None: dict(lines=[""], here=[0, 0, 9], keys=[], asks=None, answers=[])
-        c.go(["={last-name}", "={sex}"])
+        c.values, c.look = {"last_name": "Olive", "sex": "F"}, lambda before=None: dict(lines=[""], here=[0, 0, 9], keys=[], asks=None, answers=[])
+        c.go(["={last_name}", "={sex}"])
         self.assertEqual("".join(chr(s["byte"]) for s in c.sent), "OliveF")
         with self.assertRaises(one.Stuck):
             c.go(["={grade}"])
@@ -852,25 +852,25 @@ class Shows(unittest.TestCase):
     def test_the_value_of_the_record_is_no_text_of_a_person(self):
         """What a person typed on the command line may stand beside a question. A value of the record may not."""
         c, went = copy([""], {}), []
-        c.values, c.s.texts = {"last-name": "Olive"}, {"show-1": "Winter"}
+        c.values, c.s.texts = {"last_name": "Olive"}, {"show-1": "Winter"}
         c.look = lambda before=None: dict(lines=[""], here=[0, 0, 9], keys=[], asks=None, answers=[])
         c.type = lambda at, text, ours=True, given=False, source=None: went.append((text, given)) or dict(silent=[])
-        c.go(["={last-name}", "={show-1}"])
+        c.go(["={last_name}", "={show-1}"])
         self.assertEqual(went, [("Olive", False), ("Winter", True)])
 
     def test_a_full_box_moves_on_by_itself_and_then_enter_stays_out(self):
         for cursor, sent in (([0, 4], ["Enter"]), ([1, 0], [])):
             c = copy([""], {})
-            c.values, pressed = {"last-name": "Olive"}, []
+            c.values, pressed = {"last_name": "Olive"}, []
             c.look = lambda before=None: dict(lines=[""], here=[0, 0, 5], keys=[], asks=None, answers=[])
             c.press, c.in_box = lambda k, **_: pressed.append(k), lambda at: cursor[0] == 0
             c.type = lambda *_, **__: dict(silent=[])
-            c.go(["={last-name}", "Enter"])
+            c.go(["={last_name}", "Enter"])
             self.assertEqual(pressed, sent)
 
     def test_only_box_names_ask_for_a_value(self):
         step = lambda t: dict(press=dict(text=t))
-        self.assertEqual(learn.asks_for([step("{last-name}"), step("{show-1}"), step("F"), dict(press=dict(key="Enter"))]), ["last-name"])
+        self.assertEqual(learn.asks_for([step("{last_name}"), step("{show-1}"), step("F"), dict(press=dict(key="Enter"))]), ["last_name"])
 
 
 class Questions(unittest.TestCase):

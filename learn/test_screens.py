@@ -368,7 +368,7 @@ class Letters(Case):
                 pass
             self.assertEqual([k for k in p.came_on("View") if k not in ("Right", "Left")], [], f"it came with look {look}")
 
-    MAP = dict(boxes=[dict(key="last-name", at=[9, 16, 4], column="LAST", required=True, maxBytes=4, letters="as_typed", readBack="trimmed", screen="main")], maskedCells=[], startKeys=[], pathKeys=[],
+    MAP = dict(boxes=[dict(key="last_name", at=[9, 16, 4], column="LAST", required=True, maxBytes=4, letters="as_typed", readBack="trimmed", screen="main")], maskedCells=[], startKeys=[], pathKeys=[],
                endKeys=[], leaveKeys=[], afterSaveAnswers=[], keyColumn="LAST", openRow=dict(by="key", keys=[]))
 
     def test_an_empty_box_that_became_a_menu_line_gets_no_enter(self):
@@ -388,7 +388,7 @@ class Letters(Case):
     def test_what_stays_after_the_save_is_seen(self):
         """The form goes away, or it stays, or another window with boxes of its own comes."""
         m = dict(self.MAP, expectTitle=dict(row=5, col=20, text="Customers"))
-        form, values = [(5, 20, "Customers"), (9, 5, "Name"), (9, 16, "Anna")], {"last-name": "Anna"}
+        form, values = [(5, 20, "Customers"), (9, 5, "Name"), (9, 16, "Anna")], {"last_name": "Anna"}
         p = Program(form, [[9, 16, 4]], (9, 16))
         c = self.copy(p, kind=follow.Typist, more=(m,))
         c.form, c.opened = c.f, [c.f]
@@ -489,7 +489,7 @@ class Letters(Case):
         """The cells that move stand in the map beside the boxes that are left alone."""
         p = Program([(9, 5, "Name"), (12, 5, "View"), (13, 5, "Edit")], [[12, 5, 4]], (12, 5), lambda p, key: None)
         c = self.copy(p, kind=follow.Typist, more=(dict(self.MAP, maskedCells=[[12, 5, 4]]),))
-        self.stops(lambda: c.fill({"last-name": "Anna"}))
+        self.stops(lambda: c.fill({"last_name": "Anna"}))
         self.assertNotIn("Enter", p.keys())
 
     MENU = [(1, 5, LONG), (4, 5, "A. Add"), (5, 5, "D. Delete all"), (9, 5, "Choice:")]
@@ -498,15 +498,15 @@ class Letters(Case):
         for box in ([9, 16, 1], [9, 16, 4]):
             p = Program(self.MENU, [box], (9, 16), lambda p, key: None)
             InProcess.program = p
-            m = dict(self.MAP, openRow=dict(by="key", keys=[dict(press=dict(text="{last-name}"))]))
-            got = follow.open_again(setup(home=self.top.name, folder=self.top.name), m, {"last-name": "D"}, self.out(), None)
+            m = dict(self.MAP, openRow=dict(by="key", keys=[dict(press=dict(text="{last_name}"))]))
+            got = follow.open_again(setup(home=self.top.name, folder=self.top.name), m, {"last_name": "D"}, self.out(), None)
             self.assertEqual((p.letters(), got["run"]), ("", None), box)
 
     def test_the_longest_moment_counts_while_a_record_is_opened_again_too(self):
         p = Program([(1, 5, LONG), (9, 5, "Boats")], (), (20, 0), lambda p, key: None)
         p.gap, InProcess.program = 0.25, p
         s = setup(home=self.top.name, folder=self.top.name)
-        follow.open_again(s, dict(self.MAP, openRow=dict(by="last", keys=[dict(press=dict(key="End"))])), {"last-name": "D"}, self.out(), None)
+        follow.open_again(s, dict(self.MAP, openRow=dict(by="last", keys=[dict(press=dict(key="End"))])), {"last_name": "D"}, self.out(), None)
         self.assertEqual((p.keys(), max(s.gaps)), (["End"], 0.25))
 
     def test_the_key_of_the_record_never_goes_into_a_menu(self):
@@ -514,7 +514,7 @@ class Letters(Case):
         InProcess.program = p
         blank = Program([(9, 5, "Name")], [[9, 16, 4]], (9, 16)).frame()
         form = dict(rows=25, cursor=[9, 16], cells=blank["cells"].hex(), colours=blank["colours"].hex(), changes=0)
-        follow.open_again(setup(home=self.top.name, folder=self.top.name), self.MAP, {"last-name": "D"}, self.out(), form)
+        follow.open_again(setup(home=self.top.name, folder=self.top.name), self.MAP, {"last_name": "D"}, self.out(), form)
         self.assertEqual(p.letters(), "")
 
     def test_words_of_the_program_are_never_ours(self):

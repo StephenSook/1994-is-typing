@@ -88,7 +88,7 @@ class Brain:
         self.p.wait(10)
 
 
-BOX = re.compile(r"\{([a-z0-9]+(?:-[a-z0-9]+)*)\}")
+BOX = re.compile(r"\{([a-z0-9]+(?:[-_][a-z0-9]+)*)\}")
 
 
 def placeholders(where, steps, texts):
