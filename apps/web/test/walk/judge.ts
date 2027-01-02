@@ -39,7 +39,7 @@ export function history(log: readonly Log[], id: string) {
     const of = l.t === 'msg' ? l.e.shopId : l.t === 'answer' ? l.job.shopId : undefined;
     if (of && of !== shop) { shop = of; rights = 0; confirmed = -Infinity; }
     if (l.t === 'msg' && l.e.t === 'snapshot' && openLine !== l.line && l.at - (l.born ?? l.at) >= 8.5 * S) over.add(l.line);
-    if (l.t === 'msg' && l.line && l.at - (spoke.get(l.line) ?? l.at) >= 25 * S) over.add(l.line);
+    if (l.t === 'msg' && l.line && l.at - (spoke.get(l.line) ?? l.at) >= 25 * S) { over.add(l.line); weak.push(i); if (openLine === l.line) openLine = undefined; }
     if (l.t === 'msg') spoke.set(l.line, l.at);
     if (l.t === 'msg' && !over.has(l.line)) {
       if (l.gap) strong.push(i);
