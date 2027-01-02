@@ -1,6 +1,6 @@
 // May the values of the shop stand on the page? This is the one place that says it: docs/plan/CONTRACT.md, rules 13 to 15. The values are everything that
 // the shop said about a record: records, previews, receipts, the entries of others, the old screen, and what it put into a box that nobody touched.
-import { HIDE_AFTER } from '../phone/clocks';
+import { CLOCK_EVERY, HIDE_AFTER } from '../phone/clocks';
 
 /** When a question went out, and how many times somebody had said no before it. */
 export interface Asked { at: number; after: number }
@@ -16,7 +16,7 @@ export function sight({ steady, later, hide }: Options) {
     cancel?.();
     cancel = undefined;
     const left = last + HIDE_AFTER - steady();
-    if (left > 0) cancel = later(left, async () => look());
+    if (left > 0) cancel = later(Math.min(left, CLOCK_EVERY), async () => look());
     else if (last > -Infinity) { last = -Infinity; hide(); }
   }
   const asks = (): Asked => ({ at: steady(), after: refused });

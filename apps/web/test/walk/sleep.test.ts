@@ -40,3 +40,16 @@ it.each(['the browser says nothing of it', 'the page was hidden'])('it sleeps fo
   expect(plain, 'a line on which nothing came for 25 seconds is given up').toBeLessThanOrEqual(WAKE);
   expect(values, 'nobody confirmed the right to see them for more than 30 seconds').toBeLessThanOrEqual(WAKE);
 });
+
+it('it sleeps while there is no line: what the shop gave is gone right after the wake, because nobody confirmed the right to see it', async () => {
+  const { w } = on;
+  const id = await saved(w);
+  for (const name of ['door', 'read_job']) w.plan.push({ name, lost: true, ms: 60000, always: true });
+  await w.breaks();
+  await w.pass(1000);
+  expect([w.says(id).key, !!w.tab.phone.job?.receipt]).toEqual(['saved_at', true]);
+  vi.setSystemTime(Date.now() + 600000);
+  await w.pass(WAKE, undefined, 50);
+  expect(w.tab.phone.job?.receipt).toBeUndefined();
+  expect(w.tab.now.get().valuesShown).toBe(false);
+});
