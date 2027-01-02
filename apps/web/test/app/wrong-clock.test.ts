@@ -1,10 +1,11 @@
 // An old computer with an empty battery stands in another year. Its date says nothing about how long something of the shop still lasts.
 import { expect, it, vi } from 'vitest';
+import { open as question } from '../../src/desk/history/asked';
 import { ran } from '../../src/app/useClock';
 import { limited } from '../../src/phone/limit';
 import { shopTime, steady } from '../../src/phone/serverTime';
 import { mine } from './open-page';
-import { phone, savedJob, settle } from './real-line';
+import { phone, savedJob, settle, table, timers } from './real-line';
 
 const HOUR = 3_600_000;
 const NOW = Date.now();
@@ -99,4 +100,23 @@ it('what is counted for a person does not jump when the date is set right', () =
   const [from, still] = [ran(), steady()];
   const date = withDate(300000 * HOUR);
   try { expect(ran() - from).toBeLessThan(1000); expect(steady()).toBeGreaterThan(still); } finally { date.mockRestore(); }
+});
+
+it('somebody sets the date forward while the power comes back: the page goes on asking until the old computer runs', async () => {
+  const cutId = crypto.randomUUID();
+  const time = timers();
+  let [off, state] = [0, 'stopped'];
+  const { open } = phone({ computer: true, clock: { ...time, now: () => time.now() + off, steady: time.now }, cut: async (url) =>
+    (url.endsWith('/cut') ? Response.json({ cutId }, { status: 202 }) : Response.json({ cutId, state })) });
+  const { line, hear, now } = open();
+  await hear(table([], 7));
+  await line.cut(question(now.get(), 'cut', 'now')!);
+  expect(now.get()).toMatchObject({ cut: 'stopped' });
+  off = HOUR;
+  await time.pass(1000);
+  expect(now.get()).toMatchObject({ cut: 'stopped' });
+  state = 'ready';
+  await time.pass(1000);
+  expect(now.get()).toMatchObject({ cut: 'ready' });
+  line.close();
 });

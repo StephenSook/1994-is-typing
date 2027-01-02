@@ -525,7 +525,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (now.get().link !== 'ended' && now.get().asks?.findLast((a) => a.q.kind === 'cut')?.id === id) now.set({ cut });
   }
   /** Asks the gate about one cut until it names an end. */
-  async function followCut(id: string, cutId: string, since = clock.now()): Promise<void> {
+  async function followCut(id: string, cutId: string, since = (clock.steady ?? clock.now)()): Promise<void> {
     const said = () => (closed ? undefined : now.get().asks?.find((a) => a.id === id)?.said);
     if (!said()) return;
     try {
@@ -536,7 +536,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       lamp(id, state === 'failed' && stopped ? undefined : state);
       if (state !== 'asked' && !stopped) tell(now, id, { said: state === 'failed' ? 'refused' : 'proven' });
       if (state === 'ready' || state === 'failed') return;
-      if (clock.now() - since > CUT_PATIENCE) throw Error('Nobody says what became of the cut');
+      if ((clock.steady ?? clock.now)() - since > CUT_PATIENCE) throw Error('Nobody says what became of the cut');
       clock.later(700, () => followCut(id, cutId, since));
     } catch (error) {
       if (error instanceof LetGo || !said()) return;
