@@ -210,6 +210,37 @@ test('the book is in a tab that is asleep: a tap takes it over, the entry of tha
   await expect(await shop.window('Shop files')).toContainText('24');
 });
 
+test('the book is taken over while the other tab asks about the power: the question goes, and the entry goes in once', async ({ page, shop, context }) => {
+  test.setTimeout(150000);
+  await page.goto(NO_ADDRESS);
+  await shop.field('Name').fill('Sample, Ann');
+  await shop.field('Postcode').fill('50010000');
+  await shop.button(/^Start practice/).click();
+  await expect(shop.button('Power strip')).toBeEnabled({ timeout: 40000 });
+  await page.getByRole('combobox', { name: 'State' }).selectOption('PE');
+  await shop.save.click();
+  await whileTyping(page, 'ask');
+  await expect(shop.answer).toContainText('The line is paused');
+
+  const second = await context.newPage();
+  const other = new (shop.constructor as new (page: Page) => typeof shop)(second);
+  await second.goto(NO_ADDRESS);
+  await other.button('Use it here').click();
+  await expect(page.getByText('Open in another tab')).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await other.button(/^Start practice/).click();
+  const offer = second.locator('.offer').getByRole('button', { name: 'Use it here' });
+  await expect(other.answer.filter({ hasText: 'Could not tell' }).or(offer)).toBeVisible({ timeout: 40000 });
+  if (await offer.isVisible()) await offer.click();
+  await expect(other.answer).toContainText('Could not tell', { timeout: 40000 });
+  await other.button('Try again').click();
+  await expect(other.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+  await other.sitDown();
+  // 22 old rows and this one.
+  await expect(await other.window('Shop files')).toContainText('23');
+});
+
 test('somebody deletes the data of this site under an open page: nothing says Saved any more, and a new copy can begin', async ({ page, shop, context, browserName }) => {
   test.setTimeout(150000);
   await page.goto(NO_ADDRESS);

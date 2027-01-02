@@ -9,13 +9,29 @@ async function add(page: Page, shop: Shop, name: string) {
   await page.getByRole('combobox', { name: 'State' }).selectOption('PE');
   await shop.save.click();
 }
-/** Two entries, and the page goes away while the first one is typed. */
+/** The next entry is typed, and then the old computer stands still while it is checked. Before that the page has no "Add another", and after it the entry is
+ *  saved. So a slow computer meets the same moment as a fast one. */
+async function standStill(page: Page) {
+  await page.addInitScript(() => {
+    const send = Worker.prototype.postMessage as (this: Worker, message: unknown, ...more: unknown[]) => void;
+    Worker.prototype.postMessage = function (this: Worker, message: unknown, ...more: unknown[]) {
+      send.call(this, message, ...more);
+      const { dataset } = document.documentElement;
+      if (dataset.still === 'typed') send.call(this, { op: 'hold' });
+      if (dataset.still && (message as { op?: string } | undefined)?.op === 'type') dataset.still = 'typed';
+    };
+  });
+  return () => page.evaluate(() => { document.documentElement.dataset.still = 'next'; });
+}
+/** Two entries, and the page goes away while the first one is checked. */
 async function two(page: Page, shop: Shop) {
+  const still = await standStill(page);
   await page.goto(NO_ADDRESS);
   await shop.button(/^Start practice/).click();
   await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
   await shop.button('Your turn').click();
   await expect(note(page)).not.toContainText('waiting on this phone');
+  await still();
   await add(page, shop, 'Sample, Ann');
   await expect(shop.answer).toContainText('is typing', { timeout: 20000 });
   await shop.button('Add another').click();
