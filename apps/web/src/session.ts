@@ -90,9 +90,6 @@ function safe(open: () => Store): { store: Store; full: boolean } {
   return { store: inMemory(), full: false };
 }
 
-/** Entries that no shop said yes to, apart: they never left this phone, they left it and nobody knows more, or the shop said no. */
-export interface Unsent { never: number; unknown: number; refused: number }
-
 const LAST_JOBS = 12;
 /** Why an entry is out of the line when nobody could say what became of it. It may be in the shop, so it keeps its number and is only asked about. */
 export const UNKNOWN = 'unknown';
@@ -228,13 +225,8 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       const here = shopId ?? this.shop()?.shopId;
       return mine().filter((e) => unsent(e) && !e.tried && !e.refused && (e.shopId ? e.shopId === here : !this.joined())).length;
     },
-    /** The entries of this visitor that no shop took, as far as this phone knows. */
-    unsent(): Unsent {
-      const all = [...new Map([...waiting(), ...mine()].filter(unsent).map((e) => [e.id, e])).values()];
-      const refused = all.filter((e) => e.refused).length;
-      const unknown = all.filter((e) => e.tried && !e.refused).length;
-      return { never: all.length - refused - unknown, unknown, refused };
-    },
+    /** All that this phone holds of this visitor. One can be in both lists. left.ts counts them. */
+    entries: () => [...waiting(), ...mine()],
     /** Adds what became known about an entry later, wherever it is kept. False: this browser has no room. */
     mark(id: string, more: Partial<Mine>) {
       const all = { ...unwritten.get(id), ...more };

@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { mayLeave } from '../../src/app/now';
 import type { Mine } from '../../src/session';
 import { ID, mine } from './open-page';
-import { phone, savedJob, table, waitingJob } from './real-line';
+import { phone, savedJob, settle, table, waitingJob } from './real-line';
 
 type Page = ReturnType<ReturnType<typeof phone>['open']>;
 
@@ -83,7 +83,7 @@ it('other rights: what the shop said goes, and the entry of this person stays wi
   expect([...all.all.values()].join()).not.toContain(word);
   page.line.close();
 });
-it.each([['the next shop of this visitor', false], ['the shop of other people', true]])('its shop has ended: it stays until then, and it does not go along to %s', async (_, invited) => {
+it.each([['the next shop of this visitor', false], ['the shop of other people', true]])('its shop has ended: it stays with its own words and its old shop, and it goes to no other one: %s', async (_, invited) => {
   const { all, page, is } = await inTheCloud();
   await is('unsure');
   await page.end();
@@ -92,8 +92,9 @@ it.each([['the next shop of this visitor', false], ['the shop of other people', 
   if (invited) page.session.join({ shopId: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', guestCredential: 'x'.repeat(24), endsAt: '2099-01-01T00:00:00Z' });
   page.line.again();
   await vi.waitFor(() => expect(page.now.get().shopId).toBe(invited ? '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02' : all.opened[1]));
-  expect(page.session.mine().some((m) => m.id === ID)).toBe(false);
-  expect([...all.all.values()].join()).not.toContain(ID);
-  expect(page.now.get().mine.some((m) => m.id === ID)).toBe(false);
+  await settle();
+  // Nobody decided about it yet, so it does not vanish with its shop.
+  for (const list of [page.session.mine(), page.now.get().mine]) expect(list.find((m) => m.id === ID)).toMatchObject({ shopId: all.opened[0], values: mine().values, heard: { state: 'unsure' } });
+  expect(all.sentTo()).toEqual([{ id: ID, shopId: all.opened[0], kind: 'add' }]);
   page.line.close();
 });
