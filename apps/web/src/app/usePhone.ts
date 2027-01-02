@@ -120,7 +120,9 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const { row, at } = draft;
   const rev = row && draft.shopId === now.shopId && now.valuesShown && !now.page?.needSnapshot ? now.page?.headRev : undefined;
   const key = row?.key;
-  const [missed, setMissed] = useState(0);
+  const [{ fails: missed, says }, setMissed] = useState<{ fails: number; says?: Refused['says'] }>({ fails: 0 });
+  // An error of this reading is so only until the next answer to it.
+  const missedFor = row && at !== now.page?.headRev ? says : undefined;
   const misses = useRef<Misses>({ fails: 0, until: 0 });
   const how = useMemo(() => ({ fields, reader, name: fields[0]!.key }), [fields, reader]);
   useEffect(() => {
@@ -130,8 +132,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     void laterParts().then(({ readOn, reread }) => {
       if (!left) stop = readOn({
         misses: misses.current, key: key!, shown: missed, find: () => line().then((l) => l.find(form.id, key!)),
-        came: (now) => { setMissed(0); setDraft((was) => reread(was, now, rev, how)); },
-        missed(fails, error) { setMissed(fails); const says = (error as Partial<Refused> | undefined)?.says; if (says) setTrouble(says); },
+        came: (now) => { setMissed({ fails: 0 }); setDraft((was) => reread(was, now, rev, how)); },
+        missed(fails, error) { setMissed((was) => ({ fails, says: error ? (error as Partial<Refused>).says : fails ? was.says : undefined })); },
       });
     }, console.warn);
     return () => stop();
@@ -251,7 +253,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     forgotten: forgetting.forgotten, unsent: forgetting.unsent,
     forget: () => forgetting.forget().catch(didNotWork),
     rows, more: kin.length - rows.length, showAll: () => setAllRows(true),
-    draft, checks, ask, trouble, entry, run, moves, elsewhere: elsewhere(), twice: !!entry && twice === entry.id,
+    draft, checks, ask, trouble: trouble ?? missedFor, entry, run, moves, elsewhere: elsewhere(), twice: !!entry && twice === entry.id,
     sample: !!entry?.sample, practising: practising(now),
     status,
     /** What the practice copy asks, with one of the entries. */
@@ -270,7 +272,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     /** What the shop has in this record now, with the words of the person in it. */
     openAgain: () => { if (draft.newer) { const { newer, at } = draft; setDraft((was) => later.parts!.openAgain(was, newer, at!, how)); } },
     /** So often in a row the open record could not be read. It is asked for by itself, or at once after a tap. */
-    missed, readAgain: () => { misses.current.key = undefined; setMissed(0); },
+    missed, missedFor, readAgain: () => { misses.current.key = undefined; setMissed({ fails: 0 }); },
     useExample: () => void laterParts().then(({ exampleFor }) => setDraft((was) => (isEmpty(inPlace(was)) ? withOrders(EMPTY, { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [], practice: practising(store.get()) }, fields, reader, true) : was))).catch(didNotWork),
     another,
     /** Opens one entry of this phone again, with its answer. One that the shop had and does not have any more goes only after a yes. */

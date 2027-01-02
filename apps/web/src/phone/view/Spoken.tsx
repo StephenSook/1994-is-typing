@@ -20,7 +20,7 @@ export function Spoken({ phone, wrong }: { phone: PhoneModel; wrong?: string }) 
   const note = entry ? undefined : noteFor(phone, t);
   const words: Words = entry && status
     ? { text: [trouble && t(trouble), sample && t('example'), status.title, status.why, status.more, status.link].filter(Boolean).join('. '), old: oldSaid(phone) }
-    : wrong ? { text: wrong, n: ask.n } : { text: [note?.title, note?.more, ...(note?.both ?? []).flatMap((b) => [b.label, `${t('found')} ${b.theirs || '-'}`, `${t('yours')} ${b.mine || '-'}`])].filter(Boolean).join('. ') };
+    : wrong ? { text: wrong, n: ask.n } : { text: [note?.title, note?.more, ...(note?.both ?? []).flatMap((b) => [b.label, `${t('found')} ${b.theirs || '-'}`, `${t('yours')} ${b.mine || '-'}`]), note?.also].filter(Boolean).join('. ') };
   const [said, setSaid] = useState(words);
   const since = useRef(0);
   const { text, old, n } = words;
