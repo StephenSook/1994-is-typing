@@ -13,13 +13,13 @@ class Screen(Typist):
     def __init__(self, question=False):
         self.map = {
             "boxes": [{"key": "code", "column": "ID", "at": [1, 0, 2]},
-                      {"key": "last-name", "column": "NAME", "at": [2, 0, 3]}],
+                      {"key": "last_name", "column": "NAME", "at": [2, 0, 3]}],
             "expectTitle": {"row": 0, "col": 0, "text": "Entry"},
             "maskedCells": [], "keyColumn": "ID", "leaveKeys": [],
             "endKeys": [{"press": {"key": "Esc"}, "waitFor": "Menu"}],
             "afterSaveAnswers": [{"whenShown": "Again", "press": [{"text": "N"}],
                                   "line": {"row": 3, "col": 0, "width": 20, "text": "Again (Y/N)?"}}],
-            "openRow": {"by": "key", "keys": [{"press": {"text": "{last-name}"}}, {"press": {"key": "Enter"}}]},
+            "openRow": {"by": "key", "keys": [{"press": {"text": "{last_name}"}}, {"press": {"key": "Enter"}}]},
         }
         self.rows = ["Entry", "", "", ""]
         self.letters = bytes(range(128)).decode("ascii")
@@ -66,7 +66,7 @@ class Screen(Typist):
             self.rows, self.row = ["Menu", "", "", ""], 0
 
     def record(self, value):
-        self.fill({"code": "1", "last-name": value})
+        self.fill({"code": "1", "last_name": value})
         self.save()
 
 
@@ -93,12 +93,12 @@ class LastBox(unittest.TestCase):
                 s.rows[3] = "Again (Y/N)?"
 
         s.advance = ask
-        s.fill({"code": "1", "last-name": "ABC"})
+        s.fill({"code": "1", "last_name": "ABC"})
         self.assertEqual(s.sent, ["1", "Enter", "ABC"])
 
     def test_no_second_answer_when_the_question_stays(self):
         s = Screen(question=True)
-        s.fill({"code": "1", "last-name": "ABC"})
+        s.fill({"code": "1", "last_name": "ABC"})
         s.type = s.sent.append
         with self.assertRaises(Stop):
             s.save()
@@ -145,7 +145,7 @@ class LastBox(unittest.TestCase):
 
     def test_a_changed_question_stops(self):
         s = Screen(question=True)
-        s.fill({"code": "1", "last-name": "ABC"})
+        s.fill({"code": "1", "last_name": "ABC"})
         s.rows[3] = "Again (N/Y)?"
         with self.assertRaises(Stop):
             s.save()
@@ -169,12 +169,25 @@ class LastBox(unittest.TestCase):
                 self.assertEqual(s.sent, sent)
 
     def test_unresolved_lookup_never_goes_to_the_keyboard(self):
-        for text in ["{missing}", "{show-1}", "{last-name}x"]:
+        for text in ["{missing}", "{show-1}", "{last_name}x"]:
             s = Screen()
             s.map["openRow"]["keys"][0]["press"]["text"] = text
             with self.assertRaises(Stop):
                 s.open_row("1")
             self.assertEqual(s.sent, [])
+
+    def test_a_lookup_takes_every_box_key_of_the_contract_and_no_other(self):
+        for key, good in [("a", True), ("lastName2", True), ("last_name", True), ("start_1", True), ("a" * 78, True), ("a" * 79, False),
+                          ("last-name", False), ("show-1", False), ("2name", False), ("_name", False), ("Name", False), ("n\u00e3o", False), ("name\n", False), ("", False)]:
+            with self.subTest(key=key):
+                s = Screen()
+                s.map["boxes"][1]["key"], s.values = key, {key: "AB"}
+                s.map["openRow"]["keys"][0]["press"]["text"] = "{" + key + "}"
+                if good:
+                    self.assertEqual(s.lookup_values(), {0: (s.map["boxes"][1], "AB")})
+                else:
+                    with self.assertRaisesRegex(Stop, "unknown or private lookup text"):
+                        s.lookup_values()
 
     def test_a_separate_lookup_box_has_its_own_position(self):
         with patch("run_map.time.sleep"):

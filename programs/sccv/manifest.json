@@ -72,6 +72,7 @@
     "CVVENPEC.DBF",
     "CVVPEC.DBF"
   ],
+  "bookFolders": [],
   "tables": [
     {
       "file": "CVBCLIEN.DBF",

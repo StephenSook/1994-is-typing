@@ -181,6 +181,13 @@ None before the first run. After it, and before the second run, on 2026-12-31:
 - The test had to learn that ours can end an entry with "cannot tell", which is "not done", and that the old program can say that it does not know a number, which is "does not open".
 - The second run is kept in its own file, and the run writes down its commit.
 
+After the second run, and before a third one, on 2027-01-01. The rules for "right", "stopped", "asked a person" and "got through", the jobs, the faults and the pauses stay:
+
+- **Who goes first changes.** In the first two runs the plain typer always typed first. Now we count the jobs and the faults from 1. In part 1 the number of the round is added to the number of the job. When the sum is even, the plain typer goes first, and when it is odd, ours does. So in round 1 the plain typer goes first with job 1 and ours with job 2, and round 2 is the other way round. In part 2 the plain typer goes first with the faults 2, 4 and so on, in the order of the table above. For this, both sides type a job before the next one begins. The old computer of the other side waits at its menu meanwhile, in the same page. Each run writes down who went first.
+- **A fault has to happen.** When a fault should be planted and was not, for one side or both, the run stops and shows nothing. Name too long, lost signal and two customers with the same name plant nothing at the old computer, so they are not checked this way.
+- In part 1 the judge looks at the other files also after a job that is not done. Before, only the shared checker did, and only when there was a new customer.
+- The judge is tried with three more books before a run: one good question to a person, one where the work of the desk is missing, and one where an old customer is wrong. When it is wrong about one of them, nothing starts.
+
 <!-- results: written by bench/twin/run.mjs -->
 
 ## Results

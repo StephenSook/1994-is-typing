@@ -52,6 +52,9 @@
     "TIMING.DAT",
     "WLSDFKJN.DRY"
   ],
+  "bookFolders": [
+    "FORKED"
+  ],
   "tables": [
     {
       "file": "KEYSHOP.TBL",

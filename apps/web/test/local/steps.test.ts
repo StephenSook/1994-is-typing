@@ -113,9 +113,8 @@ it.each([[0, 'last'], [0, 'found'], [60, 'last']] as const)('H3 two taps, %i ms 
   if (gap) await few(gap);
   const b = practice.choose(answer, number);
   await Promise.allSettled([a, b]);
-  await few(200);
-  const all = await kept(name);
-  expect(all.questions.length, 'the second question was never shown apart, and its book is gone').toBe(1);
+  await few(200); // long enough for an answer that takes both
+  await vi.waitFor(async () => expect((await kept(name)).questions.length, 'the second question was never shown apart, and its book is gone').toBe(1), { timeout: 4000 });
   practice.close();
 });
 
@@ -137,7 +136,8 @@ it('two quick saves of one new entry', async () => {
   const name = db();
   const { practice, state } = await tab(name);
   await Promise.all([practice.save(ANA, ONE), practice.save(ANA, ONE), practice.save(BEA, TWO)]);
-  await few(1500);
+  await vi.waitFor(() => expect([state(ONE), state(TWO)]).toEqual(['saved', 'saved']), { timeout: 4000 });
+  await few(); // a third one would be typed now
   const all = await kept(name);
   expect([state(ONE), state(TWO), often(all.head!.files, 'SAMPLE, ANA'), often(all.head!.files, 'SAMPLE, BEA')]).toEqual(['saved', 'saved', 1, 1]);
   practice.close();

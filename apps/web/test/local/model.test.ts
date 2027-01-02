@@ -48,6 +48,8 @@ const ANSWERS: [string, Happens[], Tap[]][] = [
   ['the page leaves the book between two computers', [{ at: 'gap', does: 'close' }], ['again']],
   ['the plug is pulled between two computers', [{ at: 'gap', does: 'cut' }], ['last', 'again']],
   ['two entries wait when the page opens', [{ at: 'idle', does: 'both' }, { at: 'typing', does: 'cut' }], ['last', 'again']],
+  ['another tab was faster, and then nobody can read the second computer: somebody can have worked there, so a person is asked', [{ at: 'before keep', does: 'tab' }, { at: 'files 2', does: 'noScreen', nth: 2 }], ['last', 'again']],
+  ['70004: the same, and more', [{ at: 'before keep', does: 'tab' }, { at: 'gap', does: 'tab' }, { at: 'first', does: 'gone', nth: 2 }, { at: 'files 2', does: 'noScreen', nth: 2 }], ['last', 'found', ['other', 'again'], ['cut', 'last'], 'cut', 'found', 'again']],
   ['the person looked, and it is not there', [{ at: 'typed', does: 'gone' }], ['found', 'looked', 'again']],
 ];
 it.each(ANSWERS)('%s', async (_name, happens, taps) => { expect(await play(checker, happens, taps)).toEqual([]); });

@@ -4,10 +4,10 @@ import { expect, test } from 'vitest';
 import { approve, BOXES, columnFor } from '../../apps/web/src/local/sccv';
 import { book, realChecker, typed } from '../../apps/web/test/local/book';
 import type { Note } from './driver';
-import { FAULTS, JOBS, TUNING } from './jobs';
+import { FAULTS, goesFirst, JOBS, TUNING } from './jobs';
 import { asked, differences, outcome, readBook, shared, strangeFiles, withoutEmptyMarks, type Row } from './judge';
 import { plainKeys } from './plain';
-import { table, withSecond, wrongJudge, type Result } from './report';
+import { began, compare, notPlanted, table, withRun, wrongJudge, type Result } from './report';
 import { parting } from './trace';
 
 const TODAY = '20261231';
@@ -175,12 +175,28 @@ test('the second run is written under its rule, and nothing before it moves', ()
   expect(rule).toContain('### The rule for the second run');
   const kept = JSON.parse(result('twin.json'));
   const text = table({ ...kept, about: { ...kept.about, commit: '0123456789' } }, 'Results of the second run', 'twin-2.json');
-  const now = withSecond(page, text)!;
+  const now = withRun(page, text, 'second')!;
   expect(now.startsWith(rule)).toBe(true);
   expect(now).toContain('## Results of the second run');
   expect(now).toContain('Commit 0123456.');
   expect(now).not.toContain('Not run yet.');
-  expect(withSecond('no rule here', text)).toBeUndefined();
+  expect(withRun('no rule here', text, 'second')).toBeUndefined();
+  // A rule for the second run is none for the third, and the third moves nothing of the second.
+  expect(withRun(rule, text, 'third')).toBeUndefined();
+  const both = `${now}\n### The rule for the third run\n\n<!-- third run: written by bench/twin/run.mjs -->\n`;
+  const third = withRun(both, 'the third', 'third')!;
+  expect(third.startsWith(both.trimEnd())).toBe(true);
+  expect(third.trimEnd().endsWith('the third')).toBe(true);
+});
+
+test('a counted run that stopped leaves its line, and the next one cannot take it away', () => {
+  const page = 'all before\n<!-- third run: written by bench/twin/run.mjs -->\n';
+  const once = withRun(page, began('2027-01-01', '0123456789', 'the browser\nwent away'), 'third')!;
+  expect(once).toBe(`${page}\n- A run began on 2027-01-01 with commit 0123456 and gave no result. It stopped: the browser went away\n`);
+  const twice = withRun(once, began('2027-01-02', 'abcdef0123'), 'third')!;
+  expect(twice.match(/gave no result/g)).toHaveLength(2);
+  expect(withRun(twice, 'the result', 'third')!.split(/\n+/)).toEqual([...twice.trimEnd().split(/\n+/), 'the result', '']);
+  expect(withRun(once, 'the result', 'third')).toBe(`${once}\nthe result\n`);
 });
 
 test('the judge and the real checker of today take a right book, and refuse one with another day', async () => {
@@ -206,12 +222,59 @@ test.each(['twin.json'])('the kept result %s belongs to these jobs, and its cont
 });
 
 test('a judge that refuses the right book, or takes one of the wrong ones, starts no run', () => {
-  const { controls } = JSON.parse(result('twin.json')) as Result;
+  // The first two runs had no control for "asked a person". So their judge was not tried enough by the rules of today.
+  const first = (JSON.parse(result('twin.json')) as Result).controls;
+  expect(wrongJudge(first)).toHaveLength(3);
+  const asks: Result['controls'] = {
+    'it asks a person, and the work of the desk is kept apart': { outcome: 'asked', checker: 'accepted' },
+    'it asks a person, and the work of the desk is not in what it kept': { outcome: 'got through', checker: 'refused: 0 new customers, not 1' },
+    'it asks a person, and old customer 3 is wrong in what it kept': { outcome: 'got through', checker: 'refused: x' },
+  };
+  const controls = { ...first, ...asks };
   expect(wrongJudge(controls)).toEqual([]);
   // This is what the second run had.
-  expect(wrongJudge(JSON.parse(result('twin-2.json')).controls)).toEqual([expect.stringMatching(/^the right book: right, refused: day/), expect.stringMatching(/^the right book, but the side says not done/)]);
+  expect(wrongJudge({ ...JSON.parse(result('twin-2.json')).controls, ...asks })).toEqual([expect.stringMatching(/^the right book: right, refused: day/), expect.stringMatching(/^the right book, but the side says not done/)]);
   for (const name of Object.keys(controls).slice(1)) expect(wrongJudge({ ...controls, [name]: { outcome: 'right', checker: 'accepted' } }), name).toHaveLength(1);
-  for (const name of Object.keys(controls).slice(2)) expect(wrongJudge({ ...controls, [name]: { ...controls[name]!, checker: 'accepted' } }), name).toHaveLength(1);
+  const good = 'it asks a person, and the work of the desk is kept apart';
+  for (const name of Object.keys(controls).slice(2)) if (name !== good) expect(wrongJudge({ ...controls, [name]: { ...controls[name]!, checker: 'accepted' } }), name).toHaveLength(1);
+  expect(wrongJudge({ ...controls, [good]: { outcome: 'asked', checker: 'refused: day' } })).toHaveLength(1);
   const { [Object.keys(controls).at(-1)!]: _, ...fewer } = controls;
   expect(wrongJudge(fewer)).toHaveLength(1);
+});
+
+test('who goes first changes from job to job, and in the next round it is turned around', () => {
+  const round = (r: number) => JOBS.map((_, i) => goesFirst(r + i + 1)[0]);
+  expect(round(1).slice(0, 4)).toEqual(['plain', 'ours', 'plain', 'ours']);
+  expect(round(2)).toEqual(round(1).map((who) => (who === 'plain' ? 'ours' : 'plain')));
+  expect(round(3)).toEqual(round(1));
+  for (const r of [1, 2, 3]) expect(round(r).filter((who) => who === 'plain')).toHaveLength(10);
+  expect([...goesFirst(1)].sort()).toEqual([...goesFirst(2)].sort());
+});
+
+test('a fault that never happened stops the run', () => {
+  const cases = FAULTS.flatMap((f) => f.cases);
+  for (const name of ['twin.json', 'twin-2.json']) for (const run of (JSON.parse(result(name)) as Result).faults.flatMap((f) => f.cases)) {
+    const c = cases.find((x) => x.id === run.id)!;
+    expect(notPlanted(c, run), `${name} ${c.id}`).toEqual([]);
+    for (const side of ['plain', 'ours'] as const) {
+      // Three of the faults plant nothing: a name that is too long, a lost reply, and two customers with one name.
+      expect(notPlanted(c, { ...run, [side]: { ...run[side], planted: 0 } })).toEqual(c.plant ? [`${c.id}: nothing was planted for ${side}`] : []);
+    }
+  }
+  expect(cases.filter((c) => c.plant)).toHaveLength(12);
+});
+
+test('a new control is no difference to a run that did not have it, and a changed one is', () => {
+  const kept = JSON.parse(result('twin.json')) as Result;
+  const now = (more: Result['controls']) => compare(kept, { ...kept, controls: { ...kept.controls, ...more } });
+  expect(now({ 'one more': { outcome: 'asked', checker: 'accepted' } })).toEqual([]);
+  expect(now({ 'the right book': { outcome: 'right', checker: 'refused: day' } })).toHaveLength(1);
+});
+
+test('the table says who went first, when the run wrote it down', () => {
+  const kept = JSON.parse(result('twin.json')) as Result;
+  expect(table(kept)).not.toContain('went first');
+  const turns = JOBS.map((_, i) => goesFirst(i + 2)[0]);
+  const now = { ...kept, rounds: kept.rounds.map((r) => ({ ...r, first: turns })), faults: kept.faults.map((f) => ({ ...f, cases: f.cases.map((c) => ({ ...c, first: 'ours' as const })) })) };
+  expect(table(now)).toContain('The plain typer went first in 30 of 60 jobs and in 0 of 21 faults.');
 });
