@@ -1,6 +1,6 @@
 // Random orders with a judge of its own, written by a reviewer from docs/plan/CONTRACT.md, rules 1 to 18, and not from our code. So it finds what the judge of walk.test.ts has wrong too.
 // It begins where a page that took a look at an entry for a yes went wrong four times. SEED and ORDERS choose which ones, and SHOW=1 tells about each fault.
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { unuse, use, world, type Wild } from './world';
 beforeEach(use); afterEach(unuse);
 const from = Number(process.env.SEED ?? 5245), many = Number(process.env.ORDERS ?? 80);
@@ -103,3 +103,5 @@ it.each(Array.from({ length: many }, (_, i) => from + i))('order %i', async (see
   w.close();
   expect([...bad].map(([what, s]) => `${what} after ${s}`)).toEqual([]);
 }, 120000);
+/** Without old answers and without a yes the orders would prove nothing about them. Each floor is well under what 80 orders have from any start that was tried. */
+afterAll(() => { if (many >= 80) for (const [what, least] of [['checks', 100000], ['nulls', 400], ['oldAfterNull', 50], ['yes', 10]] as const) expect(total[what], what).toBeGreaterThanOrEqual(least * Math.floor(many / 80)); });
