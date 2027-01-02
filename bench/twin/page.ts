@@ -31,7 +31,7 @@ const [wasm, checker, { program, book }] = await Promise.all([
 ]);
 const make = (): Computers => {
   const own = computers({ engine: new URL(engine, document.baseURI).href, wasm });
-  return { end: () => own.end(), cut: () => own.cut(), make: (seen) => { const pc = own.make(seen); return { ...pc, start: (files) => pc.start(files, DAY) }; } };
+  return { end: () => own.end(), cut: () => own.cut(), hold: (on) => own.hold(on), make: (seen) => { const pc = own.make(seen); return { ...pc, start: (files) => pc.start(files, DAY) }; } };
 };
 const quiet = { frame: () => undefined, tell: () => undefined };
 const wait = (ms: number) => new Promise((done) => { setTimeout(done, ms); });

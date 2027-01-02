@@ -205,6 +205,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
         } satisfies Computer;
       },
       end,
+      hold: () => undefined,
       async cut() { let disk: Files | undefined; try { disk = mine && !mine.off ? out(mine) : undefined; } catch { /* nobody can read it */ } end(); return disk; },
     };
   }

@@ -21,6 +21,8 @@ export interface Rules {
   start: number;
   /** Milliseconds for each letter. */
   letter: number;
+  /** Every entry stands still after its first box, until the power goes or this is off again. So no clock decides what a test sees of it. */
+  stand: boolean;
   /** What the check says about the next entries. */
   end: 'saved' | 'refused' | 'conflict' | 'unsure' | 'set_aside';
   /** Stops before the check, until the test lets it go on. */
@@ -34,7 +36,7 @@ export interface Rules {
   /** What becomes of the preview of an undo, after the first null. */
   preview: 'made' | 'never' | 'cannot';
 }
-const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, end: 'saved', hold: false, dark: false, date: true, database: 'on', preview: 'made' };
+const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, stand: false, end: 'saved', hold: false, dark: false, date: true, database: 'on', preview: 'made' };
 type Body = LiveEvent extends infer E ? (E extends unknown ? Omit<E, 'shopId' | 'fence' | 'seq'> : never) : never;
 export interface Page { send: (event: LiveEvent) => void; close: () => void; seq: number }
 
@@ -298,6 +300,8 @@ export class World {
       await wait(this.rules.letter * 4);
       if (gone()) return;
       this.tell({ t: 'box', jobId: id, key: field.key, phase: 'matched' });
+      while (this.rules.stand && !gone()) await wait(40);
+      if (gone()) return;
     }
     const seen = body.kind === 'edit' ? this.records.find((r) => r.key === body.editsRow.key) : undefined;
     const end = body.kind === 'edit' && (seen?.rowVersion !== body.editsRow.rowVersion || seen.hash !== body.editsRow.seenHash) ? 'conflict' : this.rules.end;
