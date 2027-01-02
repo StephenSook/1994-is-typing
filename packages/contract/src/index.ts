@@ -24,6 +24,8 @@ const Uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][
 /** A moment in UTC that exists, with its seconds and at most 9 decimals of them. */
 const Moment = z.iso.datetime().refine((s) => /T\d\d:\d\d:\d\d(\.\d{1,9})?Z$/.test(s), 'seconds, and at most 9 decimals');
 const Sha = z.string().regex(/^[0-9a-f]{64}$/, 'a sha-256 in lower-case hex');
+/** The name of a file or of a folder as DOS writes it, in capitals. One name only, never a path. The machine takes the same signs. */
+const DosName = z.string().regex(/^[A-Z0-9_$~!#%&@^{}()'-]{1,8}(\.[A-Z0-9_$~!#%&@^{}()'-]{1,3})?$/, 'a DOS name in capitals');
 const Hex = z.string().regex(/^([0-9a-f]{2})*$/, 'bytes as lower-case hex');
 const Base64 = z.base64();
 // z.record leaves __proto__ out and says nothing, so that name is refused before, in every map.
@@ -251,9 +253,14 @@ export const ProgramManifest = z.strictObject({
   typing: z.enum(['scan_code', 'zero_scan_code', 'space_scan_code', 'screen_keys']),
   fixedFiles: mapOf(Id, Sha),
   bookFiles: z.array(z.string()).min(1),
+  bookFolders: z.array(DosName), // the folders that the program makes by itself, one level deep. The machine refuses every other one
   tables: z.array(BookTable).min(1),
   originalSha: Sha, // of the untouched download
   cleanBookSha: Sha, // of the starting book with our invented records
+}).superRefine((m, ctx) => {
+  const wrong = (message: string) => ctx.addIssue({ code: 'custom', message, path: ['bookFolders'] });
+  if (new Set(m.bookFolders).size !== m.bookFolders.length) wrong('the same folder twice');
+  if (m.bookFolders.some((f) => m.bookFiles.includes(f) || Object.hasOwn(m.fixedFiles, f))) wrong('a folder has the name of a file');
 });
 export type ProgramManifest = z.infer<typeof ProgramManifest>;
 

@@ -30,6 +30,9 @@
     "bookFiles": [
       "CLIENT.DBF"
     ],
+    "bookFolders": [
+      "SALES"
+    ],
     "tables": [
       {
         "file": "CLIENT.DBF",

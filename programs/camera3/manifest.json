@@ -51,6 +51,7 @@
     "SOCIOS01.CDX",
     "SOCIOS02.CDX"
   ],
+  "bookFolders": [],
   "tables": [
     {
       "file": "SOCIOS.DBF",

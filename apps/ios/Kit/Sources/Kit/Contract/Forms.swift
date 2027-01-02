@@ -225,7 +225,7 @@ public struct ProgramManifest: Contracted, Equatable {
   @OrNull public var year: Int?
   public var yearProof: String, country: String, language: String, licence: String, source: String
   public var mayShare: Bool, mayHost: Bool, mayFilm: Bool, start: Start, typing: Typing
-  public var fixedFiles: [String: String], bookFiles: [String], tables: [BookTable], originalSha: String, cleanBookSha: String
+  public var fixedFiles: [String: String], bookFiles: [String], bookFolders: [String], tables: [BookTable], originalSha: String, cleanBookSha: String
   public func check() throws {
     try Rule.id(id, "id")
     try Rule.positive(version, "version")
@@ -240,6 +240,11 @@ public struct ProgramManifest: Contracted, Equatable {
       try Rule.sha(sha, name)
     }
     try need(!bookFiles.isEmpty && !tables.isEmpty, "a book has files and tables")
+    for name in bookFolders { try Rule.dosName(name, "bookFolders") }
+    try need(Set(bookFolders).count == bookFolders.count, "the same folder twice")
+    // By their bytes: Swift finds a K and a Kelvin sign equal, and no other side does.
+    let files = Set((bookFiles + fixedFiles.keys).map { Array($0.utf8) })
+    try need(!bookFolders.contains { files.contains(Array($0.utf8)) }, "a folder has the name of a file")
     try tables.check()
     try Rule.sha(originalSha, "originalSha")
     try Rule.sha(cleanBookSha, "cleanBookSha")

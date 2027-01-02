@@ -105,7 +105,7 @@ class ContractTest {
             problems(case.getValue("schema").jsonPrimitive.content, value).isEmpty() != case.getValue("good").jsonPrimitive.boolean
         }
         assertEquals("", wrong.joinToString("\n") { it.getValue("name").jsonPrimitive.content })
-        assertTrue("${cases.size} cases, and $ran here", cases.size >= 436 && ran >= ODD)
+        assertTrue("${cases.size} cases, and $ran here", cases.size >= 471 && ran >= ODD)
     }
 
     /** The times that all clients share. A new one in the file has to come into this app too. */

@@ -84,6 +84,10 @@ internal val uuid = rule("a lower-case uuid") { v -> v.text?.let(::isUuid) == tr
 /** The key of a field. Plain letters, so that every language finds the same two keys equal. A column of a file is no such key. */
 private val FIELD = Regex("[a-z][A-Za-z0-9_]{0,79}")
 internal val fieldKey = rule("a key of a field") { v -> v.text?.let(FIELD::matches) == true }
+/** The name of a file or of a folder as DOS writes it, in capitals. One name only, never a path. The machine takes the same signs. */
+private const val DOS_SIGN = "[A-Z0-9_\\$~!#%\\&@\\^\\{\\}()'\\-]"
+private val DOS_NAME = Regex("$DOS_SIGN{1,8}(\\.$DOS_SIGN{1,3})?")
+internal val dosName = rule("a DOS name in capitals") { v -> v.text?.let(DOS_NAME::matches) == true }
 private fun isHex(c: Char) = c in '0'..'9' || c in 'a'..'f'
 internal val sha = rule("a sha-256 in lower-case hex") { v -> v.text?.let { it.length == 64 && it.all(::isHex) } == true }
 internal val hex = rule("bytes as lower-case hex") { v -> v.text?.let { it.length % 2 == 0 && it.all(::isHex) } == true }
