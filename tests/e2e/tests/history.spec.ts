@@ -132,7 +132,7 @@ test('without an entry only "Now" can be picked', async ({ page, shop }) => {
 });
 
 test('after a power cut the card tells how far the one entry of the question is', async ({ page, shop }) => {
-  await shop.set({ letter: 200 });
+  await shop.set({ letter: 40 });
   await page.goto('/');
   await page.locator('.ph [data-phase="matched"]').first().waitFor();
   await shop.button('Power').click();

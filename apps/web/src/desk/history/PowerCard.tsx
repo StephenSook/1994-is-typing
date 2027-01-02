@@ -9,12 +9,12 @@ import { cutSaid } from './said';
 import { useSay } from './useSay';
 import './history.css';
 
-/** The card stands below the buttons under the glass. In a low window, and above the form, there is only place for one line. */
+/** The card stands below the buttons under the glass and the paper label below them. In a low window, and above the form, there is only place for one line. */
 const CARD = 150;
 function hasPlace(layout: Layout): boolean {
   if (layout !== 'room') return layout === 'flat';
   const { tapes } = placesFor(window.innerWidth, window.innerHeight);
-  return window.innerHeight - (tapes.y + tapes.height) >= CARD;
+  return window.innerHeight - (tapes.y + 2 * Math.max(44, tapes.height)) >= CARD;
 }
 
 /** What became of the entry that the last power cut was about. */
