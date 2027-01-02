@@ -181,7 +181,7 @@ Limits, accepted:
 
 `RightsTest` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTest` holds what may confirm the right, `PersonTest` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTest` holds the class alone. `ChangedTest` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
 
-Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTest`, and `ReviewForgetWalkTest` with a shop that forgets entries, a person who sends them again and work in the background. On January 1, 2027, 6,000 seeds from 100000 and 6,000 from 300000 of the second one broke nothing.
+Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTest`, and `ReviewForgetWalkTest` with a shop that forgets entries, a person who sends them again and work in the background. On January 1, 2027, 6,000 seeds from 100000 and 6,000 from 300000 of the second one broke nothing. Seed 698 of it is known to fail, and there the judge is stricter than the rules: the question went out at the moment when the line ended, its "no such number" counted, and then the very late answer to the first send brought "waiting" back. The judge allows only a phone that takes that "no such number" as late.
 
 ### What a no of the shop does
 

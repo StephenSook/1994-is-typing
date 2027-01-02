@@ -116,13 +116,15 @@ Limits, accepted:
 
 `RightsTests` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTests` holds what may confirm the right, `BackTests` holds the phone that comes back from no network, a sleep or a no, `PersonTests` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTests` holds the class alone. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
 
-Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. Four seeds are known where the judge is stricter than the rules, and the app is right:
+Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. Seven seeds are known where the judge is stricter than the rules, and the app does what the rules say:
 
 | Seed | Walk | Why | Traced by |
 |---|---|---|---|
 | 201326, 202859 | first | An older picture on an open line is a word of that line too | the reviewer |
 | 100870 | second | The same | the reviewer |
+| 301351, 301720 | second | The same. The time of the right starts again with exactly that picture | us |
 | 200552, about 1 run in 16 | first | The phone asked while it knew the rights 2, and another answer named the rights 3 before its own came. So its own is late, and the time of the proof before it stays. The judge counts a question from the moment when it reaches the shop, and there it came after | us |
+| 300869 | second | The shop forgot an entry before this phone had heard of it, so the phone sent it again by itself (rule 18). Then the answer to a question from before came, and it names a higher number. By rule 7 that one counts, so the phone says "checking" while the entry waits, until the machine has passed that number | us |
 
 ### What a no of the shop does
 
