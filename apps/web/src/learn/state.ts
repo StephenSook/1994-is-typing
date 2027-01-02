@@ -2,7 +2,8 @@
 import type { Found, Learning, Stage, Told, Work } from './learner';
 import type { Place, Understood, Verdict } from './rules';
 
-export type Now = 'loading' | 'running' | 'paused' | 'ended' | 'broke';
+/** `finger`: there is only a finger to point with, so nothing runs here. */
+export type Now = 'loading' | 'running' | 'paused' | 'ended' | 'broke' | 'finger';
 export interface Lane { work?: Work; lost: boolean }
 /** One byte of the new record. `box` = the box it belongs to, `own` = the program fills it itself, neither = nobody knows. */
 export interface Cell { byte: number; box?: string; own?: boolean; first?: boolean }
@@ -32,6 +33,7 @@ export interface State {
 export type Event =
   | Told
   | { t: 'start'; lanes: number }
+  | { t: 'finger' }
   | { t: 'begin'; lane: number; work: Work }
   | { t: 'done'; lane: number }
   | { t: 'lost'; lane: number }
@@ -51,6 +53,7 @@ function mark(file: NonNullable<State['file']>, place: Place, bytes: number[], b
 export function next(s: State, e: Event): State {
   switch (e.t) {
     case 'start': return start(e.lanes);
+    case 'finger': return { ...start(s.lanes.length), now: 'finger' };
     case 'stage': return { ...s, now: s.now === 'paused' ? 'paused' : 'running', stage: e.stage, ...(e.stage === 'test' && { tests: none(), undated: undefined, unread: undefined }) };
     case 'begin': return { ...s, lanes: s.lanes.map((l, i) => (i === e.lane ? { work: e.work, lost: false } : l)) };
     case 'done': return { ...s, lanes: s.lanes.map((l, i) => (i === e.lane ? { lost: false } : l)) };

@@ -15,6 +15,11 @@ type Kit = Awaited<ReturnType<typeof loadKit>>;
 /** How many copies run side by side. Each one keeps one processor core busy, and the page needs one too. */
 export const howMany = (cores: number, width: number) => (width < 700 || cores < 5 ? 2 : cores < 8 || width < 1240 ? 4 : 6);
 
+// One copy leaves about 1.1 GB in use in Safari's engine, and a run of several copies took 3.3 to 3.7 GB there (docs/learner.md). That can end
+// every page of a phone. So nothing starts when the browser knows a finger and nothing finer, like a mouse, a touchpad or a pen.
+const [COARSE, FINE] = [matchMedia('(any-pointer: coarse)'), matchMedia('(any-pointer: fine)')];
+const onlyFinger = () => COARSE.matches && !FINE.matches;
+
 export class Session {
   state: State;
   /** The last screen of the copy that changed this box, just before it saved. */
@@ -32,7 +37,11 @@ export class Session {
   private run = 0;
   private broke = false;
 
-  constructor(private lanes: number) { this.state = start(lanes); }
+  constructor(private lanes: number) {
+    this.state = start(lanes);
+    // A mouse came or went.
+    for (const way of [COARSE, FINE]) way.addEventListener('change', () => { if (onlyFinger() !== (this.state.now === 'finger')) this.start(); });
+  }
 
   readonly subscribe = (read: () => void) => { this.readers.add(read); return () => { this.readers.delete(read); }; };
   readonly read = () => this.state;
@@ -91,9 +100,10 @@ export class Session {
     this.judge = undefined;
   }
 
-  /** From the start, on new computers. */
+  /** From the start, on new computers. Every start asks for the pointer again, also the one behind the button and behind a way back. */
   start() {
     this.end();
+    if (onlyFinger()) { this.put({ t: 'finger' }); return; }
     const run = ++this.run;
     this.kept.clear();
     this.lane.clear();

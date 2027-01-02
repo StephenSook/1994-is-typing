@@ -11,7 +11,7 @@ import type { Session } from './session';
 import type { State } from './state';
 import type { Key, Words } from './words';
 
-interface Props { session: Session; words: Words; draftWord?: string; /** a phone or a tablet: nothing runs here */ small: boolean }
+interface Props { session: Session; words: Words; draftWord?: string }
 
 /** In these parts of the work a copy without a changed box repeats what another copy did. */
 const SAME = new Set(['same', 'pair', 'more', 'again']);
@@ -24,7 +24,7 @@ function sentence(s: State, { t }: Words): string {
   return t((s.stage ?? 'loading') as Key);
 }
 
-export function Page({ session, words, draftWord, small }: Props) {
+export function Page({ session, words, draftWord }: Props) {
   const { t } = words;
   const s = useSyncExternalStore(session.subscribe, session.read);
   const [picked, pick] = useState<string>();
@@ -59,7 +59,7 @@ export function Page({ session, words, draftWord, small }: Props) {
           <p>{t('lead')}</p>
         </div>
 
-        {small ? <p className="computer">{t('computer')}</p> : <>
+        {s.now === 'finger' ? <p className="computer">{t('computer')}</p> : <>
         <div className="state">
           <p className="badge" data-good={(good && !unproven) || undefined}>{t(good ? (unproven ? 'unproven' : 'learned') : live ? 'rough' : 'notLearned')}</p>
           <button type="button" aria-disabled={s.now === 'loading' || undefined}
