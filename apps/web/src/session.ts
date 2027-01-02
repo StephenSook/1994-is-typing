@@ -90,9 +90,6 @@ function safe(open: () => Store): { store: Store; full: boolean } {
   return { store: inMemory(), full: false };
 }
 
-/** Entries that no shop said yes to, apart: they never left this phone, they left it and nobody knows more, or the shop said no. */
-export interface Unsent { never: number; unknown: number; refused: number }
-
 const LAST_JOBS = 12;
 /** Why an entry is out of the line when nobody could say what became of it. It may be in the shop, so it keeps its number and is only asked about. */
 export const UNKNOWN = 'unknown';
@@ -185,14 +182,14 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       return shop?.joined ? shop.shopId : null;
     },
     /**
-     * To the shop of an invitation. What the shop before never took stays here with a mark, and goes nowhere by itself. The marks come first. False: this
-     * browser has no room for all of it, and then everything is as it was.
+     * To the shop of an invitation. What was written for the shop before stays here with a mark, and goes nowhere by itself. The marks come first. False: this
+     * browser has no room for all of it, and then everything is as it was. What is surely saved there leaves the list at the next start: line.ts.
      */
     join(shop: GuestShop): boolean {
       const old = keptShop();
       // The page can be closed between two of these lines. An entry without a shop must not be one of an invited shop then.
       const before = old?.joined ? 'none' : old?.shopId ?? 'none';
-      const marked = (e: Mine): Mine => (unsent(e) && !e.left && e.shopId !== shop.shopId ? { ...e, shopId: e.shopId ?? before, left: true } : e);
+      const marked = (e: Mine): Mine => (!e.left && e.shopId !== shop.shopId ? { ...e, shopId: e.shopId ?? before, left: true } : e);
       const was = [waits.all(), last.all()] as const;
       if (!waits.change(marked) || !last.change(marked) || !write('shop', { ...shop, joined: true } satisfies KeptShop)) {
         write('waiting', was[0]);
@@ -201,7 +198,6 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       }
       // Nobody asked for an example in the book of somebody else.
       if (!read('sample', '')) write('sample', 'none');
-      this.leaveOldShops(shop.shopId);
       return true;
     },
     /** The one example that goes in by itself. Kept, so that a reload does not send a second one. */
@@ -228,13 +224,8 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       const here = shopId ?? this.shop()?.shopId;
       return mine().filter((e) => unsent(e) && !e.tried && !e.refused && (e.shopId ? e.shopId === here : !this.joined())).length;
     },
-    /** The entries of this visitor that no shop took, as far as this phone knows. */
-    unsent(): Unsent {
-      const all = [...new Map([...waiting(), ...mine()].filter(unsent).map((e) => [e.id, e])).values()];
-      const refused = all.filter((e) => e.refused).length;
-      const unknown = all.filter((e) => e.tried && !e.refused).length;
-      return { never: all.length - refused - unknown, unknown, refused };
-    },
+    /** All that this phone holds of this visitor. One can be in both lists. left.ts counts them. */
+    entries: () => [...waiting(), ...mine()],
     /** Adds what became known about an entry later, wherever it is kept. False: this browser has no room. */
     mark(id: string, more: Partial<Mine>) {
       const all = { ...unwritten.get(id), ...more };
@@ -249,8 +240,8 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     },
     /** The same for what is known already, whether there is room or not. What the store does not take, this page remembers until it is closed. */
     know(id: string, more: Partial<Mine>) { if (!this.mark(id, more) && mayWrite()) unwritten.set(id, { ...unwritten.get(id), ...more }); },
-    /** The shops before this one are over. Of the entries before only what they never took stays in the list, to be used again. */
-    leaveOldShops(shopId: string) { for (const e of mine()) if (e.shopId && e.shopId !== shopId && !unsent(e)) last.take(e.id); },
+    /** The shops before this one are over. Only an entry of which `known` says yes leaves the list with its shop, as in `remember`. One that they took and never ended stays. */
+    leaveOldShops(shopId: string, known: (e: Mine) => boolean = () => false) { for (const e of mine()) if (e.shopId && e.shopId !== shopId && !unsent(e) && known(e)) last.take(e.id); },
     /** The shops that have a database in this browser. Not every browser can list them. */
     outboxes,
     keepOutbox: (shopId: string) => outboxes().includes(shopId) || lines.put(shopId),

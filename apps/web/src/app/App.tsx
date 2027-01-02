@@ -58,7 +58,7 @@ export function App({ session, store, connect, practise, tab, words, onWords, wo
   const own = useMemo(() => (inBrowser ? session.practice() : session), [inBrowser, session]);
   // The line goes first, so that nothing is on its way when the stores are emptied.
   const forget = () => { leave(); return onForget(); };
-  const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten, forget, unsent: () => session.unsent(), wordsAgain });
+  const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten, forget, entries: () => session.entries(), wordsAgain });
   // In the practice copy the person's own words go first: they asked for it, and one entry takes a while.
   useSample({ now, store, session: own, line, form: learned, fields: phone.fields, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
 

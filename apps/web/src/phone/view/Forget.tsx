@@ -8,7 +8,7 @@ import { Careful } from './Careful';
 export function Forget({ phone }: { phone: PhoneModel }) {
   const { t } = useWords();
   const [asked, setAsked] = useState<boolean | 'soon'>(false);
-  const unsent = unsentWords(phone.unsent(), t);
+  const unsent = unsentWords(phone.entries(), t);
   const open = useRef<HTMLButtonElement>(null);
   const back = useRef(false);
   useEffect(() => { if (!asked && back.current) open.current?.focus(); }, [asked]);
@@ -20,7 +20,7 @@ export function Forget({ phone }: { phone: PhoneModel }) {
       {unsent && <p className="forget-lost">{unsent}</p>}
       <div className="answer-pair">
         <button type="button" className="ph-second" autoFocus onClick={() => { back.current = true; setAsked(false); }}>{t('buttonKeep')}</button>
-        <Careful what={`forget ${phone.unsent}`} className="ph-second" busy={asked === 'soon'} onAnswer={() => { setAsked('soon'); void phone.forget().then(() => setAsked(false)); }}>{t('buttonForget')}</Careful>
+        <Careful what={`forget ${unsent}`} className="ph-second" busy={asked === 'soon'} onAnswer={() => { setAsked('soon'); void phone.forget().then(() => setAsked(false)); }}>{t('buttonForget')}</Careful>
       </div>
     </div>
   );
