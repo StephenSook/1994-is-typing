@@ -271,6 +271,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     void api.wake().catch(() => undefined); // onWakeError already heard it
   }
 
+  const leave = (shopId = '') => session.leaveOldShops(shopId, (e) => mayLeave(now.get(), e));
   async function start() {
     cancel?.();
     if (closed) return;
@@ -281,7 +282,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (now.get().link !== 'lost') now.set({ link: 'opening', quietFrom: now.get().quietFrom ?? clock.now(), askedAt: now.get().askedAt ?? clock.now() });
     try {
       shop = session.shop();
-      session.leaveOldShops(shop?.shopId ?? '');
+      leave(shop?.shopId);
       mine();
       if (!shop) {
         made ??= await api.openGuestShop();
@@ -290,7 +291,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       }
       if (!session.keepShop(shop)) throw noRoom();
       made = undefined;
-      session.leaveOldShops(shop.shopId);
+      leave(shop.shopId);
       api.enter(shop);
       // Nothing that was said about the shop before may stand beside this one.
       if (now.get().shopId !== shop.shopId) { drop({ page: null, failed: new Map() }); at = epoch(); }

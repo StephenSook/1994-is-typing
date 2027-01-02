@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { openSession, type Mine } from '../src/session';
 import { storeOn } from './map-store';
+import { notTaken } from './not-taken';
 
 const entry = (id: string, more: Partial<Mine> = {}): Mine => ({ id, kind: 'add', formId: 'customer', formVersion: 1, values: { name: id }, send: { name: id }, ...more });
 const shop = (shopId: string) => ({ shopId, guestCredential: 'x', endsAt: '2099-01-01T00:00:00Z' });
@@ -22,7 +23,7 @@ it.each<[string, (s: ReturnType<typeof openSession>) => unknown]>([
   ['know something of it', (s) => s.know('old', { tried: true })],
   ['take one out of the line', (s) => s.sent('old')],
   ['throw one away', (s) => s.drop('old')],
-  ['leave the shops before', (s) => s.leaveOldShops('now')],
+  ['leave the shops before', (s) => s.leaveOldShops('now', () => true)],
   ['join a shop', (s) => s.join(shop('theirs'))],
   ['keep a shop', (s) => s.keepShop(shop('theirs'))],
   ['forget the shop', (s) => s.forgetShop('now')],
@@ -101,7 +102,7 @@ const before = () => new Map<string, string>([
   ['1994:mine', JSON.stringify([entry('3', { shopId: 'now', tried: true }), entry('2', { shopId: 'then' }), entry('1', { shopId: 'now', taken: true })])],
   ['1994:waiting', JSON.stringify([entry('2', { shopId: 'then' }), entry('0')])],
 ]);
-const all4 = (s: ReturnType<typeof openSession>) => [s.mine(), s.waiting(), s.outboxes(), s.unsent()];
+const all4 = (s: ReturnType<typeof openSession>) => [s.mine(), s.waiting(), s.outboxes(), notTaken(s.entries())];
 
 it('the entries that an earlier version kept are all there, in their order, and reading them writes nothing', () => {
   const all = before();
