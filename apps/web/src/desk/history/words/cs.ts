@@ -28,7 +28,6 @@ export default {
   rest: "Zbytek řádku zmizí také.",
   stays: "Pozdější záznamy, které zůstanou: {n}",
   moved: "Od té doby se něco změnilo.",
-  noView: "Toto je před vámi skryté.",
   refused: "Obchod to nepřijal. Nic se nezměnilo.",
   noAnswer: "Žádná odpověď. Nic se nezměnilo.",
   again: "Podívat se znovu",

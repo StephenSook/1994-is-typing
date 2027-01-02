@@ -28,7 +28,6 @@ export default {
   rest: "A sor többi része is eltűnik.",
   stays: "Későbbi bejegyzések, amelyek maradnak: {n}",
   moved: "Azóta valami megváltozott.",
-  noView: "Ez rejtve van Ön elől.",
   refused: "A bolt nem fogadta el. Semmi sem változott.",
   noAnswer: "Nincs válasz. Semmi sem változott.",
   again: "Nézze meg újra",

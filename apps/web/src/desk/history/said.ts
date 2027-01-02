@@ -1,6 +1,7 @@
 // What the page says about the things that this tab asked. The title is what was asked, and only the state says how far it is.
 import type { Form } from '@1994/contract';
 import { jobOf, type Now } from '../../app/now';
+import { resultOf, type Result } from '../../phone/says';
 import type { Said } from '../../words/use';
 import { inFile, nameOf, stateOf, type Ask, type When } from './asked';
 import type { Key, Say } from './words';
@@ -8,6 +9,11 @@ import type { Key, Say } from './words';
 export interface Told { id: string; title: string; name?: string; state: string; /** Nobody could tell, so the person can ask once more. */ again: boolean }
 interface Words { t: Said['t']; say: Say }
 export const WHENS: Record<When, Key> = { now: 'now', typing: 'whileTyping', after_save_key: 'afterSave', before_copy: 'beforeCopy' };
+
+/** Words for an entry that the shop wrote into its file. */
+type Written = 'saved' | 'saved_at' | 'practice' | 'saved_in_browser' | 'read_back';
+const WRITTEN: ReadonlySet<Result> = new Set<Written>(['saved', 'saved_at', 'practice', 'saved_in_browser', 'read_back']);
+const written = (word: Result): word is Written => WRITTEN.has(word);
 
 /** An undo or a copy to put back. */
 export function wishSaid(ask: Ask, now: Now, form: Form, { t, say }: Words): Told {
@@ -35,7 +41,9 @@ export function cutSaid(now: Now, form: Form, { t, say }: Words): Told | undefin
   const name = nameOf(now, form, jobId);
   if (!now.page || now.page.needSnapshot) return { ...all, name, state: t('refreshing') };
   const job = jobOf(now, jobId);
-  if (job?.state === 'saved' && inFile(now, form, jobId, row)) return { ...all, name, state: say('inFile') };
-  if (!job || job.state === 'saved') return { ...all, name, state: t('unsure'), again: true };
-  return { ...all, name, state: t(job.state) };
+  const word = job && resultOf(job, now.page, { ...now.phone, stored: now.stored });
+  if (!word || word === 'unsure') return { ...all, name, state: t('unsure'), again: true };
+  if (!written(word)) return { ...all, name, state: t(word === 'undone_at' ? 'undone' : word) };
+  // It was saved, and that says nothing about the file of now.
+  return inFile(now, form, jobId, row) ? { ...all, name, state: say('inFile') } : { ...all, name, state: t('unsure'), again: true };
 }

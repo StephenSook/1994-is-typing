@@ -1,5 +1,6 @@
 import type { UndoPreview, Vals } from '@1994/contract';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Careful } from '../../phone/view/Careful';
 import { useWords } from '../../words/use';
 import type { DeskState } from '../types';
 import { open, type Question } from './asked';
@@ -35,9 +36,9 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
     waiting.current = { q: next, end };
     void previewUndo(target, end.signal, next.shopId).then((preview) => {
       if (end.signal.aborted) return;
-      const file = (form as { file?: string }).file ?? preview?.gone[0]?.file;
+      const { file } = form;
       const key = preview?.gone.find((row) => row.file === file)?.key;
-      const good = preview?.targetJobId === target && preview.expectedHead === next.head && key !== undefined && file !== undefined;
+      const good = preview?.targetJobId === target && preview.expectedHead === next.head && key !== undefined;
       go(() => { if (good) setAnswer({ to: next, preview, key, file }); else { leave(); setNone(true); } });
     });
   };
@@ -53,7 +54,7 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
         </div>
         <div className="hist-pair">
           <button type="button" data-first aria-describedby={details} onClick={keep}>{t('buttonKeep')}</button>
-          <button type="button" aria-disabled={waits} onClick={() => { if (!waits) { keep(); void undo(preview, { ...q, target: key, file }); } }}>{t('buttonUndo')}</button>
+          <Careful what={`undo ${preview.previewId}`} busy={waits} onAnswer={() => { keep(); void undo(preview, { ...q, target: key, file }); }}>{t('buttonUndo')}</Careful>
         </div>
       </div>
     );

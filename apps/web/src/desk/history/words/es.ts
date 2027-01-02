@@ -28,7 +28,6 @@ export default {
   rest: "El resto de la fila también se va.",
   stays: "Registros posteriores que se quedan: {n}",
   moved: "Algo cambió desde entonces.",
-  noView: "Esto está oculto para ti.",
   refused: "La tienda no lo aceptó. No se cambió nada.",
   noAnswer: "Sin respuesta. No se cambió nada.",
   again: "Mirar otra vez",

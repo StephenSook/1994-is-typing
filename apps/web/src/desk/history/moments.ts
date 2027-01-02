@@ -3,7 +3,6 @@
 import type { Form, JobKind, Vals } from '@1994/contract';
 import type { Now } from '../../app/now';
 import { copiesOf } from '../../look/desktop/copies';
-import type { Named } from './asked';
 import { boxesFor } from './rights';
 
 export interface Moment {
@@ -17,25 +16,18 @@ export interface Moment {
   hidden: boolean;
   /** What the shop calls the record that came, changed or went. */
   key?: string;
-  /** All that stood in the record before the change. Only known for a change that this browser sent. */
-  was?: Vals;
-  /** The number of the copy that was put back. Only known when this browser asked for it. */
+  /** The number of the copy that was put back. */
   of?: number;
 }
 
-export function momentsOf(now: Pick<Now, 'mine' | 'phone' | 'page'>, form: Pick<Form, 'fields'>): Moment[] {
+export function momentsOf(now: Pick<Now, 'page'>, form: Pick<Form, 'fields'>): Moment[] {
   const seen = new Set(boxesFor(form).map((f) => f.key));
   const only = (all: Vals): Vals => Object.fromEntries(Object.entries(all).filter(([key]) => seen.has(key)));
-  return copiesOf(now).map((r: Named) => {
-    const mine = now.mine.find((m) => m.id === r.jobId);
-    return {
-      rev: r.rev, jobId: r.jobId, kind: r.kind, device: r.device, hidden: r.hidden,
-      values: only(Object.fromEntries(r.fields.flatMap((f) => (f.found === undefined ? [] : [[f.key, f.found]])))),
-      key: r.changedRowKey ?? r.goneRowKey,
-      ...(mine?.row && mine.was && { was: only(mine.was) }),
-      ...(r.kind === 'restore' && mine?.of && { of: Number(mine.of) }),
-    };
-  });
+  return copiesOf(now).map((r) => ({
+    rev: r.rev, jobId: r.jobId, kind: r.kind, device: r.device, hidden: r.hidden.length > 0 || !!r.restricted,
+    values: only(Object.fromEntries(r.fields.flatMap((f) => (f.found === undefined ? [] : [[f.key, f.found]])))),
+    key: r.changedRowKey ?? r.goneRowKey, of: r.sameAsRev,
+  }));
 }
 
 export interface BoxPair { key: string; before: string; after: string }
@@ -76,14 +68,12 @@ function replay(from: Book, steps: readonly Step[]): Book {
   for (const step of steps) {
     // Whatever happened there can have changed any record.
     if (!readable(step)) { book.clear(); continue; }
-    const { key, kind, rev, hidden, values, was } = step;
+    const { key, kind, rev, hidden, values } = step;
     const before = book.get(key);
-    // The shop takes a change only when the record is still what the person had opened. So that is what stood in it.
-    if (before && was) before.values = was;
     if (kind === 'undo') book.set(key, null);
     else if (kind === 'add') book.set(key, { id: `add ${rev}`, values, hidden });
     // A change that is hidden in part can have touched any box that it does not name.
-    else { const all = hidden ? {} : was ?? before?.values; book.set(key, { id: before?.id ?? `row ${key}`, values: all && { ...all, ...values }, hidden: hidden || !!before?.hidden }); }
+    else { const all = hidden ? {} : before?.values; book.set(key, { id: before?.id ?? `row ${key}`, values: all && { ...all, ...values }, hidden: hidden || !!before?.hidden }); }
   }
   return book;
 }
@@ -91,7 +81,7 @@ function replay(from: Book, steps: readonly Step[]): Book {
 /** A record that one side never touched, as the first step of the other side found it. */
 function found(key: string, steps: readonly Step[]): Rec | null {
   const first = steps.find((step) => readable(step) && step.key === key) as Moment;
-  return first.kind === 'add' ? null : { id: `row ${key}`, values: first.was, hidden: false };
+  return first.kind === 'add' ? null : { id: `row ${key}`, hidden: false };
 }
 
 export function compare(moments: readonly Moment[], one: number, other: number, form: Pick<Form, 'fields'>): Comparison {

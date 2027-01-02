@@ -28,7 +28,6 @@ export default {
   rest: "Le reste de la ligne part aussi.",
   stays: "Saisies suivantes qui restent : {n}",
   moved: "Quelque chose a changé depuis.",
-  noView: "Ceci vous est caché.",
   refused: "Le magasin a refusé. Rien n'a changé.",
   noAnswer: "Pas de réponse. Rien n'a changé.",
   again: "Regarder encore",

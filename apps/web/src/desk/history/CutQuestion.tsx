@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { jobOf, practising, type Now } from '../../app/now';
+import { Careful } from '../../phone/view/Careful';
 import { useWords } from '../../words/use';
 import { Question } from '../Question';
 import type { Question as Asked, When } from './asked';
@@ -40,7 +41,7 @@ export default function CutQuestion({ q, now, waits, onNo, onYes }: { /** None: 
           {!free('typing') && <small>{say('needsEntry')}</small>}
         </fieldset>
       )}
-      <div><button type="button" ref={first} onClick={onNo}>{t('buttonLeave')}</button><button type="button" aria-disabled={waits} onClick={() => { if (!waits) onYes({ ...q, target: when }); }}>{t('buttonCut')}</button></div>
+      <div><button type="button" ref={first} onClick={onNo}>{t('buttonLeave')}</button><Careful what={when} busy={waits} onAnswer={() => onYes({ ...q, target: when })}>{t('buttonCut')}</Careful></div>
     </div>
   );
 }

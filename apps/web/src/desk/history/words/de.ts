@@ -28,7 +28,6 @@ export default {
   rest: "Der Rest der Zeile geht auch weg.",
   stays: "Spätere Einträge, die bleiben: {n}",
   moved: "Seitdem hat sich etwas geändert.",
-  noView: "Das ist für Sie verborgen.",
   refused: "Der Laden hat es nicht angenommen. Nichts wurde geändert.",
   noAnswer: "Keine Antwort. Nichts wurde geändert.",
   again: "Noch einmal ansehen",

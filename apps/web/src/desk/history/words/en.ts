@@ -25,7 +25,6 @@ export const en = {
   rest: "The rest of the row goes too.",
   stays: "Later entries that stay: {n}",
   moved: "Something changed since then.",
-  noView: "This is hidden from you.",
   refused: "The shop did not take it. Nothing was changed.",
   noAnswer: "No answer. Nothing was changed.",
   again: "Look again",

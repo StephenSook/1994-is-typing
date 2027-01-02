@@ -1,25 +1,21 @@
 // One kind of question for put back, undo and cut, and one record for each yes. What became of it is read from the one store.
-import type { CutRequest, Form, JobInSnapshot, JobKind, Mode, ReceiptView, Role } from '@1994/contract';
-import { jobOf, savedBy, type Now, type NowStore } from '../../app/now';
+import type { CutRequest, Form, JobInSnapshot, JobKind, Role } from '@1994/contract';
+import { jobOf, provenBy, savedBy, type Now, type NowStore } from '../../app/now';
+import { seenNow, stands as stood, type Seen } from '../../app/seen';
+import { sure } from '../../phone/page';
 import { boxesFor, may, ROLE } from './rights';
 
-/** What the person saw when the question opened. The yes is about this and nothing else. */
-export interface Question {
+/** What the person saw when the question opened. The yes is about this and nothing else. For a cut `jobId` is the entry in the computer, or the next in the line. */
+export interface Question extends Seen {
   kind: 'restore' | 'undo' | 'cut';
   shopId: string;
-  mode?: Mode;
-  /** How often the page let go of a shop before. */
-  epoch: number;
-  fence: number;
-  head: number;
-  /** The entry it is about. For a cut: the one in the computer, or the next in the line. */
-  jobId?: string;
-  stateVersion?: number;
   device?: string;
   /** The number of the copy, the record that goes, or the moment of the cut. */
   target: string;
   /** The file of the record that goes. */
   file?: string;
+  /** The entries that are newer than the copy. All of them are undone when it is back. */
+  newer?: string;
 }
 /** One thing that this tab asked, under its own number. `said` = the answer to the request itself. */
 export interface Ask {
@@ -32,8 +28,6 @@ export interface Ask {
 }
 export type State = Ask['said'];
 export type When = CutRequest['when'];
-/** What the contract calls the proof of an undo, and the record of an entry. */
-export type Named = ReceiptView & { file?: string; changedRowKey?: string; targetJobId?: string; goneRowKey?: string };
 
 const typed = (kind: JobKind) => kind === 'add' || kind === 'edit';
 /** The entry in the computer, or the next one in the line. */
@@ -43,22 +37,23 @@ export function nextEntry({ page }: Pick<Now, 'page'>): JobInSnapshot | undefine
     ?? all.filter((j) => j.state === 'waiting').sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0))[0];
 }
 
-/** Everything that has to stay the same. */
-function seen(now: Now, kind: Question['kind'], jobId?: string): Omit<Question, 'target'> | undefined {
-  const { page, phone: { mode }, epoch = 0 } = now;
-  const job = kind === 'cut' ? nextEntry(now) : jobId === undefined ? undefined : jobOf(now, jobId);
-  return page ? { kind, shopId: now.shopId ?? page.shopId, mode, epoch, fence: page.fence, head: page.headRev, jobId: job?.id, stateVersion: job?.stateVersion, device: job?.receipt?.device } : undefined;
-}
+const deviceOf = (now: Now, jobId: string | undefined) => (jobId === undefined ? undefined : jobOf(now, jobId)?.receipt?.device);
 /** A question about the shop as it is now. None while the page waits for a new picture of it. */
-export function open(now: Now, kind: Question['kind'], target: string, jobId?: string): Question | undefined {
-  const is = seen(now, kind, jobId);
-  return is && !now.page!.needSnapshot && (kind === 'cut' || is.jobId) ? { ...is, target } : undefined;
+export function open(now: Now, kind: Question['kind'], target: string, about?: string): Question | undefined {
+  const jobId = kind === 'cut' ? nextEntry(now)?.id : about;
+  const { page } = now;
+  if (!page || page.needSnapshot || (kind !== 'cut' && (!jobId || !jobOf(now, jobId)))) return undefined;
+  const newer = kind === 'restore' && [...page.jobs.values()].filter((j) => (provenBy(now, j)?.rev ?? 0) > Number(target)).map((j) => j.id).join();
+  return { ...seenNow(now, jobId), kind, shopId: now.shopId ?? page.shopId, target, ...(newer && { newer }), ...(jobId !== undefined && { device: deviceOf(now, jobId) }) };
 }
 /** "waits" = nothing is known to be different, and the next picture of the shop has to say so first. Until then no yes goes out. */
 export function stands(q: Question, now: Now): 'yes' | 'waits' | 'no' {
-  const is = seen(now, q.kind, q.jobId) ?? { ...q, shopId: now.shopId, mode: now.phone.mode, epoch: now.epoch ?? 0 };
-  if ((Object.keys(is) as (keyof typeof is)[]).some((key) => is[key] !== q[key])) return 'no';
-  return !now.page || now.page.needSnapshot ? 'waits' : 'yes';
+  const is = stood(q, now);
+  if (!now.page || is === 'no') return is;
+  const [job, device] = [q.jobId === undefined ? undefined : jobOf(now, q.jobId), deviceOf(now, q.jobId)];
+  if (now.page.fence !== q.fence || job?.stateVersion !== q.stateVersion || (q.kind === 'cut' && nextEntry(now)?.id !== q.jobId)) return 'no';
+  // A new picture takes the receipt away until the shop was asked about the entry again.
+  return device === q.device ? is : device === undefined ? 'waits' : 'no';
 }
 export const sameQuestion = (a: Question, b: Question) => (Object.keys({ ...a, ...b }) as (keyof Question)[]).every((key) => a[key] === b[key]);
 
@@ -78,27 +73,34 @@ export function told(now: NowStore, id: string, change: Partial<Pick<Ask, 'said'
   return true;
 }
 
-/** An undo is done when the receipt names the entry, the file and the record of the yes, and one row is gone. A copy is back when every newer entry is undone. */
-function proves({ q, id }: Ask, receipt: Named | undefined, { page, phone }: Now): boolean {
-  if (!page || receipt?.jobId !== id || receipt.kind !== q.kind || receipt.place !== phone.mode || receipt.rev <= q.head || receipt.rev > page.headRev) return false;
-  if (q.kind === 'undo') return receipt.targetJobId === q.jobId && q.file !== undefined && receipt.file === q.file && receipt.goneRowKey === q.target && receipt.rowsBefore !== undefined && receipt.rowsAfter === receipt.rowsBefore - 1;
-  const undone = new Set([...page.jobs.values()].filter((j) => j.state === 'undone').map((j) => j.receipt?.rev));
-  for (let rev = Number(q.target) + 1; rev <= q.head; rev++) if (!undone.has(rev)) return false;
-  return true;
-}
 const NO: ReadonlySet<string> = new Set(['refused', 'conflict', 'dropped']);
 const OPEN: ReadonlySet<string> = new Set(['waiting', 'typing', 'checking']);
 
-/** How far it is. Proven only with the proof in the store. */
+/**
+ * How far it is. Proven only over the receipt of an answer: app/now.ts, provenBy. An undo is done when that one names the entry, the file and the record of the
+ * yes. A copy is back when it names the copy, and every newer entry is undone.
+ */
 export function stateOf(ask: Ask, now: Now): State {
-  const { q, said } = ask;
-  const waits = !now.page || now.page.needSnapshot;
-  const job = q.kind === 'cut' ? undefined : jobOf(now, ask.id);
-  // The shop said that it has it, and the next picture of the shop does not.
+  const { id, q, said } = ask;
+  const { page } = now;
+  const job = q.kind === 'cut' ? undefined : jobOf(now, id);
+  const waits = !page || !sure(page);
+  // The shop said that it has it, and then that it does not.
   if (!job) return said === 'accepted' && !waits && q.kind !== 'cut' ? 'unknown' : said;
   if (NO.has(job.state)) return 'refused';
-  if (OPEN.has(job.state) || (job.state === 'saved' && waits)) return 'accepted';
-  return job.state === 'saved' && proves(ask, job.receipt, now) ? 'proven' : 'unknown';
+  const receipt = savedBy(now, job);
+  // The shop is asked about it, and has not answered yet.
+  if (!receipt && (OPEN.has(job.state) || job.state === 'saved') && page?.proofs.get(id) !== 'unfit' && !now.silent.has(id)) return 'accepted';
+  if (!receipt || receipt.rev <= q.head) return 'unknown';
+  if (q.kind === 'undo') return receipt.targetJobId === q.jobId && receipt.file === q.file && receipt.goneRowKey === q.target ? 'proven' : 'unknown';
+  if (String(receipt.sameAsRev) !== q.target) return 'unknown';
+  if (waits) return 'accepted';
+  // The shop was not asked yet what became of this one.
+  const asks = (one: JobInSnapshot) => one.state === 'saved' && typeof page.proofs.get(one.id) !== 'object' && page.proofs.get(one.id) !== 'unfit' && !now.silent.has(one.id);
+  const newer = (q.newer?.split(',') ?? []).map((one) => jobOf(now, one));
+  const stays = [...page.jobs.values()].some((one) => { const rev = savedBy(now, one)?.rev ?? 0; return rev > Number(q.target) && rev < receipt.rev; });
+  if (stays || newer.some((one) => one?.state !== 'undone' && !(one && asks(one)))) return 'unknown';
+  return newer.some((one) => one!.state !== 'undone') ? 'accepted' : 'proven';
 }
 
 /** Only an entry that was added can be taken back. Whether this one can, the shop says. */
@@ -109,10 +111,10 @@ export function canUndo(now: Now, jobId: string, role: Role = ROLE): boolean {
 
 /** The record of this entry stands in the shop's file now, known by its own key and not changed since. */
 export function inFile(now: Now, form: Pick<Form, 'id'>, jobId: string, row?: Ask['row']): boolean {
-  const receipt: Named | undefined = savedBy(now, jobOf(now, jobId));
+  const receipt = savedBy(now, jobOf(now, jobId));
   const key = receipt?.changedRowKey;
   if (!receipt || !key || !now.page) return false;
-  return now.page.records?.get(`${form.id} ${key}`) === receipt.rev || (row?.key === key && row.rev === receipt.rev && row.head === now.page.headRev);
+  return receipt.rev === now.page.headRev || now.page.records?.get(`${form.id} ${key}`) === receipt.rev || (row?.key === key && row.rev === receipt.rev && row.head === now.page.headRev);
 }
 
 /** What an entry is called, from its receipt or from what this person wrote. */

@@ -1,11 +1,13 @@
-import { act, fireEvent, screen as page, within } from '@testing-library/react';
+import { act, fireEvent, screen as page, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UndoPreview } from '@1994/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { box, job, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
-import { NoPreview } from '../../src/app/preview';
+import { hidden, letGo } from '../../src/app/now';
+import { Refused } from '../../src/app/preview';
 import type { Ask, Question } from '../../src/desk/history/asked';
 import { ID, maria, mine, openPage } from '../app/open-page';
+import { boxesOf, form } from './facts';
 
 beforeEach(() => { Object.assign(window, { innerWidth: 1440, innerHeight: 900 }); });
 
@@ -13,7 +15,8 @@ const OTHER = '0b0b0b0b-42b8-4e89-b572-3596e1c9cede';
 const WISH = '3e3e3e3e-42b8-4e89-b572-3596e1c9cede';
 const user = userEvent.setup();
 const entries = [mine({ name: 'Sample, Ann', postcode: '50010-000', state: 'PE' }, { id: OTHER }), mine()];
-const receiptOf = (jobId: string, rev: number, sent: Record<string, string>, more = {}) => ({ ...receiptFor(jobId, sent), rev, fields: Object.entries(sent).map(([key, value]) => ({ key, asked: value, shown: value, found: value })), ...more });
+const receiptOf = (jobId: string, rev: number, sent: Record<string, string>) => ({ ...receiptFor(jobId, {}), rev, changedRowKey: String(900 + rev), fields: boxesOf(String(900 + rev), sent) });
+const undoOf = (rev: number, more = {}) => ({ jobId: WISH, place: 'cloud' as const, kind: 'undo' as const, rev, device: 'Phone', ms: 5, rowsBefore: 24, rowsAfter: 23, fields: [], hidden: [], file: form.file, targetJobId: ID, goneRowKey: '902', laterJobsSame: true as const, ...more });
 const first = (more = {}) => ({ id: ID, kind: 'add' as const, state: 'saved' as const, stateVersion: 5000, receipt: receiptOf(ID, 2, entries[1]!.send), ...more });
 const second = (more = {}) => ({ id: OTHER, kind: 'add' as const, state: 'saved' as const, stateVersion: 5000, receipt: receiptOf(OTHER, 3, entries[0]!.send), ...more });
 type Jobs = Parameters<typeof snapshot>[0];
@@ -23,10 +26,15 @@ const twoSaved = async (line: Parameters<typeof openPage>[0] = {}) => { const op
 const openHistory = async () => { await user.click(await page.findByRole('button', { name: 'What changed' })); return page.findByRole('dialog', { name: 'Shop history' }); };
 const files = () => page.findByRole('region', { name: 'Shop files' });
 const oldest = async (all: HTMLElement) => user.click(within(all).getAllByRole('radio').at(-1)!);
-const press = (all: HTMLElement, name: string) => user.click(within(all).getByRole('button', { name }));
+const press = async (all: HTMLElement, name: string) => {
+  const button = within(all).getByRole('button', { name });
+  // Some take an answer only after they stood there long enough to be read.
+  if (button.getAttribute('aria-disabled')) await waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'), { timeout: 3000 });
+  await user.click(button);
+};
 const preview = (more: Partial<UndoPreview> = {}): UndoPreview => ({
   previewId: '1c1c1c1c-42b8-4e89-b572-3596e1c9cede', targetJobId: ID, expectedHead: 3, laterJobs: 1, endsAt: '2020-01-01T00:00:00Z',
-  gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 24, key: '24', before: null, after: { name: 'SAMPLE, MARIA', secret: 'XYZZY' }, beforeBytes: null, afterBytes: null }], ...more,
+  gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 24, key: '902', before: { code: '902', name: 'SAMPLE, MARIA', secret: 'XYZZY' }, after: null, beforeBytes: null, afterBytes: null }], ...more,
 });
 
 describe('the history', () => {
@@ -40,18 +48,13 @@ describe('the history', () => {
     await user.keyboard('{Escape}');
     expect(page.queryByRole('dialog', { name: 'Shop history' })).toBeNull();
   });
-  it('shows the store as it is now: nothing while the page waits, in another shop, or for who may not look', async () => {
+  it('shows the store as it is now: nothing in another shop, or for who may not look', async () => {
     const { hear, store } = await twoSaved();
     const all = await openHistory();
-    await hear({ t: 'power', state: 'stop_asked' });
+    await act(async () => store.set({ ...hidden(store.get()), refused: true }));
+    expect(all.textContent).not.toMatch(/SAMPLE/);
     expect(within(all).queryAllByRole('radio')).toEqual([]);
-    expect(all.textContent).not.toMatch(/SAMPLE/);
-    await hear(book(3, [first(), second()]));
-    expect(within(all).getAllByRole('radio')).toHaveLength(2);
-    await act(async () => store.set({ sees: false }));
-    expect(all).toRead('This is hidden from you.');
-    expect(all.textContent).not.toMatch(/SAMPLE/);
-    await act(async () => store.set({ sees: true }));
+    await act(async () => store.set({ refused: false, valuesShown: true }));
     expect(all.textContent, 'the right that came back brings nothing old with it').not.toMatch(/SAMPLE/);
     await hear(book(3, [first(), second()]));
     expect(all).toRead('SAMPLE, MARIA');
@@ -62,7 +65,7 @@ describe('the history', () => {
     const { store, hear } = await twoSaved();
     const all = await openHistory();
     await act(async () => store.set({ mine: [mine({}, { id: WISH, kind: 'undo', of: ID, send: {}, taken: true }), ...store.get().mine] }));
-    await hear(book(4, [first({ state: 'undone', stateVersion: 5001 }), second(), { id: WISH, kind: 'undo', state: 'saved', stateVersion: 5002, receipt: receiptOf(WISH, 4, {}, { kind: 'undo', rowsBefore: 24, rowsAfter: 23 }) }]));
+    await hear(book(4, [first({ state: 'undone', stateVersion: 5001 }), second(), { id: WISH, kind: 'undo', state: 'saved', stateVersion: 5002, receipt: undoOf(4) }]));
     expect(all.querySelector('.hist-jobs')).toBeNull();
   });
 });
@@ -71,14 +74,14 @@ describe.each(['the history', 'the shop files'])('a copy in %s', (where) => {
   const open = () => (where === 'the history' ? openHistory() : files());
   const ask = async (all: HTMLElement) => { await oldest(all); await press(all, 'Put it back'); };
   it('is put back after a question that names it, over the book on the page', async () => {
-    const { line, hear } = await twoSaved();
+    const { line, hear, store } = await twoSaved();
     const all = await open();
     if (where === 'the history') expect(within(all).queryByRole('button', { name: 'Put it back' }), 'the newest copy is there already').toBeNull();
     await ask(all);
     const yes = () => press(page.getByRole('alertdialog'), 'Put it back');
     expect(page.getByRole('alertdialog')).toRead('Copy 2');
-    await hear({ t: 'power', state: 'stop_asked' });
-    await yes();
+    await act(async () => store.set({ page: { ...store.get().page!, needSnapshot: true } }));
+    await user.click(within(page.getByRole('alertdialog')).getByRole('button', { name: 'Put it back' }));
     expect(line.restore, 'the page waits').not.toHaveBeenCalled();
     await hear(book(3, [first(), second()]));
     await yes();
@@ -123,7 +126,7 @@ describe('an undo', () => {
     expect(document.getElementById(keep.getAttribute('aria-describedby')!)).toRead('SAMPLE, MARIA');
     expect(line.undo).not.toHaveBeenCalled();
     await press(group, 'Undo');
-    expect(line.undo).toHaveBeenCalledExactlyOnceWith(asked, expect.objectContaining({ kind: 'undo', jobId: ID, target: '24', file: 'CVBCLIEN.DBF', head: 3 }));
+    expect(line.undo).toHaveBeenCalledExactlyOnceWith(asked, expect.objectContaining({ kind: 'undo', jobId: ID, target: '902', file: 'CVBCLIEN.DBF', head: 3 }));
   });
   it('can be left at once, and an answer or a failure that comes later changes nothing', async () => {
     const { come, signal, previewUndo } = slow();
@@ -171,7 +174,7 @@ describe('an undo', () => {
     expect(line.undo).not.toHaveBeenCalled();
   });
   it('a shop that is too slow is no answer', async () => {
-    const { all } = await start({ previewUndo: vi.fn(async () => { throw new NoPreview('undoSlow'); }) });
+    const { all } = await start({ previewUndo: vi.fn(async () => { throw new Refused('undoSlow'); }) });
     expect(all).toRead('No answer. Nothing was changed.');
   });
   it.each(['asking', 'shown'])('keeps the keyboard in the history while it is %s', async (at) => {
@@ -191,7 +194,7 @@ describe('an undo', () => {
 });
 
 describe('what was asked', () => {
-  const q: Question = { kind: 'undo', shopId: '', mode: 'cloud', epoch: 0, fence: 1, head: 3, jobId: ID, target: '24', file: 'CVBCLIEN.DBF' };
+  const q: Question = { kind: 'undo', shopId: '', mode: 'cloud', gone: 0, fence: 1, head: 3, jobId: ID, target: '902', file: 'CVBCLIEN.DBF' };
   const asks = (said: Ask['said'], more: Partial<Question> = {}): Ask[] => [{ id: WISH, said, q: { ...q, ...more } }];
   it('has a title that says only that, and the state after it', async () => {
     const { store, hear, line } = await twoSaved();
@@ -199,13 +202,13 @@ describe('what was asked', () => {
     await act(async () => store.set({ asks: asks('asked') }));
     expect(all).toRead('Undo: SAMPLE, MARIA. ');
     expect(all).not.toRead('Entry undone.');
-    const jobs = (more = {}): NonNullable<Jobs> => [first({ state: 'undone', stateVersion: 5001 }), second(), { id: WISH, kind: 'undo', state: 'saved', stateVersion: 5002, receipt: receiptOf(WISH, 4, {}, { kind: 'undo', rowsBefore: 24, rowsAfter: 23, ...more }) }];
-    await hear(book(4, jobs()));
-    expect(all, 'the receipt does not say what went').not.toRead('Entry undone.');
+    const jobs = (stateVersion: number, more = {}): NonNullable<Jobs> => [first({ state: 'undone', stateVersion: 5001 }), second(), { id: WISH, kind: 'undo', state: 'saved', stateVersion, receipt: undoOf(4, more) }];
+    await hear(book(4, jobs(5002, { goneRowKey: '777' })));
+    expect(all, 'the receipt names another record').not.toRead('Entry undone.');
     expect(all).toRead('Could not tell');
     await press(all, 'Look again');
     expect(line.lookAgain).toHaveBeenCalledExactlyOnceWith(WISH);
-    await act(async () => store.set({ page: { ...store.get().page!, jobs: new Map(jobs({ targetJobId: ID, goneRowKey: '24', file: 'CVBCLIEN.DBF' }).map((j) => [j.id, j])) } }));
+    await hear(book(4, jobs(5003)));
     expect(all).toRead('Entry undone.');
   });
 });
@@ -239,19 +242,16 @@ describe('the power', () => {
     expect(page.queryByRole('alertdialog')).toBeNull();
     expect(line.cut).not.toHaveBeenCalled();
   });
-  it('after it the card shows the one entry of the question, and nothing of it to who may not look', async () => {
+  it('after it the card shows the one entry of the question, and nothing of it after the page let go of the shop', async () => {
     const { hear, store } = await openPage({ entries: [mine()] });
     await hear(job(ID, 'typing'), box(ID, 'name', 'started'), screen('box-address'));
-    const q: Question = { kind: 'cut', shopId: '', mode: 'cloud', epoch: 0, fence: 1, head: 1, jobId: ID, target: 'now' };
+    const q: Question = { kind: 'cut', shopId: '', mode: 'cloud', gone: 0, fence: 1, head: 1, jobId: ID, target: 'now' };
     await act(async () => store.set({ asks: [{ id: WISH, said: 'proven', q }] }));
     const card = await page.findByRole('region', { name: 'Power' });
     expect(card).toRead('SAMPLE, MARIA');
     await hear(later());
     expect(card.textContent).not.toMatch(/LATER/);
-    await act(async () => store.set({ sees: false }));
+    await act(async () => store.set(letGo(store.get())));
     expect(page.queryByRole('region', { name: 'Power' })).toBeNull();
-    await act(async () => store.set({ sees: true }));
-    expect(page.queryByRole('region', { name: 'Power' })).toBeNull();
-    expect(store.get().page).toBeNull();
   });
 });

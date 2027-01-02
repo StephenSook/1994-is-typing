@@ -1,4 +1,5 @@
 // What waited before the practice copy opened, and a question that was open from the start. The real line of the page, session, copy and database.
+import { open as question } from '../../src/desk/history/asked';
 import { expect, it, vi } from 'vitest';
 import { atRest, openNow, type Now } from '../../src/app/now';
 import { openPracticeLine } from '../../src/app/practiceLine';
@@ -45,7 +46,7 @@ it('two entries wait: the plug can be pulled and the page can leave while the fi
   const opened = await Promise.race([line, few(1000)]);
   expect(opened, 'the page has its line while the first is typed').toBeDefined();
   const { cut, close } = await line;
-  const done = cut();
+  const done = cut(question(now.get(), 'cut', 'now')!);
   await vi.waitFor(() => expect(cuts).toBe(1));
   go(); await done;
   await vi.waitFor(() => expect(now.get().stored?.size).toBe(2), { timeout: 4000 });

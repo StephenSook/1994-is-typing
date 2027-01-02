@@ -28,7 +28,6 @@ export default {
   rest: "Reszta wiersza też zniknie.",
   stays: "Późniejsze wpisy, które zostają: {n}",
   moved: "Od tego czasu coś się zmieniło.",
-  noView: "To jest przed Tobą ukryte.",
   refused: "Sklep tego nie przyjął. Nic się nie zmieniło.",
   noAnswer: "Brak odpowiedzi. Nic się nie zmieniło.",
   again: "Sprawdź ponownie",

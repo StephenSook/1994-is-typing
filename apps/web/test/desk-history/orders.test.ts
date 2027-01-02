@@ -10,8 +10,8 @@ const dice = (seed: number) => (n: number) => { seed = (Math.imul(seed, 1664525)
 interface Row { is: string; values: Vals }
 type Book = ReadonlyMap<string, Row>;
 
-/** `own`: how often a change was sent from here. `desk`: how often somebody types in the old program itself. `secret`: how often a box is kept from this person. */
-function story(seed: number, own: number, desk = 0, secret = 0) {
+/** `desk`: how often somebody types in the old program itself. `secret`: how often a box is kept from this person. */
+function story(seed: number, desk = 0, secret = 0) {
   const roll = dice(seed);
   const often = (percent: number) => roll(100) < percent;
   const books: Book[] = [new Map([['1', { is: 'row 1', values: { name: 'OLD', state: 'PE' } }], ['2', { is: 'row 2', values: { name: 'OLD', state: 'PE' } }]])];
@@ -40,7 +40,7 @@ function story(seed: number, own: number, desk = 0, secret = 0) {
       if (values.name === row.values.name && values.state === row.values.state) values.name = `${values.name} B`;
       // A receipt names only the boxes that were sent.
       const told = desk ? Object.fromEntries(Object.entries(values).filter(([k, v]) => row.values[k] !== v)) : values;
-      moments.push({ ...base, kind, key, ...kept(told), ...(often(own) && !secret && { was: row.values }) });
+      moments.push({ ...base, kind, key, ...kept(told) });
       book.set(key, { ...row, values });
     } else if (kind === 'undo' && adds.length) {
       const [key] = adds[roll(adds.length)]!;
@@ -66,10 +66,10 @@ function story(seed: number, own: number, desk = 0, secret = 0) {
 
 const KEYS = ['name', 'state'];
 /** What is told of two copies has to be true in the simple shop, and nothing that is different there may be missing. */
-function check(own: number, desk = 0, secret = 0) {
+function check(desk = 0, secret = 0) {
   let [clear, all, sure, told] = [0, 0, 0, 0];
   for (let seed = 1; seed <= 400; seed++) {
-    const { books, moments } = story(seed, own, desk, secret);
+    const { books, moments } = story(seed, desk, secret);
     for (let a = 0; a <= 8; a++) for (let b = a + 1; b <= 8; b++) {
       const found = compare(moments, a, b, form);
       const at = `seed ${seed}, copy ${a} and ${b}: ${JSON.stringify(moments)}`;
@@ -105,19 +105,19 @@ function check(own: number, desk = 0, secret = 0) {
   return { clear: clear / all, sure: sure / told };
 }
 
-it('with every change sent from here, every comparison is told and sure, and is the same as in the simple shop', () => { expect(check(100)).toEqual({ clear: 1, sure: 1 }); });
-it('with changes that others sent, what is told is still right, and the rest says that it cannot tell', () => {
-  const part = check(30);
+it('every comparison is told and the same as in the simple shop, and a record from before the first copy says that it cannot tell', () => {
+  const part = check();
   expect(part.clear).toBe(1);
   expect(part.sure).toBeGreaterThan(0.5);
+  expect(part.sure).toBeLessThan(1);
 });
 it('with boxes that this person may not see, nothing is called changed that can be the same', () => {
-  const part = check(100, 0, 50);
+  const part = check(0, 50);
   expect(part.sure).toBeGreaterThan(0.3);
   expect(part.sure).toBeLessThan(1);
 });
 it('with somebody at the old program in between, nothing old is shown as if it stood there', () => {
-  const part = check(30, 20);
+  const part = check(20);
   expect(part.clear).toBeGreaterThan(0.2);
   expect(part.clear).toBeLessThan(1);
 });

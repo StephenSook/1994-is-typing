@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { maySee, practising } from '../../app/now';
+import { practising } from '../../app/now';
+import { Careful } from '../../phone/view/Careful';
 import { useWords } from '../../words/use';
 import { Question } from '../Question';
 import type { DeskState } from '../types';
+import { useSeen } from '../useSeen';
+import { whyEmpty } from '../whatNow';
 import { canUndo, open, stateOf } from './asked';
 import { Differences } from './Differences';
 import { compare, momentsOf, type Moment } from './moments';
@@ -34,11 +37,10 @@ export default function History({ state, onClose }: { state: DeskState; onClose:
   // A button that had the keyboard can go away with its entry. The keyboard stays in here.
   useEffect(() => { if (document.activeElement === document.body) self.current?.focus(); });
 
-  const waiting = !now.page || now.page.needSnapshot;
-  const moments = maySee(now) ? momentsOf(now, form) : [];
+  const moments = momentsOf(now, form);
   const local = practising(now);
   const copy = (n: number) => say('copy', { n });
-  const titleOf = (m: Moment) => boxesFor(form).map((f) => m.values[f.key] ?? m.was?.[f.key]).find(Boolean);
+  const titleOf = (m: Moment) => boxesFor(form).map((f) => m.values[f.key]).find(Boolean);
   const who = (m: Moment) => (local ? t('practice') : m.device);
 
   const one = moments.find((m) => m.rev === picked) ?? moments[0];
@@ -49,6 +51,8 @@ export default function History({ state, onClose }: { state: DeskState; onClose:
   const others = [...moments.map((m) => m.rev), ...(first > 1 ? [first - 1] : [])].filter((rev) => rev !== one?.rev);
   const other = against !== undefined && others.includes(against) ? against : others.find((rev) => rev < one!.rev) ?? others[0];
   const wishes = (now.asks ?? []).filter((a) => a.q.kind !== 'cut').reverse();
+  // The window under this one says it for the copies.
+  useSeen(act, 'history', wishes.map((a) => a.id));
   const undoing = wishes.some((a) => a.q.kind === 'undo' && a.q.jobId === one?.jobId && ['asked', 'accepted'].includes(stateOf(a, now)));
 
   const keys = (e: KeyboardEvent) => {
@@ -69,11 +73,11 @@ export default function History({ state, onClose }: { state: DeskState; onClose:
         {wishes.length > 0 && (
           <div className="hist-jobs" role="status">
             {wishes.map((a) => wishSaid(a, now, form, { t, say })).map(({ id, title, name, state: is, again }) => (
-              <p key={id}>{title}{name && <>: <bdi>{name}</bdi></>}. <b>{is}</b>{again && act.lookAgain && <button type="button" onClick={() => act.lookAgain!(id)}>{say('again')}</button>}</p>
+              <p key={id}>{title}{name && <>: <bdi>{name}</bdi></>}. <b>{is}</b>{again && act.lookAgain && <Careful what={`look ${id}`} onAnswer={() => act.lookAgain!(id)}>{say('again')}</Careful>}</p>
             ))}
           </div>
         )}
-        {!one ? <p className="hist-none" role="status">{!maySee(now) ? say('noView') : waiting ? t('refreshing') : t('filesEmpty')}</p> : (
+        {!one ? <p className="hist-none" role="status">{whyEmpty(state, 'filesEmpty', t)}</p> : (
           <div className="hist-in">
             <fieldset className="hist-list">
               <legend className="sr-only">{say('copies')}</legend>

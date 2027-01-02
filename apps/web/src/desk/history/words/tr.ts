@@ -28,7 +28,6 @@ export default {
   rest: "Satırın geri kalanı da gider.",
   stays: "Kalan sonraki kayıtlar: {n}",
   moved: "O zamandan beri bir şey değişti.",
-  noView: "Bu sizden gizli.",
   refused: "Mağaza kabul etmedi. Hiçbir şey değişmedi.",
   noAnswer: "Yanıt yok. Hiçbir şey değişmedi.",
   again: "Yeniden bak",

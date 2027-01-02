@@ -13,7 +13,7 @@ describe('a question', () => {
   it.each(['restore', 'undo', 'cut'] as const)('to %s stands as long as everything is the same, and no longer', (kind) => {
     const q = open(was, kind, 'x', id(2))!;
     expect(stands(q, at({}))).toBe('yes');
-    for (const more of [{ shopId: id(9) }, { epoch: 1 }, { phone: { mode: 'practice' as const } }, { page: page([done(2), done(3)], { fence: 2 }) }, { page: page([done(2), done(3), done(4)]) }]) expect(stands(q, at(more)), JSON.stringify(more)).toBe('no');
+    for (const more of [{ shopId: id(9) }, { gone: 1 }, { phone: { mode: 'practice' as const } }, { page: page([done(2), done(3)], { fence: 2 }) }, { page: page([done(2), done(3), done(4)]) }]) expect(stands(q, at(more)), JSON.stringify(more)).toBe('no');
   });
   it('waits for the next picture, and is over when that one is another', () => {
     const q = open(was, 'undo', '', id(2))!;
@@ -33,12 +33,19 @@ describe('a question', () => {
 
 describe('an undo is done', () => {
   const q = question({ kind: 'undo', jobId: id(2), target: 'k2', file: 'CVBCLIEN.DBF' });
-  const state = (more: object, change: Partial<Now> = {}, said: Ask['said'] = 'accepted') => stateOf(ask(4, q, said), at({ page: page([done(2), done(3), { ...done(4, { kind: 'undo' }), receipt: { ...receipt(4, { kind: 'undo', key: 'k2', target: id(2) }), ...more } } as never], { headRev: 4 }), ...change }));
+  const state = (more: object, change: Partial<Now> = {}, said: Ask['said'] = 'accepted') => stateOf(ask(4, q, said), at({ page: page([done(2), done(3), { ...done(4, { kind: 'undo' }), receipt: { ...receipt(4, { kind: 'undo', key: 'k2' }), ...more } } as never], { headRev: 4 }), ...change }));
   it('with the receipt that names the entry, the record, and one row less', () => { expect(state({})).toBe('proven'); });
-  it.each([[{ targetJobId: id(3) }], [{ targetJobId: undefined }], [{ goneRowKey: 'k3' }], [{ file: 'OTHER.DBF' }], [{ file: undefined }], [{ goneRowKey: undefined }], [{ rowsAfter: 23 }], [{ jobId: id(5) }], [{ kind: 'add' }], [{ place: 'practice' }], [{ rev: 3 }], [{ rev: 5 }]])('and with %j nobody can tell', (more) => { expect(state(more)).toBe('unknown'); });
+  it.each([[{ targetJobId: id(3) }], [{ goneRowKey: 'k3' }], [{ file: 'OTHER.DBF' }], [{ rev: 3 }]])('and with %j nobody can tell', (more) => { expect(state(more)).toBe('unknown'); });
+  it('without an answer that proves it it is still open, and one that does not fit says nothing', () => {
+    const jobs = [done(2), done(3), done(4, { kind: 'undo', key: 'k2' })];
+    const with4 = (proof: object) => stateOf(ask(4, q), at({ page: page(jobs, proof) }));
+    expect(with4({ proofs: new Map() })).toBe('accepted');
+    expect(with4({ proofs: new Map([[id(4), 'gone']]) })).toBe('accepted');
+    expect(with4({ proofs: new Map([[id(4), 'unfit']]) })).toBe('unknown');
+  });
   it('an entry that is missing from a picture proves nothing', () => { expect(stateOf(ask(4, q), at({ page: page([done(3)]) }))).toBe('unknown'); });
-  it('before the next picture nothing is called done', () => {
-    expect(stateOf(ask(4, q), at({ page: page([done(2), done(4, { kind: 'undo', key: 'k2', target: id(2) })], { needSnapshot: true }) }))).toBe('accepted');
+  it('while the page waits, an undo that was proven stays so, and nothing else is called done', () => {
+    expect(stateOf(ask(4, q), at({ page: page([done(2), done(4, { kind: 'undo', key: 'k2' })], { needSnapshot: true }) }))).toBe('proven');
     expect(stateOf(ask(4, q, 'asked'), at({ page: null }))).toBe('asked');
   });
   it('and every other way has an end too', () => {
@@ -48,12 +55,12 @@ describe('an undo is done', () => {
 });
 
 describe('a copy is back', () => {
-  const q = question({ kind: 'restore', jobId: id(1), target: '1' });
+  const q = question({ kind: 'restore', jobId: id(1), target: '1', newer: [id(2), id(3)].join() });
   const state = (...jobs: ReturnType<typeof done>[]) => stateOf(ask(4, q), at({ page: page([...jobs, done(4, { kind: 'restore' })]) }));
   it('only when the picture shows each newer entry as undone', () => {
     expect(state(done(2, { state: 'undone' }), done(3, { state: 'undone' }))).toBe('proven');
     expect(state(done(2, { state: 'undone' }), done(3))).toBe('unknown');
-    expect(state(done(3, { state: 'undone' }))).toBe('unknown');
+    expect(state(done(3, { state: 'undone' })), 'one of them is not in the picture').toBe('unknown');
   });
 });
 
@@ -63,7 +70,7 @@ it('"in the file" is the record at the present head, known by its own key', () =
   for (const records of [[], [['customer k2', 3]], [['customer k3', 2]]] as [string, number][][]) expect(inFile(book(records), form, id(2))).toBe(false);
   expect(inFile(at({}), form, id(2), { key: 'k2', rev: 2, head: 3 })).toBe(true);
   expect(inFile(at({}), form, id(2), { key: 'k2', rev: 2, head: 2 }), 'the book went on').toBe(false);
-  expect(inFile(at({ page: page([done(2, { key: null })], { records: new Map([['customer k2', 2]]) }) }), form, id(2)), 'a receipt without the record').toBe(false);
+  expect(inFile(at({ page: page([done(2), done(3)], { proofs: new Map(), records: new Map([['customer k2', 2]]) }) }), form, id(2)), 'no answer proves it').toBe(false);
 });
 
 it('each saved add can be taken back, whoever sent it, and nothing else', () => {

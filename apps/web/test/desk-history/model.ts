@@ -1,13 +1,11 @@
 // A simple shop that knows everything, two tabs with the real line, and any order of what can happen to them.
 // Whatever the page says is compared with that shop. Nothing in here comes from the code that is tested, except through `Face`.
-import type { JobInSnapshot, JobKind, LiveEvent } from '@1994/contract';
-import jobSaved from '@1994/contract/recorded/events/job-saved.json';
-import { atRest, type Line, type Now, type NowStore } from '../../src/app/now';
+import { ReceiptView, type JobInSnapshot, type JobKind, type LiveEvent } from '@1994/contract';
+import type { Line, Now, NowStore } from '../../src/app/now';
 import { openPracticeLine } from '../../src/app/practiceLine';
+import { startPractice } from '../../src/app/startPractice';
 import { LATER, phone, timers } from '../app/real-line';
-import type { Named } from '../../src/desk/history/asked';
-import { form } from './facts';
-import { names } from './names';
+import { boxesOf, form } from './facts';
 
 /** Always the same numbers for the same seed, so a failure can be looked at again. */
 const dice = (seed: number) => (n: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor((seed / 2 ** 32) * n); };
@@ -30,12 +28,13 @@ export interface Face {
   text(): string;
   again(id: string): void;
 }
-export type Show = (now: () => Now, line: () => Line) => Face & { changed?(): void };
+/** `see`: a place on the screen says which entries it draws. Only about these the shop is asked. */
+export type Show = (now: () => Now, line: () => Line, see: (place: string, ids: readonly string[]) => void) => Face & { changed?(): void };
 
-interface Job { id: string; kind: JobKind; state: JobInSnapshot['state']; v: number; name?: string; of?: string; to?: number; head?: number; receipt?: Named }
+interface Job { id: string; kind: JobKind; state: JobInSnapshot['state']; v: number; name?: string; of?: string; to?: number; head?: number; /** The record that it made, or took out. */ key?: string; receipt?: ReceiptView }
 type Book = Map<string, { rev: number; name: string }>;
 class Shop {
-  fence = 1; head = 1; eventNo = 1; power = 'on' as 'on' | 'stopped'; jobs: Job[] = [];
+  rights = 1; fence = 1; head = 1; eventNo = 1; power = 'on' as 'on' | 'stopped'; jobs: Job[] = [];
   books = new Map<number, Book>([[1, new Map([['1', { rev: 1, name: `OLD${++number}X` }]])]]);
   hears: ((e: object) => void)[] = [];
   constructor(readonly id: string, readonly place: 'cloud' | 'practice' = 'cloud') {}
@@ -48,12 +47,15 @@ class Shop {
   tell(job: Job) { this.eventNo++; this.say({ t: 'job', headRev: this.head, ...this.view(job) }); }
   to(job: Job, state: Job['state']) { job.state = state; job.v++; this.tell(job); }
   view({ id, kind, state, v, receipt }: Job): JobInSnapshot {
-    const shown = state === 'saved' || state === 'undone' ? receipt : undefined;
+    // For one that was taken back the database needs none.
+    const shown = state === 'saved' || (state === 'undone' && v % 2) ? receipt : undefined;
     return clone({ id, kind, state, stateVersion: v, ...(state === 'waiting' && { queuePosition: this.jobs.filter((j) => j.state === 'waiting').findIndex((j) => j.id === id) }), ...(shown && { receipt: shown }) });
   }
+  /** How the database gives back a job. */
+  answer(job: Job) { return { ...this.view(job), shopId: this.id, rightsVersion: this.rights }; }
   picture(most: number) {
     const open = this.jobs.filter((j) => ['waiting', 'typing', 'checking'].includes(j.state));
-    return { t: 'snapshot', headRev: this.head, eventNo: this.eventNo, power: this.power, paused: false, jobs: [...open, ...this.jobs.filter((j) => !open.includes(j)).slice(-most)].map((j) => this.view(j)) };
+    return { t: 'snapshot', headRev: this.head, eventNo: this.eventNo, rightsVersion: this.rights, power: this.power, paused: false, jobs: [...open, ...this.jobs.filter((j) => !open.includes(j)).slice(-most)].map((j) => this.view(j)) };
   }
   /** One step of the computer. `bad` = it goes wrong in some way. */
   step(bad: number) {
@@ -66,32 +68,31 @@ class Shop {
     const before = this.book;
     const book = new Map(before);
     const rev = this.head + 1;
-    const fields: object[] = [];
-    let named: Partial<Named> = {};
+    let named: object = {};
     if (job.kind === 'add') {
       // The old program gives the first free place again.
       let key = 1;
       while (book.has(String(key))) key++;
       book.set(String(key), { rev, name: job.name! });
-      fields.push({ key: 'name', asked: job.name, shown: job.name, found: job.name });
-      named = { changedRowKey: String(key) };
+      job.key = String(key);
+      named = { file: form.file, changedRowKey: job.key, fields: boxesOf(job.key, { name: job.name! }) };
     } else if (job.kind === 'undo') {
       const was = this.find(job.of)!;
-      const key = names.get(was.id)!.changedRowKey!;
+      const key = job.key = was.key!;
       if (was.state !== 'saved' || book.get(key)?.rev !== was.receipt!.rev) return this.to(job, 'refused');
       book.delete(key);
-      named = { targetJobId: was.id, goneRowKey: key, file: 'CVBCLIEN.DBF' };
+      named = { targetJobId: was.id, goneRowKey: key, file: form.file, laterJobsSame: true };
     } else {
       if (job.head !== this.head) return this.to(job, 'conflict');
+      named = { sameAsRev: job.to };
       // 3 = a shop that says saved and did not put it back.
       if (bad !== 3) { book.clear(); for (const [key, row] of this.books.get(job.to!)!) book.set(key, row); }
     }
     this.head = rev;
     this.books.set(rev, book);
-    names.set(job.id, named);
-    job.receipt = { ...jobSaved.value.receipt, jobId: job.id, place: this.place, kind: job.kind, rev, rowsBefore: before.size, rowsAfter: book.size, fields, hidden: false } as never;
-    if (job.kind === 'add') this.say({ t: 'record', op: 'upsert', rev, formId: 'customer', key: named.changedRowKey, rowVersion: 1, hash: 'a'.repeat(64), values: { name: job.name } });
-    if (job.kind === 'undo') { const was = this.find(job.of)!; was.state = 'undone'; was.v++; this.say({ t: 'record', op: 'delete', rev, formId: 'customer', key: named.goneRowKey, rowVersion: 2 }); }
+    job.receipt = ReceiptView.parse({ jobId: job.id, place: this.place, kind: job.kind, rev, device: 'Phone', ms: 5, rowsBefore: before.size, rowsAfter: book.size, fields: [], hidden: [], ...named });
+    if (job.kind === 'add') this.say({ t: 'record', op: 'upsert', rev, formId: 'customer', key: job.key, rowVersion: 1, hash: 'a'.repeat(64), values: { name: job.name } });
+    if (job.kind === 'undo') { const was = this.find(job.of)!; was.state = 'undone'; was.v++; this.say({ t: 'record', op: 'delete', rev, formId: 'customer', key: job.key, rowVersion: 2 }); }
     if (job.kind === 'restore' && bad !== 3) for (const j of this.jobs) {
       if (!j.receipt || j === job) continue;
       // What the copy lacks is undone, and what it has stands again.
@@ -111,7 +112,7 @@ class Shop {
 interface Cut { id: string; shop: Shop; state: 'asked' | 'stopped' | 'starting' | 'ready' | 'failed'; stopped: boolean }
 interface Yes { kind: Way; shop: string; target: string; head: number; entry?: string; id?: string }
 /** What the person had before their eyes when the question opened, read without the code that is tested. */
-interface Seen { shop?: string; mode?: string; fence?: number; head?: number; entry?: string; v?: number }
+interface Seen { shop?: string; mode?: string; sees?: boolean; fence?: number; head?: number; entry?: string; v?: number }
 
 /** Gives back what was wrong. `met` counts what the page said, so a page that says nothing is no good page. */
 export async function run(seed: number, show: Show, met = new Map<string, number>(), steps = 45): Promise<string[]> {
@@ -125,6 +126,9 @@ export async function run(seed: number, show: Show, met = new Map<string, number
   const shops = new Map<string, Shop>();
   const shopOf = (id: string) => { if (!shops.has(id)) shops.set(id, new Shop(id)); return shops.get(id)!; };
   const sees = new Map<string, boolean>();
+  /** These say no to every question about a value. */
+  const closed = new Set<string>();
+  const values = (shop: string) => { if (closed.has(shop)) throw { code: '42501', status: 403 }; };
   const cuts: Cut[] = [];
   const open: (() => void)[] = [];
   const gave: Yes[] = [];
@@ -165,54 +169,53 @@ export async function run(seed: number, show: Show, met = new Map<string, number
   });
   const refuse = (message: string) => { throw { code: 'P0001', status: 400, details: message }; };
   world.gate.door = async (shopId) => (world.over.has(shopId) ? new Response(null, { status: 410 }) : Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: sees.get(shopId) === false ? 'no_screen' : 'everything' }));
-  const current = (args: Record<string, unknown>) => [...shops.values()].find((s) => s.find(String(args.target_job_id ?? args.job_id))) ?? [...shops.values()].filter((s) => s.place === 'cloud').at(-1)!;
   const previews = new Map<string, { shop: Shop; entry: string; head: number; key: string }>();
-  world.database.read_job = (id) => answer(() => { const shop = [...shops.values()].find((s) => s.find(id)); return shop ? shop.view(shop.find(id)!) : null; });
+  world.database.read_job = (id) => answer(() => { const shop = [...shops.values()].find((s) => s.find(id)); if (shop) values(shop.id); return shop ? shop.answer(shop.find(id)!) : null; });
   Object.assign(world.others, {
     preview_undo: (args: Record<string, unknown>) => answer(() => {
-      const shop = current(args);
+      const shop = shopOf(String(args.shop_id));
+      values(shop.id);
       const was = shop.find(String(args.target_job_id));
-      const key = was && names.get(was.id)?.changedRowKey;
+      const key = was?.key;
       if (args.expected_head !== shop.head) return refuse('book_moved');
       if (was?.state !== 'saved' || !key || shop.book.get(key)?.rev !== was.receipt!.rev) return refuse('changed_later');
       if (often(20)) return null;
       const id = uuid();
       previews.set(id, { shop, entry: was.id, head: shop.head, key });
-      return { previewId: id, targetJobId: was.id, expectedHead: shop.head, laterJobs: 0, endsAt: LATER, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 1, key, before: null, after: { name: was.name }, beforeBytes: null, afterBytes: null }] };
+      return { previewId: id, targetJobId: was.id, expectedHead: shop.head, laterJobs: 0, endsAt: LATER, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 1, key, before: { [form.rowKey.box!]: key, name: was.name! }, after: null, beforeBytes: null, afterBytes: null }] };
     }),
     request_undo: ({ request_id, preview_id }: Record<string, unknown>) => answer(() => {
       const { shop, entry, head } = previews.get(String(preview_id))!;
       const id = String(request_id);
       asked('undo', shop.id, entry, id, head);
-      if (shop.find(id)) return shop.view(shop.find(id)!);
+      if (shop.find(id)) return shop.answer(shop.find(id)!);
       if (head !== shop.head) return refuse('book_moved');
-      return shop.view(shop.add({ id, kind: 'undo', of: entry }));
+      return shop.answer(shop.add({ id, kind: 'undo', of: entry }));
     }),
     restore_copy: ({ request_id, rev, expected_head, shop_id }: Record<string, unknown>) => answer(() => {
       const shop = shopOf(String(shop_id));
       const id = String(request_id);
       asked('restore', shop.id, String(rev), id, Number(expected_head));
-      if (shop.find(id)) return shop.view(shop.find(id)!);
+      if (shop.find(id)) return shop.answer(shop.find(id)!);
       if (expected_head !== shop.head) return refuse('book_moved');
-      return shop.view(shop.add({ id, kind: 'restore', to: Number(rev), head: shop.head }));
+      return shop.answer(shop.add({ id, kind: 'restore', to: Number(rev), head: shop.head }));
     }),
-    find_records: ({ shop_id, query }: Record<string, unknown>) => answer(() => [...shopOf(String(shop_id)).book].filter(([key]) => key === query).map(([key, row]) => ({ rev: row.rev, formId: 'customer', key, rowVersion: 1, hash: 'a'.repeat(64), values: { name: row.name }, copy: 'c'.repeat(64) }))),
+    find_records: ({ shop_id, query }: Record<string, unknown>) => answer(() => { values(String(shop_id)); return [...shopOf(String(shop_id)).book].filter(([key]) => key === query).map(([key, row]) => ({ rev: row.rev, formId: 'customer', key, rowVersion: 1, hash: 'a'.repeat(64), values: { name: row.name }, copy: 'c'.repeat(64) })); }),
   });
 
   class Tab {
     at = world.open();
-    store: NowStore & { leave?: () => NowStore } = this.at.now;
+    store: NowStore = this.at.now;
     line: Line = this.at.line;
     book?: Shop;
     back?: () => void;
     queue: { shop: string; fence: number; e: object }[] = [];
     last?: { shop: string; fence: number; e: object };
     seq = 0; socket = 0;
-    face = show(() => this.store.get(), () => this.line);
+    face = show(() => this.store.get(), () => this.line, (place, ids) => this.store.see(place, ids));
     was?: Seen;
     dead = false;
     gave: Yes[] = [];
-    cleared = 0;
     saw = '';
     heard = new Set<Shop>();
     now = () => this.store.get();
@@ -240,16 +243,14 @@ export async function run(seed: number, show: Show, met = new Map<string, number
       const shop = this.book ?? this.shop();
       if (!shop) return;
       this.deliver(Infinity);
-      const picture = shop.picture(most);
-      if (sees.get(shop.id) === false) for (const { receipt } of picture.jobs) if (receipt) { receipt.hidden = true; for (const f of receipt.fields) { delete f.asked; delete f.shown; delete f.found; } }
-      this.receive({ shop: shop.id, fence: shop.fence, e: picture });
+      this.receive({ shop: shop.id, fence: shop.fence, e: shop.picture(most) });
     }
     seen(kind: Way, at?: string): Seen {
       const { page, shopId, phone: { mode } } = this.now();
       const jobs = [...page?.jobs.values() ?? []];
       const typed = jobs.filter((j) => j.kind === 'add');
       const job = kind === 'cut' ? typed.find((j) => j.state === 'typing' || j.state === 'checking') ?? typed.filter((j) => j.state === 'waiting').sort((a, b) => a.queuePosition! - b.queuePosition!)[0] : jobs.find((j) => j.id === at);
-      return { shop: shopId, mode, ...(page && { fence: page.fence, head: page.headRev, ...(!page.needSnapshot && { entry: job?.id, v: job?.stateVersion }) }) };
+      return { shop: shopId, mode, sees: this.now().sees, ...(page && { fence: page.fence, head: page.headRev, ...(!page.needSnapshot && { entry: job?.id, v: job?.stateVersion }) }) };
     }
     question?: { kind: Way; at: string };
     ask(kind: Way) {
@@ -266,7 +267,7 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     yes() {
       const { question: q, was } = this;
       if (!q || !this.face.ready()) return;
-      const rev = this.now().page?.jobs.get(q.at)?.receipt?.rev;
+      const rev = this.shop()?.find(q.at)?.receipt?.rev;
       const yes: Yes = { kind: q.kind, shop: was!.shop!, target: q.kind === 'restore' ? String(rev) : q.at, head: was!.head!, entry: was!.entry };
       this.gave.push(yes);
       gave.push(yes);
@@ -283,8 +284,8 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     const say = (what: string) => wrong.add(`${what} (seed ${seed}, ${at})`);
     const now = tab.now();
     tab.face.changed?.();
-    const key = `${now.shopId} ${now.phone.mode} ${now.sees} ${now.link === 'ended'}`;
-    if (key !== tab.saw) { if (tab.saw && !/^undefined/.test(tab.saw)) { tab.gave = []; tab.cleared++; if (tab.question) tab.dead = true; } tab.saw = key; }
+    const key = `${now.shopId} ${now.phone.mode} ${now.link === 'ended'}`;
+    if (key !== tab.saw) { if (tab.saw && !/^undefined/.test(tab.saw)) { tab.gave = []; if (tab.question) tab.dead = true; } tab.saw = key; }
     if (tab.question) {
       const is = tab.seen(tab.question.kind, tab.question.at);
       if ((Object.keys(is) as (keyof Seen)[]).some((k) => is[k] !== tab.was![k])) tab.dead = true;
@@ -301,7 +302,7 @@ export async function run(seed: number, show: Show, met = new Map<string, number
       if (c.kind !== 'file' && !mine) { say(`other: ${c.kind} of somebody else is shown as ours`); continue; }
       if (c.kind === 'file') {
         const entry = shop?.find(c.entry!);
-        const key = entry && names.get(entry.id)?.changedRowKey;
+        const key = entry?.key;
         if (!entry?.receipt || !now.page || shop!.books.get(now.page.headRev)?.get(key!)?.rev !== entry.receipt.rev) say('file: an entry is said to be in the file, and is not');
         continue;
       }
@@ -334,7 +335,7 @@ export async function run(seed: number, show: Show, met = new Map<string, number
   const doings: [weight: number, name: string, run: (tab: Tab) => void | Promise<void>][] = [
     [18, 'step', (tab) => tab.shop()?.step(often(8) ? 1 + roll(3) : 0)],
     [10, 'steps', (tab) => { for (let i = 0; i < 3; i++) tab.shop()?.step(often(3) ? 3 : 0); }],
-    [10, 'add', (tab) => { const shop = tab.shop(); if (!shop || (tab.now().link === 'ended' && !tab.book)) return; const job = shop.add({ id: uuid(), kind: 'add', name: `N${++number}X` }); if (often(70)) { const who = tab.book ? tab.at.session.practice() : tab.at.session; who.remember({ id: job.id, shopId: shop.id, kind: 'add', formId: 'customer', formVersion: 1, values: {}, send: { name: job.name! }, taken: true, tried: true }); tab.store.set({ mine: who.list(shop.id) }); } }],
+    [10, 'add', (tab) => { const shop = tab.shop(); if (!shop || (tab.now().link === 'ended' && !tab.book)) return; const job = shop.add({ id: uuid(), kind: 'add', name: `N${++number}X` }); if (often(70)) { const who = tab.book ? tab.at.session.practice() : tab.at.session; who.remember({ id: job.id, shopId: shop.id, kind: 'add', formId: 'customer', formVersion: 1, values: {}, send: { name: job.name! }, taken: true, tried: true }); tab.store.set({ mine: who.mine() }); } }],
     [3, 'thirteen adds', (tab) => { const shop = tab.shop(); for (let i = 0; i < 13; i++) { shop?.add({ id: uuid(), kind: 'add', name: `N${++number}X` }); for (let k = 0; k < 3; k++) shop?.step(0); } }],
     [5, 'somebody else takes an entry back', (tab) => { const was = one(tab.shop()?.jobs.filter((j) => j.kind === 'add' && j.state === 'saved') ?? []); if (was && !tab.book) tab.shop()!.add({ id: uuid(), kind: 'undo', of: was.id }); }],
     [22, 'hear', (tab) => tab.deliver(1 + roll(6))],
@@ -354,7 +355,14 @@ export async function run(seed: number, show: Show, met = new Map<string, number
       else if (cut.state === 'stopped') cut.state = 'starting';
       else { cut.state = 'ready'; cut.shop.power = 'on'; cut.shop.takeover(often(40)); }
     }],
-    [4, 'another right', (tab) => { const shop = tab.shop(); if (!shop || tab.book) return; sees.set(shop.id, sees.get(shop.id) === false); tab.line.again(); }],
+    [4, 'another right', (tab) => {
+      const shop = tab.shop();
+      if (!shop || tab.book) return;
+      const how = roll(3);
+      if (how === 0) { sees.set(shop.id, sees.get(shop.id) === false); tab.line.again(); }
+      if (how === 1) shop.rights++;
+      if (how === 2 && !closed.delete(shop.id)) closed.add(shop.id);
+    }],
     [3, 'another shop', async (tab) => {
       const { shopId, link } = tab.now();
       if (tab.book || !shopId || link === 'ended') return;
@@ -371,24 +379,24 @@ export async function run(seed: number, show: Show, met = new Map<string, number
   /** What startPractice does, with the real line of the practice copy around a simple shop. */
   async function practise(tab: Tab) {
     if (tab.book) return;
-    const own = tab.at.session.practice();
-    tab.line.close();
-    tab.store = tab.store.leave!();
-    tab.store.set({ ...atRest(true, own.mine(), 0), shopId: undefined, askedAt: undefined, quietFrom: undefined, lostAt: undefined, form: undefined, stored: undefined, link: 'opening', phone: { mode: 'practice' }, practice: 'starting' });
+    // A line that was left does not write any more, as in useLine.
+    tab.store = { ...tab.at.now };
+    tab.at.now.set = () => undefined;
     const shop = new Shop(uuid(), 'practice');
     shops.set(shop.id, shop);
     tab.queue = [];
     tab.book = shop;
-    tab.line = await openPracticeLine({
-      session: own, now: tab.store, form, open: (async ({ onEvent }: { onEvent: (e: LiveEvent) => void }) => {
+    await new Promise<void>((ready) => startPractice({
+      now: tab.store, session: tab.at.session, newBook: false, leave: () => tab.line.close(), open: async (how, who) => { tab.line = await how({ session: who, now: tab.store, form, onError: () => undefined }); ready(); },
+      practise: (options) => openPracticeLine({ ...options, open: (async ({ onEvent }: { onEvent: (e: LiveEvent) => void }) => {
         tab.tell = onEvent; tab.seq = 0;
         tab.picture();
         return {
           shopId: shop.id, save: async () => ({}), stored: () => new Set(), check: async () => undefined, look: () => tab.picture(), close: () => undefined, files: () => [],
           cut: () => { cuts.push({ id: uuid(), shop, state: 'ready', stopped: true }); asked('cut', shop.id, 'now', cuts.at(-1)!.id); tab.deliver(Infinity); shop.power = 'stopped'; shop.say({ t: 'power', state: 'stopped' }); tab.deliver(Infinity); return new Promise<void>((done) => { tab.back = done; }); },
         };
-      }) as never,
-    });
+      }) as never }),
+    }));
     tab.listen();
   }
   const sum = doings.reduce((n, [weight]) => n + weight, 0);
@@ -399,6 +407,7 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     await check(`step ${i}, ${name}`);
   }
   // In the end everything that is on its way arrives, and the time goes on. Then each thing that was asked has its end.
+  closed.clear();
   for (let i = 0; i < 3; i++) {
     for (const shop of shops.values()) { shop.power = 'on'; for (let k = 0; k < 60 && shop.next; k++) shop.step(0); }
     for (const cut of cuts) if (cut.state !== 'failed') { cut.state = 'ready'; cut.stopped = true; }

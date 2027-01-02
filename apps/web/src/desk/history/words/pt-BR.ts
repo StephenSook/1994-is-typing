@@ -28,7 +28,6 @@ export default {
   rest: "O resto da linha sai também.",
   stays: "Registros posteriores que ficam: {n}",
   moved: "Algo mudou desde então.",
-  noView: "Isto está oculto para você.",
   refused: "A loja não aceitou. Nada foi alterado.",
   noAnswer: "Sem resposta. Nada foi alterado.",
   again: "Ver de novo",

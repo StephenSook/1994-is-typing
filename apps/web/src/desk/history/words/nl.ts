@@ -28,7 +28,6 @@ export default {
   rest: "De rest van de rij gaat ook weg.",
   stays: "Latere invoer die blijft: {n}",
   moved: "Er is sindsdien iets veranderd.",
-  noView: "Dit is voor u verborgen.",
   refused: "De winkel nam het niet aan. Er is niets veranderd.",
   noAnswer: "Geen antwoord. Er is niets veranderd.",
   again: "Opnieuw kijken",

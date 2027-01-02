@@ -28,7 +28,6 @@ export default {
   rest: "Va via anche il resto della riga.",
   stays: "Voci successive che restano: {n}",
   moved: "Da allora qualcosa è cambiato.",
-  noView: "Questo ti è nascosto.",
   refused: "Il negozio non ha accettato. Niente è cambiato.",
   noAnswer: "Nessuna risposta. Niente è cambiato.",
   again: "Guarda di nuovo",
