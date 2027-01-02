@@ -16,7 +16,7 @@ const KINDS = {
   tryAgain: 'answer', askAgain: 'answer', sendTwice: 'answer', saveTwice: 'answer', note: 'answer', undo: 'answer', throwAway: 'answer', forget: 'answer',
   save: 'free', // the person's own words in the form that stands there
   change: 'free', fill: 'free', useExample: 'free', moveHere: 'free', intoNewShop: 'free', changeIt: 'free', another: 'free', show: 'free', open: 'free', find: 'free', previewUndo: 'free',
-  again: 'free', run: 'free', t: 'free', see: 'free', showAll: 'free', wordsAgain: 'free', didNotWork: 'free', unsent: 'free', nothingWritten: 'free',
+  again: 'free', run: 'free', t: 'free', see: 'free', showAll: 'free', wordsAgain: 'free', didNotWork: 'free', entries: 'free', nothingWritten: 'free',
   openAgain: 'free', // it reads the record again and types nothing
   askNow: 'free', // it only asks the shop what it knows of the entry
   intoPractice: 'free', // as practise

@@ -4,6 +4,7 @@ import { openSession } from '../../src/session';
 import { storeOn } from '../map-store';
 import { mine } from './open-page';
 import { phone } from './real-line';
+import { notTaken } from '../not-taken';
 
 const ticket = (shopId: string) => ({ shopId, guestCredential: 'x'.repeat(24), endsAt: '2099-01-01T00:00:00Z' });
 const [A, B, EARLY] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03'];
@@ -42,7 +43,7 @@ it('a full browser still shows what it kept, and the page says that there is no 
   s.wait(entry);
   const store = storeOn(all, { setItem: () => { throw new DOMException('no room', 'QuotaExceededError'); } });
   const again = openSession(() => store);
-  expect([again.mine(), again.waiting(), again.unsent()]).toEqual([[entry], [entry], { never: 1, unknown: 0, refused: 0 }]);
+  expect([again.mine(), again.waiting(), notTaken(again.entries())]).toEqual([[entry], [entry], { never: 1, unknown: 0, refused: 0 }]);
   expect(again).toMatchObject({ full: true, lasting: true });
   expect(openSession(() => storeOn(all)).full).toBe(false);
   // A new entry is not taken, and nobody says that it was.

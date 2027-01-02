@@ -57,8 +57,8 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
       // The next shop is not known yet, or it is this one.
       fresh({ ...originOf(entry), values: entry.values, orders: entry.orders, unsure: [], shopId: now.link === 'ended' ? undefined : here(), from: entry.id });
     },
-    /** No shop has it, and nothing will type it in any more. So the person may throw it away, and only the person. */
-    throwAway: entry && !entry.sample && !practising(now) && (key === 'dropped' || (ended && key === 'unknown')) ? () => throwAway(entry.id) : undefined,
+    /** Nothing will type it in any more, and it is not surely saved or undone. So the person may throw it away, and only the person. */
+    throwAway: entry && !entry.sample && !practising(now) && (key === 'dropped' || (ended && !/^(saved|undone)/.test(key ?? 'saved'))) ? () => throwAway(entry.id) : undefined,
     changeIt: () => entry && fresh({ shopId: here(), ...originOf(entry), ...draftOf(entry) }),
     /**
      * Nobody could tell, or the shop gave up. It can be there all the same, so the shop is asked about the old number before anything else. What the shop had

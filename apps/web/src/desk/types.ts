@@ -60,7 +60,7 @@ export interface DeskActs {
   lookAgain?: (id: string) => void;
   /** Starts the copy of the program in this browser. */
   practise?: (newBook?: boolean) => void;
-  /** Takes away all that this page keeps in this browser. `unsent` says which entries no shop said yes to. */
+  /** Takes away all that this page keeps in this browser. `unsent` says which entries have no good end yet. */
   forget?: { run: () => void; unsent: string };
   /** Hands out one of the shop's files as it is now. */
   download?: (file: string) => void;

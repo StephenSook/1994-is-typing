@@ -6,6 +6,7 @@ import { loadWords } from '../../src/words';
 import { receiptFor } from '../../src/draft-assets/recorded';
 import { ID, mine } from './open-page';
 import { phone, table, waitingJob } from './real-line';
+import { notTaken } from '../not-taken';
 
 const words = await loadWords('en');
 type Page = ReturnType<ReturnType<typeof phone>['open']>;
@@ -29,7 +30,7 @@ it('a living shop that no longer knows a saved entry: nobody says Saved, and nob
   database.read_job = async () => null;
   expect(await page.line.read(ID)).toBe(false);
   expect(said(page)).toMatchObject({ key: 'unsure', title: 'Could not tell' });
-  expect(page.session.unsent()).toEqual({ never: 0, unknown: 1, refused: 0 });
+  expect(notTaken(page.session.entries())).toEqual({ never: 0, unknown: 1, refused: 0 });
   // The machine tells its old list again. The same after a reload, also when nobody names it.
   await page.hear(table([job], 8, 9));
   expect(said(page).key).toBe('unsure');

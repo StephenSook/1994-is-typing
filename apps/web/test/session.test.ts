@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { addresses, openSession, type Mine, type Store } from '../src/session';
 import { storeOn } from './map-store';
+import { unsentOf } from '../src/phone/left';
 
 const box = () => storeOn(new Map());
 const shop = { shopId: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', guestCredential: 'x'.repeat(24), endsAt: '2027-01-05T18:00:00Z' };
@@ -66,7 +67,7 @@ it('an invitation moves the browser to the other shop, and what the first one ne
   expect(s.join(other)).toBe(true);
   const after = openSession(() => store, () => 0);
   expect([after.shop(), after.joined()]).toEqual([other, other.shopId]);
-  expect(after.mine()).toEqual([{ ...entry('early'), shopId: shop.shopId, left: true }, { ...entry('stuck'), shopId: shop.shopId, left: true }]);
+  expect(after.mine()).toEqual([{ ...entry('early'), shopId: shop.shopId, left: true }, { ...entry('stuck'), shopId: shop.shopId, left: true }, { ...entry('taken'), shopId: shop.shopId, taken: true, left: true }]);
   expect(after.waiting().every((e) => e.shopId === shop.shopId)).toBe(true);
   expect(after.sample(), 'no example in the book of somebody else').toBeTruthy();
   // The next copy of this visitor's own is no joined shop.
@@ -139,9 +140,9 @@ it('an entry that no shop has never falls out of the list, and is counted once',
   s.remember(entry('first'));
   s.wait(entry('first'));
   s.remember({ ...entry('example'), sample: true });
-  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true }, () => true);
+  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true, heard: { version: 2, state: 'saved', on: { at: 1 } } }, () => true);
   expect(s.mine().at(-1)!.id).toBe('first');
-  expect(s.unsent()).toEqual({ never: 1, unknown: 0, refused: 0 });
+  expect(unsentOf(s.entries())).toEqual({ never: 1, unknown: 0, refused: 0 });
 });
 
 it('what never left, what went out without an answer, and what the shop refused are three counts', () => {
@@ -150,7 +151,29 @@ it('what never left, what went out without an answer, and what the shop refused 
   // Written down in both lists, and known better in one of them.
   s.wait(entry('b'));
   s.mark('b', { tried: true });
-  expect(s.unsent()).toEqual({ never: 1, unknown: 2, refused: 1 });
+  // The shop has 'e' and 'f', and nobody heard yet what became of them.
+  expect(unsentOf(s.entries())).toEqual({ never: 1, unknown: 4, refused: 1 });
+});
+
+it.each([
+  ['waiting', 'unknown'], ['typing', 'unknown'], ['checking', 'unknown'], ['unsure', 'unknown'], ['set_aside', 'unknown'], ['saved', 'unknown'], ['undone', 'unknown'], ['refused', 'refused'], ['conflict', 'refused'], ['dropped', 'refused'],
+] as const)('what a shop took and never surely ended goes too when the person deletes everything, so it is counted: %s', (state, as) => {
+  const s = openSession(box);
+  const none = { never: 0, unknown: 0, refused: 0 };
+  s.remember({ ...entry('a'), taken: true, tried: true, heard: { version: 2, state } });
+  expect(unsentOf(s.entries())).toEqual({ ...none, [as]: 1 });
+  // A person saw it there.
+  s.mark('a', { noted: 'missing' });
+  expect(unsentOf(s.entries())).toEqual({ ...none, [as]: 1 });
+  s.mark('a', { noted: 'there' });
+  expect(unsentOf(s.entries())).toEqual(none);
+});
+
+it('what is surely saved or undone, and the example, are not counted', () => {
+  const s = openSession(box);
+  for (const state of ['saved', 'undone'] as const) s.remember({ ...entry(state), taken: true, heard: { version: 2, state, on: { at: 1 } } });
+  s.remember({ ...entry('example'), sample: true, taken: true, heard: { version: 2, state: 'typing' } });
+  expect(unsentOf(s.entries())).toEqual({ never: 0, unknown: 0, refused: 0 });
 });
 
 it.each([

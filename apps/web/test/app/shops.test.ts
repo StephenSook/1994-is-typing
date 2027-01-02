@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { goesByItself } from '../../src/app/whichShop';
 import { mine } from './open-page';
-import { LATER, phone } from './real-line';
+import { LATER, phone, savedJob } from './real-line';
 
 const row = { key: '7', rowVersion: 3, seenHash: 'a'.repeat(64) };
 
@@ -69,17 +69,20 @@ it('a new entry of an ended shop does not go to the next one by itself either', 
   line.close();
 });
 
-it('what the old shop did take leaves the list with it', async () => {
-  const { open, opened, sentTo } = phone();
+it.each(['saved', 'waiting'])('of what the old shop did take only the entry that is surely saved leaves the list with it: %s', async (state) => {
+  const { open, opened, sentTo, database } = phone();
   const { is, end, save, line, now } = open();
   await is('busy');
-  await save(mine(undefined, { shopId: opened[0] }));
+  const entry = mine(undefined, { shopId: opened[0] });
+  if (state === 'saved') database.read_job = async () => savedJob(entry);
+  await save(entry);
   await vi.waitFor(() => expect(sentTo()).toHaveLength(1));
+  await vi.waitFor(() => expect(now.get().mine[0]?.heard).toMatchObject(state === 'saved' ? { state, on: {} } : { state }));
   await end();
   expect(now.get().mine).toHaveLength(1);
   line.again();
   await vi.waitFor(() => expect(now.get().shopId).toBe(opened[1]));
-  expect(now.get().mine).toEqual([]);
+  expect(now.get().mine.map((e) => e.id)).toEqual(state === 'saved' ? [] : [entry.id]);
   line.close();
 });
 

@@ -25,8 +25,9 @@ test('an entry that no shop took goes away for good, and only when the person sa
   // A guest's shop lasts an hour. Two hours later it is over, and this browser gets another one.
   await page.clock.setSystemTime(Date.now() + 2 * 3_600_000);
   await context.setExtraHTTPHeaders({ 'x-world': randomUUID() });
-  cut = false;
+  // The line comes back after the reload, and not before it: the page that goes away could still reach its old shop then.
   await page.reload();
+  cut = false;
   const entry = page.getByRole('button', { name: /Throwaway/ });
   await expect(entry).toBeVisible();
   await entry.click();
@@ -43,4 +44,29 @@ test('an entry that no shop took goes away for good, and only when the person sa
   await page.reload();
   await expect(page.locator('.ph-foot')).toBeVisible();
   await expect(page.getByText('Throwaway')).toHaveCount(0);
+});
+
+test('an entry that the shop took and never ended stays when that shop is over, until the person throws it away', async ({ page, context, shop }) => {
+  await shop.afterExample();
+  // The old program has typed it, and the check never comes.
+  await shop.set({ hold: true });
+  await shop.person('Sample, Halfway');
+  await shop.save.click();
+  const list = () => page.evaluate(() => JSON.parse(localStorage.getItem('1994:mine') ?? '[]') as { taken?: boolean; values: { name?: string } }[]);
+  await expect.poll(async () => (await list()).find((e) => e.values.name === 'Sample, Halfway')).toMatchObject({ taken: true });
+  await page.clock.setSystemTime(Date.now() + 2 * 3_600_000);
+  await context.setExtraHTTPHeaders({ 'x-world': randomUUID() });
+  await page.reload();
+  // The next shop is here, so what belongs to the old one was looked through.
+  await expect.poll(async () => (await shop.see()).opened).toBe(1);
+  expect(await kept(page)).toContain('Halfway');
+  const entry = page.getByRole('button', { name: /Halfway/ });
+  await expect(entry).toBeVisible();
+  // The example was surely saved, so it went with its shop.
+  expect((await list()).map((e) => e.values.name)).toEqual(['Sample, Halfway']);
+  await entry.click();
+  await expect(shop.answer).toContainText('Could not tell');
+  await shop.button('Delete').click();
+  await shop.button('Delete').click();
+  await expect.poll(() => kept(page)).not.toContain('Halfway');
 });
