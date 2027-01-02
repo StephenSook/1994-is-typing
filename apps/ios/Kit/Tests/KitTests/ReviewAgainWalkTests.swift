@@ -131,7 +131,7 @@ import Testing
     enters()
     notices()
     n += 1
-    if path == "add_job", let id = box["job"]?["id"]?.text, earlier.remove(id) != nil, known[id]?.forgotten != true { fail("18 an entry of an earlier run goes again and nobody asked the person") }
+    if path == "add_job", let id = box["job"]?["id"]?.text, earlier.remove(id) != nil, known[id]?.forgotten != true, !yes.contains(id) { fail("18 an entry of an earlier run goes again and nobody asked the person") }
     if let id = box["job"]?["id"]?.text, known[id]?.forgotten == true {
       if path == "add_job", yes.remove(id) == nil { fail("18 a forgotten entry goes again and nobody asked the person") }
       known[id] = Known(strong: n, ever: known[id]!.ever, life: known[id]!.life)
@@ -608,7 +608,8 @@ import Testing
       if await storage.stumbled > 0 { rights = 0 }
       (confirms, no, firstEvent, inFlight) = ([], 0, 0, 0)
       // Read when the old app is over, because its last answer can still be written until then.
-      if let place { earlier.formUnion(((try? await storage.line(shop: place.id)) ?? [:]).filter { !$0.value.maySend }.keys) }
+      // The dead app cannot read it, so this is a reader of its own.
+      if let place, let steps = try? await Storage(folder.appending(path: "line-3.db")).line(shop: place.id) { earlier.formUnion(steps.filter { !$0.value.maySend }.keys) } else if place != nil { return fail("the line cannot be read") }
       do { try start() } catch { return fail("the phone does not start") }
       await quick()
       front = true

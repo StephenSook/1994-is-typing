@@ -145,8 +145,10 @@ import Testing
     await rest()
     #expect(adds(world) == [id, id] && world.station.state(id) == .waiting, "the control: it went again")
     let old = JobInSnapshot(id: id, kind: .add, state: .refused, stateVersion: 2, reason: "why")
+    let new = world.jobs[id]
     // Said on the line only. Whoever asks the shop hears of the one that went again.
     world.say(.snapshot(.init(headRev: 41, eventNo: 101, power: .on, paused: false, jobs: [old])), 1)
+    world.jobs[id] = new
     await rest()
     #expect(world.station.state(id) == .waiting, "asked for before that")
     #expect(!world.station.isSurelyOver(id), "so its words do not go twice")

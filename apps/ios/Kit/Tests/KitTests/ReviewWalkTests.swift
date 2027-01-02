@@ -48,6 +48,8 @@ import Testing
   private var front = true, offline = false, names = 0, twice: Set<String> = [], who = "", diskFailed = false, previews: [String: String] = [:], arrived: [String: String] = [:]
   private var kept: Set<String> = [], spoil = false, spoilt: Set<String> = []
 
+  /// Entries that a run before this one sent.
+  private var earlier: Set<String> = []
   init(_ seed: UInt64, talk: Bool, lie: String?) throws { (dice, self.talk, self.lie, third) = (Dice(seed), talk, lie, seed % 3 == 0); try start() }
   func clear() { fuse.blow(); for one in held { one.0.release() }; try? FileManager.default.removeItem(at: folder) }
   private func saw(_ what: String) { seen[what, default: 0] += 1 }
@@ -331,7 +333,7 @@ import Testing
     if asked < one.life { if let answer { raise(answer.rightsVersion); had(id, answer.job.kind) }; return }
     var late = !inTime || asked < one.strong || asked < one.weak
     guard let answer else {
-      if isNull, !late { let ever = one.ever; known[id] = Known(strong: n, ever: ever, forgotten: one.version > 0 || one.forgotten, life: n); saw("null counts") }
+      if isNull, !late { let ever = one.ever; known[id] = Known(strong: n, ever: ever, forgotten: one.version > 0 || one.forgotten || earlier.contains(id), life: n); saw("null counts") }
       return
     }
     late = late || answer.rightsVersion < rights || rights > 0 && answer.rightsVersion > rights || answer.job.stateVersion < one.version
@@ -558,6 +560,8 @@ import Testing
       // What the phone could not write before it died is known to nobody.
       if await storage.stumbled > 0 { rights = 0 }
       (confirms, no, firstEvent, inFlight) = ([], 0, 0, 0)
+      // What the dead app sent can have been there, so after a "no such number" the person is asked (rule 18). That one cannot read its disk any more.
+      if let place, let steps = try? await Storage(folder.appending(path: "line-3.db")).line(shop: place.id) { earlier.formUnion(steps.filter { !$0.value.maySend }.keys) } else if place != nil { return fail("the line cannot be read") }
       do { try start() } catch { return fail("the phone does not start") }
       await quick()
       front = true
