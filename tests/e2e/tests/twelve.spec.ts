@@ -280,8 +280,8 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     await expect(shop.answer).toContainText('Saved');
     await tabTo(page, 'Your turn');
     await page.keyboard.press('Enter');
-    // However slow this computer is: the entry stays open until the power is cut.
-    await shop.set({ letter: 60, hold: true });
+    // However slow this computer is: the power is cut while letters still come. When the check of the entry begins, the question is about something else and ends.
+    await shop.set({ letter: 1500, hold: true });
     await tabTo(page, 'Name');
     for (const words of ['Sample, Ann', '1 Way', '50010000', 'PE']) { await page.keyboard.type(words); await page.keyboard.press('Enter'); }
     await expect(shop.answer).toContainText('is typing');
@@ -294,7 +294,7 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     await expect(shop.button('Cut it')).toBeEnabled();
     await page.keyboard.press('Enter');
     await expect(shop.answer).toContainText('Power is off');
-    await shop.set({ hold: false });
+    await shop.set({ letter: 60, hold: false });
     await expect(shop.answer).toContainText('Saved', { timeout: 15000 });
     await tabTo(page, 'Receipt');
     await page.keyboard.press('Enter');
