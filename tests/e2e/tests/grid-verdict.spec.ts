@@ -55,7 +55,7 @@ test('H arrows and Enter each change the program once', async ({ page, shop }) =
 
 for (const [state, actions] of [
   ['unsure', ['It is not there', 'It is there']],
-  ['conflict', ['Keep theirs', 'Keep mine']],
+  ['conflict', ['Keep theirs', 'Change it']],
 ] as const) for (const missing of actions) test('5 missing ' + missing, async ({ page }) => {
   const { walk } = await import('../grid/tab.ts');
   await page.setContent('<main lang="en"><div class="answer-pair">' +

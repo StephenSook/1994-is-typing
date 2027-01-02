@@ -20,7 +20,7 @@ export async function walk(page: Page, state: string) {
       // the computer are still keyboard stops in each layout.
       const computer = [document.querySelector('.desk:is([data-layout=room],[data-layout=stack])') ? '[data-tape=sit]' : '.bar-sound'];
       const plans: Record<string, string[]> = {
-        idle: form, waiting: next, checking: next, keyboard_taken: next, line_paused: next,
+        idle: form, waiting: next, checking: next, refreshing: next, keyboard_taken: next, line_paused: next,
         stop_asked: next, stopped: next, starting: next, typing: computer,
         box_started: computer, box_matched: computer, box_changed: computer, box_failed: computer,
         saved: ['.checks-open', '.checks-how', '.answer .ph-main'],

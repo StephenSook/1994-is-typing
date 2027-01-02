@@ -27,7 +27,8 @@ export function forState(state: string) {
 const baseURL = 'https://localhost:' + (process.env.PORT ?? 4194);
 const out = process.env.GRID ?? '/tmp/grid';
 
-const jobs = ['idle', ...JobState.options, 'keyboard_taken', 'line_paused', 'stop_asked', 'stopped', 'starting'];
+// The edit has its own job. Finish the add snapshots before opening it.
+const jobs = ['idle', ...JobState.options.filter(key => key !== 'conflict'), 'keyboard_taken', 'line_paused', 'stop_asked', 'stopped', 'starting', 'conflict'];
 const groups = { jobs, learn: ['learn'], proof: ['proof'] };
 type Group = keyof typeof groups;
 const initialPlans = languages.flatMap(lang => (Object.keys(groups) as Group[])
@@ -85,6 +86,26 @@ export async function enter(page: Page) {
 
 const versions = new WeakMap<Page, number>();
 export async function snapshot(page: Page, state: string) {
+  if (state === 'conflict') {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await snapshot(page, 'saved');
+    await page.locator('.answer[data-key=saved] .ph-main').click();
+    await page.locator('.ph-more').click();
+    await page.locator('.extras button.tool').last().click();
+    const search = page.locator('.find input');
+    await search.fill('sample');
+    await search.press('Enter');
+    const record = page.locator('.found button').first();
+    const key = await record.locator('small bdi').innerText();
+    await record.click();
+    const address = page.locator('input[name=address]');
+    await address.waitFor();
+    await page.request.post('/control', { data: { act: 'change', key } });
+    await address.fill('9 Rua Nova');
+    await page.locator('.ph-foot > .ph-main').click();
+    await page.locator('.answer[data-key=conflict]').waitFor();
+    return state;
+  }
   const version = (versions.get(page) ?? 100) + 1;
   versions.set(page, version);
   const { saved, seq } = await page.evaluate(() => {
@@ -100,9 +121,9 @@ export async function snapshot(page: Page, state: string) {
       queuePosition: job === 'waiting' ? 1 : undefined, receipt: job === 'saved' ? receipt : undefined,
       reason: job === 'refused' ? 'CODIGO JA CADASTRADO' : undefined }],
   })];
-  const snapshot = events[0]!;
-  if (snapshot.t !== 'snapshot') throw Error('Expected a snapshot');
-  current.set(page, JobAnswer.parse({ shopId, rightsVersion: snapshot.rightsVersion, ...snapshot.jobs[0] }));
+  const picture = events[0]!;
+  if (picture.t !== 'snapshot') throw Error('Expected a snapshot');
+  current.set(page, JobAnswer.parse({ shopId, rightsVersion: picture.rightsVersion, ...picture.jobs[0] }));
   events.push(LiveEvent.parse({ t: 'keyboard', shopId, fence, seq: seq + 2, mine: false,
     ...(state === 'keyboard_taken' ? { holder: 'person', until: new Date(Date.now() + 60000).toISOString() } : { holder: 'driver' }) }));
   if (state.startsWith('box_')) events.push(LiveEvent.parse({
@@ -122,6 +143,7 @@ export async function snapshot(page: Page, state: string) {
     await pressKeys(page, lang);
     return 'keyboard_taken';
   }
+  if (state === 'checking') return 'refreshing';
   return power === 'starting' ? 'machine_starting' : power !== 'on' ? 'power_cut' : state;
 }
 
@@ -145,7 +167,7 @@ export async function arrive(page: Page, state: string, scale: number) {
   if (previous === await page.evaluate(() => (window as unknown as Wire).saved.id)) throw Error('Repeated entry');
   if (state !== 'saved') {
     await snapshot(page, 'checking');
-    await page.locator('.answer[data-key=checking]').waitFor();
+    await page.locator('.answer[data-key=refreshing]').waitFor();
     await snapshot(page, state);
     await page.locator('.answer[data-key=' + state + ']').waitFor();
   }
