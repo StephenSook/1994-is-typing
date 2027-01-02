@@ -67,11 +67,12 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {entry.noted && unclear && <p className="answer-line">{t('noted')}</p>}
 
       {(good || key === 'saved_at' || key === 'undone' || key === 'undone_at' || sample) && next}
-      {!sample && (key === 'dropped' || key === 'unknown') && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
+      {/* An undo has no words that another shop could take. */}
+      {!sample && entry.of === undefined && ['dropped', 'unknown', 'set_aside'].includes(key) && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
       {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
       {!sample && status.shopSilent && key !== 'unknown' && button(t('buttonRetry'), phone.askNow, true)}
       {!sample && key === 'unknown' && !phone.ended && answer(t('buttonRetry'), phone.askAgain, true)}
-      {!sample && sees && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : answer(t('buttonRetry'), phone.tryAgain, true))}
+      {!sample && sees && key === 'set_aside' && !phone.ended && !noRoom && !twice && (entry.noted === 'there' ? next : answer(t('buttonRetry'), phone.tryAgain, true))}
       {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{answer(t('buttonNewBook'), () => phone.practise(true), true)}</>}
       {!sample && key === 'conflict' && <div className="answer-pair">{entry.kind === 'edit' && answer(t('buttonTheirs'), phone.another)}{entry.kind === 'edit' ? button(t('buttonChange'), phone.changeIt, true) : next}</div>}
       {Ask && <Ask phone={phone} />}
@@ -79,7 +80,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {!sample && sees && key === 'unsure' && !Ask && !twice && (
         <div className="answer-pair">
           {entry.noted
-            ? <>{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && answer(t('buttonRetry'), phone.tryAgain)}</>
+            ? <>{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && !phone.ended && answer(t('buttonRetry'), phone.tryAgain)}</>
             : <>{answer(t('buttonMissing'), () => phone.note('missing'))}{answer(t('buttonThere'), () => phone.note('there'))}</>}
         </div>
       )}

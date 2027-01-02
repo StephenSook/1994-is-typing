@@ -22,7 +22,7 @@ it.each<[string, (s: ReturnType<typeof openSession>) => unknown]>([
   ['know something of it', (s) => s.know('old', { tried: true })],
   ['take one out of the line', (s) => s.sent('old')],
   ['throw one away', (s) => s.drop('old')],
-  ['leave the shops before', (s) => s.leaveOldShops('now')],
+  ['leave the shops before', (s) => s.leaveOldShops('now', () => true)],
   ['join a shop', (s) => s.join(shop('theirs'))],
   ['keep a shop', (s) => s.keepShop(shop('theirs'))],
   ['forget the shop', (s) => s.forgetShop('now')],

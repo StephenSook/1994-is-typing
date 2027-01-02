@@ -66,7 +66,7 @@ it('an invitation moves the browser to the other shop, and what the first one ne
   expect(s.join(other)).toBe(true);
   const after = openSession(() => store, () => 0);
   expect([after.shop(), after.joined()]).toEqual([other, other.shopId]);
-  expect(after.mine()).toEqual([{ ...entry('early'), shopId: shop.shopId, left: true }, { ...entry('stuck'), shopId: shop.shopId, left: true }]);
+  expect(after.mine()).toEqual([{ ...entry('early'), shopId: shop.shopId, left: true }, { ...entry('stuck'), shopId: shop.shopId, left: true }, { ...entry('taken'), shopId: shop.shopId, taken: true, left: true }]);
   expect(after.waiting().every((e) => e.shopId === shop.shopId)).toBe(true);
   expect(after.sample(), 'no example in the book of somebody else').toBeTruthy();
   // The next copy of this visitor's own is no joined shop.
