@@ -1,12 +1,12 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
 import type { ComponentType } from 'react';
 import type { CutStatus, Form, JobInSnapshot, Key, RecordRow, ReceiptView, UndoPreview } from '@1994/contract';
+import type { Ask, Question } from '../desk/history/asked';
 import type { Tricks } from '../local/tricks';
 import { emptied, initial, seeded, settled, type Page } from '../phone/page';
 import type { Phone } from '../phone/says';
 import type { Mine } from '../session';
 import type { Language } from '../words';
-import type { Seen } from './seen';
 
 export { settled } from '../phone/page';
 
@@ -50,6 +50,8 @@ export interface Now {
   typed?: string;
   /** What became of the last time somebody cut the power. */
   cut?: CutStatus['state'];
+  /** What this tab asked of the shop: put back, undo and cut, the oldest first. */
+  asks?: readonly Ask[];
   /** The shop cannot be reached since then. */
   lostAt?: number;
   /** The last that came from the shop was a no. It was reached, so nothing here may speak of the connection: cutOff. */
@@ -60,8 +62,9 @@ export interface Now {
   form?: Form;
   /** Entries that this browser has written down together with their receipt. */
   stored?: ReadonlySet<string>;
-  /** What to say of an entry that was saved and whose record does not stand in the kept book as it was saved. Nothing for all others. */
-  fate?(id: string, lang: Language): { title: string } | undefined;
+  /** What the practice copy adds to what is said of an entry. title: it was saved, and its record does not stand in the kept book as it was saved.
+   *  why: a person said that it is not there, and is asked once more. */
+  fate?(id: string, lang: Language): { title?: string; why?: string } | undefined;
   /** The practice copy found something that it did not type, or could not look. Nothing is typed until a person answers the question with this number.
    *  kept: what was found is kept apart. usable: the shop can go on with it. under: how the page asks, if it asks under this entry.
    *  up: the entry that comes up by itself, so that the question is seen. */
@@ -79,17 +82,21 @@ export const practising = ({ phone }: Pick<Now, 'phone'>) => phone.mode === 'pra
 /** What the page can ask for. Every one of these goes to a real server. */
 export interface Line {
   send(entry: Mine): Promise<void>;
-  cut(): Promise<void>;
+  /** These three go out only while the question still stands. */
+  cut(q: Question): Promise<void>;
+  /** The old computer stands still while a person is asked about it, or goes on. Only the practice copy can do that. */
+  hold?(on: boolean): void;
   takeKeyboard(): Promise<void>;
   giveKeyboard(): void;
   press(key: Key): void;
   find(formId: string, query: string): Promise<RecordRow[]>;
   /** What an undo would do. A machine makes that first, so this can take up to two minutes. The signal ends the waiting. */
-  previewUndo(jobId: string, signal?: AbortSignal): Promise<UndoPreview>;
+  previewUndo(jobId: string, signal?: AbortSignal, shopId?: string): Promise<UndoPreview>;
   /** False: this preview is over, so the person has to see another one before anything goes. */
-  undo(preview: UndoPreview): Promise<boolean>;
-  /** Puts the copy `rev` back, over the book that the person saw at the question. */
-  restore(asked: Seen & { rev: number }): Promise<void>;
+  undo(preview: UndoPreview, q?: Question): Promise<boolean>;
+  restore(q: Question): Promise<void>;
+  /** Asks once more what became of something that this tab asked. */
+  lookAgain(id: string): Promise<void>;
   /** Asks for the present state again. */
   look(): void;
   /** Reads one job from the database now. False: this shop has no job with that number. */
@@ -120,7 +127,7 @@ export const hidden = (now: Now) => ({ gone: now.gone + 1, valuesShown: false, p
  * The one place where a page lets go of a shop: another shop, the end of it, the practice copy or another tab. No value that it was told stays, and no
  * answer to a question from before comes in any more.
  */
-export const letGo = (now: Now) => ({ ...hidden(now), epoch: now.epoch + 1, silent: new Set(), cut: undefined, fate: undefined, question: undefined, refused: false } satisfies Partial<Now>);
+export const letGo = (now: Now) => ({ ...hidden(now), epoch: now.epoch + 1, silent: new Set(), cut: undefined, asks: [], fate: undefined, question: undefined, refused: false } satisfies Partial<Now>);
 
 /** The page let go meanwhile. That is no fault, so nobody is told. */
 export class LetGo extends Error {}
@@ -174,11 +181,11 @@ export const over = (now: Pick<Now, 'page' | 'mine'>, id: string) => {
 };
 
 /**
- * May it leave the short list of this phone? An entry of a person only when it is surely saved or surely undone, or when the person said what became of it or sent its words again.
+ * May it leave the short list of this phone? An entry of a person only when it is surely saved or surely undone, or when the person saw it there or sent its words again. "It is not there" is no end: then its words are still wanted.
  * A wish without words of its own, like an undo, when it is over. The example always.
  */
 export const mayLeave = (now: Pick<Now, 'page' | 'mine'>, { id, kin = id, sample, of, noted }: Mine) =>
-  !!(sample || noted) || (now.mine.find((m) => m.id === kin || m.kin === kin)?.id ?? id) !== id || (of === undefined ? typeof pageOf(now, id).proofs.get(id) === 'object' : over(now, id));
+  !!(sample || noted === 'there') || (now.mine.find((m) => m.id === kin || m.kin === kin)?.id ?? id) !== id || (of === undefined ? typeof pageOf(now, id).proofs.get(id) === 'object' : over(now, id));
 
 /** All that this phone knows itself: its entries behind their numbers, and the form they were written in. */
 export const told = ({ mine, phone, form, stored, page }: Pick<Now, 'mine' | 'phone' | 'page' | 'form' | 'stored'>): Phone => ({

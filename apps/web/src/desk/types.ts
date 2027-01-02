@@ -1,8 +1,8 @@
-import type { BoxRule, Form, Key, LiveEvent } from '@1994/contract';
+import type { BoxRule, Form, Key, LiveEvent, UndoPreview } from '@1994/contract';
 import type { Now } from '../app/now';
 import type { ProgramNamed } from '../app/programs';
-import type { Seen } from '../app/seen';
 import type { ScreenState } from '../look/crt/state';
+import type { Question } from './history/asked';
 
 type EventOf<T> = Extract<LiveEvent, { t: T }>;
 
@@ -24,6 +24,9 @@ export type FileBytes = Pick<EventOf<'bytes'>, 'file' | 'at' | 'hex'>;
 /** checking = it was there, and a new picture of it is on its way. */
 export type MachineState = 'on' | 'off' | 'starting' | 'checking' | 'none';
 
+/** Why the shop shows nothing that an undo would take. The words have the same names. */
+export type NoPreview = 'undoSlow' | 'undoCannot';
+
 /** Everything the desk and its windows show. All of it comes from the one store. */
 export interface DeskState {
   now: Now;
@@ -43,14 +46,21 @@ export interface DeskState {
 export interface DeskActs {
   /** Which entries a place draws. With none it draws nothing any more. */
   see?: (place: string, ids?: readonly string[]) => void;
-  cut?: () => void;
+  cut?: (q: Question) => void;
+  /** The old computer stands still, or goes on. Only the one in this browser can do that. */
+  hold?: (on: boolean) => void;
   take?: () => void;
   give?: () => void;
   press?: (key: Key) => void;
-  restore?: (asked: Seen & { rev: number }) => void;
+  restore?: (q: Question) => void;
+  /** What would go with this entry. It can take minutes. Undefined: no answer came, and the phone says so. */
+  previewUndo?: (jobId: string, signal?: AbortSignal, shopId?: string) => Promise<UndoPreview | NoPreview | undefined>;
+  undo?: (preview: UndoPreview, q?: Question) => Promise<boolean | undefined>;
+  /** Asks once more what became of something that this tab asked. */
+  lookAgain?: (id: string) => void;
   /** Starts the copy of the program in this browser. */
   practise?: (newBook?: boolean) => void;
-  /** Takes away all that this page keeps in this browser. `unsent` says which entries no shop said yes to. */
+  /** Takes away all that this page keeps in this browser. `unsent` says which entries have no good end yet. */
   forget?: { run: () => void; unsent: string };
   /** Hands out one of the shop's files as it is now. */
   download?: (file: string) => void;

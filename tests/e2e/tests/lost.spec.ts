@@ -5,7 +5,8 @@ import { expect, test } from './shop.ts';
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
 test('a wrong address gets a small page with one way home, in the words of the reader', async ({ page, shop, browser }) => {
-  for (const path of ['/nothing-here', '/a/b/c']) {
+  // /learn was a page of ours once, and somebody can still have its address.
+  for (const path of ['/nothing-here', '/a/b/c', '/learn', '/learn/']) {
     await page.goto(path);
     await expect(heading(page)).toHaveText('There is no page at this address.');
     await expect(page.getByRole('link')).toHaveCount(1);

@@ -235,7 +235,7 @@ class Typist:
         raise Stop(f"boxes left: {todo}, cursor {self.p.cursor()}")
 
     def saves_on_last(self):
-        # A single Esc back at the menu is the learner's ending. Esc on the form itself still saves.
+        # A single Esc back at the menu is an ending of a map. Esc on the form itself still saves.
         end = self.map["endKeys"]
         return (len(end) == 1 and end[0]["press"] == {"key": "Esc"} and "line" not in end[0]
                 and end[0].get("waitFor") != self.map["expectTitle"]["text"])
@@ -310,8 +310,9 @@ class Typist:
             text = step["press"].get("text", "")
             if "{" not in text and "}" not in text:
                 continue
-            match = re.fullmatch(r"\{([a-z0-9]+(?:-[a-z0-9]+)*)\}", text)
-            if not match or match[1] not in boxes or re.fullmatch(r"(start|menu|show)-\d+", match[1]):
+            # The rule of FieldKey in packages/contract, and at most 78 letters: a text there has 80, with the two braces. Names for private texts, such as {show-1}, never fit it.
+            match = re.fullmatch(r"\{([a-z][A-Za-z0-9_]{0,77})\}", text)
+            if not match or match[1] not in boxes:
                 raise Stop("unknown or private lookup text")
             value = self.values.get(match[1])
             if not value:

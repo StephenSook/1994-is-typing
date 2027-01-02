@@ -1,6 +1,6 @@
 //! The inputs of the second review, one test for each of its findings about this crate. Every one of them was accepted, or
 //! stopped the program, before the checker asked for a proof of every file. Finding 21 is about the older checker in spikes/2c,
-//! and 22 about the learner: its test is in crates/finder/tests/saved.rs.
+//! and 22 about a helper that is no longer in the product.
 #[path = "../../../tests/books/sample.rs"]
 mod sample;
 mod saves;

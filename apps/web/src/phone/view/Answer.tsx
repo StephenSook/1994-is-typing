@@ -29,10 +29,12 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const { status, job, entry, sample } = phone;
   const [undoing, setUndoing] = useState(false);
   if (!status || !entry) return null;
-  const { key, title, more, marked, link } = status;
+  const { key, title, why, more, marked, link } = status;
   const Ask = phone.now.question?.under(entry.id);
   const reason = job?.reason;
   const good = TONES[key] === 'good';
+  // Its shop is over, and nobody knows a good end of it. Nothing of that shop can be asked or seen any more, so its words go to the shop of now, or it is deleted.
+  const over = phone.ended && !sample && ['dropped', 'unknown', 'refused', 'set_aside', 'conflict', 'unsure'].includes(key);
   // The browser is full. A new practice book is the only thing here that makes room.
   const unclear = key === 'unsure' || key === 'set_aside';
   const twice = !sample && phone.twice && unclear;
@@ -58,39 +60,41 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {good && <Tick size={40} />}
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
-          : <div><p className="answer-title">{title}</p>{more && !Ask && <p className="answer-line">{more}</p>}{link && <p className="answer-line">{link}</p>}</div>}
+          : <div><p className="answer-title">{title}</p>{why && !Ask && <p className="answer-line">{why}</p>}{more && !Ask && <p className="answer-line">{more}</p>}{link && <p className="answer-line">{link}</p>}</div>}
         {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
       {(key === 'saved' || key === 'saved_at' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} form={phone.form} sent={entry.send} />}
-      {entry.noted && unclear && <p className="answer-line">{t('noted')}</p>}
+      {entry.noted && unclear && !over && <p className="answer-line">{t('noted')}</p>}
 
       {(good || key === 'saved_at' || key === 'undone' || key === 'undone_at' || sample) && next}
-      {!sample && (key === 'dropped' || key === 'unknown') && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
-      {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
+      {/* A wish like an undo has no words that another shop could take. */}
+      {over && entry.of === undefined && button(t('buttonNewShop'), phone.intoNewShop, true)}
+      {over && button(t('buttonAnother'), phone.another)}
+      {!sample && !over && (key === 'refused' || key === 'dropped') && button(t('buttonChange'), phone.changeIt, true)}
       {!sample && status.shopSilent && key !== 'unknown' && button(t('buttonRetry'), phone.askNow, true)}
       {!sample && key === 'unknown' && !phone.ended && answer(t('buttonRetry'), phone.askAgain, true)}
-      {!sample && sees && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : answer(t('buttonRetry'), phone.tryAgain, true))}
+      {!sample && sees && key === 'set_aside' && !over && !noRoom && !twice && (entry.noted === 'there' ? next : answer(t('buttonRetry'), phone.tryAgain, true))}
       {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{answer(t('buttonNewBook'), () => phone.practise(true), true)}</>}
-      {!sample && key === 'conflict' && <div className="answer-pair">{entry.kind === 'edit' && answer(t('buttonTheirs'), phone.another)}{entry.kind === 'edit' ? button(t('buttonChange'), phone.changeIt, true) : next}</div>}
+      {!sample && !over && key === 'conflict' && <div className="answer-pair">{entry.kind === 'edit' && answer(t('buttonTheirs'), phone.another)}{entry.kind === 'edit' ? button(t('buttonChange'), phone.changeIt, true) : next}</div>}
       {Ask && <Ask phone={phone} />}
-      {!sample && !sees && unclear && !Ask && button(t('buttonAnother'), phone.another, true)}
-      {!sample && sees && key === 'unsure' && !Ask && !twice && (
+      {!sample && !over && !sees && unclear && !Ask && button(t('buttonAnother'), phone.another, true)}
+      {!sample && !over && sees && key === 'unsure' && !Ask && !twice && (
         <div className="answer-pair">
           {entry.noted
             ? <>{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && answer(t('buttonRetry'), phone.tryAgain)}</>
             : <>{answer(t('buttonMissing'), () => phone.note('missing'))}{answer(t('buttonThere'), () => phone.note('there'))}</>}
         </div>
       )}
-      {sees && twice && (
+      {sees && twice && !over && (
         <div className="undo" role="group" aria-label={t('twiceAsk')}>
           <p className="undo-ask">{t('twiceAsk')}</p>
           {entry.kind === 'add' && <p className="answer-line">{t('twiceHint')}</p>}
           <div className="answer-pair">{answer(t('buttonThere'), () => phone.note('there'))}{answer(t('buttonTwice'), phone.sendTwice)}</div>
         </div>
       )}
-      {!sample && !['typing', 'saved', 'saved_at', 'undone', 'undone_at', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
+      {!sample && !over && !['typing', 'saved', 'saved_at', 'undone', 'undone_at', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && isEmpty(phone.draft) && button(t('buttonReload'), () => location.reload(), true)}
       {/* Only an entry that was added can be taken back. While it waits the line can break, and that does not end it. What the page let go of is over. */}

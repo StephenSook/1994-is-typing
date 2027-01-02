@@ -55,9 +55,6 @@ jobs:
           - { part: page 4 of 4, run: pnpm --filter e2e run e2e --project=e2e --shard=4/4 }
           - { part: slow computer, run: pnpm --filter e2e run e2e --project=alone --workers=1 }
           - { part: other browsers, run: pnpm --filter e2e run e2e --project=firefox --project=firefox-no-graphics --project=webkit }
-          - { part: learner in chromium, run: pnpm --filter e2e run e2e --project=learn-chromium --workers=1 }
-          - { part: learner in firefox, run: pnpm --filter e2e run e2e --project=learn-firefox --workers=1 }
-          - { part: learner in webkit, run: pnpm --filter e2e run e2e --project=learn-webkit --workers=1 }
           - { part: practice copy in chromium, run: ENGINES=chromium node apps/web/test/local/browser.mjs }
           - { part: practice copy in firefox, run: ENGINES=firefox node apps/web/test/local/browser.mjs }
           - { part: practice copy in webkit, run: ENGINES=webkit node apps/web/test/local/browser.mjs }
@@ -73,6 +70,10 @@ jobs:
       # Inside the box the folder has another path than outside, and only the shell knows the right one.
       - run: echo "PLAYWRIGHT_PACKAGE=$GITHUB_WORKSPACE/tests/e2e/node_modules/@playwright/test" >> "$GITHUB_ENV"
       - run: ${{ matrix.run }}
+      # The recording of a failed test, so that a fault that comes once in a while can be looked at.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: "playwright-failure ${{ matrix.part }}", path: tests/e2e/test-results, retention-days: 5, if-no-files-found: ignore }
   rust:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -121,7 +122,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: ./spec/check.sh   # checks the hash of the checker before it runs
-      - name: The checker in the page and the finder are built from the source of this branch
+      - name: The checker and the readers in the page are built from the source of this branch
         run: python3 spikes/js-dos/build.py check && python3 crates/watch/pack.py check
   ios:
     runs-on: xcode-27
@@ -129,13 +130,20 @@ jobs:
     env: { DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer }
     steps:
       - uses: actions/checkout@v7
-      - run: brew install xcodegen
       - name: The words of the app are the words of the web
         run: |
           if [ -d apps/web/src/words ]; then python3 apps/ios/words/build.py --check
           else echo "::warning::The web's list of words is not in this branch yet, so nothing was compared."; fi
       - run: swift test
         working-directory: apps/ios/Kit
+  # Beside the tests, not after them: on a slow machine both together need more than ten minutes.
+  ios-release:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    env: { DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer }
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
       - run: xcodegen --spec apps/ios/project.yml
       - name: Release for a real phone, without a signature
         run: xcodebuild -project apps/ios/Typing1994.xcodeproj -scheme Typing1994 -configuration Release -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO -quiet build

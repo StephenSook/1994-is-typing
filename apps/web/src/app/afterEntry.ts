@@ -1,5 +1,6 @@
 // What a person can do with an entry or a record that is there already. It comes right after the first screen, together with the buttons for it.
 import type { Form, RecordRow, UndoPreview, Vals } from '@1994/contract';
+import type { Question } from '../desk/history/asked';
 import type { jobNumbers } from '../phone/jobs';
 import type { Mine, Session } from '../session';
 import { draftOf, originOf } from './again';
@@ -56,8 +57,8 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
       // The next shop is not known yet, or it is this one.
       fresh({ ...originOf(entry), values: entry.values, orders: entry.orders, unsure: [], shopId: now.link === 'ended' ? undefined : here(), from: entry.id });
     },
-    /** No shop has it, and nothing will type it in any more. So the person may throw it away, and only the person. */
-    throwAway: entry && !entry.sample && !practising(now) && (key === 'dropped' || (ended && key === 'unknown')) ? () => throwAway(entry.id) : undefined,
+    /** Nothing will type it in any more, and it is not surely saved or undone. So the person may throw it away, and only the person. */
+    throwAway: entry && !entry.sample && !practising(now) && (key === 'dropped' || (ended && !/^(saved|undone)/.test(key ?? 'saved'))) ? () => throwAway(entry.id) : undefined,
     changeIt: () => entry && fresh({ shopId: here(), ...originOf(entry), ...draftOf(entry) }),
     /**
      * Nobody could tell, or the shop gave up. It can be there all the same, so the shop is asked about the old number before anything else. What the shop had
@@ -100,7 +101,7 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
     /** A record is only opened in its own shop, and only until the values of the shop go. */
     open(row: RecordRow, { shopId, gone, at }: Found) { if (store.get().shopId === shopId && store.get().gone === gone) fresh({ values: { ...row.values }, row, shopId, at, unsure: [] }); },
     /** Nothing, when there is none. Then the page has said why, or the person did not want to wait. */
-    previewUndo: (jobId: string, signal?: AbortSignal) => run((l) => l.previewUndo(jobId, signal).catch((error): undefined => { if (!signal?.aborted) throw error; })),
-    undo: (preview: UndoPreview) => run((l) => l.undo(preview)),
+    previewUndo: (jobId: string, signal?: AbortSignal, shopId?: string) => run((l) => l.previewUndo(jobId, signal, shopId).catch((error): undefined => { if (!signal?.aborted) throw error; })),
+    undo: (preview: UndoPreview, q?: Question) => run((l) => l.undo(preview, q)),
   };
 }

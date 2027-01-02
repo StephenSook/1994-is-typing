@@ -39,6 +39,7 @@ const computers = (days: MachineDays): Computers => ({
     };
   },
   cut: async () => undefined,
+  hold: () => undefined,
   end: () => undefined,
 });
 

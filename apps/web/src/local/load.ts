@@ -49,7 +49,7 @@ export async function load(options: Options): Promise<Practice> {
       // The worker compiles the engine itself. WebKit sometimes ended the whole page over a program that was compiled here and then given to workers.
       unpacked(engineWasm), compile(checkerWasm).then(loadChecker), unpacked(pack).then(split), openKeep(),
     ]);
-    const practice = await runPractice({ keep, checker, computers: computers({ engine: new URL(engine, document.baseURI).href, wasm }), ...files }, { ...options, onGone() { letGo(); options.onGone?.(); } });
+    const practice = await runPractice({ keep, checker, computers: computers({ engine: new URL(engine, document.baseURI).href, wasm }), ...files }, { ...options, onGone(why) { letGo(); options.onGone?.(why); } });
     return {
       ...practice,
       close() { practice.close(); letGo(); },

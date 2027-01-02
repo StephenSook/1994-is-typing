@@ -114,7 +114,7 @@ export function device(words: Said) {
     Object.assign(own, { session, now, line });
     function Phone() {
       const said = useSyncExternalStore(now.subscribe, now.get);
-      own.phone = usePhone({ store: now, now: said, session, line: async () => line, practise: () => undefined, form: customer, program: sccv, words, forgotten: false, forget: async () => undefined, unsent: () => session.unsent() });
+      own.phone = usePhone({ store: now, now: said, session, line: async () => line, practise: () => undefined, form: customer, program: sccv, words, forgotten: false, forget: async () => undefined, entries: () => session.entries() });
       return null;
     }
     own.root = createRoot(document.createElement('div'));

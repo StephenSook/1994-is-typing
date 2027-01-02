@@ -2,7 +2,7 @@ import type { Field, Form } from '@1994/contract';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
 import { isOld } from '../phone/page';
-import { UNKNOWN, type Mine, type Session, type Unsent } from '../session';
+import { UNKNOWN, type Mine, type Session } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
 import { readBy, withOrders } from './dates';
@@ -27,7 +27,7 @@ interface Options {
   /** This visit began with "Forget everything". */
   forgotten: boolean;
   forget: () => Promise<void>;
-  unsent: () => Unsent;
+  entries: () => Mine[];
   wordsAgain?: () => Promise<void>;
 }
 
@@ -250,7 +250,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     wordsAgain: forgetting.wordsAgain, didNotWork,
     /** Asked right before the page is loaded anew. */
     nothingWritten: () => isEmpty(latest.current),
-    forgotten: forgetting.forgotten, unsent: forgetting.unsent,
+    forgotten: forgetting.forgotten, entries: forgetting.entries,
     forget: () => forgetting.forget().catch(didNotWork),
     rows, more: kin.length - rows.length, showAll: () => setAllRows(true),
     draft, checks, ask, trouble: trouble ?? (entry ? undefined : missedFor), entry, run, moves, elsewhere: elsewhere(), twice: !!entry && twice === entry.id,
@@ -293,6 +293,7 @@ export type PhoneModel = ReturnType<typeof usePhone>;
 export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed): Omit<ReturnType<Said['status']>, 'key'> & {
   key: ReturnType<Said['status']>['key'] | 'unknown' | 'dropped'; /** When the question went out whose answer proved it. */ at?: number; /** The shop did not answer three times in a row. */ shopSilent?: boolean; /** Saved or undone, and its receipt can no longer be shown. */ marked?: boolean;
   /** What is wrong with the connection, next to a result that it changes nothing about. */ link?: string;
+  /** Why a person is asked the same once more. Only the practice copy says it. */ why?: string;
 } {
   const { t, status } = words;
   const job = jobOf(now, id);
@@ -308,13 +309,15 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   const waiting = entry && !went ? Math.max(1, now.waiting) : 0;
   const from = status(page, id, { ...told(now), waiting }, program);
   // Who may not see the old screen cannot look there.
-  const unsureHint = now.sees ? t('unsureHint') : t('unsureElse');
+  const endedHint = ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined;
+  // The screen of a shop that is over cannot be looked at any more, and nothing goes on there.
+  const unsureHint = endedHint ?? t(now.sees ? 'unsureHint' : 'unsureElse');
   const local = practising(now);
   const link = local || ended ? undefined : now.phone.offline ? t('offline') : now.link === 'lost' ? t(cutOff(now) ? 'lostLine' : 'noDetails') : undefined;
   // Saved and Undone say what is so at this moment. Without a network nobody knows that, so they get the time of their proof, and so they do on a line that ended.
   const at = !local && typeof on === 'object' && (link || from.key === 'saved_at' || from.key === 'undone_at') ? on.at : undefined;
   const over = OVER.has(from.key);
-  const said = { ...from, ...(from.key === 'unsure' && { more: unsureHint }), ...((over || from.key === job?.state) && { link }), ...(!over && now.silent.has(id) && { shopSilent: true, link: t('shopSilent') }) };
+  const said = { ...from, ...((from.key === 'unsure' || (ended && from.key === 'set_aside')) && { more: unsureHint }), ...((over || from.key === job?.state) && { link }), ...(!over && now.silent.has(id) && { shopSilent: true, link: t('shopSilent') }) };
   if (!local && typeof on === 'object' && over) {
     // Its receipt went with the right to see it.
     const marked = !job!.receipt && from.key.startsWith('saved');
@@ -334,10 +337,9 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   if (job?.kind === 'desk' && from.key === 'typing') return { ...said, title: t(entry ? 'keyboardMine' : 'keyboard_taken'), more: undefined };
   if (entry?.gone && !job && !ended) return { ...said, key: 'unsure' as const, title: t('unsure'), more: unsureHint };
   if (!over && (why !== undefined || ended)) {
-    const more = ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined;
     // It went out and no answer came, so the shop can have it. That is not the same as "not typed".
-    if (why === UNKNOWN || (why === undefined && went)) return { ...said, key: 'unknown' as const, title: t('unsure'), more };
-    return { ...said, key: 'dropped' as const, title: t('dropped'), more };
+    if (why === UNKNOWN || (why === undefined && went)) return { ...said, key: 'unknown' as const, title: t('unsure'), more: endedHint };
+    return { ...said, key: 'dropped' as const, title: t('dropped'), more: endedHint };
   }
   if (local) {
     if (job) return { ...said, ...now.fate?.(id, words.lang) };

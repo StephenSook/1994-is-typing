@@ -29,6 +29,8 @@
 [data-layout='stack'] > .ask { inset: calc(var(--room) / 2) 0 auto; margin: 0 auto; translate: 0 -50%; }
 /* On a phone the page can be scrolled, so a question and a page of the desk stay with the window. */
 [data-layout='phone'] > .ask, [data-layout='phone'] .sheet { position: fixed; }
+/* With large letters a question can be higher than the window. */
+[data-layout='phone'] .ask { max-height: calc(100% - 24px); overflow-y: auto; overflow-wrap: break-word; }
 html:has([data-layout='phone'] .sheet) { overflow: hidden; }
 div.ask h2 { margin: 0 0 6px; font-size: 40px; line-height: 40px; font-weight: 400; text-wrap: balance; }
 div.ask p { margin: 0 0 18px; }
@@ -78,7 +80,6 @@ div.ask p { margin: 0 0 18px; }
 .sheet ul, .sheet ol { list-style: none; margin: 0; padding: 0; }
 
 /* Wide tables and pairs stand on end on a phone. */
-.sheet .learn { grid-template-columns: 1fr; }
 .sheet .proof thead { display: none; }
 .sheet .proof tr { display: grid; padding: 10px 16px; border-bottom: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
 .sheet .proof tbody th { padding: 0 0 2px; color: var(--ink); text-align: start; }

@@ -1,6 +1,7 @@
 // The line to the copy of the old program in this browser. It has the same face as the line to the cloud, so the page
 // around it stays the same. Loaded only after somebody tapped on the offer.
 import type { Form } from '@1994/contract';
+import { stands, told as tell, yes, type Question } from '../desk/history/asked';
 import { clearPractice, openPractice, whyNot, type Practice } from '../local';
 import { forPractice } from '../local/sccv';
 import { openTricks } from '../local/tricks';
@@ -32,7 +33,12 @@ const known = (practice: Practice, now: NowStore) => {
     const id = typed(at) ?? at.mine.find((m) => states(at, m.id) === 'waiting')?.id;
     return id !== shown?.id && at.mine.some((m) => m.id === id) && (shown ? typed(at) && states(at, shown.id) === 'waiting' : !begun) ? id : undefined;
   };
-  const fate: Now['fate'] = (id, lang) => { const how = lost.get(id); return how && { title: wordsOf(lang, () => { now.set({}); })[how] }; };
+  const fate: Now['fate'] = (id, lang) => {
+    const words = () => wordsOf(lang, () => { now.set({}); });
+    const how = lost.get(id);
+    if (how) return { title: words()[how] };
+    return jobOf(now.get(), id)?.reason === 'same_words' ? { why: words().same } : undefined;
+  };
   return { stored: practice.stored(), fate, question: question && { number: question.number, kept: !!question.files, usable: question.usable, under, up } };
 };
 
@@ -62,7 +68,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   try {
     if (newBook) { await clear(); session.empty(); session.keepSetting(BOOK, crypto.randomUUID()); now.set({ mine: [] }); }
     practice = await open({
-      onGone() { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
+      onGone(why) { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('The practice book is gone'), { why })); },
       onEvent(event) {
         const page = receive(now.get().page ?? { ...initial(event.shopId), local: (job) => fits(job, { ...told(now.get()), mode: 'practice' }) }, event, performance.now());
         if (practice) onTheList(practice);
@@ -77,9 +83,19 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   document.addEventListener('visibilitychange', look);
   window.addEventListener('storage', heard);
 
-  async function cut() {
+  /** `q`: a person said yes to it. A trick cuts without one. */
+  async function cut(q?: Question) {
+    if (q && stands(q, now.get()) !== 'yes') return;
+    const id = q && yes(now, q);
+    const is = (said: 'proven' | 'refused') => !id || tell(now, id, { said });
     now.set({ cut: 'asked' });
-    try { await book.cut(); now.set({ cut: 'ready' }); } catch (error) { now.set({ cut: 'failed' }); throw error; }
+    try {
+      const back = book.cut();
+      // The copy in this browser says that it stopped before it gives back anything.
+      if (now.get().page?.power !== 'on') is('proven');
+      await back;
+      if (is('proven')) now.set({ cut: 'ready' });
+    } catch (error) { if (is('refused')) now.set({ cut: 'failed' }); throw error; }
   }
   async function choose(which: 'found' | 'last', question: string) {
     // What the phone wrote down and the book never took is looked for too: a person can have typed it by hand.
@@ -133,8 +149,8 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   }
   return {
     send: async (entry) => { await send(entry, entry.noted === 'missing'); }, ask, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
-    cut, tricks: tricks.face, choose,
-    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot,
+    cut, hold: book.hold, tricks: tricks.face, choose,
+    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, lookAgain: async () => book.look(),
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };
 }

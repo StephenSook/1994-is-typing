@@ -640,8 +640,6 @@ public enum Words {
   public static var whichBox: String { String(localized: "whichBox", table: "Words", bundle: .module) }
   /// Shop files
   public static var windowFiles: String { String(localized: "windowFiles", table: "Words", bundle: .module) }
-  /// Learn a program
-  public static var windowLearn: String { String(localized: "windowLearn", table: "Words", bundle: .module) }
   /// Will not work if
   public static var windowLimits: String { String(localized: "windowLimits", table: "Words", bundle: .module) }
   /// The line

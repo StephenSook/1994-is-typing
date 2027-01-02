@@ -49,6 +49,9 @@ export interface Fault { id: string; name: string; cases: readonly Case[] }
 const at = (n: number) => JOBS[n - 1]!;
 const DESK = job('SAMPLE, BALCÃO BURITI', 'RUA DO BALCÃO, 1', 'CAMPINAS', '13010-000', 'SP', '0019 555-0131', '111.222.601-1', '11122260101-001', '21/05/1951');
 const F3 = 0x3d;
+/** Who types first. Jobs and faults are counted from 1, and in part 1 the number of the round is added: in round 1 the plain typer is first
+ *  with job 1 and ours with job 2, and in round 2 it is the other way round. */
+export const goesFirst = (turn: number): readonly ['plain', 'ours'] | readonly ['ours', 'plain'] => (turn % 2 ? ['ours', 'plain'] : ['plain', 'ours']);
 export const FAULTS: readonly Fault[] = [
   { id: 'box', name: 'Wrong box', cases: [
     { id: 'box-1', job: at(1), plant: { t: 'twice', box: 'name' }, what: 'job 1. Enter after the name counts twice' },

@@ -1,6 +1,6 @@
 /** A new reader each time. See build.ts. */
 declare module 'virtual:fresh-reader' {
-  type Reader = typeof import('../learn/rules/watch.js');
+  type Reader = typeof import('./rules/watch.js');
   export default function fresh(wasm: WebAssembly.Module): Pick<Reader, 'ask' | 'keep' | 'forget'>;
 }
 declare module 'virtual:samples' {

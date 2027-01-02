@@ -358,7 +358,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       tab.leavePractice = () => onGone(Error('The book is gone'));
       page.set({ practice: 'open', link: 'open', shop: true, shopId: 'practice' });
       const no = () => Promise.reject(Error('The practice copy cannot do this'));
-      return tab.line = { async send(entry) { book.sent(entry.id); book.mark(entry.id, { taken: true, shopId: 'practice' }); page.set({ mine: book.mine() }); }, close: nothing, look: nothing, again: nothing, giveKeyboard: nothing, press: nothing, read: async () => true, ask: no, cut: no, takeKeyboard: no, find: no, previewUndo: no, undo: no, restore: no };
+      return tab.line = { async send(entry) { book.sent(entry.id); book.mark(entry.id, { taken: true, shopId: 'practice' }); page.set({ mine: book.mine() }); }, close: nothing, look: nothing, again: nothing, giveKeyboard: nothing, press: nothing, read: async () => true, ask: no, cut: no, takeKeyboard: no, find: no, previewUndo: no, undo: no, restore: no, lookAgain: no };
     };
     function Phone() {
       const said = useSyncExternalStore(now.subscribe, now.get);
@@ -368,7 +368,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       tab.practice = (does) => { starts = does; start(); };
       const inBrowser = practising(said);
       const book = useMemo(() => (inBrowser ? session.practice() : session), [inBrowser]);
-      tab.phone = usePhone({ store: now, now: said, session: book, line, practise: () => undefined, form: customer, program: sccv, words: spoken, forgotten: false, forget: nothing, unsent: () => session.unsent() });
+      tab.phone = usePhone({ store: now, now: said, session: book, line, practise: () => undefined, form: customer, program: sccv, words: spoken, forgotten: false, forget: nothing, entries: () => session.entries() });
       return null;
     }
     tab.root = createRoot(document.createElement('div'));

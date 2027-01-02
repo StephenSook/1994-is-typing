@@ -72,13 +72,13 @@ function listed(old: Uint8Array, code: string, record: number) {
 /** The day of the last change in the head of the parts file, as the program writes it when somebody works with the parts. */
 export const parts = (files: Files): Files => files.map(([name, old]) => { if (name !== 'CVBPECAS.DBF') return [name, old]; const now = old.slice(); now[3] = 7; return [name, now]; });
 
-/** The same files with other words in some columns of one customer. */
+/** The same files with other words in some columns of one customer. A deleted record with the same number stays as it is. */
 export const edited = (files: Files, key: string, values: Record<string, string>): Files => files.map(([name, old]) => {
   if (name !== map.file) return [name, old];
   const { count, start, size } = shape(old);
   const now = old.slice();
   const [code] = columns(old);
-  const at = Array.from({ length: count }, (_, i) => start + i * size).find((row) => String.fromCharCode(...old.subarray(row + code!.at, row + code!.at + code!.width)).trim() === key)!;
+  const at = Array.from({ length: count }, (_, i) => start + i * size).find((row) => old[row] !== 0x2a && String.fromCharCode(...old.subarray(row + code!.at, row + code!.at + code!.width)).trim() === key)!;
   for (const { name: column, at: from, width } of columns(old)) if (column in values) now.set(text(values[column]!.padEnd(width)), at + from);
   return [name, now];
 });
@@ -126,6 +126,7 @@ export function oldComputers(checker: Checker, typing: (say: (key: string) => vo
       } satisfies Computer;
     },
     cut: async () => pull(),
+    hold: () => undefined,
     end: () => { pull(); },
   };
 }

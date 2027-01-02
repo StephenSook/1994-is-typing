@@ -1,10 +1,12 @@
 // One tab of this browser works. The others know nothing of the shop, send nothing and write nothing, also one that was asleep while another took over.
+import { open as question } from '../../src/desk/history/asked';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { Visit } from '../../src/app/Visit';
 import { LetGo, atRest, openNow } from '../../src/app/now';
 import { oneTab } from '../../src/app/oneTab';
+import { initial } from '../../src/phone/page';
 import { openSession } from '../../src/session';
 import { loadWords } from '../../src/words';
 import { storeOn } from '../map-store';
@@ -65,13 +67,15 @@ it.each(['with locks', 'without locks'])('a tab that was asleep while another on
   const a = await all.open();
   await vi.waitFor(() => expect(all.opened).toHaveLength(1));
   const line = await a.line();
+  a.now.set({ page: { ...initial(all.opened[0]!), needSnapshot: false } });
+  const cut = question(a.now.get(), 'cut', 'now')!;
   // No word of the browser reaches it. Only the note of the other tab is there.
   const b = openSession(() => all.store);
   b.join(THEIRS);
   all.all.set('1994:works', 'somebody else');
   const before = all.calls.length;
   const entry = mine(undefined, { shopId: all.opened[0] });
-  await expect(line.cut()).resolves.toBeUndefined();
+  await expect(line.cut(cut)).resolves.toBeUndefined();
   await line.send(entry).catch(() => undefined);
   await expect(line.takeKeyboard()).rejects.toBeTruthy();
   await settle();

@@ -40,7 +40,7 @@ test('axe finds nothing on the desk, with every window', async ({ page, shop }) 
   await clean(page, 'the room');
   await shop.sitDown();
   await clean(page, 'the desk');
-  for (const name of ['Learn a program', 'Will not work if', 'Trash']) {
+  for (const name of ['Will not work if', 'Trash']) {
     await shop.button('Windows').click();
     await page.getByRole('menuitem', { name }).click();
     await clean(page, name);

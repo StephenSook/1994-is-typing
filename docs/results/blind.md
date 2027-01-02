@@ -1,3 +1,5 @@
+The helper that drafted maps was tried, did not pass its review and is not part of the product. Its page `docs/learner.md` is in the history of this repo.
+
 # A blind test of the learner
 
 These rules were written and pushed before the program was opened. The result will stand below them, good or bad.

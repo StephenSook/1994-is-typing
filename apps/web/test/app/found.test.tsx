@@ -19,7 +19,7 @@ it.each(['stays', 'goes'])('a found record is only opened while the page keeps w
   let model!: PhoneModel;
   function Phone() {
     const now = useSyncExternalStore(tab.now.subscribe, tab.now.get);
-    model = usePhone({ store: tab.now, now, session: tab.session, line: async () => tab.line, practise: () => undefined, form: customer, program: sccv, words, forgotten: false, unsent: () => tab.session.unsent(), forget: async () => undefined });
+    model = usePhone({ store: tab.now, now, session: tab.session, line: async () => tab.line, practise: () => undefined, form: customer, program: sccv, words, forgotten: false, entries: () => tab.session.entries(), forget: async () => undefined });
     return null;
   }
   const view = render(<Phone />);

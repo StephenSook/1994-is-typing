@@ -309,7 +309,7 @@ mod tests {
         assert!(may_become(SideKind::Counter, &column("L", 1, 0), &row("T", "T")));
     }
 
-    /// No map has such a box today. The learner can make one.
+    /// No map has such a box today.
     #[test]
     fn a_number_box_that_may_be_empty_may_stay_empty() {
         let example: serde_json::Value =

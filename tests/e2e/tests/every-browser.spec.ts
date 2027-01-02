@@ -52,7 +52,7 @@ test('the real old program runs in this browser, and says so', async ({ page, sh
 });
 
 /** Acts in the same moment in which the page says "is typing". On a slow computer a look from outside can miss the whole entry. */
-const whileTyping = (page: Page, act: 'cut' | 'reload') => page.evaluate((what) => new Promise<void>((done) => {
+const whileTyping = (page: Page, act: 'ask' | 'cut' | 'reload') => page.evaluate((what) => new Promise<void>((done) => {
   const press = (words: string) => {
     const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === words && !b.disabled && b.ariaDisabled !== 'true');
     button?.click();
@@ -61,9 +61,11 @@ const whileTyping = (page: Page, act: 'cut' | 'reload') => page.evaluate((what) 
   let asked = false;
   const look = () => {
     if (!asked && !document.querySelector('.answer-say')?.textContent.includes('is typing')) return;
+    // So that there is something on the screen.
+    if (what === 'ask' && !document.querySelector('.ph [data-phase="matched"]')) return;
     if (what === 'reload') { seen.disconnect(); done(); location.reload(); return; }
     asked ||= press('Power strip');
-    if (asked && press('Cut it')) { seen.disconnect(); done(); }
+    if (asked && (what === 'ask' || press('Cut it'))) { seen.disconnect(); done(); }
   };
   const seen = new MutationObserver(look);
   seen.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
@@ -105,6 +107,29 @@ test('the power strip cuts the real program in this browser, and the entry is ty
   await expect(await shop.window('The line')).toContainText('Ann');
 });
 
+test('the program stands still while a person is asked about its power, and goes on from there', async ({ page, shop }) => {
+  await page.goto(NO_ADDRESS);
+  await shop.field('Name').fill('Sample, Ann');
+  await shop.field('Postcode').fill('50010000');
+  await shop.button(/^Start practice/).click();
+  await expect(shop.button('Power strip')).toBeEnabled({ timeout: 40000 });
+  await page.getByRole('combobox', { name: 'State' }).selectOption('PE');
+  // Enough to type after the name, also when the page is slow to ask.
+  await page.locator('.ph').getByRole('button', { name: /^More/ }).click();
+  await shop.field('Address').fill('12 Rua do Exemplo Comprido de Cima');
+  await shop.field('City').fill('Campinas do Norte');
+  await shop.save.click();
+  await whileTyping(page, 'ask');
+  const screen = page.locator('.crt-words').filter({ hasText: 'Ann' }).first();
+  const before = await screen.textContent();
+  // Longer than the program may take for one letter.
+  await page.waitForTimeout(3000);
+  expect(await screen.textContent()).toBe(before);
+  await expect(shop.answer).toContainText('The line is paused');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Leave it on' }).click();
+  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+});
+
 test('a second tab leaves the practice book alone, and a tab whose book is gone no longer says Saved', async ({ page, shop, context }) => {
   test.setTimeout(90000);
   await page.goto(NO_ADDRESS);
@@ -129,6 +154,37 @@ test('a second tab leaves the practice book alone, and a tab whose book is gone 
   }));
   await expect(page.locator('.offer')).toContainText('It is open in another tab.');
   await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+});
+
+test('somebody deletes the data of this site under an open page: nothing says Saved any more, and a new copy can begin', async ({ page, shop, context, browserName }) => {
+  test.setTimeout(150000);
+  await page.goto(NO_ADDRESS);
+  const begin = async () => {
+    await shop.button(/^Start practice/).click();
+    await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+    await page.keyboard.press('Shift');
+  };
+  await begin();
+  if (browserName === 'chromium') {
+    // What the button of the browser itself does: it closes the database and asks nobody.
+    const tools = await context.newCDPSession(page);
+    const clear = (storageTypes: string) => tools.send('Storage.clearDataForOrigin', { origin: new URL(page.url()).origin, storageTypes });
+    // With everything gone the page begins like for a new visitor.
+    await clear('all');
+    await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+    await begin();
+    await clear('indexeddb');
+  } else {
+    await page.evaluate(() => new Promise<void>((done, fail) => {
+      const ask = indexedDB.deleteDatabase('1994:practice');
+      ask.onsuccess = () => { done(); };
+      ask.onerror = ask.onblocked = () => { fail(Error('not deleted')); };
+    }));
+  }
+  await expect(shop.button(/^Start practice/)).toBeVisible();
+  await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+  await shop.button(/^Start practice/).click();
+  await expect(page.locator('.offer')).toHaveCount(0, { timeout: 40000 });
 });
 
 test('an undo waits for its preview, and the keyboard alone is enough', async ({ page, shop }) => {

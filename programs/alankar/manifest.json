@@ -39,6 +39,7 @@
     "COLORS.DBF",
     "HEADER.TXT"
   ],
+  "bookFolders": [],
   "tables": [
     {
       "file": "ADDRESS.TRP",

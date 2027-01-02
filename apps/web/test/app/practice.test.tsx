@@ -44,7 +44,7 @@ function standIn() {
     tell(snapshot());
     tell(screen('main-menu'));
     return {
-      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), check: async () => { calls.checked++; if (book.gone) onGone?.(); }, cut: () => new Promise<void>((done) => { calls.cut++; back = done; }), records: () => [], question: () => book.question, lost: () => new Map(), choose: async (...answer: [string, string]) => { calls.chosen.push(answer); }, clear: vi.fn(), close: () => { calls.closed++; },
+      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), check: async () => { calls.checked++; if (book.gone) onGone?.('open_elsewhere'); }, cut: () => new Promise<void>((done) => { calls.cut++; back = done; }), records: () => [], question: () => book.question, lost: () => new Map(), choose: async (...answer: [string, string]) => { calls.chosen.push(answer); }, clear: vi.fn(), close: () => { calls.closed++; },
       files: () => [['CVBCLIEN.DBF', new Uint8Array([3, 126])], ['CVICLI1.NTX', new Uint8Array([6])]],
       save: async (values: Record<string, string>, id: string) => {
         saved.push({ id, values });

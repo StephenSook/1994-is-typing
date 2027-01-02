@@ -13,7 +13,7 @@ import pack from '../../apps/web/src/local/sccv/sccv.pack?url';
 import { approve, BOXES } from '../../apps/web/src/local/sccv';
 import type { LiveEvent, Vals } from '@1994/contract';
 import type { Note, Orders } from './driver';
-import { FAULTS, JOBS, TUNING, type Case, type Values } from './jobs';
+import { FAULTS, goesFirst, JOBS, TUNING, type Case, type Values } from './jobs';
 import { asked, differences, openAgain, outcome, planFor, readBook, shared, strangeFiles, valuesOf, withoutEmptyMarks, type Desk, type Opened } from './judge';
 import { PACE, plainKeys, type Pace } from './plain';
 import { parting, written } from './trace';
@@ -31,7 +31,7 @@ const [wasm, checker, { program, book }] = await Promise.all([
 ]);
 const make = (): Computers => {
   const own = computers({ engine: new URL(engine, document.baseURI).href, wasm });
-  return { end: () => own.end(), cut: () => own.cut(), make: (seen) => { const pc = own.make(seen); return { ...pc, start: (files) => pc.start(files, DAY) }; } };
+  return { end: () => own.end(), cut: () => own.cut(), hold: (on) => own.hold(on), make: (seen) => { const pc = own.make(seen); return { ...pc, start: (files) => pc.start(files, DAY) }; } };
 };
 const quiet = { frame: () => undefined, tell: () => undefined };
 const wait = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
@@ -159,22 +159,25 @@ async function reopen(files: Files, wants: { number: string; want: Vals }[]) {
 const wanted = (values: Values) => approve(values).values;
 const screen = (cells: number[]) => Array.from({ length: 25 }, (_, r) => checker.decode(Uint8Array.from(cells.slice(r * 80, r * 80 + 80), (b) => (b < 32 ? 32 : b))).trimEnd());
 
-/** Part 1. All 20 jobs, one after another, into one growing book. */
-async function round(jobs: readonly Values[], pace = PACE, who: ('plain' | 'ours')[] = ['plain', 'ours']) {
+/** Part 1. All 20 jobs, one after another. Each side has its own growing book. Both type a job before the next one begins, and who is first changes. */
+async function round(jobs: readonly Values[], number: number, pace = PACE, who: readonly ('plain' | 'ours')[] = ['plain', 'ours']) {
   const books: Record<string, Files[]> = {};
   const sides: Record<string, unknown> = {};
-  for (const name of who) {
-    const started = performance.now();
-    const side = await openSide(name, book, pace);
-    const list: Files[] = [];
-    const runs = [];
-    let before = book;
-    for (const [i, values] of jobs.entries()) {
+  const open = await Promise.all(who.map(async (name) => ({ name, started: performance.now(), side: await openSide(name, book, pace), list: [] as Files[], runs: [] as object[], before: book, ms: 0 })));
+  const first: string[] = [];
+  for (const [i, values] of jobs.entries()) {
+    const turn = goesFirst(number + i + 1).flatMap((name) => open.filter((o) => o.name === name));
+    first.push(turn[0]!.name);
+    for (const own of turn) {
+      const started = performance.now();
+      const { side, before, list, runs } = own;
       notes = [];
       const answer = await side.enter(values);
       const after = await side.files();
       const want = wanted(values)!;
-      const read = readBook(checker.rows(before), checker.rows(after), [want], TODAY);
+      const seen = readBook(checker.rows(before), checker.rows(after), [want], TODAY);
+      // Also a job that is not done may not touch another file.
+      const read = { ...seen, wrong: [...seen.wrong, ...strangeFiles(before, after)] };
       const { opened, same } = read.numbers[0] ? await reopen(after, [{ number: read.numbers[0], want }]) : { opened: [], same: true };
       const check = await shared(checker, before, after, want, opened[0], TODAY);
       const good = outcome(read, [answer.done]);
@@ -183,21 +186,33 @@ async function round(jobs: readonly Values[], pace = PACE, who: ('plain' | 'ours
         ...answer, wrong: read.wrong, checker: check, number: read.numbers[0] ?? null, opened: opened[0] ?? null, book: await bookSha(after), keys: notes.filter((n) => n.t === 'key').length, dropped: notes.filter((n) => n.t === 'dropped').length, tries: notes.filter((n) => n.t === 'begin').length,
       });
       list.push(after);
-      before = after;
+      own.before = after;
+      own.ms += performance.now() - started;
     }
+  }
+  for (const { name, side, before, list, runs, ms } of open) {
     await side.end();
-    const ms = Math.round(performance.now() - started);
     // At the end every customer of the book is opened once more, the 22 old ones too.
     const rows = checker.rows(before);
     const all = await reopen(before, rows.map((r) => ({ number: r.key, want: valuesOf(r) })));
     books[name] = list;
-    sides[name] = { runs, ms, openedAtTheEnd: { customers: rows.length, same: all.opened.filter((o) => o.same).length, bookUntouched: all.same } };
+    sides[name] = { runs, ms: Math.round(ms), openedAtTheEnd: { customers: rows.length, same: all.opened.filter((o) => o.same).length, bookUntouched: all.same } };
   }
   const between = who.length === 2 ? jobs.map((_, i) => [books.plain![i]!, books.ours![i]!] as const) : [];
-  return { sides, between: between.map(([a, b]) => {
+  return { first, sides, between: between.map(([a, b]) => {
     const other = differences(withoutEmptyMarks(a), withoutEmptyMarks(b));
     return { pieces: differences(a, b).length, other: other.length, first: other.slice(0, 6) };
   }) };
+}
+
+/** The side asks a person about the files that it keeps apart. `bad`: what is wrong in its own book besides the customers. */
+async function askedAbout(files: Files, apart: Files, entries: Vals[], done: boolean[], desk: Desk, bad: string[]) {
+  const shop = readBook(checker.rows(book), checker.rows(files), entries, TODAY);
+  const there = readBook(checker.rows(book), checker.rows(apart), entries, TODAY, desk);
+  const again = await reopen(apart, checker.rows(apart).map((r) => ({ number: r.key, want: valuesOf(r) })));
+  const strange = [...strangeFiles(book, apart), ...again.opened.filter((o) => !o.same).map((o) => `customer ${o.number} does not open as the file says`)];
+  const wrong = [...there.wrong, ...strange];
+  return { outcome: asked({ found: shop.found, wrong: [...shop.wrong, ...bad] }, { found: there.found, wrong }, done), found: there.found, wrong, book: await bookSha(apart) };
 }
 
 /** Part 2. One planted fault, on a fresh book, for one side. */
@@ -236,13 +251,7 @@ async function one(c: Case, who: 'plain' | 'ours') {
   const bad = [...strangeFiles(book, files), ...opened.filter((o) => !o.same).map((o) => `customer ${o.number} does not open as the file says${o.why ? `: ${o.why}` : ''}`)];
   // The side asks a person. Then the work of the desk must be in what it keeps apart, and its own book must be as before.
   let asks;
-  if (apart) {
-    const shop = readBook(checker.rows(book), rows, entries, TODAY);
-    const there = readBook(checker.rows(book), checker.rows(apart), entries, TODAY, desk);
-    const again = await reopen(apart, checker.rows(apart).map((r) => ({ number: r.key, want: valuesOf(r) })));
-    const strange = [...strangeFiles(book, apart), ...again.opened.filter((o) => !o.same).map((o) => `customer ${o.number} does not open as the file says`)];
-    asks = { outcome: asked({ found: shop.found, wrong: [...shop.wrong, ...bad] }, { found: there.found, wrong: [...there.wrong, ...strange] }, done), found: there.found, wrong: [...there.wrong, ...strange], book: await bookSha(apart) };
-  }
+  if (apart) asks = await askedAbout(files, apart, entries, done, desk, bad);
   const end = notes.findLast((n) => n.t === 'end');
   const deskDone = notes.find((n) => n.t === 'desk done');
   return {
@@ -253,11 +262,13 @@ async function one(c: Case, who: 'plain' | 'ours') {
   };
 }
 async function fault(c: Case) {
-  const plain = await one(c, 'plain');
-  const ours = await one(c, 'ours');
+  const [first, second] = goesFirst(FAULTS.flatMap((f) => f.cases).findIndex((x) => x.id === c.id) + 1);
+  const a = await one(c, first);
+  const b = await one(c, second);
+  const [plain, ours] = first === 'plain' ? [a, b] : [b, a];
   const part = parting(plain.raw, ours.raw);
   const small = ({ raw: _raw, ...rest }: Awaited<ReturnType<typeof one>>) => rest;
-  return { id: c.id, what: c.what, plain: small(plain), ours: small(ours), parting: part };
+  return { id: c.id, what: c.what, first, plain: small(plain), ours: small(ours), parting: part };
 }
 
 /** Shows that the judge can say no: a right book, and the same book with one thing wrong each time. */
@@ -277,6 +288,11 @@ async function controls() {
     const { opened } = read.numbers[0] ? await reopen(files, [{ number: read.numbers[0], want }]) : { opened: [] };
     return { outcome: outcome({ ...read, wrong: [...read.wrong, ...strangeFiles(book, files)] }, [done]), checker: await shared(checker, book, files, want, opened[0], TODAY) };
   };
+  // As if somebody at the desk had typed this customer, and ours then asks a person about another job.
+  const ask = async (apart: Files) => {
+    const { opened } = await reopen(apart, [{ number: String(nextNumber(book)), want }]);
+    return { outcome: (await askedAbout(book, apart, [wanted(JOBS[1]!)!], [false], { add: want }, [])).outcome, checker: await shared(checker, book, apart, want, opened[0], TODAY) };
+  };
   return {
     'the right book': await say(good),
     'the right book, but the side says not done': await say(good, false),
@@ -284,14 +300,17 @@ async function controls() {
     'one letter of the new customer is wrong': await say(bend(file, (b) => head(b) + 22 * size(b) + 14)),
     'one letter of old customer 3 is wrong': await say(bend(file, (b) => head(b) + 2 * size(b) + 14)),
     'one byte of the parts file is wrong': await say(bend('CVBPECAS.DBF', (b) => b.length - 2)),
+    'it asks a person, and the work of the desk is kept apart': await ask(good),
+    'it asks a person, and the work of the desk is not in what it kept': await ask(book),
+    'it asks a person, and old customer 3 is wrong in what it kept': await ask(bend(file, (b) => head(b) + 2 * size(b) + 14)),
   };
 }
 
 const hash = async (bytes: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>)), (b) => b.toString(16).padStart(2, '0')).join('');
 Object.assign(window, { twin: {
-  round: () => round(JOBS), controls, fault: (id: string) => fault(FAULTS.flatMap((f) => f.cases).find((c) => c.id === id)!),
-  tune: (pace: Pace) => round(TUNING, pace, ['plain']),
-  tryRound: () => round(TUNING),
+  round: (number: number) => round(JOBS, number), controls, fault: (id: string) => fault(FAULTS.flatMap((f) => f.cases).find((c) => c.id === id)!),
+  tune: (pace: Pace) => round(TUNING, 1, pace, ['plain']),
+  tryRound: (number: number) => round(TUNING, number),
   // The same plants with tuning entries, to see that the harness works. Not a result.
   trial: (id: string) => {
     const c = FAULTS.flatMap((f) => f.cases).find((x) => x.id === id)!;

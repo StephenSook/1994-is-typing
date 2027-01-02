@@ -86,7 +86,7 @@ def together(some):
 
 write(home / "manifest.json", {
     "id": name, "version": 1, **it["facts"], "start": {"command": fixed[-1] if name == "marjan" else fixed[0], "dosCountry": 1, "keyboard": "us", "machine": "svga_s3", "conf": {}}, "typing": "scan_code",
-    "fixedFiles": {n: sha(book / n) for n in fixed}, "bookFiles": names,
+    "fixedFiles": {n: sha(book / n) for n in fixed}, "bookFiles": names, "bookFolders": [],
     "tables": [{"file": it["map"]["file"], "reader": "fixed" if it["layout"] else "dbf", "keyColumn": "NAME", **({"layout": it["layout"]} if it["layout"] else {})}],
     "originalSha": together(fixed), "cleanBookSha": together([*names, *fixed]),
 })

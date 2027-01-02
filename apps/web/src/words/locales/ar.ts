@@ -147,7 +147,6 @@ export default {
     windowProgram: "البرنامج القديم",
     windowLine: "الطابور",
     windowFiles: "ملفات المتجر",
-    windowLearn: "تعلّم برنامج",
     windowProof: "الدليل",
     howKnow: "كيف تعرفون ذلك؟",
     windowLimits: "لن يعمل إذا",

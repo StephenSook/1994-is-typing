@@ -45,6 +45,10 @@ FACTS = {
     },
 }
 
+# The folders that a program makes by itself, one level deep. The machine is to carry these and refuse every other one.
+# The cash register makes FORKED with its first sale (docs/spikes/eac.md). None of our recorded runs of the other four has one.
+BOOK_FOLDERS = {"sccv": [], "alankar": [], "camera3": [], "dhpos": ["FORKED"], "fluxo": []}
+
 _EXTRA = "\u00c7\u00fc\u00e9\u00e2\u00e3\u00e0\u00c1\u00e7\u00ea\u00ca\u00e8\u00cd\u00d4\u00ec\u00c3\u00c2\u00c9\u00c0\u00c8\u00f4\u00f5\u00f2\u00da\u00f9\u00cc\u00d5\u00dc\u00a2\u00a3\u00d9\u00d3\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u00aa\u00ba\u00bf\u00d2\u00bd\u00bc\u00a1\u00ab\u00bb"
 _ASCII = "".join(map(chr, range(32, 127)))
 _WEST = "\u00c7\u00fc\u00e9\u00e2\u00e4\u00e0\u00e5\u00e7\u00ea\u00eb\u00e8\u00ef\u00ee\u00ec\u00c4\u00c5\u00c9\u00e6\u00c6\u00f4\u00f6\u00f2\u00fb\u00f9\u00ff\u00d6\u00dc\u00a2\u00a3\u00a5\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u00aa\u00ba\u00bf\u00bd\u00bc\u00a1\u00ab\u00bb"

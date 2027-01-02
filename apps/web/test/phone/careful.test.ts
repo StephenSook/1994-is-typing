@@ -16,16 +16,18 @@ const KINDS = {
   tryAgain: 'answer', askAgain: 'answer', sendTwice: 'answer', saveTwice: 'answer', note: 'answer', undo: 'answer', throwAway: 'answer', forget: 'answer',
   save: 'free', // the person's own words in the form that stands there
   change: 'free', fill: 'free', useExample: 'free', moveHere: 'free', intoNewShop: 'free', changeIt: 'free', another: 'free', show: 'free', open: 'free', find: 'free', previewUndo: 'free',
-  again: 'free', run: 'free', t: 'free', see: 'free', showAll: 'free', wordsAgain: 'free', didNotWork: 'free', unsent: 'free', nothingWritten: 'free',
+  again: 'free', run: 'free', t: 'free', see: 'free', showAll: 'free', wordsAgain: 'free', didNotWork: 'free', entries: 'free', nothingWritten: 'free',
   openAgain: 'free', // it reads the record again and types nothing
   askNow: 'free', // it only asks the shop what it knows of the entry
   intoPractice: 'free', // as practise
   practise: 'free', // with `true` it throws the old book away, and then it is an answer: see below
   // the line
   readAgain: 'free', choose: 'answer', restore: 'answer', cut: 'answer', send: 'answer', ask: 'answer',
+  lookAgain: 'answer', // an undo that the shop forgot goes once more
   takeKeyboard: 'free', giveKeyboard: 'free', press: 'free', look: 'free', read: 'free', files: 'free', close: 'free',
   // the desk
   download: 'free', take: 'free', give: 'free',
+  hold: 'free', // the old computer in this browser stands still, and goes on
 } as const satisfies Record<Calls<PhoneModel> | Calls<Line> | Calls<DeskActs>, 'answer' | 'free'>;
 /** A component gets an answer under this name too. */
 const ANSWERS = new Set([...Object.entries(KINDS).filter(([, kind]) => kind === 'answer').map(([name]) => name), 'onYes']);
@@ -33,7 +35,7 @@ const ANSWERS = new Set([...Object.entries(KINDS).filter(([, kind]) => kind === 
 const NEW_BOOK = new Set(['practise', 'intoPractice', 'onStart']);
 
 /** Not a button: here the page makes the calls that the components get, under one of the names above. */
-const WIRING = ['app/Visit.tsx {forget}', 'app/WithDesk.tsx phone.forget()', 'app/WithDesk.tsx l.cut()', 'app/WithDesk.tsx l.restore(asked)'];
+const WIRING = ['app/Visit.tsx {forget}', 'app/WithDesk.tsx phone.forget()', 'app/WithDesk.tsx l.cut(q)', 'app/WithDesk.tsx l.lookAgain(id)', 'app/WithDesk.tsx l.restore(q)', 'app/WithDesk.tsx undo: phone.undo'];
 
 const root = join(import.meta.dirname, '../../src');
 const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx')).map((f) => join(root, f));

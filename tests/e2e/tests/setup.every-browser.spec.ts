@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { answer, crash, file, fillAll, folder, pick, repo, row, shop, stopAll, temp, verdict } from './setup-shop';
+import { answer, brittle, crash, file, fillAll, folder, pick, repo, row, shop, stopAll, temp, verdict } from './setup-shop';
 
 const ONLY = 'Only a try can tell';
 const noFaults = async (page: Page) => { expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.failureSummary}`).join()}`)).toEqual([]); };
@@ -259,12 +259,15 @@ test('a damaged table is named first', async ({ page }) => {
 });
 
 test('a file that the browser cannot open is named, and so is a table that breaks our reader. What the program tells by itself stays', async ({ page }) => {
+  let broke = 0;
+  await page.route(/doctor\.worker.*\.js$/, async (route) => { broke++; const got = await route.fetch(); await route.fulfill({ response: got, body: `(${brittle})(WebAssembly);${await got.text()}` }); });
   await page.goto('/setup/');
   const to = shop('fluxo', 'SHUT');
   writeFileSync(join(to, 'AAA.DBF'), crash());
   chmodSync(join(to, 'HISTORIC.DBF'), 0o000);
   await folder(page).setInputFiles(to);
   await expect(row(page, 'files', 'open')).toContainText('We could not read: \u2068AAA.DBF, HISTORIC.DBF\u2069.');
+  expect(broke).toBeGreaterThan(0);
   await expect(row(page, 'files', 'open')).toContainText('We did not check the rest');
   await expect(row(page, 'files', 'looked')).toHaveCount(0);
   await expect(row(page, 'system', 'looked')).toContainText('FCAIXA.EXE');

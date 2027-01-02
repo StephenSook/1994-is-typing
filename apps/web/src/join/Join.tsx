@@ -9,7 +9,7 @@ import { isGone } from './invitation';
 interface Props {
   words: Said;
   invitation: string | null;
-  session: Pick<Session, 'shop' | 'unsent' | 'lasting' | 'join'>;
+  session: Pick<Session, 'shop' | 'entries' | 'lasting' | 'join'>;
   /** From here on this is the tab that works. False: this browser has no room for another shop. */
   begin: () => Promise<boolean>;
   /** Uses the invitation up. Null when this build has no address of a shop. */
@@ -43,7 +43,7 @@ export function Join({ words, invitation, session, begin, ask, onIn }: Props) {
     }
   };
   const busy = step === 'joining';
-  const unsent = unsentWords(session.unsent(), t);
+  const unsent = unsentWords(session.entries(), t);
   return say(
     step === 'again' ? t('didNotWork') : t('invitedAsk'),
     <>

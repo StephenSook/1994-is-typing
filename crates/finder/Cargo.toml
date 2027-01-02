@@ -1,6 +1,6 @@
 [package]
 name = "finder"
-description = "Learns an old program: its letter table, its boxes, its save key."
+description = "Finds the letter table of an old program, and the keys that its screens name."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,13 +9,13 @@ rust-version.workspace = true
 
 [dependencies]
 book = { path = "../book" }
-check = { path = "../check" }
 contract.workspace = true
 dbf = { path = "../dbf" }
 serde.workspace = true
-serde_json.workspace = true
-sha2.workspace = true
 text = { path = "../text" }
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

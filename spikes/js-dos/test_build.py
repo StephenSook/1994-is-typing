@@ -25,13 +25,14 @@ with tempfile.TemporaryDirectory() as tmp:
         (copy / name).parent.mkdir(parents=True)
         shutil.copy(ROOT / name, copy / name)
     shutil.copy(ROOT / "Cargo.lock", copy / "Cargo.lock")
-    for path, says in (("spikes/js-dos/build.py", "source_sha"), ("crates/watch/pack.py", "source")):
+    # The readers of /setup hold no list, because the checker does not stand in them. There it is their own source that counts.
+    for path, says, parts in (("spikes/js-dos/build.py", "source_sha", LISTS), ("crates/watch/pack.py", "source", ["crates/finder/src/screen.rs", "crates/text/Cargo.toml"])):
         tool = load(ROOT / path)
         here = getattr(tool, says)()
         tool.ROOT = copy
         if getattr(tool, says)() != here:
             bad.append(f"{path}: the copy is not the same")
-        for name in LISTS:
+        for name in parts:
             text = (copy / name).read_text()
             (copy / name).write_text(text + " ")
             if getattr(tool, says)() == here:
@@ -39,5 +40,5 @@ with tempfile.TemporaryDirectory() as tmp:
             (copy / name).write_text(text)
 if len(LISTS) != 5:
     bad.append(f"{len(LISTS)} lists and not five")
-print("\n".join(bad) or "packs: each one sees a change of every list inside it")
+print("\n".join(bad) or "packs: each one sees a change of every part that it is asked about")
 sys.exit(bool(bad))

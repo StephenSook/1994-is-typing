@@ -8,7 +8,7 @@ Tests named in `code font` are the real test names. Task numbers match `PLAN.md`
 
 - Commits: no AI co-author lines, named paths only, subject 100 characters or fewer, push after each commit. Pull requests need green CI on `main` rules.
 - AWS: `AWS_PROFILE=erasure-admin AWS_PAGER="" AWS_AMPLIFY_TELEMETRY=0`, us-east-1. Node 24. Static Vite. Automatic promotion stays on, so work lands on a preview first and only the `release` branch reaches the live address. No "full" connector mode. The machine never gets `amplifygen3:Connect`: it calls only the machine functions listed under "The database", through the public Data API, with a one-shop secret. It never polls.
-- Each program's manifest has two lists. **Fixed files** (the .EXE and what came with it) never change; hash them before and after every run. **Book files** (data, indexes, counters, named settings) may change, and only as the map allows. The hash of the original download is kept apart from the hash of the clean starting book. Programs run only inside an emulator with no internet, in a process that cannot read the machine's secrets.
+- Each program's manifest has three lists. **Fixed files** (the .EXE and what came with it) never change; hash them before and after every run. **Book files** (data, indexes, counters, named settings) may change, and only as the map allows. **Book folders** (`bookFolders`) are the folders that the program makes by itself, one level deep: the machine will carry those and refuse every other one. Today its reader still refuses every folder. The hash of the original download is kept apart from the hash of the clean starting book. Programs run only inside an emulator with no internet, in a process that cannot read the machine's secrets.
 - Sample records are invented and marked "sample". The phone form offers an invented name. If a visitor types their own, the page says our server copy is deleted within 24 hours of the shop's creation. Practice copies and downloads stay on the visitor's own device, with a clear button.
 - The phone may say Saved only from state `saved`, and only the database function `publish` sets it. The practice copy has its own words, "Saved in this browser", and never plain Saved. On a shop's own old PC the apps say "Read back on the screen", never Saved.
 - AI is never on the save path. Every demo works with the model key empty.
@@ -182,6 +182,8 @@ Tests named in `code font` are the real test names. Task numbers match `PLAN.md`
 - [ ] The usual way beside ours: the same half-typed record and the same cut, once with a "send fixed save keys" helper that we wrote, once with our driver, then both data files. Labelled "a common method, rebuilt by us". No company is named.
 
 ### Task 14: Learn a program
+Taken out of the product. See row 14 in `PLAN.md`. The text below is the old plan.
+
 **Files:** `crates/finder/`, `apps/web/src/desk/learn/`, `docs/results/finder.json`. **Needs:** 6, 7.
 - [ ] Copies in parallel. Repeat an unchanged run first, so clocks and counters are not mistaken for the cause. Change one box at a time. Try one ending per copy, then cut the keys to the shortest set that still works.
 - [ ] Keys the screen calls delete, post, close day or purge are never pressed. Log the time of each file change against the last key: a hint for the save key, never proof.

@@ -49,6 +49,7 @@
     "PAGAS.NTX",
     "PGDTA.NTX"
   ],
+  "bookFolders": [],
   "tables": [
     {
       "file": "BANCO.DBF",
