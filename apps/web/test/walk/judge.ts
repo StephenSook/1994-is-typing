@@ -14,6 +14,8 @@ export function history(log: readonly Log[], id: string) {
   let confirmed = -Infinity;
   let refusedAt = -1;
   let shop = '';
+  /** Shops that are over. What comes of them late is for nobody. */
+  const past = new Set<string>();
   let openLine: number | undefined;
   /** Lines whose first picture came too late, or that said nothing for 25 seconds. Rules 12 and 16: such a line is given up, so the page heard nothing of what came after. */
   const over = new Set<number>();
@@ -42,7 +44,8 @@ export function history(log: readonly Log[], id: string) {
     const higher = (r: number) => { if (r > rights) { if (rights) { weak.push(i); confirmed = -Infinity; refusedAt = i; } rights = r; } };
     // Another shop has other rights.
     const of = l.t === 'msg' ? l.e.shopId : l.t === 'answer' ? l.job.shopId : undefined;
-    if (of && of !== shop) { shop = of; rights = 0; confirmed = -Infinity; }
+    if (of && past.has(of)) return;
+    if (of && of !== shop) { past.add(shop); shop = of; rights = 0; confirmed = -Infinity; }
     if (l.t === 'msg' && l.e.t === 'snapshot' && openLine !== l.line && l.at - (l.born ?? l.at) >= 8.5 * S) over.add(l.line);
     if (l.t === 'msg' && l.line && l.at - (spoke.get(l.line) ?? l.at) >= 25 * S) { over.add(l.line); weak.push(i); if (openLine === l.line) openLine = undefined; }
     if (l.t === 'msg') spoke.set(l.line, l.at);

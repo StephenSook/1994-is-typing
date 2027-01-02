@@ -127,6 +127,8 @@ it.each(seeds)('walk %i', async (seed) => {
       await w.pass(24000 + r() * 4000, look, 250);
       for (let i = Math.floor(r() * 5); i > 0; i--) w.plan.push({ name: 'add_job', status: 503 });
       await w.pass(r() * 50000, look, 250);
+      // It had its chance. Later the shop would forget an entry that nobody asks about any more.
+      waits = false;
     }],
     [3, 'the shop loses an entry', async () => {
       const { page, mine } = w.tab.now.get();

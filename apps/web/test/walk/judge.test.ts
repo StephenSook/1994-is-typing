@@ -1,6 +1,6 @@
 // The judge of the walks is judged too: a log that no good page can have, written by hand.
 import { expect, it } from 'vitest';
-import { unasked, wrong } from './judge';
+import { history, unasked, wrong } from './judge';
 import type { Log, Wild } from './world';
 
 it.each([[20, undefined], [40, 'saved without a line']])('a line says something again after %i silent seconds, and plain Saved stands there: %s', (silent, says) => {
@@ -43,4 +43,11 @@ it.each([
     { t: 'answer', n: 1, at: born + 40000, asked: born, id, job: { id, shopId: 's', kind: 'add', state: 'saved', stateVersion: 4, rightsVersion: 1 } },
   ];
   expect(unasked(log, { id, sent: left > 40000 ? 5 : 4, at: born + left }, yeses)).toBe(fault);
+});
+
+it('a slow answer of a shop that is over says nothing about the one that came after it', () => {
+  const at = Date.now() - 5000;
+  const picture = (line: number, shopId: string, when: number): Log => ({ t: 'msg', at: when, line, born: when - 100, gap: false, e: { t: 'snapshot', shopId, rightsVersion: 1, jobs: [] } });
+  const log: Log[] = [picture(1, 'old', at), picture(2, 'new', at + 1000), { t: 'msg', at: at + 2000, line: 0, sent: 0, gap: false, e: { t: 'job', id: 'a', shopId: 'old', state: 'waiting', stateVersion: 1, rightsVersion: 5 } }];
+  expect(history(log, 'a')).toMatchObject({ confirmed: at + 1000, version: 0, heard: [] });
 });
