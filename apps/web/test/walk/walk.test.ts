@@ -1,6 +1,6 @@
 // Random walks over the real page, judged by judge.ts. WALKS and WALK_SEED in the environment choose others, or one again.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { doubles, history, wrong } from './judge';
+import { doubles, history, unasked, wrong } from './judge';
 import { unuse, use, world, type Shop, type Wild } from './world';
 
 beforeEach(use);
@@ -19,6 +19,9 @@ it.each(seeds)('walk %i', async (seed) => {
   let forgot = false;
   /** Entries that a shop lost without a word, each with the shop that lost it. Only a yes of a person brings one back. */
   const lost = new Map<string, Shop>();
+  /** Where in the log a person said yes to the question if it may be typed twice. */
+  const yeses = new Map<string, number[]>();
+  let born = 0;
   /** Without room a phone cannot write down that an entry was lost, so then an earlier yes can go on after a reload. */
   let wasFull = false;
   /** Each fault once, with the steps before it. */
@@ -54,6 +57,7 @@ it.each(seeds)('walk %i', async (seed) => {
       if (draft.newer || Object.keys(draft.row?.values ?? {}).length) note('a record without the right');
     }
     for (const [id, shop] of lost) if (shop.jobs.has(id)) { lost.delete(id); if (!wasFull) note('a lost entry is there again, and nobody said yes'); }
+    for (; born < w.births.length; born++) { const b = w.births[born]!; if (!wasFull && unasked(w.log, b, yeses.get(b.id) ?? [])) note('an entry that the page had heard of went again without a yes'); }
     for (const shop of w.shops.values()) for (const d of doubles(shop, names)) note(d);
   };
   /** The person looked, wants it again, and says yes to the question if it may be typed twice. */
@@ -63,6 +67,7 @@ it.each(seeds)('walk %i', async (seed) => {
     if (!offered()) return;
     await w.does(() => w.tab.phone.note('missing')); await w.does(() => w.tab.phone.tryAgain()); await w.pass(1500, look, 250);
     if (!w.tab.phone.twice || !offered()) return;
+    yeses.set(id, [...yeses.get(id) ?? [], w.log.length]);
     lost.delete(id); await w.does(() => w.tab.phone.sendTwice()); await w.pass(1500, look, 250);
   };
   const acts: [number, string, () => Promise<unknown>][] = [
@@ -101,6 +106,27 @@ it.each(seeds)('walk %i', async (seed) => {
       if (said && shop.jobs.has(j.id)) note('a forgotten entry went again without a yes');
       if (r() < 0.5) return;
       await yes(j.id);
+    }],
+    [2, 'the shop took it, forgot it, and says so late', async () => {
+      if (!w.shop || w.tab.now.get().link === 'ended') return;
+      // The line says nothing of it, so the slow answer is the first word.
+      if (r() < 0.8 && w.tab.socket) w.tab.socket.mute = true;
+      const name = r() < 0.6 ? 'add_job' : 'read_job';
+      w.plan.unshift(...(name === 'read_job' ? [{ name: 'add_job', lost: true }] : []), { name, ms: 26000 + r() * 40000 });
+      const went = Math.floor(r() * 4);
+      let waits = true;
+      w.answer = (called, a) => {
+        const j = called === name && waits ? w.shop?.jobs.get((a.data as Wild)?.id) : undefined;
+        if (!j || !names.at(-1) || j.values.name !== names.at(-1)) return a;
+        waits = false; forgot = true;
+        for (let i = 0; i < went; i++) w.step(w.shop, j, undefined, true);
+        w.shop.jobs.delete(j.id);
+        return { ...a, data: { ...(a.data as Wild), state: j.state, stateVersion: j.v, queuePosition: j.state === 'waiting' ? 0 : undefined, receipt: j.state === 'saved' ? j.receipt : undefined } };
+      };
+      await save();
+      await w.pass(24000 + r() * 4000, look, 250);
+      for (let i = Math.floor(r() * 5); i > 0; i--) w.plan.push({ name: 'add_job', status: 503 });
+      await w.pass(r() * 50000, look, 250);
     }],
     [3, 'the shop loses an entry', async () => {
       const { page, mine } = w.tab.now.get();

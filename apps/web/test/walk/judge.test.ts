@@ -1,6 +1,6 @@
 // The judge of the walks is judged too: a log that no good page can have, written by hand.
 import { expect, it } from 'vitest';
-import { wrong } from './judge';
+import { unasked, wrong } from './judge';
 import type { Log, Wild } from './world';
 
 it.each([[20, undefined], [40, 'saved without a line']])('a line says something again after %i silent seconds, and plain Saved stands there: %s', (silent, says) => {
@@ -28,4 +28,19 @@ it.each(['a question', 'a sending'])('the shop has no such entry, and then the a
     ask(3, 32000), answer(3, 32000, 32100, job('saved', 4)), { t: 'msg', at: born + 41000, line: 1, born: born + 29900, gap: false, e: { t: 'here' } },
   ];
   expect(wrong(log, id, { key: 'saved' })).toBe(undefined);
+});
+
+it.each([
+  ['it left after the old answer', 45000, [], true],
+  ['it left before the old answer came', 30000, [], false],
+  ['a person said yes after that', 45000, [5], false],
+  ['the yes was before that, and nobody had heard of it then', 45000, [3], true],
+])('the shop said that it has no such entry, an old answer said that it had it, and the entry went again: %s', (_, left, yeses, fault) => {
+  const [id, born] = ['a', Date.now() - 60000];
+  const log: Log[] = [
+    { t: 'ask', n: 1, at: born, id }, { t: 'ask', n: 2, at: born + 26000, id }, { t: 'none', n: 2, at: born + 26100, asked: born + 26000, id },
+    { t: 'offline', at: born + 28000 },
+    { t: 'answer', n: 1, at: born + 40000, asked: born, id, job: { id, shopId: 's', kind: 'add', state: 'saved', stateVersion: 4, rightsVersion: 1 } },
+  ];
+  expect(unasked(log, { id, sent: left > 40000 ? 5 : 4, at: born + left }, yeses)).toBe(fault);
 });
