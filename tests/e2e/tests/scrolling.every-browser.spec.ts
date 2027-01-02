@@ -129,7 +129,8 @@ for (const [width, height, scale] of [[768,720,100],[844,390,100],[390,844,100],
   await page.evaluate(() => { Reflect.deleteProperty(document, 'visibilityState'); document.dispatchEvent(new Event('visibilitychange')); });
   await shop.save.evaluate(el => el.addEventListener('click', () => scrollTo(0, 0), { once: true }));
   await shop.save.click();
-  await expect(shop.answer).toHaveText('Saved');
+  await expect(shop.answer.locator('.answer-title')).toHaveText('Saved');
+  await expect(page.locator('.answer-line')).toHaveText("Found in the shop's file. 1 new row. 22 old rows the same.");
   await settle(page);
   const measure = () => page.locator('.answer-title').evaluate(el => {
     const range = document.createRange();
@@ -215,7 +216,10 @@ test('a repeated result after reconnect is not another reveal', async ({ page, s
       scroll.call(this, options);
     };
   });
+  await shop.set({ hold: true });
   await shop.save.click();
+  await page.locator('.answer[data-key=checking]').waitFor();
+  await shop.set({ hold: false });
   await page.locator('.checks-open').waitFor();
   const received = page.waitForEvent('websocket').then(socket => socket.waitForEvent('framereceived', event => String(event.payload).includes('"t":"keyboard"')));
   await shop.act('drop');
@@ -224,7 +228,9 @@ test('a repeated result after reconnect is not another reveal', async ({ page, s
   await settle(page);
   for (const state of ['checking', 'saved', 'unsure', 'checking', 'unsure']) {
     await snapshot(page, state);
-    await page.locator('.answer[data-key=' + state + ']').waitFor();
+    // A previously proved job whose proof went away says Checking again.
+    const expected = state === 'checking' ? 'refreshing' : state;
+    await page.locator('.answer[data-key=' + expected + ']').waitFor();
   }
   expect(await page.locator('body').getAttribute('data-reveals')).toBe('saved unsure ');
 });

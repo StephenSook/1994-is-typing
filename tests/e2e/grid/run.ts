@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, renameSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
-import { JobState, LiveEvent, WakeAnswer } from '@1994/contract';
+import { JobAnswer, JobState, LiveEvent, WakeAnswer } from '@1994/contract';
 import { pressKeys, take } from './keyboard.ts';
 import { manifest } from './manifest.ts';
 import { door, doors, cuts, power } from './gate.ts';
@@ -41,7 +41,15 @@ export const plans = [...initialPlans, ...languages.flatMap(lang => [
 
 type Job = Extract<LiveEvent, { t: 'job' }> & { state: 'saved' };
 type Wire = Window & { live: WebSocket; seq: number; saved: Job };
+const current = new WeakMap<Page, JobAnswer>();
 export async function enter(page: Page) {
+  // A snapshot cannot prove a save. Answer the matching read with the same
+  // version and the stand-in's original receipt, only for the replayed job.
+  await page.route('**/rpc/read_job', async route => {
+    const answer = current.get(page);
+    if (!answer || route.request().postDataJSON().job_id !== answer.id) return route.fallback();
+    await route.fulfill({ json: answer });
+  });
   // Keep the server's real checked receipt. Replay independent snapshots of the same
   // submission on its live socket, so even short states last through an axe scan.
   await page.addInitScript(() => {
@@ -92,6 +100,9 @@ export async function snapshot(page: Page, state: string) {
       queuePosition: job === 'waiting' ? 1 : undefined, receipt: job === 'saved' ? receipt : undefined,
       reason: job === 'refused' ? 'CODIGO JA CADASTRADO' : undefined }],
   })];
+  const snapshot = events[0]!;
+  if (snapshot.t !== 'snapshot') throw Error('Expected a snapshot');
+  current.set(page, JobAnswer.parse({ shopId, rightsVersion: snapshot.rightsVersion, ...snapshot.jobs[0] }));
   events.push(LiveEvent.parse({ t: 'keyboard', shopId, fence, seq: seq + 2, mine: false,
     ...(state === 'keyboard_taken' ? { holder: 'person', until: new Date(Date.now() + 60000).toISOString() } : { holder: 'driver' }) }));
   if (state.startsWith('box_')) events.push(LiveEvent.parse({
