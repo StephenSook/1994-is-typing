@@ -127,8 +127,9 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
         val line = stores(shopId).steps()
         val failed = stores(shopId).failed()
         val waiting = strictly("waiting").filter { it.shopId == shopId && it.id !in line }
-        // Also a wish to take something back, or to insist on it, whose answer got lost. It stands only among the last entries.
-        val wishes = strictly("mine").count { m -> m.shopId == shopId && !m.known && m.id !in line && waiting.none { it.id == m.id } && failed.none { it.id == m.id } }
+        // Also a wish to take something back, or to insist on it, whose answer got lost, and an entry that waits for a yes and of which the shop never said
+        // more than that it has no such number. They stand only among the last entries.
+        val wishes = strictly("mine").count { m -> m.shopId == shopId && m.facts.let { it == null || it.gone && it.state == null } && m.id !in line && waiting.none { it.id == m.id } && failed.none { it.id == m.id } }
         return Stake(waiting.size + line.count { !it.value.wentOut }, line.count { it.value.wentOut } + wishes, failed.size)
     }
     /** What goes with "delete everything": also the entries that no shop has yet. */

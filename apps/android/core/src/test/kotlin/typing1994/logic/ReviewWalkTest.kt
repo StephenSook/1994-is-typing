@@ -304,6 +304,8 @@ class ReviewWalkTest {
         var online = true
         var open = true
         var keep = MemoryKeep()
+        /** What was on its way when the app was closed. Only of these the phone may ask if they go, because this shop never loses an entry. */
+        val earlier = mutableSetOf<String>()
         val lives get() = scope
         lateinit var scope: CoroutineScope
         lateinit var line: Line
@@ -330,6 +332,7 @@ class ReviewWalkTest {
             dead = true; scope.cancel(); wires.forEach { it.closed = true }
             lineOpen = null; softAll(); confirmed = null; over = false
             keep = MemoryKeep().also { k -> k.all += at.all; at.lines.forEach { (id, x) -> k.lines[id] = x.copy(k) } }
+            for (x in keep.lines.values) earlier += x.steps().filterValues { !it.maySend }.keys
             log("PHONE starts again")
             // What was known only in memory is lost, and "Saved at" stays true by its time. So the judge goes on from what stands on the disk.
             open = true
@@ -423,7 +426,12 @@ class ReviewWalkTest {
             w.wires.forEach { it.silent = false }
             w.log("ALL IS WELL")
             w.line.setOnline(true); w.line.look(); w.line.inFront(true)
-            repeat(200) { advanceTimeBy(1_500); turn("the end") }
+            repeat(100) { advanceTimeBy(1_500); turn("the end") }
+            for (id in posted.keys) if (!w.over && w.now.isForgotten(id)) {
+                if (id !in w.earlier || id in w.rows) w.wrong("${id.take(4)} waits for a yes that nobody needs")
+                seen("sent by an earlier run, and goes with a yes"); w.scope.launch { w.line.sendAgain(id) }
+            }
+            repeat(100) { advanceTimeBy(1_500); turn("the end") }
             for ((id, at) in posted) {
                 if (w.over || at.second != w.shop) continue
                 val m = w.now.mine.find { it.id == id } ?: w.wrong("${id.take(4)} is in no list")

@@ -454,6 +454,24 @@ class SameTest {
         assertTrue("the control: $orders", orders > 0)
     }
     private fun Line.tryAgainQuietly(scope: TestScope) { scope.backgroundScope.launch { try { ask(entry().id) } catch (_: Exception) { } } }
+
+    @Test fun `an entry that an earlier run sent asks first when the shop has no such number`() = runTest {
+        server()
+        answers["add_job"] = { throw OFFLINE }
+        answers["read_job"] = { throw OFFLINE }
+        line().run { look(); settle(); post(entry()); settle(); close() }
+        assertEquals("the control: it went out", 1, asked.count { it == "add_job" })
+        server()
+        val line = line()
+        line.look(); settle(600_000)
+        assertEquals("nobody said yes", 1, asked.count { it == "add_job" })
+        assertTrue(line.news.value.isForgotten(entry().id))
+        assertEquals("whoever deletes everything reads that it got no answer", Stake(unknown = 1), line.news.value.stake)
+        line.sendAgain(entry().id); settle()
+        assertEquals("the control: with a yes it goes", 2, asked.count { it == "add_job" })
+        line.close()
+    }
+
     // ---------- while everything is deleted ----------
 
     /** The network comes back, or the work in the background starts, while the server is still asked to end the shop. */

@@ -106,8 +106,6 @@ class ReviewForgetWalkTest {
         /** The shop once had these, and it has not taken them again. So the person is asked first (rule 18). */
         private val asksFirst = mutableSetOf<String>()
         private val againAt = mutableMapOf<String, Int>()
-        /** The disk had no room once, so the phone could not write down that the shop forgot an entry. Only then a restart may lose that. */
-        var wasFull = false
         /** The shop comes back from an older copy, so its line breaks too. */
         fun forget() {
             val r = rows.values.filter { shopOf[it.id] == shop && it.kind == JobKind.Add }.randomOrNull(rnd) ?: return
@@ -371,7 +369,7 @@ class ReviewForgetWalkTest {
             open = true
             strongAll++ // no answer of the life before counts
             boot()
-            for (m in now.mine) { val f = m.facts; if (wasFull && f?.gone != true) asksFirst -= m.id; version[m.id] = f?.version ?: 0; states -= m.id; torn -= m.id; f?.state?.let { states[m.id] = mutableSetOf(it) }
+            for (m in now.mine) { val f = m.facts; version[m.id] = f?.version ?: 0; states -= m.id; torn -= m.id; f?.state?.let { states[m.id] = mutableSetOf(it) }
                 proofs -= m.id
                 if (f?.proven != null) proofs[m.id] = all[m.id]?.find { it.wall == f.proven && it.state == f.state && it.version == f.version } ?: wrong("${m.id.take(4)} has a proof on the disk that nobody gave") }
             known = now.rights
@@ -445,7 +443,7 @@ class ReviewForgetWalkTest {
                     in 64..67 -> w.now.mine.filter { w.now.said(it.id).let { s -> s.status.say == Say.Saved && s.before == null } && it.kind == JobKind.Add }.randomOrNull(rnd)?.let { m -> w.log("PERSON takes back ${m.id.take(4)}"); w.scope.launch { try { w.line.previewUndo(m.id)?.let { w.line.undo(it) } } catch (_: Exception) { } } }
                     in 68..69 -> { w.scope.launch { try { w.line.find("ann") } catch (_: Exception) { } } }
                     in 70..71 -> { val at = w.keep; runCurrent(); w.die(at) }
-                    72 -> { w.keep.full = true; w.wasFull = true; w.log("the disk is full"); lost = true }
+                    72 -> { w.keep.full = true; w.log("the disk is full"); lost = true }
                     73 -> if (seed % 4 == 0) { w.ended = if (rnd.nextBoolean()) 401 else 410; w.log("SHOP ends ${w.ended}") }
                     74, 75 -> w.forget()
                     in 76..78 -> posted.keys.forEach { w.sendsAgain(it) }

@@ -319,9 +319,11 @@ public actor Storage {
     let out = "checking <> \(Step.new.rawValue)"
     return Stake(
       never: try count("SELECT count(*) FROM unsent WHERE shop = ?") + count("SELECT count(*) FROM line WHERE shop = ? AND NOT \(out)"),
-      // Also a wish to take something back, or to insist on it, whose answer got lost. It stands only among the last entries.
+      // Also a wish to take something back, or to insist on it, whose answer got lost, and an entry that waits for a yes and of which the shop never
+      // said more than that it has no such number. They stand only among the last entries.
       unknown: try count("SELECT count(*) FROM line WHERE shop = ? AND \(out)") + count("""
-        SELECT count(*) FROM mine WHERE shop = ? AND CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.facts') IS NULL ELSE 0 END
+        SELECT count(*) FROM mine WHERE shop = ? AND CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.facts') IS NULL
+            OR (json_extract(CAST(entry AS TEXT), '$.facts.gone') AND json_extract(CAST(entry AS TEXT), '$.facts.state') IS NULL) ELSE 0 END
           AND id NOT IN (SELECT id FROM unsent) AND NOT EXISTS (SELECT 1 FROM line WHERE \(Self.number) = mine.id) AND NOT EXISTS (SELECT 1 FROM failed WHERE failed.id = mine.id)
         """),
       refused: try count("SELECT count(*) FROM failed WHERE shop = ?"))

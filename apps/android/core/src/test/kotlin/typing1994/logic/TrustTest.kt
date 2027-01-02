@@ -349,7 +349,12 @@ class TrustTest : TwoShops() {
             val later = Servers().also { l -> stop.given.forEach { (_, j) -> l.jobs[j.id] = JobInSnapshot(j.id, j.kind, JobState.Waiting, 1, queuePosition = 0) } }
             val next = Phone(this, later, stop)
             // Long enough to ask the shop about it first, and then to send it.
+            val step = next.lines.values.firstNotNullOfOrNull { it.steps()[entry().id] }
             next.line.look(); settle(5000)
+            // One that was on its way, and that the shop does not have, goes only after the person's yes. One that never went out goes by itself.
+            val asks = next.line.news.value.isForgotten(entry().id)
+            assertEquals("write $n, $step", step?.maySend == false && entry().id !in stop.given.map { it.second.id }, asks)
+            if (asks) { assertEquals(listOf<String>(), later.shopsOf(entry().id)); next.line.sendAgain(entry().id); settle(5000) }
             assertEquals("write $n", listOf(entry().id), next.now.mine.map { it.id })
             assertEquals("write $n", 0, next.now.unanswered)
             assertEquals("write $n: always the same words", 1, (stop.given + later.given).map { it.second }.distinct().size)

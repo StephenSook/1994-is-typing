@@ -638,7 +638,7 @@ class Line(
         // Looked at in the moment in which it goes: an old answer can have come since this line took it.
         fun mayGoAgain(id: String) = check(!state.value.isForgotten(id)) { "The person is asked first" }
         val line = Outbox(
-            Delivery(at.shopId, { job -> isNow(); send { mayGoAgain(job.id); client.addJob(job) } }, { id, _ -> isNow(); question(id) }), stores(at.shopId), scope, mayGoOut, disk,
+            Delivery(at.shopId, { job -> isNow(); send { mayGoAgain(job.id); sentNow += job.id; client.addJob(job) } }, { id, _ -> isNow(); if (id !in sentNow) book.wentOutBefore(id); question(id) }), stores(at.shopId), scope, mayGoOut, disk,
             onChange = { _, _ -> refresh() }, onError = onError, onTaken = { n, id, answer -> session.finish(at.shopId, n, id, answer.id) },
         )
         outbox = line
@@ -868,6 +868,9 @@ class Line(
      * that it arrived by now.
      */
     private val lost = mutableSetOf<String>()
+    /** What went out since the app was started. Of any other one the phone can have heard more than it could write down. */
+    private val sentNow = mutableSetOf<String>()
+    /**
      * An answer to something from before the shop said that it has no such number. The person is asked then, also one who was asked before.
      * An undo takes nothing back twice.
      */

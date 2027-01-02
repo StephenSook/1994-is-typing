@@ -134,6 +134,8 @@ class Book(
     var operations = operations; private set
     var order = order; private set
     private var calls: Map<Int, Call> = emptyMap()
+    /** Sent by an earlier run of the app, see wentOutBefore. */
+    private var before = emptySet<String>()
     private var wireBegan = 0
     /** Since when nobody may ask: no network, or the app is away. The waits stand still (rule 10). */
     private var rests: Long? = null
@@ -289,7 +291,7 @@ class Book(
         }
         if (job == null) {
             if (call.late || call.over || call.isOver(time)) { cameLate(id, time); return Meaning.Late }
-            val knew = all.getValue(id).facts.let { it.version > 0 || it.gone }
+            val knew = all.getValue(id).facts.let { it.version > 0 || it.gone } || id in before
             // What was asked before this says nothing about the entry any more.
             dropCalls(id)
             change(id) { one ->
@@ -361,7 +363,12 @@ class Book(
      * The person says that an entry which the shop forgot goes once more, under its number. Its versions begin at 1 again, so nothing that was
      * heard before counts. What was asked since the shop said that it has no such number can be true, so its answer counts as a late one (rule 18).
      */
-    fun forgets(id: String) { calls { if (it.id == id) it.copy(over = true) else it }; all = all - id }
+    fun forgets(id: String) { calls { if (it.id == id) it.copy(over = true) else it }; all = all - id; before -= id }
+    /**
+     * An earlier run of the app sent it. That one can have heard that the shop has it and lost the word, because the phone was full when it was
+     * closed. So when the shop has no such number, the person is asked (rule 18).
+     */
+    fun wentOutBefore(id: String) { before += id }
     /**
      * The answer to something from before the shop said that it has no such number. It says nothing about the state and proves nothing. But the
      * shop once had the entry, so as long as it has not taken it again, the entry is a forgotten one and the person is asked (rule 18).

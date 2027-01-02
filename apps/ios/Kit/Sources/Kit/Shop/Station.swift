@@ -600,10 +600,12 @@ public struct Found: Sendable, Equatable, Identifiable {
                         guard session == self.session else { throw Misuse.closed }
                         return try await send {
                           guard !self.isForgotten(job.job.id) else { throw Misuse.closed }
+                          self.sentNow.insert(job.job.id)
                           return try await backend.addJob(job)
                         }
                       }, read: { [weak self] id, _ in
                         guard let self, session == self.session else { throw Misuse.closed }
+                        if !sentNow.contains(id) { book.wentOutBefore(id) }
                         return try await question(id)
                       },
                       onChange: { [weak self] _, _ in Task { await self?.reread() } }, onError: { [weak self] in self?.onError($0) })
@@ -1017,6 +1019,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     lost.insert(id)
     book.had(id, clock.steady(), clock.now())
   }
+  /// What the shop had once and did not know later. Of any other entry nobody knows that it was there before, and then a picture that names it
+  /// says that it arrived by now.
+  @ObservationIgnored private var lost: Set<String> = []
+  /// What went out since the app was started. Of any other one the phone can have heard more than it could write down.
+  @ObservationIgnored private var sentNow: Set<String> = []
   /// They begin anew, and the disk does not know it yet. So what it says of them is from the time before.
   @ObservationIgnored private var beginning: Set<String> = []
   /// Nothing that was heard of this number counts any more. Whoever calls it takes the number out of `beginning` when the disk knows.
