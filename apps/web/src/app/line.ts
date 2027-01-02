@@ -144,6 +144,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const good = undisturbed && same && !right.since(asked) && job.stateVersion >= versionOf(id);
       if (!over && same) confirm(asked);
       weigh(job, at, !good);
+      // Nobody waits for it any more, and it can be from before the last answer. So the shop is asked again: rule 9.
+      if (over) questions.must(id);
       return { job, good };
     });
     return inTime(going, () => { over = true; });
