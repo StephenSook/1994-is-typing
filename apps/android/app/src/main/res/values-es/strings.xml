@@ -133,8 +133,8 @@
     </plurals>
     <string name="read_back">Leído de nuevo en pantalla</string>
     <string name="receipt">Comprobante</string>
-    <string name="recordGone">Este registro ya no está en el libro.</string>
     <string name="refreshing">Comprobando de nuevo</string>
+    <string name="recordGone">Este registro ya no está en el libro.</string>
     <string name="refused">El programa antiguo lo rechazó ⁨(The old program said no)⁩</string>
     <string name="required">Completa %1$s.</string>
     <string name="restore">Copia restaurada.</string>

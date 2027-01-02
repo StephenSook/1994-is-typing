@@ -135,8 +135,8 @@
     </plurals>
     <string name="read_back">Прочитано с экрана</string>
     <string name="receipt">Квитанция</string>
-    <string name="recordGone">Этой записи больше нет в книге.</string>
     <string name="refreshing">Проверяем ещё раз</string>
+    <string name="recordGone">Этой записи больше нет в книге.</string>
     <string name="refused">Старая программа отказала ⁨(The old program said no)⁩</string>
     <string name="required">Заполните поле %1$s.</string>
     <string name="restore">Копия восстановлена.</string>

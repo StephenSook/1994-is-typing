@@ -181,7 +181,7 @@ struct FootNote: View {
           switch notes[i] {
           case .why(let why): reason(why)
           case .line: state
-          case .trouble(let trouble): Trouble(trouble: trouble)
+          case .trouble(let trouble): Trouble(trouble: trouble, centred: true)
           }
         }
       }
@@ -194,13 +194,13 @@ struct FootNote: View {
         line(Words.droppedHint, nil, Paint.warn)
         Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(QuietButton())
       }
-    case .elsewhere: Trouble(trouble: .elsewhere)
-    case .unread(let trouble): if let trouble { Trouble(trouble: trouble) } else { line(Words.moment) }
+    case .elsewhere: Trouble(trouble: .elsewhere, centred: true)
     case .gone:
       VStack(spacing: 2) {
         line(Words.recordGone, nil, Paint.warn)
         Button(Words.buttonAnother) { form.asNew() }.buttonStyle(QuietButton()).accessibilityIdentifier("as-new")
       }
+    case .unread(let trouble): if let trouble { Trouble(trouble: trouble, centred: true) } else { line(Words.moment) }
     case .doubt:
       VStack(spacing: 2) {
         line(Words.twiceAsk, nil, Paint.warn)

@@ -131,8 +131,8 @@
     </plurals>
     <string name="read_back">A képernyőről visszaolvasva</string>
     <string name="receipt">Bizonylat</string>
-    <string name="recordGone">Ez a rekord már nincs a könyvben.</string>
     <string name="refreshing">Újabb ellenőrzés</string>
+    <string name="recordGone">Ez a rekord már nincs a könyvben.</string>
     <string name="refused">A régi program elutasította ⁨(The old program said no)⁩</string>
     <string name="required">Töltse ki ezt a mezőt: %1$s.</string>
     <string name="restore">Másolat visszaállítva.</string>

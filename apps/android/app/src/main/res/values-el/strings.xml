@@ -131,8 +131,8 @@
     </plurals>
     <string name="read_back">Διαβάστηκε ξανά στην οθόνη</string>
     <string name="receipt">Απόδειξη</string>
-    <string name="recordGone">Αυτή η εγγραφή δεν είναι πια στο βιβλίο.</string>
     <string name="refreshing">Νέος έλεγχος</string>
+    <string name="recordGone">Αυτή η εγγραφή δεν είναι πια στο βιβλίο.</string>
     <string name="refused">Το παλιό πρόγραμμα αρνήθηκε ⁨(The old program said no)⁩</string>
     <string name="required">Συμπληρώστε το πεδίο %1$s.</string>
     <string name="restore">Το αντίγραφο επανήλθε.</string>

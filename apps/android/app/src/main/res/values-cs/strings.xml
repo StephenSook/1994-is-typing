@@ -135,8 +135,8 @@
     </plurals>
     <string name="read_back">Přečteno z obrazovky</string>
     <string name="receipt">Potvrzení</string>
-    <string name="recordGone">Tento záznam už v knize není.</string>
     <string name="refreshing">Opětovná kontrola</string>
+    <string name="recordGone">Tento záznam už v knize není.</string>
     <string name="refused">Starý program záznam odmítl ⁨(The old program said no)⁩</string>
     <string name="required">Vyplňte pole %1$s.</string>
     <string name="restore">Kopie obnovena.</string>

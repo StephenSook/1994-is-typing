@@ -131,8 +131,8 @@
     </plurals>
     <string name="read_back">Teruggelezen op het scherm</string>
     <string name="receipt">Bon</string>
-    <string name="recordGone">Dit record staat niet meer in het boek.</string>
     <string name="refreshing">Opnieuw controleren</string>
+    <string name="recordGone">Dit record staat niet meer in het boek.</string>
     <string name="refused">Het oude programma weigerde ⁨(The old program said no)⁩</string>
     <string name="required">Vul %1$s in.</string>
     <string name="restore">Kopie hersteld.</string>

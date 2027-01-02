@@ -133,8 +133,8 @@
     </plurals>
     <string name="read_back">Прочитано са екрана</string>
     <string name="receipt">Потврда</string>
-    <string name="recordGone">Овог записа више нема у књизи.</string>
     <string name="refreshing">Поновна провера</string>
+    <string name="recordGone">Овог записа више нема у књизи.</string>
     <string name="refused">Стари програм је одбио унос ⁨(The old program said no)⁩</string>
     <string name="required">Попуните поље %1$s.</string>
     <string name="restore">Копија је враћена.</string>

@@ -131,8 +131,8 @@
     </plurals>
     <string name="read_back">از روی صفحه خوانده شد</string>
     <string name="receipt">رسید</string>
-    <string name="recordGone">این رکورد دیگر در دفتر نیست.</string>
     <string name="refreshing">بررسی دوباره</string>
+    <string name="recordGone">این رکورد دیگر در دفتر نیست.</string>
     <string name="refused">برنامه قدیمی نپذیرفت ⁨(The old program said no)⁩</string>
     <string name="required">%1$s را پر کنید.</string>
     <string name="restore">نسخه بازیابی شد.</string>
