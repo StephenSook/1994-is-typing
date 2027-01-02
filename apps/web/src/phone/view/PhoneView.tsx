@@ -186,11 +186,11 @@ function OpenForm({ phone, onLanguage, children }: Props & { children: ReactNode
       <button type="button" className="ph-more" aria-expanded={!!open} onClick={() => setOpen(open ? undefined : later ? 'ready' : 'late')}>
         <span>{t('buttonMore')}{filled > 0 && <b>{number(filled)}</b>}</span>
       </button>
+      {open === 'late' && children}
       {open && later && <later.Extras phone={phone} onLanguage={onLanguage} />}
       {open !== 'late' && children}
     </>
   );
-      {open === 'late' && children}
 }
 
 /** Next on the phone's keyboard, and Enter, go to the next box. In the last one they save. */
