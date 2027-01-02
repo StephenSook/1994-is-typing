@@ -5,6 +5,7 @@ package typing1994.logic
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -387,5 +388,24 @@ class ConfirmTest : TwoShops() {
         gate.complete(Unit); settle(100)
         assertEquals(Say.Waiting to 1L, phone.says(one.id) to phone.now.entries.facts(one.id)?.version)
         phone.kill()
+    }
+
+    /** The shop refuses the entry, and at the same moment the door says no as well. The refusal on the disk has to reach the list. */
+    @Test fun `a refusal and a no of the door at the same moment`() = runTest {
+        for (late in 0L..60) {
+            val at = Servers()
+            val phone = phone(at)
+            phone.snapshot()
+            at.instead["door"] = { delay(100); Reply(403, "{}") }
+            at.instead["add_job"] = { delay(70 + late); Reply(403, "{}") }
+            phone.wires.last().ears.gone()
+            settle(1_000)
+            val one = entry(UUID.randomUUID().toString())
+            phone.line.post(one)
+            settle(40_000)
+            assertEquals("$late, the control: both said no", listOf(1, false), listOf(at.given.size, phone.now.mayShow))
+            assertEquals("$late", Say.Dropped, phone.says(one.id))
+            phone.kill()
+        }
     }
 }

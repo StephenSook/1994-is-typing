@@ -665,13 +665,19 @@ public struct Found: Sendable, Equatable, Identifiable {
     return try CloudJob(Job(id: entry.id, deviceId: try device.kept(), shopId: shopId, placeVersion: Self.firstPlace, place: .cloud, ask: entry.row.map { .edit(what, $0) } ?? .add(what)))
   }
 
-  /// All lists from the disk at one moment, unless something was taken away while they were read.
+  /// All lists from the disk at one moment, and never one from before something was taken away.
   private func reread() async {
-    let (turn, life) = (turn, life)
+    var turn = turn
+    let life = life
     do {
-      let kept = try await storage.all(shop: shop?.shopId)
+      var kept = try await storage.all(shop: shop?.shopId)
+      // Values had to go while the list was read, so this one can still have them. But nobody else reads it again.
+      while turn != self.turn, life == self.life {
+        turn = self.turn
+        kept = try await storage.all(shop: shop?.shopId)
+      }
       // Two reads can come back in another order than they were made.
-      guard turn == self.turn, life == self.life, kept.moment > readAt else { return }
+      guard life == self.life, kept.moment > readAt else { return }
       readAt = kept.moment
       if let shop, book.shopId == shop.shopId {
         let now = clock.steady()
