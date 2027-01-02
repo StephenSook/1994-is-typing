@@ -68,7 +68,9 @@ if __name__ == "__main__":
     # python3 learn/fetch.py <shared folder> <name inside it> <new folder>
     import sys
 
+    from out import PLAIN
+
     try:
         fetch(*sys.argv[1:4])
     except Untrusted as e:
-        sys.exit(f"refused: the program left {e}")
+        PLAIN.stop(f"refused: the program left {e}")

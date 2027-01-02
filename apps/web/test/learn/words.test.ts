@@ -1,11 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
-import { readTried } from '../../src/learn/build';
-import { Others } from '../../src/learn/Others';
 import { say } from '../../src/learn/words';
 import { en, type Key } from '../../src/learn/words/en';
 import { languages } from '../../src/words';
@@ -27,22 +21,20 @@ it('every language of the site has every line, with the same places for words', 
   expect(say('en', en).draft).toBe(false);
 });
 
-it('shows every program that was tried, the failed one too, with the numbers of the result file', () => {
-  const file = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../../docs/results/finder.json'), 'utf8')) as { product: { program: string }[]; evaluation: { program: string }[] };
-  const tried = readTried();
-  expect(tried.map((t) => t.id).sort()).toEqual([...new Set([...file.product, ...file.evaluation].map((p) => p.program)), 'chessclubdb'].sort());
-  expect(tried.find((t) => t.id === 'signa')).toMatchObject({ learned: false, test: null, unseen: null, bytes: [93, 158], boxes: [9, 11] });
-  expect(tried.find((t) => t.id === 'sccv')).toMatchObject({ learned: true, test: [5, 5], unseen: [5, 5], bytes: [178, 178], person: { keys: 1 } });
-  // The sealed one stands in a file of its own.
-  expect(tried.find((t) => t.sealed)).toEqual({ id: 'chessclubdb', name: 'ChessClubDB', year: 1989, home: 'https://github.com/smakonin/ChessClubDB', learned: false, sealed: true, test: null, unseen: null, bytes: null, boxes: [6, 6], person: { keys: 4, answers: 1, texts: 0, layout: false } });
-});
+/** The words of before, and the same claim in each language. A person who reads this page must not take a draft for a finished map. */
+const LEARNED = { en: 'learn', ar: 'علم', bg: 'изуч|още учи|науч', cs: 'učí|učen|aučeno', de: 'lernt', el: 'μαθαίν|μαθε', es: 'aprend', fa: 'یاد', fr: 'appren|appris', he: 'לומד|נלמד', hi: 'सीख', hu: 'tanul', it: 'impar', nl: 'leert|leren|eleerd', pl: 'uczy|pozna', 'pt-BR': 'aprend', ru: 'изуч|учит', sr: 'науч|учењ|учав', tr: 'öğren', uk: 'вивч|вчит' };
 
-it('says "every check passed" only where the record of the bad row says so in full', () => {
-  // Red before: every card of a learned program said it, and the records say only "refused or flagged".
-  const tried = readTried();
-  expect(tried.filter((t) => t.learned).length).toBe(4);
-  const page = (rows: typeof tried) => renderToStaticMarkup(createElement(Others, { tried: rows, words: say('en', en) }));
-  expect(page(tried)).not.toContain('Every check passed');
-  expect(page(tried).split('Learned. Something is not proven.').length - 1).toBe(4);
-  expect(page(tried.map(({ unsure: _, ...t }) => t))).toContain('Learned. Every check passed.');
+it('no language says that a program was learned, and each says that a person has to check the map', async () => {
+  expect(Object.keys(LEARNED).sort()).toEqual([...languages].sort());
+  for (const [lang, said] of Object.entries(LEARNED)) {
+    const words = lang === 'en' ? en : (await import(`../../src/learn/words/${lang}.ts`) as { default: Record<Key, string> }).default;
+    for (const [key, line] of Object.entries(words)) expect(line, `${lang} ${key}`).not.toMatch(new RegExp(said, 'i'));
+    // A draft, nobody has checked it, a person has to.
+    expect(words.learned.split(/(?<=[.।])\s+/).length, lang).toBe(3);
+    expect(words.lead.split(/(?<=[.।])\s+/).length, lang).toBeGreaterThanOrEqual(3);
+  }
+  expect(en.learned).toBe('A draft. Nobody has checked this map. A person has to check the map.');
+  expect(en.lead).toContain('A person has to check the map before a shop uses it.');
+  // The page counts. It gives no verdict of its own, so these words stand nowhere on it.
+  for (const [key, line] of Object.entries(en)) expect(line, key).not.toMatch(/\b(ready|proven|proved?s?|looked up|tested|passed|usable|success\w*|finished|impossible|guarantee\w*|perfect)\b/i);
 });

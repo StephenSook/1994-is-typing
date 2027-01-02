@@ -5,8 +5,6 @@ import type { Words } from './words';
 
 /** The form that grows on the phone. A box is a dotted place until its bytes were found in the file. */
 export function PhoneForm({ s, words: { t, bytes }, open, onPick }: { s: State; words: Words; open?: string; onPick: (key: string) => void }) {
-  const { tests } = s;
-  const tested = s.stage === 'test' || s.stage === 'unseen';
   return (
     <section className="phone" aria-labelledby="h-phone">
       <h2 id="h-phone">{t('phone')}</h2>
@@ -26,10 +24,8 @@ export function PhoneForm({ s, words: { t, bytes }, open, onPick }: { s: State; 
           );
         })}
       </ul>
-      <dl className="tests" data-on={tested || undefined}>
-        {([['good', tests.test], ['bad', tests.bad], ['never', tests.unseen]] as const).map(([key, { good, of }]) => (
-          <div key={key} data-full={good === of || undefined}><dt>{t(key)}</dt><dd>{t('nOf', { n: good, of })}</dd></div>
-        ))}
+      <dl className="tests" data-on={s.stage === 'ten' || undefined}>
+        {(['typed', 'found'] as const).map((key) => <div key={key}><dt>{t(key)}</dt><dd>{t('nOf', { n: s.ten[key], of: 10 })}</dd></div>)}
       </dl>
     </section>
   );

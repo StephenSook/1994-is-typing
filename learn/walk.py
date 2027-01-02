@@ -1,9 +1,9 @@
 """Finds the boxes of one form by filling them, one after the other. A copy that gets stuck teaches the next copy."""
 import re, time
 
-from one import Danger, Stuck, bare, cells, moved
+from one import Danger, Ended, Stuck, Unproven, bare, cells, moved
 
-DATE = re.compile(r"[ \d]{2}([/.\-])[ \d]{2}\1[ \d]{2,4}")
+DATE = re.compile(r"[ \d]{2}([/.\-])[ \d]{2}\1(?:[ \d]{2}|[ \d]{4})")  # three places for a year are no date, but a number with a pattern
 NUMBER = re.compile(r" *[\d]*[.,]\d+ *")
 MARKS = "/.-()'\":,"
 
@@ -19,9 +19,9 @@ def guess(content, label):
     """What the empty box looks like. The first idea only: what the box does with a value decides."""
     text, n = content.strip(), len(content)
     want = dict(label=label or "", slots=n, kind="text")
-    if DATE.fullmatch(content.rstrip() if len(content.rstrip()) in (8, 10) else content):
-        year = n - 6
-        return dict(want, kind="date", order="dmy", yearDigits=4 if year >= 4 else 2, mark=DATE.match(content)[1])
+    day = DATE.fullmatch(content.rstrip()) or DATE.fullmatch(content)
+    if day:
+        return dict(want, kind="date", order="dmy", yearDigits=len(day[0]) - 6, mark=day[1])
     mask = mask_of(content)
     if mask and not re.search(r"[A-Za-z]", content):
         if re.search(r"\d", text) and NUMBER.fullmatch(content) and len(text) - 1 - max(text.find("."), text.find(",")) <= 3:
@@ -41,23 +41,23 @@ class Walk:
     """What the copies learned so far about the boxes, by place."""
 
     def __init__(self):
-        self.known, self.broke, self.last, self.seen = {}, {}, None, []
+        self.known, self.broke, self.last, self.seen, self.over = {}, {}, None, [], None
 
     def tries(self, c, at, g):
         """(value, whose, how) for one box, best idea first."""
         broke = self.broke.get(at, set())
         held = re.search(r"[1-9A-Za-z]", c.content(list(at)))
-        counted = re.fullmatch(r"\d+", c.content(list(at)).strip()) and c.brain("next_number", folder=c.s.folder, table=c.s.table, value=c.content(list(at)).strip())["next"]
+        counted = re.fullmatch(r"\d+", c.content(list(at)).strip()) and c.brain("next_number", folder=c.s.folder, table=c.s.table, value=c.content(list(at)).strip())
         if held and (counted or g["kind"] in ("date", "time")):
             yield "", "kept", "the program filled it"
         for way in range(4):
-            v = c.brain("value", want={k: x for k, x in g.items() if k not in ("mask",)}, seed=c.s.seed, way=way)["value"]
+            v = c.brain("value", want={k: x for k, x in g.items() if k not in ("mask",)}, seed=c.s.seed, way=way)
             if v and ("ours", v) not in broke:
                 yield v, "ours", way
         if held:
             yield "", "kept", "the program filled it"
         if ("empty", "") not in broke:
-            for n, v in enumerate(c.brain("borrow", folder=c.s.folder, table=c.s.table, label=g["label"], slots=at[2])["values"]):
+            for n, v in enumerate(c.brain("borrow", folder=c.s.folder, table=c.s.table, label=g["label"], slots=at[2])):
                 if ("borrowed", n) not in broke:
                     yield v, "borrowed", n
         if at[2] <= 3:
@@ -84,14 +84,14 @@ class Walk:
                 if not lost:
                     break
             same = bare(shown) == bare(value) or (g["kind"] == "number" and re.sub(r"\D", "", shown).strip("0") == re.sub(r"\D", "", value).strip("0"))
-            if now["asks"] and now["asks"]["active"] and now["asks"]["yes"] and now["here"] != list(at):
+            if now["asks"] and now["asks"]["active"] and now["asks"]["yes"] and not now["field"] and now["here"] != list(at):
                 pass  # it asks something: the caller answers it
             elif value and now["here"] == list(at) and not same:
                 self.broke.setdefault(at, set()).add((whose, value if whose == "ours" else how))
                 continue
             if now["here"] == list(at):
                 try:
-                    c.press("Enter")
+                    c.press("Enter", at=list(at))
                 except Danger:  # with this value in it the box looks like an answer. Another value may do
                     self.broke.setdefault(at, set()).add((whose, value if whose == "ours" else how))
                     continue
@@ -112,18 +112,23 @@ class Walk:
             self.broke.setdefault(at, set()).add((whose, what))
 
     def gone(self, c):
-        """Less than half of the words of the form are left: this is another screen."""
-        fixed = [i for i, b in enumerate(cells(c.form)) if b not in (0, 32) and i not in c.idle and not any(r * 80 + k <= i < r * 80 + k + n for r, k, n in self.seen)]
-        return sum(cells(c.f)[i] == cells(c.form)[i] for i in fixed) * 2 < len(fixed)
+        """Less than half of the words of the form are left, counted line by line: this is another screen. One long line of help that
+        changes with every box is only one line."""
+        lines = {}
+        for i, b in enumerate(cells(c.form)):
+            if b not in (0, 32) and i not in c.idle and not any(r * 80 + k <= i < r * 80 + k + n for r, k, n in self.seen):
+                lines.setdefault(i // 80, []).append(cells(c.f)[i] == b)
+        return sum(sum(x) / len(x) for x in lines.values()) * 2 < len(lines)
 
     def run(self, c, limit=170):
         """Fill the form in this copy. Known boxes get what worked before.
 
         Returns the events in their order and why it stopped. An event holds the keys that it needed and the words that were new on the screen.
-        It stops at the first box after a save, so it never walks into a menu.
+        It stops at the first place that is no proven box of this form, and sends nothing there. A form that saves on Enter in its last
+        box goes back to a screen that stood there the whole time, and only the changed file and the way to the form tell.
         """
         c.form = first = c.f
-        self.seen, trail, end, saved, self.maybe = [], [], time.time() + limit, False, None
+        self.seen, trail, end, saved, self.over = [], [], time.time() + limit, False, None
 
         def event(kind, before, keys, changes, **more):
             nonlocal saved
@@ -135,17 +140,28 @@ class Walk:
         while time.time() < end:
             words, keys, changes = c.new_words(before), len(c.keys), c.f["changes"]
             if what in ("box", "other", "window") and self.gone(c):
-                return trail, "saved" if saved else "the form went away"
+                self.over = words
+                if saved or c.changed():
+                    return trail, "a file changed"
+                return trail, "the form went away"
             if what == "box" and now["here"]:
                 at = tuple(now["here"])
                 if saved or at in self.seen:
-                    return trail, "saved" if saved else "back in a box we had"
+                    return trail, "a file changed" if saved else "back in a box we had"
                 top = self.seen[0] if self.seen else at
                 if at[1:] == top[1:] and at[0] == top[0] + 1 and len(self.seen) > 1 and all(b[0] == top[0] for b in self.seen):
                     return trail, "the next row of a list"  # each row of this form is a record of its own
                 if any(b[0] == at[0] and b[1] < at[1] + at[2] and at[1] < b[1] + b[2] for b in self.seen):
                     # A box stands where another box stood, so the form went on to another page. One map is one page.
-                    return trail, "the form goes on to another page, and only the first page is learned"
+                    return trail, "the form goes on to another page, and a map has only the first page"
+                c.begin(at)
+                try:
+                    c.prove(at)
+                except Ended:
+                    self.over = words
+                    return trail, "a file changed" if c.wrote else "the form is over"
+                except (Unproven, Danger) as e:
+                    return trail, f"a place that is not taken for a box: {e}"
                 self.seen.append(at)
                 before = c.f
                 if at in self.known:
@@ -154,19 +170,17 @@ class Walk:
                     if k["value"]:
                         c.type(list(at), k["value"], ours=k["whose"] in ("ours", "letter"))
                     if c.look()["here"] == list(at):
-                        c.press("Enter")
+                        c.press("Enter", at=list(at))
                     what, now = c.where(before, c.form, self.seen)
                     if what == "box" and tuple(now["here"]) == at:
                         raise Stuck("a box refused a value that it took before")
                 else:
                     k, what = self.one_box(c, at, now["label"], self.seen)
                     now = c.look(before=c.form)
-                    if what != "window":
-                        self.known[at] = k
-                    else:
-                        self.maybe = (at, k)
+                    self.known[at] = k
                 if len(self.seen) == 1:
-                    c.form = c.f if moved(c.f, first, c.idle)[0] > 200 else c.form  # the whole form can come after the first box
+                    if moved(c.f, first, c.idle)[0] > 200:  # the whole form can come after the first box
+                        c.form, c.opened = c.f, [*c.opened, c.f]
                 trail.append(dict(kind="box", at=at, words=words))
             elif what == "question":
                 q = now["asks"]
@@ -177,7 +191,7 @@ class Walk:
                 event("question", before, keys, changes, asks=line, answer=letter)
                 c.still(0.4)
                 if len(self.seen) <= 1:  # the rest of the form comes after a first question
-                    c.form = c.f
+                    c.form, c.opened = c.f, [*c.opened, c.f]
                 what, now = c.where(before, c.form, self.seen)
             elif what == "answers":
                 before = c.f
@@ -186,24 +200,11 @@ class Walk:
                 event("answers", before, keys, changes, asks=chosen)
                 # The word that saves was taken. Some programs write only when the form is left, so the files say nothing yet.
                 return trail, "answered"
-            elif what == "window":
-                # A list or a message over the form. Enter takes its line. When that leads on, the box is done.
-                before = c.f
-                c.press("Enter", quiet=0.4)
-                event("window", before, keys, changes)
-                what, now = c.where(before, c.form, self.seen)
-                at, k = self.maybe or (None, None)
-                if at:
-                    if what == "box" and tuple(now["here"]) != at:
-                        self.known[at] = dict(k, window=True)
-                    else:
-                        self.broke.setdefault(at, set()).add((k["whose"], k["value"] if k["whose"] == "ours" else k["how"]))
-                        if what == "box":
-                            self.seen.remove(at)
-                    self.maybe = None
-                elif [t["kind"] for t in trail[-3:]] == ["window"] * 3:
-                    return trail, "windows that do not go away"
+            elif what == "window" and not (saved or c.changed()):
+                raise Stuck("a window came over the form, and the learner does not read one")
             else:
-                return trail, "saved" if saved else "nothing we know"
+                if c.changed():
+                    self.over = words
+                return trail, "a file changed" if saved or c.changed() else "nothing we know"
             self.last = None
         return trail, "time"

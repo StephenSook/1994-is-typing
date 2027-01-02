@@ -3,7 +3,9 @@
 // menu of one program, so it cannot start a program that nobody knows yet. This one knows no program at all.
 import type { Files } from './rules';
 
-export interface Power { engine: string; wasm: WebAssembly.Module }
+/** A program for the browser that is not compiled yet. Each worker compiles its own: see kit.ts. */
+export type Code = Uint8Array<ArrayBuffer>;
+export interface Power { engine: string; wasm: Code }
 export interface Screen { mode: number; cells: Uint8Array; colours: Uint8Array; cursor: [number, number] }
 
 interface Engine {
@@ -72,16 +74,21 @@ export class Emulator {
     };
     let ready = () => {};
     const waits = new Promise<void>((done) => { ready = done; });
-    this.M = await load({
+    // A file that is no program never calls back. Without this the copy would wait for ever.
+    let fail: (why: unknown) => void = () => {};
+    const broke = new Promise<never>((_, no) => { fail = no; });
+    broke.catch(() => {}); // it can also come when nobody waits any more
+    this.M = await Promise.race([broke, load({
       postMessage: (name: string) => { if (name === 'ws-ready') ready(); },
+      onAbort: (why: unknown) => { fail(new Error(`js-dos gave up: ${String(why)}`)); },
       instantiateWasm: (imports: WebAssembly.Imports, done: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) => {
-        void WebAssembly.instantiate(power.wasm, imports).then((instance) => done(instance, power.wasm));
+        void WebAssembly.instantiate(power.wasm, imports).then(({ instance, module }) => done(instance, module)).catch(fail);
         return {};
       },
-    });
+    })]);
     const M = this.M;
     M.callMain([own]);
-    await waits;
+    await Promise.race([broke, waits]);
     M.FS.mkdirTree('/home/web_user/.jsdos');
     M.FS.writeFile('/home/web_user/.jsdos/dosbox.conf', `[dosbox]
 machine=svga_s3

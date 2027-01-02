@@ -30,20 +30,10 @@ describe('what the page knows', () => {
     expect(s.file!.cells.map((c) => (c.box ? 'b' : c.own ? 'o' : '?')).join('')).toBe('obbbooo?');
   });
 
-  it('counts a failed try as run, never as good, and forgets old tests after an answer', () => {
-    const s = go([{ t: 'try', part: 'test', ok: true }, { t: 'try', part: 'test', ok: false }]);
-    expect(s.tests.test).toEqual({ good: 1, of: 5 });
-    expect(next(s, { t: 'answered', lanes: 2 })).toMatchObject({ now: 'running', verdict: undefined, tests: { test: { good: 0 } } });
-  });
-
-  it('remembers that a date was not proven, until the tests run again', () => {
-    const s = go([{ t: 'try', part: 'test', ok: true, undated: true }, { t: 'try', part: 'unseen', ok: true, undated: false }]);
-    expect(s).toMatchObject({ undated: true, tests: { test: { good: 1 }, unseen: { good: 1 } } });
-    expect(next(s, { t: 'stage', stage: 'test' }).undated).toBeUndefined();
-    expect(next(s, { t: 'answered', lanes: 2 }).undated).toBeUndefined();
-    const read = go([{ t: 'try', part: 'test', ok: true, unread: true }, { t: 'try', part: 'unseen', ok: true, unread: false }]);
-    expect(read.unread).toBe(true);
-    expect(next(read, { t: 'stage', stage: 'test' }).unread).toBeUndefined();
+  it('counts what was typed and what was found, and calls the end a draft', () => {
+    const s = go([{ t: 'try', typed: true, found: true }, { t: 'try', typed: true, found: false }, { t: 'try', typed: false, found: false }]);
+    expect(s.ten).toEqual({ typed: 2, found: 1 });
+    expect(next(s, { t: 'end' } as unknown as Event)).toMatchObject({ now: 'ended', ten: { typed: 2, found: 1 } });
   });
 
   it('stays paused when a stage changes, and says which copy was lost', () => {
@@ -53,6 +43,6 @@ describe('what the page knows', () => {
   });
 });
 
-it('a phone runs two copies, a small computer two, a big one with room six', () => {
+it('a narrow window runs two copies, a small computer two, a big one with room six', () => {
   expect([howMany(8, 390), howMany(4, 1440), howMany(6, 1440), howMany(12, 834), howMany(12, 1440)]).toEqual([2, 2, 4, 4, 6]);
 });

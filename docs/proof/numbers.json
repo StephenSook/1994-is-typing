@@ -90,7 +90,7 @@
           },
           "command": "./scripts/proof-run programs",
           "needs": "Docker and the image from emulator/",
-          "not": "A person corrected each map by hand first. Each program got one new record of one kind, not a day of work."
+          "not": "The maps stood in the repository, and this run does not test how they were made. Each program got one new record of one kind, not a day of work."
         },
         {
           "id": "refuse",
@@ -141,36 +141,36 @@
         },
         {
           "id": "learn",
-          "asked": "Does it work out a form that nobody mapped for it?",
-          "result": "Yes for our 4 programs, after repairs. In each one, 5 of 5 test records and 5 of 5 new ones were in the file, and the bad record did not get through. The first try failed in all 4.",
-          "tries": "Two full runs of each program with the same code, 2 of 2 passed",
+          "asked": "Can it draft a map of a form that nobody mapped for it?",
+          "result": "It did for our 4 programs, after repairs. In each one, 5 of 5 test records and 5 of 5 new ones were in the file. The first try failed in all 4.",
+          "tries": "One full run of each program on one commit, 1 of 1 passed",
           "ran": "An emulator on one Mac",
           "when": {
             "date": "Dec 31, 2026",
-            "commit": "a6d45e1",
+            "commit": "6568bda",
             "file": "docs/results/finder.json"
           },
           "sources": [
             {
               "file": "docs/learner.md",
-              "line": 14,
-              "text": "Each saved 5 of 5 test records, then 5 of 5 new ones, and the bad record was refused."
+              "line": 18,
+              "text": "Each saved 5 of 5 test records, then 5 of 5 new ones."
             },
             {
               "file": "docs/learner.md",
-              "line": 15,
+              "line": 19,
               "text": "Its first try failed on every program."
             },
             {
               "file": "docs/learner.md",
-              "line": 18,
-              "text": "The four product programs passed 2 of 2."
+              "line": 27,
+              "text": "The four product programs passed 1 of 1."
             }
           ],
           "more": [
             {
               "file": "docs/learner.md",
-              "line": 19,
+              "line": 23,
               "text": "the three red runs stay in the list"
             }
           ],
@@ -179,15 +179,15 @@
             "tests": 5,
             "fresh": 5,
             "firstTry": 0,
-            "passed": 2
+            "passed": 1
           },
           "command": "./scripts/proof-run learn",
           "needs": "Docker and the image from emulator/",
-          "not": "We repaired it while we looked at these same programs, so this says little about the next one. A person gives the start line, the letter table and the keys to the form."
+          "not": "These are old numbers, from older rules. Today the learner hands over a draft and gives no verdict on it. A person has to check such a map before a shop uses it. We repaired it while we looked at these same programs, so this says little about the next one. An AI agent of ours gave the start line, the letter table and the keys to the form. The learner ran at commit 5becf19, and the results were written down with commit 6568bda. The command runs only the car shop, with the learner of today. It does not repeat these four results."
         },
         {
           "id": "sealed",
-          "asked": "Does it work out a program that none of us had seen?",
+          "asked": "Can it draft a map of a program that none of us had seen?",
           "result": "No. It failed 2 of 2 runs and wrote no form. It found all 6 boxes and saved the record, then took a menu line for one more box and did not see its own save. It did not say saved in either run.",
           "tries": "2 runs on one sealed program, with the learner frozen and the rules public before it was opened",
           "ran": "An emulator on one Mac",
@@ -263,7 +263,7 @@
           },
           "command": "./scripts/proof-run unseen <folder of SIGNA> <folder of the first script>",
           "needs": "Docker, and two things that are not in this repo: the program's folder and the first version of the script",
-          "not": "By the end the program was no longer unseen, so this is no proof for the next one. A person picked the menu item. A shop should plan for a person at the first form."
+          "not": "By the end the program was no longer unseen, so this is no proof for the next one. An AI agent of ours picked the menu item. A shop should plan for a person at the first form."
         }
       ]
     },
@@ -938,10 +938,10 @@
           }
         },
         {
-          "text": "A person had to give our learner the layout of its files. It understands 51 bytes of a record, and not the rest.",
+          "text": "An AI agent of ours had to give our learner the layout of its files. It understands 51 bytes of a record, and not the rest.",
           "source": {
             "file": "docs/results/finder.json",
-            "line": 995,
+            "line": 1238,
             "text": "\"bytes\": 51"
           }
         }

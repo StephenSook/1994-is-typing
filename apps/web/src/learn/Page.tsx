@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import tried from 'virtual:tried';
 import { brand, oldWords } from '../words';
 import { FileView } from './FileView';
 import { fly } from './fly';
 import { given } from './given';
 import { Glass } from './Glass';
-import { Others } from './Others';
 import { PhoneForm } from './PhoneForm';
-import { Question } from './Question';
 import type { Session } from './session';
 import type { State } from './state';
 import type { Key, Words } from './words';
@@ -20,7 +17,7 @@ const SAME = new Set(['same', 'pair', 'more', 'again']);
 /** The one sentence that says what is true now. */
 function sentence(s: State, { t }: Words): string {
   if (s.now === 'broke') return t('broke');
-  if (s.now === 'ended') return t(s.verdict?.published ? 'learned' : 'notLearned');
+  if (s.now === 'ended') return (['typed', 'found'] as const).map((key) => `${t(key)}: ${t('nOf', { n: s.ten[key], of: 10 })}.`).join(' ');
   if (s.now === 'paused') return t('paused');
   return t((s.stage ?? 'loading') as Key);
 }
@@ -34,13 +31,9 @@ export function Page({ session, words, draftWord }: Props) {
   const longest = Object.values(s.found).toSorted((a, b) => b.word.length - a.word.length)[0]?.key;
   const open = picked ?? (live ? undefined : longest);
   const page = useRef<HTMLElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  /** The button that was pressed is gone or far from the copies, so the reader is brought to where the work goes on. */
-  const toWork = () => {
-    button.current?.focus({ preventScroll: true });
-    button.current?.parentElement?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  };
-
+  const [month, date, year] = given.day.split('-').map(Number) as [number, number, number];
+  const day = new Intl.DateTimeFormat(words.lang, { dateStyle: 'long' }).format(new Date(year, month - 1, date));
+  const keys = [...new Set([...given.yes.map((y) => y.key.replace('=', '')), ...given.answers.map((a) => a.answer)])];
   // The moment of this page: a word that came back flies from its old screen to its bytes in the file, and from there into the form.
   const shown = useRef(0);
   useEffect(() => {
@@ -49,9 +42,7 @@ export function Page({ session, words, draftWord }: Props) {
     shown.current = all.length;
   }, [s.found, session]);
 
-  const [good, note] = [s.now === 'ended' && s.verdict?.published, s.lost !== undefined && live ? t('lost', { n: s.lost }) : ''];
-  // Every test passed, and still nobody can say that the date or a file is right. So the page does not say that every check passed.
-  const unproven = s.undated || s.unread;
+  const note = s.lost !== undefined && live ? t('lost', { n: s.lost }) : '';
   return (
     <>
       <header className="top">
@@ -64,13 +55,14 @@ export function Page({ session, words, draftWord }: Props) {
           <p>{t('lead')}</p>
         </div>
 
+        {s.now === 'finger' ? <p className="computer">{t('computer')}</p> : <>
         <div className="state">
-          <p className="badge" data-good={(good && !unproven) || undefined}>{t(good ? (unproven ? 'unproven' : 'learned') : live ? 'rough' : 'notLearned')}</p>
-          <button ref={button} type="button" aria-disabled={s.now === 'loading' || undefined}
+          <p className="badge">{t(s.now === 'ended' ? 'learned' : live ? 'rough' : 'notLearned')}</p>
+          <button type="button" aria-disabled={s.now === 'loading' || undefined}
             onClick={() => { if (live) session.pause(s.now !== 'paused'); else { pick(undefined); shown.current = 0; session.start(); } }}>
             {t(!live ? 'rerun' : s.now === 'paused' ? 'goOn' : 'pause')}
           </button>
-          <p className="now" role="status">{good ? '' : sentence(s, words)} {s.undated && t('undated')} {s.unread && t('unread')} {note}</p>
+          <p className="now" role="status">{sentence(s, words)} {note}</p>
         </div>
 
         <section className="desk" aria-label={t('practice')}>
@@ -82,17 +74,18 @@ export function Page({ session, words, draftWord }: Props) {
 
         <FileView s={s} words={words} open={open} />
         <PhoneForm s={s} words={words} open={open} onPick={(key) => pick(picked === key ? undefined : key)} />
-        <Question s={s} words={words} onAnswer={(letter) => { pick(undefined); session.answer(letter); toWork(); }} />
-
+        </>}
         <section className="given">
           <h2>{t('person')}</h2>
           <dl>
             <div><dt>{t('givenStart')}</dt><dd>{given.lines.map((line) => <code dir="ltr" key={line}>{line}</code>)}</dd></div>
             <div><dt>{t('givenLetters')}</dt><dd><code dir="ltr">{given.table}</code> <code dir="ltr">{given.keyboard}</code> <code dir="ltr">{given.language}</code></dd></div>
             <div><dt>{t('givenKeys')}</dt><dd>{given.menu.map((key, i) => <kbd dir="ltr" key={i}>{key}</kbd>)}</dd></div>
+            <div><dt>{t('givenDay')}</dt><dd>{day}</dd></div>
+            <div><dt>{t('allowed')}</dt><dd>{keys.map((key) => <kbd dir="ltr" key={key}>{key}</kbd>)}</dd></div>
           </dl>
+          <p>{t('allowedWhy')}</p>
         </section>
-        <Others tried={tried} words={words} />
       </main>
     </>
   );

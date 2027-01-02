@@ -66,7 +66,7 @@ export const judge = async (files: Files, pick?: string, known = KNOWN) => {
   return { verdict: sheet.verdict, missing: sheet.missing, files: named('files'), system: named('system'), all };
 };
 
-/** A whole table that makes our fast reader break down: it looks for the next number of a counter, and behind this one there is none. */
+/** A whole table. Our reader does not fall over it. In the tests of a reader that breaks down, the one in falls.ts does. */
 export function crash(): Uint8Array {
   const rows = ['1', '18446744073709551615', '5'];
   const b = new Uint8Array(32 + 32 + 2 + rows.length * 21 + 1);

@@ -1,6 +1,8 @@
 //! The files of each copy, read once.
 use contract::Table;
+use finder::learn::ask::Folders;
 use finder::learn::evidence::{Files, tables};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 pub struct Folder {
@@ -9,9 +11,9 @@ pub struct Folder {
 }
 
 #[derive(Default)]
-pub struct Folders(BTreeMap<String, Folder>);
+pub struct Kept(BTreeMap<String, Folder>);
 
-impl Folders {
+impl Kept {
     pub fn keep(&mut self, name: &str, letters: &str, list: Vec<(String, usize)>, mut bytes: &[u8]) -> Result<(), String> {
         let mut files = Files::new();
         for (name, len) in list {
@@ -39,5 +41,14 @@ impl Folders {
 
     pub fn table(&self, name: &str, file: &str) -> Result<&Table, String> {
         self.get(name)?.tables.iter().find(|t| t.file == file).ok_or_else(|| "the table cannot be read".into())
+    }
+}
+
+impl Folders for Kept {
+    fn files(&self, folder: &str) -> Result<Cow<'_, Files>, String> {
+        Ok(Cow::Borrowed(&self.get(folder)?.files))
+    }
+    fn tables(&self, folder: &str, _letters: &str) -> Result<Cow<'_, [Table]>, String> {
+        Ok(Cow::Borrowed(&self.get(folder)?.tables))
     }
 }

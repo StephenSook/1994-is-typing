@@ -2,11 +2,11 @@
 // a new worker takes its place and does the same job once more, and the page is told.
 import type { Answer, Ask, Job, Outcome } from './copy.worker';
 import type { Setup } from './copy';
-import type { Power } from './emulator';
+import type { Code, Power } from './emulator';
 import type { Files } from './rules';
 
 export type Seen = Extract<Answer, { t: 'screen' | 'note' }>;
-export interface Kit { power: Power; rules: WebAssembly.Module; book: Files }
+export interface Kit { power: Power; rules: Code; book: Files }
 export interface Watcher<W> {
   /** This copy starts this work. */
   begin(lane: number, work: W): void;
@@ -93,10 +93,8 @@ export class Copies<W> {
       this.started++;
       lane.wait = wait;
       lane.heard = performance.now();
-      const now = new Date();
-      const two = (x: number) => String(x).padStart(2, '0');
       this.watcher.begin(n, wait.work as W);
-      lane.worker.postMessage({ t: 'job', id: ++this.id, job: wait.job, setup: wait.setup, files: wait.files, today: `${two(now.getMonth() + 1)}-${two(now.getDate())}-${now.getFullYear()}` } satisfies Ask);
+      lane.worker.postMessage({ t: 'job', id: ++this.id, job: wait.job, setup: wait.setup, files: wait.files } satisfies Ask);
     }
   }
 

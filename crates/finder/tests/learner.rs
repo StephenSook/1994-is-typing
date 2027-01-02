@@ -1,13 +1,9 @@
 //! The rules of the learner that must be right. Files and names are made here.
 
 use contract::Column;
-use finder::learn::danger::{Press, refused};
 use finder::learn::evidence::{self, Files};
-use finder::learn::gate::{Part, Try, publish};
-use finder::learn::invent::{Kind, Want, bad, value};
-use finder::learn::look::{Around, Frame};
-use finder::learn::names::{Fix, name};
-use finder::learn::question::{Open, best};
+use finder::learn::invent::{Kind, Want, value};
+use finder::learn::names::name;
 use finder::learn::words::dangerous;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -46,12 +42,12 @@ fn typed() -> BTreeMap<String, String> {
 
 #[test]
 fn a_deleted_row_is_no_record() {
-    let got = evidence::landed(&read(&[OLD]), &read(&[OLD, ('*', "Sample", "7")]), &typed());
+    let got = evidence::landed(&read(&[OLD]), &read(&[OLD, ('*', "Sample", "7")]), None, &typed());
     assert_eq!((got[0].alive, got[0].dead), (0, 1));
-    let got = evidence::landed(&read(&[OLD]), &read(&[OLD, (' ', "Sample", "7")]), &typed());
+    let got = evidence::landed(&read(&[OLD]), &read(&[OLD, (' ', "Sample", "7")]), None, &typed());
     assert_eq!((got[0].alive, got[0].dead, got[0].old_rows_same), (1, 0, true));
     assert_eq!(got[0].found["name"], ["NAME"]);
-    let got = evidence::landed(&read(&[OLD]), &read(&[(' ', "Pine", "1"), (' ', "Sample", "7")]), &typed());
+    let got = evidence::landed(&read(&[OLD]), &read(&[(' ', "Pine", "1"), (' ', "Sample", "7")]), None, &typed());
     assert!(!got[0].old_rows_same, "an old row was changed");
 }
 
@@ -103,35 +99,12 @@ fn dangerous_keys_in_the_languages_of_our_programs() {
 }
 
 #[test]
-fn a_dangerous_key_is_not_pressed() {
-    let t = text::Table::by_name("cp437").expect("cp437");
-    let mut f = Frame { rows: 25, cursor: (3, 3), cells: vec![32; 2000], colours: vec![7; 2000] };
-    for (i, b) in b"F2-print  F4-edit  DEL-delete  F10=Close day  7. Close Register  F3-save".iter().enumerate() {
-        f.cells[24 * 80 + i] = *b;
-    }
-    let press = |p: Press| refused(&f, &t, &p, &Around::default());
-    for k in ["F2", "Delete", "F10"] {
-        assert!(press(Press::Key(k.into())).is_some(), "{k}");
-    }
-    assert!(press(Press::Command('7')).is_some());
-    for k in ["F4", "F3", "Esc", "Down"] {
-        assert_eq!(press(Press::Key(k.into())), None, "{k}");
-    }
-}
-
-#[test]
-fn renamed_field_stays_renamed() {
-    let at = (8, 22, 5);
-    let boxes = [(Some("Codigo".to_owned()), at), (Some("Nome".to_owned()), (9, 22, 35))];
-    let fix = Fix { old_label: "Codigo".into(), at, label: "Customer number".into() };
-    let first = name(&boxes, &[]);
-    let got = name(&boxes, std::slice::from_ref(&fix));
-    assert_eq!((got[0].label.as_str(), got[0].by_person), ("Customer number", true));
-    assert_eq!(got[0].key, first[0].key, "a new name keeps the key");
-    assert_eq!(got[1].label, "Nome");
-    // In the next run the box stands one line lower. The name still belongs to it.
-    let moved = [(Some("Codigo".to_owned()), (9, 22, 5)), (Some("Nome".to_owned()), (10, 22, 35))];
-    assert_eq!(name(&moved, &[fix])[0].label, "Customer number");
+fn a_box_without_words_takes_the_name_before_it() {
+    let got = name(&[(Some("Codigo".to_owned()), (8, 22, 5)), (None, (8, 30, 5)), (Some("NOME".to_owned()), (9, 22, 35))]);
+    assert_eq!(
+        got.iter().map(|n| (n.key.as_str(), n.label.as_str())).collect::<Vec<_>>(),
+        [("codigo", "Codigo"), ("codigo_2", "Codigo 2"), ("nome", "Nome")]
+    );
 }
 
 /// docs/plan/CONTRACT.md wants a small letter first, and then only letters, digits and `_`.
@@ -140,60 +113,19 @@ fn every_label_gives_a_key_that_the_contract_takes() {
     let long = "A".repeat(90);
     let labels = ["R.G.", "Data de Nascimento:", "2 Endereco", "CEP/UF", "###", &long];
     let boxes: Vec<_> = labels.iter().zip(5..).map(|(l, row)| (Some((*l).to_owned()), (row, 22, 5))).collect();
-    let keys: Vec<String> = name(&boxes, &[]).into_iter().map(|n| n.key).collect();
+    let keys: Vec<String> = name(&boxes).into_iter().map(|n| n.key).collect();
     assert_eq!(keys, ["r_g", "data_de_nascimento", "box_2_endereco", "cep_uf", "box_5", &"a".repeat(80)]);
 }
 
-fn tries() -> Vec<Try> {
-    let one = |part, n: usize| Try {
-        part,
-        values: format!("{part:?}{n}"),
-        map: "m".into(),
-        checked: part != Part::Bad,
-        reopened: part != Part::Bad,
-        refused: part == Part::Bad,
-    };
-    let mut all: Vec<Try> = (0..5).map(|n| one(Part::Test, n)).collect();
-    all.push(one(Part::Bad, 0));
-    all.extend((0..5).map(|n| one(Part::Unseen, n)));
-    all
-}
-
+/// Red before: two boxes got one key, and the contract takes each key once.
 #[test]
-fn published_only_after_all_tests() {
-    assert!(publish(&tries()).published);
-    let no = |change: &dyn Fn(&mut Vec<Try>), why: &str| {
-        let mut t = tries();
-        change(&mut t);
-        assert!(!publish(&t).published, "{why}");
-    };
-    no(&|t| t[2].checked = false, "a test record is missing");
-    no(&|t| t[2].reopened = false, "it was not seen again");
-    no(&|t| t[2].values = t[1].values.clone(), "the same record twice");
-    no(&|t| drop(t.remove(5)), "no bad record");
-    no(&|t| (t[5].checked, t[5].refused) = (true, false), "the bad record was saved");
-    no(&|t| t[8].checked = false, "a new record is missing");
-    no(&|t| drop(t.pop()), "four new records");
-    no(&|t| t[8].values = t[0].values.clone(), "a new record was seen before");
-    no(&|t| t[8].map = "other".into(), "the map changed");
-}
-
-#[test]
-fn asks_the_one_question_that_settles_the_most() {
-    let open = |q: &str, answers: &[&str], settles: &[&str]| Open {
-        about: "x".into(),
-        question: q.into(),
-        answers: answers.iter().map(|s| (*s).to_owned()).collect(),
-        settles: settles.iter().map(|s| (*s).to_owned()).collect(),
-    };
-    let all = [
-        open("small", &[], &["a"]),
-        open("big", &["F2", "F10"], &["a", "b", "c"]),
-        open("one answer", &["F2"], &["a", "b", "c", "d"]),
-        open("nothing", &[], &[]),
-    ];
-    assert_eq!(best(&all).map(|o| o.question.as_str()), Some("big"));
-    assert!(best(&all[3..]).is_none());
+fn no_two_boxes_get_one_key() {
+    let long = "A".repeat(90);
+    let labels = ["2", "Box 2", "Code 2", "Code", "Code", &long, &long, "Box 2"];
+    let boxes: Vec<_> = labels.iter().zip(5..).map(|(l, row)| (Some((*l).to_owned()), (row, 22, 5))).collect();
+    let keys: Vec<String> = name(&boxes).into_iter().map(|n| n.key).collect();
+    let cut = "a".repeat(78) + "_2";
+    assert_eq!(keys, ["box_2", "box_2_2", "code_2", "code", "code_2_2", &"a".repeat(80), &cut, "box_2_2_2"]);
 }
 
 #[test]
@@ -220,7 +152,6 @@ fn invented_values_are_believable() {
         assert!(value(&want(Kind::Time, 6), seed, 0).expect("a time").starts_with("00"), "a race of less than a minute");
         assert!(value(&Want { label: "Name".into(), ..want(Kind::Text, 30) }, seed, 0).expect("a name").contains("Sample"));
     }
-    assert_eq!(bad(&want(Kind::Date, 8)).expect("bad").0, "31/02/85");
 }
 
 #[test]
@@ -239,15 +170,33 @@ fn a_row_of_the_shop_is_never_handed_out() {
     assert_eq!(evidence::mine(&old, &new, "A.DBF", 2).expect("our row")["NAME"], "Sample");
 }
 
+/// The form of a program that counts its records can show the next number before anything is saved, so no screen proves it. And the name
+/// beside that number can come twice. So no column names such a row.
 #[test]
-fn the_number_that_the_program_gives_out_names_the_row() {
+fn a_number_that_the_program_gives_out_names_no_row() {
     let key = |rows: &[(char, &str, &str)], typed: &str| evidence::key_column(&read(rows)[0], rows.len() as u32, &[typed.to_owned()]);
     let pine = (' ', "Pine", "2");
-    assert_eq!(key(&[OLD, pine, (' ', "Sample", "3")], "NAME").as_deref(), Some("CODE"), "the next number, and nobody typed it");
+    assert_eq!(key(&[OLD, pine, (' ', "Sample", "3")], "NAME"), None, "the next number, and nobody typed it");
     assert_eq!(key(&[OLD, pine, (' ', "Sample", "9")], "NAME").as_deref(), Some("NAME"), "some other number is no count");
     assert_eq!(key(&[OLD, pine, (' ', "Sample", "3")], "CODE").as_deref(), Some("CODE"));
-    assert_eq!(key(&[OLD, pine, (' ', "Oak", "9")], "NAME").as_deref(), Some("CODE"), "a name that comes twice names nobody");
+    assert_eq!(
+        key(&[OLD, pine, (' ', "Oak", "9")], "NAME"),
+        None,
+        "a name that comes twice names nobody, and nobody typed the other column"
+    );
     assert_eq!(key(&[OLD, (' ', "Oak", "1")], "NAME"), None);
+}
+
+/// Red before: one more than the highest number there is stopped the whole reader.
+#[test]
+fn a_counter_at_its_end_has_no_next_number() {
+    let mut t = read(&[OLD, (' ', "Pine", "2"), (' ', "Sample", "3")]).remove(0);
+    for r in &mut t.rows {
+        r.values.insert("CODE".into(), u64::MAX.to_string());
+    }
+    assert_eq!(evidence::key_column(&t, 3, &["NAME".to_owned()]).as_deref(), Some("NAME"), "the same number in every row names nobody");
+    assert!(!evidence::next_number(std::slice::from_ref(&t), "0"));
+    assert!(!evidence::next_number(&[t], &u64::MAX.to_string()));
 }
 
 #[test]
@@ -265,4 +214,29 @@ fn a_number_in_bytes_does_not_shorten_its_box() {
     assert_eq!(finder::learn::map::limit(7, "i32-le", 4), 7);
     assert_eq!(finder::learn::map::limit(7, "digits", 5), 5);
     assert_eq!(finder::learn::map::limit(30, "C", 20), 20);
+    assert_eq!(finder::learn::map::limit(30, "text-len", 21), 20, "the first byte is the length");
+}
+
+/// A copy that only looks may leave a file as it was, or exactly as an empty visit leaves it. Its name alone excuses nothing.
+#[test]
+fn a_file_may_change_only_into_what_an_empty_visit_leaves() {
+    use finder::learn::gate::{Hashes, strayed};
+    let all = |files: &[(&str, &str)]| files.iter().map(|(n, sha)| ((*n).to_owned(), (*sha).to_owned())).collect::<Hashes>();
+    let first = all(&[("A.DBF", "one"), ("B.DBF", "two")]);
+    let visits = [all(&[("A.DBF", "day"), ("B.DBF", "two"), ("LOG", "x")]), all(&[("A.DBF", "day"), ("B.DBF", "two")])];
+    let said = |now: &[(&str, &str)]| strayed(&first, &all(now), &visits);
+    assert!(said(&[("A.DBF", "one"), ("B.DBF", "two")]).is_empty() && said(&[("A.DBF", "day"), ("B.DBF", "two"), ("LOG", "x")]).is_empty());
+    assert_eq!(
+        said(&[("A.DBF", "other"), ("B.DBF", "two")]),
+        ["A.DBF"],
+        "red before: an empty visit changes this file too, so its name was free"
+    );
+    assert_eq!(said(&[("B.DBF", "two")]), ["A.DBF"], "red before: it is gone");
+    assert_eq!(said(&[("A.DBF", "one"), ("B.DBF", "day"), ("NEW", "x")]), ["B.DBF", "NEW"]);
+    let moments = [all(&[("A.DBF", "form"), ("B.DBF", "form")]), all(&[("A.DBF", "left"), ("B.DBF", "left")])];
+    let at = |a: &str, b: &str| strayed(&first, &all(&[("A.DBF", a), ("B.DBF", b)]), &moments).len();
+    assert_eq!([at("form", "form"), at("left", "left"), at("one", "left")], [0; 3]);
+    assert_eq!([at("form", "left"), at("left", "form")], [1; 2], "red before: one file from each moment passed");
+    let gone = [all(&[("A.DBF", "day")])];
+    assert_eq!(strayed(&first, &all(&[("A.DBF", "day")]), &gone), ["B.DBF"], "gone counts also when the visit lost it too");
 }

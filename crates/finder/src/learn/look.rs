@@ -52,8 +52,26 @@ pub struct Around {
     pub ours: Vec<At>,
     /// Places of a clock.
     pub moving: Vec<usize>,
+    /// What the screen showed since the last key, in order, with what it shows now.
+    pub since: Vec<Frame>,
     /// What a person said, each for the full text of one question.
     pub told: Vec<Told>,
+    /// What a person allowed: one key on one screen each.
+    pub yes: Vec<super::keys::Yes>,
+    /// What the learner does right now: the way, the form, the save, the leaving, or a look at a saved record. A yes counts for one of them.
+    pub step: String,
+    /// Boxes with a text that went in since the form opened.
+    pub boxes: Vec<super::keys::Filled>,
+    /// The last screen before a window can have opened over the form.
+    pub under: Option<Under>,
+}
+
+/// A screen of the form, and its boxes that were proven to hold our own text there, each as a whole.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Under {
+    pub screen: Frame,
+    pub ours: Vec<At>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -80,8 +98,6 @@ pub struct Asks {
     pub judged: Judged,
     /// The keys go to this question, and not to a box somewhere else on the screen.
     pub active: bool,
-    /// A dangerous word stands in the question itself, not only somewhere on the screen.
-    pub near: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -110,7 +126,7 @@ impl Frame {
     }
 
     /// The run of cells with one colour around a place.
-    fn run(&self, row: usize, col: usize) -> At {
+    pub(super) fn run(&self, row: usize, col: usize) -> At {
         let here = self.colour(row, col);
         let start = (0..=col).rev().take_while(|&c| self.colour(row, c) == here).last().unwrap_or(col);
         let end = (col..COLS).take_while(|&c| self.colour(row, c) == here).last().unwrap_or(col);
@@ -124,24 +140,55 @@ impl Frame {
         if row >= self.rows || col >= COLS {
             return None;
         }
-        let good = |(r, c, n): At| {
-            let own = |x: usize| self.colour(r, x) != self.colour(r, c);
-            n <= 72
-                && (c == 0 || own(c - 1))
-                && (c + n == COLS || own(c + n))
-                && !self.letters(table, r)[c..c + n].iter().any(|&p| border(p))
-                && !self.window(r, c, n)
-        };
+        let good = |at: At| self.alone(table, at);
         let run = self.run(row, col);
+        // What stands on both sides of a full box is no box of its own, but the ground that it lies on. Between two boxes it is the other
+        // way round, so the ground is the colour that has more of the screen.
+        let full = (col > 0 && run.1 == col).then(|| self.run(row, col - 1)).filter(|b| b.1 > 0 && good(*b));
+        let size = |c: usize| self.colours.iter().filter(|x| **x == self.colour(row, c)).count();
+        if let Some(b) = full.filter(|b| self.colour(row, b.1 - 1) == self.colour(row, col) && size(col) > size(b.1)) {
+            return Some(b);
+        }
         if good(run) {
             return Some(run);
         }
         (col > 0).then(|| self.run(row, col - 1)).filter(|r| r.1 + r.2 == col && good(*r))
     }
 
+    /// A run in a colour of its own that can be a box.
+    fn alone(&self, table: &Table, (r, c, n): At) -> bool {
+        let own = |x: usize| self.colour(r, x) != self.colour(r, c);
+        n <= 72
+            && (c == 0 || own(c - 1))
+            && (c + n == COLS || own(c + n))
+            && !self.letters(table, r)[c..c + n].iter().any(|&p| border(p))
+            && !self.window(table, r, c, n)
+    }
+
+    /// The box behind the words that end at this column: the next run in this colour, with nothing but fill between, and not far away.
+    /// A bar that goes on in lines without words is no box, and words in this colour are none either.
+    pub fn box_behind(&self, table: &Table, row: usize, end: usize, lit: u8) -> Option<At> {
+        let line = self.letters(table, row);
+        let c = (end..COLS.min(end + 40)).find(|&c| self.colour(row, c) == lit)?;
+        let run = self.run(row, c);
+        let named = |r: usize| line_has_words(&self.letters(table, r)[..c]);
+        let bar = |rows: &mut dyn Iterator<Item = usize>| rows.take_while(|r| self.run(*r, c) == (*r, c, run.2)).any(|r| !named(r));
+        let fine = run.1 == c && line[end..c].iter().all(|p| matches!(p, ' ' | '.' | ':' | '_')) && self.alone(table, run);
+        (fine && !bar(&mut (0..row).rev()) && !bar(&mut (row + 1..self.rows))).then_some(run)
+    }
+
     /// The inside of a window has the same run of colour on the line above or below, and words that go on. Boxes stand alone.
-    fn window(&self, r: usize, c: usize, n: usize) -> bool {
+    /// Wide boxes one under the other have a name in front of each of them.
+    fn window(&self, table: &Table, r: usize, c: usize, n: usize) -> bool {
         let same = |row: usize| row < self.rows && self.run(row, c) == (row, c, n);
+        let named = |row: usize| {
+            let line = self.letters(table, row);
+            let near = (0..c).rev().find(|x| line[*x] != ' ');
+            near.is_some_and(|x| !border(line[x]) && self.colour(row, x) != self.colour(row, c)) && name_in(&line[..c]).is_some()
+        };
+        if r > 0 && r + 1 < self.rows && (r - 1..=r + 1).all(named) {
+            return false;
+        }
         n >= 30 && ((r > 0 && same(r - 1)) as u8 + same(r + 1) as u8) == 2
     }
 
@@ -199,38 +246,52 @@ impl Frame {
         left && (row + 1..self.rows).any(|r| (col.min(COLS - 1)..COLS).any(|c| new(r, c, &['┘', '╝', '╛', '╜'])))
     }
 
-    /// Keys that the screen itself names: `OK<F10>`, `F2-print`, `[F1]=Search`, `ESC-go to main menu`.
+    /// The keys that the screen names, each with its own word: `F10=Save`, `<F10> Save`, `Save<F10>`. It only proposes keys,
+    /// above all the one for a new record. No key goes in because of it.
     pub fn keys(&self, table: &Table) -> Vec<Shown> {
         let mut got: Vec<Shown> = Vec::new();
         for row in 0..self.rows {
             let line = self.letters(table, row);
+            let mut names: Vec<(usize, usize, String)> = Vec::new();
             for (at, len, key) in key_names(&line) {
-                let after: String = line[at + len..].iter().collect();
-                let before: String = line[..at].iter().collect();
-                let closed = after.trim_start_matches([' ', '>', ')', ']', '}']);
-                let mark = closed.starts_with(['-', '=', ':', '─']);
-                let left = before.trim_end();
-                let framed = left.ends_with(['<', '(', '[', '{']);
-                let near = left.trim_end_matches(['<', '(', '[', '{', ' ']);
-                // Word<F10> has its word on the left, with no space before the bracket. All others have it on the right.
-                let word = if framed && !mark && before.chars().rev().nth(1).is_some_and(char::is_alphanumeric) {
-                    near.rsplit([' ', '│', '║', '█', '▄']).next().unwrap_or_default().to_owned()
-                } else if mark {
-                    phrase(closed.trim_start_matches(['-', '=', ':', '─', ' ']))
-                } else if framed || at == 0 || line[at - 1] == ' ' {
-                    phrase(closed)
-                } else {
-                    continue;
-                };
-                if word.chars().any(char::is_alphabetic) {
-                    let one = Shown { at: (row, at), role: words::role(&word), word, key };
-                    if !got.iter().any(|s| (&s.word, &s.key) == (&one.word, &one.key)) {
-                        got.push(one);
-                    }
+                // In `DEL-delete`, `F3=End` and `Ins Insert` the second name is the word of the first one, and no key.
+                let word = names.last().is_some_and(|(from, n, first)| {
+                    let between = &line[from + n..at];
+                    let plain = |c: &char| sign(*c) || *c == ' ';
+                    let same = *first == key && between.iter().all(|c| plain(c) || matches!(c, '>' | ')' | ']' | '}'));
+                    same || between.iter().all(plain) && between.iter().any(|c| sign(*c))
+                });
+                if !word {
+                    names.push((at, len, key));
+                }
+            }
+            // The word of a key ends where the next key begins. A name without a word of its own is no key: `F2=New or delete`.
+            let mut end = COLS;
+            let mut shown: Vec<(usize, String, String)> = Vec::new();
+            for (at, len, key) in names.into_iter().rev() {
+                let word: String = beside(&line, at, len, end).chars().take(24).collect();
+                if word.contains(char::is_alphabetic) {
+                    shown.push((at, word, key));
+                    end = at;
+                }
+            }
+            for (at, word, key) in shown.into_iter().rev() {
+                let one = Shown { at: (row, at), role: words::role(&word), word, key };
+                if !got.iter().any(|s| (&s.word, &s.key) == (&one.word, &one.key)) {
+                    got.push(one);
                 }
             }
         }
+        // A key that takes something away or leaves, here or by its name, is never offered as the key for a new record.
+        let away = |s: &Shown| matches!(s.role, Role::Danger | Role::Leave) || matches!(s.key.as_str(), "Delete" | "Backspace" | "Esc");
+        let away: Vec<String> = got.iter().filter(|s| away(s)).map(|s| s.key.clone()).collect();
+        got.iter_mut().filter(|s| s.role == Role::Add && away.contains(&s.key)).for_each(|s| s.role = Role::Other);
         got
+    }
+
+    /// Every key that the screen calls by a word that takes something away. It warns a person in the map, and decides nothing here.
+    pub fn dangerous_keys(&self, table: &Table) -> Vec<Shown> {
+        self.keys(table).into_iter().filter(|s| s.role == Role::Danger).collect()
     }
 
     /// The smallest window with whole sides around a place: top, left, bottom, right, with its frame.
@@ -258,22 +319,17 @@ impl Frame {
     /// Reads one question whole and judges it. Every way to answer goes through this. Closed by default.
     ///
     /// Its lines: all lines inside the frame around it, or without a frame the asking line and the two lines that touch it.
-    /// Danger: a dangerous word in the frame or on a line that touches the frame, and without a frame anywhere on the screen.
     /// Harmless: a word for saving or adding on the asking line or on a line that belongs to it, and no word that turns the meaning in any line.
     fn read(&self, table: &Table, around: &Around, (row, col): (usize, usize), chosen: Option<(usize, usize)>) -> Asks {
         let window = self.frame_around(table, row, col);
         let (t, l, b, r) = window.unwrap_or((row.saturating_sub(1), 0, (row + 1).min(self.rows - 1), COLS - 1));
         let hidden = self.hidden(table, around);
-        let cut = |y: usize, all: bool| -> Vec<char> {
+        let cut = |y: usize| -> Vec<char> {
             let line = self.letters(table, y);
-            (l..=r).map(|x| if border(line[x]) || (!all && hidden.contains(&(y * COLS + x))) { ' ' } else { line[x] }).collect()
+            (l..=r).map(|x| if border(line[x]) || hidden.contains(&(y * COLS + x)) { ' ' } else { line[x] }).collect()
         };
         let flat = |v: &[char]| v.iter().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
-        let lines: Vec<(usize, Vec<char>)> = (t..=b).map(|y| (y, cut(y, false))).collect();
-
-        let reach = if window.is_some() { t.saturating_sub(1)..=(b + 1).min(self.rows - 1) } else { t..=b };
-        let near = reach.clone().any(|y| words::dangerous(&flat(&cut(y, true))));
-        let danger = near || (window.is_none() && (0..self.rows).any(|y| words::dangerous(&self.line(table, y))));
+        let lines: Vec<(usize, Vec<char>)> = (t..=b).map(|y| (y, cut(y))).collect();
 
         let turned = lines.iter().any(|(y, line)| {
             let legend = !key_names(line).is_empty();
@@ -283,7 +339,7 @@ impl Frame {
             })
         });
         // The lines that belong to the asking line. When it holds nothing but answers, the question stands above it, maybe after a gap.
-        let bare = |y: usize| cut(y, false);
+        let bare = |y: usize| cut(y);
         let answers_only = pieces(&bare(row)).iter().all(|(_, p)| words::only_answers(p) || p.chars().count() < 2);
         let mut own = vec![row];
         let mut y = row;
@@ -305,11 +361,13 @@ impl Frame {
             pieces(&line).into_iter().any(|(start, piece)| {
                 // "1. New record" is a line of a menu. "[Save]" helps only when it is the answer that is taken.
                 let other = chosen.is_some_and(|(c, _)| y == row && l + start != c) && !piece.contains(['?', ':']);
-                words::harmless(&piece) && !other && keyed(&piece).is_none()
+                words::harmless(&piece) && !other && !keyed(&piece)
             })
         });
         let asking = flat(&bare(row));
-        let fresh = around.before.as_ref().is_some_and(|f| f.whole() && f.rows == self.rows && f.line(table, row) != self.line(table, row));
+        // Our own value in a box of this line, or a clock, makes no new question.
+        let differs = |f: &Frame| (row * COLS..(row + 1) * COLS).any(|i| f.cells[i] != self.cells[i] && !hidden.contains(&i));
+        let fresh = around.before.as_ref().is_some_and(|f| f.whole() && f.rows == self.rows && differs(f));
         Asks {
             row,
             more: words::asks_for_more(&asking),
@@ -318,44 +376,75 @@ impl Frame {
             yes: None,
             no: None,
             chosen: chosen.map(|(c, n)| self.letters(table, row)[c..c + n].iter().collect::<String>().trim().to_owned()),
-            judged: if danger {
-                Judged::Danger
-            } else if harmless && !turned {
-                Judged::Harmless
-            } else {
-                Judged::Unknown
-            },
+            judged: if harmless && !turned { Judged::Harmless } else { Judged::Unknown },
             active: chosen.is_some() || fresh || self.here(table).is_none_or(|b| b.0 == row),
-            near,
         }
     }
 
-    /// The question around a place that is not a question by its looks, like a key that is called OK.
-    pub fn question_at(&self, table: &Table, around: &Around, at: (usize, usize)) -> Asks {
-        self.read(table, around, at, None)
+    /// Cells that hold our own values or a clock.
+    pub fn hidden(&self, table: &Table, around: &Around) -> BTreeSet<usize> {
+        let ours = around.ours.iter().flat_map(|(r, c, n)| (0..*n).map(move |i| r * COLS + c + i));
+        ours.chain(self.clock(table, around)).collect()
     }
 
-    /// Cells that hold our own values or a clock, with the whole word of the clock.
-    fn hidden(&self, table: &Table, around: &Around) -> BTreeSet<usize> {
-        let mut got: BTreeSet<usize> = around.ours.iter().flat_map(|(r, c, n)| (0..*n).map(move |i| r * COLS + c + i)).collect();
-        for &m in around.moving.iter().filter(|&&m| m < self.cells.len()) {
-            let line = self.letters(table, m / COLS);
-            let word = |x: &usize| line[*x] != ' ' && !border(line[*x]);
-            let base = m / COLS * COLS;
-            got.insert(m);
-            got.extend((0..m % COLS).rev().take_while(word).chain((m % COLS + 1..COLS).take_while(word)).map(|x| base + x));
-        }
-        // A time like 04:24:57 is a clock, also when nobody saw it move yet. A question must read the same a minute later.
+    /// Every time of day, with its row, its first column and the column behind it: `14:05`, `14:05:09`, and `2:05:09pm` with am or pm
+    /// right behind it. A number that is no real time is a text like all others. It can still be a closing hour: only a time that was seen
+    /// going on is a clock.
+    pub fn times(&self, table: &Table) -> Vec<At> {
+        let mut got = Vec::new();
         for row in 0..self.rows {
             let line = self.letters(table, row);
-            let mut start = 0;
-            for word in line.split(|c| !c.is_ascii_digit() && *c != ':') {
-                let parts: Vec<&[char]> = word.split(|c| *c == ':').collect();
-                if matches!(parts.len(), 2 | 3) && parts.iter().all(|p| p.len() == 2) {
-                    got.extend((start..start + word.len()).map(|x| row * COLS + x));
+            let part = |x: &usize| line[*x].is_ascii_digit() || line[*x] == ':';
+            let mut next = 0;
+            while let Some(from) = (next..COLS).find(part) {
+                let to = (from..COLS).find(|x| !part(x)).unwrap_or(COLS);
+                next = to;
+                let word: String = line[from..to].iter().collect();
+                let parts: Vec<&str> = word.split(':').collect();
+                let behind: String = line[to..].iter().take_while(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+                let half = behind == "am" || behind == "pm";
+                let beside = |c: Option<&char>| c.is_some_and(|c| c.is_alphanumeric() || "=.,/-+$%#".contains(*c));
+                let hour = match parts[0].parse::<u8>() {
+                    Ok(h) if half => parts[0].len() <= 2 && (1..=12).contains(&h),
+                    Ok(h) => parts[0].len() == 2 && h < 24,
+                    Err(_) => false,
+                };
+                let rest = matches!(parts.len(), 2 | 3) && parts[1..].iter().all(|p| p.len() == 2 && p.parse::<u8>().is_ok_and(|n| n < 60));
+                let end = if half { to + 2 } else { to };
+                if hour && rest && !beside(from.checked_sub(1).and_then(|x| line.get(x))) && !beside(line.get(end)) {
+                    got.push((row, from, end - from));
                 }
-                start += word.len() + 1;
             }
+        }
+        got
+    }
+
+    /// Cells of a clock, with its whole word: places that were seen to move, and a time like 04:24:57 that nobody saw move yet. A question
+    /// must read the same a minute later. What touches a letter is no clock: the 1 of `F1=Delete` and of `1.Delete` is the name of a key.
+    pub fn clock(&self, table: &Table, around: &Around) -> BTreeSet<usize> {
+        let times = self.times(table);
+        let mut got = BTreeSet::new();
+        for row in 0..self.rows {
+            let line = self.letters(table, row);
+            let part = |x: usize| line[x].is_ascii_digit() || matches!(line[x], ':' | '/' | '.' | '-');
+            let mut next = 0;
+            while let Some(from) = (next..COLS).find(|x| !matches!(line[*x], ' ')) {
+                let digit = |x: Option<&char>| x.is_some_and(char::is_ascii_digit);
+                let to = (from + 1..COLS).find(|x| !digit(line.get(from)) || !part(*x)).unwrap_or(COLS);
+                next = to;
+                let word = &line[from..to];
+                let time = times.iter().any(|t| (t.0, t.1) == (row, from));
+                let moves = (from..to).any(|x| around.moving.contains(&(row * COLS + x)));
+                let named = !time && (from > 0 && line[from - 1].is_alphabetic())
+                    || !time && line.get(to).is_some_and(|c| c.is_alphanumeric() || *c == '=');
+                let number = word.len() > 1 && digit(word.last()) && !named;
+                // A bar that turns, or a sign that blinks. A letter or a question mark is never one.
+                let sign = !line[from].is_alphanumeric() && line[from] != '?';
+                if if digit(word.first()) { number && (moves || time) } else { sign && moves } {
+                    got.extend((from..to).map(|x| row * COLS + x));
+                }
+            }
+            got.extend((0..COLS).map(|x| row * COLS + x).filter(|i| line[i % COLS] == ' ' && around.moving.contains(i)));
         }
         got
     }
@@ -413,13 +502,10 @@ impl Frame {
         got
     }
 
-    /// The question that waits for a key: on the line of the cursor first, then a dangerous one, then any.
+    /// The question that waits for a key: on the line of the cursor first, then any.
     /// `(S/N)` beside a box is only a hint while the cursor stands in a box of another line and the line was there before.
     pub fn asks(&self, table: &Table, around: &Around) -> Option<Asks> {
-        self.questions(table, around)
-            .into_iter()
-            .filter(|a| a.active || a.near)
-            .min_by_key(|a| (!a.active, a.row != self.cursor.0, a.judged != Judged::Danger))
+        self.questions(table, around).into_iter().filter(|a| a.active).min_by_key(|a| a.row != self.cursor.0)
     }
 
     /// Answers that stand apart on one line, in brackets or in their own colour, with the cursor or the odd colour on one of them.
@@ -473,13 +559,8 @@ impl Frame {
         Vec::new()
     }
 
-    /// The words under a highlight. Enter chooses them, so Enter needs a look at them first.
-    pub fn highlight(&self, table: &Table) -> Option<String> {
-        self.lit(table).map(|(r, c, n)| self.letters(table, r)[c..c + n].iter().collect::<String>().trim().to_owned())
-    }
-
     /// Where the highlight is, without the spaces around its words.
-    fn lit(&self, table: &Table) -> Option<At> {
+    pub fn lit(&self, table: &Table) -> Option<At> {
         let (row, col) = self.cursor;
         if row >= self.rows || col >= COLS {
             return None;
@@ -495,30 +576,15 @@ impl Frame {
         line[from..=to].iter().any(|c| c.is_alphabetic()).then_some((r, from, to + 1 - from))
     }
 
-    /// Menu lines that name a danger and the key in front of them: `7. Close Register`, `E - Exclui`, `[D]elete`.
-    /// A line without a key of its own belongs to the key of the line above it.
-    pub fn danger_letters(&self, table: &Table) -> Vec<(char, String)> {
-        let mut got = Vec::new();
-        let mut above: Vec<(usize, usize, char)> = Vec::new(); // where a menu line with a key stands, and its key
-        for row in 0..self.rows {
-            let mut now = Vec::new();
-            for (start, part) in parts(&self.letters(table, row)) {
-                let end = start + part.chars().count();
-                let bare = part.trim_start_matches(['[', '(', '<', ' ']);
-                let first = bare.chars().next().filter(|c| c.is_alphanumeric());
-                let keyed = keyed(&part);
-                let owner = above.iter().find(|(a, b, _)| *a < end && start < *b).map(|o| o.2);
-                if words::dangerous(&part) {
-                    let text: String = bare.chars().take(24).collect();
-                    got.extend(first.into_iter().chain(owner.filter(|_| keyed.is_none())).map(|c| (c, text.clone())));
-                }
-                if let Some(key) = keyed.or(owner) {
-                    now.push((start, end, key));
-                }
-            }
-            above = now;
-        }
-        got
+    /// Where the pieces of a line end that hold words.
+    pub fn word_ends(&self, table: &Table, row: usize) -> Vec<usize> {
+        let words = parts(&self.letters(table, row)).into_iter().filter(|p| p.1.chars().any(char::is_alphabetic));
+        words.map(|(start, p)| start + p.chars().count()).collect()
+    }
+
+    /// The words right in front of a place, in whatever colour they are.
+    pub fn words_before(&self, table: &Table, (r, c, _): At) -> String {
+        parts(&self.letters(table, r)[..c]).pop().map(|p| p.1).unwrap_or_default()
     }
 }
 
@@ -532,13 +598,12 @@ fn two_letters(cells: &[char]) -> Option<(char, char)> {
     (shape && a.is_alphabetic() && b.is_alphabetic()).then_some(if first_no { (b, a) } else { (a, b) })
 }
 
-/// The key in front of a menu line: `7. Close`, `E - Exclui`, `[D]elete`.
-fn keyed(part: &str) -> Option<char> {
+/// Does a key stand in front, as on the line of a menu: `7. New`, `E - Edit`?
+fn keyed(part: &str) -> bool {
     let bare = part.trim_start_matches(['[', '(', '<', ' ']);
-    let first = bare.chars().next().filter(|c| c.is_alphanumeric())?;
     let mut after = bare.chars().skip(1).skip_while(|c| *c == ' ');
     let mark = after.next().is_some_and(|c| matches!(c, '.' | ')' | '-' | '=' | ':' | ']' | '>'));
-    mark.then_some(first)
+    mark && bare.starts_with(char::is_alphanumeric)
 }
 
 /// Like `parts`, with the words between brackets and slashes as pieces of their own, so "[Yes] [No]" is two.
@@ -559,6 +624,10 @@ fn pieces(line: &[char]) -> Vec<(usize, String)> {
         }
     }
     got
+}
+
+fn line_has_words(line: &[char]) -> bool {
+    line.iter().any(|p| p.is_alphabetic())
 }
 
 /// The pieces of a line between borders and gaps, with the column where each one starts.
@@ -604,53 +673,72 @@ fn name_in(cells: &[char]) -> Option<String> {
     last.chars().any(char::is_alphabetic).then(|| last.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
-/// The words up to a wide gap, a border or the next key.
-fn phrase(text: &str) -> String {
-    let end = text.find("  ").unwrap_or(text.len());
-    text[..end]
-        .split(|c: char| border(c) || matches!(c, '<' | '[' | '(' | '>'))
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .chars()
-        .take(24)
-        .collect()
-}
-
+/// How programs name the keys.
 const NAMES: &[(&str, &str)] = &[
     ("ENTER", "Enter"),
     ("INVIO", "Enter"),
     ("RETURN", "Enter"),
+    ("EINGABE", "Enter"),
     ("ESC", "Esc"),
+    ("ESCAPE", "Esc"),
     ("PGDN", "PageDown"),
+    ("PAGEDOWN", "PageDown"),
     ("PGUP", "PageUp"),
+    ("PAGEUP", "PageUp"),
     ("END", "End"),
     ("HOME", "Home"),
     ("INS", "Insert"),
     ("INSERT", "Insert"),
+    ("EINFG", "Insert"),
     ("DEL", "Delete"),
     ("DELETE", "Delete"),
     ("CANC", "Delete"),
+    ("SUPR", "Delete"),
+    ("ENTF", "Delete"),
+    ("BACKSPACE", "Backspace"),
+    ("BKSP", "Backspace"),
+    ("BKSPC", "Backspace"),
+    ("CTRLW", "CtrlW"),
+    ("CTRLEND", "CtrlEnd"),
+    ("CTRLENTER", "CtrlEnter"),
+    ("ALTX", "AltX"),
+    ("BACKTAB", "BackTab"),
 ];
 
-/// Places where the line names a key: (column, letters, name of the key).
+/// What can stand between a key and its word.
+fn sign(c: char) -> bool {
+    matches!(c, '-' | '=' | ':' | '─')
+}
+
+/// The word of the key that stands here, read from what is left of `end`.
+fn beside(line: &[char], at: usize, len: usize, end: usize) -> String {
+    let (before, after): (String, String) = (line[..at].iter().collect(), line[at + len..end].iter().collect());
+    let closed = after.trim_start_matches([' ', '>', ')', ']', '}']);
+    let named = closed.trim_start_matches(['-', '=', ':', '─', ' ']);
+    let left = before.trim_end_matches(['<', '(', '[', '{']);
+    // Word<F10> has its word on the left, with no space before the bracket. All others have it on the right.
+    if named == closed && left != before && left.ends_with(char::is_alphanumeric) {
+        left.rsplit(|c: char| c == ' ' || border(c)).next().unwrap_or_default().to_owned()
+    } else {
+        let whole = named.split("  ").next().unwrap_or_default();
+        whole.split(|c: char| border(c) || matches!(c, '<' | '[' | '(' | '>')).next().unwrap_or_default().trim().to_owned()
+    }
+}
+
+/// Where the line names a key: the column, the length, and the name that our hands have for it.
 fn key_names(line: &[char]) -> Vec<(usize, usize, String)> {
     let mut got = Vec::new();
     let mut i = 0;
     while i < line.len() {
-        if !line[i].is_ascii_alphanumeric() {
-            i += 1;
-            continue;
-        }
         let start = i;
         while i < line.len() && line[i].is_ascii_alphanumeric() {
             i += 1;
         }
-        let word: String = line[start..i].iter().collect::<String>().to_ascii_uppercase();
-        let function = word.strip_prefix('F').and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=12).contains(n)).map(|n| format!("F{n}"));
-        if let Some(key) = function.or_else(|| NAMES.iter().find(|(n, _)| *n == word).map(|(_, k)| (*k).to_owned())) {
-            got.push((start, i - start, key));
-        }
+        let word = line[start..i].iter().collect::<String>().to_ascii_uppercase();
+        let number = word.strip_prefix('F').and_then(|f| f.parse::<u8>().ok()).filter(|f| (1..=12).contains(f));
+        let named = NAMES.iter().find(|(name, _)| *name == word).map(|(_, key)| (*key).to_owned());
+        got.extend(number.map(|f| format!("F{f}")).or(named).map(|key| (start, i - start, key)));
+        i += usize::from(i == start);
     }
     got
 }

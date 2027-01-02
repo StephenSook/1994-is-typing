@@ -1,23 +1,43 @@
 """One copy of a program: look, press, fill, end. Every key goes through one gate, the Rust function that knows what the screen calls it.
 
 Rules of general use only. No name of a program, no word of one, no place on one screen stands here.
-What is written down is private to the shop. Only `share.py` decides what may go out.
+What is written down is private to the shop, and stays in its folder.
 """
-import json, os, pathlib, re, subprocess, threading, time
+import json, os, re, subprocess, sys, threading, time
 
+import ask
 from box import REPO, Gone, Hands
+from out import NAME
 
-BRAIN = REPO / "target" / "debug" / "learn"
-SCREENS = os.environ.get("LEARN_SCREENS") == "1"  # whole screens can hold old records: only for work on the learner, only outside the repo
+sys.path.append(str(REPO / "spikes/2a"))  # `hands` stands beside this file in the container too, and it needs its own helper
+from hands import TICKS
+
+BRAIN = os.environ.get("LEARN_BRAIN") or REPO / "target" / "debug" / "learn"
+IN_A_BOX = ["Enter", "Backspace", "End"]  # one look at a form can settle them, each with its own yes
 LAST_KEYS = ["Enter", "PageDown", "F10", "F2", "CtrlEnd", "CtrlW", "Esc"]  # some programs write a line when it is left
 
 
+MUST_READ = "a person must read this question: "
+
+
 class Danger(Exception):
-    """The screen calls this key delete, post, close, purge, print or format. It was not pressed."""
+    """Nobody allowed this key on this screen. It was not pressed."""
 
 
 class Stuck(Exception):
     """The learner cannot go on in this copy."""
+
+
+class Ended(Stuck):
+    """The form is over. This place belongs to the screen after it, and nothing was sent there."""
+
+
+class Unproven(Stuck):
+    """Nobody can tell that this place is a box of the form. Nothing was sent, or only the first letter."""
+
+
+class Differs(Unproven):
+    """The place shows something else than what was typed so far."""
 
 
 class NotLearned(Exception):
@@ -32,8 +52,8 @@ class Asked(Stuck):
     """The screen asks something that is not harmless by its own words. A person has to read all of it and answer."""
 
     def __init__(self, text, answers):
-        super().__init__(f"a person must read this question: {text}")
-        self.open = dict(about="a question of the program", question=text, answers=answers, settles=["how to go on after this question"])
+        super().__init__(MUST_READ + text)
+        self.open = ask.question("program", answers, words=text)
 
 
 class Brain:
@@ -69,30 +89,45 @@ class Brain:
         self.p.wait(10)
 
 
+BOX = re.compile(NAME)
+
+
 def placeholders(where, steps, texts):
-    """A text that a person gave can be a password. From here on only its place in the row of keys is known: ={start-1}."""
+    """A text that a person gave can be a password, so the word `ask` stands for it, and it is read now. From here on only its place in the row
+    of keys is known: ={start-1}. One letter for a menu can stand there itself, like =3.
+
+    @last_name on the way to a saved record is no text of a person. It stands for what the record holds in the box last_name."""
     got = []
     for n, step in enumerate(steps, 1):
-        if step.startswith("="):
-            if not step[1:]:
-                raise NotLearned(f"key {n} of {where} is an empty text")
-            texts[f"{where}-{n}"] = step[1:]
+        if where == "show" and step.startswith("@"):
+            step = f"={{{step[1:]}}}"
+            if not BOX.fullmatch(step[1:]):
+                raise ask.BadAnswer(f"key {n} of {where} is no name of a box: small letters, digits and _, with a letter first")
+        elif step == "ask" or step.startswith("="):
+            if step != "ask" and len(step) != 2:
+                raise ask.BadAnswer(f"key {n} of {where} is a text and not one letter: write the word ask in its place, and the learner reads the text without a trace")
+            texts[f"{where}-{n}"] = ask.secret(f"{where}-{n}") if step == "ask" else step[1:]
             step = f"={{{where}-{n}}}"
         got.append(step)
     return got
 
 
 def real_text(text, texts):
-    name = re.fullmatch(r"\{([a-z]+-\d+)\}", text)
+    name = BOX.fullmatch(text)
     if not name:
+        if len(text) > 1 and {"{", "}"} & {*text}:
+            raise Stuck("a key of the map has braces and no name that we know in them, so nothing is typed for it")
         return text
-    if name[1] not in texts:
+    if not texts.get(name[1]):
         raise Stuck(f"the map needs the text {text}, and nobody gave it")
     return texts[name[1]]
 
 
 bare = lambda t: re.sub(r"[\W_]", "", t).upper()
 cells = lambda f: bytes.fromhex(f["cells"])
+PAUSE = 0.4  # between two looks, when a screen has to stand still before a person is asked
+KINDS = dict(ended=Ended, differs=Differs)
+FAST = 0.03  # seconds a screen has to stand still between two letters
 
 
 def moved(a, b, idle=()):
@@ -102,12 +137,21 @@ def moved(a, b, idle=()):
 
 
 class Copy:
+    way, opened = (), ()  # the screens before the form opened, and the form as it opened
+    had, mark, wrote = (), 0, False  # boxes begun, files changed when the last one began, and whether a file changed since then
+    values = {}  # the record that this copy looks for
+    moved_on = False
+    step = None  # what this copy does, when it is not the way to the form and not the form. A yes counts for one step only
+    alone = None  # the form as it was last seen with nothing over it, and its boxes that held our own text there
+    saves = True  # may this copy change a file? A copy that only looks ends at the first change that an empty visit does not make too
+
     def __init__(self, setup, out):
         self.s, self.out, self.brain, self.idle, self.keys, self.t0, self.typed = setup, out, Brain(), set(setup.idle), [], time.time(), []
-        self.form, self.ours = None, {}
-        self.hands = Hands(setup.folder, out)
+        self.since, self.calm = [], False  # every screen since the last key, and whether we looked long enough at the last one
+        self.form, self.ours, self.shown, self.stood, self.tried, self.split, self.path = None, {}, {}, {}, None, 0, 0
+        self.hands = Hands(setup.folder, out, setup.private)
+        self.filled_with = {}  # the screens before and after a text went into a place, and the text
         self.steps = []  # (press, frame before it): how the map gets its words to wait for
-        self.trail = open(out / "trail.jsonl", "w", encoding="utf8")
         self.hands("start", lines=setup.lines, letters=setup.number, conf=setup.conf)
         self.f = None
 
@@ -117,11 +161,9 @@ class Copy:
     def __exit__(self, *_):
         self.hands.close()
         self.brain.close()
-        self.trail.close()
 
     def note(self, what, **more):
-        self.trail.write(json.dumps({"t": round(time.time() - self.t0, 2), "what": what, **more}, ensure_ascii=False) + "\n")
-        self.trail.flush()
+        self.s.private.add(self.out / "trail.jsonl", {"t": round(time.time() - self.t0, 2), "what": what, **more})
 
     # ---- look ----
     def still(self, quiet=0.1, limit=6.0):
@@ -132,16 +174,29 @@ class Copy:
         else:
             raise Stuck("a picture stays on the screen, and we read only text")
         self.f = f
-        if SCREENS:
-            with open(self.out / "screens.txt", "a", encoding="utf8") as s:
-                rows = self.brain("look", frame=f, table=self.s.table)["lines"]
-                s.write(f"[{time.time() - self.t0:.1f}] cursor {f['cursor']}\n" + "\n".join(f"{n:2d}|{x.rstrip()}" for n, x in enumerate(rows) if x.strip()) + "\n")
+        self.since = [*self.since[-11:], f]
+        if not self.saves and (f["changes"] or len(self.since) == 1) and (more := self.damage()):
+            raise Stuck(f"{', '.join(more)} changed while this copy only looked, so this copy is not used any more")
         return f
+
+    def damage(self):
+        """The files that are not as they were, and not exactly as an empty visit to the form leaves them. A file that the program is writing
+        again with the same bytes looks changed until the last one is there, so what differs is looked at once more."""
+        more = lambda: self.brain("strayed", **self.hands("contents"), visits=self.s.visits)
+        return more() and (time.sleep(PAUSE) or more())
 
     def around(self):
         """What the gate has to know besides the screen: the form, our own values that still stand in it, the clock, what a person said."""
         ours = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
-        return dict(before=self.form, ours=ours, moving=sorted(self.idle), told=self.s.told)
+        step = self.step or ("the form" if self.opened else "the way to the form")
+        return dict(before=self.form, ours=ours, moving=sorted(self.idle), since=self.since, yes=[dict(y, key=self.letter(y["key"])) for y in self.s.allowed.yes()], step=step,
+                    under=self.alone and dict(screen=self.alone[0], ours=self.alone[1]))
+
+    def letter(self, key):
+        """A letter that a person gave stands in every record only as ={menu-1}. The gate knows it by itself, like =3."""
+        name = BOX.fullmatch(key[1:])
+        text = name and self.s.texts.get(name[1], "")
+        return f"={text}" if text and len(text) == 1 else key
 
     def raw(self, at):
         r, c, n = at
@@ -160,8 +215,8 @@ class Copy:
             for piece in (p.strip() for p in re.split(r"[\u2500-\u259f|]| {2,}", a)):
                 if len(re.findall(r"[^\W\d_]", piece)) >= 5 and not re.search(r"\d", piece) and (before is self.f or piece not in b) and not self.has_typed(piece):
                     found.append(piece)
-        hides = self.brain("old", folder=self.s.home, table=self.s.table, texts=found)["old"]
-        return max((f for f, h in zip(found, hides) if not h), key=len, default=None)
+        hides = self.brain("old", folder=self.s.home, table=self.s.table, texts=found)
+        return max((f for f, h, c in zip(found, hides, self.s.private.clean(found)) if not h and f == c), key=len, default=None)
 
     def has_typed(self, piece):
         return any(bare(v) in bare(piece) or bare(piece) in bare(v) for v in self.typed if len(bare(v)) > 2)
@@ -178,64 +233,243 @@ class Copy:
         return words
 
     # ---- press ----
-    def _gate(self, press, name):
-        why = self.brain("may", frame=self.f, table=self.s.table, press=press, around=self.around())["refused"]
-        if why:
-            self.note("not pressed", key=name)
-            raise Danger(f"{name} is called {why!r}")
+    def _gate(self, press, name, text=None, also=()):
+        """The one gate. Says what else it wants to see before it can tell, or None. Everything else that is not yes stops here. `also`: keys
+        that will be tried on this same screen, so a person can settle them in the same look."""
+        form = dict(way=list(self.way), opened=list(self.opened), had=[list(b) for b in self.had[:-1]], wrote=self.wrote)
+        may = lambda: self.brain("may", frame=self.f, table=self.s.table, press=press, around=around(), form=form, text=text)
+        boxes = [] if "typed" in press else [dict(at=list(at), start=a, done=b, typed=t) for at, (a, b, t) in self.filled_with.items()]
+        around = lambda: dict(self.around(), boxes=boxes)
+        no = may()
+        if not no or no["kind"] in ("walk", "nothing"):
+            return no and no["kind"]
+        self.note("not pressed", key=name, kind=no["kind"])
+        if no["kind"] != "allow":
+            raise KINDS.get(no["kind"], Unproven)(f"{name} stays out: {no['why']}")
+        if press == {"key": "Delete"}:
+            raise Danger("Delete stays out: the learner never needs it")
+        if not (self.calm and no["why"]["calm"]):
+            # Before a person is asked, the screen has to stand still for a moment. Only a clock may go on, and the cursor with it.
+            for _ in range(3):
+                self.since = [self.f]  # all that was seen goes to the gate, and only the gate says what a clock is
+                for _ in range(6):
+                    time.sleep(PAUSE)
+                    self.still(0.05)
+                got = may()
+                self.calm = not got or got["kind"] != "allow" or got["why"]["calm"]
+                if self.calm:
+                    return self._gate(press, name, text, also)
+            raise Danger(f"{name} stays out: the screen does not stand still, so nobody can say yes to it")
+        key = name if "key" in press else f"={name}"
+        if self.s.allowed.ask(no["why"], [key, *(k for k in also if k != key)], (self.look()["lines"], self.f["cursor"])) and not may():
+            return None
+        raise Danger(f"{name} stays out: nobody allowed this key on this screen")
 
-    def press(self, name, quiet=0.1):
-        self._gate({"key": name}, name)
+    def _yes(self, press, name, text=None, also=()):
+        """For a key: every answer of the gate that is not a plain yes stops it."""
+        if self._gate(press, name, text, also):
+            raise Unproven(f"{name} stays out: nobody can tell what it does here")
+
+    def _send(self, may, do, **more):
+        """A key goes in only on the screen that the gate looked at, every place of it. When the program drew something in between, also the
+        digit of a clock, the gate looks again."""
+        for turn in range(9):
+            may()
+            if not self.opened and (not self.way or self.way[-1] is not self.f):
+                self.way = [*self.way, self.f]
+            self.sent_on = self.f
+            whole = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
+            alone = self.opened and (len(whole) == len(self.ours) or self.had and self.in_box(self.had[-1])) and (self.f, whole)
+            got = self.hands(do, seen=self.f.get("whole"), **more)
+            self.s.gaps.append(got.get("gap", 0.0))
+            if got.get("taken"):
+                self.since, self.calm = [], False
+                self.alone = alone or self.alone
+                return
+            if not got.get("moved"):
+                # It is not sent again: the program may have thrown it away with all keys that waited. It counts for nothing.
+                self.note("not taken", key=more.get("name") or do)
+                raise Stuck("the program did not take the key")
+            before = self.f
+            self.still()
+            if turn >= 3 and before["rows"] == self.f["rows"]:  # nobody pressed a key, so this moves by itself
+                self.idle |= {i for i, (a, b) in enumerate(zip(cells(before), cells(self.f))) if a != b and {a, b} <= TICKS}
+                self.still()
+        raise Stuck("the screen does not stand still, so no key can be sent to what we saw")
+
+    def press(self, name, quiet=0.1, at=None, also=()):
+        """One key. With `at` it is Enter for a box, also an empty one: the box is proven again on every screen that the key could meet,
+        because Enter alone can take a line of a menu."""
+
+        def may():
+            # Just behind a full box the place can already belong to something else. There the key is asked about like everywhere.
+            box = at and self.inside(at) and self.prove(at)
+            self._yes({"key": name}, name, box or None, IN_A_BOX if box else also)
+
+        self._send(may, "key", name=name)
         self.keys.append(name)
         self.note("key", key=name)
-        self.hands("key", name=name)
         return self.still(quiet)
 
     def command(self, letter, quiet=0.1, name=None):
         """One letter as an answer or a choice of a menu. `name` stands for it in every record when a person gave it."""
-        self._gate({"command": letter}, name or letter)
-        self.keys.append(f"={name or letter}")
-        self.note("answer", letter=name or letter)
-        self.hands("key", byte=self.s.byte(letter))
+        name = name or letter
+        if name != letter:
+            self.s.private.hold(letter)
+        self._send(lambda: self._yes({"command": letter}, name), "key", byte=self.s.byte(letter))
+        self.keys.append(f"={name}")
+        self.note("answer", letter=name)
         return self.still(quiet)
 
-    def type(self, at, text, ours=True):
-        self._gate({"typed": text[0]}, "a letter")
-        self.note("typed", at=at, **({"value": text} if ours else {"value": "not written down"}))
+    def begin(self, at):
+        """The next box. Did a file change since the last one began? That is how a form looks that is over."""
+        self.wrote, self.mark, self.had = self.changed(), self.f["changes"], [*self.had, at]
+
+    def changed(self):
+        return bool(self.had) and self.f["changes"] > self.mark
+
+    def inside(self, at):
+        row, col = self.f["cursor"]
+        return row == at[0] and at[1] <= col < at[1] + at[2]
+
+    def prove(self, at, letter="x", given=None):
+        """Stops when this place is no proven box of the form. Words in it can be a value or the line of a menu, and only the cursor
+        can tell: it walks inside a value. Gives back what proves it. `given`: the name of a text of a person, which needs a yes like a key."""
+        text = dict(at=list(at), given=given)
+        if self._gate({"typed": letter}, given[1:] if given else "a text", text) != "walk":
+            return text
+        seen, keys = [self.f], ["Right", "Left"]
+        while keys:
+            was, key = self.f, keys.pop(0)
+            seen.append(self.press(key))
+            if not self.inside(at):
+                break
+            if key == "Right" and keys and self.f["cursor"][1] == at[1] + at[2] - 1 > at[1] and [was["cursor"], was.get("print")] == [self.f["cursor"], self.f.get("print")]:
+                # In the last place of a box Right does nothing. Then it walks the other way, and the gate asks for the same proof.
+                seen, keys = [self.f], ["Left", "Right"]
+        if len(seen) < 3 or self._gate({"typed": letter}, "a text", dict(text, walked=seen)):
+            raise Unproven("a text stays out: the cursor does not walk inside this place, so it is no box for text")
+        return dict(text, walked=seen)
+
+    def type(self, at, text, ours=True, given=None, skip=False):
+        """Letter by letter. The first one needs the proof of the place. Each later one needs a screen where only this place changed, and
+        it shows exactly what went in so far. The key goes in only on the very screen that the gate said yes to.
+
+        A letter that changes nothing gets a second chance, because a key can be lost. Then the text stops, or with `skip` (only when the
+        learner finds out which letters a box takes) it goes on without that letter.
+
+        `ours`: the learner invented this text itself. Every other text is private from its first letter on."""
+        if not ours:
+            self.s.private.hold(text)
+        self.filled_with.pop(tuple(at), None)
+        self.note("typed", at=list(at), **({"value": text} if ours else {"value": "not written down"}))
         self.typed.append(text)
-        got = self.hands("type", letters=[self.s.byte(c) for c in text], box=at)
-        self.still()
-        self.ours[tuple(at)] = self.raw(at)
-        return got
+        self.ours.pop(tuple(at), None)
+        start, took, silent, last, looks, marks = None, "", [], b"", 0, 0
+        self.tried = None  # the last letter that was sent
+        self.stood.setdefault(tuple(at), self.raw(at))
+        n = 0
+        while n < len(text):
+            ch = text[n]
+            may = (lambda: self.prove(at, ch, given)) if start is None else (lambda: self.next_letter(at, start, took, ch, given))
+            for _ in range(1 if given else 2):
+                try:
+                    self._send(may, "letter", byte=self.s.byte(ch))
+                except Unproven:
+                    # A program that still draws moves the cursor away for a moment. Only a person's own text waits for it to come back.
+                    looks += 1
+                    if not given or start is None or looks > 3:
+                        raise
+                    self.still(self.s.quiet)
+                    break
+                on, self.tried = self.sent_on, ch
+                self.still(FAST)
+                if self.f.get("print") != on.get("print"):
+                    start, took, last, n = start or on, took + ch, cells(on)[at[0] * 80 + at[1] : at[0] * 80 + at[1] + at[2]], n + 1
+                    break
+            else:
+                if start and ch in ".,/-" and self.s.byte(ch) in self.raw(at):
+                    n, marks = n + 1, marks + 1  # the box prints this mark itself. What it shows in the end is compared with it
+                    continue
+                silent.append(n)
+                if not skip:
+                    break
+                n += 1
+        self.shown[tuple(at)] = self.raw(at)
+        if given:
+            at = [*at[:2], min(at[2], max(len(took), 1))]  # nobody knows how wide such a box is, so only what we typed is ours
+        if start and self.brain("shows", before=start, frame=self.f, table=self.s.table, at=list(at), typed=took):
+            self.ours[tuple(at)] = self.raw(at)  # and never words that the program put there
+            if not given:
+                self.filled_with[tuple(at)] = (start, self.f, took)
+        return dict(typed=len(took) + marks, silent=silent, last=last)  # `last`: what stood in the box right before its last letter
+
+    def next_letter(self, at, start, took, ch="x", given=None):
+        """Stops unless this place shows exactly what went in since `start`, and nothing else changed. Nothing went in: it is being emptied."""
+        text = dict(at=list(at), given=given, typed=[start, took])
+        if self._gate({"typed": ch}, "the next letter", text):
+            raise Unproven("the next letter stays out: nobody can see what the last one did")
+        return text
+
+    def in_box(self, at):
+        """Does the cursor still wait in this box? Just behind it can be the first place of its neighbour."""
+        here, (row, col) = self.look()["here"], self.f["cursor"]
+        return here == list(at) or here is None and row == at[0] and at[1] <= col <= at[1] + at[2]
+
+    def edges(self, text):
+        """The place under the cursor, with the edges that the screen shows. Without them only one letter may go in: the others could run on
+        into the next place."""
+        at = self.look()["here"]
+        if not at and len(text) > 1:
+            raise Stuck("a text stays out: the edges of this place were not seen")
+        return at or [*self.f["cursor"], 1]
 
     def go(self, steps):
-        """Keys that a person gave: a name, or =text. The real text of a placeholder is known only here."""
+        """Keys that a person gave: a name, or =text. Each one needs a yes on the screen that it goes into. The real text of a placeholder is known only here."""
         for step in steps:
-            self.steps.append((step, self.f))
-            if not step.startswith("="):
-                self.press(step, quiet=self.s.quiet)
+            if self.moved_on and step == "Enter":
+                self.moved_on = False  # the value filled its box, and the program went on by itself
                 continue
-            text = real_text(step[1:], self.s.texts)
-            if len(text) == 1:
+            self.moved_on = False
+            text = real_text(step[1:], {**self.values, **self.s.texts}) if step.startswith("=") else None
+            self.on_the_way(text)
+            self.steps.append((step, self.f))
+            if text is None:
+                self.press(step, quiet=self.s.quiet)
+            elif step[2:-1] in self.values:
+                # A value of the record is no text of a person: the place has to prove that it is a box, like every box of a form.
+                at = self.edges(text)
+                self.opened = [self.f]
+                try:
+                    self.type(at, text, ours=step[2:-1] not in self.s.secret)
+                finally:
+                    self.opened = ()
+                self.still(self.s.quiet)
+                self.moved_on = not self.in_box(at)
+            elif len(text) == 1:
                 self.command(text, quiet=self.s.quiet, name=step[1:])
             else:
-                here = self.look()["here"]
-                at = here or [*self.f["cursor"], 79 - self.f["cursor"][1]]
-                left = text
+                at = self.edges(text)
                 for _ in range(4):  # a program that still draws its first screen loses the first keys
-                    lost = self.type(at, left[0], ours=False)["silent"]
-                    if not lost:
-                        break
-                left = left[1:]
-                for _ in range(4):
-                    if not left:
-                        break
-                    # A program that still draws moves the cursor away for a moment. Go on only when it comes back to this box.
-                    left = left[self.type(at, left, ours=False)["typed"] :]
-                    row, col = self.f["cursor"]
-                    if row != at[0] or not at[1] <= col <= at[1] + at[2]:
+                    if 0 not in self.type(at, text, ours=False, given=step)["silent"]:
                         break
                 self.still(self.s.quiet)
+
+    def on_the_way(self, next=None):
+        """A question that nobody named in the row of keys. A person answered it by its words, so that answer goes in. It is no key of the map:
+        every copy reads the question again. When the next key of the person is this answer, that key does it, and the gate asks for its yes."""
+        for _ in range(4):
+            self.form = self.way[-1] if self.way and self.way[-1]["rows"] == self.f["rows"] else None  # a row of answers is what was not there before
+            try:
+                now = self.look()
+                asks = now["asks"]
+                said = asks and asks["active"] and asks["judged"] == "unknown" and self.told(asks)
+                if not said or said == next:
+                    return
+                self.choose(asks, now["answers"]) if now["answers"] else self.answer(asks)
+                self.still(self.s.quiet)
+            finally:
+                self.form = None
 
     def first_screen(self):
         """A program that still loads shows nothing, and an empty screen stands still too. It loses the keys that come too early."""
@@ -248,23 +482,30 @@ class Copy:
     def open(self):
         """Wait for the first screen, then the person's keys to the form."""
         self.first_screen()
-        self.go(self.s.start + self.s.menu)
+        self.go(self.s.start)
+        self.split = len(self.steps)  # the first screen of the menu, for the map
+        self.go(self.s.menu)
+        self.on_the_way()
+        self.path = len(self.steps)
         self.steps.append((None, self.f))
+        self.opened = [self.f]
 
     def add(self):
         """A form that only shows records offers a key for a new one, like INS-insert. Press it."""
         offers = [k for k in self.look()["keys"] if k["role"] == "add"]
         if offers:
             self.steps[-1:] = [(offers[0]["key"], self.f)]
+            self.opened = ()  # what we saw until now was not the empty form
             self.press(offers[0]["key"], quiet=self.s.quiet)
             self.steps.append((None, self.f))
+            self.opened = [self.f]
             return offers[0]["key"]
 
     def watch(self, seconds=2.4):
         """Cells that move while no key is pressed: a clock."""
         first, idle = self.f, set()
         for _ in range(int(seconds / 0.4)):
-            time.sleep(0.4)
+            time.sleep(PAUSE)
             now = self.hands("still", quiet=0.05)
             idle |= {i for i, (a, b) in enumerate(zip(cells(first), cells(now))) if a != b}
         self.idle |= idle
@@ -278,24 +519,40 @@ class Copy:
         return "".join(" " if b < 32 or 176 <= b <= 223 or b == 255 else ch for ch, b in zip(line, raw))
 
     def clear(self, at):
-        """Empty the box. Backspace first, because it never leaves a box. Home and End can jump away in a list."""
-        for how in (["Backspace"] * at[2], ["Home"] + ["Delete"] * at[2], ["End"] + ["Backspace"] * at[2]):
+        """Empty the box, key by key. Backspace first, because it never leaves a box. Home and End can jump away in a list, and Delete
+        there takes a record away. So before every key the box has to show what it had, or a part of it, and nothing else changed. It ends
+        when the box shows what stood there before our text: one Backspace more can leave it, for the line of another record."""
+        text = self.content(at)
+        if not text.strip() or self.raw(at) == self.stood.get(tuple(at)) and not re.search(r"[1-9A-Za-z]", text):
+            return  # it is empty already
+        start = None
+        for how in (("Backspace",), ("End", "Backspace")):
             try:
                 for k in how:
-                    self._gate({"key": k}, k)
-                    self.hands("key", name=k)
-                    if k in ("Home", "End") and self.still(0.02)["cursor"][0] != at[0]:
-                        return
+                    for _ in range(at[2] if k == "Backspace" else 1):
+
+                        def may():
+                            box = self.prove(at) if start is None else self.next_letter(at, start, "")
+                            self._yes({"key": k}, k, box, also=IN_A_BOX)
+
+                        self._send(may, "key", name=k)
+                        on, start = self.sent_on, start or self.sent_on
+                        self.still(FAST)
+                        if not self.in_box(at):
+                            return
+                        if self.raw(at) == self.stood.get(tuple(at)):
+                            return
+                        if self.f.get("print") == on.get("print"):
+                            break
             except Danger:
                 continue
-            self.still()
-            if self.look()["here"] != at or not re.search(r"[1-9A-Za-z]", self.content(at)):
+            if not re.search(r"[1-9A-Za-z]", self.content(at)):
                 return
 
     def where(self, before, form, seen):
         """What stands on the screen now: a box, a question, a row of answers, a window, or nothing we know."""
         now = self.look(before=form)
-        if now["asks"] and now["asks"]["active"] and now["asks"]["yes"]:
+        if now["asks"] and now["asks"]["active"] and now["asks"]["yes"] and not now["field"] and not self.filled(now["asks"]["row"], form):
             return "question", now
         if now["answers"]:
             return "answers", now
@@ -306,15 +563,24 @@ class Copy:
             return "box", now
         return ("window" if n >= 60 and lines >= 3 else "other"), now
 
+    def filled(self, row, form):
+        """A yes or no of the form that has its answer: its words stand there since the form opened, and a box on that line is filled."""
+        mine = [(c, n) for r, c, n in self.had if r == row]
+        same = lambda i: any(c <= i < c + n for c, n in mine) or cells(form)[row * 80 + i] == cells(self.f)[row * 80 + i]
+        return bool(mine) and form["rows"] == self.f["rows"] and all(same(i) for i in range(80))
+
     def told(self, asks):
         """What a person said to exactly this question, all its lines."""
         return next((t["answer"] for t in self.s.told if t["question"] == asks["text"]), None)
 
     def answer(self, asks):
-        """One letter for a question. The gate decides again when the key is pressed. Unknown stops the copy: No can be as wrong as Yes."""
+        """One letter for a question. Unknown stops the copy: No can be as wrong as Yes. What a person said names only the letter. The yes to
+        press it belongs to the whole screen and the step, and the gate looks for it again right before the key."""
         letter = self.told(asks) if asks["judged"] == "unknown" else asks["yes"] if asks["judged"] == "harmless" and not asks["more"] else asks["no"]
         if letter is None:
             raise Asked(asks["text"], [asks["yes"], asks["no"]])
+        if len(letter) != 1:
+            raise Stuck("this question wants one letter, and the answer that a person gave is longer")
         before = self.f
         self.command(letter)
         if moved(before, self.f, self.idle)[0] < 3:

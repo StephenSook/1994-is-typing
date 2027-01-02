@@ -29,6 +29,14 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "5becf19",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -71,7 +79,8 @@
     "why": null,
     "saved": "5 of 5",
     "unseen": "5 of 5",
-    "badRecord": "refused or flagged",
+    "badRecord": "refused: its box did not take letter 1 of 5",
+    "longestGapMs": 196.98,
     "boxes": {
      "found": 11,
      "withColumn": 11,
@@ -82,8 +91,8 @@
      "of": 178,
      "unknown": []
     },
-    "copies": 130,
-    "seconds": 647,
+    "copies": 121,
+    "seconds": 734,
     "asks": "a question",
     "givenByPerson": {
      "keysToTheForm": 1,
@@ -194,6 +203,69 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 12,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 13,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 14,
+     "changed": "nothing: the same code once more",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 15,
+     "changed": "each letter goes in only on the screen that was compared, and a refusal needs its own proof",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 16,
+     "changed": "a full round, before the last repairs",
+     "commit": "117a173",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 17,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 18,
+     "changed": "A box that changes our letter keeps the proof of its refusal. Only this program ran again on that commit.",
+     "commit": "be6be08",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -277,7 +349,7 @@
      {
       "where": "map",
       "what": "proven letters",
-      "learner": 148,
+      "learner": 142,
       "hand": 97
      }
     ]
@@ -298,6 +370,14 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "5becf19",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -336,7 +416,8 @@
     "why": null,
     "saved": "5 of 5",
     "unseen": "5 of 5",
-    "badRecord": "refused or flagged",
+    "badRecord": "refused: its box did not take letter 1 of 6",
+    "longestGapMs": 116.85,
     "boxes": {
      "found": 12,
      "withColumn": 12,
@@ -352,8 +433,8 @@
       ]
      ]
     },
-    "copies": 72,
-    "seconds": 475,
+    "copies": 83,
+    "seconds": 701,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 6,
@@ -442,6 +523,69 @@
      "run": 9,
      "changed": "nothing: the same commit once more",
      "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 10,
+     "changed": "each box is proven before text goes in, and a form can end by itself",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 11,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 12,
+     "changed": "nothing: the same code once more",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 13,
+     "changed": "each letter goes in only on the screen that was compared, and a refusal needs its own proof",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the ground between two boxes was taken for one full box"
+    },
+    {
+     "run": 14,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 15,
+     "changed": "a full round, before the last repairs",
+     "commit": "117a173",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 16,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
      "published": true,
      "saved": "5 of 5",
      "unseen": "5 of 5",
@@ -563,6 +707,14 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "5becf19",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -620,7 +772,8 @@
     "why": null,
     "saved": "5 of 5",
     "unseen": "5 of 5",
-    "badRecord": "refused or flagged",
+    "badRecord": "refused: its box did not take letter 1 of 5",
+    "longestGapMs": 96.89,
     "boxes": {
      "found": 14,
      "withColumn": 14,
@@ -636,8 +789,8 @@
       ]
      ]
     },
-    "copies": 98,
-    "seconds": 764,
+    "copies": 94,
+    "seconds": 955,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 3,
@@ -802,6 +955,87 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 18,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 19,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 20,
+     "changed": "nothing: the same code once more",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 21,
+     "changed": "each letter goes in only on the screen that was compared, and a refusal needs its own proof",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "a drawn cursor behind the stars of a password was taken for a wrong letter"
+    },
+    {
+     "run": 22,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "stopped by us before the end, because the fault was clear"
+    },
+    {
+     "run": 23,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the screen shows the number of the record with zeros in front, and the stricter look for the key did not take it"
+    },
+    {
+     "run": 24,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "stopped by us before the end, because the fault was clear"
+    },
+    {
+     "run": 25,
+     "changed": "a full round, before the last repairs",
+     "commit": "117a173",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 26,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -928,6 +1162,14 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "5becf19",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -985,7 +1227,8 @@
     "why": null,
     "saved": "5 of 5",
     "unseen": "5 of 5",
-    "badRecord": "refused or flagged",
+    "badRecord": "refused: its box did not take letter 1 of 7, and our reader could not read the file after that, so a part of the row may be in it",
+    "longestGapMs": 61.03,
     "boxes": {
      "found": 5,
      "withColumn": 5,
@@ -1013,8 +1256,8 @@
       ]
      ]
     },
-    "copies": 76,
-    "seconds": 1181,
+    "copies": 85,
+    "seconds": 1780,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 9,
@@ -1152,6 +1395,87 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 15,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 16,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 17,
+     "changed": "nothing: the same code once more",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 18,
+     "changed": "each letter goes in only on the screen that was compared, and a refusal needs its own proof",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the program fills its empty boxes with a sign, and the stricter gate took it for a wrong letter"
+    },
+    {
+     "run": 19,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no new value was found for the price box"
+    },
+    {
+     "run": 20,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5",
+     "unseen": "0 of 5",
+     "why": "the ending waited for words of a box that is left alone"
+    },
+    {
+     "run": 21,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 22,
+     "changed": "a full round, before the last repairs",
+     "commit": "117a173",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 23,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -1169,9 +1493,9 @@
      "/map/boxes/2/column",
      "/map/boxes/2/key",
      "/map/file",
-     "/map/openRow/keys/1/waitFor",
+     "/map/openRow/keys/0/waitFor",
      "/map/openRow/keys/5/waitFor",
-     "/map/pathKeys/1/waitFor",
+     "/map/pathKeys/0/waitFor",
      "/map/pathKeys/5/waitFor",
      "/map/sideChanges/0/file",
      "/map/sideChanges/1/file",
@@ -1194,8 +1518,8 @@
       "tax"
      ]
     },
-    "agreements": 37,
-    "differences": 6,
+    "agreements": 38,
+    "differences": 5,
     "list": [
      {
       "where": "description",
@@ -1219,13 +1543,6 @@
        "Enter",
        "End",
        "Down"
-      ]
-     },
-     {
-      "where": "map",
-      "what": "keys that save",
-      "hand": [
-       "Esc"
       ]
      },
      {
@@ -1265,6 +1582,14 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "5becf19",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -1307,7 +1632,8 @@
     "why": null,
     "saved": "5 of 5",
     "unseen": "5 of 5",
-    "badRecord": "refused or flagged",
+    "badRecord": "refused: its box did not take letter 1 of 5",
+    "longestGapMs": 196.98,
     "boxes": {
      "found": 11,
      "withColumn": 11,
@@ -1318,8 +1644,8 @@
      "of": 178,
      "unknown": []
     },
-    "copies": 130,
-    "seconds": 647,
+    "copies": 121,
+    "seconds": 734,
     "asks": "a question",
     "givenByPerson": {
      "keysToTheForm": 1,
@@ -1430,6 +1756,69 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 12,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 13,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 14,
+     "changed": "nothing: the same code once more",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 15,
+     "changed": "each letter goes in only on the screen that was compared, and a refusal needs its own proof",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 16,
+     "changed": "a full round, before the last repairs",
+     "commit": "117a173",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 17,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 18,
+     "changed": "A box that changes our letter keeps the proof of its refusal. Only this program ran again on that commit.",
+     "commit": "be6be08",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -1513,7 +1902,7 @@
      {
       "where": "map",
       "what": "proven letters",
-      "learner": 148,
+      "learner": 142,
       "hand": 97
      }
     ]
@@ -1535,6 +1924,14 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "5becf19",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -1573,7 +1970,8 @@
     "why": null,
     "saved": "5 of 5",
     "unseen": "5 of 5",
-    "badRecord": "refused or flagged",
+    "badRecord": "refused: its box did not take letter 1 of 6",
+    "longestGapMs": 116.85,
     "boxes": {
      "found": 12,
      "withColumn": 12,
@@ -1589,8 +1987,8 @@
       ]
      ]
     },
-    "copies": 72,
-    "seconds": 475,
+    "copies": 83,
+    "seconds": 701,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 6,
@@ -1679,6 +2077,69 @@
      "run": 9,
      "changed": "nothing: the same commit once more",
      "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 10,
+     "changed": "each box is proven before text goes in, and a form can end by itself",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 11,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 12,
+     "changed": "nothing: the same code once more",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 13,
+     "changed": "each letter goes in only on the screen that was compared, and a refusal needs its own proof",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the ground between two boxes was taken for one full box"
+    },
+    {
+     "run": 14,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 15,
+     "changed": "a full round, before the last repairs",
+     "commit": "117a173",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 16,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
      "published": true,
      "saved": "5 of 5",
      "unseen": "5 of 5",
@@ -1801,6 +2262,14 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "5becf19",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -1858,7 +2327,8 @@
     "why": null,
     "saved": "5 of 5",
     "unseen": "5 of 5",
-    "badRecord": "refused or flagged",
+    "badRecord": "refused: its box did not take letter 1 of 5",
+    "longestGapMs": 96.89,
     "boxes": {
      "found": 14,
      "withColumn": 14,
@@ -1874,8 +2344,8 @@
       ]
      ]
     },
-    "copies": 98,
-    "seconds": 764,
+    "copies": 94,
+    "seconds": 955,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 3,
@@ -2040,6 +2510,87 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 18,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 19,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 20,
+     "changed": "nothing: the same code once more",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 21,
+     "changed": "each letter goes in only on the screen that was compared, and a refusal needs its own proof",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "a drawn cursor behind the stars of a password was taken for a wrong letter"
+    },
+    {
+     "run": 22,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "stopped by us before the end, because the fault was clear"
+    },
+    {
+     "run": 23,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the screen shows the number of the record with zeros in front, and the stricter look for the key did not take it"
+    },
+    {
+     "run": 24,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "stopped by us before the end, because the fault was clear"
+    },
+    {
+     "run": 25,
+     "changed": "a full round, before the last repairs",
+     "commit": "117a173",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 26,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -2167,6 +2718,14 @@
     {
      "commit": "c3a2b4e",
      "passed": "0 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "0 of 2"
+    },
+    {
+     "commit": "5becf19",
+     "passed": "0 of 1"
     }
    ],
    "firstTry": {
@@ -2225,6 +2784,7 @@
     "saved": "0 of 5, not reached",
     "unseen": "0 of 5, not reached",
     "badRecord": null,
+    "longestGapMs": 274.02,
     "boxes": {
      "found": 11,
      "withColumn": 9,
@@ -2268,8 +2828,8 @@
       ]
      ]
     },
-    "copies": 58,
-    "seconds": 493,
+    "copies": 67,
+    "seconds": 577,
     "asks": "a box",
     "givenByPerson": {
      "keysToTheForm": 3,
@@ -2362,6 +2922,69 @@
      "saved": "0 of 5, not reached",
      "unseen": "0 of 5, not reached",
      "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 10,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 11,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 12,
+     "changed": "nothing: the same code once more",
+     "commit": "8bf2462",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 13,
+     "changed": "each letter goes in only on the screen that was compared, and a refusal needs its own proof",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the cursor waited in the last place of a box, and the stricter gate could not prove the box"
+    },
+    {
+     "run": 14,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 15,
+     "changed": "a full round, before the last repairs",
+     "commit": "117a173",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 16,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
     }
    ],
    "share": {
@@ -2372,6 +2995,528 @@
     "why": "nobody made a map by hand"
    },
    "role": "sealed until the blind test of spike 2d"
+  }
+ ],
+ "practice": [
+  {
+   "program": "chessclub",
+   "published": false,
+   "again": [
+    {
+     "commit": "8bf2462",
+     "passed": "0 of 2"
+    },
+    {
+     "commit": "5becf19",
+     "passed": "0 of 1"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "the menu's lit line was taken for a seventh box, and text went into the menu",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 7,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 10,
+    "seconds": 35,
+    "asks": "a key",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 3,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "the menu's lit line was taken for a seventh box, and text went into the menu",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 7,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 10,
+    "seconds": 35,
+    "asks": "a key",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 3,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": false,
+    "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "longestGapMs": 109.79,
+    "boxes": {
+     "found": 6,
+     "withColumn": 6,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 44,
+     "of": 71,
+     "unknown": [
+      [
+       13,
+       8
+      ],
+      [
+       31,
+       1
+      ],
+      [
+       53,
+       18
+      ]
+     ]
+    },
+    "copies": 74,
+    "seconds": 226,
+    "asks": "a way through the menus",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 7,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "the blind test, run 1, on the frozen learner",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the menu's lit line was taken for a seventh box, and text went into the menu"
+    },
+    {
+     "run": 2,
+     "changed": "the blind test, run 2, on the frozen learner",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the menu's lit line was taken for a seventh box, and text went into the menu"
+    },
+    {
+     "run": 3,
+     "changed": "each box is proven before text goes in, and a form can end by itself",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form. One key too many went in on the way"
+    },
+    {
+     "run": 4,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form"
+    },
+    {
+     "run": 5,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form"
+    },
+    {
+     "run": 6,
+     "changed": "nothing: the same code once more",
+     "commit": "8bf2462",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form"
+    },
+    {
+     "run": 7,
+     "changed": "each letter goes in only on the screen that was compared, and a refusal needs its own proof",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form"
+    },
+    {
+     "run": 8,
+     "changed": "a full round, before the last repairs",
+     "commit": "117a173",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form"
+    },
+    {
+     "run": 9,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form"
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": []
+   },
+   "againstHand": {
+    "why": "nobody made a map by hand"
+   },
+   "role": "it was the blind test once, and then the learner was repaired while we looked at it"
+  },
+  {
+   "program": "own-club",
+   "published": true,
+   "again": [
+    {
+     "commit": "8bf2462",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "5becf19",
+     "passed": "1 of 1"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "the menu was taken for a box of the form, so no column is proven for one box",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 4,
+     "withColumn": 3,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 37,
+     "of": 37,
+     "unknown": []
+    },
+    "copies": 45,
+    "seconds": 332,
+    "asks": "a box",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 4,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 1
+    },
+    "answerFilesStaged": 0
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "the menu was taken for a box of the form, so no column is proven for one box",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 4,
+     "withColumn": 3,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 37,
+     "of": 37,
+     "unknown": []
+    },
+    "copies": 45,
+    "seconds": 332,
+    "asks": "a box",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 4,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 1
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": true,
+    "why": null,
+    "saved": "5 of 5",
+    "unseen": "5 of 5",
+    "badRecord": "refused: its box did not take letter 1 of 7",
+    "longestGapMs": 58.06,
+    "boxes": {
+     "found": 3,
+     "withColumn": 3,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 37,
+     "of": 37,
+     "unknown": []
+    },
+    "copies": 66,
+    "seconds": 475,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 4,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "the learner before the repair",
+     "commit": "30bf618",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the menu was taken for a box of the form, so no column is proven for one box"
+    },
+    {
+     "run": 2,
+     "changed": "each box is proven before text goes in, and a form can end by itself",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "0 of 5 and 0 of 5: the last box saves with its last letter, and the learner read the box after it was gone. The next run wrote over this report, so only its log tells it"
+    },
+    {
+     "run": 3,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 4,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 5,
+     "changed": "nothing: the same code once more",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 6,
+     "changed": "the same code as the round before the last repairs, but the computer was far too busy, so this run counts for nothing and was made again",
+     "commit": "117a173",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 7,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": []
+   },
+   "againstHand": {
+    "why": "nobody made a map by hand"
+   },
+   "role": "our own small program, made to repeat the faults of that test"
+  },
+  {
+   "program": "own-boats",
+   "published": true,
+   "again": [
+    {
+     "commit": "5becf19",
+     "passed": "1 of 1"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "its box for Y or N was the last one of the first half, and the gate takes such a box for a last question",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "longestGapMs": 1.19,
+    "boxes": {
+     "found": 0,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 3,
+    "seconds": 34,
+    "asks": "a question",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 3,
+     "answers": 0,
+     "names": false,
+     "layout": true,
+     "texts": 2
+    },
+    "answerFilesStaged": 0
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "its box for Y or N was the last one of the first half, and the gate takes such a box for a last question",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "longestGapMs": 1.19,
+    "boxes": {
+     "found": 0,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 3,
+    "seconds": 34,
+    "asks": "a question",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 3,
+     "answers": 0,
+     "names": false,
+     "layout": true,
+     "texts": 2
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": true,
+    "why": null,
+    "saved": "5 of 5",
+    "unseen": "5 of 5",
+    "badRecord": "refused: its box did not take letter 1 of 1",
+    "longestGapMs": 119.78,
+    "boxes": {
+     "found": 8,
+     "withColumn": 8,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 79,
+     "of": 79,
+     "unknown": []
+    },
+    "copies": 86,
+    "seconds": 685,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 3,
+     "answers": 0,
+     "names": false,
+     "layout": true,
+     "texts": 2
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "the first run of this program",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "its box for Y or N was the last one of the first half, and the gate takes such a box for a last question"
+    },
+    {
+     "run": 2,
+     "changed": "the program itself was repaired after its first run",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the last box was lost, because a menu came right after the save. And our program left old letters behind a text in its file"
+    },
+    {
+     "run": 3,
+     "changed": "the faults that the runs before showed are repaired",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 4,
+     "changed": "the same code as the round before the last repairs, but the computer was far too busy, so this run counts for nothing and was made again",
+     "commit": "117a173",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 5,
+     "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
+     "commit": "5becf19",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": []
+   },
+   "againstHand": {
+    "why": "nobody made a map by hand"
+   },
+   "role": "our second small program, with ordinary things that a careful typing gate can take for a danger"
   }
  ]
 }

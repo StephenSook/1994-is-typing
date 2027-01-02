@@ -143,18 +143,3 @@ fn text(l: &str, seed: u32, n: usize) -> String {
     // A cut must not end in a space: the file cannot keep one.
     long.chars().take(n).collect::<String>().trim_end().to_owned()
 }
-
-/// A value that the box or the checker must refuse, and what is wrong with it.
-pub fn bad(w: &Want) -> Option<(String, &'static str)> {
-    match w.kind {
-        Kind::Date if w.order == "mdy" => Some((["02", "31", "85"].join(&w.mark), "the 31st of February")),
-        Kind::Date if w.order == "dmy" && w.year_digits == 2 => Some((["31", "02", "85"].join(&w.mark), "the 31st of February")),
-        Kind::Digits | Kind::Number | Kind::Time => {
-            Some(("ABCDEFGHIJKLMNOP".chars().take(w.slots.max(1)).collect(), "letters in a box for digits"))
-        }
-        _ if !w.choices.is_empty() => {
-            ('A'..='Z').find(|c| !w.choices.iter().any(|x| x.starts_with(*c))).map(|c| (c.to_string(), "an answer that is not in the list"))
-        }
-        _ => None,
-    }
-}

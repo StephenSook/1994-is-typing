@@ -151,8 +151,10 @@ pub struct Built {
 /// How many letters the box takes. A column of letters or digits can be shorter than the box. A number that is stored as bytes has a
 /// width that says nothing about letters: four bytes hold 58.35.
 pub fn limit(slots: usize, kind: &str, len: usize) -> u16 {
-    let letters = matches!(kind, "C" | "N" | "F" | "D" | "L" | "M" | "text" | "text-nul" | "digits");
-    (if letters { slots.min(len) } else { slots }) as u16
+    let letters = matches!(kind, "C" | "N" | "F" | "D" | "L" | "M" | "text" | "text-nul" | "text-len" | "digits");
+    // The first byte of a Turbo Pascal text says how long it is.
+    let room = if kind == "text-len" { len.saturating_sub(1) } else { len };
+    (if letters { slots.min(room) } else { slots }) as u16
 }
 
 pub fn build(seen: Seen, before: &Files, afters: &[Files]) -> Result<Built, String> {
@@ -249,7 +251,7 @@ pub fn build(seen: Seen, before: &Files, afters: &[Files]) -> Result<Built, Stri
         open_row: seen.open_row,
         text: text.clone(),
         danger_keys: seen.danger_keys,
-        hand_fixes: seen.names.iter().filter(|n| n.by_person).count() as u32,
+        hand_fixes: 0,
     };
     let (id, program_id, name, old_language) = (seen.form_id, seen.program_id, seen.form_name, seen.language);
     let form = Form { id, program_id, version: 1, name, old_language, text, file, row_key, fields };

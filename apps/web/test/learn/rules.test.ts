@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { loadRules, type Files, type Frame, type Rules, type Try } from '../../src/learn/rules';
+import { loadRules, type Files, type Frame, type Rules } from '../../src/learn/rules';
 
 const web = resolve(import.meta.dirname, '../..');
 const book: Files = readdirSync(resolve(web, '../../programs/sccv/book')).filter((n) => n.endsWith('.DBF')).map((n) => [n, new Uint8Array(readFileSync(resolve(web, '../../programs/sccv/book', n)))]);
@@ -35,7 +35,7 @@ function screen(lines: string[]): Frame {
 
 beforeAll(async () => {
   const wasm = new Uint8Array(gunzipSync(readFileSync(resolve(web, 'src/learn/rules/watch_bg.wasm.pack'))));
-  rules = await loadRules(await WebAssembly.compile(wasm));
+  rules = await loadRules(wasm);
   const same = { CODCLI: '   51', NOMCLI: 'SAMPLE OLIVE 65', CIDCLI: 'OLIVE SAMPLETON' };
   rules.keep('book', 'cp860', book);
   rules.keep('one', 'cp860', withRecord(same));
@@ -56,21 +56,45 @@ describe('the rules in the browser', () => {
     expect(rules.ask('prove', { boxes: [{ key: 'name', alone: ['NOMCLI', 'CIDCLI'], held: [] }] })[0]![0]).toBeNull();
   });
 
-  it('refuse the key that says yes to deleting', () => {
-    const frame = screen(['', '', 'Excluir este registro (S/N)?']);
-    expect(rules.ask('may', { frame, table: 'cp860', press: { typed: 'S' } })).toMatch(/\w/);
-    // A box on a quiet screen takes the same letter, so the refusal above is about the words.
-    expect(rules.ask('may', { frame: screen(['', '', 'Nome: ']), table: 'cp860', press: { typed: 'S' } })).toBeNull();
-  });
-
-  it('publish only when every kind of test ran and passed', () => {
-    const row = (part: Try['part'], n: number): Try[] => Array.from({ length: n }, (_, i) => ({ part, values: `${part} ${i}`, map: 'm', checked: part !== 'bad', reopened: part !== 'bad', refused: part === 'bad' }));
-    const tries = [...row('test', 5), ...row('bad', 1), ...row('unseen', 5)];
-    const out = (all: Try[]) => rules.ask('publish', { tries: all }).published;
-    expect(out(tries)).toBe(true);
-    expect(out(tries.map((t, i) => ({ ...t, checked: i !== 3 && t.checked })))).toBe(false);
-    for (const part of ['test', 'bad', 'unseen']) expect(out(tries.filter((t) => t.part !== part)), part).toBe(false);
+  it('let no letter and no key in without a proof or a yes', () => {
+    for (const line of ['Excluir este registro (S/N)?', 'Nome: ', '']) {
+      const q = { frame: screen(['', '', line]), table: 'cp860' };
+      expect(rules.ask('may', { ...q, press: { typed: 'S' } }), line).toMatchObject({ kind: 'unknown' });
+      expect(rules.ask('may', { ...q, press: { command: 'S' } }), line).toMatchObject({ kind: 'allow' });
+      expect(rules.ask('may', { ...q, press: { key: 'Left' } }), line).toBeNull();
+    }
   });
 
   it('say so when a folder is not there', () => { expect(() => rules.ask('taken', { folder: 'nowhere', value: '1' })).toThrow('nowhere'); });
+});
+
+/** One customer is typed, and then the file is read and the screen is shown. */
+describe('a record in the file afterwards', () => {
+  const table = (rows: string[][]): Uint8Array => {
+    const field = (name: string) => [...Array.from({ length: 11 }, (_, i) => name.charCodeAt(i) || 0), 67, 0, 0, 0, 0, 10, ...Array<number>(15).fill(0)];
+    return new Uint8Array([3, 95, 1, 1, rows.length, 0, 0, 0, 97, 0, 21, 0, ...Array<number>(20).fill(0), ...field('NAME'), ...field('CODE'), 13, ...rows.flatMap((r) => [32, ...Buffer.from(r.map((v) => v.padEnd(10)).join(''), 'latin1')]), 26]);
+  };
+  const form = (name: string, code: string): Frame => screen(['Customers', '', '', `Name: ${name}`, '', `Code: ${code}`]);
+  const values = { name: 'Marlin', code: '40519' };
+  const draft = () => {
+    rules.keep('before', 'cp437', [['A.DBF', table([['Pike', '11']])]]);
+    rules.keep('after', 'cp437', [['A.DBF', table([['Pike', '11'], ['Marlin', '40519']])]]);
+    const at = { name: [3, 6, 10], code: [5, 6, 10] } as const;
+    const box = (key: 'name' | 'code') => ({ at: [...at[key]] as [number, number, number], column: key.toUpperCase(), required: true, capitals: false, mask: null, choices: null, date: null, places: null, hint: null });
+    const enter = { press: { key: 'Enter' as const } };
+    return rules.ask('build', { before: 'before', afters: ['after'], seen: {
+      formId: 'a', formName: 'A', programId: 'a', language: 'en', table: 'cp437', tableProof: 'person', keyboard: 'us', evidenceId: 'e', provenLetters: 'Marlin0123456789', startKeys: [], pathKeys: [enter],
+      names: (['name', 'code'] as const).map((key) => ({ key, label: key, oldLabel: key, at: [...at[key]] as [number, number, number] })), boxes: [box('name'), box('code')], endKeys: [enter], leaveKeys: [], afterSaveAnswers: [],
+      title: { row: 0, col: 0, text: 'Customers' }, screenPrint: '0'.repeat(64), maskedCells: [], file: 'A.DBF', keyColumn: 'NAME', openRow: { by: 'key', keys: [enter] }, dangerKeys: [] } }).map;
+  };
+  const found = (rows: string[][]) => { const map = draft(); rules.keep('now', 'cp437', [['A.DBF', table(rows)]]); return rules.ask('found', { map, before: 'before', after: 'now', typed: values }); };
+  it('is found when the same bytes stand in every box', () => expect(found([['Pike', '11'], ['Marlin', '40519']])).toBeNull());
+  it.each([['another letter', 'marlin'], ['an accent', 'Marl\u008bn']])('is not found with %s', (_, name) => expect(found([['Pike', '11'], [name, '40519']])).toContain('other bytes than the typed ones'));
+  it('is not found when no record came, or an old one changed', () => {
+    for (const rows of [[['Pike', '11']], [['Perch', '11'], ['Marlin', '40519']]]) expect(found(rows)).toContain('exactly one more record');
+  });
+  it('is shown only when every value stands in its box', () => {
+    const shown = (frame: Frame) => rules.ask('shown', { frame, table: 'cp437', map: draft(), values })?.[1] ?? null;
+    expect([shown(form('Marlin', '40519')), shown(form('Marlin', '11')), shown(form('', ''))]).toEqual([values, null, null]);
+  });
 });

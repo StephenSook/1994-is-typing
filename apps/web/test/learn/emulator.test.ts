@@ -53,3 +53,17 @@ it('a pause while it runs reaches it at once, and only once', async () => {
   e.pause();
   expect(told).toEqual(['wc-run', 'wc-pause']);
 });
+
+it('a file that is no program ends the start, and nobody waits for ever', async () => {
+  world.fakeEngine = (own) => new Promise(() => { (own as unknown as { instantiateWasm: (i: object, done: () => void) => void }).instantiateWasm({}, () => {}); });
+  const page = new TextEncoder().encode('<!doctype html>');
+  await expect(new Emulator().start({ ...power, wasm: page }, [], ['BOOK'], '12-31-1994')).rejects.toThrow();
+});
+
+it('an engine that gives up ends the start, before it is there and after', async () => {
+  type Own = { onAbort: (why: string) => void };
+  world.fakeEngine = (own) => new Promise(() => { (own as unknown as Own).onAbort('no memory'); });
+  await expect(new Emulator().start(power, [], ['BOOK'], '12-31-1994')).rejects.toThrow('no memory');
+  world.fakeEngine = (own) => Promise.resolve({ callMain() { (own as unknown as Own).onAbort('no memory'); } });
+  await expect(new Emulator().start(power, [], ['BOOK'], '12-31-1994')).rejects.toThrow('no memory');
+});

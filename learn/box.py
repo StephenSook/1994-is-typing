@@ -21,9 +21,9 @@ class Gone(Exception):
 
 
 class Hands:
-    def __init__(self, folder, out):
+    def __init__(self, folder, out, private):
         out.mkdir(parents=True, mode=0o700)
-        self.out, self.shared = out, pathlib.Path(tempfile.mkdtemp(prefix="shared-", dir=out.parent))  # mkdtemp makes it 0700
+        self.private, self.out, self.shared = private, out, pathlib.Path(tempfile.mkdtemp(prefix="shared-", dir=out.parent))  # mkdtemp makes it 0700
         self.name = f"learn-{os.getpid()}-{uuid.uuid4().hex[:8]}"
         self.p = subprocess.Popen(
             ["docker", "run", "--rm", "-i", "--init", "--platform", "linux/amd64", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
@@ -37,11 +37,10 @@ class Hands:
 
     def _log(self):
         """What the container says goes to our own folder, and only the first part of it."""
-        left = LOG
-        with open(self.out / "container.log", "w", encoding="utf8") as log:
-            while part := self.p.stderr.read(4096):
-                log.write(part[:left])
-                left = max(0, left - len(part))
+        log = ""
+        while part := self.p.stderr.read(4096):
+            log += part[: LOG - len(log)]
+        self.private.write(self.out / "container.log", log)
 
     def __call__(self, do, **more):
         try:
@@ -55,7 +54,7 @@ class Hands:
         got = json.loads(line)
         if "error" in got:
             # A stranger's code runs in there, so its words stay in our own folder. Only the kind of the error goes on.
-            (self.out / "error.txt").write_text(str(got["error"])[:2000], "utf8")
+            self.private.write(self.out / "error.txt", str(got["error"])[:2000])
             kind = re.match(r"[A-Za-z]{1,40}(?=:)", str(got["error"]))
             raise Gone(f"an error inside: {kind[0] if kind else 'unknown'}")
         return got

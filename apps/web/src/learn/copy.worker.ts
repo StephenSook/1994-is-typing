@@ -1,26 +1,26 @@
 // One worker holds one old computer at a time. The page asks for a whole job, like "walk through the form" or "save this record".
 // Each job gets a new computer with new memory and a new disk, and ends with its files.
 import type { KeyStep, Vals } from '@1994/contract';
-import { Copy, Stuck, type Learned, type Note, type Plan, type Setup, type Typed, type Walked } from './copy';
-import { Emulator, say, type Power } from './emulator';
-import { loadRules, type Files, type Frame, type Rules } from './rules';
+import { Copy, hashes, Stuck, type Learned, type Note, type Plan, type Setup, type Typed, type Walked } from './copy';
+import { Emulator, say, type Code, type Power } from './emulator';
+import { loadRules, type Files, type Frame, type Hashes, type Rules } from './rules';
 
 export type Job =
   /** To the form and away again, with nothing typed. */
   | { op: 'visit' }
   | { op: 'walk'; plan: Plan; learned: Learned }
   | { op: 'record'; plan: Plan; values: Vals; explore: boolean }
-  | { op: 'reopen'; plan: Plan; by: 'key' | 'last'; keyBox?: string; key?: string };
-export interface Visited { steps: KeyStep[]; first: Frame; opened: Frame; idle: number[] }
-export interface Results { visit: Visited; walk: Walked; record: Typed; reopen: { frame: Frame; typed: boolean } }
-/** Why a copy stopped before its end, and a question that a person must read. */
-export interface Stop { why: string; ask?: { question: string; answers: string[] } }
+  | { op: 'reopen'; plan: Plan; keyBox?: string; values: Vals };
+export interface Visited { steps: KeyStep[]; first: Frame; opened: Frame; idle: number[]; /** all files when the form stands, and after leaving */ files: Hashes[]; /** does the program write other bytes by itself? */ rewrites: boolean }
+export interface Results { visit: Visited; walk: Walked; record: Typed; reopen: { /** what the program shows then */ last: Frame } }
+/** Why a copy stopped before its end. */
+export interface Stop { why: string }
 /** `files` is there also when the copy stopped: what it did to them is evidence too. */
 export type Outcome<K extends Job['op']> = { got?: Results[K]; stop?: Stop; files: Files };
 
 export type Ask =
-  | { t: 'plug'; power: Power; rules: WebAssembly.Module; book: Files; letters: string }
-  | { t: 'job'; id: number; job: Job; setup: Setup; today: string; /** in place of the book: the files of another copy */ files?: Files }
+  | { t: 'plug'; power: Power; rules: Code; book: Files; letters: string }
+  | { t: 'job'; id: number; job: Job; setup: Setup; /** in place of the book: the files of another copy */ files?: Files }
   | { t: 'pause'; on: boolean };
 export type Answer =
   | { t: 'ready' }
@@ -55,26 +55,33 @@ function camera(e: Emulator) {
   };
 }
 
-async function run(job: Job, setup: Setup, files: Files, today: string): Promise<Outcome<Job['op']>> {
+async function run(job: Job, setup: Setup, files: Files): Promise<Outcome<Job['op']>> {
   const e = pc = new Emulator();
-  await e.start(power, files, setup.given.lines, today);
+  await e.start(power, files, setup.given.lines, setup.given.day);
   if (paused) e.pause();
   const film = camera(e);
-  const c = new Copy(e, rules, setup, (note) => { film(true); tell({ t: 'note', note }); });
+  const c = new Copy(e, rules, setup, files, (note) => { film(true); tell({ t: 'note', note }); });
   let heard = 0;
+  let rests = 0;
   e.onRest = () => {
     film();
-    if (performance.now() - heard > 500) { heard = performance.now(); tell({ t: 'alive' }); }
+    // Our own timers come here too. They go on when the old computer stands still, and then nobody may say that it is alive: some waits of
+    // the hands count its rests, so they would go on for ever.
+    if (e.rests !== rests && performance.now() - heard > 500) { ({ rests } = e); heard = performance.now(); tell({ t: 'alive' }); }
   };
+  // What the files hold and what the screens showed is evidence also when the copy stopped.
   try {
     const got = await (async () => {
       switch (job.op) {
         case 'visit': {
           const way = await c.walkIn();
           const idle = await c.watch(1200);
+          const stands = await hashes(e.files());
           for (const key of ['Esc', 'Esc']) await c.press(key);
           await c.still(150);
-          return { ...way, idle };
+          const both = [stands, await hashes(e.files())];
+          const first = await hashes(files);
+          return { ...way, idle, files: both, rewrites: both.some((now) => rules.ask('strayed', { first, now, visits: [] }).length > 0) };
         }
         case 'walk': await c.open(job.plan); return c.walk(job.learned);
         case 'record': {
@@ -82,7 +89,7 @@ async function run(job: Job, setup: Setup, files: Files, today: string): Promise
           const typed = await c.fill(job.plan, job.values);
           return { ...typed, extra: await c.save(job.plan, job.explore) };
         }
-        case 'reopen': return c.reopen(job.plan, job.by, job.keyBox, job.key);
+        case 'reopen': return c.reopen(job.plan, job.keyBox, job.values);
       }
     })();
     film(true);
@@ -90,7 +97,7 @@ async function run(job: Job, setup: Setup, files: Files, today: string): Promise
   } catch (error) {
     if (!(error instanceof Stuck)) throw error;
     film(true);
-    return { stop: { why: error.message, ask: error.ask }, files: e.files() };
+    return { stop: { why: error.message }, files: e.files() };
   } finally {
     e.onRest = () => {};
     e.end();
@@ -109,7 +116,7 @@ self.addEventListener('message', (e: MessageEvent<Ask | undefined>) => {
     loadRules(ask.rules).then((r) => { rules = r; r.keep('book', letters, book); tell({ t: 'ready' }); }, (error: unknown) => { tell({ t: 'broke', why: String(error) }); });
   } else if (ask?.t === 'job') {
     const { id } = ask;
-    run(ask.job, ask.setup, ask.files ?? book, ask.today).then(
+    run(ask.job, ask.setup, ask.files ?? book).then(
       (outcome) => { tell({ t: 'done', id, outcome }, outcome.files.map(([, b]) => b.buffer as ArrayBuffer)); },
       (error: unknown) => { tell({ t: 'broke', id, why: String(error) }); },
     );
