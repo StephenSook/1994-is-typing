@@ -310,8 +310,9 @@ class Typist:
             text = step["press"].get("text", "")
             if "{" not in text and "}" not in text:
                 continue
-            match = re.fullmatch(r"\{([a-z0-9]+(?:-[a-z0-9]+)*)\}", text)
-            if not match or match[1] not in boxes or re.fullmatch(r"(start|menu|show)-\d+", match[1]):
+            # The same rule as FieldKey in packages/contract. The learner's names for private texts, such as {show-1}, never fit it.
+            match = re.fullmatch(r"\{([a-z][A-Za-z0-9_]{0,79})\}", text)
+            if not match or match[1] not in boxes:
                 raise Stop("unknown or private lookup text")
             value = self.values.get(match[1])
             if not value:
