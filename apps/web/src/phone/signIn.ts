@@ -1,3 +1,5 @@
+import { forgetTyped } from '../app/tabStore';
+
 // The number of one sign-in. The database tells two phones of one person apart by it (docs/plan/DATABASE.md, point 73). It gives no right.
 const NAME = '1994:sign-in';
 /** The form that the database reads. Anything else there is none. */
@@ -20,7 +22,8 @@ export const signIn = {
     try { localStorage.setItem(NAME, number); } catch { /* no room, or closed */ }
     return signIn.number() === number;
   },
-  end() { try { localStorage.removeItem(NAME); } catch { /* closed, so nothing can be read there either */ } },
+  /** What the person typed is theirs, so it goes with them. Here, so that no screen can leave it out. */
+  end() { forgetTyped(); try { localStorage.removeItem(NAME); } catch { /* closed, so nothing can be read there either */ } },
   number(): string | undefined {
     try {
       const number = localStorage.getItem(NAME) ?? '';

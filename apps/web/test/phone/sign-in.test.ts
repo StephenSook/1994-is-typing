@@ -1,4 +1,7 @@
 // The number that tells two phones of one person apart: docs/plan/PLAN.md, Q6, and docs/plan/DATABASE.md, point 73.
+import { customer } from '../../src/app/programs/sccv';
+import { typed } from '../../src/app/tabStore';
+import { typedNow } from '../../src/app/typed';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DoorRequest, GuestShop } from '@1994/contract';
 import { forgetBrowser } from '../../src/app/forget';
@@ -152,4 +155,17 @@ it('it stands in no address, no body, no other header, no error and no log', asy
   expect(JSON.stringify(errors)).not.toContain('It had to fail');
   expect(JSON.stringify(errors)).not.toContain(number);
   expect(JSON.stringify(logs.map((l) => l.mock.calls))).not.toContain(number);
+});
+
+it.each(['end', 'begin'] as const)('%s: what the person before typed is forgotten with their sign-in, kept or not', (step) => {
+  const draft = { values: { name: 'Ann Lee' }, unsure: [] };
+  const type = () => typedNow(draft, customer, customer.fields, {} as never);
+  type();
+  typed.keep();
+  expect(JSON.stringify({ ...sessionStorage }), 'the test can see it').toContain('Ann Lee');
+  signIn[step]();
+  expect(JSON.stringify({ ...sessionStorage })).not.toContain('Ann Lee');
+  // A page that breaks right after it has nothing to write back.
+  typed.keep();
+  expect(JSON.stringify({ ...sessionStorage })).not.toContain('Ann Lee');
 });

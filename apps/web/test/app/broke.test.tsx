@@ -105,7 +105,7 @@ it('"Forget everything" takes the kept words too, here and after the same tap in
   await act(async () => void window.dispatchEvent(new StorageEvent('storage', { key: null })));
   expect(inStore()).not.toContain('Ann Lee');
   await waitFor(() => expect(field('Name').value).toBe(''));
-  sessionStorage.setItem('1994:typed', '{"values":{"name":"Ann Lee"},"unsure":[]}');
+  sessionStorage.setItem('1994:typed', '{"it":{"draft":{"values":{"name":"Ann Lee"},"unsure":[]}}}');
   await forgetBrowser([]);
   expect(inStore()).toBe('{}');
 });
@@ -149,6 +149,37 @@ it.each([['the rights are lowered', {}], ['the shop ends', { link: 'ended' as co
 });
 
 const OTHER = '7d1c5f1e-3a21-4c8e-9b63-1f0a2b3c4d5e';
+it('the record went while the page was broken: the page says so, keeps the words, and Save takes nothing', async () => {
+  await broke('phone', await opened());
+  const submit = vi.fn(async () => undefined);
+  await loadAgain({ now: NOW, line: { find: async () => [], submit } as never });
+  await waitFor(() => expect(plain(document.querySelector('.ph-foot')!.textContent!)).toContain('This record is not in the book any more.'));
+  await user.click(button('Save'));
+  expect(submit).not.toHaveBeenCalled();
+  expect(field('Address').value).toBe('2 Way');
+  expect(plain(document.querySelector('.ph-foot')!.textContent!)).toContain('This record is not in the book any more.');
+  expect(button('Add another')).toBeTruthy();
+});
+it('the number belongs to another customer now: none of the words go to them', async () => {
+  await broke('phone', await opened());
+  const submit = vi.fn(async () => undefined);
+  await loadAgain({ now: NOW, line: { find: async () => [{ ...ROW, rowVersion: 2, hash: 'b'.repeat(64), values: { name: 'RAY, BOB', address: '9 LANE', city: 'OLINDA' } }], submit } as never });
+  await waitFor(() => expect(button('Load it again')).toBeTruthy());
+  await user.click(button('Save'));
+  expect(submit).not.toHaveBeenCalled();
+});
+it('words that break each page go after the second try, so the person gets a page again', async () => {
+  const load = async () => { vi.resetModules(); return (await import('../../src/app/tabStore')).typed; };
+  const first = await load();
+  first.drawn(() => ({ name: 'Ann Lee' }));
+  expect(first.keep()).toBe(true);
+  // From here on no page is drawn.
+  const second = await load();
+  expect([second.before(), second.keep()]).toEqual([{ name: 'Ann Lee' }, true]);
+  const third = await load();
+  expect([third.before(), third.keep()]).toEqual([{ name: 'Ann Lee' }, false]);
+  expect([(await load()).before(), inStore()]).toEqual([undefined, '{}']);
+});
 it('in another shop the words do not come back', async () => {
   await broke('phone', await opened());
   await loadAgain({ now: { ...NOW, shopId: OTHER }, line: FOUND });
@@ -172,7 +203,7 @@ it('a change of a record never comes back as a new entry: with its record, or no
   expect(document.body.innerHTML).not.toContain('2 Way');
 });
 
-it.each(['', 'x', '{}', '[]', 'null', '{"form":"customer","kind":"add","draft":{"values":{"name":7},"unsure":[]}}', '{"values":{"name":"Ann"},"unsure":[]}'])('something else under that name is no draft: %s', async (text) => {
+it.each(['', 'x', '{}', '[]', 'null', '{"it":7}', '{"it":{"form":"customer","kind":"add","draft":{"values":{"name":7},"unsure":[]}}}', '{"it":{"values":{"name":"Ann"},"unsure":[]}}'])('something else under that name is no draft: %s', async (text) => {
   sessionStorage.setItem('1994:typed', text);
   const session = openSession();
   const words = await loadWords('en');

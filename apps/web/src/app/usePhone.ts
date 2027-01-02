@@ -12,7 +12,8 @@ import { boxNow, cutOff, inEpoch, jobOf, LetGo, over as isOver, pageOf, practisi
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
-import { dropTyped, typedBefore, typedNow } from './typed';
+import { typed } from './tabStore';
+import { typedBefore, typedNow } from './typed';
 import type { Misses } from './reread';
 import { shopEnded } from './whichShop';
 import { OVER } from '../phone/says';
@@ -52,7 +53,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   if (now.practice === 'open' && practising(now) && own.row) setDraft({ ...draft, practice: true });
   const latest = useRef(draft);
   useEffect(() => { latest.current = draft; typedNow(draft, form, fields, reader); });
-  useEffect(dropTyped, []);
+  useEffect(() => { typed.drop(); }, []);
   const [shown, setShown] = useState<string>();
   /** The box that needs the person, after a tap on Save. `n` changes with each tap, so the keyboard goes there again. */
   const [ask, setAsk] = useState<{ key?: string; same?: boolean; n: number }>({ n: 0 });

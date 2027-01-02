@@ -7,7 +7,7 @@ import { App } from './App';
 import { OrBroke } from './Broke';
 import type { NowStore } from './now';
 import { alone, type OneTab } from './oneTab';
-import { forgetTyped } from './typed';
+import { forgetTyped, typed } from './tabStore';
 import type { Connect, Practise } from './useLine';
 
 interface Props {
@@ -53,5 +53,5 @@ export function Visit({ begin, words: first, missed: atFirst = false, tab = alon
     return () => window.removeEventListener('storage', emptied);
   }, [session, next]);
 
-  return <OrBroke key={n} t={words.t}><App {...rest} tab={tab} session={session} store={store} words={words} onWords={(own) => { setWords(own); setMissed(false); }} wordsAgain={missed ? wordsAgain : undefined} forgotten={n > 0} onForget={forget} /></OrBroke>;
+  return <OrBroke key={n} t={words.t} keep={typed.keep}><App {...rest} tab={tab} session={session} store={store} words={words} onWords={(own) => { setWords(own); setMissed(false); }} wordsAgain={missed ? wordsAgain : undefined} forgotten={n > 0} onForget={forget} /></OrBroke>;
 }
