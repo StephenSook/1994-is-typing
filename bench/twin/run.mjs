@@ -1,6 +1,6 @@
 // The twin: a plain typer beside ours. Real browser, real old program, nothing recorded.
 //   make prove                                  runs everything and prints the table
-//   pnpm exec node bench/twin/run.mjs --write   the same, and keeps it as the second run in docs/results/. Only once, and only from a clean commit
+//   pnpm exec node bench/twin/run.mjs --write   the same, and keeps it as the third run in docs/results/. Only once, and only from a clean commit
 //   pnpm exec node bench/twin/run.mjs trial     a short run with other entries, to see that the harness works
 //   pnpm exec node bench/twin/run.mjs tune      the search for the pauses of the plain typer
 /* eslint-disable no-console */
@@ -12,26 +12,35 @@ import { cpus, loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FAULTS } from './jobs.ts';
-import { compare, table, withSecond, wrongJudge } from './report.ts';
+import { began, compare, notPlanted, table, withRun, wrongJudge } from './report.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const { chromium } = createRequire(join(root, 'tests/e2e/package.json'))('@playwright/test');
 const { build } = await import(pathToFileURL(createRequire(join(root, 'apps/web/package.json')).resolve('vite')).href);
 const here = join(root, 'bench/twin');
-/** The first run is kept as it was. What ships is compared with the newest run that is kept. */
+/** The first two runs are kept as they were. What ships is compared with the newest run that is kept. */
 const FIRST = join(root, 'docs/results/twin.json');
 const SECOND = join(root, 'docs/results/twin-2.json');
+const THIRD = join(root, 'docs/results/twin-3.json');
 const PAGE = join(root, 'docs/results/twin.md');
 const ROUNDS = 3;
 
+const today = () => new Date().toISOString().slice(0, 10);
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 let commit;
+/** The page as it was before this run. */
+let page;
 if (process.argv[2] === '--write') {
-  const no = existsSync(SECOND) ? 'docs/results/twin-2.json is there. The first whole run after the rule counts, so it is never written over.'
+  const no = existsSync(THIRD) ? 'docs/results/twin-3.json is there. The first whole run after the rule counts, so it is never written over.'
     : git('status', '--porcelain') ? 'Something here is not committed, so nobody could say what was measured.'
-      : !withSecond(readFileSync(PAGE, 'utf8'), '') ? 'docs/results/twin.md has no rule for a second run.' : '';
+      : !withRun(readFileSync(PAGE, 'utf8'), '', 'third') ? 'docs/results/twin.md has no rule for a third run.' : '';
   if (no) { console.error(no); process.exit(2); }
   commit = git('rev-parse', 'HEAD');
+  // The line comes first and the result takes its place. So a run that somebody stops, or that breaks, cannot be repeated unseen.
+  page = readFileSync(PAGE, 'utf8');
+  const say = (why) => { writeFileSync(PAGE, withRun(page, began(today(), commit, why), 'third')); };
+  say();
+  process.on('uncaughtExceptionMonitor', (error) => { say(error instanceof Error ? error.message : String(error)); });
 }
 
 const out = mkdtempSync(join(tmpdir(), 'twin-'));
@@ -98,25 +107,30 @@ try {
     if (misjudged.length) throw new Error(`The judge is wrong about ${misjudged.join('; ')}`);
     const rounds = [];
     for (let i = 0; i < (trial ? 1 : ROUNDS); i++) {
-      rounds.push(await loaded(trial ? 'tryRound' : 'round'));
+      rounds.push(await loaded(trial ? 'tryRound' : 'round', i + 1));
       const { plain, ours } = rounds[i].sides;
       console.error(`round ${i + 1}: plain ${count(plain.runs, 'right')} of ${plain.runs.length}, ours ${count(ours.runs, 'right')} of ${ours.runs.length}`);
     }
     const faults = [];
     for (const { id, name, cases } of FAULTS) {
       const runs = [];
-      for (const c of cases) runs.push(await loaded(trial ? 'trial' : 'fault', c.id));
+      for (const c of cases) {
+        const run = await loaded(trial ? 'trial' : 'fault', c.id);
+        const no = notPlanted(c, run);
+        if (no.length) throw new Error(`This run shows nothing. ${no.join('; ')}`);
+        runs.push(run);
+      }
       faults.push({ id, name, cases: runs });
       console.error(`${name}: plain ${runs.map((r) => r.plain.outcome).join(', ')} | ours ${runs.map((r) => r.ours.outcome).join(', ')}`);
     }
-    const result = { about: { ...about, label: 'The plain typer is a common method, rebuilt by us. No person typed.', browser: `Chromium ${browser.version()}`, computer: cpus()[0].model, ranOn: new Date().toISOString().slice(0, 10), rounds: ROUNDS, ...(commit && { commit }) }, controls, rounds, faults, person: null };
-    const text = table(result, commit ? 'Results of the second run' : 'Results', commit ? 'twin-2.json' : 'the kept file');
+    const result = { about: { ...about, label: 'The plain typer is a common method, rebuilt by us. No person typed.', browser: `Chromium ${browser.version()}`, computer: cpus()[0].model, ranOn: today(), rounds: ROUNDS, ...(commit && { commit }) }, controls, rounds, faults, person: null };
+    const text = table(result, commit ? 'Results of the third run' : 'Results', commit ? 'twin-3.json' : 'the kept file');
     console.log(text);
     if (commit) {
-      writeFileSync(SECOND, `${JSON.stringify(result, null, 1)}\n`);
-      writeFileSync(PAGE, withSecond(readFileSync(PAGE, 'utf8'), text));
+      writeFileSync(THIRD, `${JSON.stringify(result, null, 1)}\n`);
+      writeFileSync(PAGE, withRun(page, text, 'third'));
     } else if (!trial) {
-      const kept = existsSync(SECOND) ? SECOND : FIRST;
+      const kept = [THIRD, SECOND, FIRST].find((file) => existsSync(file));
       const name = kept.slice(root.length);
       const other = compare(JSON.parse(readFileSync(kept, 'utf8')), result);
       console.log(other.length ? `\nNot the same as ${name}:\n${other.map((o) => `- ${o}`).join('\n')}` : `\nEvery outcome and every book is the same as in ${name}.`);

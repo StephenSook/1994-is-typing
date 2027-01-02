@@ -293,6 +293,7 @@ export type PhoneModel = ReturnType<typeof usePhone>;
 export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed): Omit<ReturnType<Said['status']>, 'key'> & {
   key: ReturnType<Said['status']>['key'] | 'unknown' | 'dropped'; /** When the question went out whose answer proved it. */ at?: number; /** The shop did not answer three times in a row. */ shopSilent?: boolean; /** Saved or undone, and its receipt can no longer be shown. */ marked?: boolean;
   /** What is wrong with the connection, next to a result that it changes nothing about. */ link?: string;
+  /** Why a person is asked the same once more. Only the practice copy says it. */ why?: string;
 } {
   const { t, status } = words;
   const job = jobOf(now, id);

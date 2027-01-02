@@ -188,7 +188,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           files: () => until(async () => { alive(); await moment(`files ${which()}`, pc); alive(); const now = out(pc); await moment(`read ${which()}`, pc); return now; }),
           // Reads the disk and switches off in one step, so nothing can be typed between the two.
           last: async () => {
-            const disk = await until(async () => { alive(); await moment(`files ${which()}`, pc).catch((error: unknown) => { pc.failed = true; throw error; }); alive(); const now = out(pc); pc.off = true; return now; });
+            const disk = await until(async () => { alive(); await moment(`files ${which()}`, pc).catch((error: unknown) => { pc.failed = dark = true; throw error; }); alive(); const now = out(pc); pc.off = true; return now; });
             await moment('gap', pc);
             return disk;
           },
@@ -204,7 +204,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
   async function begin(meets = true) {
     const keep = await openKeep(name);
     const own: NonNullable<typeof tab> = { keep };
-    const slow: Keep = Object.fromEntries(Object.entries(keep).map(([k, f]) => [k, async (...a: unknown[]) => {
+    const slow: Keep = Object.fromEntries(Object.entries(keep).map(([k, f]) => [k, k === 'lost' ? f : async (...a: unknown[]) => {
       const writes = meets && !['shop', 'load', 'here', 'close', 'put'].includes(k);
       if (k === 'close') return (f as () => void)();
       const mine = pages;
@@ -224,7 +224,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
     const watched: Checker = { ...checker, check: (...q) => { const v = checker.check(...q); passed.add(v.sha); return v; } };
     if (meets) tab = own;
     own.practice = await runPractice({ keep: slow, checker: watched, computers: computers(own), program, book }, {
-      pace: 0, dark: 0, retry: 0, onEvent(e: LiveEvent) { own.page = receive(own.page ?? initial(e.shopId), e, 0); },
+      pace: 0, dark: 0, retry: 0, onEvent(e: LiveEvent) { own.page = receive(own.page ?? { ...initial(e.shopId), local: () => true }, e, 0); },
     });
     return own;
   }

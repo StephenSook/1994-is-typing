@@ -32,7 +32,12 @@ const known = (practice: Practice, now: NowStore) => {
     const id = typed(at) ?? at.mine.find((m) => states(at, m.id) === 'waiting')?.id;
     return id !== shown?.id && at.mine.some((m) => m.id === id) && (shown ? typed(at) && states(at, shown.id) === 'waiting' : !begun) ? id : undefined;
   };
-  const fate: Now['fate'] = (id, lang) => { const how = lost.get(id); return how && { title: wordsOf(lang, () => { now.set({}); })[how] }; };
+  const fate: Now['fate'] = (id, lang) => {
+    const words = () => wordsOf(lang, () => { now.set({}); });
+    const how = lost.get(id);
+    if (how) return { title: words()[how] };
+    return jobOf(now.get(), id)?.reason === 'same_words' ? { why: words().same } : undefined;
+  };
   return { stored: practice.stored(), fate, question: question && { number: question.number, kept: !!question.files, usable: question.usable, under, up } };
 };
 
@@ -62,7 +67,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   try {
     if (newBook) { await clear(); session.empty(); session.keepSetting(BOOK, crypto.randomUUID()); now.set({ mine: [] }); }
     practice = await open({
-      onGone() { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
+      onGone(why) { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('The practice book is gone'), { why })); },
       onEvent(event) {
         const page = receive(now.get().page ?? { ...initial(event.shopId), local: (job) => fits(job, { ...told(now.get()), mode: 'practice' }) }, event, performance.now());
         if (practice) onTheList(practice);
