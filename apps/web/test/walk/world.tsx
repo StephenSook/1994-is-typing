@@ -29,7 +29,7 @@ type Answer = { data: unknown; error: { code?: string; details?: string } | null
 /** What reached the page, in its order. */
 export type Log =
   | { t: 'ask'; n: number; at: number; id: string } | { t: 'answer'; n: number; at: number; asked: number; id: string; job: Wild }
-  | { t: 'none'; n: number; at: number; asked: number; id: string } | { t: 'no'; at: number; status: number; name: string } | { t: 'msg'; at: number; line: number; born?: number; e: Wild; gap: boolean } | { t: 'end'; at: number; line: number }
+  | { t: 'none'; n: number; at: number; asked: number; id: string } | { t: 'no'; at: number; status: number; name: string } | { t: 'msg'; at: number; line: number; born?: number; /** The place in the log where a sending went out, for its answer. */ sent?: number; e: Wild; gap: boolean } | { t: 'end'; at: number; line: number }
   | { t: 'offline'; at: number } | { t: 'call'; at: number; name: string; status?: number } | { t: 'reload'; at: number };
 
 export function use() {
@@ -181,11 +181,11 @@ export function world() {
       const p = planFor(name);
       const ask = ++n;
       if (name === 'read_job') log.push({ t: 'ask', n: ask, at: Date.now(), id: args.job_id });
-      const asked = Date.now();
+      const [asked, sent] = [Date.now(), log.length];
       const give = (a: Answer, ms: number) => setTimeout(() => {
         if (own.dead) return;
         if (a.error && a.status) log.push({ t: 'no', at: Date.now(), status: a.status, name });
-        else if (!a.error && a.data && typeof a.data === 'object' && 'stateVersion' in a.data) log.push(name === 'read_job' ? { t: 'answer', n: ask, at: Date.now(), asked, id: args.job_id, job: a.data } : { t: 'msg', at: Date.now(), line: 0, e: { t: 'job', ...a.data }, gap: false });
+        else if (!a.error && a.data && typeof a.data === 'object' && 'stateVersion' in a.data) log.push(name === 'read_job' ? { t: 'answer', n: ask, at: Date.now(), asked, id: args.job_id, job: a.data } : { t: 'msg', at: Date.now(), line: 0, sent, e: { t: 'job', ...a.data }, gap: false });
         else if (name === 'read_job' && !a.error && a.data === null) log.push({ t: 'none', n: ask, at: Date.now(), asked, id: args.job_id });
         log.push({ t: 'call', at: Date.now(), name, status: a.status });
         done(a);
