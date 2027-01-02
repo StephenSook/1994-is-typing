@@ -1,8 +1,8 @@
 // An old computer with an empty battery stands in another year. Its date says nothing about how long something of the shop still lasts.
 import { expect, it, vi } from 'vitest';
-import { ran, steady } from '../../src/app/useClock';
+import { ran } from '../../src/app/useClock';
 import { limited } from '../../src/phone/limit';
-import { shopTime } from '../../src/phone/serverTime';
+import { shopTime, steady } from '../../src/phone/serverTime';
 import { mine } from './open-page';
 import { phone, savedJob, settle } from './real-line';
 
@@ -64,18 +64,19 @@ it.each([['a broken door', async () => new Response(null, { status: 500 })], ['n
   next.line.close();
 });
 
-it.each([['knows that it is over', () => NOW + 2 * HOUR, 0], ['knows that it still counts', () => NOW, 1], ['does not say what time it is', () => undefined, 1]] as const)('an undo that the shop does not have goes only when the shop %s', async (_, server, left) => {
-  for (const off of [0, 87600 * HOUR]) {
-    const { open, opened, database } = phone({ clock: device(off, server), ends: inAnHour });
+it.each(OFF)('the date is wrong (%s): an undo that the shop does not have stays as long as its preview counts, and no longer', async (_, off) => {
+  const at = Date.now() + off;
+  for (const [until, left] of [[at + 60_000, 1], [at - 1, 0], [at + 2 * HOUR, 0], [undefined, 0]] as const) {
+    const { open, opened, database } = phone({ clock: device(off), ends: inAnHour });
     const first = open();
     await first.is('busy');
-    first.session.remember({ ...mine(undefined, { shopId: opened[0] }), id: 'a1b0f3c1-7a44-4d0b-9a55-0d6c1f2a9e99', kind: 'undo', of: 'b1b0f3c1-7a44-4d0b-9a55-0d6c1f2a9e99', values: {}, send: {}, tried: true, until: NOW + HOUR });
+    first.session.remember({ ...mine(undefined, { shopId: opened[0] }), id: 'a1b0f3c1-7a44-4d0b-9a55-0d6c1f2a9e99', kind: 'undo', of: 'b1b0f3c1-7a44-4d0b-9a55-0d6c1f2a9e99', values: {}, send: {}, tried: true, until });
     first.line.close();
     database.read_job = async () => null;
     const next = open();
     await next.is('busy');
     await settle();
-    expect(next.session.mine(), `off by ${off}`).toHaveLength(left);
+    expect(next.session.mine(), `until ${until === undefined ? 'nobody knows' : until - at}`).toHaveLength(left);
     next.line.close();
   }
 });
@@ -86,8 +87,11 @@ it('the time of the shop comes from its answers, and goes on when somebody sets 
   expect(shopTime()! - then).toBeLessThan(1000);
   const date = withDate(-3 * HOUR);
   try { expect(Math.abs(shopTime()! - then)).toBeLessThan(1000); } finally { date.mockRestore(); }
+  // Set forward, and that looks like a computer that slept: nothing lasts longer by it, and the next answer puts it right.
+  expect(shopTime()! - then).toBeGreaterThan(2 * HOUR);
+  await limited(new Response('{}', { headers: { Date: 'Mon, 04 Jan 2027 09:00:00 GMT' } }));
   // An answer that does not say it changes nothing.
-  for (const headers of [{}, { Date: 'yesterday' }]) await limited(new Response('{}', { headers }));
+  for (const headers of [undefined, { Date: 'yesterday' }]) await limited(new Response('{}', { headers }));
   expect(Math.abs(shopTime()! - then)).toBeLessThan(1000);
 });
 

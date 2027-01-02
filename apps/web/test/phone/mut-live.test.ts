@@ -23,7 +23,7 @@ async function connect(time: number, known = initial(add.shopId), door = async (
   }
   const now = vi.fn(() => time);
   const timers: { ms: number; run: () => Promise<void> }[] = [];
-  const clock = { now, later(ms: number, run: () => Promise<void>) { timers.push({ ms, run }); return () => {}; } };
+  const clock = { now, server: now, later(ms: number, run: () => Promise<void>) { timers.push({ ms, run }); return () => {}; } };
   const client = live({ shopId: add.shopId, known, Socket, clock, door });
   await client.ready;
   return { client, now, sockets, timers };

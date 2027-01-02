@@ -5,7 +5,7 @@ import { atRest, type Now } from '../../src/app/now';
 import { useOffer } from '../../src/desk/useOffer';
 import type { DeskState } from '../../src/desk/types';
 
-beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: Date.UTC(2027, 0, 1) }));
+beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date', 'performance'], now: Date.UTC(2027, 0, 1) }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 const see = (state: 'visible' | 'hidden') => act(() => { vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state); document.dispatchEvent(new Event('visibilitychange')); });
 const pass = (seconds: number) => act(() => void vi.advanceTimersByTime(seconds * 1000));

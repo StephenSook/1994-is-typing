@@ -19,8 +19,8 @@ import { elsewhere, hidden, inEpoch, jobOf, letGo, LetGo, over as isOver, savedB
 import { previews, Refused, waitForPreview } from './preview';
 import { stands } from './seen';
 import { isNo, sight, type Asked } from './sight';
-import { shopTime } from '../phone/serverTime';
-import { ran, steady } from './useClock';
+import { shopTime, steady } from '../phone/serverTime';
+import { ran } from './useClock';
 import { goesByItself, type OpenShop } from './whichShop';
 import { withPage } from './withPage';
 import { waitAfter } from '../phone/wait';
@@ -44,6 +44,8 @@ const ownClock: Clock = {
   later: (ms, run) => { const t = setTimeout(() => void run(), ms); return () => clearTimeout(t); },
 };
 const LOOK_EVERY = 15000;
+/** No preview counts longer than this. */
+const PREVIEW = 600_000;
 /** Which undos and restores were heard as saved: page.ops. A page needs the newest ones only. */
 const OPS = 'ops';
 const MOST_OPS = 100;
@@ -396,7 +398,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     for (const entry of session.mine()) {
       if (outbox !== here) return;
       // What the shop forgot waits for a picture or a person: onPage(). Only an undo whose preview is over is asked about once more, and then it goes.
-      if (entry.taken || entry.refused || entry.sample || (entry.gone && (entry.of === undefined || entry.until! > (clock.server?.() ?? Infinity))) || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
+      if (entry.taken || entry.refused || entry.sample || (entry.gone && (entry.of === undefined || counts(entry))) || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
       if (!entry.tried) await enqueue(entry).catch(onError);
       // Another tab can have asked for this one a moment ago. Then it is too early to say that the shop does not have it.
       else if (entry.of !== undefined) { if (!old || old.has(entry.id)) void settle(entry).catch(onError); }
@@ -449,10 +451,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     shut();
     if (noes++) later(waitAfter(noes - 2), open); else open();
   }
+  /** Can its preview still count? Both times are of this device, so it does not matter how wrong they are. A date that somebody set since then holds nothing longer. */
+  const counts = ({ until }: Mine) => { const left = until! - clock.now(); return left > 0 && left <= PREVIEW; };
   /** What became of a job that went out without the form and got no answer. */
   async function settle(entry: Mine, person = false) {
-    // The first request for an undo can still be on its way, so its number lives as long as its preview does. Only the shop knows when that ends.
-    if (!(await questions.want(entry.id, person)) && entry.until! <= (clock.server?.() ?? -Infinity)) notThere(entry.id);
+    // The first request for an undo can still be on its way, so its number lives as long as its preview does.
+    if (!(await questions.want(entry.id, person)) && !counts(entry)) notThere(entry.id);
   }
   /** It has no words of a person, so nothing of it stays. */
   function notThere(id: string) { session.drop(id); mine(); }
@@ -608,7 +612,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       takes(preview);
       // The person read what goes in one version of the book. In a newer one it can be something else.
       const still = () => { if (head() !== preview.expectedHead) throw Error('The book went on after this preview'); };
-      const from = { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) };
+      const from = { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: clock.now() + PREVIEW };
       return undone(asked('undo', preview.targetJobId, (id) => takeBack(id, { ...from, of: preview.targetJobId }), from, still));
     },
     async restore(to) {

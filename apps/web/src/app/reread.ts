@@ -2,7 +2,7 @@ import type { Field, RecordRow } from '@1994/contract';
 import type { Reader } from '../phone/rules';
 import { waitAfter } from '../phone/wait';
 import { onlyOwn, type Draft } from './entry';
-import { steady } from './useClock';
+import { steady } from '../phone/serverTime';
 
 const of = (values: Draft['values'], key: string) => values[key] ?? '';
 

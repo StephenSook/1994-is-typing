@@ -50,8 +50,8 @@ export function OldKeys({ state }: { state: DeskState }) {
         ref={field} placeholder={t('keyboardMine')} value="" autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label={t('keyboardMine')} onKeyDown={keys} onFocus={() => setInUse(true)} onBlur={() => setInUse(false)}
         onChange={(e) => { for (const text of e.target.value) press({ text }); }}
       />
-      {/* The time that is left, in real seconds. */}
-      <button type="button" className="old-keys-give" onClick={give}>{t('buttonGive')}{left !== undefined && <span aria-hidden="true">{left}</span>}</button>
+      {/* The time that is left, in real seconds. Nobody gets that many: then the date of this device is wrong, and the shop did not say its own. */}
+      <button type="button" className="old-keys-give" onClick={give}>{t('buttonGive')}{left !== undefined && left <= 600 && <span aria-hidden="true">{left}</span>}</button>
       {own.map(({ key, words }) => button(key, words))}
       {(['Enter', 'Esc', 'Tab'] as const).filter((k) => !own.some((o) => o.key === k)).map((k) => button(k))}
       <div>{(['Up', 'Down', 'Left', 'Right'] as const).map((k) => button(k))}</div>
