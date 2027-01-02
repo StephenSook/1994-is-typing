@@ -34,6 +34,8 @@ Every run of these rounds, with its reason, is in finder.json. Single runs after
 
 **The number is 3 of 8.** It was counted with an older, stricter rule: ten records had to be typed, saved and found again by a lookup after a new start. We took that rule out, because it could be fooled, and the helper now gives [no verdict at all](#what-the-helper-says-at-the-end). So a program like `alankar` can get a draft today only because a check is gone. We do not count that as a success: the number stays 3 of 8, and `alankar` stays "no map".
 
+After that change `sccv` ran once more, with commit `63bf43ec`: a draft, 10 of 10 records typed to the end, 10 found in the file byte for byte, in 801 seconds. An AI agent answered 2 questions, and a script repeated 11 answers of earlier runs. The other seven did not run again, so we do not know what they give today.
+
 For these 3 the drafted map typed 10 records and the run of that day found them again. One run each. An AI agent answered the questions. Two of these three programs are small ones of our own, so only one of them was written by other people. A person has to check each map before a shop uses it, and nobody has done that yet.
 
 Four of the eight ran again that day, with commit `4b2e633733e6e2d83b26ada0cb6a57ff51a80de7`.
