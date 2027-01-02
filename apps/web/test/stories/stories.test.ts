@@ -125,6 +125,8 @@ it.each(stories)('$name', async (story) => {
     }
   }
   for (const [n, step] of story.steps.entries()) {
+    // The stories name no question of a client. Here the page asks if it may be typed twice before a forgotten entry goes, and the person wants it.
+    if (step.do.startsWith('send') && phone().twice) await own.does(() => phone().sendTwice());
     await play(step).catch((error: unknown) => { throw Error(`Step ${n + 1}, ${step.do}: ${String(error)}`, { cause: error }); });
     expect(twoWords(own.tab.now.get(), words), `step ${n + 1}, ${step.do}`).toEqual([]);
   }
