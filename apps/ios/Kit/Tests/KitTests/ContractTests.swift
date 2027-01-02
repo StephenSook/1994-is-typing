@@ -83,7 +83,7 @@ import Testing
     }
   }
   @Test func the_list_of_odd_cases_is_whole() {
-    #expect(Odd.all.count >= 436)
+    #expect(Odd.all.count >= 505)
     #expect(Odd.all.allSatisfy { Schemas.all[$0.schema] != nil })
   }
   @Test(arguments: Odd.all) func every_odd_case_gets_the_answer_that_stands_in_the_file(_ odd: Odd) throws {

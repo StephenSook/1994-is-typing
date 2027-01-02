@@ -7,7 +7,7 @@ import hashlib, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_book import folder_sha
 from dhpos_layout import LAYOUT
-from facts import FACTS, PRINTS, PROVEN, TITLE_COLUMN
+from facts import BOOK_FOLDERS, FACTS, PRINTS, PROVEN, TITLE_COLUMN
 from forms import EVIDENCE, FORMS
 
 # sha-256 over 256 numbers of 4 bytes: the letter of each byte, 0 for the 33 bytes that are no letter. The same rule as crates/text.
@@ -84,7 +84,7 @@ def main(root, raws):
         facts = FACTS[program]
         table = {"file": f["file"], "reader": "fixed" if program == "dhpos" else "dbf", "keyColumn": f["keyColumn"], **({"layout": LAYOUT} if program == "dhpos" else {})}
         files = {n: hashlib.sha256(open(f"{home}/files/{n}", "rb").read()).hexdigest() for n in sorted(os.listdir(f"{home}/files"))}
-        write(f"{home}/manifest.json", {**facts, "fixedFiles": files, "bookFiles": sorted(os.listdir(f"{home}/book")), "tables": [table], "cleanBookSha": clean_sha(home)})
+        write(f"{home}/manifest.json", {**facts, "fixedFiles": files, "bookFiles": sorted(os.listdir(f"{home}/book")), "bookFolders": BOOK_FOLDERS[program], "tables": [table], "cleanBookSha": clean_sha(home)})
         with open(f"{home}/FILES.sha256", "w") as out:  # check it with: cd programs/<id> && shasum -a 256 -c FILES.sha256
             for part in ("files", "book", "source"):
                 for n in sorted(os.listdir(f"{home}/{part}")) if os.path.isdir(f"{home}/{part}") else []:

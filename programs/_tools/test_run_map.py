@@ -176,6 +176,19 @@ class LastBox(unittest.TestCase):
                 s.open_row("1")
             self.assertEqual(s.sent, [])
 
+    def test_a_lookup_takes_every_box_key_of_the_contract_and_no_other(self):
+        for key, good in [("a", True), ("lastName2", True), ("last_name", True), ("start_1", True), ("a" * 78, True), ("a" * 79, False),
+                          ("last-name", False), ("show-1", False), ("2name", False), ("_name", False), ("Name", False), ("n\u00e3o", False), ("name\n", False), ("", False)]:
+            with self.subTest(key=key):
+                s = Screen()
+                s.map["boxes"][1]["key"], s.values = key, {key: "AB"}
+                s.map["openRow"]["keys"][0]["press"]["text"] = "{" + key + "}"
+                if good:
+                    self.assertEqual(s.lookup_values(), {0: (s.map["boxes"][1], "AB")})
+                else:
+                    with self.assertRaisesRegex(Stop, "unknown or private lookup text"):
+                        s.lookup_values()
+
     def test_a_separate_lookup_box_has_its_own_position(self):
         with patch("run_map.time.sleep"):
             s = Screen()

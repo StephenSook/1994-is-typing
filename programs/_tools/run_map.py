@@ -310,7 +310,8 @@ class Typist:
             text = step["press"].get("text", "")
             if "{" not in text and "}" not in text:
                 continue
-            match = re.fullmatch(r"\{([a-z][A-Za-z0-9_]{0,79})\}", text)  # the contract's names. The name of a private text has a "-"
+            # The rule of FieldKey in packages/contract, and at most 78 letters: a text there has 80, with the two braces. The learner's names for private texts, such as {show-1}, never fit it.
+            match = re.fullmatch(r"\{([a-z][A-Za-z0-9_]{0,77})\}", text)
             if not match or match[1] not in boxes:
                 raise Stop("unknown or private lookup text")
             value = self.values.get(match[1])

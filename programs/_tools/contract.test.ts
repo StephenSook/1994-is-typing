@@ -50,6 +50,12 @@ describe.each(programs)('%s', (id) => {
     const have = readdirSync(join(root, id, 'book'));
     for (const f of have) expect(bookFiles, f).toContain(f);
   });
+
+  it('the_manifest_names_each_folder_of_the_list_of_files', () => {
+    const inFolders = read(id, 'files.json').map((f: { file: string }) => f.file.split('/')).filter((path: string[]) => path.length > 1);
+    expect(read(id, 'manifest.json').bookFolders).toEqual([...new Set(inFolders.map(([folder]: string[]) => folder))]);
+    for (const path of inFolders) expect(path, 'one level deep').toHaveLength(2);
+  });
 });
 
 describe('the recorded save of S.C.C.V.', () => {

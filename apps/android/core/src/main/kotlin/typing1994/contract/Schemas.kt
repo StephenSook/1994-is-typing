@@ -117,8 +117,14 @@ private val programManifestRule = shape(
     "language" to text(2), "licence" to some, "source" to address("https?"), "mayShare" to yesNo, "mayHost" to yesNo, "mayFilm" to yesNo,
     "start" to shape("command" to some, "dosCountry" to twoBytes, "keyboard" to any, "machine" to any, "conf" to named),
     "typing" to one("scan_code", "zero_scan_code", "space_scan_code", "screen_keys"), "fixedFiles" to record(id, sha), "bookFiles" to list(any, 1),
-    "tables" to list(bookTableRule, 1), "originalSha" to sha, "cleanBookSha" to sha,
-)
+    "bookFolders" to list(dosName), "tables" to list(bookTableRule, 1), "originalSha" to sha, "cleanBookSha" to sha,
+).and { m, wrong ->
+    val folders = m.all("bookFolders").map { it.jsonPrimitive.content }
+    if (folders.toSet().size != folders.size) wrong("bookFolders", "the same folder twice")
+    // For DOS a and A are one letter in a name.
+    val files = (m.obj("fixedFiles").keys + m.all("bookFiles").map { it.jsonPrimitive.content }).map { f -> f.map { if (it in 'a'..'z') it - 32 else it }.joinToString("") }
+    if (folders.any { it in files }) wrong("bookFolders", "a folder has the name of a file")
+}
 
 // ---------- jobs ----------
 
