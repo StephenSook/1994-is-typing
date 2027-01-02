@@ -204,7 +204,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
   async function begin(meets = true) {
     const keep = await openKeep(name);
     const own: NonNullable<typeof tab> = { keep };
-    const slow: Keep = Object.fromEntries(Object.entries(keep).map(([k, f]) => [k, async (...a: unknown[]) => {
+    const slow: Keep = Object.fromEntries(Object.entries(keep).map(([k, f]) => [k, k === 'lost' ? f : async (...a: unknown[]) => {
       const writes = meets && !['shop', 'load', 'here', 'close', 'put'].includes(k);
       if (k === 'close') return (f as () => void)();
       const mine = pages;
