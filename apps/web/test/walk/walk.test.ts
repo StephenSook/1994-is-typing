@@ -58,8 +58,11 @@ it.each(seeds)('walk %i', async (seed) => {
   };
   /** The person looked, wants it again, and says yes to the question if it may be typed twice. */
   const yes = async (id: string) => {
+    // These buttons stand only under one that nobody could tell: Answer.tsx. One that went again by itself has none.
+    const offered = () => ['unsure', 'set_aside'].includes(w.says(id).key);
+    if (!offered()) return;
     await w.does(() => w.tab.phone.note('missing')); await w.does(() => w.tab.phone.tryAgain()); await w.pass(1500, look, 250);
-    if (!w.tab.phone.twice) return;
+    if (!w.tab.phone.twice || !offered()) return;
     lost.delete(id); await w.does(() => w.tab.phone.sendTwice()); await w.pass(1500, look, 250);
   };
   const acts: [number, string, () => Promise<unknown>][] = [
