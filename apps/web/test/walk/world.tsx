@@ -32,6 +32,9 @@ export type Log =
   | { t: 'none'; n: number; at: number; asked: number; id: string } | { t: 'no'; at: number; status: number; name: string } | { t: 'msg'; at: number; line: number; born?: number; /** The place in the log where a sending went out, for its answer. */ sent?: number; e: Wild; gap: boolean } | { t: 'end'; at: number; line: number }
   | { t: 'offline'; at: number } | { t: 'call'; at: number; name: string; status?: number } | { t: 'reload'; at: number };
 
+/** An entry that a shop took as a new one, and the place in the log where its sending left the page. */
+export interface Birth { id: string; sent: number; at: number }
+
 export function use() {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], now: Date.UTC(2027, 0, 1) });
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -47,6 +50,7 @@ export function unuse() {
 export function world() {
   const kept = new Map<string, string>();
   const shops = new Map<string, Shop>();
+  const births: Birth[] = [];
   const log: Log[] = [];
   const disk = { full: false };
   /** What happens to the next calls, by name: what the shop says in place of its answer, and how long it takes. lost: it does the work and the answer never comes. */
@@ -193,7 +197,7 @@ export function world() {
       const net: Answer = { data: null, error: { code: '' }, status: 0 };
       if (offline() || p?.net) return give(net, 20);
       if (p?.status) return give({ data: null, error: { code: p.code ?? '', details: p.details }, status: p.status }, p.ms ?? latency());
-      setTimeout(() => { const a = changed(name, serve(name, args)); if (!p?.lost) give(JSON.parse(JSON.stringify(a)), p?.ms ?? latency()); else give(net, p.ms ?? 1000); }, latency() / 2);
+      setTimeout(() => { const had = name !== 'add_job' || shops.get(args.shop_id)?.jobs.has(args.job.id); const a = serve(name, args); if (!had && a.data) births.push({ id: args.job.id, sent, at: asked }); const b = changed(name, a); if (!p?.lost) give(JSON.parse(JSON.stringify(b)), p?.ms ?? latency()); else give(net, p.ms ?? 1000); }, latency() / 2);
     });
     const request = (url: string, init: RequestInit) => new Promise<Response>((done, fail) => {
       const path = new URL(url).pathname.slice(1);
@@ -243,7 +247,7 @@ export function world() {
   async function pass(ms: number, each?: () => void, grain = 100) { for (let gone = 0; gone < ms; gone += grain) { await act(async () => { vi.advanceTimersByTime(grain); }); await quiet(4); each?.(); } }
   const api = {
     log, kept, shops, plan, disk, sockets, seen, open, quiet, does, pass, step, move, change, say,
-    get tab() { return tab; }, get lines() { return lines; },
+    births, get tab() { return tab; }, get lines() { return lines; },
     set latency(f: () => number) { latency = f; }, set sees(s: typeof doorSees) { doorSees = s; }, set answer(f: typeof changed) { changed = f; }, set door(d: object | undefined) { doorSays = d; },
     get shop() { return shops.get(tab.now.get().shopId!)!; },
     job: (id: string) => shops.get(tab.session.mine().find((m) => m.id === id)?.shopId ?? '')?.jobs.get(id),
