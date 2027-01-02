@@ -27,7 +27,7 @@ async function open(more: Partial<Parameters<typeof mine>[1]> = {}) {
 it.each([['it never left', {}, 'Not typed in'], ['nobody knows', { tried: true }, 'Could not tell']] as const)('one entry is thrown away on purpose: %s', async (_, more, title) => {
   const { session, store, line } = await open(more);
   await user.click(last().find((b) => /Maria/.test(b.textContent!))!);
-  expect(document.querySelector('.answer [role="status"]')).toRead(new RegExp(`^${title}`));
+  expect(document.querySelector('.answer-say')).toRead(new RegExp(`^${title}`));
   await user.click(button('Delete'));
   // One tap is a question. "Keep it" changes nothing.
   await user.click(button('Keep it'));

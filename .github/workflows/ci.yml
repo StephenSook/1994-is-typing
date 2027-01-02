@@ -121,6 +121,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: ./spec/check.sh   # checks the hash of the checker before it runs
+      - name: The checker in the page and the finder are built from the source of this branch
+        run: python3 spikes/js-dos/build.py check && python3 crates/watch/pack.py check
   ios:
     runs-on: xcode-27
     timeout-minutes: 10

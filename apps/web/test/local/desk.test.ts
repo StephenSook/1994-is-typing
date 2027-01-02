@@ -32,7 +32,7 @@ async function tab(name: string, { person, typing, change = (keep) => keep, pcs 
   const events: LiveEvent[] = [];
   let page = initial('');
   const practice = await runPractice({ keep: change(await openKeep(name)), checker, computers: pcs(oldComputers(checker, typing, person)), program, book }, {
-    dark: 0, onEvent(event) { events.push(event); if (!page.shopId) page = initial(event.shopId); page = receive(page, event, 0); },
+    dark: 0, onEvent(event) { events.push(event); if (!page.shopId) page = { ...initial(event.shopId), local: () => true }; page = receive(page, event, 0); },
   });
   const job = (id: string): JobInSnapshot | undefined => page.jobs.get(id);
   return {

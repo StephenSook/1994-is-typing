@@ -32,6 +32,11 @@
     "keyboard": "po 860",
     "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~ÇÁÊÍÔÃÂÉÀÈÚÌÕÜ¢£ÙÓÑªº¿Ò½¼¡«»"
   },
+  "file": "CVBCLIEN.DBF",
+  "rowKey": {
+    "box": "code",
+    "picked": true
+  },
   "fields": [
     {
       "key": "code",
@@ -295,7 +300,8 @@
           "N"
         ]
       },
-      "hiddenFor": []
+      "hiddenFor": [],
+      "fixed": "N"
     }
   ]
 }

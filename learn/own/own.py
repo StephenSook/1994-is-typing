@@ -57,7 +57,7 @@ def main():
     name, top = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
     build(name, top / name)
     if name == "club":
-        way = ["--menu", "Enter", "--show", "Down", "Enter", "@last-name", "Enter"]
+        way = ["--menu", "Enter", "--show", "Down", "Enter", "@last_name", "Enter"]
     else:
         PLAIN.write(top / "layout.json", layout())
         way = ["--menu", "=1", "--show", "=2", "@code", "Enter", "--layout", top / "layout.json"]

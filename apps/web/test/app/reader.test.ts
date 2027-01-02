@@ -2,7 +2,8 @@ import { Form } from '@1994/contract';
 import { expect, it } from 'vitest';
 import { exampleFor } from '../../src/app/example';
 import { customer } from '../../src/app/programs/sccv';
-import { dateTyped, fieldsFor, firstBoxes, keysFor, latinDigits, readerFor, yesOrNo } from '../../src/app/reader';
+import { dateTyped, fieldsFor, firstBoxes, keysFor, latinDigits, readerFor } from '../../src/app/reader';
+import { yesOrNo } from '../../src/app/yesOrNo';
 import { check } from '../../src/phone/rules';
 import { form as recorded } from '../phone/recorded';
 
@@ -25,6 +26,7 @@ it('a number pad without a slash can still write a date', () => {
   expect(type('14031961', 'dmy')).toBe('14/03/1961');
   expect(type('19610314', 'ymd')).toBe('1961/03/14');
   expect(type('3/2/2027', 'dmy')).toBe('3/2/2027');
+  expect(type('14/03/1961', 'dmy')).toBe('14/03/1961');
   // Taking letters away never fights with the person.
   expect(dateTyped('14/03/', '14/03', 'dmy')).toBe('14/03');
   expect(dateTyped('', '14 March', 'dmy')).toBe('14 March');

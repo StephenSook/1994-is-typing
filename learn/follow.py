@@ -244,7 +244,7 @@ def type_record(setup, map, values, out, check=False, loose=False):
 
 
 def asks_for(steps):
-    """The boxes whose values a way to a record needs: ={last-name}."""
+    """The boxes whose values a way to a record needs: ={last_name}."""
     named = [BOX.fullmatch(s["press"].get("text", "")) for s in steps]
     return [n[1] for n in named if n and not re.fullmatch(r"(start|menu|show)-\d+", n[1])]
 

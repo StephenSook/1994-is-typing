@@ -33,6 +33,7 @@
     <string name="cameraOff">Апликација не сме да користи камеру.</string>
     <string name="capitals">%1$s претвара обична слова у велика.</string>
     <string name="century">Проверите све четири цифре године.</string>
+    <string name="checkArrived">Проверавамо да ли је стигло</string>
     <string name="checkFile">Поклапање у датотеци (%1$s/%2$s)</string>
     <string name="checkRows">Број редова се поклапа</string>
     <string name="checkScreen">Поклапање на екрану (%1$s/%2$s)</string>
@@ -69,7 +70,9 @@
     <string name="fieldTax">Порески број</string>
     <string name="find">Пронађите запис</string>
     <string name="findLabel">Име или број</string>
+    <string name="findLarge">Овај запис је превелик да би се овде приказао.</string>
     <string name="findNone">Ништа није нађено.</string>
+    <string name="findWide">Одговара превише записа. Укуцајте више слова имена.</string>
     <string name="formCustomer">Нови купац</string>
     <string name="found">У датотеци</string>
     <string name="full">Сви рачунари су заузети.</string>
@@ -78,6 +81,7 @@
     <string name="goesRefused">Радња је одбила: %1$s. Биће обрисано.</string>
     <string name="goesUnknown">Послато, али без одговора: %1$s. Овај телефон ће их заборавити.</string>
     <string name="hidden">Скривено на екрану (%1$s)</string>
+    <string name="howKnow">Како то знате?</string>
     <string name="idle">Спремно</string>
     <string name="ifLost">Ако се телефон изгуби, губи се и ово.</string>
     <string name="join">Приступи другој радњи</string>
@@ -88,8 +92,6 @@
     <string name="joinNew">Нови уноси од сада иду у другу радњу.</string>
     <string name="joinedShop">Радња %1$s, по позивници</string>
     <string name="keepDraft">Задржи то што пишем</string>
-    <string name="keyboardLost">Веза је прекинута. Прво погледајте стари екран.</string>
-    <string name="keyboardNo">Овај телефон не може да буде тастатура.</string>
     <string name="keyboard_taken">Тастатура је заузета</string>
     <string name="language">Језик</string>
     <string name="lastJobs">Моји последњи уноси</string>
@@ -106,7 +108,9 @@
     <string name="moment">Ово траје тренутак.</string>
     <string name="next">Ви сте следећи.</string>
     <string name="no">Не</string>
+    <string name="noAnswer">Стари рачунар не одговара.</string>
     <string name="noChange">Још ништа није измењено.</string>
+    <string name="noDetails">Детаљи се овде више не могу приказати.</string>
     <string name="notConnected">Стари рачунар још није повезан.</string>
     <string name="noted">Забележено.</string>
     <string name="nothing">Нема шта да се куца.</string>
@@ -130,12 +134,12 @@
     <string name="read_back">Прочитано са екрана</string>
     <string name="receipt">Потврда</string>
     <string name="refreshing">Поновна провера</string>
-    <string name="refused">Стари програм је одбио унос (⁨The old program said no⁩)</string>
+    <string name="refused">Стари програм је одбио унос ⁨(The old program said no)⁩</string>
     <string name="required">Попуните поље %1$s.</string>
     <string name="restore">Копија је враћена.</string>
     <string name="reviewPaste">Проверите свако поље.</string>
     <string name="safe">Ваш унос је на сигурном.</string>
-    <string name="saved">Сачувано (⁨Saved⁩)</string>
+    <string name="saved">Сачувано ⁨(Saved)⁩</string>
     <string name="scan">Скенирај код</string>
     <string name="scanInvitation">Ово је позивница, а не вредност за ово поље.</string>
     <string name="scanNoInvitation">Ово није позивница.</string>
@@ -144,7 +148,6 @@
     <string name="scanWrong">Овај број шасије није исправан. Скенирајте га поново.</string>
     <string name="sendLater">Слање чим се веза врати.</string>
     <string name="sent">Телефон је послао</string>
-    <string name="sentNoAnswer">Послато, још нема одговора</string>
     <string name="setAsideHint">Престали смо да покушавамо. Иде следећи унос.</string>
     <string name="set_aside">Остављено по страни</string>
     <string name="settings">Подешавања</string>
@@ -162,14 +165,16 @@
     </plurals>
     <string name="undo">Унос је поништен.</string>
     <string name="undoAsk">Поништити овај унос?</string>
+    <string name="undoCannot">Овај унос не може да се поништи.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s новији унос се поново куца.</item>
         <item quantity="few">%1$s новија уноса се поново куцају.</item>
         <item quantity="other">%1$s новијих уноса се поново куца.</item>
     </plurals>
+    <string name="undoSlow">Још није спремно. Ништа није промењено.</string>
     <string name="undone">Унос је поништен</string>
     <string name="unsupported">Формат није подржан.</string>
-    <string name="unsure">Није могуће потврдити (⁨Could not tell⁩)</string>
+    <string name="unsure">Није могуће потврдити ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Погледајте екран. Да ли је тамо?</string>
     <string name="unused">Неискоришћен текст</string>
     <string name="waiting">Чекање</string>
@@ -180,4 +185,5 @@
     <string name="writeNow">Већ можете да пишете.</string>
     <string name="wrote">Програм %1$s је унео</string>
     <string name="yes">Да</string>
+    <string name="yours">Ваш</string>
 </resources>

@@ -33,6 +33,7 @@
     <string name="cameraOff">Cette appli ne peut pas utiliser l\'appareil photo.</string>
     <string name="capitals">%1$s met les lettres sans accent en majuscules.</string>
     <string name="century">Vérifiez l\'année complète.</string>
+    <string name="checkArrived">On vérifie si c\'est arrivé</string>
     <string name="checkFile">Concordances dans le fichier (%1$s/%2$s)</string>
     <string name="checkRows">Nombre de lignes correct</string>
     <string name="checkScreen">Concordances à l\'écran (%1$s/%2$s)</string>
@@ -69,7 +70,9 @@
     <string name="fieldTax">Numéro fiscal</string>
     <string name="find">Trouver une fiche</string>
     <string name="findLabel">Nom ou numéro</string>
+    <string name="findLarge">Cette fiche est trop grande pour être affichée ici.</string>
     <string name="findNone">Rien trouvé.</string>
+    <string name="findWide">Trop de fiches correspondent. Tapez plus de lettres du nom.</string>
     <string name="formCustomer">Nouveau client</string>
     <string name="found">Dans le fichier</string>
     <string name="full">Tous les ordinateurs sont occupés.</string>
@@ -78,6 +81,7 @@
     <string name="goesRefused">Refusés par la boutique : %1$s. Ils seront supprimés.</string>
     <string name="goesUnknown">Envoyés, mais sans réponse : %1$s. Ce téléphone les oubliera.</string>
     <string name="hidden">Masqués à l\'écran (%1$s)</string>
+    <string name="howKnow">Comment le sait-on ?</string>
     <string name="idle">Prêt</string>
     <string name="ifLost">Si le téléphone est perdu, ceci l\'est aussi.</string>
     <string name="join">Rejoindre un autre magasin</string>
@@ -88,8 +92,6 @@
     <string name="joinNew">Les nouvelles fiches iront désormais à l\'autre magasin.</string>
     <string name="joinedShop">Magasin %1$s, sur invitation</string>
     <string name="keepDraft">Garder ce que j\'écris</string>
-    <string name="keyboardLost">La connexion est coupée. Regardez d\'abord l\'ancien écran.</string>
-    <string name="keyboardNo">Ce téléphone ne peut pas servir de clavier.</string>
     <string name="keyboard_taken">Clavier occupé</string>
     <string name="language">Langue</string>
     <string name="lastJobs">Mes dernières saisies</string>
@@ -106,7 +108,9 @@
     <string name="moment">Cela prend un instant.</string>
     <string name="next">Vous êtes la prochaine personne à passer.</string>
     <string name="no">Non</string>
+    <string name="noAnswer">L\'ancien ordinateur ne répond pas.</string>
     <string name="noChange">Rien n\'a encore changé.</string>
+    <string name="noDetails">Les détails ne peuvent plus être affichés ici.</string>
     <string name="notConnected">L\'ancien ordinateur n\'est pas encore connecté.</string>
     <string name="noted">Noté.</string>
     <string name="nothing">Rien à taper.</string>
@@ -130,12 +134,12 @@
     <string name="read_back">Relu à l\'écran</string>
     <string name="receipt">Reçu</string>
     <string name="refreshing">Nouvelle vérification</string>
-    <string name="refused">L\'ancien logiciel a refusé (⁨The old program said no⁩)</string>
+    <string name="refused">L\'ancien logiciel a refusé ⁨(The old program said no)⁩</string>
     <string name="required">Remplissez %1$s.</string>
     <string name="restore">Copie restaurée.</string>
     <string name="reviewPaste">Vérifiez chaque champ.</string>
     <string name="safe">Votre saisie est en sécurité.</string>
-    <string name="saved">Enregistré (⁨Saved⁩)</string>
+    <string name="saved">Enregistré ⁨(Saved)⁩</string>
     <string name="scan">Scanner un code</string>
     <string name="scanInvitation">C\'est une invitation, pas une valeur pour cette case.</string>
     <string name="scanNoInvitation">Ce n\'est pas une invitation.</string>
@@ -144,7 +148,6 @@
     <string name="scanWrong">Ce numéro de châssis est incohérent. Scannez-le encore.</string>
     <string name="sendLater">Envoi automatique au retour de la connexion.</string>
     <string name="sent">Envoi du téléphone</string>
-    <string name="sentNoAnswer">Envoyé, pas encore de réponse</string>
     <string name="setAsideHint">Nous avons arrêté d\'essayer. La saisie suivante continue.</string>
     <string name="set_aside">Mis de côté</string>
     <string name="settings">Réglages</string>
@@ -162,14 +165,16 @@
     </plurals>
     <string name="undo">Saisie annulée.</string>
     <string name="undoAsk">Annuler cette saisie ?</string>
+    <string name="undoCannot">Cette saisie ne peut pas être annulée.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s saisie plus récente est retapée.</item>
         <item quantity="many">%1$s saisies plus récentes sont retapées.</item>
         <item quantity="other">%1$s saisies plus récentes sont retapées.</item>
     </plurals>
+    <string name="undoSlow">Pas encore prêt. Rien n\'a été modifié.</string>
     <string name="undone">Saisie annulée</string>
     <string name="unsupported">Format non pris en charge.</string>
-    <string name="unsure">On ne sait pas (⁨Could not tell⁩)</string>
+    <string name="unsure">On ne sait pas ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Regardez l\'écran. Est-ce affiché ?</string>
     <string name="unused">Texte inutilisé</string>
     <string name="waiting">En attente</string>
@@ -180,4 +185,5 @@
     <string name="writeNow">Vous pouvez déjà écrire.</string>
     <string name="wrote">%1$s a écrit</string>
     <string name="yes">Oui</string>
+    <string name="yours">La vôtre</string>
 </resources>

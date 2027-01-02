@@ -35,7 +35,7 @@
         {
           "id": "save",
           "asked": "Is one entry the same on the form, on the old screen and in the file?",
-          "result": "Yes, in all 11 boxes. The 22 old records stayed as they were and 1 new record came in.",
+          "result": "Yes, in all 10 boxes that were sent. The customer number was not sent, and the screen and the file both say 23. The 22 old records stayed as they were and 1 new record came in.",
           "tries": "1 whole save",
           "ran": "SCCV in an emulator on one Mac",
           "when": {
@@ -48,7 +48,7 @@
             {
               "file": "packages/contract/recorded/flows/sccv-add-customer.json",
               "line": 167,
-              "text": "\"rowsBefore\": 22, \"rowsAfter\": 23"
+              "text": "\"rowsBefore\": 22, \"rowsAfter\": 23, \"ms\": 16194, \"fields\": [{\"key\": \"code\", \"shown\": \"23\", \"found\": \"23\"}"
             },
             {
               "file": "programs/_tools/record_flow.py",
@@ -57,13 +57,14 @@
             }
           ],
           "counts": {
-            "boxes": 11,
+            "boxes": 10,
+            "notSent": 1,
             "oldRows": 22,
             "newRows": 1
           },
           "command": "./scripts/proof-run save",
           "needs": "Docker and the image from emulator/",
-          "not": "No phone and no AWS took part. The script that made the recording did the comparing, not the product's own check."
+          "not": "No phone and no AWS took part. The script that made the recording chose the customer number and did the comparing, not the product's own check."
         },
         {
           "id": "programs",
@@ -308,31 +309,32 @@
         {
           "id": "spec",
           "asked": "Can the order of steps itself lose an entry?",
-          "result": "The order we build passed in all 322,769 states of the model. The 4 orders we dropped each failed: 3 lost a sale and 1 doubled it.",
+          "result": "The order we build passed in all 324,802 states of the model. The 5 other designs each failed: 3 lost a sale, 1 doubled it and 1 made two jobs of one entry.",
           "tries": "Every state inside the limits",
           "ran": "A model checker on one Mac",
           "when": {
-            "date": "Dec 30, 2026",
-            "commit": "8ef3440",
+            "date": "Dec 31, 2026",
+            "commit": "930b5f6",
             "file": "docs/spikes/2f.md"
           },
           "sources": [
             {
               "file": "docs/spikes/2f.md",
               "line": 27,
-              "text": "| E, larger | 2,165,434 | 322,769 | Passed, depth 49 |"
+              "text": "| E, larger | 2,174,426 | 324,802 | Passed, depth 49 |"
             },
             {
               "file": "docs/spikes/2f.md",
-              "line": 111,
+              "line": 122,
               "text": "E allows three, or four in the larger run"
             }
           ],
           "counts": {
-            "states": 322769,
-            "dropped": 4,
+            "states": 324802,
+            "dropped": 5,
             "loses": 3,
             "doubles": 1,
+            "twoJobs": 1,
             "replacements": 4,
             "sales": 2
           },
@@ -342,7 +344,7 @@
           "more": [
             {
               "file": "docs/spikes/2f.md",
-              "line": 70,
+              "line": 78,
               "text": "One shop starts with row 0. Up to two sales arrive in order of acceptance."
             }
           ]
@@ -1033,8 +1035,8 @@
       "kept": "What was sent, shown and found",
       "source": {
         "file": "packages/contract/test/contract.test.ts",
-        "line": 35,
-        "text": "saved_event_without_receipt_is_rejected"
+        "line": 36,
+        "text": "saved_answer_without_receipt_is_rejected"
       },
       "state": "saved"
     },

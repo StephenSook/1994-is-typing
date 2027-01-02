@@ -933,7 +933,7 @@ def main():
     p.add_argument("--conf", nargs="*", default=[], help="settings of the emulator, like keyboard_layout='po 860'")
     p.add_argument("--start", nargs="*", default=[], help="keys to the first menu. A name, or one letter like =3, or the word ask for a longer text. Then the learner asks for it, or reads one line for each from its input")
     p.add_argument("--menu", nargs="*", default=[], help="keys from there to the form")
-    p.add_argument("--show", nargs="*", default=[], help="keys that show a saved record, when the learner asks for them. @last-name types what the record holds in the box last-name")
+    p.add_argument("--show", nargs="*", default=[], help="keys that show a saved record, when the learner asks for them. @last_name types what the record holds in the box last_name")
     p.add_argument("--answer", nargs="*", default=[], help="the whole text of a question, as the report shows it, then = and the answer. Every question of the report can be answered like this")
     p.add_argument("--layout", type=pathlib.Path, help="how the records of a file that is not dBase are laid out. The learner never makes this up")
     p.add_argument("--quiet", type=float, default=0.6, help="seconds a screen must stand still on the way to the form")

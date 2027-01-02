@@ -1,7 +1,7 @@
 // An answer of the database can be older than what the machine already said. Then it counts for nothing.
 import { expect, it, vi } from 'vitest';
 import type { JobInSnapshot } from '@1994/contract';
-import { jobOf, withAnswers } from '../../src/app/now';
+import { jobOf } from '../../src/app/now';
 import { recorded } from '../phone/recorded';
 import { ID, mine } from './open-page';
 import { phone, table, waitingJob } from './real-line';
@@ -31,7 +31,7 @@ it('a saved answer that was on its way while the entry was undone does not come 
   late.give(savedAt(8, 4));
   await reading;
   expect(known()?.state).toBe('undone');
-  expect(withAnswers(now.get().page!, now.get().answers).jobs.get(ID)?.state).toBe('undone');
+  expect(now.get().page!.jobs.get(ID)?.state).toBe('undone');
   line.close();
 });
 
@@ -49,12 +49,13 @@ it('an answer that crossed a new book is asked again, also when the machine neve
   line.close();
 });
 
-it('of two answers the newer one stays, whichever comes last', async () => {
-  const { database, line, known } = await open();
+it('an answer that is older than a message about its entry does not take the newer state back', async () => {
+  const { database, hear, line, known } = await open();
   const late = held<JobInSnapshot>();
   database.read_job = vi.fn().mockReturnValueOnce(late.promise).mockResolvedValue(job('refused', 6, { reason: 'NO' }));
   const first = line.read(ID);
-  await line.read(ID);
+  await vi.waitFor(() => expect(database.read_job).toHaveBeenCalledTimes(1));
+  await hear({ t: 'job', headRev: 8, ...job('refused', 6, { reason: 'NO' }) } as never);
   late.give(job('typing', 2));
   await first;
   expect(known()).toMatchObject({ state: 'refused', stateVersion: 6 });
@@ -68,8 +69,10 @@ it('the first answer about an entry does not come back when the machine no longe
   await hear({ t: 'job', headRev: 8, ...job('refused', 5, { reason: 'NO' }) } as never);
   expect(known()?.state).toBe('refused');
   await hear(table([], 8, 11));
-  expect(known()).toBeUndefined();
-  expect(withAnswers(now.get().page!, now.get().answers).jobs.has(ID)).toBe(false);
+  // The entry was over. So a picture that leaves it out changes nothing, also when the book went on, and the first answer does not come back.
+  expect(known()?.state).toBe('refused');
+  await hear(table([], 9, 12));
+  expect([known()?.state, now.get().page!.jobs.get(ID)?.stateVersion]).toEqual(['refused', 5]);
   line.close();
 });
 
@@ -79,7 +82,7 @@ it('a newer answer goes before what the machine said earlier', async () => {
   database.read_job = async () => job('undone', 7);
   await line.read(ID);
   expect(known()?.state).toBe('undone');
-  expect(withAnswers(now.get().page!, now.get().answers).jobs.get(ID)?.state).toBe('undone');
+  expect(now.get().page!.jobs.get(ID)?.state).toBe('undone');
   line.close();
 });
 
@@ -88,7 +91,8 @@ it('a new line keeps what was known, so an old picture of the shop is not believ
   await hear(table([savedAt(8, 4)], 8, 9), { t: 'job', headRev: 9, ...job('undone', 5) } as never, table([job('undone', 5)], 9, 10));
   await newSocket();
   await hear(table([savedAt(8, 4)], 8, 9));
-  expect(known()?.state).not.toBe('saved');
+  // Saved without its receipt is "checking again".
+  expect(known()?.receipt).toBeUndefined();
   line.close();
 });
 

@@ -95,7 +95,7 @@ def placeholders(where, steps, texts):
     """A text that a person gave can be a password, so the word `ask` stands for it, and it is read now. From here on only its place in the row
     of keys is known: ={start-1}. One letter for a menu can stand there itself, like =3.
 
-    @last-name on the way to a saved record is no text of a person. It stands for what the record holds in the box last-name."""
+    @last_name on the way to a saved record is no text of a person. It stands for what the record holds in the box last_name."""
     got = []
     for n, step in enumerate(steps, 1):
         if where == "show" and step.startswith("@"):

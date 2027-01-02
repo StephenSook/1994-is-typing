@@ -7,6 +7,7 @@ package typing1994
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertTrue
@@ -16,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import typing1994.contract.JobKind
 import typing1994.contract.JobState
+import typing1994.contract.UndoPreview
 import typing1994.logic.Link
 import typing1994.logic.Reader
 import typing1994.logic.Say
@@ -32,20 +34,24 @@ class RandomTest {
         val bad = sortedMapOf<String, MutableList<Long>>()
         val seen = sortedMapOf<String, Int>()
         var steps = 0
-        for (seed in first until first + runs) {
+        val at = sortedMapOf<String, Long>()
+        // These days hold what happens on few days only. Every longer run plays them too, so "never happened" is a fault of the walk and no bad luck.
+        val days = first until first + runs
+        for (seed in days + (if (runs >= 60) listOf(15L, 16L, 21L, 34L, 48L, 79L, 108L, 138L) else emptyList()).filter { it !in days }) {
             val walk = Walk(Day(context, seed, env["TALK"] != null))
             walk.run()?.let { bad.getOrPut(it) { mutableListOf() } += seed }
             steps += walk.day.steps
-            for ((what, n) in walk.day.seen) seen[what] = (seen[what] ?: 0) + n
+            for ((what, n) in walk.day.seen) { seen[what] = (seen[what] ?: 0) + n; at.putIfAbsent(what, seed) }
             walk.day.clear()
         }
         val sum = "RANDOM runs $runs steps $steps seen $seen"
         println(sum)
+        if (env["TALK"] != null) println("RANDOM first seen in $at")
         assertTrue(sum + bad.map { (what, seeds) -> "\n$what: ${seeds.size} runs, seeds ${seeds.take(12)}" }.joinToString(""), bad.isEmpty())
         // A walk that never gets anywhere would find nothing either.
         assertTrue(steps >= runs * 25)
         if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture"))
+            "a forgotten number went again", "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without a receipt", "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
     }
 }
@@ -71,11 +77,17 @@ private class Walk(val day: Day) {
         day.hears()
         for (i in 0 until 25 + dice.roll(20)) {
             day.steps++
-            try { step() } catch (e: Exception) { if (!fuse.dead) throw e }
+            try {
+                step()
+                if (!fuse.dead) day.lists()
+                if (!fuse.dead && day.flows.chance(4)) day.hides()
+                if (!fuse.dead && day.flows.chance(8)) day.forgets()
+            } catch (e: Exception) { if (!fuse.dead) throw e }
             if (!fuse.dead) day.rest()
             if (fuse.dead) afterDeath()
             // What was heard is on the disk now, if there is room.
             day.toldBefore = day.toldBefore + day.told.filterKeys { it !in day.soft }
+            day.deniedBefore = day.denied.toMap() + day.deniedBefore.filterKeys { it in day.soft }
             if (day.broken == null) day.check()
             if (day.broken != null) break
         }
@@ -150,7 +162,11 @@ private class Walk(val day: Day) {
         // Heard at the moment of its death: nobody here knows whether that still got to the disk.
         day.vague += day.soft + day.told.filter { (id, version) -> version != day.toldBefore[id] }.keys
         day.soft.clear()
+        // Where the versions began again, the word from the moment of its death can be there or not, so only the lower one is sure.
+        val heard = day.told.toMap()
         day.told.clear(); day.told += day.toldBefore
+        day.denied += day.deniedBefore.filterKeys { it !in day.denied }
+        for ((id, before) in day.toldBefore) if (id in day.denied) day.told[id] = minOf(before, heard[id] ?: before)
         day.trouble.clear()
         val saving = day.saving
         day.stop()
@@ -240,8 +256,9 @@ private class Walk(val day: Day) {
     private fun machine() {
         val shop = day.here ?: return
         if (!shop.over && dice.chance(8)) dice.one(shop.work.entries.filter { it.value.job.kind != JobKind.Undo && it.value.job.state == JobState.Saved }.map { it.key })?.let { takeBack(shop, it) }
+        val ends = ModelShop.End.entries.filter { it != ModelShop.End.SetAside && (day.checks || it != ModelShop.End.NoReceipt) } + List(3) { ModelShop.End.Refused }
         for (i in 0..dice.roll(4)) {
-            val end = if (dice.chance(60)) ModelShop.End.Saved else (ModelShop.End.entries + List(3) { ModelShop.End.Refused })[dice.roll(12)]
+            val end = if (dice.chance(60)) ModelShop.End.Saved else ends[dice.roll(ends.size)]
             val news = shop.step(end)
             if (news.isNotEmpty()) day.say("machine ${news.map { it.state }} $end")
             if (news.isNotEmpty() && end.wrong) day.saw("wrong receipt")
@@ -261,6 +278,7 @@ private class Walk(val day: Day) {
         light()
         day.say("opens a shop")
         val before = day.news.shopId
+        val open = before?.let(day::open).orEmpty().toSet()
         phone.openShop(); day.rest()
         if (fuse.dead) { leaving = before; return }
         val goes = phone.wouldLose
@@ -272,7 +290,7 @@ private class Walk(val day: Day) {
             phone.lose(goes, taking); day.rest()
             if (fuse.dead) return
             phone.wouldLose = null
-        } else if (day.news.shopId != before && before != null && day.open(before).any { it !in day.vague }) day.fail("F a shop went away with open entries and nobody was asked")
+        } else if (day.news.shopId != before && before != null && day.open(before).any { it in open && it !in day.vague }) day.fail("F a shop went away with open entries and nobody was asked")
         if (day.news.shopId != before) { before?.let(::forget); follow() }
         leaving = null
         day.hears()
@@ -294,7 +312,8 @@ private class Walk(val day: Day) {
         val sends = dice.chance(50)
         val loose = day.open(null).filter { id -> day.session.waiting().any { it.id == id && !it.held } }
         if (sends) day.yes += loose
-        val open = before?.let(day::open).orEmpty().size
+        // Counted before the join. While it runs, an answer can settle what nobody was sure about.
+        val open = before?.let(day::open).orEmpty().size - day.vague.size
         val writing = phone.writing
         leaving = before
         val done = day.does { phone.join("t".repeat(24), sends, goes) }
@@ -303,7 +322,7 @@ private class Walk(val day: Day) {
         if (day.news.shopId != before) {
             day.saw("join")
             if (done?.getOrNull() != true) day.fail("E it went into another shop and says that it did not")
-            if (open - day.vague.size > goes.stake.never + goes.stake.unknown + goes.stake.refused) day.fail("F more went away than the person was told")
+            if (open > goes.stake.never + goes.stake.unknown + goes.stake.refused) day.fail("F more went away than the person was told")
             if (writing != Writing.Nothing && goes.writing == Writing.Nothing) day.fail("F words in the form went away and nobody was asked")
             before?.let(::forget)
             draft = null
@@ -379,15 +398,56 @@ private class Walk(val day: Day) {
             day.saving = null
         }
     }
+    /** The phone waits for the preview, and meanwhile the day goes on: the book moves, the app goes out of sight, the person keeps it. */
+    private fun waits(id: String): UndoPreview? {
+        val line = day.line
+        var out: Result<UndoPreview?>? = null
+        day.does { out = try { Result.success(line.previewUndo(id)) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) } }
+        for (i in 0 until 12) {
+            if (out != null || fuse.dead) break
+            when (day.undos.roll(12)) {
+                0 -> { day.saw("kept while it waited"); day.say("keeps it"); line.stopUndo() }
+                1 -> {
+                    day.saw("out of sight while it waited"); day.say("out of sight")
+                    line.inFront(false)
+                    day.rest()
+                    val before = day.questions
+                    day.time(31)
+                    if (day.questions != before) day.fail("C it asks about an undo while nobody looks")
+                    line.inFront(true)
+                }
+                in 2..5 -> moves(id)
+                else -> Unit
+            }
+            if (!fuse.dead) day.time(2)
+        }
+        if (fuse.dead) return null
+        if (out == null) { line.stopUndo(); day.rest() }
+        if (out == null) day.fail("C the waiting for a preview does not end")
+        val before = day.questions
+        day.time(3)
+        if (day.questions != before) day.fail("C it asks about an undo after the end")
+        return if (fuse.dead) null else out?.getOrNull()
+    }
+    /** The book goes on, and the phone hears of it only after its next question. */
+    private fun moves(id: String) {
+        val shop = day.here ?: return
+        if (shop.over) return
+        if (shop.work.values.none { it.job.state in setOf(JobState.Waiting, JobState.Typing, JobState.Checking) }) day.undos.one(shop.work.keys.filter { it != id && shop.holds(it) })?.let { takeBack(shop, it) }
+        val news = (0..2).flatMap { shop.step(ModelShop.End.Saved) }
+        day.time(2)
+        if (!fuse.dead) news.forEach(day::news)
+    }
     private fun undo() {
-        val entry = day.news.mine.find { it.kind != JobKind.Undo && day.news.said(it.id).status.say == Say.Saved } ?: return
-        val preview = day.does { phone.previewUndo(entry.id) }?.getOrNull() ?: return
+        val entry = day.news.mine.find { phone.mayUndo(it) } ?: return
+        val preview = waits(entry.id) ?: return
         light()
         day.say("takes back ${entry.send["name"]}")
         day.saving = Wish("", entry.shopId, JobKind.Undo, over = entry.id)
         val before = day.wishes.keys.toSet()
         val twice = dice.chance(30)
-        day.does { if (twice) coroutineScope { launch { phone.undo(preview) }; launch { phone.undo(preview) } } else phone.undo(preview) }
+        suspend fun yes() { try { day.line.undo(preview) } catch (e: CancellationException) { throw e } catch (_: Exception) { } }
+        day.does { if (twice) coroutineScope { launch { yes() }; launch { yes() } } else yes() }
         if (fuse.dead) return
         if (day.session.mine().count { it.kind == JobKind.Undo && it.id !in before } > 1) day.fail("C two taps on undo are two jobs")
         for (one in day.session.mine()) if (one.kind == JobKind.Undo && one.id !in day.wishes) took(one.id, day.saving!!, null)

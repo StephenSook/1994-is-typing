@@ -15,23 +15,27 @@ test('the power goes off for real, and the entry is typed again', async ({ page,
 
 test('nothing stays yellow while the power is off', async ({ page, shop }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await shop.set({ letter: 90 });
+  await shop.set({ letter: 90, dark: true });
   await page.goto('/');
   await page.locator('.thread-comes').waitFor({ state: 'attached' });
-  const count = page.evaluate(() => new Promise<{ off: number; yellow: number }>((done) => {
-    const seen = { off: 0, yellow: 0 };
+  await page.evaluate(() => {
+    const seen = { off: 0, yellow: 0, over: false };
+    Object.assign(window, { seen });
     const look = () => {
       const off = document.querySelector('.ph-foot')?.textContent.includes('Power is off');
       if (off) { seen.off++; if (document.querySelector('.ph [data-phase="started"], .thread-comes rect, .thread-leaves rect')) seen.yellow++; }
-      if (seen.off && !off) done(seen); else requestAnimationFrame(look);
+      if (seen.off && !off) seen.over = true; else requestAnimationFrame(look);
     };
     look();
-  }));
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { seen: { off: number; yellow: number; over: boolean } }).seen);
   await shop.button('Power').first().click();
   await shop.button('Cut it').click();
-  const seen = await count;
-  expect(seen.off).toBeGreaterThan(5);
-  expect(seen.yellow).toBe(0);
+  // A slow computer draws few pictures in a second. So the power stays off until there are enough of them, and the test itself is the limit.
+  await expect.poll(async () => (await seen()).off, { timeout: 0 }).toBeGreaterThan(5);
+  await shop.set({ dark: false });
+  await expect.poll(async () => (await seen()).over, { timeout: 0 }).toBe(true);
+  expect((await seen()).yellow).toBe(0);
 });
 
 test('real keys go to the old program one by one, and the line waits', async ({ page, shop }) => {

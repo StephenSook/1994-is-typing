@@ -109,6 +109,16 @@ fn a_box_without_words_takes_the_name_before_it() {
     );
 }
 
+/// docs/plan/CONTRACT.md wants a small letter first, and then only letters, digits and `_`.
+#[test]
+fn every_label_gives_a_key_that_the_contract_takes() {
+    let long = "A".repeat(90);
+    let labels = ["R.G.", "Data de Nascimento:", "2 Endereco", "CEP/UF", "###", &long];
+    let boxes: Vec<_> = labels.iter().zip(5..).map(|(l, row)| (Some((*l).to_owned()), (row, 22, 5))).collect();
+    let keys: Vec<String> = name(&boxes).into_iter().map(|n| n.key).collect();
+    assert_eq!(keys, ["r_g", "data_de_nascimento", "box_2_endereco", "cep_uf", "box_5", &"a".repeat(80)]);
+}
+
 fn tries() -> Vec<Try> {
     let one = |part, n: usize| Try {
         part,

@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { atRest, openNow } from './app/now';
+import { oneTab } from './app/oneTab';
 import type { Connect, Practise } from './app/useLine';
 import { Visit } from './app/Visit';
 import { addresses, openSession } from './session';
@@ -14,11 +15,15 @@ const root = document.getElementById('root');
 if (root) {
   document.documentElement.dataset.commit = __COMMIT__;
   const where = addresses(import.meta.env, location.href);
+  const tab = oneTab();
   const begin = () => {
-    const session = openSession();
+    const session = openSession(undefined, undefined, undefined, undefined, { over: false, may: tab.may });
     return { session, store: openNow(atRest(!!where, session.mine(), session.toGo())) };
   };
   const connect: Connect | null = where && ((options) => import('./app/line').then(({ openLine }) => openLine({ ...options, addresses: where })));
   const practise: Practise = (options) => import('./app/practiceLine').then(({ openPracticeLine }) => openPracticeLine(options));
-  void loadWords().then((words) => createRoot(root).render(<Visit begin={begin} connect={connect} practise={practise} words={words} />));
+  // Without the words of this language the page opens in English, and asks for them again.
+  let missed = false;
+  void loadWords().catch((error: unknown) => { console.warn(error); missed = true; return loadWords('en'); })
+    .then((words) => createRoot(root).render(<Visit tab={tab} begin={begin} connect={connect} practise={practise} words={words} missed={missed} />));
 }

@@ -50,6 +50,10 @@ const JOBS: Record<string, (page: Page, own: string) => Promise<void>> = {
     await tabTo(page, 'Put it back');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('alertdialog')).toBeVisible();
+    // The words do not stand on the buttons.
+    const at = (what: string) => page.getByRole('alertdialog').locator(what).first().boundingBox();
+    const [line, button] = [(await at('p'))!, (await at('button'))!];
+    expect(button.y - line.y - line.height).toBeGreaterThanOrEqual(12);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('alertdialog')).toBeHidden();
     expect(await holder(page)).toBe('Put it back');
@@ -138,4 +142,18 @@ test('every window works by keyboard on a phone too, where each one is a page', 
       expect(await holder(page), `after ${title}`).toBe('Windows');
     });
   }
+});
+
+test('a copy that is put back says so, and never Saved', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await twoSaves(shop);
+  await shop.sitDown();
+  const files = await shop.window('Shop files');
+  await files.getByRole('radio').nth(1).check();
+  await files.getByRole('button', { name: 'Put it back' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Put it back' }).click();
+  // The list of the copies has one more, and the line says what it was.
+  await expect(files.getByRole('radio')).toHaveCount(3);
+  const line = await shop.window('The line');
+  await expect(line).toContainText('Copy restored.');
 });

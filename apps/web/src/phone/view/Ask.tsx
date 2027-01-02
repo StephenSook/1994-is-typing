@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Asks } from '../../app/now';
 import { wordsOf } from '../../local/words';
+import '../../words/rest';
 import { useWords } from '../../words/use';
 import { Careful } from './Careful';
 

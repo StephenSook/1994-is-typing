@@ -225,9 +225,13 @@ pub fn build(seen: Seen, before: &Files, afters: &[Files]) -> Result<Built, Stri
             },
             rule: rule.clone(),
             hidden_for: Vec::new(),
+            fixed: None,
         })
         .collect();
     let columns = rules.iter().map(|r| r.column.clone()).collect();
+    // A key that the form shows is one that a person types. Without a box only the program can find it.
+    let key = rules.iter().find(|r| r.column == seen.key_column).map(|r| r.key.clone());
+    let (file, row_key) = (seen.file.clone(), RowKey { picked: key.is_none(), field: key });
     let map = FormMap {
         side_changes: side_changes(before, afters, &seen.file, &columns, &seen.key_column, &seen.table),
         form_id: seen.form_id.clone(),
@@ -249,8 +253,8 @@ pub fn build(seen: Seen, before: &Files, afters: &[Files]) -> Result<Built, Stri
         danger_keys: seen.danger_keys,
         hand_fixes: 0,
     };
-    let form =
-        Form { id: seen.form_id, program_id: seen.program_id, version: 1, name: seen.form_name, old_language: seen.language, text, fields };
+    let (id, program_id, name, old_language) = (seen.form_id, seen.program_id, seen.form_name, seen.language);
+    let form = Form { id, program_id, version: 1, name, old_language, text, file, row_key, fields };
     let mut problems = map.problems();
     problems.extend(form.problems());
     Ok(Built { map, form, problems })

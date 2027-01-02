@@ -126,3 +126,14 @@ it('matches structured values to their own mask without doubling the punctuation
   expect(check(field('credit', { mask: '99,99' }), text, '12.3').shown).toBe('12,30');
   expect(check(field('credit', { mask: '99,99' }), text, '12.3').send).toBe('12,30');
 });
+
+it('a minus is never thrown away as a mark of the pattern', () => {
+  const whole = (mask: string): Field => ({ ...field('credit', { mask, maxBytes: 9, number: { decimal: '.', places: 0, stored: 'dbf-N' } }), kind: 'number' });
+  for (const mask of ['99999', '99999-999', '99.999']) for (const written of ['-12', ' -12', '\u221212']) expect(check(whole(mask), text, written), `${written} in ${mask}`).toMatchObject({ send: null, problems: expect.arrayContaining([{ code: 'minus' }]) });
+  // Old account books write it behind the number.
+  expect(check(whole('99999'), text, '12-').problems).toContainEqual({ code: 'minus' });
+  // In its own place it is a mark, also while the person is still writing.
+  expect(check(whole('99999-999'), text, '13010-000').send).toBe('13010000');
+  expect(check(whole('99999-999'), text, '13010-').send).toBe('13010');
+  expect(check(whole('99999'), text, '-12', { allowMinus: true }).send).toBe('-12');
+});

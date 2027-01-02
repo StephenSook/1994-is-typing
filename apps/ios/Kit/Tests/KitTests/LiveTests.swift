@@ -10,7 +10,21 @@ import Testing
   static let snapshot = Recorded.snapshot, saved = Recorded.event("job-saved"), part = Recorded.event("screen-part")
   let timers = Timers(now: end - 90)
   final class Seen {
-    var live: Live?, sockets: [FakeSocket] = [], doors: [DoorAnswer] = [], asked = 0
+    var live: Live?, sockets: [FakeSocket] = [], doors: [DoorAnswer] = [], asked = 0, book = Book(shopId: Recorded.shopId), words: [LineWord] = []
+    /// The same as Station does with them.
+    func heard(_ word: LineWord, _ now: Date) {
+      let time = now.timeIntervalSince1970
+      words.append(word)
+      switch word {
+      case .knocks: book.knocks()
+      case .opens: book.lineOpens()
+      case .ends: book.lineEnds()
+      case .lost: book.lost()
+      case .job(let job): book.hint(job, time, now)
+      case .speaks: book.speaks(time)
+      case .picture(let jobs, let rights): book.picture(jobs, rights: rights, time, now)
+      }
+    }
   }
   let seen = Seen()
 
@@ -18,12 +32,12 @@ import Testing
     var left = answers
     let live = Live(shopId: Recorded.shopId, seen: looking, clock: timers.clock,
                     door: { seen.asked += 1; return left.isEmpty ? .aws(Self.aws) : Recorded.read(DoorAnswer.self, "requests/door-answer-" + left.removeFirst()) },
-                    connect: { let s = FakeSocket($0); seen.sockets.append(s); return s }, onDoor: { seen.doors.append($0) })
+                    connect: { let s = FakeSocket($0); seen.sockets.append(s); return s }, onWord: { [timers] in seen.heard($0, timers.now) }, onDoor: { seen.doors.append($0) })
     seen.live = live
     await live.open()
     return live
   }
-  func state(_ live: Live) -> JobState? { live.page.jobs[Recorded.add.job.id]?.state }
+  var word: Book.Word { seen.book.word(Recorded.add.job.id) }
 
   /// The real clock, because a pretended one hides this: the door is asked again from inside a timer, and asking puts that timer away.
   @Test func a_timer_that_is_put_away_by_its_own_work_does_not_stop_that_work() async throws {
@@ -47,22 +61,31 @@ import Testing
   @Test func validates_every_message_and_requests_a_full_screen_for_a_missing_frame() async {
     let live = await open(), s = seen.sockets[0]
     s.say(Self.snapshot)
-    var bad = Self.saved.at(2)
-    bad = bad.withJob { $0.job.receipt = nil }
+    let bad = Self.saved.at(2).withJob { $0.job.queuePosition = 3 }
+    // The contract refuses what it says about this entry. Its version and its state can be read, and nothing is proven by them.
     s.say(bad)
+    #expect(word == .checking(again: false) && live.badMessages == 1 && !live.page.needSnapshot)
     s.onMessage?("null")
     s.onMessage?("{")
-    #expect(live.badMessages == 3 && state(live) == .waiting)
-    s.say(Self.part.at(2))
-    s.say(Recorded.event("box-started").at(3))
-    #expect(s.sent == [Self.full])
+    // And nobody can tell what the last two said, so the machine is asked for everything, once.
+    #expect(live.badMessages == 3 && live.page.needSnapshot && s.sent == [Self.ask])
+    var later = Self.snapshot.at(5)
+    guard case .snapshot(var all) = later.body else { Issue.record("no picture"); return }
+    for n in all.jobs.indices where all.jobs[n].id == Recorded.add.job.id { all.jobs[n].stateVersion = 5 }
+    all.headRev = 8
+    later.body = .snapshot(all)
+    s.say(later)
+    #expect(word == .state(.waiting))
+    s.say(Self.part.at(6))
+    s.say(Recorded.event("box-started").at(7))
+    #expect(s.sent == [Self.ask, Self.full])
   }
   @Test func rejects_a_queued_success_if_the_phone_slept_past_renewal() async {
     let live = await open(), s = seen.sockets[0]
     s.say(Self.snapshot)
     timers.now = Self.end + 1
     s.say(Self.saved.at(2))
-    #expect(live.page.needSnapshot && state(live) == .waiting && s.closed == 1)
+    #expect(live.page.needSnapshot && word == .state(.waiting) && s.closed == 1)
   }
   @Test func waits_for_starting_and_wait_then_opens_no_socket_for_practice() async {
     _ = await open("starting", "wait", "practice")
@@ -82,7 +105,7 @@ import Testing
     first.say(Self.saved.at(2))
     #expect(live.page.needSnapshot && seen.sockets.count == 2)
     seen.sockets[1].say(Self.snapshot)
-    #expect(!live.page.needSnapshot && state(live) == .waiting)
+    #expect(!live.page.needSnapshot && word == .state(.waiting))
     live.close()
     await timers.all[1].run()
     #expect(seen.asked == 2)
@@ -109,7 +132,7 @@ import Testing
     s.say(Self.saved.at(6))
     s.say(Self.saved.at(7))
     #expect(live.page.needSnapshot && s.sent == [Self.ask] && s.closed == 0)
-    let wait = timers.last(5)
+    let wait = timers.last(8)
     s.say(Self.snapshot.at(8))
     #expect(!live.page.needSnapshot && wait.cancelled)
   }
@@ -117,7 +140,7 @@ import Testing
     let live = await open(), s = seen.sockets[0]
     s.say(Self.snapshot)
     s.say(Self.saved.at(6))
-    await timers.last(5).run()
+    await timers.last(8).run()
     #expect(s.closed == 1)
     live.close()
   }
@@ -169,39 +192,57 @@ import Testing
     _ = await open(source)
     #expect(seen.sockets.isEmpty && timers.all.isEmpty)
   }
-  @Test func says_every_20_seconds_that_somebody_is_looking() async {
+  @Test func says_every_10_seconds_that_somebody_is_looking() async {
     _ = await open()
     let s = seen.sockets[0]
-    #expect(!timers.all.contains { $0.seconds == 20 })
+    #expect(!timers.all.contains { $0.seconds == 10 })
     s.say(Self.snapshot)
     s.sent = []
     for n in 1...3 {
-      timers.now = Self.end - 90 + Double(n * 20)
-      await timers.last(20).run()
+      timers.now = Self.end - 90 + Double(n * 10)
+      await timers.last(10).run()
       #expect(s.sent.count { $0 == Self.here } == n)
       s.say(Recorded.event("here").at(1 + n))
     }
     #expect(seen.sockets.count == 1)
   }
-  @Test func treats_45_silent_seconds_as_a_lost_machine() async {
+  @Test func treats_25_silent_seconds_as_a_lost_machine() async {
     let live = await open()
     seen.sockets[0].say(Self.snapshot)
-    timers.now = Self.end - 90 + 46
-    await timers.last(20).run()
+    timers.now = Self.end - 90 + 26
+    await timers.last(10).run()
     #expect(seen.sockets[0].closed == 1 && live.page.needSnapshot)
     await timers.all.last!.run()
     #expect(seen.sockets.count == 2)
+  }
+  @Test func the_silence_is_counted_from_the_last_word_and_not_from_the_last_turn_to_speak() async {
+    _ = await open()
+    let s = seen.sockets[0]
+    s.say(Self.snapshot)
+    for _ in 1...2 { timers.now += 10; await timers.last(10).run() }
+    #expect(timers.all.last!.seconds == 5 && s.closed == 0)
+    timers.now += 5
+    await timers.all.last!.run()
+    #expect(s.closed == 1)
+  }
+  @Test func the_clock_on_the_wall_does_not_hide_a_lost_machine() async {
+    let live = await open()
+    seen.sockets[0].say(Self.snapshot)
+    timers.now += 26
+    timers.moved = -3600
+    await timers.last(10).run()
+    #expect(seen.sockets[0].closed == 1 && live.page.needSnapshot)
   }
   @Test func a_hidden_app_says_nothing_does_not_wake_the_machine_and_comes_back_when_somebody_looks() async {
     let live = await open(), s = seen.sockets[0]
     s.say(Self.snapshot)
     await live.look(false)
     s.sent = []
-    await timers.last(20).run()
+    await timers.last(10).run()
     #expect(s.sent.isEmpty)
     s.onClose?() // AWS cuts it after a minute
     await timers.all.last!.run()
-    #expect(seen.asked == 1 && !live.page.jobs.isEmpty)
+    #expect(seen.asked == 1 && seen.book.facts(Recorded.add.job.id) != nil)
     await live.look(true)
     #expect(seen.sockets.count == 2 && seen.asked == 2)
   }
@@ -212,5 +253,56 @@ import Testing
     await live.look(false)
     await live.look(true)
     #expect(s.sent == [Self.here] && seen.sockets.count == 1)
+  }
+  /// The same case as in live.test.ts.
+  @Test func after_a_longer_look_away_nothing_old_is_shown_as_the_present() async {
+    let live = await open(), s = seen.sockets[0]
+    s.say(Self.snapshot)
+    s.sent = []
+    await live.look(false)
+    timers.now += 4
+    await live.look(false)
+    timers.now += 1
+    await live.look(true)
+    #expect(s.sent == [Self.here] && !live.page.needSnapshot, "five seconds are a short look")
+    await live.look(false)
+    timers.now += 6
+    await live.look(true)
+    #expect(s.sent == [Self.here, Self.here, Self.ask] && seen.sockets.count == 1 && live.page.needSnapshot)
+    s.say(Self.snapshot.at(2))
+    #expect(!live.page.needSnapshot)
+    // The next short one counts for itself.
+    await live.look(false)
+    await live.look(true)
+    #expect(s.sent.count == 4 && !live.page.needSnapshot)
+  }
+  @Test func a_machine_that_does_not_answer_after_the_sleep_is_lost() async {
+    let live = await open(), s = seen.sockets[0]
+    s.say(Self.snapshot)
+    await live.look(false)
+    timers.now += 30
+    await live.look(true)
+    await timers.last(8).run()
+    #expect(s.closed == 1 && live.page.needSnapshot)
+  }
+
+  /// What lay in the socket while the phone slept can be as old as the sleep (rule 16).
+  @Test(arguments: [true, false], [7.9, 8]) func a_picture_that_the_line_owed_for_too_long_does_not_count(_ first: Bool, _ slept: TimeInterval) async {
+    let live = await open(), s = seen.sockets[0]
+    if !first {
+      s.say(Self.snapshot)
+      s.onMessage?("{")
+      #expect(live.page.needSnapshot)
+    }
+    timers.now += slept
+    s.say(Self.snapshot.at(first ? 1 : 2))
+    #expect(live.page.needSnapshot == (slept == 8) && s.closed == (slept == 8 ? 1 : 0))
+  }
+  /// The question of the door has its answer, so nobody may think that it is still under way.
+  @Test func a_door_that_is_over_already_ends_the_knocking() async {
+    timers.now = Self.end + 1
+    let live = await open()
+    #expect(seen.sockets.isEmpty && seen.words.last == .ends, "\(seen.words)")
+    live.close()
   }
 }

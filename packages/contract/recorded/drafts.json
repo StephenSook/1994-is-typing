@@ -1,0 +1,676 @@
+{
+  "note": "The receipts that the checker of lane/fixcheck (commit d922ebb) gave back for real saves, and for an edit and an undo made from them. It picked every value from the files. Only the numbers of the jobs, the revisions and the milliseconds are examples. The number that a program picked stands in the row keys and in no list of boxes.",
+  "schema": "ReceiptDraft",
+  "cases": [
+    {
+      "name": "S.C.C.V., add",
+      "value": {
+        "asked": {
+          "address": "RUA DO EXEMPLO, 7",
+          "birthday": "05/06/62",
+          "cic": "11122233399099",
+          "city": "CAMPINAS",
+          "group": "N",
+          "name": "SAMPLE, MARIA MACIEIRA",
+          "phone": "00195550199",
+          "postcode": "13010000",
+          "rg": "1112223990",
+          "state": "SP"
+        },
+        "askedBytes": {
+          "address": "52554120444f204558454d504c4f2c2037",
+          "birthday": "3139363230363035",
+          "cic": "31313132323233333339392d303939",
+          "city": "43414d50494e4153",
+          "group": "4e",
+          "name": "53414d504c452c204d41524941204d41434945495241",
+          "phone": "2830303139293535352d30313939",
+          "postcode": "3133303130303030",
+          "rg": "3131312e3232322e3339392d30",
+          "state": "5350"
+        },
+        "changedRowKey": "23",
+        "file": "CVBCLIEN.DBF",
+        "fileRowKey": "23",
+        "found": {
+          "address": "RUA DO EXEMPLO, 7",
+          "birthday": "05/06/62",
+          "cic": "11122233399099",
+          "city": "CAMPINAS",
+          "group": "N",
+          "name": "SAMPLE, MARIA MACIEIRA",
+          "phone": "00195550199",
+          "postcode": "13010000",
+          "rg": "1112223990",
+          "state": "SP"
+        },
+        "foundBytes": {
+          "address": "52554120444f204558454d504c4f2c2037",
+          "birthday": "3139363230363035",
+          "cic": "31313132323233333339392d303939",
+          "city": "43414d50494e4153",
+          "group": "4e",
+          "name": "53414d504c452c204d41524941204d41434945495241",
+          "phone": "2830303139293535352d30313939",
+          "postcode": "3133303130303030",
+          "rg": "3131312e3232322e3339392d30",
+          "state": "5350"
+        },
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "add",
+        "ms": 9616,
+        "notSeenOnScreen": [],
+        "oldRowsSame": true,
+        "otherFilesChanged": [
+          "CVICLI1.NTX"
+        ],
+        "parentRev": 0,
+        "place": "cloud",
+        "reopenedSame": true,
+        "rowsAfter": 23,
+        "rowsBefore": 22,
+        "screenReadback": {
+          "address": "RUA DO EXEMPLO, 7",
+          "birthday": "05/06/62",
+          "cic": "11122233399099",
+          "city": "CAMPINAS",
+          "group": "N",
+          "name": "SAMPLE, MARIA MACIEIRA",
+          "phone": "00195550199",
+          "postcode": "13010000",
+          "rg": "1112223990",
+          "state": "SP"
+        },
+        "screenRowKey": "23",
+        "sha": "4d3ddb29269e288b1625f0e5e312e47554b9ba3e68ac8c52cdba0ec7e5140dae"
+      }
+    },
+    {
+      "name": "S.C.C.V., edit",
+      "value": {
+        "asked": {
+          "address": "RUA DO EXEMPLO, 9"
+        },
+        "askedBytes": {
+          "address": "52554120444f204558454d504c4f2c2039"
+        },
+        "changedRowKey": "23",
+        "file": "CVBCLIEN.DBF",
+        "fileRowKey": "23",
+        "found": {
+          "address": "RUA DO EXEMPLO, 9"
+        },
+        "foundBytes": {
+          "address": "52554120444f204558454d504c4f2c2039"
+        },
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "edit",
+        "ms": 9616,
+        "notSeenOnScreen": [],
+        "otherFilesChanged": [],
+        "otherRowsSame": true,
+        "parentRev": 0,
+        "place": "cloud",
+        "reopenedSame": true,
+        "rowsAfter": 23,
+        "rowsBefore": 23,
+        "screenReadback": {
+          "address": "RUA DO EXEMPLO, 9"
+        },
+        "screenRowKey": "23",
+        "sha": "6ffe665b5baf471838eed86fe1cc3239d3f297c05165b01b7984b1f4d2e522e2"
+      }
+    },
+    {
+      "name": "S.C.C.V., undo",
+      "value": {
+        "goneRowKey": "23",
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "undo",
+        "laterJobsSame": true,
+        "ms": 1,
+        "otherFilesChanged": [
+          "CVICLI1.NTX"
+        ],
+        "parentRev": 1,
+        "place": "cloud",
+        "sha": "3a92ab31987983f529165c0750f4f547b9105e31bf1c1dcc72063395d65164d8"
+      }
+    },
+    {
+      "name": "Alankar, add",
+      "value": {
+        "asked": {
+          "about": "FRIEND",
+          "address": "7 Example Road",
+          "address2": "Sample Nagar",
+          "address3": "",
+          "city": "CHENNAI",
+          "client": "MISC",
+          "department": "",
+          "fax": "",
+          "name": "SAMPLE, MARIA MAPLE",
+          "phone": "044-5550199",
+          "pincode": "600020",
+          "place": "ADYAR"
+        },
+        "askedBytes": {
+          "about": "465249454e44",
+          "address": "37204578616d706c6520526f6164",
+          "address2": "53616d706c65204e61676172",
+          "address3": "",
+          "city": "4348454e4e4149",
+          "client": "4d495343",
+          "department": "",
+          "fax": "",
+          "name": "53414d504c452c204d41524941204d41504c45",
+          "phone": "3034342d35353530313939",
+          "pincode": "363030303230",
+          "place": "4144594152"
+        },
+        "changedRowKey": "SAMPLE, MARIA MAPLE",
+        "file": "ADDRESS.TRP",
+        "fileRowKey": "SAMPLE, MARIA MAPLE",
+        "found": {
+          "about": "FRIEND",
+          "address": "7 Example Road",
+          "address2": "Sample Nagar",
+          "address3": "",
+          "city": "CHENNAI",
+          "client": "MISC",
+          "department": "",
+          "fax": "",
+          "name": "SAMPLE, MARIA MAPLE",
+          "phone": "044-5550199",
+          "pincode": "600020",
+          "place": "ADYAR"
+        },
+        "foundBytes": {
+          "about": "465249454e44",
+          "address": "37204578616d706c6520526f6164",
+          "address2": "53616d706c65204e61676172",
+          "address3": "",
+          "city": "4348454e4e4149",
+          "client": "4d495343",
+          "department": "",
+          "fax": "",
+          "name": "53414d504c452c204d41524941204d41504c45",
+          "phone": "3034342d35353530313939",
+          "pincode": "363030303230",
+          "place": "4144594152"
+        },
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "add",
+        "ms": 9657,
+        "notSeenOnScreen": [],
+        "oldRowsSame": true,
+        "otherFilesChanged": [
+          "ADDRESS.CDX"
+        ],
+        "parentRev": 0,
+        "place": "cloud",
+        "reopenedSame": true,
+        "rowsAfter": 23,
+        "rowsBefore": 22,
+        "screenReadback": {
+          "about": "FRIEND",
+          "address": "7 Example Road",
+          "address2": "Sample Nagar",
+          "address3": "",
+          "city": "CHENNAI",
+          "client": "MISC",
+          "department": "",
+          "fax": "",
+          "name": "SAMPLE, MARIA MAPLE",
+          "phone": "044-5550199",
+          "pincode": "600020",
+          "place": "ADYAR"
+        },
+        "screenRowKey": "SAMPLE, MARIA MAPLE",
+        "sha": "808a4e036f391f30ee877c57f5a503a4cfd7c09f8f7d245c22a8043e7358fb91"
+      }
+    },
+    {
+      "name": "Alankar, edit",
+      "value": {
+        "asked": {
+          "address": "9 Example Road"
+        },
+        "askedBytes": {
+          "address": "39204578616d706c6520526f6164"
+        },
+        "changedRowKey": "SAMPLE, MARIA MAPLE",
+        "file": "ADDRESS.TRP",
+        "fileRowKey": "SAMPLE, MARIA MAPLE",
+        "found": {
+          "address": "9 Example Road"
+        },
+        "foundBytes": {
+          "address": "39204578616d706c6520526f6164"
+        },
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "edit",
+        "ms": 9657,
+        "notSeenOnScreen": [],
+        "otherFilesChanged": [],
+        "otherRowsSame": true,
+        "parentRev": 0,
+        "place": "cloud",
+        "reopenedSame": true,
+        "rowsAfter": 23,
+        "rowsBefore": 23,
+        "screenReadback": {
+          "address": "9 Example Road"
+        },
+        "screenRowKey": "SAMPLE, MARIA MAPLE",
+        "sha": "2c25c5f906a93b37831e2cab40f89b532ee681758f26a864b113bd32fe23fe60"
+      }
+    },
+    {
+      "name": "Alankar, undo",
+      "value": {
+        "goneRowKey": "SAMPLE, MARIA MAPLE",
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "undo",
+        "laterJobsSame": true,
+        "ms": 1,
+        "otherFilesChanged": [
+          "ADDRESS.CDX"
+        ],
+        "parentRev": 1,
+        "place": "cloud",
+        "sha": "d553a01e9c1dc6c7254414f4945d24c6dbb97a884de898e69839b18ae46619f8"
+      }
+    },
+    {
+      "name": "Camera 3, add",
+      "value": {
+        "asked": {
+          "address": "RUA DO EXEMPLO, 7",
+          "birthday": "05/06/62",
+          "city": "CAMPINAS",
+          "cpf": "11122239912",
+          "district": "CENTRO",
+          "id": "1099",
+          "name": "SAMPLE, MARIA MACIEIRA",
+          "person1": "",
+          "person2": "",
+          "person3": "",
+          "person4": "",
+          "phone": "5550199",
+          "postcode": "13010",
+          "state": "SP"
+        },
+        "askedBytes": {
+          "address": "52554120444f204558454d504c4f2c2037",
+          "birthday": "3139363230363035",
+          "city": "43414d50494e4153",
+          "cpf": "3131312e3232322e3339392d3132",
+          "district": "43454e54524f",
+          "id": "31303939",
+          "name": "53414d504c452c204d41524941204d41434945495241",
+          "person1": "",
+          "person2": "",
+          "person3": "",
+          "person4": "",
+          "phone": "3535352d30313939",
+          "postcode": "31332e303130",
+          "state": "5350"
+        },
+        "changedRowKey": "23",
+        "file": "SOCIOS.DBF",
+        "fileRowKey": "23",
+        "found": {
+          "address": "RUA DO EXEMPLO, 7",
+          "birthday": "05/06/62",
+          "city": "CAMPINAS",
+          "cpf": "11122239912",
+          "district": "CENTRO",
+          "id": "1099",
+          "name": "SAMPLE, MARIA MACIEIRA",
+          "person1": "",
+          "person2": "",
+          "person3": "",
+          "person4": "",
+          "phone": "5550199",
+          "postcode": "13010",
+          "state": "SP"
+        },
+        "foundBytes": {
+          "address": "52554120444f204558454d504c4f2c2037",
+          "birthday": "3139363230363035",
+          "city": "43414d50494e4153",
+          "cpf": "3131312e3232322e3339392d3132",
+          "district": "43454e54524f",
+          "id": "31303939",
+          "name": "53414d504c452c204d41524941204d41434945495241",
+          "person1": "",
+          "person2": "",
+          "person3": "",
+          "person4": "",
+          "phone": "3535352d30313939",
+          "postcode": "31332e303130",
+          "state": "5350"
+        },
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "add",
+        "ms": 11386,
+        "notSeenOnScreen": [],
+        "oldRowsSame": true,
+        "otherFilesChanged": [
+          "SOCIOS01.CDX",
+          "SOCIOS02.CDX"
+        ],
+        "parentRev": 0,
+        "place": "cloud",
+        "reopenedSame": true,
+        "rowsAfter": 23,
+        "rowsBefore": 22,
+        "screenReadback": {
+          "address": "RUA DO EXEMPLO, 7",
+          "birthday": "05/06/62",
+          "city": "CAMPINAS",
+          "cpf": "11122239912",
+          "district": "CENTRO",
+          "id": "1099",
+          "name": "SAMPLE, MARIA MACIEIRA",
+          "person1": "",
+          "person2": "",
+          "person3": "",
+          "person4": "",
+          "phone": "5550199",
+          "postcode": "13010",
+          "state": "SP"
+        },
+        "screenRowKey": "23",
+        "sha": "c9c599e0f170a49eb752542d15bc25d243213ff32c7233fbad29bec013132070"
+      }
+    },
+    {
+      "name": "Camera 3, edit",
+      "value": {
+        "asked": {
+          "address": "RUA DO EXEMPLO, 9"
+        },
+        "askedBytes": {
+          "address": "52554120444f204558454d504c4f2c2039"
+        },
+        "changedRowKey": "23",
+        "file": "SOCIOS.DBF",
+        "fileRowKey": "23",
+        "found": {
+          "address": "RUA DO EXEMPLO, 9"
+        },
+        "foundBytes": {
+          "address": "52554120444f204558454d504c4f2c2039"
+        },
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "edit",
+        "ms": 11386,
+        "notSeenOnScreen": [],
+        "otherFilesChanged": [],
+        "otherRowsSame": true,
+        "parentRev": 0,
+        "place": "cloud",
+        "reopenedSame": true,
+        "rowsAfter": 23,
+        "rowsBefore": 23,
+        "screenReadback": {
+          "address": "RUA DO EXEMPLO, 9"
+        },
+        "screenRowKey": "23",
+        "sha": "e3eddaa9bad5ab75d3e60f39c8887aac72b786c5b6da72307a2615892579645f"
+      }
+    },
+    {
+      "name": "Camera 3, undo",
+      "value": {
+        "goneRowKey": "23",
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "undo",
+        "laterJobsSame": true,
+        "ms": 1,
+        "otherFilesChanged": [
+          "SOCIOS01.CDX",
+          "SOCIOS02.CDX"
+        ],
+        "parentRev": 1,
+        "place": "cloud",
+        "sha": "614047b40c8d9b13d24764993443a0b3b5521320d1f299d68d1bf2c8c0269ff7"
+      }
+    },
+    {
+      "name": "the cash register, add",
+      "value": {
+        "asked": {
+          "description": "SAMPLE NOTE BOARD",
+          "price": "4.50",
+          "sale": "3.95",
+          "stock": "900099",
+          "tax": "0"
+        },
+        "askedBytes": {
+          "description": "53414d504c45204e4f544520424f415244",
+          "price": "343530",
+          "sale": "8b010000",
+          "stock": "393030303939",
+          "tax": "30"
+        },
+        "changedRowKey": "900099",
+        "file": "KEYSHOP.TBL",
+        "fileRowKey": "900099",
+        "found": {
+          "description": "SAMPLE NOTE BOARD",
+          "price": "4.50",
+          "sale": "3.95",
+          "stock": "900099",
+          "tax": "0"
+        },
+        "foundBytes": {
+          "description": "53414d504c45204e4f544520424f415244",
+          "price": "343530",
+          "sale": "8b010000",
+          "stock": "393030303939",
+          "tax": "30"
+        },
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "add",
+        "ms": 7157,
+        "notSeenOnScreen": [],
+        "oldRowsSame": true,
+        "otherFilesChanged": [
+          "KEYSHOP.IDX",
+          "KEYSHOP.POS",
+          "POLE.DAT",
+          "WLSDFKJN.DRY"
+        ],
+        "parentRev": 0,
+        "place": "cloud",
+        "reopenedSame": true,
+        "rowsAfter": 734,
+        "rowsBefore": 733,
+        "screenReadback": {
+          "description": "SAMPLE NOTE BOARD",
+          "price": "4.50",
+          "sale": "3.95",
+          "stock": "900099",
+          "tax": "0"
+        },
+        "screenRowKey": "900099",
+        "sha": "860918daff642f264da7f91b0a7619318cbad39a671214cf1302747a183d1631"
+      }
+    },
+    {
+      "name": "the cash register, edit",
+      "value": {
+        "asked": {
+          "description": "SAMPLE WOOD BOARD"
+        },
+        "askedBytes": {
+          "description": "53414d504c4520574f4f4420424f415244"
+        },
+        "changedRowKey": "900099",
+        "file": "KEYSHOP.TBL",
+        "fileRowKey": "900099",
+        "found": {
+          "description": "SAMPLE WOOD BOARD"
+        },
+        "foundBytes": {
+          "description": "53414d504c4520574f4f4420424f415244"
+        },
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "edit",
+        "ms": 7157,
+        "notSeenOnScreen": [],
+        "otherFilesChanged": [],
+        "otherRowsSame": true,
+        "parentRev": 0,
+        "place": "cloud",
+        "reopenedSame": true,
+        "rowsAfter": 734,
+        "rowsBefore": 734,
+        "screenReadback": {
+          "description": "SAMPLE WOOD BOARD"
+        },
+        "screenRowKey": "900099",
+        "sha": "ac7a2f3fc81d2e92f87be2c767d780ba5e3638a37993ebde88ac47b24a7a3c20"
+      }
+    },
+    {
+      "name": "the cash register, undo",
+      "value": {
+        "goneRowKey": "900099",
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "undo",
+        "laterJobsSame": true,
+        "ms": 1,
+        "otherFilesChanged": [
+          "KEYSHOP.IDX",
+          "KEYSHOP.POS",
+          "POLE.DAT",
+          "WLSDFKJN.DRY"
+        ],
+        "parentRev": 1,
+        "place": "cloud",
+        "sha": "f26b7ddaa1353ba4d90d943f95cdfb6e9726245b5b0e781b1faa3b25b24a1b35"
+      }
+    },
+    {
+      "name": "Fluxo de Caixa, add",
+      "value": {
+        "asked": {
+          "account": "SAMPLE POUPANÇA SÃO JOÃO",
+          "agency": "101",
+          "now": "987,65",
+          "number": "1001",
+          "opening": "1234,56",
+          "since": "05/06/2027"
+        },
+        "askedBytes": {
+          "account": "53414d504c4520504f5550414e80412053c74f204a4fc74f",
+          "agency": "313031",
+          "now": "3938372e3635",
+          "number": "31303031",
+          "opening": "313233342e3536",
+          "since": "3230323730363035"
+        },
+        "changedRowKey": "1001",
+        "file": "BANCO.DBF",
+        "fileRowKey": "1001",
+        "found": {
+          "account": "SAMPLE POUPANÇA SÃO JOÃO",
+          "agency": "101",
+          "now": "987,65",
+          "number": "1001",
+          "opening": "1234,56",
+          "since": "05/06/2027"
+        },
+        "foundBytes": {
+          "account": "53414d504c4520504f5550414e80412053c74f204a4fc74f",
+          "agency": "313031",
+          "now": "3938372e3635",
+          "number": "31303031",
+          "opening": "313233342e3536",
+          "since": "3230323730363035"
+        },
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "add",
+        "ms": 8504,
+        "notSeenOnScreen": [],
+        "oldRowsSame": true,
+        "otherFilesChanged": [
+          "BANCONT.NTX",
+          "BANNRO.NTX"
+        ],
+        "parentRev": 0,
+        "place": "cloud",
+        "reopenedSame": true,
+        "rowsAfter": 23,
+        "rowsBefore": 22,
+        "screenReadback": {
+          "account": "SAMPLE POUPANÇA SÃO JOÃO",
+          "agency": "101",
+          "now": "987,65",
+          "number": "1001",
+          "opening": "1234,56",
+          "since": "05/06/2027"
+        },
+        "screenRowKey": "1001",
+        "sha": "32602bed55404e111100eeb6ba17a8fb0eb49a6d25ce0048283e7f66c5b46e81"
+      }
+    },
+    {
+      "name": "Fluxo de Caixa, edit",
+      "value": {
+        "asked": {
+          "agency": "102"
+        },
+        "askedBytes": {
+          "agency": "313032"
+        },
+        "changedRowKey": "1001",
+        "file": "BANCO.DBF",
+        "fileRowKey": "1001",
+        "found": {
+          "agency": "102"
+        },
+        "foundBytes": {
+          "agency": "313032"
+        },
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "edit",
+        "ms": 8504,
+        "notSeenOnScreen": [],
+        "otherFilesChanged": [],
+        "otherRowsSame": true,
+        "parentRev": 0,
+        "place": "cloud",
+        "reopenedSame": true,
+        "rowsAfter": 23,
+        "rowsBefore": 23,
+        "screenReadback": {
+          "agency": "102"
+        },
+        "screenRowKey": "1001",
+        "sha": "c1602dc20fed4b8b354ae0e80ad4513105442dd375570c553aa793136c642a12"
+      }
+    },
+    {
+      "name": "Fluxo de Caixa, undo",
+      "value": {
+        "goneRowKey": "1001",
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "undo",
+        "laterJobsSame": true,
+        "ms": 1,
+        "otherFilesChanged": [
+          "BANCONT.NTX",
+          "BANNRO.NTX"
+        ],
+        "parentRev": 1,
+        "place": "cloud",
+        "sha": "9793de8f4ae5f31260692686125cf35db59432108f35ba696d8b924252d9af24"
+      }
+    }
+  ]
+}

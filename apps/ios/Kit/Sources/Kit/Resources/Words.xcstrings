@@ -974,6 +974,131 @@
     }
    }
   },
+  "battery %lld": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "البطارية %1$lld%%."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Батерия %1$lld%%."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Baterie %1$lld %%."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Akku bei %1$lld %%."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Μπαταρία %1$lld%%."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Battery %1$lld%%."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Batería al %1$lld%%."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "باتری %1$lld٪."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Batterie à %1$lld %%."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "סוללה: %1$lld%%."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "बैटरी %1$lld%%।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Akkumulátor: %1$lld%%."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Batteria al %1$lld%%."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Batterij %1$lld%%."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Bateria %1$lld%%."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Bateria em %1$lld%%."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Батарея: %1$lld%%."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Батерија %1$lld%%."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Pil: %%%1$lld."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Батарея: %1$lld%%."
+     }
+    }
+   }
+  },
   "bell": {
    "extractionState": "manual",
    "localizations": {
@@ -6724,6 +6849,131 @@
     }
    }
   },
+  "byNumber": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "البرنامج القديم يعرض هذا الاسم مرة واحدة فقط، لذا ابحث عنه برقمه."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Старата програма показва това име само веднъж, затова търсете по номера."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Starý program uvádí toto jméno jen jednou, proto hledejte podle čísla."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Das alte Programm führt diesen Namen nur einmal, suchen Sie ihn also nach der Nummer."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Το παλιό πρόγραμμα δείχνει αυτό το όνομα μόνο μία φορά, γι' αυτό αναζητήστε το με τον αριθμό του."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "The old program lists this name only once, so look for it by its number."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "El programa antiguo solo muestra este nombre una vez, así que búsquelo por su número."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "برنامهٔ قدیمی این نام را فقط یک بار نشان می‌دهد، پس آن را با شماره‌اش پیدا کنید."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "L'ancien programme ne liste ce nom qu'une fois, cherchez-le donc par son numéro."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "התוכנה הישנה מציגה את השם הזה רק פעם אחת, לכן חפשו לפי המספר."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "पुराना प्रोग्राम यह नाम सिर्फ़ एक बार दिखाता है, इसलिए इसे इसके नंबर से खोजें।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "A régi program ezt a nevet csak egyszer sorolja fel, ezért a száma alapján keresse."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Il vecchio programma elenca questo nome una sola volta, quindi lo cerchi con il numero."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Het oude programma toont deze naam maar één keer, dus zoek op het nummer."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Stary program pokazuje tę nazwę tylko raz, więc szukaj po numerze."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "O programa antigo lista este nome só uma vez, então procure pelo número."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Старая программа показывает это имя только один раз, поэтому ищите по номеру."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Стари програм наводи ово име само једном, зато тражите по броју."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Eski program bu adı yalnızca bir kez listeler, bu yüzden numarasıyla arayın."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Стара програма показує це ім'я лише раз, тому шукайте за номером."
+     }
+    }
+   }
+  },
   "bytesChanged %@": {
    "extractionState": "manual",
    "localizations": {
@@ -6845,131 +7095,6 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Зміни у файлі \"%1$@\""
-     }
-    }
-   }
-  },
-  "bytesNone": {
-   "extractionState": "manual",
-   "localizations": {
-    "ar": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "لم يتغير الملف."
-     }
-    },
-    "bg": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Файлът не е променен."
-     }
-    },
-    "cs": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Soubor se nezměnil."
-     }
-    },
-    "de": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Die Datei ist unverändert."
-     }
-    },
-    "el": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Το αρχείο δεν άλλαξε."
-     }
-    },
-    "en": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "The file has not changed."
-     }
-    },
-    "es": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "El archivo no ha cambiado."
-     }
-    },
-    "fa": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "فایل تغییر نکرده است."
-     }
-    },
-    "fr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Le fichier n'a pas changé."
-     }
-    },
-    "he": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "הקובץ לא השתנה."
-     }
-    },
-    "hi": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "फ़ाइल नहीं बदली है।"
-     }
-    },
-    "hu": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "A fájl nem változott."
-     }
-    },
-    "it": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Il file non è cambiato."
-     }
-    },
-    "nl": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Het bestand is niet veranderd."
-     }
-    },
-    "pl": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Plik się nie zmienił."
-     }
-    },
-    "pt-BR": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "O arquivo não mudou."
-     }
-    },
-    "ru": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Файл не изменился."
-     }
-    },
-    "sr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Датотека се није променила."
-     }
-    },
-    "tr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Dosya değişmedi."
-     }
-    },
-    "uk": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Файл не змінився."
      }
     }
    }
@@ -7970,6 +8095,131 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Після повторного відкриття на місці"
+     }
+    }
+   }
+  },
+  "checkArrived": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "نتحقق مما إذا كان قد وصل"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Проверяваме дали е пристигнало"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ověřujeme, zda to dorazilo"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Wir prüfen, ob es angekommen ist"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ελέγχουμε αν έφτασε"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Checking whether it arrived"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Comprobando si llegó"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "در حال بررسی رسیدن آن"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "On vérifie si c'est arrivé"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "בודקים אם זה הגיע"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "जाँच रहे हैं कि पहुँचा या नहीं"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ellenőrizzük, megérkezett-e"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Verifichiamo se è arrivato"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "We kijken of het is aangekomen"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Sprawdzamy, czy dotarło"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Conferindo se chegou"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Проверяем, дошло ли"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Проверавамо да ли је стигло"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ulaşıp ulaşmadığına bakılıyor"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Перевіряємо, чи дійшло"
      }
     }
    }
@@ -14849,6 +15099,131 @@
     }
    }
   },
+  "findLarge": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "هذا السجل أكبر من أن يُعرض هنا."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Този запис е твърде голям, за да се покаже тук."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Tento záznam je příliš velký, nelze ho tu zobrazit."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Dieser Datensatz ist zu groß, um ihn hier zu zeigen."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Αυτή η εγγραφή είναι πολύ μεγάλη για να εμφανιστεί εδώ."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "This record is too large to show here."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Este registro es demasiado grande para mostrarlo aquí."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "این رکورد برای نمایش در اینجا بیش از حد بزرگ است."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Cette fiche est trop grande pour être affichée ici."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "הרשומה הזאת גדולה מדי להצגה כאן."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "यह रिकॉर्ड यहाँ दिखाने के लिए बहुत बड़ा है।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ez a rekord túl nagy ahhoz, hogy itt megjelenjen."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Questa scheda è troppo grande per essere mostrata qui."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Dit record is te groot om hier te tonen."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ten rekord jest za duży, by go tu pokazać."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Este registro é grande demais para ser mostrado aqui."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Эта запись слишком большая, чтобы показать её здесь."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Овај запис је превелик да би се овде приказао."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Bu kayıt burada gösterilemeyecek kadar büyük."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Цей запис завеликий, щоб показати його тут."
+     }
+    }
+   }
+  },
   "findNone": {
    "extractionState": "manual",
    "localizations": {
@@ -14970,6 +15345,131 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Нічого не знайдено."
+     }
+    }
+   }
+  },
+  "findWide": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "سجلات كثيرة جدًا مطابقة. اكتب مزيدًا من أحرف الاسم."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Съвпадат твърде много записи. Напишете повече букви от името."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Odpovídá příliš mnoho záznamů. Napište více písmen jména."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Zu viele Datensätze passen. Schreiben Sie mehr vom Namen."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ταιριάζουν πάρα πολλές εγγραφές. Γράψτε περισσότερα γράμματα του ονόματος."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Too many records match. Type more of the name."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Coinciden demasiados registros. Escriba más letras del nombre."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "رکوردهای زیادی پیدا شد. حروف بیشتری از نام را بنویسید."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Trop de fiches correspondent. Tapez plus de lettres du nom."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "יותר מדי רשומות מתאימות. הקלידו עוד אותיות מהשם."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "बहुत सारे रिकॉर्ड मिल रहे हैं। नाम के और अक्षर लिखें।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Túl sok rekord felel meg. Írjon be többet a névből."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Troppe schede corrispondono. Scriva più lettere del nome."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Te veel records passen. Typ meer van de naam."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Pasuje zbyt wiele rekordów. Wpisz więcej liter nazwy."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Muitos registros combinam. Digite mais letras do nome."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Подходит слишком много записей. Введите больше букв имени."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Одговара превише записа. Укуцајте више слова имена."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Çok fazla kayıt eşleşiyor. Adın daha fazla harfini yazın."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Підходить забагато записів. Введіть більше літер імені."
      }
     }
    }
@@ -23974,6 +24474,131 @@
     }
    }
   },
+  "noDetails": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "لم يعد بالإمكان عرض تفاصيله هنا."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Подробностите вече не могат да се покажат тук."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Podrobnosti už tady nelze zobrazit."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Die Einzelheiten können hier nicht mehr gezeigt werden."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Οι λεπτομέρειες δεν εμφανίζονται πια εδώ."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Its details can no longer be shown here."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Sus detalles ya no se pueden mostrar aquí."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "جزئیات آن دیگر اینجا نشان داده نمی‌شود."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Les détails ne peuvent plus être affichés ici."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "אי אפשר עוד להציג כאן את הפרטים."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "इसका विवरण अब यहाँ नहीं दिखाया जा सकता।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "A részletek itt már nem mutathatók meg."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "I dettagli non si possono più mostrare qui."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "De details kunnen hier niet meer worden getoond."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Szczegółów nie można już tu pokazać."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Os detalhes não podem mais ser mostrados aqui."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Подробности здесь больше нельзя показать."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Детаљи се овде више не могу приказати."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ayrıntıları artık burada gösterilemiyor."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Подробиці тут більше не можна показати."
+     }
+    }
+   }
+  },
   "noInvitation": {
    "extractionState": "manual",
    "localizations": {
@@ -25974,6 +26599,131 @@
     }
    }
   },
+  "otherTab": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "مفتوح في علامة تبويب أخرى"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Отворено в друг раздел"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Otevřeno na jiné kartě"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "In einem anderen Tab geöffnet"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ανοιχτό σε άλλη καρτέλα"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Open in another tab"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Abierto en otra pestaña"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "در زبانه دیگری باز است"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ouvert dans un autre onglet"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "פתוח בכרטיסייה אחרת"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "दूसरे टैब में खुला है"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Egy másik lapon van megnyitva"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Aperto in un'altra scheda"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Open in een ander tabblad"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Otwarte w innej karcie"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Aberto em outra aba"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Открыто в другой вкладке"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Отворено у другој картици"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Başka bir sekmede açık"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Відкрито в іншій вкладці"
+     }
+    }
+   }
+  },
   "ownCheck": {
    "extractionState": "manual",
    "localizations": {
@@ -26095,6 +26845,131 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Наша перевірка. Не рахунок самої програми."
+     }
+    }
+   }
+  },
+  "partHidden": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "تغيّر جزء لا يمكنك رؤيته."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Променена е част, която не можете да видите."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Změnila se část, kterou nemůžete vidět."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ein Teil, den Sie nicht sehen können, wurde geändert."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Άλλαξε ένα μέρος που δεν μπορείτε να δείτε."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "A part that you cannot see was changed."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Se cambió una parte que usted no puede ver."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "بخشی که نمی‌توانید ببینید تغییر کرد."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Une partie que vous ne pouvez pas voir a été modifiée."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "השתנה חלק שאינכם יכולים לראות."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "एक हिस्सा बदला गया जिसे आप नहीं देख सकते।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Megváltozott egy rész, amelyet Ön nem láthat."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "È stata modificata una parte che Lei non può vedere."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Een deel dat u niet kunt zien, is gewijzigd."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Zmieniono część, której nie możesz zobaczyć."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Uma parte que você não pode ver foi alterada."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Изменена часть, которую вы не можете видеть."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Промењен је део који не можете да видите."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Göremediğiniz bir bölüm değiştirildi."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Змінено частину, яку ви не можете бачити."
      }
     }
    }
@@ -30453,31 +31328,31 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "رفض البرنامج القديم الإدخال (⁨The old program said no⁩)"
+      "value": "رفض البرنامج القديم الإدخال ⁨(The old program said no)⁩"
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Старата програма отказа (⁨The old program said no⁩)"
+      "value": "Старата програма отказа ⁨(The old program said no)⁩"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Starý program záznam odmítl (⁨The old program said no⁩)"
+      "value": "Starý program záznam odmítl ⁨(The old program said no)⁩"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Das alte Programm hat abgelehnt (⁨The old program said no⁩)"
+      "value": "Das alte Programm hat abgelehnt ⁨(The old program said no)⁩"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Το παλιό πρόγραμμα αρνήθηκε (⁨The old program said no⁩)"
+      "value": "Το παλιό πρόγραμμα αρνήθηκε ⁨(The old program said no)⁩"
      }
     },
     "en": {
@@ -30489,85 +31364,85 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "El programa antiguo lo rechazó (⁨The old program said no⁩)"
+      "value": "El programa antiguo lo rechazó ⁨(The old program said no)⁩"
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "برنامه قدیمی نپذیرفت (⁨The old program said no⁩)"
+      "value": "برنامه قدیمی نپذیرفت ⁨(The old program said no)⁩"
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "L'ancien logiciel a refusé (⁨The old program said no⁩)"
+      "value": "L'ancien logiciel a refusé ⁨(The old program said no)⁩"
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "התוכנה הישנה סירבה (⁨The old program said no⁩)"
+      "value": "התוכנה הישנה סירבה ⁨(The old program said no)⁩"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "पुराने प्रोग्राम ने मना कर दिया (⁨The old program said no⁩)"
+      "value": "पुराने प्रोग्राम ने मना कर दिया ⁨(The old program said no)⁩"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A régi program elutasította (⁨The old program said no⁩)"
+      "value": "A régi program elutasította ⁨(The old program said no)⁩"
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Il vecchio programma ha detto di no (⁨The old program said no⁩)"
+      "value": "Il vecchio programma ha detto di no ⁨(The old program said no)⁩"
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Het oude programma weigerde (⁨The old program said no⁩)"
+      "value": "Het oude programma weigerde ⁨(The old program said no)⁩"
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Stary program odmówił (⁨The old program said no⁩)"
+      "value": "Stary program odmówił ⁨(The old program said no)⁩"
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "O programa antigo recusou (⁨The old program said no⁩)"
+      "value": "O programa antigo recusou ⁨(The old program said no)⁩"
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Старая программа отказала (⁨The old program said no⁩)"
+      "value": "Старая программа отказала ⁨(The old program said no)⁩"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Стари програм је одбио унос (⁨The old program said no⁩)"
+      "value": "Стари програм је одбио унос ⁨(The old program said no)⁩"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Eski program reddetti (⁨The old program said no⁩)"
+      "value": "Eski program reddetti ⁨(The old program said no)⁩"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Стара програма відмовила (⁨The old program said no⁩)"
+      "value": "Стара програма відмовила ⁨(The old program said no)⁩"
      }
     }
    }
@@ -30953,121 +31828,121 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "ستُزال الإدخالات الأحدث."
+      "value": "سيُلغى كل تغيير حدث بعد هذه النسخة."
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "По-новите записи се махат."
+      "value": "Всяка промяна след това копие се отменя."
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Novější záznamy zmizí."
+      "value": "Všechny změny po této kopii se vrátí zpět."
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Neuere Einträge werden entfernt."
+      "value": "Jede Änderung nach dieser Kopie wird zurückgenommen."
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Οι νεότερες εγγραφές αφαιρούνται."
+      "value": "Κάθε αλλαγή μετά από αυτό το αντίγραφο αναιρείται."
      }
     },
     "en": {
      "stringUnit": {
       "state": "translated",
-      "value": "Newer entries are taken out."
+      "value": "Every change after this copy is taken back."
      }
     },
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Los registros más nuevos se quitan."
+      "value": "Se deshace todo cambio posterior a esta copia."
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "ثبت‌های جدیدتر برداشته می‌شوند."
+      "value": "همهٔ تغییرهای بعد از این نسخه پس گرفته می‌شوند."
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Les saisies plus récentes sont retirées."
+      "value": "Toute modification après cette copie est annulée."
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "רישומים חדשים יותר יוסרו."
+      "value": "כל שינוי שנעשה אחרי העותק הזה יבוטל."
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "इस कॉपी के बाद की एंट्रियाँ हटा दी जाएँगी।"
+      "value": "इस कॉपी के बाद का हर बदलाव वापस ले लिया जाएगा।"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Az újabb bejegyzések kikerülnek."
+      "value": "A másolat utáni minden változás visszavonódik."
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Le voci più recenti vengono tolte."
+      "value": "Ogni modifica dopo questa copia viene annullata."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nieuwere invoerregels worden verwijderd."
+      "value": "Elke wijziging na deze kopie wordt teruggedraaid."
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nowsze wpisy zostaną usunięte."
+      "value": "Każda zmiana po tej kopii zostanie cofnięta."
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Os registros mais novos são retirados."
+      "value": "Toda mudança depois desta cópia é desfeita."
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Более новые записи будут убраны."
+      "value": "Все изменения после этой копии будут отменены."
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Новији уноси се уклањају."
+      "value": "Свака промена после ове копије се поништава."
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Daha yeni kayıtlar çıkarılır."
+      "value": "Bu kopyadan sonraki her değişiklik geri alınır."
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Новіші записи буде прибрано."
+      "value": "Усі зміни після цієї копії буде скасовано."
      }
     }
    }
@@ -31453,31 +32328,31 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تم الحفظ (⁨Saved⁩)"
+      "value": "تم الحفظ ⁨(Saved)⁩"
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Записано (⁨Saved⁩)"
+      "value": "Записано ⁨(Saved)⁩"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Uloženo (⁨Saved⁩)"
+      "value": "Uloženo ⁨(Saved)⁩"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Gespeichert (⁨Saved⁩)"
+      "value": "Gespeichert ⁨(Saved)⁩"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αποθηκεύτηκε (⁨Saved⁩)"
+      "value": "Αποθηκεύτηκε ⁨(Saved)⁩"
      }
     },
     "en": {
@@ -31489,85 +32364,210 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Guardado (⁨Saved⁩)"
+      "value": "Guardado ⁨(Saved)⁩"
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "ذخیره شد (⁨Saved⁩)"
+      "value": "ذخیره شد ⁨(Saved)⁩"
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Enregistré (⁨Saved⁩)"
+      "value": "Enregistré ⁨(Saved)⁩"
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "נשמר (⁨Saved⁩)"
+      "value": "נשמר ⁨(Saved)⁩"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "सहेजा गया (⁨Saved⁩)"
+      "value": "सहेजा गया ⁨(Saved)⁩"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Mentve (⁨Saved⁩)"
+      "value": "Mentve ⁨(Saved)⁩"
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Salvato (⁨Saved⁩)"
+      "value": "Salvato ⁨(Saved)⁩"
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Opgeslagen (⁨Saved⁩)"
+      "value": "Opgeslagen ⁨(Saved)⁩"
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zapisano (⁨Saved⁩)"
+      "value": "Zapisano ⁨(Saved)⁩"
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Salvo (⁨Saved⁩)"
+      "value": "Salvo ⁨(Saved)⁩"
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Сохранено (⁨Saved⁩)"
+      "value": "Сохранено ⁨(Saved)⁩"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Сачувано (⁨Saved⁩)"
+      "value": "Сачувано ⁨(Saved)⁩"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Kaydedildi (⁨Saved⁩)"
+      "value": "Kaydedildi ⁨(Saved)⁩"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Збережено (⁨Saved⁩)"
+      "value": "Збережено ⁨(Saved)⁩"
+     }
+    }
+   }
+  },
+  "saved_at %@": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "تم الحفظ في الساعة %1$@"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Записано в %1$@"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Uloženo v %1$@"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Gespeichert um %1$@"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Αποθηκεύτηκε στις %1$@"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Saved at %1$@"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Guardado a las %1$@"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "در ساعت %1$@ ذخیره شد"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Enregistré à %1$@"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "נשמר בשעה %1$@"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "%1$@ पर सहेजा गया"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Mentve ekkor: %1$@"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Salvato alle %1$@"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Opgeslagen om %1$@"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Zapisano o %1$@"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Salvo às %1$@"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Сохранено в %1$@"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Сачувано у %1$@"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "%1$@ saatinde kaydedildi"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Збережено о %1$@"
      }
     }
    }
@@ -31693,6 +32693,131 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Збережено в цьому браузері"
+     }
+    }
+   }
+  },
+  "saved_on %@ %@": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "تم الحفظ في %1$@ في الساعة %2$@"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Записано на %1$@ в %2$@"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Uloženo %1$@ v %2$@"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Gespeichert am %1$@ um %2$@"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Αποθηκεύτηκε στις %1$@, ώρα %2$@"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Saved on %1$@ at %2$@"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Guardado el %1$@ a las %2$@"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "در %1$@ ساعت %2$@ ذخیره شد"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Enregistré le %1$@ à %2$@"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "נשמר ב-%1$@ בשעה %2$@"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "%1$@ को %2$@ पर सहेजा गया"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Mentve ekkor: %1$@, %2$@"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Salvato il %1$@ alle %2$@"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Opgeslagen op %1$@ om %2$@"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Zapisano %1$@ o %2$@"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Salvo em %1$@ às %2$@"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Сохранено %1$@ в %2$@"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Сачувано %1$@ у %2$@"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "%1$@ tarihinde %2$@ saatinde kaydedildi"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Збережено %1$@ о %2$@"
      }
     }
    }
@@ -32943,6 +34068,131 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Крамниця"
+     }
+    }
+   }
+  },
+  "shopSilent": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "المتجر لا يجيب."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Магазинът не отговаря."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Obchod neodpovídá."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Der Laden antwortet nicht."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Το μαγαζί δεν απαντά."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "The shop does not answer."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "La tienda no responde."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "مغازه پاسخ نمی‌دهد."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Le magasin ne répond pas."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "החנות לא עונה."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "दुकान जवाब नहीं दे रही।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "A bolt nem válaszol."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Il negozio non risponde."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "De winkel antwoordt niet."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Sklep nie odpowiada."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "A loja não responde."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Магазин не отвечает."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Радња не одговара."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Dükkân yanıt vermiyor."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Крамниця не відповідає."
      }
     }
    }
@@ -37545,6 +38795,131 @@
     }
    }
   },
+  "undoCannot": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "لا يمكن التراجع عن هذا الإدخال."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Този запис не може да се отмени."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Tento záznam nelze vrátit zpět."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Dieser Eintrag kann nicht rückgängig gemacht werden."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Αυτή η εγγραφή δεν μπορεί να αναιρεθεί."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "This entry cannot be undone."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Este registro no se puede deshacer."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "این ثبت واگرد نمی‌شود."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Cette saisie ne peut pas être annulée."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "אי אפשר לבטל את הרישום הזה."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "यह एंट्री वापस नहीं ली जा सकती।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ez a bejegyzés nem vonható vissza."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Questa voce non si può annullare."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Deze invoerregel kan niet ongedaan worden gemaakt."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Tego wpisu nie można cofnąć."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Este registro não pode ser desfeito."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Эту запись нельзя отменить."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Овај унос не може да се поништи."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Bu kayıt geri alınamaz."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Цей запис не можна скасувати."
+     }
+    }
+   }
+  },
   "undoLater %lld": {
    "extractionState": "manual",
    "localizations": {
@@ -38018,6 +39393,131 @@
     }
    }
   },
+  "undoSlow": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "ليس جاهزًا بعد. لم يتغير شيء."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Още не е готово. Нищо не е променено."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ještě není připraveno. Nic se nezměnilo."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Noch nicht fertig. Es wurde nichts geändert."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Δεν είναι έτοιμο ακόμη. Δεν άλλαξε τίποτα."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Not ready yet. Nothing was changed."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Aún no está listo. No se ha cambiado nada."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "هنوز آماده نیست. چیزی تغییر نکرد."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Pas encore prêt. Rien n'a été modifié."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "עדיין לא מוכן. שום דבר לא השתנה."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "अभी तैयार नहीं है। कुछ भी नहीं बदला।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Még nincs kész. Semmi sem változott."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Non è ancora pronto. Non è cambiato nulla."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Nog niet klaar. Er is niets veranderd."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Jeszcze niegotowe. Nic nie zmieniono."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ainda não está pronto. Nada foi alterado."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ещё не готово. Ничего не изменено."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Још није спремно. Ништа није промењено."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Henüz hazır değil. Hiçbir şey değişmedi."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ще не готово. Нічого не змінено."
+     }
+    }
+   }
+  },
   "undone": {
    "extractionState": "manual",
    "localizations": {
@@ -38274,31 +39774,31 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تعذر التأكد (⁨Could not tell⁩)"
+      "value": "تعذر التأكد ⁨(Could not tell)⁩"
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Няма потвърждение (⁨Could not tell⁩)"
+      "value": "Няма потвърждение ⁨(Could not tell)⁩"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nelze potvrdit (⁨Could not tell⁩)"
+      "value": "Nelze potvrdit ⁨(Could not tell)⁩"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Keine Bestätigung möglich (⁨Could not tell⁩)"
+      "value": "Keine Bestätigung möglich ⁨(Could not tell)⁩"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Δεν μπορέσαμε να διαπιστώσουμε τι έγινε (⁨Could not tell⁩)"
+      "value": "Δεν μπορέσαμε να διαπιστώσουμε τι έγινε ⁨(Could not tell)⁩"
      }
     },
     "en": {
@@ -38310,85 +39810,210 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "No se pudo confirmar (⁨Could not tell⁩)"
+      "value": "No se pudo confirmar ⁨(Could not tell)⁩"
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "مشخص نشد (⁨Could not tell⁩)"
+      "value": "مشخص نشد ⁨(Could not tell)⁩"
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "On ne sait pas (⁨Could not tell⁩)"
+      "value": "On ne sait pas ⁨(Could not tell)⁩"
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "לא ניתן לדעת (⁨Could not tell⁩)"
+      "value": "לא ניתן לדעת ⁨(Could not tell)⁩"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "पुष्टि नहीं हो सकी (⁨Could not tell⁩)"
+      "value": "पुष्टि नहीं हो सकी ⁨(Could not tell)⁩"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nem sikerült megállapítani (⁨Could not tell⁩)"
+      "value": "Nem sikerült megállapítani ⁨(Could not tell)⁩"
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Impossibile confermare (⁨Could not tell⁩)"
+      "value": "Impossibile confermare ⁨(Could not tell)⁩"
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Niet te bevestigen (⁨Could not tell⁩)"
+      "value": "Niet te bevestigen ⁨(Could not tell)⁩"
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nie udało się potwierdzić (⁨Could not tell⁩)"
+      "value": "Nie udało się potwierdzić ⁨(Could not tell)⁩"
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Não deu para confirmar (⁨Could not tell⁩)"
+      "value": "Não deu para confirmar ⁨(Could not tell)⁩"
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Не удалось подтвердить (⁨Could not tell⁩)"
+      "value": "Не удалось подтвердить ⁨(Could not tell)⁩"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Није могуће потврдити (⁨Could not tell⁩)"
+      "value": "Није могуће потврдити ⁨(Could not tell)⁩"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Doğrulanamadı (⁨Could not tell⁩)"
+      "value": "Doğrulanamadı ⁨(Could not tell)⁩"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Не вдалося підтвердити (⁨Could not tell⁩)"
+      "value": "Не вдалося підтвердити ⁨(Could not tell)⁩"
+     }
+    }
+   }
+  },
+  "unsureElse": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "يجب أن ينظر شخص يرى الشاشة."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Трябва да погледне някой, който вижда екрана."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Musí se podívat někdo, kdo vidí obrazovku."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Jemand, der den Bildschirm sieht, muss nachschauen."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Πρέπει να κοιτάξει κάποιος που βλέπει την οθόνη."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Someone who sees the screen has to look."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Tiene que mirar alguien que vea la pantalla."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "کسی که صفحه را می‌بیند باید نگاه کند."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Une personne qui voit l'écran doit regarder."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "מישהו שרואה את המסך צריך להסתכל."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "जिसे स्क्रीन दिखती है, उसे देखना होगा।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Olyasvalaki nézze meg, aki látja a képernyőt."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Deve guardare qualcuno che vede lo schermo."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Iemand die het scherm ziet, moet kijken."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Musi spojrzeć ktoś, kto widzi ekran."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Alguém que vê a tela precisa olhar."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Посмотреть должен тот, кто видит экран."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Треба да погледа неко ко види екран."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ekranı gören birinin bakması gerekiyor."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Подивитися має той, хто бачить екран."
      }
     }
    }
@@ -38764,6 +40389,131 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Оновіть цей застосунок."
+     }
+    }
+   }
+  },
+  "useHere": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "الاستخدام هنا"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Използване тук"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Použít zde"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Hier verwenden"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Χρήση εδώ"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Use it here"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Usar aquí"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "استفاده در اینجا"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Utiliser ici"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "להשתמש כאן"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "यहाँ इस्तेमाल करें"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Használat itt"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Usa qui"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Hier gebruiken"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Użyj tutaj"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Usar aqui"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Использовать здесь"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Користи овде"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Burada kullan"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Використати тут"
      }
     }
    }

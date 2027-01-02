@@ -5,10 +5,11 @@ import { clearPractice, openPractice, whyNot, type Practice } from '../local';
 import { forPractice } from '../local/sccv';
 import { openTricks } from '../local/tricks';
 import { wordsOf } from '../local/words';
-import { Ask } from '../phone/view/Ask';
+import { fits } from '../phone/match';
 import { initial, receive } from '../phone/store';
+import { Ask } from '../phone/view/Ask';
 import { UNKNOWN, type Mine, type Session } from '../session';
-import { jobOf, type Line, type Now, type NowStore } from './now';
+import { jobOf, told, type Line, type Now, type NowStore } from './now';
 import { withPage } from './withPage';
 
 interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; onError?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
@@ -63,7 +64,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
     practice = await open({
       onGone() { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
       onEvent(event) {
-        const page = receive(now.get().page ?? initial(event.shopId), event, Date.now());
+        const page = receive(now.get().page ?? { ...initial(event.shopId), local: (job) => fits(job, { ...told(now.get()), mode: 'practice' }) }, event, performance.now());
         if (practice) onTheList(practice);
         now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && known(practice, now)) });
         tricks.hears(event);
@@ -134,8 +135,6 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
     send: async (entry) => { await send(entry, entry.noted === 'missing'); }, ask, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
     cut, tricks: tricks.face, choose,
     takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot,
-    // The same entry under its own number. The copy looks first whether it can be in the book already.
-    keepMine: async (entry) => { await send(entry); return entry.id; },
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };
 }

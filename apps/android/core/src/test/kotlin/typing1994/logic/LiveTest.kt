@@ -33,11 +33,13 @@ class LiveTest {
         var asked = 0
         var shown = true
         var slept = 0L
+        val words = mutableListOf<LineWord>()
         val live = Live(Page(add.shopId), scope.backgroundScope, { asked++; this.answers.removeFirstOrNull() ?: aws }, { url, p, ears -> FakeWire(url, p, ears).also { wires += it } },
-            { end - 90_000 + scope.currentTime + slept }, { shown }, onDoor = { doors += it.source })
+            { end - 90_000 + scope.currentTime + slept }, { shown }, onWord = { words += it }, onDoor = { doors += it.source })
         init { live.open(); scope.runCurrent() }
         fun pass(ms: Long) { scope.advanceTimeBy(ms); scope.runCurrent() }
-        fun state() = live.page.jobs[add.id]?.state
+        /** What the line said last about the entry. The state is null when nobody could read it. */
+        fun last() = words.filterIsInstance<LineWord.Job>().last { it.job.id == add.id }.job
     }
     private fun FakeWire.asks() = sent.map { Contract.MESSAGE.read(Contract.json.parseToJsonElement(it)).t }
 
@@ -48,15 +50,21 @@ class LiveTest {
         assertEquals(listOf("lambda-microvms", "lambda-microvms.authentication." + aws.token, "lambda-microvms.port.8080"), wire.protocols)
         assertFalse(wire.url.contains(aws.token!!))
         wire.say(snapshot)
+        // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
+        wire.ears.message(Contract.json.encodeToString(LiveEvent.serializer(), saved.copy(seq = 2, queuePosition = 3)))
+        assertEquals("what can be read of it counts, and its receipt never did", JobState.Saved to 4L, s.last().let { it.state to it.version })
+        assertTrue(wire.sent.isEmpty())
         wire.ears.message("null")
         wire.ears.message("{")
-        wire.ears.message(Contract.json.encodeToString(LiveEvent.serializer(), saved.copy(seq = 2, receipt = null)))
+        // And nobody can tell what the last two said, so the machine is asked for everything, once.
         assertEquals(3, s.live.badMessages)
-        assertEquals(JobState.Waiting, s.state())
-        wire.say(part.copy(seq = 2))
-        assertEquals(listOf("need_full_screen"), wire.asks())
-        wire.say((Recorded.event("box-started") as BoxSaid).copy(seq = 3))
-        assertEquals(1, wire.sent.size)
+        assertEquals(listOf("need_snapshot"), wire.asks())
+        wire.say(snapshot.copy(seq = 5, headRev = 8, jobs = snapshot.jobs.map { if (it.id == Recorded.add.id) it.copy(stateVersion = 5) else it }))
+        assertEquals(JobState.Waiting, s.words.filterIsInstance<LineWord.Picture>().last().jobs.first { it.id == add.id }.state)
+        wire.say(part.copy(seq = 6))
+        assertEquals(listOf("need_snapshot", "need_full_screen"), wire.asks())
+        wire.say((Recorded.event("box-started") as BoxSaid).copy(seq = 7))
+        assertEquals(2, wire.sent.size)
     }
 
     @Test fun `refuses a queued success if the phone slept past the end of its key`() = runTest {
@@ -65,7 +73,7 @@ class LiveTest {
         s.slept = 90_001
         s.wires[0].say(saved.copy(seq = 2))
         assertTrue(s.live.page.needSnapshot)
-        assertEquals(JobState.Waiting, s.state())
+        assertTrue("nobody heard the word", s.words.none { it is LineWord.Job })
         assertEquals(1, s.wires[0].closed)
     }
 
@@ -82,16 +90,16 @@ class LiveTest {
     @Test fun `renews before the end and ignores the old socket`() = runTest {
         val s = Setup(this, aws, aws.copy(endsAt = Instant.ofEpochMilli(end + 600_000).toString()))
         s.wires[0].say(snapshot)
-        for (n in 2..3) { s.pass(20_000); s.wires[0].say(HereSaid(add.shopId, 2, n.toLong(), "here")) }
-        s.pass(20_000)
+        for (n in 2..6) { s.pass(10_000); s.wires[0].say(HereSaid(add.shopId, 2, n.toLong(), "here")) }
+        s.pass(10_000)
         assertEquals(2, s.wires.size)
         assertEquals(1, s.wires[0].closed)
         s.wires[0].ears.gone()
-        s.wires[0].say(saved.copy(seq = 4))
+        s.wires[0].say(saved.copy(seq = 7))
         assertTrue(s.live.page.needSnapshot)
         s.wires[1].say(snapshot)
         assertFalse(s.live.page.needSnapshot)
-        assertEquals(JobState.Waiting, s.state())
+        assertTrue("nobody heard the word", s.words.none { it is LineWord.Job })
         s.live.close()
         s.pass(600_000)
         assertEquals(2, s.asked)
@@ -123,9 +131,10 @@ class LiveTest {
         assertEquals(listOf("need_snapshot"), wire.asks())
         wire.say(snapshot.copy(seq = snapshot.seq + 7))
         assertFalse(s.live.page.needSnapshot)
-        s.pass(5000); assertEquals(0, wire.closed)
+        s.pass(8000); assertEquals(0, wire.closed)
         wire.say(saved.copy(seq = snapshot.seq + 20))
-        s.pass(5000); assertEquals(1, wire.closed)
+        s.pass(7999); assertEquals(0, wire.closed)
+        s.pass(1); assertEquals(1, wire.closed)
     }
 
     @Test fun `gives each socket eight seconds for its first snapshot`() = runTest {
@@ -162,18 +171,18 @@ class LiveTest {
         for (source in listOf("old-pc", "old-app")) Setup(this, door(source)).let { it.pass(60_000); assertTrue(it.wires.isEmpty()); assertEquals(1, it.asked) }
     }
 
-    @Test fun `says every 20 seconds that somebody looks, and 45 silent seconds are a lost machine`() = runTest {
+    @Test fun `says every 10 seconds that somebody looks, and 25 silent seconds are a lost machine`() = runTest {
         val long = aws.copy(endsAt = Instant.ofEpochMilli(end + 600_000).toString())
         val s = Setup(this, long, long)
         val wire = s.wires[0]
         wire.say(snapshot)
         for (n in 1..3) {
-            s.pass(20_000)
+            s.pass(10_000)
             assertEquals(n, wire.asks().count { it == "here" })
             wire.say(HereSaid(add.shopId, snapshot.fence, snapshot.seq + n, "here"))
         }
-        s.pass(40_000); assertEquals(0, wire.closed)
-        s.pass(20_000); assertEquals(1, wire.closed)
+        s.pass(24_999); assertEquals(0, wire.closed)
+        s.pass(1); assertEquals(1, wire.closed)
         s.pass(500); assertEquals(2, s.wires.size)
     }
 
@@ -186,7 +195,7 @@ class LiveTest {
         s.wires[0].ears.gone()
         s.pass(60_000)
         assertEquals(1, s.asked)
-        assertTrue(s.live.page.jobs.isNotEmpty())
+        assertTrue(s.words.any { it is LineWord.Picture })
         s.shown = true
         s.live.looked()
         s.pass(0)
@@ -199,5 +208,65 @@ class LiveTest {
         s.shown = false; s.live.looked(); s.shown = true; s.live.looked()
         assertEquals(listOf("here"), s.wires[0].asks())
         assertEquals(1, s.wires.size)
+    }
+
+    /** The same case as in live.test.ts. */
+    @Test fun `after a longer look away nothing old is shown as the present`() = runTest {
+        val s = Setup(this)
+        s.wires[0].say(snapshot)
+        fun away(ms: Long) { s.shown = false; s.live.looked(); s.slept += ms; s.live.looked(); s.shown = true; s.live.looked() }
+        away(5_000)
+        assertEquals("five seconds are a short look", listOf("here"), s.wires[0].asks())
+        assertFalse(s.live.page.needSnapshot)
+        away(6_000)
+        assertEquals(listOf("here", "here", "need_snapshot"), s.wires[0].asks())
+        assertEquals(1, s.wires.size)
+        assertTrue(s.live.page.needSnapshot)
+        s.wires[0].say(snapshot.copy(seq = 2))
+        assertFalse(s.live.page.needSnapshot)
+        away(0)
+        assertEquals("the next short one counts for itself", 4, s.wires[0].sent.size)
+    }
+
+    @Test fun `a machine that does not answer after the sleep is lost`() = runTest {
+        val s = Setup(this)
+        s.wires[0].say(snapshot)
+        s.shown = false; s.live.looked(); s.slept = 30_000; s.shown = true; s.live.looked()
+        s.pass(5_000)
+        assertEquals(1, s.wires[0].closed)
+        assertTrue(s.live.page.needSnapshot)
+    }
+
+    /** What lay in the socket while the phone slept can be as old as the sleep (rule 16). */
+    @Test fun `a picture that the line owed for longer than eight seconds does not count`() = runTest {
+        for (first in listOf(true, false)) {
+            val s = Setup(this)
+            if (!first) { s.wires[0].say(snapshot); s.wires[0].ears.message("{") }
+            s.slept = 7_999
+            s.wires[0].say(snapshot.copy(seq = if (first) 1 else 2))
+            assertFalse("the control, first $first", s.live.page.needSnapshot)
+            val t = Setup(this)
+            if (!first) { t.wires[0].say(snapshot); t.wires[0].ears.message("{") }
+            val pictures = t.words.count { it is LineWord.Picture }
+            t.slept = 8_000
+            t.wires[0].say(snapshot.copy(seq = if (first) 1 else 2))
+            assertEquals("first $first", pictures, t.words.count { it is LineWord.Picture })
+            assertTrue(t.live.page.needSnapshot && t.wires[0].closed == 1)
+        }
+    }
+
+    /** The question of the door has its answer, so nobody may think that it is still under way. */
+    @Test fun `a door that is over already ends the knocking`() = runTest {
+        val over = aws.copy(endsAt = Instant.ofEpochMilli(end - 90_001).toString())
+        val s = Setup(this, over)
+        assertTrue(s.wires.isEmpty())
+        assertEquals(LineWord.Ends, s.words.last())
+    }
+    @Test fun `a door with an address that nobody can use ends the knocking too`() = runTest {
+        val words = mutableListOf<LineWord>()
+        val live = Live(Page(add.shopId), backgroundScope, { aws }, { _, _, _ -> throw IllegalArgumentException("no address") }, { end - 90_000 + currentTime }, { true }, onWord = { words += it })
+        live.open(); runCurrent()
+        assertEquals(listOf(LineWord.Knocks, LineWord.Ends), words.takeLast(2))
+        live.close()
     }
 }

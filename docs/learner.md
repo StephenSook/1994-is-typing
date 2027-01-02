@@ -123,7 +123,7 @@ The report names one question at a time. Give the answer with the next run: `--a
 
 In the runs that we list, an AI agent of ours gave the keys to each form and answered these questions. No person did. The page /learn says "Given to it" for these. To answer them yourself, start the command at the top of this page in a terminal.
 
-Some programs ask for a name before they show a record. Then `--show` names the box: `@last-name` types what the saved record holds in the box `last-name`. When that value fills its place, the program goes on by itself, and an `Enter` after it stays out.
+Some programs ask for a name before they show a record. Then `--show` names the box: `@last_name` types what the saved record holds in the box `last_name`. When that value fills its place, the program goes on by itself, and an `Enter` after it stays out.
 
 ## The steps
 

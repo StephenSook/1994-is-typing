@@ -9,16 +9,22 @@
         "file": "CVBCLIEN.DBF",
         "rowNumber": 23,
         "key": "23",
-        "before": null,
-        "after": {
+        "before": {
           "name": "MARIA EXAMPLE",
-          "phone": "4045550100"
+          "address": "RUA DO EXEMPLO, 7",
+          "city": "CAMPINAS",
+          "postcode": "13010000",
+          "state": "SP",
+          "phone": "4045550100",
+          "rg": "123456789",
+          "cic": "",
+          "birthday": "",
+          "group": "N",
+          "code": "23"
         },
+        "after": null,
         "beforeBytes": null,
-        "afterBytes": {
-          "name": "4d41524941204558414d504c45",
-          "phone": "34303435353530313030"
-        }
+        "afterBytes": null
       }
     ],
     "laterJobs": 2,

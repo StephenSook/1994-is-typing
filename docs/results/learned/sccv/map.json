@@ -98,7 +98,7 @@
     2
    ],
    "column": "UFCLI",
-   "key": "u-f",
+   "key": "u_f",
    "letters": "as_typed",
    "maxBytes": 2,
    "readBack": "trimmed",
@@ -127,7 +127,7 @@
     13
    ],
    "column": "RGCLI",
-   "key": "r-g",
+   "key": "r_g",
    "letters": "as_typed",
    "mask": "999.999.999-9",
    "maxBytes": 10,
@@ -183,7 +183,7 @@
     "S"
    ],
    "column": "CONSOR",
-   "key": "participa-de-consorcio",
+   "key": "participa_de_consorcio",
    "letters": "as_typed",
    "maxBytes": 1,
    "readBack": "trimmed",

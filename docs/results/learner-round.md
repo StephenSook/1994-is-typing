@@ -2,7 +2,7 @@
 
 This page was written before the round, and the round has not run. No result stands here. This page keeps the rules.
 
-On January 1, 2027 we changed words and rules on this page, still before the round. Until then a program could count as "learned". Now the learner drafts a map, and a person has to check it before a shop uses it. Four rules are new in the code: each try types a value that names the record, one record is found again behind a newer one, the last five records show at least two different values, and "usable" needs exactly two good records.
+On January 1, 2027 we changed words and rules on this page, still before the round. The names of boxes have `_` in them now, as our contract wants. Until then a program could count as "learned". Now the learner drafts a map, and a person has to check it before a shop uses it. Four rules are new in the code: each try types a value that names the record, one record is found again behind a newer one, the last five records show at least two different values, and "usable" needs exactly two good records.
 
 ## What runs
 
@@ -25,8 +25,8 @@ An AI agent of ours found these keys and words in earlier work. No person gave t
 | `camera3` | 3: one word at the start, Right, Enter | 7: Right, Down, Down, Enter, Enter, the letter F, Enter | 1: Confirm | no |
 | `dhpos` | 9: Enter three times, 3, Enter, 2, Enter, End, Down | 0 | 0 | yes |
 | `signa` | 3: Enter three times | 0 | 1: Confirm | no |
-| `chessclub` | 1: Enter | 7: Down, Down, Enter, the box `enter-last-name`, Enter, the box `enter-first-name`, Enter | 0 | no |
-| `own-club` | 1: Enter | 4: Down, Enter, the box `last-name`, Enter | 0 | no |
+| `chessclub` | 1: Enter | 7: Down, Down, Enter, the box `enter_last_name`, Enter, the box `enter_first_name`, Enter | 0 | no |
+| `own-club` | 1: Enter | 4: Down, Enter, the box `last_name`, Enter | 0 | no |
 | `own-boats` | 1: the number 1 | 3: the number 2, the box `code`, Enter | 0 | yes |
 
 - Every program also gets its start line and its letter table. `sccv`, `camera3` and `signa` get a keyboard setting. `sccv` and `camera3` are named as Portuguese and `signa` as Italian. `dhpos` gets a longer wait for a quiet screen, one second.
