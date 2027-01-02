@@ -68,7 +68,7 @@ class Shop {
     const before = this.book;
     const book = new Map(before);
     const rev = this.head + 1;
-    let named: object = {};
+    let named: object;
     if (job.kind === 'add') {
       // The old program gives the first free place again.
       let key = 1;
