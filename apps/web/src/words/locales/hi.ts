@@ -139,7 +139,6 @@ export default {
     windowProgram: "पुराना प्रोग्राम",
     windowLine: "कतार",
     windowFiles: "दुकान की फ़ाइलें",
-    windowLearn: "प्रोग्राम सीखें",
     windowProof: "सबूत",
     howKnow: "आपको कैसे पता?",
     windowLimits: "यह तब नहीं चलेगा जब",

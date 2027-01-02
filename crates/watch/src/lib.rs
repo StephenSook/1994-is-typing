@@ -1,9 +1,6 @@
-//! The door for the page /learn. JSON describes a question, and files travel once and are kept here under a name of their folder.
-//! Every decision is in the crate `finder`, the same code that the learner asks on our own computer. `walk` holds the few rules
-//! that stand in `learn/*.py` there.
+//! The door for the page /setup. JSON describes a question, and files travel once and are kept here under a name of their folder.
 mod ask;
 mod folders;
-pub mod walk;
 
 pub use ask::Rules;
 use std::cell::RefCell;

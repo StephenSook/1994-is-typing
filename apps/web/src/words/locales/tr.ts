@@ -139,7 +139,6 @@ export default {
     windowProgram: "Eski program",
     windowLine: "Sıra",
     windowFiles: "Dükkân dosyaları",
-    windowLearn: "Program öğren",
     windowProof: "Kanıt",
     howKnow: "Nereden belli?",
     windowLimits: "Çalışmadığı durumlar",

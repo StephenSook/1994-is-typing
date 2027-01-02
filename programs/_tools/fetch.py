@@ -65,7 +65,7 @@ def fetch(shared, name, to, file=FILE, all=ALL, count=COUNT):
 
 
 if __name__ == "__main__":
-    # python3 learn/fetch.py <shared folder> <name inside it> <new folder>
+    # python3 programs/_tools/fetch.py <shared folder> <name inside it> <new folder>
     import sys
 
     try:

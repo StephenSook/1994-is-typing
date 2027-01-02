@@ -1,4 +1,4 @@
-"""Builds this crate for the browser and packs it for apps/web/src/learn/rules.
+"""Builds this crate for the browser and packs it for apps/web/src/setup/rules.
 
     python3 crates/watch/pack.py          builds it
     python3 crates/watch/pack.py check    says whether the packed file still comes from this source
@@ -6,7 +6,7 @@
 import gzip, hashlib, json, os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-TO = ROOT / "apps/web/src/learn/rules"
+TO = ROOT / "apps/web/src/setup/rules"
 MADE = ROOT / "crates/watch/pkg"
 
 
@@ -35,7 +35,7 @@ def source():
 
 
 def inside(files):
-    """Every other file that the compiler puts into the code, like the lists of files of our programs. Those of a test are not."""
+    """Every other file that the compiler puts into the code. Those of a test are not."""
     code = {p: p.read_text().split("#[cfg(test)]")[0] for p in files}
     return {(p.parent / name).resolve() for p in files for name in re.findall(r'include_(?:str|bytes)!\(\s*"([^"]+)"', code[p])}
 
@@ -64,7 +64,7 @@ def check():
         sys.exit("watch_bg.wasm.pack is not the one that was built")
     if built["source"] != source():
         sys.exit("the rules changed. Run: python3 crates/watch/pack.py")
-    print("rules of /learn: clean")
+    print("rules of /setup: clean")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 // asks is that the fault is named, that the headline is the same as for the whole folder, and that nobody hears "these are the files of X".
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readScreen } from '../../src/extras/fit/screen';
-import type { Files } from '../../src/learn/rules';
+import type { Files } from '../../src/setup/rules';
 import { program } from '../../src/setup/shapes';
 import { screen } from '../../src/setup/screens';
 import { weigh } from '../../src/extras/fit/verdict';

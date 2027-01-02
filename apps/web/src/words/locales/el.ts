@@ -139,7 +139,6 @@ export default {
     windowProgram: "Παλιό πρόγραμμα",
     windowLine: "Σειρά",
     windowFiles: "Αρχεία μαγαζιού",
-    windowLearn: "Εκμάθηση προγράμματος",
     windowProof: "Αποδεικτικά στοιχεία",
     howKnow: "Πώς το ξέρετε;",
     windowLimits: "Δεν λειτουργεί αν",

@@ -271,7 +271,7 @@ fn targets(map: &FormMap, values: &Vals) -> Result<Vec<Target>, Refused> {
     if unproven.is_empty() { Ok(out) } else { Err(Refused::Letters(unproven)) }
 }
 
-/// The learner puts a single Esc here when the last box returns to the menu.
+/// A map can put a single Esc here when the last box returns to the menu.
 /// Esc on the form's own heading is a real save key.
 pub(crate) fn saves_on_last(map: &FormMap) -> bool {
     matches!(map.end_keys.as_slice(), [KeyStep { press: Key::Key(NamedKey::Esc), wait_for, line: None }]

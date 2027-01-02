@@ -1,5 +1,5 @@
 // What a person picked or dropped. Nothing of it leaves this computer: only a worker of this page gets the files.
-import type { Files } from '../learn/rules';
+import type { Files } from './rules';
 import { UNLISTED, UNOPENED } from './shapes';
 
 /** 20 MB, counted in thousands, so no server that says 20 MB can be smaller. */

@@ -182,6 +182,8 @@ Tests named in `code font` are the real test names. Task numbers match `PLAN.md`
 - [ ] The usual way beside ours: the same half-typed record and the same cut, once with a "send fixed save keys" helper that we wrote, once with our driver, then both data files. Labelled "a common method, rebuilt by us". No company is named.
 
 ### Task 14: Learn a program
+Taken out of the product. See row 14 in `PLAN.md`. The text below is the old plan.
+
 **Files:** `crates/finder/`, `apps/web/src/desk/learn/`, `docs/results/finder.json`. **Needs:** 6, 7.
 - [ ] Copies in parallel. Repeat an unchanged run first, so clocks and counters are not mistaken for the cause. Change one box at a time. Try one ending per copy, then cut the keys to the shortest set that still works.
 - [ ] Keys the screen calls delete, post, close day or purge are never pressed. Log the time of each file change against the last key: a hint for the save key, never proof.

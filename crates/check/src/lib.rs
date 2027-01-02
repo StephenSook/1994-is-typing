@@ -129,28 +129,7 @@ pub fn seen_hash(public: &Vals) -> String {
 }
 
 pub fn check(input: &Input, parent: &BookSource, new: &BookSource, target: Option<&Files>) -> Result<Answer, Vec<Reason>> {
-    verify(input, parent, new, target, true).map_err(|e| vec![e])
-}
-
-/// For the learner only, which tries a program out and does not hear which day its old computers have.
-/// Every rule but those about days and about files that nobody described. An answer of this function is no reason to keep a book.
-pub fn check_but_the_days(input: &Input, parent: &BookSource, new: &BookSource) -> Result<NotProven, Vec<Reason>> {
-    let rest = || {
-        verify(input, parent, new, None, false)?;
-        let list = list::of(&input.map, &input.files)?;
-        let (before, after) = (prove::look(&list, &input.map, parent)?, prove::look(&list, &input.map, new)?);
-        Ok(NotProven { days: own::dated(input, &before, &after)?, files: files::changed(&list, &before, &after) })
-    };
-    rest().map_err(|e| vec![e])
-}
-
-/// What the learner has to say beside a yes.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct NotProven {
-    /// Files with a date that the program wrote by itself. Without the clock of its computer nobody can say that it is right.
-    pub days: Vec<String>,
-    /// Files that changed and that nobody has read as a whole.
-    pub files: Vec<String>,
+    verify(input, parent, new, target).map_err(|e| vec![e])
 }
 
 /// Whether the person wrote the key of the new record into a box. Otherwise the program gives it.
@@ -161,7 +140,7 @@ fn typed_key(i: &Input) -> bool {
 
 const WAS_BROKEN: &str = "the index was broken before this job, so nobody can say that the record is found";
 
-fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&Files>, real: bool) -> Result<Answer, Reason> {
+fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&Files>) -> Result<Answer, Reason> {
     let Input { job, map, draft, .. } = i;
     if !job.problems().is_empty() || job.place() == Place::OldPc || job.id() != draft.job_id || job.place() != draft.place {
         return Err(reason("request", "jobId", "invalid request or wrong job or place"));
@@ -229,7 +208,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     let mut deleted_places = Vec::new();
     let other_rows = match kind {
         JobKind::Add | JobKind::Edit | JobKind::Undo => {
-            files::check(i, &list, &before, &after, real)?;
+            files::check(i, &list, &before, &after)?;
             let brought = unread::check(i, &before, &after)?;
             deleted_places = unread::deleted_texts(i, (&before, parent), (&after, new))?;
             brought
@@ -237,7 +216,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         JobKind::Restore => OtherRows::new(),
         _ => {
             if kind == JobKind::Desk {
-                files::check(i, &list, &before, &after, real)?;
+                files::check(i, &list, &before, &after)?;
             }
             deleted_places = unread::whole_book((&before, parent), (&after, new))?;
             OtherRows::new()
@@ -280,9 +259,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     }
     // A book from outside carries the days of another computer, and a restore gives back days that were accepted once.
     if !matches!(kind, JobKind::Restore | JobKind::Import) {
-        if real {
-            own::days(i, &before, &after, &diff, &row_changes.changed)?;
-        }
+        own::days(i, &before, &after, &diff, &row_changes.changed)?;
         own::counters(i, &diff, &row_changes.changed)?;
     }
     let names: BTreeSet<_> = parent.files.keys().chain(new.files.keys()).collect();

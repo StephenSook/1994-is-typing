@@ -3,12 +3,12 @@
 The script's own first line says where it looks for its helpers. That place is made inside the container only.
 
 The old program is a stranger. It runs as our own user in a private folder, with limits on memory, programs and the size of a file.
-Our log stays outside that folder. Files come out through learn/fetch.py: no links, only normal files, with a limit on size and number.
+Our log stays outside that folder. Files come out through programs/_tools/fetch.py: no links, only normal files, with a limit on size and number.
 """
 import os, pathlib, re, shutil, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "learn"))
+sys.path.insert(0, str(HERE.parents[1] / "programs/_tools"))
 from fetch import Untrusted, fetch
 
 LOG = 8 << 20  # bytes of the log that we keep. A program can write without end

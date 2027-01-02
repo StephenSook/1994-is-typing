@@ -80,7 +80,6 @@ div.ask p { margin: 0 0 18px; }
 .sheet ul, .sheet ol { list-style: none; margin: 0; padding: 0; }
 
 /* Wide tables and pairs stand on end on a phone. */
-.sheet .learn { grid-template-columns: 1fr; }
 .sheet .proof thead { display: none; }
 .sheet .proof tr { display: grid; padding: 10px 16px; border-bottom: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
 .sheet .proof tbody th { padding: 0 0 2px; color: var(--ink); text-align: start; }

@@ -139,7 +139,6 @@ export default {
     windowProgram: "Oud programma",
     windowLine: "Wachtrij",
     windowFiles: "Winkelbestanden",
-    windowLearn: "Programma leren",
     windowProof: "Bewijs",
     howKnow: "Hoe weet je dat?",
     windowLimits: "Werkt niet als",

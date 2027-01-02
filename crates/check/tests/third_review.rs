@@ -1,5 +1,5 @@
 //! The inputs of the third review, one test for each of its findings about this crate. On the checker of that review every one
-//! of them failed. The findings about the learner are in crates/finder/tests/saved.rs, and the one about memos in crates/dbf.
+//! of them failed. The findings about a helper that is no longer in the product are left out, and the one about memos is in crates/dbf.
 mod saves;
 
 use check::{Answer, Input, Reason};

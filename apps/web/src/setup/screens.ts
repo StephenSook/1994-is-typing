@@ -1,6 +1,6 @@
 // One saved screen: is it an error that we know, and does it tell its keys?
 import type { Finding } from '../extras/fit/verdict';
-import type { Frame, Rules } from '../learn/rules';
+import type { Frame, Rules } from './rules';
 import { KEY } from './doctor';
 
 /** The letter tables of old computers, the most common first. */
@@ -38,7 +38,7 @@ export function screen(got: { lines: string[]; old: boolean }, rules: Rules): Fi
   const cells = cellsOf(got, rows, rules);
   if ('lacks' in cells) return [...out, { point: 'keys', when: 'odd', values: { what: cells.lacks } }];
   const { table, bytes } = cells;
-  const frame: Frame = { rows, cursor: [0, 0], cells: bytes.map((n) => n.toString(16).padStart(2, '0')).join(''), colours: '07'.repeat(rows * 80) };
+  const frame: Frame = { rows, cells: bytes.map((n) => n.toString(16).padStart(2, '0')).join('') };
   const keys = rules.ask('look', { frame, table }).keys;
   // The same old byte is another letter in another table. Then the key is named without its word.
   const what = [...new Set(keys.map((k) => (got.old && /[^ -~]/.test(k.word) ? k.key : `${k.key} ${k.word}`.trim())))].slice(0, 4).join(', ');
