@@ -134,11 +134,12 @@ test('without an entry only "Now" can be picked', async ({ page, shop }) => {
 });
 
 test('after a power cut the card tells how far the one entry of the question is', async ({ page, shop }) => {
-  await shop.set({ letter: 40 });
+  await shop.set({ letter: 400 });
   await page.goto('/');
   await page.locator('.ph [data-phase="matched"]').first().waitFor();
   await shop.button('Power').click();
   await shop.button('Cut it').click();
+  await shop.set({ letter: 40 });
   const card = page.getByRole('region', { name: 'Power' });
   await expect(card).toContainText('SAMPLE');
   await expect(card).not.toContainText('It is in the file.');
@@ -167,11 +168,11 @@ for (const [lang, width, height] of [['en', 1440, 900], ['ar', 1440, 900], ['de'
   test(`what is said about the power covers neither the form nor anything that can be pressed: ${lang} ${width}`, async ({ page, shop }) => {
     await page.setViewportSize({ width, height });
     await page.addInitScript((l) => localStorage.setItem('phone.language', l), lang);
-    await shop.set({ letter: 60 });
+    await shop.set({ letter: 400 });
     await page.goto('/');
     await page.locator('.ph [data-phase="matched"]').first().waitFor();
     await page.locator('[data-tape=power]').click();
-    await page.locator('.ask button').last().click();
+    await page.locator('.ask button + button').click();
     const said = page.locator('.cut-card, .cut-line');
     await said.waitFor();
     await page.locator('[data-tape=power]:enabled').waitFor();
@@ -239,7 +240,7 @@ for (const [lang, width, height] of [['en', 390, 844], ['hu', 320, 640], ['ar', 
   test(`on a phone the line about the power comes where the strip was pulled, and moves nothing: ${lang} ${width}`, async ({ page, shop }) => {
     await page.setViewportSize({ width, height });
     await page.addInitScript((l) => localStorage.setItem('phone.language', l), lang);
-    await shop.set({ letter: 250 });
+    await shop.set({ letter: 400 });
     await page.goto('/');
     await page.locator('.ph [data-phase="matched"]').first().waitFor();
     const strip = page.locator('.under-room [data-tape=power]');
@@ -247,7 +248,7 @@ for (const [lang, width, height] of [['en', 390, 844], ['hu', 320, 640], ['ar', 
     const places = () => page.locator('.ph :is(input, select, button)').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().top + scrollY)));
     const before = await places();
     await strip.click();
-    await page.locator('.ask button').last().click();
+    await page.locator('.ask button + button').click();
     const line = page.locator('.cut-line');
     await expect(line).toBeInViewport({ ratio: 1 });
     expect(await line.evaluate((el) => {
@@ -261,7 +262,7 @@ for (const [lang, width, height] of [['en', 390, 844], ['hu', 320, 640], ['ar', 
     await page.evaluate(() => { scrollTo(0, 0); });
     await page.locator('.bar [aria-haspopup]').last().click();
     await page.getByRole('menuitem').filter({ hasText: (await strip.textContent())! }).click();
-    await page.locator('.ask button').last().click();
+    await page.locator('.ask button + button').click();
     await expect(page.locator('.desk > .cut-line')).toBeInViewport({ ratio: 1 });
   });
 }

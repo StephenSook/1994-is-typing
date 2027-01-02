@@ -3,19 +3,21 @@ import { expect, test } from './shop.ts';
 test.use({ viewport: { width: 1280, height: 800 } });
 
 test('the power goes off for real, and the entry is typed again', async ({ page, shop }) => {
-  await shop.set({ letter: 40 });
+  // So slow that the entry is still being typed when the question could be read, also on a busy computer.
+  await shop.set({ letter: 400 });
   await page.goto('/');
   await expect(shop.answer).toContainText('is typing');
   await shop.button('Power').click();
   await shop.button('Cut it').click();
   await expect(shop.answer).toContainText('Power is off');
+  await shop.set({ letter: 40 });
   await expect(shop.answer).toContainText('Saved', { timeout: 15000 });
   expect((await shop.see()).jobs).toHaveLength(1);
 });
 
 test('nothing stays yellow while the power is off', async ({ page, shop }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await shop.set({ letter: 90, dark: true });
+  await shop.set({ letter: 400, dark: true });
   await page.goto('/');
   await page.locator('.thread-comes').waitFor({ state: 'attached' });
   await page.evaluate(() => {
