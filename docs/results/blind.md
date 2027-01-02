@@ -1,4 +1,4 @@
-The helper that drafted maps was tried, drafted 3 of 8, did not pass its review and is not part of the product.
+The helper that drafted maps was tried, did not pass its review and is not part of the product. Its page `docs/learner.md` is in the history of this repo.
 
 # A blind test of the learner
 
