@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,23 +32,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -75,8 +82,24 @@ private fun toneOf(say: Say) = when (say) {
 /** A code such as strange_screen is for us. Everything else is what the old program really said. */
 private val CODE = Regex("[a-z0-9_]+")
 
+/** One button of the answer. main = the next step, stop = it takes something away or types something again, key = what it does, if its words alone do not tell that. */
+private class Way(val label: String, val main: Boolean = false, val stop: Boolean = false, val ready: Boolean = true, val mark: ImageVector? = null, val key: String = "", val go: () -> Unit)
+
+/**
+ * The ways on from an answer. steps: the lowest one first, so that one more comes above and moves nothing. null keeps a place empty. start and end stand in the quiet row under them.
+ * asks: the words that have to be read first.
+ */
+private class Ways(val steps: List<Way?>, val start: Way? = null, val end: Way? = null, val asks: @Composable () -> Unit = { })
+
+/**
+ * The answer in its two parts. The words grow and shrink by themselves while the person looks. So the buttons stand under them at the foot of the
+ * screen, each in a place of its own, and nothing that comes by itself moves one of them.
+ */
+class Answer(val words: @Composable () -> Unit, val buttons: @Composable () -> Unit)
+
+/** scrolls = the words have a part of the screen of their own. Otherwise they are a part of a page that scrolls. */
 @Composable
-fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Boolean, onGo: (Page) -> Unit) {
+fun answerOf(now: Now, entry: Mine, told: Told, scrolls: Boolean, onGo: (Page) -> Unit): Answer {
     val look = LocalLook.current
     val words = LocalWords.current
     val phone = LocalParts.current.phone
@@ -85,80 +108,113 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
     val (ground, ink) = when (tone) { Tone.Good -> look.okSoft to look.text; Tone.Warn -> look.warnSoft to look.warn; Tone.Stop -> look.stopSoft to look.stop; Tone.Plain -> look.paper to look.text }
     val feel = LocalHapticFeedback.current
     LaunchedEffect(say) { if (say == Say.Saved) feel.performHapticFeedback(HapticFeedbackType.Confirm) else if (say == Say.Refused) feel.performHapticFeedback(HapticFeedbackType.Reject) }
+    var open by rememberSaveable(entry.id) { mutableStateOf(false) }
+    val receipt = if (say == Say.Saved) now.receipt(entry.id)?.takeIf { checksIn(it) } else null
+    val ways = waysOf(now, entry, told, onGo).let { w -> if (receipt == null || w.start != null) w else Ways(w.steps, Way(words.t(R.string.receipt), mark = if (open) Marks.up else Marks.down) { open = !open }, w.end, w.asks) }
+    return Answer(words = {
+        Column(Modifier.fillMaxWidth().testTag("answer")) {
+            if (tone == Tone.Plain) Line()
+            Column(Modifier.fillMaxWidth().background(ground).then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier).sideSpace().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+                // This stays while its words change, so a screen reader says each change once.
+                Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                    when (say) {
+                        Say.Waiting -> Slips((told.status.position ?: 1) - 1)
+                        Say.WaitingOnPhone, Say.Offline -> Mark(Marks.noSignal, 28.dp, ink)
+                        Say.Refused, Say.Dropped -> Mark(Marks.cross, 26.dp, ink)
+                        Say.Saved, Say.ReadBack -> Mark(Marks.tick, 40.dp, look.ok)
+                        else -> Unit
+                    }
+                    if (say == Say.Typing) Bubble(told.title)
+                    else Column(Modifier.weight(1f)) {
+                        Say(told.title, Type.answer, colour = ink)
+                        told.more?.let { Say(it, Type.label, Modifier.padding(top = 2.dp), if (tone == Tone.Plain || tone == Tone.Good) look.muted else look.text) }
+                        told.line?.let { Say(it, Type.label, Modifier.padding(top = 2.dp).testTag("line"), look.muted) }
+                    }
+                }
+                if (say == Say.Typing) told.more?.let { Say(it, Type.label, colour = look.muted) }
+                if (say == Say.Checking || say == Say.Refreshing) Reading()
+                if (say == Say.WaitingOnPhone) Battery()
+                if (say == Say.Refused) now.reason(entry.id)?.takeIf { !CODE.matches(it) }?.let { reason ->
+                    Box(Modifier.background(Color.Black).padding(horizontal = 12.dp, vertical = 9.dp)) { PixelText(reason, Color.White, cell = if (reason.length > 22) 8 else 12) }
+                }
+                if (open) receipt?.let { Proof(it, phone.seen(it), entry) }
+                if (say == Say.Unsure && entry.noted != null) Say(words.t(R.string.noted), Type.label)
+                phone.trouble?.let { Say(words.t(sayOf(it)), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop) }
+                ways.asks()
+            }
+        }
+    }, buttons = { Buttons(ways, ground) })
+}
 
-    Column(Modifier.fillMaxWidth().testTag("answer")) {
-        if (tone == Tone.Plain) Line()
-        Column(Modifier.fillMaxWidth().background(ground).then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier).footSpace().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
-            // This stays while its words change, so a screen reader says each change once.
-            Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                when (say) {
-                    Say.Waiting -> Slips((told.status.position ?: 1) - 1)
-                    Say.WaitingOnPhone, Say.Offline -> Mark(Marks.noSignal, 28.dp, ink)
-                    Say.Refused, Say.Dropped -> Mark(Marks.cross, 26.dp, ink)
-                    Say.Saved, Say.ReadBack -> Mark(Marks.tick, 40.dp, look.ok)
-                    else -> Unit
+/**
+ * The place of every button is the same in every state. The words of all that can stand in a place keep it as high as the highest of them. Each button is
+ * known by its words: when another one takes its place, a finger that is still down was on a button that is gone, and it does nothing.
+ */
+@Composable
+private fun Buttons(ways: Ways, ground: Color) {
+    val words = LocalWords.current
+    // A phone on its side has room beside a button and none over it.
+    val across = if (LocalConfiguration.current.screenHeightDp < 480) 2 else 1
+    Column(Modifier.fillMaxWidth().background(ground).testTag("answer").footSpace().padding(start = 20.dp, end = 20.dp, bottom = 4.dp)) {
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+            val rows = ways.steps.withIndex().chunked(across)
+            for (row in rows.reversed()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.Bottom) {
+                for ((place, way) in row) Box(Modifier.weight(1f), Alignment.BottomCenter) {
+                    if (place == 0) for (id in FIRST) Keeps { Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp)) { Say(words.t(id), Type.button, centred = true) } }
+                    if (way != null) key(way.label, way.key) {
+                        if (way.main) MainButton(way.label, enabled = way.ready, onClick = way.go)
+                        else SecondButton(way.label, Modifier.fillMaxWidth(), way.ready, if (way.stop) LocalLook.current.stop else LocalLook.current.text, way.go)
+                    }
                 }
-                if (say == Say.Typing) Bubble(told.title)
-                else Column(Modifier.weight(1f)) {
-                    Say(told.title, Type.answer, colour = ink)
-                    told.more?.let { Say(it, Type.label, Modifier.padding(top = 2.dp), if (tone == Tone.Plain || tone == Tone.Good) look.muted else look.text) }
-                    told.line?.let { Say(it, Type.label, Modifier.padding(top = 2.dp).testTag("line"), look.muted) }
-                }
+                if (row.size < across) Spacer(Modifier.weight(1f))
             }
-            if (say == Say.Typing) told.more?.let { Say(it, Type.label, colour = look.muted) }
-            if (say == Say.Checking || say == Say.Refreshing) Reading()
-            if (say == Say.WaitingOnPhone) Battery()
-            if (say == Say.Refused) now.reason(entry.id)?.takeIf { !CODE.matches(it) }?.let { reason ->
-                Box(Modifier.background(Color.Black).padding(horizontal = 12.dp, vertical = 9.dp)) { PixelText(reason, Color.White, cell = if (reason.length > 22) 8 else 12) }
+        }
+        // Under a phone without a button in it the row is kept too, because one can come by itself.
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            for ((way, all) in listOf(ways.start to START, ways.end to END)) Box(Modifier.weight(1f), if (way === ways.start) Alignment.CenterStart else Alignment.CenterEnd) {
+                for (id in all) Keeps { QuietWords(words.t(id)) }
+                if (way != null) key(way.label) { QuietButton(way.label, mark = way.mark, enabled = way.ready, onClick = way.go) }
             }
-            if (say == Say.Saved) now.receipt(entry.id)?.let { Proof(it, phone.seen(it), entry) }
-            if (say == Say.Unsure && entry.noted != null) Say(words.t(R.string.noted), Type.label)
-            phone.trouble?.let { Say(words.t(sayOf(it)), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop) }
-            Next(now, entry, told, onGo)
         }
     }
 }
+/** What can stand in the lowest place, and on each side of the quiet row. */
+private val FIRST = listOf(R.string.buttonAnother, R.string.buttonChange, R.string.buttonNewShop)
+private val START = listOf(R.string.receipt, R.string.windowProgram)
+private val END = listOf(R.string.buttonUndo, R.string.buttonDelete, R.string.buttonThrowAway)
+/** It keeps its room, and nobody sees, hears or touches it. */
+@Composable private fun Keeps(content: @Composable () -> Unit) = Box(Modifier.alpha(0f).clearAndSetSemantics { }) { content() }
 
 @Composable
-private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
+private fun waysOf(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit): Ways {
     val words = LocalWords.current
     val phone = LocalParts.current.phone
-    val another = words.t(R.string.buttonAnother)
-    if (entry.held) return Held(now, entry)
-    if (told.over && told.say !in setOf(Say.Saved, Say.Undone, Say.ReadBack)) return Left(now, entry, told)
-    if (phone.preparing || phone.takingBack || phone.preview != null) return Undo()
-    phone.theirs?.let { return Compare(entry, it) }
-    // The shop did not answer three times in a row. The same number asks again.
-    if (told.silent && told.asks && told.say != Say.Unsure) MainButton(words.t(R.string.buttonRetry)) { phone.ask(entry) }
-    when (told.say) {
-        Say.Saved, Say.Undone, Say.ReadBack -> {
-            MainButton(another, onClick = phone::another)
-            if (phone.mayUndo(entry)) QuietButton(words.t(R.string.buttonUndo)) { phone.askUndo(entry) }
-        }
-        Say.Typing -> Unit
-        Say.Refused, Say.Dropped -> if (entry.mayChange) MainButton(words.t(R.string.buttonChange)) { phone.changeIt(entry) } else MainButton(another, onClick = phone::another)
-        Say.SetAside -> if (phone.mayDouble) Twice(entry) else if (entry.mayChange) MainButton(words.t(R.string.buttonRetry), enabled = canRead("again ${entry.id}")) { phone.tryAgain(entry) } else MainButton(another, onClick = phone::another)
-        Say.Conflict -> if (entry.row == null) MainButton(another, onClick = phone::another) else Pair { side ->
-            SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
-            MainButton(words.t(R.string.buttonMine), side) { phone.askMine(entry) }
-        }
-        Say.Unsure -> if (phone.mayDouble) Twice(entry) else if (told.asks) Pair { side ->
-            SecondButton(another, side, onClick = phone::another)
+    fun another(main: Boolean = false) = Way(words.t(R.string.buttonAnother), main, go = phone::another)
+    if (entry.held) return held(now, entry)
+    if (told.over && told.say !in setOf(Say.Saved, Say.Undone, Say.ReadBack)) return left(entry, told)
+    if (phone.preparing || phone.takingBack || phone.preview != null) return undo()
+    phone.theirs?.let { return compare(entry, it) }
+    if (phone.mayDouble && (told.say == Say.SetAside || told.say == Say.Unsure)) return twice(entry)
+    val end = if (phone.mayUndo(entry, now)) Way(words.t(R.string.buttonUndo)) { phone.askUndo(entry) } else null
+    val start = if (told.say == Say.Unsure && now.screen != null) Way(words.t(R.string.windowProgram)) { onGo(Page.Glass) } else null
+    val steps = when (told.say) {
+        Say.Saved, Say.Undone, Say.ReadBack -> listOf(another(main = true))
+        Say.Typing -> listOf(null)
+        Say.Refused, Say.Dropped -> listOf(if (entry.mayChange) Way(words.t(R.string.buttonChange), main = true) { phone.changeIt(entry) } else another(main = true))
+        Say.SetAside -> if (entry.mayChange) listOf(another(), Way(words.t(R.string.buttonRetry), main = true, ready = canRead("again ${entry.id}"), key = "again") { phone.tryAgain(entry) }) else listOf(another(main = true))
+        Say.Conflict -> if (entry.row == null) listOf(another(main = true)) else listOf(Way(words.t(R.string.buttonTheirs), go = phone::another), Way(words.t(R.string.buttonMine), main = true) { phone.askMine(entry) })
+        Say.Unsure -> when {
             // The same number asks again. A new one could type the entry twice.
-            MainButton(words.t(R.string.buttonRetry), side) { phone.ask(entry) }
-        } else Pair { side ->
-            if (entry.noted == null) {
-                SecondButton(words.t(R.string.buttonMissing), side) { phone.note(entry, "missing") }
-                SecondButton(words.t(R.string.buttonThere), side) { phone.note(entry, "there") }
-            } else {
-                SecondButton(another, side, onClick = phone::another)
-                if (entry.noted == "missing" && entry.mayChange) SecondButton(words.t(R.string.buttonRetry), side, canRead("again ${entry.id}")) { phone.tryAgain(entry) }
-            }
+            told.asks -> listOf(another(), Way(words.t(R.string.buttonRetry), main = true) { phone.ask(entry) })
+            entry.noted == null -> listOf(Way(words.t(R.string.buttonMissing)) { phone.note(entry, "missing") }, Way(words.t(R.string.buttonThere)) { phone.note(entry, "there") })
+            entry.noted == "missing" && entry.mayChange -> listOf(another(), Way(words.t(R.string.buttonRetry), ready = canRead("again ${entry.id}"), key = "again") { phone.tryAgain(entry) })
+            else -> listOf(another())
         }
         // The old screen shows what the person can compare. Everything else only waits.
-        else -> SecondButton(another, Modifier.fillMaxWidth(), onClick = phone::another)
+        else -> listOf(another())
     }
-    if (told.say == Say.Unsure && now.screen != null) QuietButton(words.t(R.string.windowProgram)) { onGo(Page.Glass) }
+    // The shop did not answer three times in a row. The same number asks again.
+    return Ways(if (told.silent && told.asks && told.say != Say.Unsure) steps + Way(words.t(R.string.buttonRetry), main = true) { phone.ask(entry) } else steps, start, end)
 }
 
 /**
@@ -166,55 +222,71 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
  * go into the next shop, and the person can delete it. A record of that shop cannot be changed any more.
  */
 @Composable
-private fun Left(now: Now, entry: Mine, told: Told) {
+private fun left(entry: Mine, told: Told): Ways {
     val words = LocalWords.current
     val phone = LocalParts.current.phone
     var asked by rememberSaveable(entry.id) { mutableStateOf(false) }
-    if (asked) {
-        Say(words.t(when (told.say) { Say.Refused, Say.Conflict -> R.string.goesRefused; Say.Dropped -> R.string.leaveUnsent; else -> R.string.goesUnknown }, 1), Type.label)
-        return Pair { side ->
-            SecondButton(words.t(R.string.buttonKeep), side) { asked = false }
-            SecondButton(words.t(R.string.buttonThrowAway), side, canRead("throw ${entry.id}"), LocalLook.current.stop) { phone.throwAway(entry) }
-        }
-    }
+    if (asked) return Ways(listOf(
+        Way(words.t(R.string.buttonKeep)) { asked = false },
+        Way(words.t(R.string.buttonThrowAway), stop = true, ready = canRead("throw ${entry.id}")) { phone.throwAway(entry) },
+    )) { Say(words.t(when (told.say) { Say.Refused, Say.Conflict -> R.string.goesRefused; Say.Dropped -> R.string.leaveUnsent; else -> R.string.goesUnknown }, 1), Type.label) }
     val open = told.say == Say.Unsure || told.say == Say.SetAside
-    if (told.ended && (open || told.say == Say.Dropped)) Again(now)
-    if (entry.kind == JobKind.Add && open) SecondButton(words.t(R.string.buttonNewShop), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
-    else if (entry.kind == JobKind.Add && (told.say == Say.Refused || told.say == Say.Dropped)) SecondButton(words.t(R.string.buttonChange), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
-    else SecondButton(words.t(R.string.buttonAnother), Modifier.fillMaxWidth(), onClick = phone::another)
-    QuietButton(words.t(R.string.buttonThrowAway)) { asked = true }
+    val further = told.ended && (open || told.say == Say.Dropped)
+    val goes = phone.wouldLose
+    if (further && goes != null) return lose(goes)
+    val first = when {
+        entry.kind == JobKind.Add && open -> Way(words.t(R.string.buttonNewShop)) { phone.changeIt(entry) }
+        entry.kind == JobKind.Add && (told.say == Say.Refused || told.say == Say.Dropped) -> Way(words.t(R.string.buttonChange)) { phone.changeIt(entry) }
+        else -> Way(words.t(R.string.buttonAnother), go = phone::another)
+    }
+    // Without a count of what goes nothing may go. The tap says so.
+    return Ways(listOfNotNull(first, if (further) Way(words.t(R.string.buttonReload), main = true, go = phone::openShop) else null), end = Way(words.t(R.string.buttonThrowAway)) { asked = true })
+}
+/** What goes with the shop is said first, and it is asked for once more. */
+@Composable
+private fun lose(goes: Leaving): Ways {
+    val words = LocalWords.current
+    val phone = LocalParts.current.phone
+    val ripe = canRead(goes)
+    return Ways(listOfNotNull(
+        Way(words.t(R.string.buttonKeep)) { phone.wouldLose = null },
+        Way(words.t(R.string.buttonDelete), stop = true, ready = ripe) { phone.lose(goes, taking = false) },
+        if (goes.writing == Writing.Words) Way(words.t(R.string.keepDraft), main = true, ready = ripe) { phone.lose(goes, taking = true) } else null,
+    )) { Losing(goes) }
 }
 
 /** What the other person wrote beside what this one wrote. Only then can the person say that theirs counts. */
 @Composable
-private fun Compare(entry: Mine, theirs: RecordRow) {
+private fun compare(entry: Mine, theirs: RecordRow): Ways {
     val words = LocalWords.current
     val look = LocalLook.current
     val phone = LocalParts.current.phone
     val names = remember(words) { words.inWords(phone.form).fields.associate { it.key to it.label } }
-    for (box in phone.compared(entry, theirs)) Column(Modifier.fillMaxWidth().testTag("both-${box.field.key}").semantics(mergeDescendants = true) { }, Arrangement.spacedBy(2.dp)) {
-        Say(names[box.field.key] ?: box.field.label, Type.button)
-        for ((label, text) in listOfNotNull(R.string.found to box.theirs, box.mine?.let { R.string.yours to it })) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-            Say(words.t(label), Type.label, Modifier.weight(1f), look.muted)
-            Say(if (text.isEmpty()) "-" else isolate(text), Type.label, Modifier.weight(2f))
+    return Ways(listOf(
+        Way(words.t(R.string.buttonTheirs), go = phone::another),
+        Way(words.t(R.string.buttonMine), main = true, ready = canRead("mine ${entry.id} ${theirs.hash}"), key = theirs.hash) { phone.keepMine(entry, theirs) },
+    )) {
+        for (box in phone.compared(entry, theirs)) Column(Modifier.fillMaxWidth().testTag("both-${box.field.key}").semantics(mergeDescendants = true) { }, Arrangement.spacedBy(2.dp)) {
+            Say(names[box.field.key] ?: box.field.label, Type.button)
+            for ((label, text) in listOfNotNull(R.string.found to box.theirs, box.mine?.let { R.string.yours to it })) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                Say(words.t(label), Type.label, Modifier.weight(1f), look.muted)
+                Say(if (text.isEmpty()) "-" else isolate(text), Type.label, Modifier.weight(2f))
+            }
         }
-    }
-    Pair { side ->
-        SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
-        MainButton(words.t(R.string.buttonMine), side, canRead("mine ${entry.id} ${theirs.hash}")) { phone.keepMine(entry, theirs) }
     }
 }
 
 /** The shop has the number of this entry, and nobody knows whether its words are in the book. So a second one is only made after this question. */
 @Composable
-private fun Twice(entry: Mine) {
+private fun twice(entry: Mine): Ways {
     val words = LocalWords.current
     val phone = LocalParts.current.phone
-    Say(words.t(R.string.twiceAsk), Type.button)
-    Say(words.t(R.string.twiceHint), Type.label)
-    Pair { side ->
-        SecondButton(words.t(R.string.buttonKeep), side) { phone.mayDouble = false }
-        SecondButton(words.t(R.string.buttonTwice), side, canRead("twice ${entry.id}"), colour = LocalLook.current.stop) { phone.typeTwice(entry) }
+    return Ways(listOf(
+        Way(words.t(R.string.buttonKeep)) { phone.mayDouble = false },
+        Way(words.t(R.string.buttonTwice), stop = true, ready = canRead("twice ${entry.id}")) { phone.typeTwice(entry) },
+    )) {
+        Say(words.t(R.string.twiceAsk), Type.button)
+        Say(words.t(R.string.twiceHint), Type.label)
     }
 }
 
@@ -222,22 +294,18 @@ internal fun sayOf(trouble: Trouble) = when (trouble) { Trouble.Full -> R.string
 
 /** An entry that the person did not want to send to the shop of somebody else. It stays until they send it or throw it away. */
 @Composable
-private fun Held(now: Now, entry: Mine) {
+private fun held(now: Now, entry: Mine): Ways {
     val words = LocalWords.current
     val phone = LocalParts.current.phone
     var asked by rememberSaveable(entry.id) { mutableStateOf(false) }
-    if (asked) {
-        Say(words.t(R.string.leaveUnsent, 1), Type.label)
-        return Pair { side ->
-            SecondButton(words.t(R.string.buttonKeep), side) { asked = false }
-            SecondButton(words.t(R.string.buttonDelete), side, canRead("throw ${entry.id}"), LocalLook.current.stop) { phone.throwAway(entry) }
-        }
-    }
-    MainButton(words.t(R.string.buttonAnother), onClick = phone::another)
-    Pair { side ->
-        SecondButton(words.t(R.string.buttonDelete), side, colour = LocalLook.current.stop) { asked = true }
-        if (now.shop && now.link != Link.Ended) SecondButton(words.t(R.string.buttonNewShop), side) { phone.sendHeld(entry) }
-    }
+    if (asked) return Ways(listOf(
+        Way(words.t(R.string.buttonKeep)) { asked = false },
+        Way(words.t(R.string.buttonDelete), stop = true, ready = canRead("throw ${entry.id}")) { phone.throwAway(entry) },
+    )) { Say(words.t(R.string.leaveUnsent, 1), Type.label) }
+    return Ways(listOfNotNull(
+        Way(words.t(R.string.buttonAnother), main = true, go = phone::another),
+        if (now.shop && now.link != Link.Ended) Way(words.t(R.string.buttonNewShop)) { phone.sendHeld(entry) } else null,
+    ), end = Way(words.t(R.string.buttonDelete)) { asked = true })
 }
 
 /** The way on after the end of a shop. What goes with it is said first, and it is asked for once more when that is something. */
@@ -250,15 +318,21 @@ fun Again(now: Now) {
         // Without a count nothing may go. The tap says so.
         return MainButton(words.t(R.string.buttonReload), onClick = phone::openShop)
     }
-    Say(words.t(R.string.goesAsk), Type.button)
-    // The words of a new entry can go into the next shop. A change of a record cannot, the record stays where it is.
+    Losing(goes)
     val ripe = canRead(goes)
-    for (line in words.goes(goes, draft = goes.writing == Writing.Change)) Say(line, Type.label)
     if (goes.writing == Writing.Words) MainButton(words.t(R.string.keepDraft), enabled = ripe) { phone.lose(goes, taking = true) }
     Pair { side ->
         SecondButton(words.t(R.string.buttonKeep), side) { phone.wouldLose = null }
         SecondButton(words.t(R.string.buttonDelete), side, ripe, LocalLook.current.stop) { phone.lose(goes, taking = false) }
     }
+}
+
+@Composable
+private fun Losing(goes: Leaving) {
+    val words = LocalWords.current
+    Say(words.t(R.string.goesAsk), Type.button)
+    // The words of a new entry can go into the next shop. A change of a record cannot, the record stays where it is.
+    for (line in words.goes(goes, draft = goes.writing == Writing.Change)) Say(line, Type.label)
 }
 
 /** The blue bubble of the old program, in its own letters. */
@@ -417,12 +491,14 @@ private fun OneLine(text: String, colour: Color = LocalLook.current.muted, waits
 
 // ---------- what stands behind Saved ----------
 
+/** Is there anything behind Saved to show? */
+private fun checksIn(r: ReceiptView) = r.fields.isNotEmpty() || checksOf(r).rowsRight != null
+
 /** The checks that the receipt carries, its boxes, and the way to the page about the checks. Closed until somebody wants to know. */
 @Composable
 private fun Proof(r: ReceiptView, seen: ReceiptView, entry: Mine) {
     val look = LocalLook.current
     val words = LocalWords.current
-    var open by rememberSaveable { mutableStateOf(false) }
     val c = remember(r) { checksOf(r) }
     val checks = buildList {
         if (r.fields.isNotEmpty()) {
@@ -431,9 +507,6 @@ private fun Proof(r: ReceiptView, seen: ReceiptView, entry: Mine) {
         }
         c.rowsRight?.let { add(it to words.t(R.string.checkRows)) }
     }
-    if (checks.isEmpty()) return
-    QuietButton(words.t(R.string.receipt), Modifier.padding(start = 0.dp), mark = if (open) Marks.up else Marks.down) { open = !open }
-    if (!open) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((right, text) in checks) Row(Modifier.semantics(mergeDescendants = true) { }, Arrangement.spacedBy(10.dp)) {
             Mark(if (right) Marks.tick else Marks.cross, 20.dp, if (right) look.ok else look.stop, if (right) null else words.t(R.string.failed))
@@ -478,21 +551,16 @@ private fun Fact(label: String, right: Boolean?, value: @Composable () -> Unit) 
 
 /** Takes one entry back. First a machine finds out what would go, and the person can say no at once. Then it shows that, from the shop's own answer. */
 @Composable
-private fun Undo() {
+private fun undo(): Ways {
     val words = LocalWords.current
     val phone = LocalParts.current.phone
     val preview = phone.preview
-    if (preview == null) {
-        Say(words.t(R.string.moment), Type.button, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        // After the yes nobody can keep it any more.
-        if (phone.preparing) SecondButton(words.t(R.string.buttonKeep), Modifier.fillMaxWidth(), onClick = phone::keepIt)
-        return
-    }
-    Say(words.t(R.string.undoAsk), Type.button)
-    for (row in preview.gone) Say(wordsOf(row, phone.fields.map { it.key }).joinToString(", ") { isolate(it) }, Type.value)
-    if (preview.laterJobs > 0) Say(words.n(R.plurals.undoLater, preview.laterJobs.toLong()), Type.label)
-    Pair { side ->
-        SecondButton(words.t(R.string.buttonKeep), side, onClick = phone::keepIt)
-        SecondButton(words.t(R.string.buttonUndo), side, canRead("undo ${preview.previewId}"), LocalLook.current.stop) { phone.undo(preview) }
+    val keep = Way(words.t(R.string.buttonKeep), go = phone::keepIt)
+    // After the yes nobody can keep it any more.
+    if (preview == null) return Ways(if (phone.preparing) listOf(keep) else emptyList()) { Say(words.t(R.string.moment), Type.button, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+    return Ways(listOf(keep, Way(words.t(R.string.buttonUndo), stop = true, ready = canRead("undo ${preview.previewId}")) { phone.undo(preview) })) {
+        Say(words.t(R.string.undoAsk), Type.button)
+        for (row in preview.gone) Say(wordsOf(row, phone.fields.map { it.key }).joinToString(", ") { isolate(it) }, Type.value)
+        if (preview.laterJobs > 0) Say(words.n(R.plurals.undoLater, preview.laterJobs.toLong()), Type.label)
     }
 }

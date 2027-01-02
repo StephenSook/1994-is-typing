@@ -525,7 +525,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     fun seen(receipt: ReceiptView) = receipt.copy(fields = receipt.fields.filter { box -> fields.any { it.key == box.key } })
     fun note(entry: Mine, noted: String) { about { it.note(entry, noted) } }
     /** Only an entry that was added can be taken back. A change has an old record under it. */
-    fun mayUndo(entry: Mine) = entry.kind == JobKind.Add && line.news.value.said(entry.id).let { it.status.say == Say.Saved && it.before == null && !it.status.offline }
+    fun mayUndo(entry: Mine, now: Now = line.news.value) = entry.kind == JobKind.Add && now.said(entry.id).let { it.status.say == Say.Saved && it.before == null && !it.status.offline }
     /** First what would go. A second tap while it waits changes nothing. */
     fun askUndo(entry: Mine) {
         if (shown != entry.id || !mayUndo(entry) || preparing || preview != null || takingBack) return

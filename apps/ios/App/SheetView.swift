@@ -9,11 +9,14 @@ struct SheetView: View {
   @FocusState private var box: String?
   @State private var more = false
   @State private var proof = false
+  /// The entry of which the person is asked whether it may go.
+  @State private var throwing: String?
   @Environment(\.verticalSizeClass) private var height
   private var entry: Entry? { form.entry }
-  /// With very large letters there is no room for three parts at once. Then the old screen, the answer and the boxes are one long page.
+  /// With very large letters and on a phone on its side there is no room for three parts at once. Then the old screen, the answer and the boxes are
+  /// one long page, and only the buttons stay at the foot.
   @Environment(\.dynamicTypeSize) private var letters
-  private var onePage: Bool { letters.isAccessibilitySize }
+  private var onePage: Bool { letters.isAccessibilitySize || height == .compact }
   /// The place of the old screen comes and goes only with something that the person did. So no picture pushes what a finger is on the way to.
   @State private var place: Bool
   /// The height that the line over Save had. Its place stays when the line goes by itself, so that the last boxes do not slip.
@@ -31,7 +34,7 @@ struct SheetView: View {
           VStack(spacing: 0) {
             if onePage {
               strip
-              if entry != nil { foot }
+              if let entry { answer(entry, .words) }
             }
             header
             if let mark = station.joinedMark {
@@ -48,9 +51,9 @@ struct SheetView: View {
         .onChange(of: station.boxNow?.key) { _, key in if entry != nil, !onePage, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
       }
     }
-    .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil, box != nil { keys } else if entry == nil || !onePage { foot } }
+    .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil, box != nil { keys } else { foot } }
     .onChange(of: form.asks) { reveal(form.ask) }
-    .onChange(of: form.shown) { box = nil; more = false; proof = false; kept = 0; place = station.awaitsScreen }
+    .onChange(of: form.shown) { box = nil; more = false; proof = false; throwing = nil; kept = 0; place = station.awaitsScreen }
     .onChange(of: box) { place = station.awaitsScreen }
     .onChange(of: station.shop?.shopId) { place = station.awaitsScreen }
     // A shop that was over goes on only because the person opened it again.
@@ -136,8 +139,9 @@ struct SheetView: View {
 
   // MARK: The foot
 
+  private func answer(_ entry: Entry, _ part: AnswerView.Part) -> some View { AnswerView(entry: entry, station: station, form: form, part: part, proof: $proof, throwing: $throwing) }
   @ViewBuilder private var foot: some View {
-    if let entry { AnswerView(entry: entry, station: station, form: form, proof: $proof) } else {
+    if let entry { answer(entry, onePage ? .steps : .all) } else {
       VStack(spacing: 0) {
         ZStack(alignment: .bottom) {
           Color.clear.frame(height: kept)

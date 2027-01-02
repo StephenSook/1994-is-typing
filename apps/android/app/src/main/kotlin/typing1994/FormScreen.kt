@@ -161,26 +161,35 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit) {
                 SentRow(f, form, value, now.phases(entry.id)[f.key], if (lit == f.key) now.typed.orEmpty() else null, writtenAs(now, entry, f.key))
             }
         }
+        val answer = if (entry != null && told != null) answerOf(now, entry, told, scrolls = !loose, onGo) else null
         val foot: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth()) { if (!loose && entry == null && scroll.canScrollForward) Line(); if (entry != null && told != null) Answer(now, entry, told, fields, scrolls = !loose, onGo) else SaveFoot(now, form) }
+            Column(Modifier.fillMaxWidth()) { if (!loose && entry == null && scroll.canScrollForward) Line(); answer?.words?.invoke() ?: SaveFoot(now, form) }
         }
         Column(Modifier.fillMaxSize()) {
             // It opens when 1994 starts to type and closes when it is done.
             if (screen != null) AnimatedVisibility(glass, enter = expandVertically(), exit = shrinkVertically()) { Column(Modifier.fillMaxWidth().background(Color.Black).windowInsetsPadding(WindowInsets.statusBars)) { GlassStrip(screen, lit?.let { key -> fields.find { it.key == key }?.box?.at }, if (tall < 700.dp) 6 else 9) { onGo(Page.Glass) } } }
             if (!glass) Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).fillMaxWidth())
-            if (loose) Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) { head(); rows(); Spacer(Modifier.height(24.dp)); foot() }
+            // Under a short form the words of the answer stand at the foot too, right above their buttons.
+            if (loose) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = if (answer == null) 0.dp else maxHeight), Arrangement.SpaceBetween) {
+                    Column(Modifier.padding(bottom = 24.dp)) { head(); rows() }
+                    foot()
+                }
+            }
             else {
                 head()
                 Line()
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) { rows() }
-                Box(Modifier.heightIn(max = tall * 0.72f)) { foot() }
+                Box(Modifier.heightIn(max = tall * (if (answer == null) 0.72f else 0.5f))) { foot() }
             }
+            answer?.buttons?.invoke()
         }
     }
 }
 
 @Composable fun Line(colour: Color = LocalLook.current.line) = Box(Modifier.fillMaxWidth().height(1.dp).background(colour))
 
+@Composable fun Modifier.sideSpace() = windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
 /** The space that the foot of a screen keeps from the keyboard and the bar of the phone. */
 @Composable fun Modifier.footSpace() = windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))
 

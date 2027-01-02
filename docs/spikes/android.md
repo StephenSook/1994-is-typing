@@ -195,6 +195,10 @@ Two more walks come from an independent reviewer, with a shop and a judge of the
 
 A tap lands where the finger saw the box, so nothing that comes by itself may move one. The place of the small old screen beside the name of the form stands there dark before the first picture. Without it the sign for the camera slid to the side, and a tap for it could open the old screen. The line over Save keeps its place when it goes, and a box behind "More" stays when what was wrong in it is right again. `PlaceTest` holds the picture back and compares the places, also on a narrow phone and from right to left.
 
+### No button moves by itself
+
+Tests on GitHub pressed "Add another" where "Receipt" had stood: the full answer came, the panel grew by "Undo" and a line, and everything above it went up. So the buttons of an answer stand at the foot in places that are kept from the first moment: the big ones, then one quiet row with "Receipt" at its start and "Undo" or "Delete" at its end. The words are in the part above, which can be moved by hand when they are long. A finger that went down before the buttons changed presses nothing. `PlacesTest` holds the places before and after every change between all pairs of states, in large letters, long words and from right to left.
+
 ### A question is read first
 
 A question after which something is typed again, put back or deleted takes no answer before it was read for one second. Only pictures that were really drawn count, and a gap between two counts for at most 50 ms, so the second does not go by while the app stands still. The button is switched off until then: a tap that comes early, or a finger that went down early and stays, does nothing. Before this, such a tap answered at once. `ReadFirstTest` holds the clock and `ReadFirstFormTest` the early touches. That the time of the pictures on a real phone jumps over a pause as the test does was not looked at.

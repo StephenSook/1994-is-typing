@@ -562,7 +562,7 @@ class HeldTest {
     @get:Rule(order = 0) val shop = TestShop(net = "down")
     @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
     private val now get() = shop.parts.line.news.value
-    private fun tap(id: Int) = rule.onNodeWithText(rule.activity.getString(id)).performScrollTo().performClick()
+    private fun tap(id: Int) = rule.onNodeWithText(rule.activity.getString(id)).assertIsDisplayed().performClick()
 
     private fun refused() {
         for ((key, value) in mapOf("name" to WHO) + NEEDED) rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-$key"))).performScrollTo().performTextReplacement(value)
