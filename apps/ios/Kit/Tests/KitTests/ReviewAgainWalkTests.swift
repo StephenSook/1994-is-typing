@@ -208,7 +208,7 @@ import Testing
     let mild = status == 403 && ["read_job", "find_records", "door"].contains(path)
     if mild { no = n; confirms = []; saw("403 counts") }
     if status == 409, String(decoding: data, as: UTF8.self).contains("not_saved") { strong([path == "preview_undo" ? text("target_job_id") : previews[text("preview_id")] ?? ""]) }
-    if path == "read_job" { heardAnswer(text("job_id"), answer, asked, date, isNull) } else if let answer { heardHint(answer) }
+    if path == "read_job" { heardAnswer(text("job_id"), answer, asked, date, isNull) } else if let answer { heardHint(answer, asked) }
     return (data, status)
   }
   private func secret(_ shop: Place) -> String { "SEC-\(shop.id.prefix(4).uppercased())-r\(shop.rights)-" }
@@ -319,14 +319,18 @@ import Testing
     known[job.id] = one
     if job.kind == .undo, job.state == .saved, job.stateVersion > ops[job.id] ?? 0 { ops[job.id] = job.stateVersion; if let target = job.targetJobId { strong([target]) } }
   }
-  private func heardHint(_ answer: JobAnswer) { raise(answer.rightsVersion); hint(answer.job, answer.job.reason) }
+  private func heardHint(_ answer: JobAnswer, _ asked: Int) {
+    raise(answer.rightsVersion)
+    if asked >= known[answer.job.id]?.life ?? 0 { hint(answer.job, answer.job.reason) } else { saw("an answer from the life before") }
+  }
   private func heardAnswer(_ id: String, _ answer: JobAnswer?, _ asked: Int, _ date: Date, _ isNull: Bool) {
     let one = known[id] ?? Known(), inTime = timers.now.timeIntervalSince(date) < 25
-    // The person sent it once more after the shop forgot it. What was asked before is about the life before.
-    if asked < one.life { saw("an answer from the life before"); return }
+    // The shop said since then that it has no such number, or the person sent it once more. What was asked before is about the life before
+    // (rule 18), and only its rights count.
+    if asked < one.life { saw("an answer from the life before"); if let answer { raise(answer.rightsVersion) }; return }
     var late = !inTime || asked < one.strong || asked < one.weak
     guard let answer else {
-      if isNull, !late { let ever = one.ever; known[id] = Known(strong: n, ever: ever, forgotten: one.version > 0 || one.forgotten, life: one.life); saw("null counts") }
+      if isNull, !late { let ever = one.ever; known[id] = Known(strong: n, ever: ever, forgotten: one.version > 0 || one.forgotten, life: n); saw("null counts") }
       return
     }
     late = late || answer.rightsVersion < rights || rights > 0 && answer.rightsVersion > rights || answer.job.stateVersion < one.version

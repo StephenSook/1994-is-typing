@@ -285,6 +285,8 @@ class Book(
         if (job == null) {
             if (call.late || call.over || call.isOver(time)) { cameLate(id, time); return Meaning.Late }
             val knew = all.getValue(id).facts.let { it.version > 0 || it.gone }
+            // What was asked before this says nothing about the entry any more.
+            dropCalls(id)
             change(id) { one ->
                 // Whether it may have been typed is known still, and nothing else.
                 if (!knew) one.answered(time) else one.answered(time).copy(facts = one.facts.copy(version = 0, at = call.date, proven = null, taken = false, gone = true), plain = false, reason = null, receipt = null, print = null, position = null)
@@ -354,7 +356,8 @@ class Book(
      * The person says that an entry which the shop forgot goes once more, under its number. Its versions begin at 1 again, so nothing that was
      * heard before counts, and no answer to a question from before (rule 18).
      */
-    fun forgets(id: String) { calls = calls.filterValues { it.id != id }; all = all - id }
+    fun forgets(id: String) { dropCalls(id); all = all - id }
+    private fun dropCalls(id: String) { calls = calls.filterValues { it.id != id } }
     /** The person tapped "Try again", so nothing waits any more. */
     fun tryAgain(id: String, time: Long) { if (id !in all) follow(id, time) else change(id) { it.copy(tried = true, wait = null, fails = 0, lates = 0) } }
     /** Gives up every question whose time is over, and names their entries. */

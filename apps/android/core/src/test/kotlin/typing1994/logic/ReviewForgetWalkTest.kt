@@ -294,7 +294,11 @@ class ReviewForgetWalkTest {
         }
         private fun nullOf(a: Ask) {
             // A question and the end of the line at the same moment: the phone may take the null as late.
-            if (a.at >= (againAt[a.id] ?: 0) && a.steady != lineEndedAt && steady - a.steady < 25_000 && a.all == strongAll && undisturbed(a) && a.offline == offs && a.rows[a.id] == strong[a.id]) { version -= a.id; states -= a.id; proofs -= a.id; plain -= a.id }
+            if (a.at >= (againAt[a.id] ?: 0) && a.steady != lineEndedAt && steady - a.steady < 25_000 && a.all == strongAll && undisturbed(a) && a.offline == offs && a.rows[a.id] == strong[a.id]) {
+                version -= a.id; states -= a.id; proofs -= a.id; plain -= a.id
+                // What was asked or sent before this says nothing about the entry any more (rule 18).
+                againAt[a.id] = ++idx
+            }
         }
         private fun heardAnswer(name: String, a: Ask, j: JobAnswer) {
             val raises = known in 1 until j.rightsVersion

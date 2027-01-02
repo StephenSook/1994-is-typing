@@ -337,7 +337,7 @@ class Line(
     private fun heardRights(now: Long) { if (book.rights in 1 until now) otherRights(now, line = false) else if (now > book.rights) book.newRights(now) }
     /**
      * What the answer to something that makes a job says. Its rights count, and the rest is a word like one of the line.
-     * before = the lives when it was sent. When the shop forgot the number since then and it went again, the answer is about the life before.
+     * before = the lives when it was sent. When the shop said since then that it has no such number, the answer is about the life before.
      */
     private fun hinted(job: JobInSnapshot, before: Map<String, Int>) {
         heardRights(job.rights)
@@ -481,12 +481,16 @@ class Line(
     }
     private fun answered(number: Int, id: String, said: JobInSnapshot?, isNow: Boolean) {
         when (book.answer(number, said, proves = said?.proves(state.value.mine.find { it.id == id }) == true, steady())) {
-            // The entry went again meanwhile, so the job in it is from before. But the rights that it names are of the person who is here.
+            // The shop said since then that it has no such number, so the job in it is from before (rule 18). But the rights that it names are of the
+            // person who is here.
             Book.Meaning.Nothing -> if (said != null && isNow) heardRights(said.rights) else return
             Book.Meaning.Late -> Unit
             Book.Meaning.OtherRights -> otherRights(line = false)
             Book.Meaning.Good -> answer(id) { it.complete(checkNotNull(said)) }
-            is Book.Meaning.Unknown -> answer(id) { it.completeExceptionally(NoSuchJob()) }
+            is Book.Meaning.Unknown -> {
+                lives[id] = (lives[id] ?: 0) + 1
+                answer(id) { it.completeExceptionally(NoSuchJob()) }
+            }
         }
         settle()
     }
@@ -510,7 +514,7 @@ class Line(
         waiters += waits
         return try { settle(); waits.second.await() } finally { waiters -= waits }
     }
-    /** Sends something for an entry, and gives it up after 25 seconds. What the shop says is a hint, and it counts whenever it comes. */
+    /** Sends something for an entry, and gives it up after 25 seconds. What the shop says is a hint, and it counts also when it comes late. */
     private suspend fun send(run: suspend () -> JobInSnapshot): JobInSnapshot {
         val here = visit
         val before = lives.toMap()
@@ -838,7 +842,7 @@ class Line(
         try { session.sendAgain(entry, at.shopId) } finally { refresh() }
         checkNotNull(outbox) { "The shop is over" }.setOnline(mayGoOut)
     }
-    /** How often a number went again after the shop forgot it. */
+    /** Goes up when the shop says that it has no such number, and when the person sends that one again. What was sent before says nothing then (rule 18). */
     private val lives = mutableMapOf<String, Int>()
     /** Nothing that was heard of this number counts any more. */
     private fun begins(id: String) {

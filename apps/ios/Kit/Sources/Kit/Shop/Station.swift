@@ -870,14 +870,17 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func answered(_ number: Int, _ id: String, _ said: JobInSnapshot?, _ session: Int) {
     let meaning = book.answer(number, said, proves: said?.proves(mine.first { $0.id == id }) ?? false, clock.steady())
     switch meaning {
-    // The entry went again meanwhile, so the job in it is from before. But the rights that it names are of the person who is here.
+    // The shop said since then that it has no such number, so the job in it is from before (rule 18). But the rights that it names are of the
+    // person who is here.
     case .nothing:
       guard let said, session == self.session, link != .ended else { return }
       heard(rights: said.rights)
     case .late: break
     case .otherRights: otherRights(line: false)
     case .good: answer(id, .success(said!))
-    case .unknown: answer(id, .failure(Unclear.noSuchJob))
+    case .unknown:
+      lives[id, default: 0] += 1
+      answer(id, .failure(Unclear.noSuchJob))
     }
     settle()
   }
@@ -904,7 +907,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     }
   }
   static let noAnswer = Unclear.answer("No answer in time")
-  /// Sends something for an entry, and gives it up after 25 seconds. What the shop says is a hint, and it counts whenever it comes.
+  /// Sends something for an entry, and gives it up after 25 seconds. What the shop says is a hint, and it counts also when it comes late.
   private func send(_ run: @escaping @MainActor () async throws -> JobInSnapshot) async throws -> JobInSnapshot {
     let session = session, lives = lives
     return try await withCheckedThrowingContinuation { answer in
@@ -937,7 +940,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func heard(rights: Int) {
     if book.rights > 0, rights > book.rights { otherRights(rights, line: false) } else if rights > book.rights { book.newRights(rights) }
   }
-  /// `before` = the lives when it was sent. The shop forgot the number since then, and it went again: that answer is about the life before.
+  /// `before` = the lives when it was sent. When the shop said since then that it has no such number, that answer is about the life before.
   private func hinted(_ job: JobInSnapshot, _ before: [String: Int]) {
     heard(rights: job.rights)
     guard lives[job.id] == before[job.id] else { return settle() }
@@ -976,7 +979,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     }
     await reread()
   }
-  /// How often a number went again after the shop forgot it.
+  /// Goes up when the shop says that it has no such number, and when the person sends that one again. What was sent before says nothing then (rule 18).
   @ObservationIgnored private var lives: [String: Int] = [:]
   /// Nothing that was heard of this number counts any more.
   private func begins(_ id: String) {

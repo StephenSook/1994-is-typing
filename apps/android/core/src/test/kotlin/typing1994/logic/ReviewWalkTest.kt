@@ -267,14 +267,20 @@ class ReviewWalkTest {
             return reply
         }
         private fun nullOf(a: Ask) {
-            if (steady - a.steady < 25_000 && a.all == strongAll && undisturbed(a) && a.offline == offs && a.rows[a.id] == strong[a.id]) { version -= a.id; states -= a.id; proofs -= a.id; plain -= a.id }
+            if (steady - a.steady < 25_000 && a.all == strongAll && undisturbed(a) && a.offline == offs && a.rows[a.id] == strong[a.id]) {
+                version -= a.id; states -= a.id; proofs -= a.id; plain -= a.id
+                // What was asked or sent before this says nothing about the entry any more, only about the rights (rule 18).
+                nullAt[a.id] = ++idx
+            }
         }
+        private val nullAt = mutableMapOf<String, Int>()
         private fun heardAnswer(name: String, a: Ask, j: JobAnswer) {
             val raises = known in 1 until j.rightsVersion
             val lower = j.rightsVersion < known
             raise(j.rightsVersion)
             val proving = name == "read_job"
             val inTime = steady - a.steady < 25_000
+            if (a.at < (nullAt[j.id] ?: 0)) { if (proving && inTime && j.rightsVersion == known && a.at > lastNo) confirmed = maxOf(confirmed ?: a.steady, a.steady); return }
             val good = proving && inTime && !raises && !lower && a.all == strongAll && undisturbed(a) && a.offline == offs && a.rows[j.id] == strong[j.id] && j.stateVersion >= (version[j.id] ?: 0)
             word(j.id, j.kind, j.stateVersion, j.state, j.targetJobId ?: j.receipt?.targetJobId, good)
             if (proving && inTime && j.rightsVersion == known && a.at > lastNo) confirmed = maxOf(confirmed ?: a.steady, a.steady)

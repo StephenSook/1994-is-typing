@@ -5,6 +5,7 @@ package typing1994.logic
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -261,12 +262,9 @@ class ConfirmTest : TwoShops() {
     }
     private fun Phone.reads() = at.asked.count { it == "read_job" }
 
-    /**
-     * The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It brings an
-     * old state back, so the entry needs a question again (rule 9). Without one it would stand there as Waiting until the next picture.
-     */
-    @Test fun `a very late answer about a forgotten entry is asked again`() = runTest {
-        for (old in listOf(JobState.Waiting, JobState.Typing)) {
+    /** The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It is from before, so it says nothing (rule 18). */
+    @Test fun `a very late answer about a forgotten entry says nothing`() = runTest {
+        for (old in listOf(JobState.Waiting, JobState.Typing, JobState.Saved)) {
             val phone = phone(Servers())
             phone.snapshot()
             val one = entry(UUID.randomUUID().toString())
@@ -282,9 +280,35 @@ class ConfirmTest : TwoShops() {
             assertEquals(true, phone.now.entries.facts(one.id)?.gone)
             gate.complete(Unit)
             quiet(phone, 2, seq)
-            assertEquals("it is asked again", before + 3, phone.reads())
+            assertEquals("nothing is new, so nobody asks", before + 2, phone.reads())
             assertEquals(Say.Unsure to true, phone.says(one.id) to phone.now.entries.facts(one.id)?.gone)
             assertEquals("the control: the same line all the time", 1, phone.wires.size)
+            phone.kill()
+        }
+    }
+
+    /**
+     * The shop lost the entry before this phone ever heard of it, so the phone sends it again by itself (rule 18). Then an old answer comes: to the
+     * first question or to the first send. Only its rights count.
+     */
+    @Test fun `an answer from before no such number says nothing`() = runTest {
+        for (call in listOf("read_job", "add_job")) for (old in listOf(JobState.Checking, JobState.Saved)) {
+            val phone = phone(Servers())
+            phone.snapshot()
+            val one = entry(UUID.randomUUID().toString())
+            val gate = CompletableDeferred<Unit>()
+            for (name in listOf("read_job", "add_job")) phone.at.instead[name] = {
+                phone.at.instead -= name
+                if (name == call) gate.await() else awaitCancellation()
+                said(if (old == JobState.Saved) saved(one).copy(stateVersion = 3) else JobInSnapshot(one.id, JobKind.Add, old, 3), rights = 2)
+            }
+            phone.line.post(one)
+            quiet(phone, 60, 1)
+            assertEquals("$call $old, the control: it went again by itself", 2, phone.at.given.size)
+            assertEquals("$call $old, the control", Say.Waiting to 1L, phone.says(one.id) to phone.now.entries.facts(one.id)?.version)
+            gate.complete(Unit); settle(100)
+            assertEquals("$call $old", 1L, phone.now.entries.facts(one.id)?.version)
+            assertEquals("$call $old, its rights count", 2L, phone.now.rights)
             phone.kill()
         }
     }

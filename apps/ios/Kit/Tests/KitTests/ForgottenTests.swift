@@ -111,7 +111,7 @@ import Testing
   }
   /// The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It brings an old
   /// state back, so the entry needs a question again (rule 9). Without one it would stand there as Waiting until the next picture.
-  @Test(arguments: [JobState.waiting, .typing]) func a_very_late_answer_about_a_forgotten_entry_is_asked_again(_ old: JobState) async throws {
+  @Test(arguments: [JobState.waiting, .typing, .saved]) func a_very_late_answer_about_a_forgotten_entry_says_nothing(_ old: JobState) async throws {
     let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), gate = Gate(), usual = world.server.answer
     try await world.station.openGuestShop()
     world.snapshot()
@@ -134,9 +134,39 @@ import Testing
     #expect(numbers(world, "read_job", "job_id").count == before + 2 && world.station.isForgotten(id), "the control: one hangs, and the next one heard null")
     gate.release()
     await quiet(world, 2, &seq)
-    #expect(numbers(world, "read_job", "job_id").count == before + 3, "it is asked again")
+    #expect(numbers(world, "read_job", "job_id").count == before + 2, "nothing is new, so nobody asks")
     #expect(world.station.isForgotten(id) && world.station.said(id).status.name == .unsure && world.station.said(id).asks)
     #expect(world.sockets.count == 1, "the control: the same line all the time")
+  }
+  /// The shop lost the entry before this phone ever heard of it, so the phone sends it again by itself (rule 18). Then an old answer comes: to the
+  /// first question or to the first send. Only its rights count.
+  @Test(arguments: ["read_job", "add_job"], [JobState.checking, .saved]) func an_answer_from_before_no_such_number_says_nothing(_ call: String, _ old: JobState) async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), gate = Gate(), never = Gate(), usual = world.server.answer
+    try await world.station.openGuestShop()
+    world.snapshot()
+    var first: Set = ["read_job", "add_job"]
+    world.server.answer = { asked in
+      guard first.remove(asked.path) != nil else { return try await usual(asked) }
+      let id = try #require(world.station.mine.first?.id)
+      await (asked.path == call ? gate : never).wait()
+      var said = world.saved(id)
+      if old != .saved { (said.state, said.receipt) = (old, nil) }
+      said.stateVersion = 3
+      return (json(said, rights: 2), 200)
+    }
+    fillIn(form, "Maria")
+    Task { await form.save() }
+    await settled()
+    var seq = 1
+    await quiet(world, 60, &seq)
+    let id = try #require(world.station.mine.first?.id)
+    #expect(first.isEmpty && numbers(world, "add_job", "id") == [id, id], "the control: it went again by itself")
+    #expect(world.station.state(id) == .waiting && world.station.book.facts(id)?.version == 1 && world.station.book.rights == 1, "the control")
+    gate.release()
+    await settled()
+    #expect(world.station.state(id) == .waiting && world.station.book.facts(id)?.version == 1)
+    #expect(world.station.book.rights == 2, "its rights count")
+    never.release()
   }
   /// On a quiet open line nobody asks the database (rule 13), also not about an entry that the shop does not have.
   @Test func nobody_asks_about_a_forgotten_entry_on_a_quiet_line() async throws {

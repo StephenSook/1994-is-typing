@@ -306,6 +306,8 @@ public struct Book: Sendable, Equatable {
       }
       let knew = all[id]!.facts.version > 0 || all[id]!.facts.gone
       all[id]!.answered(time)
+      // What was asked before this says nothing about the entry any more.
+      dropCalls(id)
       if knew {
         var facts = all[id]!.facts
         // Whether it may have been typed is known still, and nothing else.
@@ -382,9 +384,10 @@ public struct Book: Sendable, Equatable {
   /// The person says that an entry which the shop forgot goes once more, under its number. Its versions begin at 1 again, so nothing that was
   /// heard before counts, and no answer to a question from before (rule 18).
   public mutating func forgets(_ id: String) {
-    for n in calls.keys where calls[n]!.id == id { calls[n] = nil }
+    dropCalls(id)
     all[id] = nil
   }
+  private mutating func dropCalls(_ id: String) { for n in calls.keys where calls[n]!.id == id { calls[n] = nil } }
   /// Gives up every question whose time is over, and names their entries.
   public mutating func giveUp(_ time: TimeInterval) -> [String] {
     let over = calls.filter { !$1.over && isOver($1, time) }.keys.sorted()
