@@ -29,12 +29,13 @@ export function Careful({ what, className, busy, onAnswer, children }: Props) {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     let frame = 0;
-    // Only time in which the page was awake counts. While it was busy nobody saw a change, and a tap from that time can still wait.
+    // Only time in which the page was awake counts. While it was busy nobody saw a change, and a tap from that time can still wait. A late piece counts
+    // a tenth, whatever its length, so that the button gets ready in the end also on a page that is always busy.
     const wait = (left: number) => {
       const due = performance.now() + TICK;
       timer = setTimeout(() => {
         const now = performance.now();
-        const next = now - due > TICK ? left : left - TICK;
+        const next = left - (now - due > TICK ? TICK / 10 : TICK);
         if (next > 0 || !first.ripe(what)) wait(next); else setReady({ question, at: now });
       }, TICK);
     };

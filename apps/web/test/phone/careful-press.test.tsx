@@ -92,6 +92,23 @@ it('a long busy time at the very end: the timer comes first, and the tap that wa
   pass(100); tap(b, 2);
   expect(said.mock.calls).toEqual([['q2']]);
 });
+it('one long time in which the page was busy counts almost nothing', () => {
+  const { b, said, to } = page(); pass(1100); to('q2');
+  pass(300); blocked(60000); pass(0); tap(b); pass(600); tap(b, 2);
+  expect(said).not.toHaveBeenCalled();
+  pass(300); tap(b, 3);
+  expect(said.mock.calls).toEqual([['q2']]);
+});
+it('a page that is always busy, in pieces: the button gets ready in the end, and not early', () => {
+  const { b, said } = page(); pass(20);
+  const busy = (pieces: number) => { for (let i = 0; i < pieces; i++) { pass(10); blocked(240); pass(0); } };
+  busy(90);
+  expect(b.getAttribute('aria-disabled')).toBe('true');
+  busy(15);
+  expect(b.getAttribute('aria-disabled')).toBe('false');
+  tap(b);
+  expect(said).toHaveBeenCalledTimes(1);
+});
 it('a short busy time at the very end: a tap from before the button was ready does not count, also when the page hears of it after that', () => {
   const { b, said, to } = page(); pass(1100); to('q2');
   pass(1000); const at = now + 20; blocked(80); pass(0);
