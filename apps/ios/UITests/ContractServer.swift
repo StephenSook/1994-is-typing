@@ -10,7 +10,7 @@ final class ContractServer: @unchecked Sendable {
 
   private let queue = DispatchQueue(label: "contract"), listener: NWListener
   private var live: [ObjectIdentifier: NWConnection] = [:], seq = 0, frame = 0
-  private var _jobs: [Object] = [], _calls: [(path: String, body: Object)] = [], _lost: [(path: String, body: Object)] = [], _extra: Object?, _hides = false
+  private var _jobs: [Object] = [], _calls: [(path: String, body: Object)] = [], _lost: [(path: String, body: Object)] = [], _extra: Object?, _hides = false, _holds = false
   private var _door = "aws", _down = false, _records: [Object] = []
   /// The preview of an undo: it was asked for, a machine made it, no machine makes it, or the shop says this word.
   private var _asked = false, _made = false, _slow = false, _undo: String?, _late: TimeInterval = 0
@@ -52,6 +52,8 @@ final class ContractServer: @unchecked Sendable {
   /// The receipt says that it leaves out a box that this role may not see.
   var hides: Bool { get { queue.sync { _hides } } set { queue.sync { _hides = newValue } } }
   var jobs: [Object] { queue.sync { _jobs } }
+  /// The picture of the old screen is not sent yet. It comes at the moment when this ends.
+  var holdsScreen: Bool { get { queue.sync { _holds } } set { queue.sync { _holds = newValue; if !newValue { screen() } } } }
   /// No machine makes the preview of an undo.
   var slowUndo: Bool { get { queue.sync { _slow } } set { queue.sync { _slow = newValue } } }
   /// The word with which the shop says no to an undo.
@@ -120,6 +122,7 @@ final class ContractServer: @unchecked Sendable {
     put(" F1 Ajuda   F2 Grava   ESC Sai", 24, 0, 0x70, width: 80)
   }
   private func screen() {
+    if _holds { return }
     frame += 1
     send(["t": "screen", "full": true, "frame": frame, "rows": 25, "cols": 80, "cells": Data(cells).base64EncodedString(), "colours": Data(colours).base64EncodedString(), "cursor": cursor, "table": "cp860"])
   }

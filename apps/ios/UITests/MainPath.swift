@@ -102,6 +102,45 @@ final class MainPath: ShopCase {
     XCTAssertEqual(see("box-name").value as? String, "")
   }
 
+  /// A tap lands where the finger saw the box. So nothing that comes by itself may push the boxes: not the first picture of the old screen,
+  /// which once took the tap that was for the name, and not the line over Save.
+  func test_the_boxes_stay_where_they_are_when_the_first_picture_comes() {
+    launch()
+    see("open-shop").tap()
+    _ = see("old-screen")
+    app.terminate()
+    server.holdsScreen = true
+    launch(fresh: false)
+    let name = see("box-name").frame
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertFalse(app.descendants(matching: .any)["old-screen"].firstMatch.exists, "the control: there is no picture yet")
+    shot("start-no-picture")
+    server.holdsScreen = false
+    _ = see("old-screen")
+    Thread.sleep(forTimeInterval: 1)
+    shot("start-picture")
+    XCTAssertEqual(see("box-name").frame, name)
+  }
+  func test_the_last_boxes_stay_where_they_are_when_the_line_over_save_goes() {
+    launch(language: "en")
+    see("open-shop").tap()
+    _ = see("old-screen")
+    app.terminate()
+    server.holdsScreen = true
+    launch(fresh: false, language: "en")
+    _ = see("box-name")
+    see("more-boxes").tap()
+    app.swipeUp(velocity: .fast)
+    Thread.sleep(forTimeInterval: 1)
+    let last = see("box-birthday").frame, note = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Starting the old computer'")).firstMatch
+    XCTAssertTrue(note.exists, "the control: the line stands there")
+    server.holdsScreen = false
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertFalse(note.exists, "the control: the line went")
+    shot("end-of-form")
+    XCTAssertEqual(see("box-birthday").frame, last)
+  }
+
   /// Words that may be in the book already go there again only after a yes, and a second tap on Save is none.
   func test_refused_words_that_are_taken_up_twice_ask_first() {
     launch(language: "en")

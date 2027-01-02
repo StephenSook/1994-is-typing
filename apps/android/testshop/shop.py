@@ -29,6 +29,7 @@ START = {
     "stop_after": 6,     # after so many letters
     "undo": "soon",      # soon: null until the bell was rung after the first question, as the real one. never: always null. Or the word of a refusal
     "find": "good",      # or the word of a refusal: search_too_wide answer_too_large
+    "screen": "good",    # held: the picture of the old screen does not come before this is good again
     "hide": None,        # the box that the old screen does not show
     "wish": "good",      # the yes to an undo. held: the shop thinks about it. lost: it is taken, and the answer is lost. refuse: it is not taken
 }
@@ -58,6 +59,7 @@ class Shop:
         return {"shopId": self.id, "fence": 1, "seq": self.seq, **more}
 
     def tell(self, **more):
+        if more["t"] == "screen" and control["screen"] == "held": return
         text = json.dumps(self.event(**more))
         for ear in list(self.ears): ear(text)
 
@@ -246,7 +248,7 @@ async def live(reader, writer, shop, headers):
     shop.ears.add(say)
     shop.sockets.add(writer)
     say(json.dumps(shop.event(**shop.snapshot())))
-    say(json.dumps(shop.event(**shop.screen())))
+    if control["screen"] != "held": say(json.dumps(shop.event(**shop.screen())))
     try:
         while True:
             a, b = await reader.readexactly(2)
@@ -261,7 +263,7 @@ async def live(reader, writer, shop, headers):
             t = json.loads(data)["t"]
             if t == "here": say(json.dumps(shop.event(t="here")))
             elif t == "need_snapshot": say(json.dumps(shop.event(**shop.snapshot())))
-            elif t == "need_full_screen": say(json.dumps(shop.event(**shop.screen())))
+            elif t == "need_full_screen" and control["screen"] != "held": say(json.dumps(shop.event(**shop.screen())))
     finally: shop.ears.discard(say); shop.sockets.discard(writer)
 
 
@@ -277,6 +279,8 @@ async def client(reader, writer):
             if path == "/test":
                 if method == "POST": control.update({**(START if data.get("reset") else {}), **{k: v for k, v in data.items() if k in START}})
                 if data.get("reset"): asked.clear()
+                if data.get("screen") == "good":
+                    for s in shops.values(): s.tell(**s.screen())
                 if data.get("head"):  # somebody else's entry gets into the book
                     for s in shops.values():
                         s.head += 1

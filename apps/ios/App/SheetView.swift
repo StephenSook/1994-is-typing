@@ -14,6 +14,14 @@ struct SheetView: View {
   /// With very large letters there is no room for three parts at once. Then the old screen, the answer and the boxes are one long page.
   @Environment(\.dynamicTypeSize) private var letters
   private var onePage: Bool { letters.isAccessibilitySize }
+  /// The place of the old screen comes and goes only with something that the person did. So no picture pushes what a finger is on the way to.
+  @State private var place: Bool
+  /// The height that the line over Save had. Its place stays when the line goes by itself, so that the last boxes do not slip.
+  @State private var kept: CGFloat = 0
+  init(station: Station, form: FormModel, openScreen: @escaping () -> Void) {
+    (self.station, self.form, self.openScreen) = (station, form, openScreen)
+    _place = State(initialValue: station.awaitsScreen)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -42,7 +50,9 @@ struct SheetView: View {
     }
     .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil, box != nil { keys } else if entry == nil || !onePage { foot } }
     .onChange(of: form.asks) { reveal(form.ask) }
-    .onChange(of: form.shown) { box = nil; more = false; proof = false }
+    .onChange(of: form.shown) { box = nil; more = false; proof = false; kept = 0; place = station.awaitsScreen }
+    .onChange(of: box) { place = station.awaitsScreen }
+    .onChange(of: station.shop?.shopId) { place = station.awaitsScreen }
     .onChange(of: station.mayShow) { _, now in if !now { proof = false } }
     .sheet(isPresented: $proof) { if let entry, let receipt = station.receipt(entry.id) { ProofView(receipt: receipt, entry: entry, form: form) } }
     .sensoryFeedback(trigger: feeling) { _, now in now }
@@ -55,8 +65,8 @@ struct SheetView: View {
   // MARK: The top
 
   @ViewBuilder private var strip: some View {
-    if let screen = station.screen, station.sees, box == nil, height != .compact {
-      LiveStrip(screen: screen, target: station.boxNow, form: form, open: openScreen)
+    if place, box == nil, height != .compact {
+      LiveStrip(screen: station.sees ? station.screen : nil, target: station.boxNow, form: form, open: openScreen)
     }
   }
 
@@ -86,7 +96,7 @@ struct SheetView: View {
   private var seen: [Field] { form.seen(more) }
   @ViewBuilder private var open: some View {
     ForEach(seen, id: \.key) { InputRow(field: $0, form: form, box: $box, last: $0.key == seen.last?.key) { next(1) }.id($0.key) }
-    if seen.count < form.fields.count { Button(Words.buttonMore) { withAnimation { more = true } }.buttonStyle(QuietButton()).padding(.top, 6) }
+    if seen.count < form.fields.count { Button(Words.buttonMore) { withAnimation { more = true } }.buttonStyle(QuietButton()).padding(.top, 6).accessibilityIdentifier("more-boxes") }
   }
   @ViewBuilder private func sent(_ entry: Entry) -> some View {
     ForEach(form.fields.filter { entry.send[$0.key] != nil }, id: \.key) { SentRow(field: $0, entry: entry, station: station, form: form).id($0.key) }
@@ -126,14 +136,21 @@ struct SheetView: View {
 
   @ViewBuilder private var foot: some View {
     if let entry { AnswerView(entry: entry, station: station, form: form, proof: $proof) } else {
-      VStack(spacing: 12) {
-        FootNote(station: station, form: form)
+      VStack(spacing: 0) {
+        ZStack(alignment: .bottom) {
+          Color.clear.frame(height: kept)
+          FootNote(station: station, form: form).padding(.bottom, 12)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if noteIsNews { kept = max(kept, $0) } }
+        }
         Button(Words.buttonSave) { save() }.buttonStyle(MainButton()).accessibilityIdentifier("save")
       }
       .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 12).background(Paint.sheet)
       .overlay(alignment: .top) { Rectangle().fill(Paint.sheet).frame(height: 24).mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)).offset(y: -24).allowsHitTesting(false) }
     }
   }
+
+  /// Did the line over Save come by itself? The other ones answer something that the person did.
+  private var noteIsNews: Bool { form.trouble == nil && !form.doubt && !form.nothingChanged && station.link != .ended }
 
   // MARK: What the hand feels
 

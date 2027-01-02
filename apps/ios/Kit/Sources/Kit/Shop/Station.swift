@@ -122,6 +122,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   @ObservationIgnored private var records: [String: RecordRow] = [:]
   /// Called at the moment when what came out of the book has to go, so that the form lets go of it too.
   @ObservationIgnored public var onLetGo: [@MainActor () -> Void] = []
+  /// Called when it is known which shop is the phone's, and before anybody is asked. What was being written comes back now.
+  @ObservationIgnored public var onRead: @MainActor () async -> Void = {}
   /// Called when the shop's values may stand there again.
   @ObservationIgnored public var onShow: [@MainActor () -> Void] = []
   /// The turn in which a start is under way.
@@ -190,6 +192,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   public var hasLine: Bool { book.line == .open }
   /// The old screen, while it may be shown.
   public var screen: ScreenState? { mayShow ? page?.screen : nil }
+  /// Is there an old screen that can still come? Its place is kept free before the first picture, also while the line is lost.
+  public var awaitsScreen: Bool { sees && ![.off, .ended, .closed, .old].contains(link) }
   /// The receipt of an entry, while it may be shown.
   public func receipt(_ id: String) -> ReceiptView? { mayShow ? book.receipt(id) : nil }
   /// Why the shop refused it, in its own words.
@@ -218,7 +222,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   public func begin() async {
     guard shop == nil else { return }
     unread = true
-    guard !storage.isStandIn else { return }
+    guard !storage.isStandIn else { return await onRead() }
     do {
       let keys = try keeper.read()
       let place = try await storage.place()
@@ -227,13 +231,17 @@ public struct Found: Sendable, Equatable, Identifiable {
       // The app can end in the middle of a change. Then there is a key that belongs to no shop of this phone.
       func isKey(_ one: KeptShop) -> Bool { place?.isOf(KeptPlace(one)) == true }
       if !keys.allSatisfy(isKey) { try? keeper.write(keys.filter(isKey)) }
-      guard let place else { return await reread() }
+      guard let place else {
+        await reread()
+        return await onRead()
+      }
       turn += 1
       let kept = keys.first(where: isKey)
       // Without its key this phone cannot ask the shop anything any more. Its entries still belong to it.
       (shop, joined) = (kept?.shop ?? GuestShop(shopId: place.shopId, guestCredential: "", endsAt: place.endsAt), place.joined)
       book = Book(shopId: place.shopId, after: book.order)
       await reread()
+      await onRead()
       guard let backend else { return }
       if let kept, let ends = moment(kept.shop.endsAt), ends > clock.now() {
         backend.enter(kept.shop)

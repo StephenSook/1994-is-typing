@@ -1,20 +1,28 @@
 import Kit
 import SwiftUI
 
-/// The part of the old screen where something happens, above the form. A tap opens the whole screen.
+/// The part of the old screen where something happens, above the form. A tap opens the whole screen. Before the first picture, and while there
+/// is none, its place stands there dark and in the same size, so that the boxes below never move by themselves.
 struct LiveStrip: View {
-  let screen: ScreenState, target: (jobId: String, key: String)?, form: FormModel, open: () -> Void
+  let screen: ScreenState?, target: (jobId: String, key: String)?, form: FormModel, open: () -> Void
   @State private var corner: Corner?
   @State private var width: CGFloat = 0
   @Environment(\.displayScale) private var dots
 
-  var body: some View {
-    let cell = OldType.cell(8, dots: dots), rows = 10, cols = max(1, min(screen.cols, Int(width / cell.width)))
+  private static let rows = 10
+  private var cell: OldType.Cell { OldType.cell(8, dots: dots) }
+  private var dark: some View { Color.black.frame(height: cell.height * CGFloat(Self.rows) + 12) }
+
+  @ViewBuilder var body: some View {
+    if let screen { picture(screen) } else { dark.accessibilityHidden(true) }
+  }
+  private func picture(_ screen: ScreenState) -> some View {
+    let cell = cell, rows = Self.rows, cols = max(1, min(screen.cols, Int(width / cell.width)))
     let box = target.flatMap { now in form.fields.first { $0.key == now.key }?.box.at }
     let at = OldType.letters.map { follow(screen, $0.table(screen.table), cols: cols, rows: rows, from: corner, box: box) } ?? Corner(row: 0, col: 0)
-    Button(action: open) {
+    return Button(action: open) {
       // The picture lies over the black, so it can never make the page wider than the phone.
-      Color.black.frame(height: cell.height * CGFloat(rows) + 12)
+      dark
       .overlay(alignment: .top) { if width > 0 { Cells(screen: screen, corner: at, rows: rows, cols: cols, cell: cell, box: box) } }
       .clipped()
       .overlay(alignment: .bottomTrailing) {

@@ -83,6 +83,8 @@ data class Now(
     fun shows(found: Found) = mayShow && found.shopId == shopId && found.turn == turn && found.rights == rights
     /** The old screen, while it may be shown. */
     val screen: OldScreen? get() = page?.screen?.takeIf { mayShow && sees }
+    /** Is there an old screen that can still come? Its place is kept free before the first picture, also while the line is lost. */
+    val awaitsScreen: Boolean get() = sees && link != Link.Off && link != Link.Ended && link != Link.Closed && link != Link.OldApp
     /** Did the shop have this entry once, and say since then that it has no such number? */
     fun isForgotten(id: String) = link != Link.Ended && entries[id]?.facts?.gone == true && mine.any { it.id == id && isHere(it) }
     /** The receipt of an entry, while it may be shown. */

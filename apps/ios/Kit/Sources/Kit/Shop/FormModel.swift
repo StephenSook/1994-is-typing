@@ -77,6 +77,7 @@ import Observation
     (self.station, self.form, self.program, self.reader, self.site, self.now) = (station, form, program, reader, site, now)
     self.numbers = numbers ?? JobNumbers()
     fields = form.fields(for: .guest)
+    station.onRead = { [weak self] in await self?.takeUp() }
     station.onLetGo.append { [weak self] in self?.letGo() }
     station.onShow.append { [weak self] in
       guard let self, self.bare, !self.readRefused else { return }
@@ -275,11 +276,18 @@ import Observation
   }
   /// The words from before the app was closed, in the shop where they were written.
   public func restore() async {
+    await takeUp()
+    if bare { await readAgain() }
+  }
+  /// Only what the phone itself knows, and only once. So the words stand there before the shop is asked, and no box comes up under the finger.
+  private func takeUp() async {
+    guard !tookUp else { return }
+    tookUp = !station.unread
     if !(await station.keeps()) { trouble = .full }
     guard let draft = await station.draft(), isEmpty, shown == nil else { return }
     (values, row, wordsShop, replaces, origin, held) = (turned(draft.values, from: draft.order), draft.record, draft.shopId, draft.replaces, draft.origin, true)
-    if bare { await readAgain() }
   }
+  @ObservationIgnored private var tookUp = false
 
   /// The words of an entry as its person wrote them, with the dates in the order of now.
   public func words(of entry: Entry) -> Vals { turned(entry.values, from: entry.order) }
