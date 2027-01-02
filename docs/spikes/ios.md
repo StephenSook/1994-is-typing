@@ -119,7 +119,7 @@ Limits, accepted:
 
 `RightsTests` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTests` holds what may confirm the right, `BackTests` holds the phone that comes back from no network, a sleep or a no, `PersonTests` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTests` holds the class alone. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
 
-Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. Seven seeds are known where the judge is stricter than the rules, and the app does what the rules say:
+Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. That one runs twice, the second time with a shop that says no to some entries and old answers that also come after the person's yes. Seven seeds are known where the judge is stricter than the rules, and the app does what the rules say:
 
 | Seed | Walk | Why | Traced by |
 |---|---|---|---|

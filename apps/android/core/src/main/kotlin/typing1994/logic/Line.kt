@@ -499,10 +499,10 @@ class Line(
             Book.Meaning.Good -> answer(id) { it.complete(checkNotNull(said)) }
             is Book.Meaning.Unknown -> {
                 lives[id] = (lives[id] ?: 0) + 1
-                if (meant.knew) lost += id
                 answer(id) { it.completeExceptionally(NoSuchJob()) }
             }
         }
+                if (meant.knew) lost += id
         settle()
     }
     /** Everybody who waits for an answer about this entry has it now. */
@@ -858,6 +858,11 @@ class Line(
     }
     /** Goes up when the shop says that it has no such number. What was sent before says nothing about its state then (rule 18). */
     private val lives = mutableMapOf<String, Int>()
+    /**
+     * An answer to something from before the shop said that it has no such number. The person is asked then, also one who was asked before.
+     * An undo takes nothing back twice.
+     */
+    private fun had(id: String) {
     /**
      * The lives when each picture that did not come yet was asked for. It can show the shop as it was then, so what it says of an entry that the
      * shop did not know since is about the life before.

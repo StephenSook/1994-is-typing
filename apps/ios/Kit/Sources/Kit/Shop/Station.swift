@@ -600,17 +600,17 @@ public struct Found: Sendable, Equatable, Identifiable {
                         guard session == self.session else { throw Misuse.closed }
                         return try await send {
                           guard !self.isForgotten(job.job.id) else { throw Misuse.closed }
-                          self.sentNow.insert(job.job.id)
                           return try await backend.addJob(job)
                         }
                       }, read: { [weak self] id, _ in
                         guard let self, session == self.session else { throw Misuse.closed }
-                        if !sentNow.contains(id) { book.wentOutBefore(id) }
                         return try await question(id)
+                          self.sentNow.insert(job.job.id)
                       },
                       onChange: { [weak self] _, _ in Task { await self?.reread() } }, onError: { [weak self] in self?.onError($0) })
     outbox = next
     try await intoLine(next, shop.shopId)
+                        if !sentNow.contains(id) { book.wentOutBefore(id) }
     guard next === outbox else { return }
     await reread()
     // Looked up when it runs. The phone can go offline before that, or everything is being deleted.
@@ -901,7 +901,6 @@ public struct Found: Sendable, Equatable, Identifiable {
     case .good: answer(id, .success(said!))
     case .unknown:
       lives[id, default: 0] += 1
-      if book.facts(id)?.gone == true { lost.insert(id) }
       answer(id, .failure(Unclear.noSuchJob))
     }
     settle()
@@ -913,6 +912,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     for one in all { one.answer.resume(with: result) }
   }
   private func nobodyAnswers(_ why: any Error = Misuse.anotherShop) {
+      if book.facts(id)?.gone == true { lost.insert(id) }
     let all = waiters
     waiters = []
     for one in all { one.answer.resume(throwing: why) }
@@ -1009,32 +1009,35 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// Goes up when the shop says that it has no such number. What was sent before says nothing about its state then (rule 18).
   @ObservationIgnored private var lives: [String: Int] = [:]
-  /// The lives when each picture that did not come yet was asked for. It can show the shop as it was then, so what it says of an entry that
-  /// the shop did not know since is about the life before.
-  @ObservationIgnored private var pictures: [[String: Int]] = []
   /// An answer to something from before the shop said that it has no such number. The person is asked then, also one who was asked before.
   /// An undo takes nothing back twice.
   private func had(_ id: String) {
     guard let entry = mine.first(where: { $0.id == id }), entry.kind != .undo else { return }
-    lost.insert(id)
     book.had(id, clock.steady(), clock.now())
   }
-  /// What the shop had once and did not know later. Of any other entry nobody knows that it was there before, and then a picture that names it
-  /// says that it arrived by now.
-  @ObservationIgnored private var lost: Set<String> = []
-  /// What went out since the app was started. Of any other one the phone can have heard more than it could write down.
-  @ObservationIgnored private var sentNow: Set<String> = []
   /// They begin anew, and the disk does not know it yet. So what it says of them is from the time before.
   @ObservationIgnored private var beginning: Set<String> = []
   /// Nothing that was heard of this number counts any more. Whoever calls it takes the number out of `beginning` when the disk knows.
   private func begins(_ id: String) {
     beginning.insert(id)
+  /// The lives when each picture that did not come yet was asked for. It can show the shop as it was then, so what it says of an entry that
+  /// the shop did not know since is about the life before.
+  @ObservationIgnored private var pictures: [[String: Int]] = []
     book.forgets(id)
     unwritten.remove(id)
     told[id] = nil
     if let i = mine.firstIndex(where: { $0.id == id }) { mine[i].facts = nil }
+    lost.insert(id)
+  /// What the shop had once and did not know later. Of any other entry nobody knows that it was there before, and then a picture that names it
+  /// says that it arrived by now.
+  @ObservationIgnored private var lost: Set<String> = []
+  /// What went out since the app was started. Of any other one the phone can have heard more than it could write down.
+  @ObservationIgnored private var sentNow: Set<String> = []
   }
   /// Asks whether the shop knows this number at all. False only when the shop itself said that it does not.
+  /// What the shop had once and did not know later. Of any other entry nobody knows that it was there before, and then a picture that names it
+  /// says that it arrived by now.
+  @ObservationIgnored private var lost: Set<String> = []
   public func isThere(_ id: String) async throws -> Bool {
     // One that still waits on this phone goes out under its own number. The shop cannot know it yet, and that would mean nothing.
     guard backend != nil, shop != nil, link != .ended, line[id] == nil, !loose.contains(id) else { throw Misuse.noShop }

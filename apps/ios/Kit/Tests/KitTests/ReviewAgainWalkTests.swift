@@ -5,12 +5,14 @@ import Testing
 @testable import Kit
 
 @MainActor @Suite struct ReviewAgainWalkTests {
-  @Test func the_phone_never_says_more_than_what_reached_it() async throws {
+  /// `unsure` = the person also says no to the question, and the order of everything else changes with that.
+  @Test(arguments: [false, true]) func the_phone_never_says_more_than_what_reached_it(_ unsure: Bool) async throws {
     let env = ProcessInfo.processInfo.environment
+    if let only = env["RW_UNSURE"], (only == "1") != unsure { return }
     let runs = env["RW_RUNS"].flatMap(Int.init) ?? 50, first = env["RW_SEED"].flatMap(UInt64.init) ?? 1
     var bad: [String: [UInt64]] = [:], seen: [String: Int] = [:]
     for seed in first..<first + UInt64(runs) {
-      let walk = try ReviewAgainWalk(seed, talk: env["RW_TALK"] != nil, lie: env["RW_LIE"])
+      let walk = try ReviewAgainWalk(seed, unsure: unsure, talk: env["RW_TALK"] != nil, lie: env["RW_LIE"])
       if let broken = await walk.run() { bad[broken, default: []].append(seed) }
       seen.merge(walk.seen, uniquingKeysWith: +)
       walk.clear()
@@ -36,7 +38,7 @@ import Testing
 
   private(set) var seen: [String: Int] = [:]
   private var dice: Dice, broken: String?, steps = 0, n = 0
-  private let third: Bool, talk: Bool, lie: String?, folder = FileManager.default.temporaryDirectory.appending(path: "1994-review-" + newNumber())
+  private let third: Bool, unsure: Bool, talk: Bool, lie: String?, folder = FileManager.default.temporaryDirectory.appending(path: "1994-review-" + newNumber())
   private let timers = Timers(now: moment(LiveTests.aws.endsAt)! - 100_000), drawer = Drawer()
   private var places: [String: Place] = [:], fuse = Fuse(), storage: Storage!, station: Station!, form: FormModel!, search: Search!
   private var inFlight = 0, calls = 0, held: [(Gate, String)] = [], holding = false, fault: [Int] = [], calm = false
@@ -45,12 +47,18 @@ import Testing
   private var firstEvent = 0
   /// Since when the line owes a picture (rule 16).
   private var owes: Date?
+  /// When each picture that did not come yet was asked for, as a moment of `n`. It can show the shop as it was then.
+  private var owed: [Int] = []
+  /// What the shop had and did not know later. Of any other entry a picture can only say that it arrived by now.
+  private var lost: Set<String> = []
+  /// What was on its way when the app was closed. That run can have heard more of it than it could write down, so the person is asked.
+  private var earlier: Set<String> = []
   // the judge
   private var known: [String: Known] = [:], ops: [String: Int] = [:], rights = 0, no = 0, confirms: [(n: Int, at: Date)] = [], over = false
   private var front = true, offline = false, names = 0, twice: Set<String> = [], who = "", diskFailed = false, previews: [String: String] = [:], arrived: [String: String] = [:]
   private var kept: Set<String> = [], spoil = false, spoilt: Set<String> = []
 
-  init(_ seed: UInt64, talk: Bool, lie: String?) throws { (dice, self.talk, self.lie, third) = (Dice(seed), talk, lie, seed % 3 == 0); try start() }
+  init(_ seed: UInt64, unsure: Bool, talk: Bool, lie: String?) throws { (dice, self.unsure, self.talk, self.lie, third) = (Dice(seed), unsure, talk, lie, seed % 3 == 0); try start() }
   func clear() { fuse.blow(); for one in held { one.0.release() }; try? FileManager.default.removeItem(at: folder) }
   private func saw(_ what: String) { seen[what, default: 0] += 1 }
   private func say(_ text: @autoclosure () -> String) { if talk { print("  \(steps) t\(Int(timers.now.timeIntervalSinceReferenceDate * 10) % 1_000_000) " + text()) } }
@@ -66,8 +74,8 @@ import Testing
     }
     station = Station(storage: storage, backend: backend, keeper: drawer, device: Device(folder.appending(path: "device")), clock: timers.clock) { door in
       let next = FakeSocket(door)
-      next.onSend = { [unowned next] text in if self.socket === next, text.contains("need_snapshot") { self.owes = self.timers.now } }
-      if !fuse.dead { self.owes = self.timers.now; (self.socket, self.seq, self.told, self.pictured) = (next, 0, 0, false); self.began = false; self.say("line opens") }
+      next.onSend = { [unowned next] text in if self.socket === next, text.contains("need_snapshot") { self.owes = self.timers.now; self.n += 1; self.owed.append(self.n) } }
+      if !fuse.dead { self.owes = self.timers.now; self.n += 1; self.owed = [self.n]; (self.socket, self.seq, self.told, self.pictured) = (next, 0, 0, false); self.began = false; self.say("line opens") }
       return next
     }
     station.onError = { [unowned self] error in say("error \(error)") }
@@ -123,6 +131,7 @@ import Testing
     enters()
     notices()
     n += 1
+    if path == "add_job", let id = box["job"]?["id"]?.text, earlier.remove(id) != nil, known[id]?.forgotten != true { fail("18 an entry of an earlier run goes again and nobody asked the person") }
     if let id = box["job"]?["id"]?.text, known[id]?.forgotten == true {
       if path == "add_job", yes.remove(id) == nil { fail("18 a forgotten entry goes again and nobody asked the person") }
       known[id] = Known(strong: n, ever: known[id]!.ever, life: known[id]!.life)
@@ -281,7 +290,8 @@ import Testing
       raise(shot.rightsVersion)
       for id in known.keys { known[id]!.weak = n; known[id]!.plain = false }
       (pictured, began, firstEvent, owes) = (true, true, shot.eventNo, nil)
-      for job in shot.jobs { hint(job, job.reason) }
+      let asked = owed.isEmpty ? n : owed.removeFirst()
+      for job in shot.jobs { if asked >= known[job.id]?.life ?? 0 || !lost.contains(job.id) { hint(job, job.reason) } else { had(job.id, job.kind) } }
       spoke(shop)
     }
     event(.snapshot(shot), shop)
@@ -294,11 +304,11 @@ import Testing
       guard isOpen else { return }
       if drop { seq += 1; saw("gap"); say("a message is lost"); continue }
       guard let job = full(id, shop)?.job else { continue }
+      if shop.rights != rights, job.reason != nil { seq += 1; continue }
       let gap = seq != told
       n += 1
       if gap { strong(Array(known.keys)); pictured = false }
       firstEvent = shop.eventNo
-      if shop.rights != rights, job.reason != nil { seq += 1; continue }
       hint(job, job.reason)
       spoke(shop)
       say("line: \(id.prefix(4)) \(job.state) v\(job.stateVersion)")
@@ -327,6 +337,9 @@ import Testing
   /// An answer from the life before. The shop once had the entry, so as long as it has not taken it again the person is asked first (rule 18).
   private func had(_ id: String, _ kind: JobKind) {
     saw("an answer from the life before")
+    if kind != .undo { lost.insert(id) }
+    // The phone knows now that it has to ask, so a yes from before this counts no more.
+    if kind != .undo, known[id]?.version == 0, yes.remove(id) != nil { saw("an old answer takes the yes back") }
     if kind != .undo, known[id]?.version == 0, known[id]?.forgotten == false { known[id]!.forgotten = true; saw("the shop once had it") }
   }
   private func heardHint(_ answer: JobAnswer, _ asked: Int) {
@@ -339,7 +352,7 @@ import Testing
     if asked < one.life { if let answer { raise(answer.rightsVersion); had(id, answer.job.kind) }; return }
     var late = !inTime || asked < one.strong || asked < one.weak
     guard let answer else {
-      if isNull, !late { let ever = one.ever; known[id] = Known(strong: n, ever: ever, forgotten: one.version > 0 || one.forgotten, life: n); saw("null counts") }
+      if isNull, !late { let ever = one.ever; known[id] = Known(strong: n, ever: ever, forgotten: one.version > 0 || one.forgotten || earlier.contains(id), life: n); if known[id]!.forgotten { lost.insert(id) }; saw("null counts") }
       return
     }
     late = late || answer.rightsVersion < rights || rights > 0 && answer.rightsVersion > rights || answer.job.stateVersion < one.version
@@ -544,7 +557,6 @@ import Testing
       if dice.chance(50) { picture(shop) }
     case 42, 43, 44, 45, 46:
       guard front, let entry = station.mine.first(where: { station.isForgotten($0.id) }) else { return }
-      yes.insert(entry.id)
       saw("forgotten \(entry.kind) goes again"); say("forgotten \(entry.id.prefix(4)) again")
       await does { await form.show(entry.id) }
       n += 1
@@ -553,7 +565,15 @@ import Testing
       Task { await form.ask() }
       await rest()
       if dice.chance(30) { Task { await form.ask() }; await rest() }
-      if form.mayDouble { if let name = entry.send["name"] { twice.insert(name) }; saw("typed twice"); await does { await form.typeTwice(entry.id) } }
+      if form.mayDouble {
+        if unsure, dice.chance(25) { saw("says no"); form.mayDouble = false } else {
+          if let name = entry.send["name"] { twice.insert(name) }
+          saw("typed twice")
+          // The yes counts from the tap on this question, not from before it.
+          yes.insert(entry.id)
+          await does { await form.typeTwice(entry.id) }
+        }
+      }
       if entry.kind == .undo { if form.preview == nil { await time(3) }; if let preview = form.preview { saw("forgotten undo says yes"); Task { await form.undo(preview) } } }
     case 30:
       saw("find")
@@ -587,6 +607,8 @@ import Testing
       // What the phone could not write before it died is known to nobody.
       if await storage.stumbled > 0 { rights = 0 }
       (confirms, no, firstEvent, inFlight) = ([], 0, 0, 0)
+      // Read when the old app is over, because its last answer can still be written until then.
+      if let place { earlier.formUnion(((try? await storage.line(shop: place.id)) ?? [:]).filter { !$0.value.maySend }.keys) }
       do { try start() } catch { return fail("the phone does not start") }
       await quick()
       front = true
