@@ -86,6 +86,21 @@ jobs:
         run: |
           python3 -B -m unittest discover -s tests/second-reader
           python3 -B tests/second-reader/compare.py
+  # Every migration up, down and up again, then the tests of the tables and of who may see what, in a PostgreSQL 17 of their own.
+  # The key comes over https, and the package list that it signs is checked by apt.
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - name: PostgreSQL 17 and pgTAP
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsS --retry 3 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -yqq postgresql-17 postgresql-17-pgtap
+      - run: ./tests/sql/run.sh --all-names
   wasm:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
