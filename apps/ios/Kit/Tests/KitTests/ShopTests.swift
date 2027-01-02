@@ -700,15 +700,30 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(form.mayDouble && form.shown == first && world.station.mine.count == 1)
     await form.typeTwice(form.shown!)
     #expect(form.shown != first && world.station.mine.count == 2 && world.station.mine.allSatisfy { $0.send["name"] == "MARIA" })
-    // The shop does not know the number, and the first one was refused meanwhile: the same words go under a new one without a question.
+    // The shop does not know the number, and the first one was refused meanwhile: it can have been typed before, so the person is asked too, and it
+    // goes under the same number.
     let second = form.shown!
     await until { world.station.unanswered == 0 }
     world.say(.job(.init(headRev: 42, job: JobInSnapshot(id: first, kind: .add, state: .refused, stateVersion: 9, queuePosition: nil, reason: nil, receipt: nil))), 3)
     world.jobs[second] = nil
     await form.tryAgain()
-    #expect(form.shown != second && !form.mayDouble && world.station.mine.count == 3)
+    #expect(form.shown == second && form.mayDouble && world.station.mine.count == 2)
+    await form.typeTwice(second)
+    #expect(form.shown == second && !form.mayDouble && world.station.mine.count == 2)
+    await until { world.jobs[second] != nil }
     form.another()
     #expect(form.isEmpty && form.shown == nil)
+  }
+  /// The box would go from under the finger, and the keyboard with it.
+  @Test func a_box_behind_more_stays_when_its_last_letter_goes() throws {
+    let (_, form) = try form(), city = try #require(form.fields.first { $0.key == "city" })
+    #expect(!form.seen(false).contains { $0.key == "city" }, "the control: it waits behind More")
+    form.change(city, to: "C")
+    #expect(form.seen(false).contains { $0.key == "city" })
+    form.change(city, to: "")
+    #expect(form.seen(false).contains { $0.key == "city" } && form.isEmpty)
+    form.another()
+    #expect(!form.seen(false).contains { $0.key == "city" }, "the next form begins with the first boxes")
   }
   @Test func an_example_fits_every_box_and_says_that_it_is_one() throws {
     for order in [DateRule.Order.dmy, .mdy, .ymd] {

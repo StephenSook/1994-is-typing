@@ -6,6 +6,17 @@ struct AnswerView: View {
   let entry: Entry, station: Station, form: FormModel
   /// Lives in the sheet: this view is made anew when the letters grow, and an open receipt must stay open.
   @Binding var proof: Bool
+  @State private var question = Question()
+
+  /// The question that stands here, if an answer to it can type something again or put it back.
+  private var asked: String? {
+    let status = station.said(entry.id).status.name
+    if form.mayDouble { return "twice \(entry.id)" }
+    if let theirs = form.theirs { return "mine \(entry.id) \(theirs.hash)" }
+    if let preview = form.preview { return "undo \(preview.previewId)" }
+    return status == .set_aside || status == .unsure && entry.noted == .missing ? "again \(entry.id) \(status.rawValue)" : nil
+  }
+  private var ripe: Bool { question.ripe(asked) }
 
   var body: some View {
     let said = station.said(entry.id), saying = Words.say(said, form.program), tone = said.tone
@@ -25,8 +36,10 @@ struct AnswerView: View {
     .overlay(alignment: .top) { if tone == .plain { Rectangle().fill(Paint.line).frame(height: 1) } }
     .accessibilityElement(children: .contain).accessibilityIdentifier("answer-" + said.status.name.rawValue)
     .onChange(of: form.preparing) { if form.preparing { AccessibilityNotification.Announcement(Words.moment).post() } }
-    .confirmationDialog(Words.twiceAsk, isPresented: Binding(get: { form.mayDouble }, set: { form.mayDouble = $0 }), titleVisibility: .visible) {
-      Button(Words.buttonTwice, role: .destructive) { Task { await form.typeTwice(entry.id) } }.accessibilityIdentifier("twice")
+    .asks(question, asked)
+    .alert(Words.twiceAsk, isPresented: Binding(get: { form.mayDouble }, set: { form.mayDouble = $0 })) {
+      Button(Words.buttonKeep, role: .cancel) {}
+      Button(Words.buttonTwice, role: .destructive) { Task { await form.typeTwice(entry.id) } }.disabled(!ripe).accessibilityIdentifier("twice")
     } message: { Text(Words.twiceHint) }
   }
 
@@ -81,7 +94,7 @@ struct AnswerView: View {
       if station.link == .ended { main(Words.openShop) { Task { await form.openShop() } } }
       // A record of a shop that is over cannot be changed any more.
       if entry.mayChange, entry.kind == .add || station.link != .ended { second(Words.buttonChange) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
-    case .set_aside: if entry.mayChange { main(Words.buttonRetry) { Task { await form.tryAgain() } } } else { main(Words.buttonAnother) { form.another() } }
+    case .set_aside: if entry.mayChange { main(Words.buttonRetry) { Task { await form.tryAgain() } }.disabled(!ripe) } else { main(Words.buttonAnother) { form.another() } }
     case .conflict where entry.row == nil: main(Words.buttonAnother) { form.another() }
     case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.askMine() } }), mainLast: true)
     case .unsure where station.link == .ended:
@@ -91,7 +104,7 @@ struct AnswerView: View {
     case .unsure where said.asks: pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.ask() } }), mainLast: true)
     case .unsure:
       if entry.noted == nil { pair((Words.buttonMissing, { note(.missing) }), (Words.buttonThere, { note(.there) }), mainLast: false) }
-      else if entry.noted == .missing, entry.mayChange { pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.tryAgain() } }), mainLast: true) }
+      else if entry.noted == .missing, entry.mayChange { pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.tryAgain() } }), mainLast: true, ready: ripe) }
       else { main(Words.buttonAnother) { form.another() } }
     case .saved:
       main(Words.buttonAnother) { form.another() }
@@ -120,7 +133,7 @@ struct AnswerView: View {
         .accessibilityElement(children: .combine).accessibilityIdentifier("both-" + box.id)
       }
     }
-    pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine(over: theirs) } }), mainLast: true)
+    pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine(over: theirs) } }), mainLast: true, ready: ripe)
   }
   private func side(_ label: String, _ text: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -140,15 +153,16 @@ struct AnswerView: View {
       }
       if preview.laterJobs > 0 { Text(Words.undoLater(count: preview.laterJobs)).font(.subheadline).foregroundStyle(Paint.text) }
     }
-    pair((Words.buttonKeep, { form.keepIt() }), (Words.buttonUndo, { Task { await form.undo(preview) } }), mainLast: false)
+    pair((Words.buttonKeep, { form.keepIt() }), (Words.buttonUndo, { Task { await form.undo(preview) } }), mainLast: false, ready: ripe)
   }
 
   private func main(_ label: String, _ run: @escaping () -> Void) -> some View { Button(label, action: run).buttonStyle(MainButton()).accessibilityIdentifier(label == Words.buttonAnother ? "another" : "") }
   private func second(_ label: String, _ run: @escaping () -> Void) -> some View { Button(label, action: run).buttonStyle(SecondButton()).accessibilityIdentifier(label == Words.buttonAnother ? "another" : "") }
-  @ViewBuilder private func pair(_ a: (String, () -> Void), _ b: (String, () -> Void), mainLast: Bool) -> some View {
+  /// ready = the second one may be tapped already. The first one never changes anything.
+  @ViewBuilder private func pair(_ a: (String, () -> Void), _ b: (String, () -> Void), mainLast: Bool, ready: Bool = true) -> some View {
     ViewThatFits(in: .horizontal) {
-      HStack(spacing: 10) { second(a.0, a.1); if mainLast { main(b.0, b.1) } else { second(b.0, b.1) } }
-      VStack(spacing: 10) { second(a.0, a.1); if mainLast { main(b.0, b.1) } else { second(b.0, b.1) } }
+      HStack(spacing: 10) { second(a.0, a.1); Group { if mainLast { main(b.0, b.1) } else { second(b.0, b.1) } }.disabled(!ready) }
+      VStack(spacing: 10) { second(a.0, a.1); Group { if mainLast { main(b.0, b.1) } else { second(b.0, b.1) } }.disabled(!ready) }
     }
   }
 }

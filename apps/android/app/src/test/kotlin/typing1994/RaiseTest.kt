@@ -49,6 +49,62 @@ class RaiseTest {
         return phone.shown!!
     }
 
+    /** The form stays behind an entry that is opened. What its own reading says does not stand under that entry. */
+    @Test fun `the error of a reading does not stand under another entry`() {
+        here.open()
+        picture(1)
+        finds(row(secret, 1))
+        val other = change("ANN")
+        phone.another()
+        open("EVE")
+        phone.show(other)
+        finds(null)
+        picture(2)
+        here.quiet()
+        assertEquals("the control", WhyNot.Unread(Trouble.Failed) to other, phone.whyNot(here.now) to phone.shown)
+        assertNull(phone.trouble)
+        phone.another()
+        assertEquals("it stands over Save", WhyNot.Unread(Trouble.Failed), phone.whyNot(here.now))
+    }
+
+    /** A question never outlives the version of the record that it was asked about. Found in the web page first. The same case as in WhyNotTests.swift. */
+    @Test fun `somebody else changes the same box while the phone asks if it may go twice`() {
+        here.open()
+        picture(1)
+        finds(row("1 WAY", 3))
+        fun changes(street: String): String { open("MARIA"); phone.change("address", street); assertTrue(phone.save(Reader())); here.quiet(); return phone.shown!! }
+        val first = changes("2 WAY")
+        picture(1, """{"id":"$first","kind":"edit","state":"refused","stateVersion":2,"reason":"no"}""")
+        phone.changeIt(here.now.mine.single { it.id == first })
+        assertTrue(phone.save(Reader()))
+        here.quiet()
+        phone.show(first)
+        phone.changeIt(here.now.mine.single { it.id == first })
+        assertFalse(phone.save(Reader()))
+        assertTrue("the control: the phone asks", phone.doubt)
+        val before = here.now.mine.size
+
+        finds(row("9 ROAD", 4).copy(hash = "4".repeat(64)))
+        picture(2, """{"id":"$first","kind":"edit","state":"refused","stateVersion":2,"reason":"no"}""")
+        here.quiet()
+        assertFalse("the control: it was read anew", phone.draft.isBare)
+        assertEquals("the question was about the record of before", false to null, phone.doubt to phone.whyNot(here.now))
+        assertFalse(phone.saveTwice(Reader()))
+        here.quiet()
+        assertEquals(before, here.now.mine.size)
+        // It asks anew, and what goes after the yes is a change of the version that the person saw. So the shop says conflict.
+        assertFalse(phone.save(Reader()))
+        assertTrue(phone.saveTwice(Reader()))
+        here.quiet()
+        val sent = here.now.mine.single { it.id == phone.shown }
+        assertEquals("2 WAY" to 3L, sent.send["address"] to sent.row!!.rowVersion)
+        picture(2, """{"id":"${sent.id}","kind":"edit","state":"conflict","stateVersion":3}""")
+        phone.askMine(here.now.mine.single { it.id == sent.id })
+        here.quiet()
+        val both = phone.compared(here.now.mine.single { it.id == sent.id }, phone.theirs!!).single { it.field.key == "address" }
+        assertEquals("both stand there before anything goes over the new one", "9 ROAD" to "2 WAY", both.theirs to both.mine)
+    }
+
     @Test fun `a record that was read under older rights goes everywhere`() = goes(closed = false)
     @Test fun `a record that was read under older rights goes everywhere after a restart`() = goes(closed = true)
     private fun goes(closed: Boolean) {

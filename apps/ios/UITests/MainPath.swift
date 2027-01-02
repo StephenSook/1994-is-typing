@@ -55,6 +55,12 @@ extension XCUIElement {
     XCTAssertTrue(one.comes(seconds), "no \(id)", file: file, line: line)
     return one
   }
+  /// Says yes as a person does, who reads the question first. The button is off until then.
+  func yes(_ button: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    let read = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isEnabled == true"), object: button)
+    XCTAssertEqual(XCTWaiter.wait(for: [read], timeout: 8 * Self.slow), .completed, "the question takes no answer", file: file, line: line)
+    button.tap()
+  }
   /// The three boxes that the old program needs.
   func customer(_ name: String) {
     fill("name", name)
@@ -102,6 +108,45 @@ final class MainPath: ShopCase {
     XCTAssertEqual(see("box-name").value as? String, "")
   }
 
+  /// A tap lands where the finger saw the box. So nothing that comes by itself may push the boxes: not the first picture of the old screen,
+  /// which once took the tap that was for the name, and not the line over Save.
+  func test_the_boxes_stay_where_they_are_when_the_first_picture_comes() {
+    launch()
+    see("open-shop").tap()
+    _ = see("old-screen")
+    app.terminate()
+    server.holdsScreen = true
+    launch(fresh: false)
+    let name = see("box-name").frame
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertFalse(app.descendants(matching: .any)["old-screen"].firstMatch.exists, "the control: there is no picture yet")
+    shot("start-no-picture")
+    server.holdsScreen = false
+    _ = see("old-screen")
+    Thread.sleep(forTimeInterval: 1)
+    shot("start-picture")
+    XCTAssertEqual(see("box-name").frame, name)
+  }
+  func test_the_last_boxes_stay_where_they_are_when_the_line_over_save_goes() {
+    launch(language: "en")
+    see("open-shop").tap()
+    _ = see("old-screen")
+    app.terminate()
+    server.holdsScreen = true
+    launch(fresh: false, language: "en")
+    _ = see("box-name")
+    see("more-boxes").tap()
+    app.swipeUp(velocity: .fast)
+    Thread.sleep(forTimeInterval: 1)
+    let last = see("box-birthday").frame, note = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Starting the old computer'")).firstMatch
+    XCTAssertTrue(note.exists, "the control: the line stands there")
+    server.holdsScreen = false
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertFalse(note.exists, "the control: the line went")
+    shot("end-of-form")
+    XCTAssertEqual(see("box-birthday").frame, last)
+  }
+
   /// Words that may be in the book already go there again only after a yes, and a second tap on Save is none.
   func test_refused_words_that_are_taken_up_twice_ask_first() {
     launch(language: "en")
@@ -132,7 +177,7 @@ final class MainPath: ShopCase {
     }
     shot("old-words")
     XCTAssertEqual(server.calls.filter { $0.path == "add_job" }.count, 2)
-    app.buttons["Save it again"].tap()
+    yes(app.buttons["Save it again"])
     _ = see("answer-waiting")
     XCTAssertEqual(server.calls.filter { $0.path == "add_job" }.count, 3)
   }
@@ -391,14 +436,16 @@ final class MainPath: ShopCase {
     XCTAssertFalse(server.calls.contains { $0.path == "keep_mine" }, "the first tap sends nothing")
     shot("both")
     XCTAssertGreaterThanOrEqual(mine.frame.height, 44)
-    mine.tap()
+    yes(mine)
     _ = see("answer-waiting")
     XCTAssertEqual(server.calls.last { $0.path == "keep_mine" }?.body["seen_hash"] as? String, String(repeating: "2", count: 64))
   }
 
+  /// Only the test about early taps sets this.
+  private var early: [String: String] = [:]
   /// An entry that is saved, with its answer on the screen.
   private func saved() {
-    launch(language: "en")
+    launch(language: "en", more: early)
     app.buttons["Open your own shop"].tap()
     _ = see("old-screen")
     customer("Sample Maria")
@@ -415,9 +462,47 @@ final class MainPath: ShopCase {
     XCTAssertTrue(app.staticTexts["Undo this entry?"].comes(10))
     XCTAssertFalse(app.staticTexts["This takes a moment."].exists)
     XCTAssertGreaterThanOrEqual(questions, 2)
-    app.buttons["Undo"].tap()
+    yes(app.buttons["Undo"])
     _ = see("answer-waiting")
     XCTAssertTrue(server.calls.contains { $0.path == "request_undo" })
+  }
+  /// The app stands still longer than a question is read, from the moment this one comes. Then it is drawn, and a tap comes at once, and two
+  /// fast ones, and a finger that stays down until the time is over. Nobody has read it, so none of them answers.
+  func test_an_early_tap_does_not_take_an_entry_back() {
+    early = ["TEST_READ": "6", "TEST_STILL": "7"]
+    saved()
+    app.buttons["Undo"].tap()
+    XCTAssertTrue(app.staticTexts["Undo this entry?"].comes(25))
+    let undo = app.buttons["Undo"].firstMatch, place = undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    place.tap()
+    place.doubleTap()
+    shot("read-first")
+    place.press(forDuration: 7)
+    XCTAssertTrue(undo.isEnabled, "the control: the finger stayed until it was ready")
+    XCTAssertTrue(app.staticTexts["Undo this entry?"].exists)
+    XCTAssertFalse(server.calls.contains { $0.path == "request_undo" }, "nobody has read it")
+    yes(undo)
+    _ = see("answer-waiting")
+    XCTAssertEqual(server.calls.filter { $0.path == "request_undo" }.count, 1)
+  }
+  /// The same in a question of the system.
+  func test_an_early_tap_does_not_delete_everything() {
+    launch(language: "en", more: ["TEST_READ": "6", "TEST_STILL": "7"])
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    app.buttons["Settings"].tap()
+    app.buttons["Delete everything"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Delete your shop and all entries?"].comes(25))
+    let delete = app.alerts.buttons["Delete everything"].firstMatch
+    let place = delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    place.tap()
+    place.doubleTap()
+    shot("read-first-delete")
+    place.press(forDuration: 7)
+    XCTAssertTrue(delete.exists, "the question still stands there")
+    XCTAssertFalse(server.calls.contains { $0.path == "end_guest_shop" }, "nobody has read it")
+    yes(delete)
+    XCTAssertTrue(app.buttons["Open your own shop"].comes(8))
   }
   func test_keep_it_while_the_phone_waits() {
     server.slowUndo = true
@@ -488,7 +573,7 @@ final class MainPath: ShopCase {
     XCTAssertTrue(see("answer-waiting", 40).isHittable)
     app.buttons["Settings"].tap()
     app.buttons["Delete everything"].firstMatch.tap()
-    app.buttons.matching(identifier: "Delete everything").allElementsBoundByIndex.last!.tap()
+    yes(app.alerts.buttons["Delete everything"].firstMatch)
     XCTAssertTrue(app.buttons["Open your own shop"].comes(8))
     XCUIDevice.shared.press(.home)
     Thread.sleep(forTimeInterval: 2)
@@ -516,9 +601,31 @@ final class MainPath: ShopCase {
     app.buttons["Settings"].tap()
     app.buttons["Delete everything"].firstMatch.tap()
     shot("delete")
-    app.buttons.matching(identifier: "Delete everything").allElementsBoundByIndex.last!.tap()
+    yes(app.alerts.buttons["Delete everything"].firstMatch)
     XCTAssertTrue(app.buttons["Open your own shop"].comes(8))
     XCTAssertTrue(server.calls.contains { $0.path == "end_guest_shop" })
+  }
+
+  /// The shop is over, and a new one cannot be opened now. That error never takes away why Save does nothing, nor the way on.
+  func test_why_save_does_nothing_stays_when_the_way_on_fails() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    // No keyboard, because that lies over the line.
+    see("example").tap()
+    server.door = "ended"
+    server.down = true
+    Thread.sleep(forTimeInterval: 1)
+    server.down = false
+    let why = app.staticTexts["This copy of the shop has ended."], open = app.buttons["Open your own shop"]
+    XCTAssertTrue(why.comes(20) && open.comes(5))
+    server.down = true
+    open.tap()
+    let keep = app.alerts.buttons["Keep what I am writing"].firstMatch
+    if keep.comes(3) { yes(keep) }
+    XCTAssertTrue(app.staticTexts["That did not work. Please try again."].comes(10))
+    shot("why-first")
+    XCTAssertTrue(why.exists && open.exists, "the error hides why Save does nothing")
   }
 
   /// A sticker with an invitation, scanned by somebody who only wanted to fill a box.

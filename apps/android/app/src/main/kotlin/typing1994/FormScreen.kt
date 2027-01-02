@@ -49,7 +49,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -69,6 +71,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -96,6 +100,7 @@ import typing1994.contract.Form
 import typing1994.contract.JobState
 import typing1994.logic.Checked
 import typing1994.logic.Keys
+import typing1994.logic.Link
 import typing1994.logic.Mine
 import typing1994.logic.Now
 import typing1994.logic.Say
@@ -125,6 +130,10 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit) {
     // Nobody types while the power is off, so no row is lit then.
     val lit = now.box?.takeIf { entry != null && it.first == entry.id && told?.say != Say.PowerCut }?.second
     val glass = screen != null && entry != null && now.state(entry.id) == JobState.Typing
+    // The place of the old screen comes and goes only with something that the person did. So no picture pushes what a finger is on the way to.
+    var place by remember(phone.shown, now.shopId) { mutableStateOf(now.awaitsScreen) }
+    // A shop that was over goes on only because the person opened it again.
+    LaunchedEffect(now.link == Link.Ended) { if (now.link != Link.Ended) place = now.awaitsScreen }
     val scroll = rememberScrollState()
 
     BoxWithConstraints(Modifier.fillMaxSize().background(look.paper)) {
@@ -135,14 +144,14 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit) {
         LaunchedEffect(told?.say, entry?.id, loose) { scroll.animateScrollTo(if (loose && entry != null) Int.MAX_VALUE else 0) }
         val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         val head: @Composable () -> Unit = {
-            Row(Modifier.fillMaxWidth().windowInsetsPadding(sides).padding(start = 20.dp, end = if (screen != null && !glass) 19.dp else 8.dp, top = 10.dp, bottom = 6.dp).defaultMinSize(minHeight = 56.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().windowInsetsPadding(sides).padding(start = 20.dp, end = if (place && !glass) 19.dp else 8.dp, top = 10.dp, bottom = 6.dp).defaultMinSize(minHeight = 56.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Say(if ((entry?.row ?: phone.draft.row) != null) words.t(R.string.editing) else form.name, Type.title, Modifier.semantics { heading() })
                     if (now.joined) now.shopName?.let { Say(words.t(R.string.joinedShop, it), Type.label, colour = look.action) }
                     words.draft?.let { Say(it, Type.small, colour = look.muted) }
                 }
                 if (entry == null) MarkButton(Marks.scan, words.t(R.string.scan)) { onGo(Page.Scan) }
-                if (screen != null && !glass) SmallGlass(screen) { onGo(Page.Glass) }
+                if (place && !glass) SmallGlass(screen) { onGo(Page.Glass) }
             }
         }
         val written = entry?.let(phone::words).orEmpty()
@@ -185,10 +194,15 @@ private fun OpenForm(form: Form, fields: List<Field>, onGo: (Page) -> Unit) {
     val draft = phone.draft
     val checks = remember(draft, form, words) { checkAll(draft, form, fields, words.reader) }
     var open by rememberSaveable { mutableStateOf(false) }
+    // They stay when what was wrong is right again: the person may still be writing there. A tap puts them away.
+    var stay by rememberSaveable { mutableStateOf(false) }
     val first = remember(fields) { firstBoxes(fields) }
     // A box behind "More" that needs a fix is never hidden, and filled ones are counted on the button.
     val rest = fields - first.toSet()
-    val more = open || draft.row != null || rest.any { f -> phone.ask.key == f.key || f.key in draft.unsure || !draft.values[f.key].isNullOrEmpty() && checks[f.key]?.problems?.isNotEmpty() == true }
+    val needs = rest.any { f -> phone.ask.key == f.key || f.key in draft.unsure || !draft.values[f.key].isNullOrEmpty() && checks[f.key]?.problems?.isNotEmpty() == true }
+    if (needs) SideEffect { stay = true }
+    val more = open || stay || needs || draft.row != null
+    val closes = open || stay && !needs
     val filled = if (more) 0 else rest.count { !draft.values[it.key].isNullOrEmpty() }
     val seen = if (more) first + rest else first
     for (f in seen) {
@@ -206,10 +220,10 @@ private fun OpenForm(form: Form, fields: List<Field>, onGo: (Page) -> Unit) {
         Say(listOfNotNull(words.t(R.string.reviewPaste), if (left.isEmpty()) null else "${words.t(R.string.unused)}: ${left.joinToString("; ") { isolate(it) }}").joinToString(" "), Type.label,
             Modifier.padding(horizontal = 20.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, LocalLook.current.muted)
     }
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.defaultMinSize(minHeight = 56.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !closes; if (closes) stay = needs }.defaultMinSize(minHeight = 56.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Say(words.t(R.string.buttonMore), Type.button, colour = LocalLook.current.action)
         if (filled > 0) Say(words.number(filled), Type.button, colour = LocalLook.current.muted)
-        Mark(if (open) Marks.up else Marks.down, 14.dp, LocalLook.current.action)
+        Mark(if (closes) Marks.up else Marks.down, 14.dp, LocalLook.current.action)
     }
     if (open) {
         Line()
@@ -456,8 +470,14 @@ private fun SaveFoot(now: Now, form: Form) {
     val words = LocalWords.current
     val phone = LocalParts.current.phone
     val feel = LocalHapticFeedback.current
-    Column(Modifier.fillMaxWidth().footSpace().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
-        NoteLine(now, form)
+    Column(Modifier.fillMaxWidth().footSpace().padding(start = 20.dp, end = 20.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
+        // The line comes and goes by itself. Its place stays, so that the last boxes do not slip when it goes.
+        var kept by remember { mutableIntStateOf(0) }
+        var filled by remember { mutableStateOf(false) }
+        val byItself = phone.trouble == null && !phone.doubt && !phone.ask.same && phone.whyNot(now) != WhyNot.Over
+        Box(Modifier.fillMaxWidth().padding(top = if (filled || kept > 0) 8.dp else 0.dp).heightIn(min = with(LocalDensity.current) { kept.toDp() }), Alignment.BottomCenter) {
+            Column(Modifier.fillMaxWidth().onSizeChanged { filled = it.height > 0; if (byItself) kept = maxOf(kept, it.height) }, horizontalAlignment = Alignment.CenterHorizontally) { NoteLine(now, form) }
+        }
         MainButton(words.t(R.string.buttonSave)) {
             feel.performHapticFeedback(if (phone.save(words.reader)) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
         }

@@ -5,6 +5,8 @@ package typing1994.logic
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -260,12 +262,9 @@ class ConfirmTest : TwoShops() {
     }
     private fun Phone.reads() = at.asked.count { it == "read_job" }
 
-    /**
-     * The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It brings an
-     * old state back, so the entry needs a question again (rule 9). Without one it would stand there as Waiting until the next picture.
-     */
-    @Test fun `a very late answer about a forgotten entry is asked again`() = runTest {
-        for (old in listOf(JobState.Waiting, JobState.Typing)) {
+    /** The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It is from before, so it says nothing but that the shop had the entry (rule 18). */
+    @Test fun `a very late answer about a forgotten entry gives no state`() = runTest {
+        for (old in listOf(JobState.Waiting, JobState.Typing, JobState.Saved)) {
             val phone = phone(Servers())
             phone.snapshot()
             val one = entry(UUID.randomUUID().toString())
@@ -280,12 +279,173 @@ class ConfirmTest : TwoShops() {
             assertEquals("the control: one hangs, and the next one heard null", before + 2, phone.reads())
             assertEquals(true, phone.now.entries.facts(one.id)?.gone)
             gate.complete(Unit)
-            quiet(phone, 2, seq)
-            assertEquals("it is asked again", before + 3, phone.reads())
+            quiet(phone, 60, seq)
+            assertEquals("it is a reason for exactly one question", before + 3, phone.reads())
             assertEquals(Say.Unsure to true, phone.says(one.id) to phone.now.entries.facts(one.id)?.gone)
             assertEquals("the control: the same line all the time", 1, phone.wires.size)
             phone.kill()
         }
+    }
+
+    /**
+     * The shop lost the entry before this phone ever heard of it, so the phone sends it again by itself (rule 18). Then an old answer comes: to the
+     * first question or to the first send. Only its rights count.
+     */
+    @Test fun `an answer from before no such number says nothing`() = runTest {
+        for (call in listOf("read_job", "add_job")) for (old in listOf(JobState.Checking, JobState.Saved)) {
+            val phone = phone(Servers())
+            phone.snapshot()
+            val one = entry(UUID.randomUUID().toString())
+            val gate = CompletableDeferred<Unit>()
+            for (name in listOf("read_job", "add_job")) phone.at.instead[name] = {
+                phone.at.instead -= name
+                if (name == call) gate.await() else awaitCancellation()
+                said(if (old == JobState.Saved) saved(one).copy(stateVersion = 3) else JobInSnapshot(one.id, JobKind.Add, old, 3), rights = 2)
+            }
+            phone.line.post(one)
+            quiet(phone, 60, 1)
+            assertEquals("$call $old, the control: it went again by itself", 2, phone.at.given.size)
+            assertEquals("$call $old, the control", Say.Waiting to 1L, phone.says(one.id) to phone.now.entries.facts(one.id)?.version)
+            gate.complete(Unit); settle(100)
+            assertEquals("$call $old", 1L, phone.now.entries.facts(one.id)?.version)
+            assertEquals("$call $old, its rights count", 2L, phone.now.rights)
+            phone.kill()
+        }
+    }
+
+    /**
+     * The same, but what the phone sends by itself never arrives. The old answer says nothing about the state, and still the shop once had the
+     * entry, so it can be in the book. From then on the person is asked before it goes again (rule 18).
+     */
+    @Test fun `after an answer from before no such number the person is asked`() = runTest {
+        for (call in listOf("read_job", "add_job")) for (old in listOf(JobState.Waiting, JobState.Saved, JobState.Undone)) {
+            val phone = phone(Servers())
+            phone.snapshot()
+            val one = entry(UUID.randomUUID().toString())
+            val gate = CompletableDeferred<Unit>()
+            val old3 = if (old == JobState.Saved) saved(one).copy(stateVersion = 3) else JobInSnapshot(one.id, JobKind.Add, old, 3)
+            var sends = 0
+            phone.at.instead["read_job"] = { phone.at.instead -= "read_job"; if (call == "read_job") gate.await() else awaitCancellation(); said(old3, rights = 2) }
+            phone.at.instead["add_job"] = { if (++sends > 1) throw OFFLINE; if (call == "add_job") gate.await() else awaitCancellation(); said(old3, rights = 2) }
+            phone.line.post(one)
+            val seq = quiet(phone, 60, 1)
+            assertTrue("$call $old, the control: it goes again by itself", sends > 1)
+            assertEquals("$call $old, the control: nobody heard of it", 0L, phone.now.entries.facts(one.id)?.version ?: 0)
+            assertFalse("$call $old, the control", phone.now.isForgotten(one.id))
+            gate.complete(Unit); settle(100)
+            val before = sends
+            assertTrue("$call $old, the shop once had it", phone.now.isForgotten(one.id))
+            assertEquals("$call $old, no state and no proof", Triple(0L, null, null), phone.now.entries.facts(one.id).let { Triple(it?.version, it?.state, it?.proven) })
+            assertEquals("$call $old, its rights count", 2L, phone.now.rights)
+            phone.snapshot(seq + 1)
+            quiet(phone, 300, seq + 1)
+            assertEquals("$call $old, it never goes by itself", before to Say.Unsure, sends to phone.says(one.id))
+            phone.at.instead -= "add_job"
+            phone.does { phone.line.sendAgain(one.id) }; settle(1_000)
+            assertEquals("$call $old, the person said yes", 1L, phone.now.entries.facts(one.id)?.version)
+            phone.kill()
+        }
+    }
+
+    /** Two old answers, and the person says yes after the first one. The second one says too that the shop had it, so the person is asked again. */
+    @Test fun `an old answer from before the yes asks the person again`() = runTest {
+        for (first in listOf("read_job", "add_job")) {
+            val phone = phone(Servers())
+            phone.snapshot()
+            val one = entry(UUID.randomUUID().toString())
+            val gates = listOf("read_job", "add_job").associateWith { CompletableDeferred<Unit>() }
+            var sends = 0
+            val old = { said(JobInSnapshot(one.id, JobKind.Add, JobState.Typing, 2), rights = 1) }
+            phone.at.instead["read_job"] = { phone.at.instead -= "read_job"; gates.getValue("read_job").await(); old() }
+            phone.at.instead["add_job"] = { if (++sends > 1) throw OFFLINE; gates.getValue("add_job").await(); old() }
+            phone.line.post(one)
+            val seq = quiet(phone, 60, 1)
+            gates.getValue(first).complete(Unit); settle(100)
+            assertTrue("$first, the control", phone.now.isForgotten(one.id))
+            phone.does { phone.line.sendAgain(one.id) }; settle(100)
+            assertFalse("$first, the control: the person said yes", phone.now.isForgotten(one.id))
+            val before = sends
+            gates.values.forEach { it.complete(Unit) }; settle(100)
+            assertTrue("$first, the person is asked again", phone.now.isForgotten(one.id))
+            quiet(phone, 120, seq)
+            assertEquals("$first, and it does not go by itself", before to Say.Unsure, sends to phone.says(one.id))
+            phone.kill()
+        }
+    }
+
+    /**
+     * The send after the yes is still on its way when an old answer comes. Nobody can tell until that send is answered, and then the true state
+     * stands there, also when the shop said "no such number" once more in between.
+     */
+    @Test fun `an old answer while the send after the yes is on its way`() = runTest {
+        for (between in listOf(true, false)) {
+            val phone = phone(Servers())
+            phone.snapshot()
+            val one = entry(UUID.randomUUID().toString())
+            val (oldRead, oldSend, yes, slow) = List(4) { CompletableDeferred<Unit>() }
+            var (sends, there) = 0 to false
+            val old = { said(JobInSnapshot(one.id, JobKind.Add, JobState.Saved, 4), rights = 1) }
+            val now = JobInSnapshot(one.id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0)
+            phone.at.instead["read_job"] = { phone.at.instead -= "read_job"; oldRead.await(); old() }
+            phone.at.instead["add_job"] = { if (++sends > 1) throw OFFLINE; oldSend.await(); old() }
+            phone.line.post(one)
+            val seq = quiet(phone, 60, 1)
+            oldRead.complete(Unit); settle(1_000)
+            assertTrue("$between, the control", phone.now.isForgotten(one.id))
+            phone.at.instead["add_job"] = { sends++; yes.await(); said(now, rights = 1) }
+            phone.at.instead["read_job"] = { if (!between && !there) slow.await(); if (there) said(now, rights = 1) else Reply(200, "null") }
+            phone.does { phone.line.sendAgain(one.id) }; settle(100)
+            oldSend.complete(Unit); settle(100)
+            val before = sends
+            assertEquals("$between, nobody can tell", true to Say.Unsure, phone.now.isForgotten(one.id) to phone.says(one.id))
+            there = true
+            yes.complete(Unit); slow.complete(Unit)
+            quiet(phone, 20, seq)
+            assertEquals("$between, the true state", false to Say.Waiting, phone.now.isForgotten(one.id) to phone.says(one.id))
+            assertEquals("$between, it went out no more", before, sends)
+            phone.kill()
+        }
+    }
+
+    /** An old answer is a reason for exactly one question. And when the shop loses the entry again after the yes, the person is asked again. */
+    @Test fun `an old answer asks the shop once and a second loss asks the person again`() = runTest {
+        val phone = phone(Servers())
+        phone.snapshot()
+        val one = entry(UUID.randomUUID().toString())
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        var hold: CompletableDeferred<Unit>? = first
+        var sends = 0
+        phone.at.instead["add_job"] = {
+            sends++
+            val gate = hold ?: throw OFFLINE
+            hold = null
+            gate.await()
+            said(JobInSnapshot(one.id, JobKind.Add, JobState.Saved, 4), rights = 1)
+        }
+        fun questions() = phone.at.asked.count { it == "read_job" }
+        phone.line.post(one)
+        var seq = quiet(phone, 60, 1)
+        var before = questions()
+        first.complete(Unit)
+        seq = quiet(phone, 120, seq)
+        assertEquals("one question", before + 1, questions())
+        assertTrue("and its null leaves it with the person", phone.now.isForgotten(one.id))
+
+        hold = second
+        phone.does { phone.line.sendAgain(one.id) }; settle(100)
+        assertNull("the control: it went out", hold)
+        before = sends
+        seq = quiet(phone, 60, seq)
+        assertTrue("the control: no such number after the yes, so it goes by itself", sends > before && !phone.now.isForgotten(one.id))
+        before = questions()
+        val went = sends
+        second.complete(Unit)
+        quiet(phone, 120, seq)
+        assertEquals("and nothing goes by itself", went to Say.Unsure, sends to phone.says(one.id))
+        assertTrue("the shop had it after the yes too, so the person is asked again", phone.now.isForgotten(one.id))
+        assertEquals("one question", before + 1, questions())
+        phone.kill()
     }
 
     /** On a quiet open line nobody asks the database (rule 13), also not about an entry that the shop does not have. */
@@ -303,5 +463,129 @@ class ConfirmTest : TwoShops() {
         assertTrue("the control: it was asked about once", before > 0)
         assertEquals(before, phone.reads())
         phone.kill()
+    }
+
+    /**
+     * A picture that does not name it is a reason for one question, until one answer in time came (rule 9). The shop can have it after all. The
+     * question never sends the entry again.
+     */
+    @Test fun `each picture without a forgotten entry is a reason for one question`() = runTest {
+        val phone = phone(Servers())
+        phone.snapshot()
+        val one = entry(UUID.randomUUID().toString())
+        phone.line.post(one); settle(100)
+        phone.at.jobs -= one.id
+        phone.snapshot(2); settle(100)
+        val before = phone.reads()
+        phone.snapshot(3)
+        var seq = quiet(phone, 1, 3)
+        assertEquals("one question after the picture", before + 1, phone.reads())
+        seq = quiet(phone, 60, seq)
+        assertEquals("none after the next words of the line", before + 1, phone.reads())
+        assertEquals(true, phone.now.entries.facts(one.id)?.gone)
+        // Nobody sees it, so nobody asks. The reason stays until somebody looks.
+        phone.line.shows(one.id, false)
+        phone.snapshot(++seq)
+        seq = quiet(phone, 20, seq)
+        assertEquals("it is not drawn", before + 1, phone.reads())
+        phone.at.jobs[one.id] = saved(one)
+        phone.line.shows(one.id, true)
+        seq = quiet(phone, 1, seq)
+        assertEquals("one more after the next picture", before + 2, phone.reads())
+        assertEquals(Say.Saved, phone.says(one.id))
+        assertNotNull("with its proof", phone.now.receipt(one.id))
+        quiet(phone, 60, seq)
+        assertEquals(before + 2 to 1, phone.reads() to phone.wires.size)
+        assertEquals("it was sent once, by the person", 1, phone.at.given.size)
+        phone.kill()
+    }
+
+    /** An entry that the shop forgot. slow = its first add_job arrives, and the answer waits for this. */
+    private fun TestScope.forgotten(slow: CompletableDeferred<Unit>? = null): Pair<Phone, Mine> {
+        val at = Servers()
+        if (slow != null) at.instead["add_job"] = {
+            at.instead -= "add_job"
+            val id = at.given.last().second.id
+            at.jobs[id] = JobInSnapshot(id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0)
+            slow.await()
+            at.say(JobInSnapshot(id, JobKind.Add, JobState.Typing, 2))
+        }
+        val phone = phone(at)
+        phone.snapshot()
+        val one = entry(UUID.randomUUID().toString())
+        phone.line.post(one)
+        val seq = quiet(phone, 30, 1)
+        assertEquals("the control: the shop had it", true, phone.now.entries.facts(one.id)?.let { it.version == 1L && !it.gone })
+        phone.at.jobs -= one.id
+        phone.snapshot(seq + 1); settle(100)
+        assertTrue(phone.now.isForgotten(one.id))
+        return phone to one
+    }
+
+    /** The question went out after the shop forgot the entry and before it went again. So its job is a true word, only a late one (rule 18). And the rights that it names are of the person. */
+    @Test fun `higher rights count also from a question that nobody waits for`() = runTest {
+        val (phone, one) = forgotten()
+        val gate = CompletableDeferred<Unit>()
+        phone.at.instead["read_job"] = { gate.await(); said(JobInSnapshot(one.id, JobKind.Add, JobState.Typing, 9), rights = 2) }
+        phone.does { phone.line.ask(one.id) }; runCurrent()
+        phone.at.instead["read_job"] = { throw OFFLINE }
+        phone.does { phone.line.sendAgain(one.id) }; runCurrent()
+        assertTrue("the control", phone.now.mayShow)
+        val lines = phone.wires.size
+        gate.complete(Unit); runCurrent()
+        assertEquals("the values go, and the line of the old rights too", false to 1, phone.now.mayShow to phone.wires[lines - 1].closed)
+        assertEquals("its job counts as a word", 9L, phone.now.entries.facts(one.id)?.version)
+        phone.kill()
+    }
+
+    /** The first answer to add_job comes after the shop forgot the number and the person sent it again. It is about the life before (rule 18). */
+    @Test fun `a send from before the shop forgot the number says nothing about the new one`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val (phone, one) = forgotten(slow = gate)
+        phone.does { phone.line.sendAgain(one.id) }; settle(100)
+        assertEquals("the control: it went twice, and begins again", 2 to 1L, phone.at.given.size to phone.now.entries.facts(one.id)?.version)
+        gate.complete(Unit); settle(100)
+        assertEquals(Say.Waiting to 1L, phone.says(one.id) to phone.now.entries.facts(one.id)?.version)
+        phone.kill()
+    }
+
+    /** The line of the old shop is closed on the way into the new one, and that is a word too. Nobody asks the old shop then, and its rights do not count here. */
+    @Test fun `nobody asks the old shop on the way into the next one`() = runTest {
+        val at = Servers()
+        val before = phone(at)
+        before.snapshot()
+        val one = entry(UUID.randomUUID().toString())
+        before.line.post(one); settle(100)
+        val phone = Phone(this, at, before.stop())
+        before.kill()
+        at.instead["read_job"] = { said(at.jobs.getValue(at.text(it, "job_id")), rights = 4) }
+        phone.line.look(); runCurrent()
+        phone.line.shows(one.id); runCurrent()
+        val asked = phone.reads()
+        phone.line.join(token, sendLoose = false); runCurrent()
+        assertEquals("the control", shopB.shopId, phone.now.shopId)
+        assertEquals("a question about the old shop", asked, phone.reads())
+        phone.snapshot()
+        assertTrue("the rights of the old shop do not count here", phone.now.mayShow)
+        phone.kill()
+    }
+
+    /** The shop refuses the entry, and at the same moment the door says no as well. The refusal on the disk has to reach the list. */
+    @Test fun `a refusal and a no of the door at the same moment`() = runTest {
+        for (late in 0L..60) {
+            val at = Servers()
+            val phone = phone(at)
+            phone.snapshot()
+            at.instead["door"] = { delay(100); Reply(403, "{}") }
+            at.instead["add_job"] = { delay(70 + late); Reply(403, "{}") }
+            phone.wires.last().ears.gone()
+            settle(1_000)
+            val one = entry(UUID.randomUUID().toString())
+            phone.line.post(one)
+            settle(40_000)
+            assertEquals("$late, the control: both said no", listOf(1, false), listOf(at.given.size, phone.now.mayShow))
+            assertEquals("$late", Say.Dropped, phone.says(one.id))
+            phone.kill()
+        }
     }
 }
