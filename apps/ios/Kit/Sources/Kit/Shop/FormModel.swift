@@ -5,8 +5,9 @@ import Observation
 
 @MainActor @Observable public final class FormModel {
   public enum Trouble: Sendable, Equatable {
-    case full, failed, elsewhere, undoSlow, undoCannot, tooWide, tooLarge
+    case full, failed, elsewhere, undoSlow, undoCannot, tooWide, tooLarge, gone
     init(_ error: any Error) {
+      if error as? Misuse == .noRecord { self = .gone; return }
       switch (error as? ServerError)?.tooMuch {
       case .search_too_wide: self = .tooWide
       case .answer_too_large: self = .tooLarge
@@ -60,12 +61,19 @@ import Observation
   public var trouble: Trouble?
   /// Why the record that is open here could not be read again. It lives with that reading, and goes when the next one works.
   private var unread: Trouble?
+  /// The shop has no such record any more. What stands here stays to read and to copy, and only the person makes a new entry of it.
+  private var recordGone = false
+  /// The book in which the record that is open here was last seen.
+  @ObservationIgnored private var lookedAt: Int?
+  @ObservationIgnored private var looking = false
   /// What keeps Save from taking these words.
   public enum WhyNot: Sendable, Equatable {
     /// The shop is over.
     case over
     /// The words are of another shop.
     case elsewhere
+    /// The record is not in the book any more.
+    case gone
     /// The record has to be read again first. It could not be, or it is being read.
     case unread(Trouble?)
     /// The same words may be in already, and the person is asked.
@@ -77,15 +85,23 @@ import Observation
     let over = station.link == .ended
     if over, wordsShop != nil { return .over }
     if !isEmpty, wordsShop != nil || row != nil, !station.unread, wordsShop != station.shop?.shopId { return .elsewhere }
+    if recordGone { return .gone }
     if bare { return .unread(unread) }
     return doubt ? .doubt : nothingChanged ? .same : over ? .over : nil
   }
   /// The lines over Save, from above. What keeps Save back always stands first. An error of something else never hides it, and is not lost either.
-  public enum Note: Sendable, Equatable { case why(WhyNot), trouble(Trouble) }
-  public var notes: [Note] {
-    guard let why = whyNot else { return trouble.map { [.trouble($0)] } ?? [] }
-    guard let trouble, why != .unread(trouble), why != .elsewhere || trouble != .elsewhere else { return [.why(why)] }
-    return [.why(why), .trouble(trouble)]
+  /// `line` = what this phone and its line to the old computer say.
+  public enum Note: Sendable, Equatable { case why(WhyNot), line, trouble(Trouble) }
+  public var notes: [Note] { Self.notes(whyNot, trouble, lineTalks: station.phone.offline || station.link != .open) }
+  static func notes(_ why: WhyNot?, _ trouble: Trouble?, lineTalks: Bool) -> [Note] {
+    guard let why else { return trouble.map { [.trouble($0)] } ?? [] }
+    var notes: [Note] = [.why(why)]
+    if case .unread(let cause) = why, lineTalks {
+      // Nothing failed yet, so the line is the whole reason. Else its state stands under the reason, because the next reading waits for it.
+      if cause == nil { notes = [.line] } else { notes.append(.line) }
+    }
+    if let trouble, why != .unread(trouble), why != .elsewhere || trouble != .elsewhere { notes.append(.trouble(trouble)) }
+    return notes
   }
   /// This would go away with the shop. The person is asked, and `lose` goes on.
   public var wouldLose: Leaving?
@@ -113,11 +129,12 @@ import Observation
       self.readFails = 0
       Task { await self.readAgain() }
     }
+    station.onBook.append { [weak self] in self?.lookAgain() }
   }
   /// What came out of the book goes, at the moment when this person may not see it any more. Their own words stay.
   /// The record is read again when the shop says that they may.
   private func letGo() {
-    (preview, theirs) = (nil, nil)
+    (preview, theirs, recordGone) = (nil, nil, false)
     guard let old = row, !old.values.isEmpty else { return }
     values = values.filter { key, text in fields.contains { $0.key == key && differs(text, $0, of: old, form, reader) } }
     row?.values = [:]
@@ -139,8 +156,33 @@ import Observation
     nextRead?()
     nextRead = station.clock.later(seconds) { [weak self] in
       // Without the right to see nobody asks. When it is there again the reading begins by itself.
-      guard let self, self.bare, self.station.mayShow else { return }
-      if self.station.mayAsk { await self.readAgain() } else { self.readAfter(seconds) }
+      guard let self, self.row != nil, self.station.mayShow else { return }
+      if !self.station.mayAsk { self.readAfter(seconds) } else if self.bare { await self.readAgain() } else { self.lookAgain() }
+    }
+  }
+  /// The book is another one, so somebody can have deleted the record that is open here, or brought it back. Nobody waits for this answer, so
+  /// it says nothing when none comes.
+  private func lookAgain() {
+    guard let row, let head = station.page?.headRev, head != lookedAt, station.mayShow, station.mayAsk, !looking else { return }
+    if bare {
+      if recordGone { Task { await readAgain() } }
+      return
+    }
+    looking = true
+    Task {
+      var answered = true
+      do {
+        _ = try await station.again(form.id, .init(row))
+        if self.row == row { recordGone = false }
+      } catch Misuse.noRecord {
+        if self.row == row, !bare { recordGone = true }
+      } catch {
+        answered = false
+        if self.row == row { readLater(error) }
+      }
+      looking = false
+      if answered, self.row == row { (lookedAt, readFails) = (head, 0) }
+      if answered || self.row != row { lookAgain() }
     }
   }
   /// Reads the record that is open here again, with what the person typed on top. It stays the version that they opened, so the shop can
@@ -151,14 +193,18 @@ import Observation
     if tapped { unread = nil }
     // An entry can stand on the screen meanwhile, and nothing of this is said under it.
     if shown == nil { trouble = nil }
+    let head = station.page?.headRev
     do {
       var now = try await station.again(form.id, .init(row))
       guard self.row == row else { return }
-      unread = nil
+      (unread, recordGone, lookedAt) = (nil, false, head)
       (now.rowVersion, now.hash) = (row.rowVersion, row.hash)
       (values, self.row) = (asRead(now, form, for: reader.order).merging(values) { $1 }, now)
       // The question was about the record of before, so Save asks anew.
       doubt = false
+    } catch Misuse.noRecord {
+      guard self.row == row else { return }
+      (unread, recordGone, lookedAt) = (nil, true, head)
     } catch {
       station.onError(error)
       guard self.row == row else { return }
@@ -228,6 +274,8 @@ import Observation
     doubt = false
     // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
     if station.link == .ended, wordsShop != nil { return await openShop() }
+    // A change needs its record. The form says that there is none, with the way to a new entry.
+    if recordGone { return asks += 1 }
     // The person sees the record before a change of it goes out.
     if bare { return await readAgain(tapped: true) }
     if let bad = fields.first(where: { checked($0)?.problems.isEmpty == false }) {
@@ -280,6 +328,14 @@ import Observation
     shown = entry.id
   }
 
+  /// The record is not in the book any more, and the person makes a new entry of what stands here. Nothing goes out by that.
+  public func asNew() {
+    guard recordGone, !posting else { return }
+    numbers.start()
+    (row, recordGone, doubt, nothingChanged, trouble, unread) = (nil, false, false, false, nil, nil)
+    Task { if held { await hold() } }
+  }
+
   private func begin() { taking += 1 }
   private func end() {
     taking -= 1
@@ -291,7 +347,7 @@ import Observation
   private func fresh(_ next: Vals = [:], row: RecordRow? = nil, of shop: String? = nil) {
     numbers.start()
     (values, self.row, shown, ask, nothingChanged, trouble, replaces, mayDouble) = (next, row, nil, nil, false, nil, nil, false)
-    (origin, doubt, unread) = (nil, false, nil)
+    (origin, doubt, unread, recordGone, lookedAt) = (nil, false, nil, false, row == nil ? nil : station.page?.headRev)
     wordsShop = isEmpty ? nil : shop ?? (station.link == .ended ? nil : station.shop?.shopId)
     if held { Task { await hold() } }
   }
@@ -348,7 +404,7 @@ import Observation
   public func changeIt() {
     guard let entry, entry.mayChange else { return }
     // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
-    let unknown = station.link == .ended && entry.kind == .add && station.said(entry.id).status.name == .unsure
+    let said = station.said(entry.id), unknown = said.over && entry.kind == .add && [.unsure, .set_aside].contains(said.status.name)
     guard unknown || station.isSurelyOver(entry.id) else { return }
     guard let row = entry.row, entry.record?.isBare ?? true, station.link != .ended else { return take(entry, entry.record, unknown) }
     let turn = station.turn
@@ -497,6 +553,14 @@ import Observation
     var receipt = receipt
     receipt.fields = receipt.fields.filter { box in fields.contains { $0.key == box.key } }
     return receipt
+  }
+  /// The person deletes an entry of a shop that is over for this phone.
+  public func throwAway() async {
+    guard let entry else { return }
+    await about {
+      try await self.station.throwAway(entry.id)
+      if self.shown == entry.id, !self.station.mine.contains(where: { $0.id == entry.id }) { self.another() }
+    }
   }
   public func note(_ noted: Entry.Noted) async {
     guard let entry else { return }

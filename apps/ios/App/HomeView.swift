@@ -118,6 +118,8 @@ extension FormModel.Leaving {
 /// Something did not work, in one line.
 struct Trouble: View {
   let trouble: FormModel.Trouble
+  /// Over Save every line stands in the middle.
+  var centred = false
   var text: String {
     switch trouble {
     case .full: Words.phoneFull
@@ -127,9 +129,11 @@ struct Trouble: View {
     case .undoCannot: Words.undoCannot
     case .tooWide: Words.findWide
     case .tooLarge: Words.findLarge
+    case .gone: Words.recordGone
     }
   }
   var body: some View {
-    Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Paint.stop).frame(maxWidth: .infinity, alignment: .leading)
+    Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Paint.stop)
+      .multilineTextAlignment(centred ? .center : .leading).frame(maxWidth: .infinity, alignment: centred ? .center : .leading)
   }
 }

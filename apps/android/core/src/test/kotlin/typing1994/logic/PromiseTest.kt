@@ -379,6 +379,10 @@ class PromiseTest {
         next.look(); settle()
         assertEquals("read_job", asked.map { it.first }.first { it == "read_job" || it == "add_job" })
         settle(1500)
+        // The shop has no such number, but the app that was closed can have heard another thing. So the person says if it goes.
+        assertEquals(listOf<String>(), calls("add_job"))
+        assertTrue(next.news.value.isForgotten(entry().id))
+        next.sendAgain(entry().id); settle(1500)
         assertEquals(listOf(entry().id), calls("add_job").map { Contract.JOB.read(Contract.json.parseToJsonElement(it).jsonObject.getValue("job")).id })
         assertEquals(Stake(), next.news.value.stake)
     }

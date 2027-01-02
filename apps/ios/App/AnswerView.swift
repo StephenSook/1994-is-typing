@@ -1,11 +1,26 @@
 import Kit
 import SwiftUI
 
-/// The foot of the sheet after Save. One fact and one next step.
+/// One button of an answer. key = what a tap does, if the words alone do not tell it.
+struct Way {
+  let label: String
+  var main = false, ready = true, key = "", id = ""
+  let go: () -> Void
+}
+/// The ways on from an answer. steps: the lowest one first, so that one more comes above and moves nothing. nil keeps a place empty.
+struct Ways { var steps: [Way?] = [], start: Way?, end: Way? }
+
+/// The answer after Save: one fact and one next step. Its words grow and shrink by themselves while the person looks. So the buttons stand under
+/// them at the foot of the screen, each in a place of its own, and nothing that comes by itself moves one of them.
 struct AnswerView: View {
+  /// With very large letters the words are a part of the page that scrolls, and the buttons stay at the foot.
+  enum Part { case all, words, steps }
   let entry: Entry, station: Station, form: FormModel
-  /// Lives in the sheet: this view is made anew when the letters grow, and an open receipt must stay open.
+  var part = Part.all
+  /// Both live in the sheet: this view is made anew when the letters grow, and what is open must stay open.
   @Binding var proof: Bool
+  /// The entry of which the person is asked whether it may go.
+  @Binding var throwing: String?
   @State private var question = Question()
 
   /// The question that stands here, if an answer to it can type something again or put it back.
@@ -14,13 +29,33 @@ struct AnswerView: View {
     if form.mayDouble { return "twice \(entry.id)" }
     if let theirs = form.theirs { return "mine \(entry.id) \(theirs.hash)" }
     if let preview = form.preview { return "undo \(preview.previewId)" }
+    if throwing == entry.id, station.said(entry.id).over { return "throw \(entry.id)" }
     return status == .set_aside || status == .unsure && entry.noted == .missing ? "again \(entry.id) \(status.rawValue)" : nil
   }
   private var ripe: Bool { question.ripe(asked) }
 
   var body: some View {
-    let said = station.said(entry.id), saying = Words.say(said, form.program), tone = said.tone
-    VStack(alignment: .leading, spacing: 14) {
+    let said = station.said(entry.id), tone = said.tone
+    VStack(alignment: .leading, spacing: 12) {
+      if part != .steps { words(said, tone).padding(.horizontal, 20) }
+      if part != .words { StepsView(ways: ways(said)).padding(.horizontal, 20) }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.top, part == .steps ? 10 : 16).padding(.bottom, part == .words ? 12 : 4)
+    .background { Rectangle().fill(tone.sheet).ignoresSafeArea(edges: .bottom) }
+    .overlay(alignment: .top) { if tone == .plain { Rectangle().fill(Paint.line).frame(height: 1) } }
+    .accessibilityElement(children: .contain).accessibilityIdentifier(part == .steps ? "steps" : "answer-" + said.status.name.rawValue)
+    .onChange(of: form.preparing) { if form.preparing, part != .words { AccessibilityNotification.Announcement(Words.moment).post() } }
+    .asks(question, asked)
+    .alert(Words.twiceAsk, isPresented: Binding(get: { part != .words && form.mayDouble }, set: { form.mayDouble = $0 })) {
+      Button(Words.buttonKeep, role: .cancel) {}
+      Button(Words.buttonTwice, role: .destructive) { Task { await form.typeTwice(entry.id) } }.disabled(!ripe).accessibilityIdentifier("twice")
+    } message: { Text(Words.twiceHint) }
+  }
+
+  private func words(_ said: Said, _ tone: Tone) -> some View {
+    let saying = Words.say(said, form.program)
+    return VStack(alignment: .leading, spacing: 14) {
       if said.status.name == .typing {
         VStack(alignment: .leading, spacing: 10) {
           Bubble(text: saying.title, news: station.boxNow?.key).padding(.leading, 12)
@@ -28,19 +63,14 @@ struct AnswerView: View {
         }
       } else { fact(said, saying, tone) }
       if let trouble = form.trouble { Trouble(trouble: trouble) }
-      if let theirs = form.theirs { compare(theirs) } else if let preview = form.preview { undo(preview) } else if form.preparing || form.takingBack { moment } else { steps(said) }
+      if let theirs = form.theirs { compare(theirs) } else if let preview = form.preview { undo(preview) }
+      else if form.preparing || form.takingBack { Text(Words.moment).font(.headline).foregroundStyle(Paint.text).accessibilityIdentifier("moment") }
+      else if throwing == entry.id, isLeft(said) {
+        let name = said.status.name
+        Text(name == .dropped ? Words.inviteLose(count: 1) : [.refused, .conflict].contains(name) ? Words.goesRefused(count: 1) : Words.goesUnknown(count: 1))
+          .font(.subheadline).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
+      }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
-    .background { Rectangle().fill(tone.sheet).ignoresSafeArea(edges: .bottom) }
-    .overlay(alignment: .top) { if tone == .plain { Rectangle().fill(Paint.line).frame(height: 1) } }
-    .accessibilityElement(children: .contain).accessibilityIdentifier("answer-" + said.status.name.rawValue)
-    .onChange(of: form.preparing) { if form.preparing { AccessibilityNotification.Announcement(Words.moment).post() } }
-    .asks(question, asked)
-    .alert(Words.twiceAsk, isPresented: Binding(get: { form.mayDouble }, set: { form.mayDouble = $0 })) {
-      Button(Words.buttonKeep, role: .cancel) {}
-      Button(Words.buttonTwice, role: .destructive) { Task { await form.typeTwice(entry.id) } }.disabled(!ripe).accessibilityIdentifier("twice")
-    } message: { Text(Words.twiceHint) }
   }
 
   @ViewBuilder private func fact(_ said: Said, _ saying: Saying, _ tone: Tone) -> some View {
@@ -75,51 +105,61 @@ struct AnswerView: View {
       PixelText(reason, Paint.oldWhite, size: reason.count > 22 ? 8 : 10).padding(.horizontal, 12).padding(.vertical, 9).background(Paint.oldBlack)
         .accessibilityElement(children: .combine)
     }
-    if said.status.name == .saved, let receipt = station.receipt(entry.id), ReceiptChecks(receipt, form.form).tells {
-      Button { proof = true } label: { Text(Words.receipt) }.buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("checks").padding(.vertical, -8)
-    }
     if entry.noted != nil, said.status.name == .unsure { Text(Words.noted).font(.subheadline).foregroundStyle(Paint.text) }
   }
   private func mark(_ symbol: String, _ tone: Tone, _ ink: Tint? = nil) -> some View {
     Image(systemName: symbol).font(.title.bold()).foregroundStyle(ink ?? tone.ink).accessibilityHidden(true)
   }
 
-  @ViewBuilder private func steps(_ said: Said) -> some View {
+  private func way(_ label: String, main: Bool = false, ready: Bool = true, key: String = "", _ go: @escaping () -> Void) -> Way { Way(label: label, main: main, ready: ready, key: key, go: go) }
+  private func another(main: Bool = false) -> Way { Way(label: Words.buttonAnother, main: main, id: "another") { form.another() } }
+
+  private func ways(_ said: Said) -> Ways {
+    if let theirs = form.theirs {
+      return Ways(steps: [way(Words.buttonTheirs) { form.another() }, way(Words.buttonMine, main: true, ready: ripe, key: theirs.hash) { Task { await form.keepMine(over: theirs) } }])
+    }
+    // A machine finds out what would go. The person can say no at once, and no more after the yes went out.
+    let keep = way(Words.buttonKeep) { form.keepIt() }
+    if let preview = form.preview { return Ways(steps: [keep, way(Words.buttonUndo, ready: ripe, key: preview.previewId) { Task { await form.undo(preview) } }]) }
+    if form.preparing || form.takingBack { return Ways(steps: form.preparing ? [keep] : []) }
+    var ways = isLeft(said) ? left(said) : running(said)
+    if said.status.name == .saved, let receipt = station.receipt(entry.id), ReceiptChecks(receipt, form.form).tells { ways.start = Way(label: Words.receipt, id: "checks") { proof = true } }
     // The shop did not answer, and the person need not wait for the next time by itself.
-    if said.silent, said.asks, said.status.name != .unsure { main(Words.buttonRetry) { Task { await form.ask() } } }
+    if said.silent, said.asks, said.status.name != .unsure { ways.steps.append(way(Words.buttonRetry, main: true, key: "ask") { Task { await form.ask() } }) }
+    return ways
+  }
+  private func isLeft(_ said: Said) -> Bool { said.over && ![.saved, .undone, .read_back].contains(said.status.name) }
+  /// An entry of a shop that is over for this phone. Nobody can be asked about it, so there is nothing to try again and no screen to look at. Its
+  /// words can go into the next shop, and the person can delete it. A record of that shop cannot be changed any more.
+  private func left(_ said: Said) -> Ways {
+    let name = said.status.name, open = [.unsure, .set_aside].contains(name)
+    if throwing == entry.id {
+      return Ways(steps: [way(Words.buttonKeep) { throwing = nil }, way(Words.buttonThrowAway, ready: ripe) { Task { await form.throwAway() } }])
+    }
+    let first = entry.kind == .add && open ? way(Words.buttonNewShop) { form.changeIt() }
+      : entry.kind == .add && [.refused, .dropped].contains(name) ? way(Words.buttonChange) { form.changeIt() } : another()
+    return Ways(steps: [first, station.link == .ended && (open || name == .dropped) ? way(Words.openShop, main: true) { Task { await form.openShop() } } : nil],
+                end: Way(label: Words.buttonThrowAway, id: "throw away") { throwing = entry.id })
+  }
+  private func running(_ said: Said) -> Ways {
+    let change = way(Words.buttonChange, main: said.status.name == .refused) { form.changeIt() }
+    // It types once more, so it waits until the person could read what stands here.
+    let again = way(Words.buttonRetry, main: true, ready: ripe, key: "again") { Task { await form.tryAgain() } }
     switch said.status.name {
-    case .typing: EmptyView()
-    case .refused: if entry.mayChange { main(Words.buttonChange) { form.changeIt() } } else { main(Words.buttonAnother) { form.another() } }
-    case .dropped:
-      if station.link == .ended { main(Words.openShop) { Task { await form.openShop() } } }
-      // A record of a shop that is over cannot be changed any more.
-      if entry.mayChange, entry.kind == .add || station.link != .ended { second(Words.buttonChange) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
-    case .set_aside: if entry.mayChange { main(Words.buttonRetry) { Task { await form.tryAgain() } }.disabled(!ripe) } else { main(Words.buttonAnother) { form.another() } }
-    case .conflict where entry.row == nil: main(Words.buttonAnother) { form.another() }
-    case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.askMine() } }), mainLast: true)
-    case .unsure where station.link == .ended:
-      main(Words.openShop) { Task { await form.openShop() } }
-      if entry.kind == .add { second(Words.buttonNewShop) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
+    case .typing: return Ways(steps: [nil])
+    case .refused, .dropped: return Ways(steps: [entry.mayChange ? change : another(main: said.status.name == .refused)])
+    case .set_aside: return Ways(steps: entry.mayChange ? [another(), again] : [another(main: true)])
+    case .conflict where entry.row != nil: return Ways(steps: [way(Words.buttonTheirs) { form.another() }, way(Words.buttonMine, main: true, key: "ask") { Task { await form.askMine() } }])
     // The same number asks again. A new one could type the entry twice.
-    case .unsure where said.asks: pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.ask() } }), mainLast: true)
-    case .unsure:
-      if entry.noted == nil { pair((Words.buttonMissing, { note(.missing) }), (Words.buttonThere, { note(.there) }), mainLast: false) }
-      else if entry.noted == .missing, entry.mayChange { pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.tryAgain() } }), mainLast: true, ready: ripe) }
-      else { main(Words.buttonAnother) { form.another() } }
-    case .saved:
-      main(Words.buttonAnother) { form.another() }
-      if form.mayUndo { Button(Words.buttonUndo) { Task { await form.askUndo() } }.buttonStyle(QuietButton()).padding(.vertical, -6) }
-    case .undone, .read_back: main(Words.buttonAnother) { form.another() }
-    default: second(Words.buttonAnother) { form.another() }
+    case .unsure where said.asks: return Ways(steps: [another(), way(Words.buttonRetry, main: true, key: "ask") { Task { await form.ask() } }])
+    case .unsure where entry.noted == nil: return Ways(steps: [way(Words.buttonMissing) { note(.missing) }, way(Words.buttonThere) { note(.there) }])
+    case .unsure where entry.noted == .missing && entry.mayChange: return Ways(steps: [another(), again])
+    case .saved: return Ways(steps: [another(main: true)], end: form.mayUndo ? way(Words.buttonUndo) { Task { await form.askUndo() } } : nil)
+    case .unsure, .conflict, .undone, .read_back: return Ways(steps: [another(main: true)])
+    default: return Ways(steps: [another()])
     }
   }
   private func note(_ noted: Entry.Noted) { Task { await form.note(noted) } }
-
-  /// A machine finds out what would go. The person can say no at once, and no more after the yes went out.
-  @ViewBuilder private var moment: some View {
-    Text(Words.moment).font(.headline).foregroundStyle(Paint.text).accessibilityIdentifier("moment")
-    if form.preparing { second(Words.buttonKeep) { form.keepIt() } }
-  }
 
   /// What the other person wrote beside what this one wrote. Only then can the person say that theirs counts.
   @ViewBuilder private func compare(_ theirs: RecordRow) -> some View {
@@ -133,7 +173,6 @@ struct AnswerView: View {
         .accessibilityElement(children: .combine).accessibilityIdentifier("both-" + box.id)
       }
     }
-    pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine(over: theirs) } }), mainLast: true, ready: ripe)
   }
   private func side(_ label: String, _ text: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -153,18 +192,61 @@ struct AnswerView: View {
       }
       if preview.laterJobs > 0 { Text(Words.undoLater(count: preview.laterJobs)).font(.subheadline).foregroundStyle(Paint.text) }
     }
-    pair((Words.buttonKeep, { form.keepIt() }), (Words.buttonUndo, { Task { await form.undo(preview) } }), mainLast: false, ready: ripe)
   }
 
-  private func main(_ label: String, _ run: @escaping () -> Void) -> some View { Button(label, action: run).buttonStyle(MainButton()).accessibilityIdentifier(label == Words.buttonAnother ? "another" : "") }
-  private func second(_ label: String, _ run: @escaping () -> Void) -> some View { Button(label, action: run).buttonStyle(SecondButton()).accessibilityIdentifier(label == Words.buttonAnother ? "another" : "") }
-  /// ready = the second one may be tapped already. The first one never changes anything.
-  @ViewBuilder private func pair(_ a: (String, () -> Void), _ b: (String, () -> Void), mainLast: Bool, ready: Bool = true) -> some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: 10) { second(a.0, a.1); Group { if mainLast { main(b.0, b.1) } else { second(b.0, b.1) } }.disabled(!ready) }
-      VStack(spacing: 10) { second(a.0, a.1); Group { if mainLast { main(b.0, b.1) } else { second(b.0, b.1) } }.disabled(!ready) }
+}
+
+/// The place of every button is the same in every state. The words of all that can stand in a place keep it as high as the highest of them. Each
+/// button is known by its words and by what it does: when another one takes its place, a finger that is still down was on a button that is gone,
+/// and it does nothing.
+struct StepsView: View {
+  let ways: Ways
+  @Environment(\.verticalSizeClass) private var height
+  /// What can stand in the lowest place, and at the end of the quiet row.
+  private let first = [Words.buttonAnother, Words.buttonChange, Words.buttonNewShop], last = [Words.buttonUndo, Words.buttonThrowAway]
+
+  var body: some View {
+    // A phone on its side has room beside a button and none over it.
+    let across = height == .compact ? 2 : 1, rows = (ways.steps.count + across - 1) / across
+    VStack(spacing: 0) {
+      VStack(spacing: 10) {
+        ForEach((0..<max(1, rows)).reversed(), id: \.self) { row in
+          HStack(alignment: .bottom, spacing: 10) { ForEach(row * across..<(row + 1) * across, id: \.self) { place($0) } }
+        }
+      }
+      // The row is kept also without a button in it, because one can come by itself.
+      HStack(spacing: 10) {
+        quiet(ways.start, [Words.receipt], .leading)
+        quiet(ways.end, last, .trailing)
+      }
+      .frame(minHeight: 44)
     }
+    // On a phone on its side the largest letters would leave no room for the words.
+    .dynamicTypeSize(...(height == .compact ? DynamicTypeSize.accessibility2 : .accessibility5))
   }
+  private func place(_ i: Int) -> some View {
+    ZStack(alignment: .bottom) {
+      if i == 0 { ForEach(first, id: \.self) { Button($0) {}.buttonStyle(MainButton()).keepsRoom() } } else { Color.clear.frame(height: 0) }
+      if let way = ways.steps.indices.contains(i) ? ways.steps[i] : nil {
+        Group {
+          if way.main { Button(way.label, action: way.go).buttonStyle(MainButton()) } else { Button(way.label, action: way.go).buttonStyle(SecondButton()) }
+        }
+        .disabled(!way.ready).accessibilityIdentifier(way.id).id(way.label + way.key)
+      }
+    }
+    .frame(maxWidth: .infinity)
+  }
+  private func quiet(_ way: Way?, _ all: [String], _ side: Alignment) -> some View {
+    ZStack(alignment: side) {
+      ForEach(all, id: \.self) { Button($0) {}.buttonStyle(QuietButton(wide: false)).keepsRoom() }
+      if let way { Button(way.label, action: way.go).buttonStyle(QuietButton(wide: false)).accessibilityIdentifier(way.id).id(way.label) }
+    }
+    .frame(maxWidth: .infinity, alignment: side)
+  }
+}
+private extension View {
+  /// It keeps its room, and nobody sees, hears or touches it.
+  func keepsRoom() -> some View { hidden().accessibilityHidden(true).allowsHitTesting(false) }
 }
 
 /// Shown only while the battery is low and nobody charges it. It follows the battery for as long as the answer is open.

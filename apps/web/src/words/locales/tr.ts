@@ -230,6 +230,7 @@ export default {
     findNone: "Bir şey bulunamadı.",
     findWide: "Çok fazla kayıt eşleşiyor. Adın daha fazla harfini yazın.",
     findLarge: "Bu kayıt burada gösterilemeyecek kadar büyük.",
+    recordGone: "Bu kayıt artık defterde yok.",
     editing: "Kaydı değiştir",
     noChange: "Henüz değişiklik yok.",
     buttonUndo: "Geri al",

@@ -129,7 +129,7 @@ data class Now(
         val went = line[id]?.wentOut == true
         // The others wait on this phone. This one does not when it went out, or when the shop has spoken about it.
         val phone = if (went || id !in line && word != Word.Nothing) phone.copy(waiting = 0) else phone
-        fun tell(status: Status, asks: Boolean = false, sent: Boolean = false) = Said(status, link, ended, asks = !over && (asks || silent), kind = entry?.kind, sent = sent, silent = silent)
+        fun tell(status: Status, asks: Boolean = false, sent: Boolean = false) = Said(status, link, ended, asks = !over && (asks || silent), kind = entry?.kind, sent = sent, silent = silent, over = entry?.shopId != null && (ended || !here))
         fun say(say: Say, asks: Boolean = false, sent: Boolean = false) = tell(Status(say, phone.offline, phone.waiting), asks, sent)
         if (entry?.held == true) return say(Say.WaitingOnPhone).let { it.copy(status = it.status.copy(waiting = 1)) }
         // Nobody can read what this phone kept of it, so there is nothing that an answer could be compared with.
@@ -185,6 +185,8 @@ data class Said(
     val sent: Boolean = false,
     /** The shop did not answer three times in a row. */
     val silent: Boolean = false,
+    /** Its shop is over for this phone: that one ended, or the phone is in another one now. So nobody can be asked about it. */
+    val over: Boolean = false,
 )
 
 class Line(
@@ -203,6 +205,7 @@ class Line(
     private val onError: (Exception) -> Unit = {},
     /** Counts on whatever somebody does to the clock on the wall. */
     private val steady: () -> Long = now,
+    private val signIn: SignIn? = null,
 ) {
     private val state = MutableStateFlow(Now(if (addresses == null) Link.Off else Link.Resting))
     val news: StateFlow<Now> = state.asStateFlow()
@@ -213,6 +216,8 @@ class Line(
     var onLetGo: () -> Unit = {}
     /** Called when the shop's values may stand there again. */
     var onShow: () -> Unit = {}
+    /** Called when the book of the shop is another one than before. */
+    var onBook: () -> Unit = {}
 
     private var api: Backend? = null
     private var shop: GuestShop? = null
@@ -322,7 +327,8 @@ class Line(
         if (state.value.link == Link.Ended) return
         when (word) {
             LineWord.Knocks -> book.knocks()
-            LineWord.Opens -> book.lineOpens()
+            LineWord.Opens -> { pictures = listOf(lives.toMap()); book.lineOpens() }
+            LineWord.Asks -> pictures += lives.toMap()
             LineWord.Ends -> book.lineEnds()
             LineWord.Lost -> book.lost()
             LineWord.Speaks -> book.speaks(steady())
@@ -330,7 +336,11 @@ class Line(
             is LineWord.Picture -> {
                 // What was read under older rights can hold what this person may no longer see, so it goes before this picture counts.
                 if (book.rights in 1 until word.rights) otherRights(word.rights, line = true)
-                book.picture(word.jobs, word.rights, steady(), now())
+                val before = pictures.firstOrNull() ?: lives
+                pictures = pictures.drop(1)
+                val old = word.jobs.map { it.id }.filter { it in lost && lives[it] != before[it] }.toSet()
+                book.picture(word.jobs, word.rights, steady(), now(), old)
+                old.forEach(::had)
             }
         }
         settle()
@@ -381,6 +391,8 @@ class Line(
             if (book.rights > wiped && written { session.raise(at, book.rights) }) wiped = book.rights
         }
         lookAtRight()
+        // What the shop ended has an answer now, so the question before "delete everything" names one less. refresh counts by itself.
+        if (heard.isNotEmpty() && !left) try { val all = session.everything(); state.update { it.copy(everything = all) } } catch (e: Exception) { onError(e); state.update { it.copy(everything = null) } }
         if (left) refresh() else ask()
     }
     /** False = this phone had no room. */
@@ -485,7 +497,7 @@ class Line(
         }
     }
     private fun answered(number: Int, id: String, said: JobInSnapshot?, isNow: Boolean) {
-        when (book.answer(number, said, proves = said?.proves(state.value.mine.find { it.id == id }) == true, steady())) {
+        when (val meant = book.answer(number, said, proves = said?.proves(state.value.mine.find { it.id == id }) == true, steady())) {
             // The shop said since then that it has no such number, so the job in it is from before (rule 18). But the rights that it names are of the
             // person who is here, and the shop once had the entry.
             Book.Meaning.Nothing -> if (said != null && isNow) { heardRights(said.rights); had(id) } else return
@@ -494,6 +506,7 @@ class Line(
             Book.Meaning.Good -> answer(id) { it.complete(checkNotNull(said)) }
             is Book.Meaning.Unknown -> {
                 lives[id] = (lives[id] ?: 0) + 1
+                if (meant.knew) lost += id
                 answer(id) { it.completeExceptionally(NoSuchJob()) }
             }
         }
@@ -513,6 +526,8 @@ class Line(
     /** Asks about one entry as soon as the book allows it. Returns when an answer came that counts, and throws when none came. */
     internal suspend fun question(id: String): JobInSnapshot {
         check(api != null && shop != null && state.value.link != Link.Ended) { "Nobody can be asked" }
+        // The shop of now knows nothing of an entry of the one before, and its no would stand beside that entry for ever.
+        check(state.value.mine.none { it.id == id && it.shopId != null && !state.value.isHere(it) }) { "An entry of another shop" }
         // Nobody is asked without a network, and that can take hours. Whoever wanted to know hears so at once.
         if (!online && !woken) throw NoAnswer()
         val waits = id to CompletableDeferred<JobInSnapshot>()
@@ -600,7 +615,7 @@ class Line(
                 val left = !session.stake(old.shopId).isNone || session.mine().any { it.shopId == old.shopId } || session.held()?.draft?.shopId == old.shopId || inForm() == old.shopId
                 if (left) { over(410); return null }
             }
-            val client = Backend(checkNotNull(addresses), http, scope, kept?.let { DoorRequest(CONTRACT_VERSION, it.shopId, it.guestCredential) }, ::wakeFailed)
+            val client = Backend(checkNotNull(addresses), http, scope, kept?.let { DoorRequest(CONTRACT_VERSION, it.shopId, it.guestCredential) }, ::wakeFailed, signIn)
             if (kept != null) return openLine(client, kept)
             enter(client, client.openGuestShop(), asked) { session.enter(it, takesDraft = true) }
         }
@@ -629,9 +644,10 @@ class Line(
         val here = visit
         fun isNow() = check(here == visit) { "Another shop, or none" }
         // A forgotten one goes only when the person says so. The disk may still be busy with taking it out of this line.
+        // Looked at in the moment in which it goes: an old answer can have come since this line took it.
         fun mayGoAgain(id: String) = check(!state.value.isForgotten(id)) { "The person is asked first" }
         val line = Outbox(
-            Delivery(at.shopId, { job -> isNow(); mayGoAgain(job.id); send { client.addJob(job) } }, { id, _ -> isNow(); question(id) }), stores(at.shopId), scope, mayGoOut, disk,
+            Delivery(at.shopId, { job -> isNow(); send { mayGoAgain(job.id); sentNow += job.id; client.addJob(job) } }, { id, _ -> isNow(); if (id !in sentNow) book.wentOutBefore(id); question(id) }), stores(at.shopId), scope, mayGoOut, disk,
             onChange = { _, _ -> refresh() }, onError = onError, onTaken = { n, id, answer -> session.finish(at.shopId, n, id, answer.id) },
         )
         outbox = line
@@ -706,7 +722,7 @@ class Line(
         val was = state.value.link
         try {
             opening.withLock {
-                val client = Backend(at, http, scope, null, ::wakeFailed)
+                val client = Backend(at, http, scope, null, ::wakeFailed, signIn)
                 enter(client, next(client), asked, write)
             }
         } catch (e: Exception) {
@@ -773,9 +789,11 @@ class Line(
 
     private fun onPage(page: Page) {
         if (state.value.link == Link.Ended) return
+        val moved = page.headRev != state.value.page?.headRev
         state.update { it.copy(page = page, link = if (page.needSnapshot) it.link else Link.Open, saysNo = it.saysNo && page.needSnapshot).typed() }
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
+        if (moved) onBook()
     }
     /** The letters of the box that is being typed, read from the old screen. */
     private fun Now.typed(): Now {
@@ -827,8 +845,16 @@ class Line(
         return true
     }
 
-    /** The person throws away an entry that stayed here. The app asks before this. */
-    fun throwAway(id: String) { if (session.waiting().any { it.id == id && it.held }) { session.drop(id); refresh() } }
+    /**
+     * The person throws away an entry that stayed here, or one of a shop that is over for this phone. As long as the shop can still say what became of it,
+     * it stays. The app asks before this.
+     */
+    fun throwAway(id: String) {
+        val said = state.value.said(id)
+        if (session.waiting().none { it.id == id && it.held } && (!said.over || said.status.say == Say.Saved || said.status.say == Say.Undone)) return
+        session.throwAway(id)
+        refresh()
+    }
 
     /** "Try again" for an entry of which nobody knows the outcome. It asks with the same number, so nothing can be typed twice. */
     suspend fun ask(id: String) {
@@ -852,12 +878,26 @@ class Line(
     /** Goes up when the shop says that it has no such number. What was sent before says nothing about its state then (rule 18). */
     private val lives = mutableMapOf<String, Int>()
     /**
+     * The lives when each picture that did not come yet was asked for. It can show the shop as it was then, so what it says of an entry that the
+     * shop did not know since is about the life before.
+     */
+    private var pictures = listOf<Map<String, Int>>()
+    /**
+     * What the shop had once and did not know later. Of any other entry nobody knows that it was there before, and then a picture that names it says
+     * that it arrived by now.
+     */
+    private val lost = mutableSetOf<String>()
+    /** What went out since the app was started. Of any other one the phone can have heard more than it could write down. */
+    private val sentNow = mutableSetOf<String>()
+    /**
      * An answer to something from before the shop said that it has no such number. The person is asked then, also one who was asked before.
      * An undo takes nothing back twice.
      */
     private fun had(id: String) {
         val entry = state.value.mine.find { it.id == id } ?: return
-        if (entry.kind != JobKind.Undo) book.had(id, steady(), now())
+        if (entry.kind == JobKind.Undo) return
+        lost += id
+        book.had(id, steady(), now())
     }
     /** Nothing that was heard of this number counts any more. */
     private fun begins(id: String) {
@@ -909,7 +949,15 @@ class Line(
         return since(turn) { rows.map { Found(it, at, turn, rights) } }
     }
     /** One record as it is now. */
-    suspend fun again(key: String): RecordRow = checkNotNull(find(key).find { it.row.key == key }?.takeIf(state.value::shows)) { "The record is gone" }.row
+    suspend fun again(key: String): RecordRow {
+        val rights = book.rights
+        val rows = find(key)
+        // What this person may not see is not gone.
+        check(state.value.mayShow && rights == book.rights) { "Another right to see" }
+        val found = rows.find { it.row.key == key } ?: throw NoRecord()
+        check(state.value.shows(found)) { "Another right to see" }
+        return found.row
+    }
 
     /** The preview of an undo that is not there yet. */
     private var undoing: UndoWait? = null
@@ -1070,6 +1118,7 @@ class Line(
                 over(410)
                 throw e
             }
+            signIn?.end()
             closeLine()
         } finally {
             deleting = false
@@ -1087,7 +1136,7 @@ class Line(
         // and the server can have moved the time.
         val at = session.withKey()
         if (at != null && addresses != null) try {
-            val client = api ?: Backend(addresses, http, scope, DoorRequest(CONTRACT_VERSION, at.shopId, at.guestCredential), onError)
+            val client = api ?: Backend(addresses, http, scope, DoorRequest(CONTRACT_VERSION, at.shopId, at.guestCredential), onError, signIn)
             if (session.joined()) client.endGuestSession() else client.endGuestShop()
         } catch (e: Exception) {
             // A shop that is already over cannot be ended, and that keeps nothing on this phone.

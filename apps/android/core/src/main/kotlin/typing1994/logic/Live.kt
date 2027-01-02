@@ -27,6 +27,8 @@ sealed interface LineWord {
     data object Knocks : LineWord
     data object Opens : LineWord
     data object Ends : LineWord
+    /** A new picture was asked for. The first one of a line comes without that. */
+    data object Asks : LineWord
     /** A word never came, or nobody could read it. */
     data object Lost : LineWord
     data class Picture(val jobs: List<Hint>, val rights: Long) : LineWord
@@ -148,6 +150,7 @@ class Live(
 
     private fun askSnapshot() {
         if (ask != null || !send(ClientMessage("need_snapshot"))) return
+        onWord(LineWord.Asks)
         owedSince = steady()
         ask = later(Times.PICTURE_LIMIT) { again() }
     }

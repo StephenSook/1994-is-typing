@@ -216,8 +216,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   const save = (sure = false) => {
     if (elsewhere()) return setAsk((was) => ({ n: was.n + 1 }));
-    // The person has not seen what the shop has in this record now. The page says so above this button.
-    if (draft.bare || draft.newer) return setAsk((was) => ({ n: was.n + 1 }));
+    // The person has not seen what the shop has in this record now, or it has none. The page says so above this button.
+    if (draft.bare || draft.newer || draft.gone) return setAsk((was) => ({ n: was.n + 1 }));
     const next = ready(draft, form, fields, checks, numbers.save(), reader);
     setDoubt(false);
     const { twice } = parts;
@@ -286,7 +286,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   };
 }
 /** The same words as an entry of their own, for no record. */
-const asNew = (was: Draft): Draft => ({ ...was, row: undefined, bare: undefined, clash: undefined, newer: undefined });
+const asNew = (was: Draft): Draft => ({ ...was, row: undefined, bare: undefined, clash: undefined, newer: undefined, gone: undefined });
 export type PhoneModel = ReturnType<typeof usePhone>;
 
 /** The one word about an entry. The phone, its lists and the desk all ask here, so they can never say two things. Only the store and the database's own answers decide it. */

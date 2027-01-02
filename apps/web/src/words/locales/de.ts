@@ -230,6 +230,7 @@ export default {
     findNone: "Nichts gefunden.",
     findWide: "Zu viele Datensätze passen. Schreiben Sie mehr vom Namen.",
     findLarge: "Dieser Datensatz ist zu groß, um ihn hier zu zeigen.",
+    recordGone: "Dieser Datensatz ist nicht mehr im Buch.",
     editing: "Eintrag ändern",
     noChange: "Noch nichts geändert.",
     buttonUndo: "Rückgängig",

@@ -232,6 +232,7 @@ export default {
     findNone: "No se encontró nada.",
     findWide: "Coinciden demasiados registros. Escriba más letras del nombre.",
     findLarge: "Este registro es demasiado grande para mostrarlo aquí.",
+    recordGone: "Este registro ya no está en el libro.",
     editing: "Cambiar un registro",
     noChange: "Aún no hay cambios.",
     buttonUndo: "Deshacer",

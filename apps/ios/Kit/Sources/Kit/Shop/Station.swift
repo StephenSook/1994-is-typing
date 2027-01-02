@@ -126,6 +126,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   @ObservationIgnored public var onRead: @MainActor () async -> Void = {}
   /// Called when the shop's values may stand there again.
   @ObservationIgnored public var onShow: [@MainActor () -> Void] = []
+  /// Called when the book of the shop is another one than before.
+  @ObservationIgnored var onBook: [@MainActor () -> Void] = []
   /// The turn in which a start is under way.
   @ObservationIgnored private var starting: Int?
   @ObservationIgnored private var joins = 0
@@ -432,16 +434,21 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   private func heard(_ next: Page) {
     guard link != .ended else { return }
+    let moved = next.headRev != page?.headRev
     page = next
     if next.screen != nil || !sees { askedAt = nil }
     if !next.needSnapshot { (link, saysNo) = (.open, false) }
+    if moved { for run in onBook { run() } }
   }
   private func heard(_ word: LineWord) {
     guard link != .ended else { return }
     let (time, date) = (clock.steady(), clock.now())
     switch word {
     case .knocks: book.knocks()
-    case .opens: book.lineOpens()
+    case .opens:
+      pictures = [lives]
+      book.lineOpens()
+    case .asks: pictures.append(lives)
     case .ends: book.lineEnds()
     case .lost: book.lost()
     case .job(let job): book.hint(job, time, date)
@@ -449,7 +456,9 @@ public struct Found: Sendable, Equatable, Identifiable {
     case .picture(let jobs, let rights):
       // What was read under older rights can hold what this person may no longer see, so it goes before this picture counts.
       if book.rights > 0, rights > book.rights { otherRights(rights, line: true) }
-      book.picture(jobs, rights: rights, time, date)
+      let before = pictures.isEmpty ? lives : pictures.removeFirst(), old = Set(jobs.map(\.id).filter { lost.contains($0) && lives[$0] != before[$0] })
+      book.picture(jobs, before: old, rights: rights, time, date)
+      for id in old { had(id) }
     }
     settle()
   }
@@ -576,6 +585,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     try? keeper.write([])
     link = backend == nil ? .off : .resting
     device.forget()
+    backend?.signIn?.end()
     await onForget()
     await reread()
   }
@@ -591,10 +601,16 @@ public struct Found: Sendable, Equatable, Identifiable {
                       send: { [weak self] job in
                         guard let self else { return try await backend.addJob(job) }
                         // A forgotten one goes only when the person says so. The disk may still be busy with taking it out of this line.
-                        guard session == self.session, !isForgotten(job.job.id) else { throw Misuse.closed }
-                        return try await send { try await backend.addJob(job) }
+                        // Looked at in the moment in which it goes: an old answer can have come since this line took it.
+                        guard session == self.session else { throw Misuse.closed }
+                        return try await send {
+                          guard !self.isForgotten(job.job.id) else { throw Misuse.closed }
+                          self.sentNow.insert(job.job.id)
+                          return try await backend.addJob(job)
+                        }
                       }, read: { [weak self] id, _ in
                         guard let self, session == self.session else { throw Misuse.closed }
+                        if !sentNow.contains(id) { book.wentOutBefore(id) }
                         return try await question(id)
                       },
                       onChange: { [weak self] _, _ in Task { await self?.reread() } }, onError: { [weak self] in self?.onError($0) })
@@ -792,6 +808,13 @@ public struct Found: Sendable, Equatable, Identifiable {
     guard let now = mine.first(where: { $0.id == entry.id }), now.state == entry.state, now.facts?.gone == true || now.facts?.version == entry.facts?.version else { return nil }
     return now
   }
+  /// The person deletes an entry of a shop that is over for this phone. As long as the shop can still say what became of it, it stays.
+  public func throwAway(_ id: String) async throws {
+    let said = said(id)
+    guard said.over, ![.saved, .undone].contains(said.status.name) else { return }
+    try await storage.throwAway(id)
+    await reread()
+  }
   public func note(_ noted: Entry.Noted, on id: String) async throws {
     try await storage.note(noted, on: id)
     await reread()
@@ -820,7 +843,11 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// One record as it is now.
   func again(_ formId: String, _ row: Job.Row) async throws -> RecordRow {
-    guard let found = try await find(formId, row.key).first(where: { same($0.row.key, row.key) }), shows(found) else { throw Misuse.wrongAnswer }
+    let rights = book.rights, rows = try await find(formId, row.key)
+    // What this person may not see is not gone.
+    guard mayShow, rights == book.rights else { throw Misuse.wrongAnswer }
+    guard let found = rows.first(where: { same($0.row.key, row.key) }) else { throw Misuse.noRecord }
+    guard shows(found) else { throw Misuse.wrongAnswer }
     return found.row
   }
   /// The person sees this entry now, or none.
@@ -890,6 +917,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     case .good: answer(id, .success(said!))
     case .unknown:
       lives[id, default: 0] += 1
+      if book.facts(id)?.gone == true { lost.insert(id) }
       answer(id, .failure(Unclear.noSuchJob))
     }
     settle()
@@ -997,12 +1025,21 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// Goes up when the shop says that it has no such number. What was sent before says nothing about its state then (rule 18).
   @ObservationIgnored private var lives: [String: Int] = [:]
+  /// The lives when each picture that did not come yet was asked for. It can show the shop as it was then, so what it says of an entry that
+  /// the shop did not know since is about the life before.
+  @ObservationIgnored private var pictures: [[String: Int]] = []
   /// An answer to something from before the shop said that it has no such number. The person is asked then, also one who was asked before.
   /// An undo takes nothing back twice.
   private func had(_ id: String) {
     guard let entry = mine.first(where: { $0.id == id }), entry.kind != .undo else { return }
+    lost.insert(id)
     book.had(id, clock.steady(), clock.now())
   }
+  /// What the shop had once and did not know later. Of any other entry nobody knows that it was there before, and then a picture that names it
+  /// says that it arrived by now.
+  @ObservationIgnored private var lost: Set<String> = []
+  /// What went out since the app was started. Of any other one the phone can have heard more than it could write down.
+  @ObservationIgnored private var sentNow: Set<String> = []
   /// They begin anew, and the disk does not know it yet. So what it says of them is from the time before.
   @ObservationIgnored private var beginning: Set<String> = []
   /// Nothing that was heard of this number counts any more. Whoever calls it takes the number out of `beginning` when the disk knows.
@@ -1309,6 +1346,11 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   /// The one thing to say about an entry.
   public func said(_ id: String) -> Said {
+    var said = tell(id)
+    said.over = mine.contains { $0.id == id && $0.shopId != nil && (link == .ended || !isHere($0)) }
+    return said
+  }
+  private func tell(_ id: String) -> Said {
     let entry = mine.first { $0.id == id }, word = word(id), here = entry.map(isHere) ?? true
     // Nobody can be asked about an entry of another shop either.
     let over = !here || link == .ended, ends = !here || shopIsOver, silent = here && !over && book.isSilent(id)
@@ -1365,4 +1407,6 @@ public struct Said: Sendable, Equatable {
   public var sent = false
   /// The shop did not answer three times in a row.
   public var silent = false
+  /// Its shop is over for this phone: that one ended, or the phone is in another one now. So nobody can be asked about it.
+  public var over = false
 }

@@ -22,6 +22,18 @@ fourth is our web page: only its links can invite a phone into a shop.
 The words come from the web's list. After a change of words, run
 `python3 words/strings.py`, or with `--check` to compare only.
 
+Every package in the app needs its line in `licences/packages.txt`, and the
+build makes the screen "Licences" from it. A package without one stops the
+build. Read the licence of the new package, and of what it carries inside.
+
+What was read inside the scanner, zxing-cpp 3.2.3: its CMake puts libzueci
+(BSD-3-Clause) into every reader, and that holds a UTF-8 decoder (MIT). The
+tables of both are in the library that the app ships. libzint is in the source
+and not in the app, because the app reads codes and makes none. The rest is
+under Apache 2.0. In the files of libzueci stands only the name of its licence,
+so the words of it come from libzint 2.15.0, from which it was made.
+`LicenceTest` fails without them, and for another version of the scanner.
+
 | Piece | Version |
 |---|---|
 | Oldest, target and compile Android | 10 (29), 16 (36), 17 (37.0) |
@@ -159,6 +171,7 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - A line owes a picture when it opens and when the phone asks for one. After 8 seconds without it the line is given up, and a picture that comes later does not count, also when the phone slept with its timers.
 - A no of the door counts also when it comes late. Only the word about the line of now does not change with it.
 - The list keeps the last 12 entries. An older one goes only when it is surely saved or surely undone. Every other one stays until the person has done something with it, or until the shop says how it ended.
+- An entry of a shop that is over, or that the phone left, stays in the list when the shop had taken it and its end is not sure. Only three things take it away: the person deletes it, the person puts its words in the new shop, or the person said "It is there". It never goes to the new shop by itself, the new shop is not asked about it, and there is no "Try again". What the shop never took is counted in the question before the phone leaves. "Delete everything" counts both.
 - Without a line, plain Saved becomes "Saved at 10:32", with the time of the question that proved it. It stays over a restart.
 - The shop's values stand on the screen only while the right to see them was confirmed in the last 30 seconds. They are records, previews, receipts, the old screen, and what the shop put into a box that nobody touched.
 - A no from the shop hides them at once. Only a question or a line that began after the no confirms the right again, and never one of the session before.
@@ -189,6 +202,10 @@ Two more walks come from an independent reviewer, with a shop and a judge of the
 ### What may move the boxes
 
 A tap lands where the finger saw the box, so nothing that comes by itself may move one. The place of the small old screen beside the name of the form stands there dark before the first picture. Without it the sign for the camera slid to the side, and a tap for it could open the old screen. The line over Save keeps its place when it goes, and a box behind "More" stays when what was wrong in it is right again. `PlaceTest` holds the picture back and compares the places, also on a narrow phone and from right to left.
+
+### No button moves by itself
+
+Tests on GitHub pressed "Add another" where "Receipt" had stood: the full answer came, the panel grew by "Undo" and a line, and everything above it went up. So the buttons of an answer stand at the foot in places that are kept from the first moment: the big ones, then one quiet row with "Receipt" at its start and "Undo" or "Delete" at its end. The words are in the part above, which can be moved by hand when they are long. A finger that went down before the buttons changed presses nothing. `PlacesTest` holds the places before and after every change between all pairs of states, in large letters, long words and from right to left.
 
 ### A question is read first
 

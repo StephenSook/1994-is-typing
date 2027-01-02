@@ -27,6 +27,7 @@
     <string name="buttonSave">שמירה</string>
     <string name="buttonTheirs">לשמור את שלהם</string>
     <string name="buttonThere">מופיע</string>
+    <string name="buttonThrowAway">מחיקה</string>
     <string name="buttonTwice">לשמור שוב</string>
     <string name="buttonUndo">ביטול</string>
     <string name="buttonUse">שימוש ב-%1$s</string>
@@ -98,6 +99,7 @@
     <string name="leaveUnsent">עדיין לא נשלחו: %1$s. הם יימחקו.</string>
     <string name="length">ארוך מדי ב-%1$s. ב-%2$s יש מקום ל-%3$s.</string>
     <string name="letter">ב-%1$s אין את האות %2$s</string>
+    <string name="licences">רישיונות</string>
     <string name="line_paused">התור מושהה</string>
     <string name="looseAsk">ממתינים בלי חנות: %1$s. לשלוח לחנות הזאת?</string>
     <string name="lostLine">החיבור נותק. מנסים שוב.</string>
@@ -133,6 +135,7 @@
     </plurals>
     <string name="read_back">נקרא שוב מהמסך</string>
     <string name="receipt">אישור</string>
+    <string name="recordGone">הרשומה הזאת כבר לא בספר.</string>
     <string name="refreshing">בדיקה חוזרת</string>
     <string name="refused">התוכנה הישנה סירבה ⁨(The old program said no)⁩</string>
     <string name="required">נא למלא את השדה %1$s.</string>

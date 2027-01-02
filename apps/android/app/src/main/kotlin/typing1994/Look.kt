@@ -210,6 +210,9 @@ fun QuietButton(label: String, modifier: Modifier = Modifier, enabled: Boolean =
     }
 }
 
+/** The room that the words of a quiet button take. */
+@Composable fun QuietWords(label: String) = Box(Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 10.dp, vertical = 8.dp)) { Say(label, style(16, 22, 560)) }
+
 @Composable
 fun MarkButton(mark: ImageVector, label: String, modifier: Modifier = Modifier, colour: Color = LocalLook.current.text, onClick: () -> Unit) =
     Box(modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).clickable(onClickLabel = null, role = Role.Button, onClick = onClick), Alignment.Center) { Mark(mark, 24.dp, colour, label) }

@@ -26,6 +26,7 @@
     <string name="buttonSave">ذخیره</string>
     <string name="buttonTheirs">نسخه آن‌ها</string>
     <string name="buttonThere">هست</string>
+    <string name="buttonThrowAway">حذف</string>
     <string name="buttonTwice">ذخیرهٔ دوباره</string>
     <string name="buttonUndo">واگرد</string>
     <string name="buttonUse">استفاده از %1$s</string>
@@ -97,6 +98,7 @@
     <string name="leaveUnsent">هنوز فرستاده نشده: %1$s. حذف می‌شوند.</string>
     <string name="length">%1$s تا بیشتر است. %2$s برای %3$s جا دارد.</string>
     <string name="letter">%1$s حرف %2$s را ندارد</string>
+    <string name="licences">مجوزها</string>
     <string name="line_paused">صف متوقف است</string>
     <string name="looseAsk">بدون مغازه در انتظار: %1$s. به این مغازه فرستاده شوند؟</string>
     <string name="lostLine">ارتباط قطع شد. دوباره تلاش می‌کنیم.</string>
@@ -131,6 +133,7 @@
     </plurals>
     <string name="read_back">از روی صفحه خوانده شد</string>
     <string name="receipt">رسید</string>
+    <string name="recordGone">این رکورد دیگر در دفتر نیست.</string>
     <string name="refreshing">بررسی دوباره</string>
     <string name="refused">برنامه قدیمی نپذیرفت ⁨(The old program said no)⁩</string>
     <string name="required">%1$s را پر کنید.</string>

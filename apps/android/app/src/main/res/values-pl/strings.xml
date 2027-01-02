@@ -28,6 +28,7 @@
     <string name="buttonSave">Zapisz</string>
     <string name="buttonTheirs">Zachowaj ich wersję</string>
     <string name="buttonThere">Jest</string>
+    <string name="buttonThrowAway">Usuń</string>
     <string name="buttonTwice">Zapisz jeszcze raz</string>
     <string name="buttonUndo">Cofnij</string>
     <string name="buttonUse">Użyj %1$s</string>
@@ -99,6 +100,7 @@
     <string name="leaveUnsent">Jeszcze niewysłane: %1$s. Zostaną usunięte.</string>
     <string name="length">Za długie o %1$s. %2$s mieści %3$s.</string>
     <string name="letter">%1$s nie ma litery %2$s</string>
+    <string name="licences">Licencje</string>
     <string name="line_paused">Kolejka wstrzymana</string>
     <string name="looseAsk">Czekają bez sklepu: %1$s. Wysłać do tego?</string>
     <string name="lostLine">Utracono połączenie. Próbujemy ponownie.</string>
@@ -135,6 +137,7 @@
     </plurals>
     <string name="read_back">Odczytano z ekranu</string>
     <string name="receipt">Potwierdzenie</string>
+    <string name="recordGone">Tego rekordu nie ma już w księdze.</string>
     <string name="refreshing">Ponowne sprawdzanie</string>
     <string name="refused">Stary program odmówił ⁨(The old program said no)⁩</string>
     <string name="required">Wypełnij pole %1$s.</string>

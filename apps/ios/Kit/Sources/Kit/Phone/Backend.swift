@@ -39,7 +39,7 @@ public struct ServerError: Error, Equatable {
   public var after: TimeInterval = 0
   public init(status: Int, code: String? = nil, word: Word? = nil, after: TimeInterval = 0) { (self.status, self.code, self.word, self.after) = (status, code, word, after) }
 }
-public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed, unread, oldPreview, anotherRecord }
+public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed, unread, oldPreview, anotherRecord, noRecord }
 
 /// Reads what the database said about one job, and believes it only when it is about this job in this shop.
 /// Only a draft can be known under another number: when two phones send it, both get the one job that was accepted first.
@@ -95,13 +95,14 @@ public struct Clock {
   public typealias Send = @Sendable (URLRequest) async throws -> (Data, Int)
 
   private let addresses: Addresses, send: Send, later: Later
+  let signIn: SignIn?
   public private(set) var session: DoorRequest?
   public var onWakeError: (any Error) -> Void = { _ in }
   private var wakes: [String: Task<WakeAnswer, any Error>] = [:], retries: [String: Cancel] = [:]
   private var generation = 0, opening = 0
 
-  public init(_ addresses: Addresses, session: DoorRequest? = nil, later: @escaping Later = Clock.real.later, send: @escaping Send = Backend.network) {
-    (self.addresses, self.session, self.later, self.send) = (addresses, session, later, send)
+  public init(_ addresses: Addresses, session: DoorRequest? = nil, later: @escaping Later = Clock.real.later, signIn: SignIn? = nil, send: @escaping Send = Backend.network) {
+    (self.addresses, self.session, self.later, self.signIn, self.send) = (addresses, session, later, signIn, send)
   }
 
   /// No cookies, no cache, no following to another address. An answer that does not end is cut off, one byte over the limit.
@@ -135,7 +136,14 @@ public struct Clock {
       args["shop_id"] = .text(session.shopId)
       if let guest = session.guestCredential { args["guest_credential"] = .text(guest) }
     }
-    return try bare(name, args)
+    var request = try bare(name, args)
+    if name != "open_guest_shop" { sign(&request) }
+    return request
+  }
+  /// Read anew for each call, because the person can sign out at any time. A guest has a credential, and needs no number.
+  private func sign(_ request: inout URLRequest) {
+    guard let session, session.guestCredential == nil, let number = signIn?.number else { return }
+    request.setValue(number, forHTTPHeaderField: SignIn.header)
   }
 
   private func bare(_ name: String, _ args: [String: JSON]) throws -> URLRequest {
@@ -263,6 +271,7 @@ public struct Clock {
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = try Contract.write(body)
+    sign(&request)
     let (data, status) = try await reach(request)
     guard data.count <= Contract.longest else { throw Unclear.answer("Too long") }
     guard (200..<300).contains(status) || (path == "door" && [426, 503].contains(status)) else { throw ServerError(status: status) }

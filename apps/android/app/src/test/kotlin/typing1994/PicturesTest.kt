@@ -107,7 +107,7 @@ class PicturesTest(private val name: String, private val phone: String, private 
         tap(R.string.buttonMore); keep("16-more")
         for ((label, picture) in listOf(R.string.buttonPaste to "17-paste", R.string.find to "18-find", R.string.lastJobs to "19-history", R.string.settings to "20-settings")) {
             tap(label)
-            if (label == R.string.settings) { keep(picture); tap(R.string.deleteAll); keep("21-delete"); tap(R.string.buttonKeep); tap(R.string.language); keep("22-language"); back() } else keep(picture)
+            if (label == R.string.settings) { keep(picture); tap(R.string.deleteAll); keep("21-delete"); tap(R.string.buttonKeep); tap(R.string.language); keep("22-language"); back(); tap(R.string.licences); rule.onNodeWithText("io.github.zxing-cpp", substring = true).assertExists(); keep("22-licences"); back() } else keep(picture)
             if (label == R.string.find) for ((no, says) in listOf("search_too_wide" to R.string.findWide, "answer_too_large" to R.string.findLarge)) {
                 shop.set("""{"find":"$no"}""")
                 rule.onNode(hasSetTextAction()).let { it.performTextReplacement("a"); it.performImeAction() }

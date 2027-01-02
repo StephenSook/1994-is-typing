@@ -26,6 +26,7 @@
     <string name="buttonSave">Speichern</string>
     <string name="buttonTheirs">Anderen behalten</string>
     <string name="buttonThere">Vorhanden</string>
+    <string name="buttonThrowAway">Löschen</string>
     <string name="buttonTwice">Nochmals speichern</string>
     <string name="buttonUndo">Rückgängig</string>
     <string name="buttonUse">%1$s verwenden</string>
@@ -97,6 +98,7 @@
     <string name="leaveUnsent">Noch nicht gesendet: %1$s. Sie werden gelöscht.</string>
     <string name="length">Um %1$s zu lang. %2$s hat Platz für %3$s.</string>
     <string name="letter">%1$s kennt den Buchstaben %2$s nicht</string>
+    <string name="licences">Lizenzen</string>
     <string name="line_paused">Warteschlange pausiert</string>
     <string name="looseAsk">Warten ohne Laden: %1$s. An diesen senden?</string>
     <string name="lostLine">Verbindung verloren. Neuer Versuch läuft.</string>
@@ -131,6 +133,7 @@
     </plurals>
     <string name="read_back">Vom Bildschirm abgelesen</string>
     <string name="receipt">Beleg</string>
+    <string name="recordGone">Dieser Datensatz ist nicht mehr im Buch.</string>
     <string name="refreshing">Erneute Prüfung</string>
     <string name="refused">Das alte Programm hat abgelehnt ⁨(The old program said no)⁩</string>
     <string name="required">Bitte %1$s ausfüllen.</string>

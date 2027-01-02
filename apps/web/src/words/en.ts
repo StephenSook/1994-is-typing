@@ -229,6 +229,7 @@ export const en = {
   findNone: "Nothing found.",
   findWide: "Too many records match. Type more of the name.",
   findLarge: "This record is too large to show here.",
+  recordGone: "This record is not in the book any more.",
   editing: "Change a record",
   noChange: "Nothing is changed yet.",
   buttonUndo: "Undo",

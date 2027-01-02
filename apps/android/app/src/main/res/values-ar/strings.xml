@@ -30,6 +30,7 @@
     <string name="buttonSave">حفظ</string>
     <string name="buttonTheirs">اعتماد نسختهم</string>
     <string name="buttonThere">موجود</string>
+    <string name="buttonThrowAway">حذف</string>
     <string name="buttonTwice">احفظه مرة أخرى</string>
     <string name="buttonUndo">تراجع</string>
     <string name="buttonUse">استخدام %1$s</string>
@@ -101,6 +102,7 @@
     <string name="leaveUnsent">لم تُرسل بعد: %1$s. سيتم حذفها.</string>
     <string name="length">أطول بمقدار %1$s. يتسع %2$s لـ %3$s.</string>
     <string name="letter">لا يوجد في %1$s الحرف %2$s</string>
+    <string name="licences">التراخيص</string>
     <string name="line_paused">الطابور متوقف مؤقتًا</string>
     <string name="looseAsk">تنتظر بلا متجر: %1$s. هل تُرسل إلى هذا المتجر؟</string>
     <string name="lostLine">انقطع الاتصال. نحاول مجددًا.</string>
@@ -139,6 +141,7 @@
     </plurals>
     <string name="read_back">تمت القراءة من الشاشة</string>
     <string name="receipt">إيصال</string>
+    <string name="recordGone">لم يعد هذا السجل في الدفتر.</string>
     <string name="refreshing">فحص من جديد</string>
     <string name="refused">رفض البرنامج القديم الإدخال ⁨(The old program said no)⁩</string>
     <string name="required">يرجى ملء %1$s.</string>

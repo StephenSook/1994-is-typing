@@ -490,6 +490,8 @@ public enum Words {
   public static var read_back: String { String(localized: "read_back", table: "Words", bundle: .module) }
   /// Receipt
   public static var receipt: String { String(localized: "receipt", table: "Words", bundle: .module) }
+  /// This record is not in the book any more.
+  public static var recordGone: String { String(localized: "recordGone", table: "Words", bundle: .module) }
   /// Checking again
   public static var refreshing: String { String(localized: "refreshing", table: "Words", bundle: .module) }
   /// The old program said no

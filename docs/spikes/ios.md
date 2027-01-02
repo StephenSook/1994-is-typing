@@ -93,6 +93,7 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - A line owes a picture when it opens and when the phone asks for one. After 8 seconds without it the line is given up, and a picture that comes later does not count, also when the phone slept with its timers.
 - A no of the door counts also when it comes late. Only the word about the line of now does not change with it.
 - The list keeps the last 40 entries. An older one goes only when it is surely saved or surely undone. Every other one stays until the person has done something with it, or until the shop says how it ended.
+- An entry of a shop that is over, or that the phone left, stays in the list when the shop had taken it and its end is not sure. Only three things take it away: the person deletes it, the person puts its words in the new shop, or the person said "It is there". It never goes to the new shop by itself, the new shop is not asked about it, and there is no "Try again". What the shop never took is counted in the question before the phone leaves. "Delete everything" counts both.
 - Without a line, plain Saved becomes "Saved at 10:32", with the time of the question that proved it. It stays over a restart.
 - The shop's values stand on the screen only while the right to see them was confirmed in the last 30 seconds. They are records, previews, receipts, the old screen, and what the shop put into a box that nobody touched.
 - A no from the shop hides them at once. Only a question or a line that began after the no confirms the right again, and never one of the session before.
@@ -119,7 +120,7 @@ Limits, accepted:
 
 `RightsTests` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTests` holds what may confirm the right, `BackTests` holds the phone that comes back from no network, a sleep or a no, `PersonTests` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTests` holds the class alone. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
 
-Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. Seven seeds are known where the judge is stricter than the rules, and the app does what the rules say:
+Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. That one runs twice, the second time with a shop that says no to some entries and old answers that also come after the person's yes. Seven seeds are known where the judge is stricter than the rules, and the app does what the rules say:
 
 | Seed | Walk | Why | Traced by |
 |---|---|---|---|
@@ -172,6 +173,10 @@ Each has a test in `SameTests` that failed on the code before. After a person cl
 ## The keyboard and "Invalid frame dimension"
 
 The warning came from the bar that the system puts over the keyboard (`ToolbarItemGroup(placement: .keyboard)`): one warning with it, none without it, at the moment when the keyboard opens on the name box. No size of ours was wrong. The buttons are now a row of our own above the keyboard. The number of rows of the old screen can also no longer be below 0.
+
+## No button moves by itself
+
+Tests on GitHub pressed "Add another" where "Receipt" had stood: the full answer came, the panel grew by "Undo" and a line, and everything above it went up. So the buttons of an answer stand at the foot in places that are kept from the first moment: the big ones, then one quiet row with "Receipt" at its start and "Undo" or "Delete" at its end. The words are in the part above, which can be moved by hand when they are long. A finger that went down before the buttons changed presses nothing. `Places` holds the places before and after every change between all pairs of states, in large letters, long words and from right to left.
 
 ## A question is read first
 

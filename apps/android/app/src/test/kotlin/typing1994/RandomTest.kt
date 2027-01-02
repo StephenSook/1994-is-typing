@@ -19,6 +19,7 @@ import typing1994.contract.JobKind
 import typing1994.contract.JobState
 import typing1994.contract.UndoPreview
 import typing1994.logic.Link
+import typing1994.logic.Mine
 import typing1994.logic.Reader
 import typing1994.logic.Say
 import typing1994.logic.Step
@@ -173,8 +174,8 @@ private class Walk(val day: Day) {
         day.start(!day.offline) { session ->
             val mine = session.mine()
             // In the middle of a change of shop: the phone is in one of the two, with all that belongs there.
-            leaving?.let { if (session.last()?.shopId != it) forget(it) }
-            if (deleting && mine.isEmpty()) { day.wishes.clear(); draft = null }
+            leaving?.let { if (session.last()?.shopId != it) forget(it, mine) }
+            if (deleting && mine.isEmpty()) { day.wishes.clear(); day.left.clear(); draft = null }
             if (saving != null) mine.find { it.id !in day.wishes && (it.kind == JobKind.Undo || it.send["name"] == saving.name) }?.let { took(it.id, saving, null) }
             replacing?.let { old -> if (mine.none { it.id == old }) day.wishes -= old }
             session.held()?.draft?.takeIf { !it.isEmpty }.let { left ->
@@ -187,7 +188,17 @@ private class Walk(val day: Day) {
         replacing = null; leaving = null; deleting = false
         if (!dice.chance(30)) day.hears()
     }
-    private fun forget(shop: String) { day.wishes.values.removeAll { it.shop == shop } }
+    /** What the phone had of its shop before the person left it. */
+    private var had = listOf<Mine>()
+    private fun ended(entry: Mine) = entry.noted == "there" || entry.facts?.let { it.proven != null && it.doubt == null } == true
+    /** The person agreed to it. What no question named and what has no sure end stays. */
+    private fun forget(shop: String, mine: List<Mine> = day.session.mine()) {
+        for (entry in mine) day.wishes[entry.id]?.let { if (it.shop == shop && (entry.shopId == shop || entry.shopId == "$shop before")) { day.left[entry.id] = it; day.saw("stays after its shop") } }
+        for (entry in had) if (day.wishes[entry.id]?.shop == shop && entry.id !in day.left && !ended(entry) && entry.id !in day.vague && entry.id !in day.soft && entry.id !in day.denied) {
+            if (entry.facts?.version.let { it != null && it > 0 && it == day.told[entry.id] }) day.fail("D an entry without an end went with its shop, and no question named it")
+        }
+        day.wishes.values.removeAll { it.shop == shop }
+    }
 
     private fun write() {
         val name = "N${day.seed}A${++counter}"
@@ -269,7 +280,11 @@ private class Walk(val day: Day) {
 
     /** The question tells the numbers as they are. */
     private fun honest(goes: Leaving, everything: Boolean = false) {
-        val open = day.news.shopId?.let(day::open).orEmpty().size + if (everything) day.open(null).size else 0
+        val open = day.news.shopId?.let(day::open).orEmpty().size + if (everything) {
+            // Whoever deletes everything also reads of the ones that a shop took and did not end.
+            val open = day.news.shopId?.let(day::open).orEmpty()
+            day.open(null).size + day.session.mine().count { it.shopId != null && it.id !in open && !ended(it) }
+        } else 0
         if (!day.honest(goes.stake.never + goes.stake.unknown + goes.stake.refused, open)) day.fail("F the question tells another number than there is")
         if (goes.writing == Writing.Nothing && !phone.draft.isEmpty && phone.draft.shopId != null) day.fail("F the question says nothing about the words in the form")
     }
@@ -278,6 +293,7 @@ private class Walk(val day: Day) {
         light()
         day.say("opens a shop")
         val before = day.news.shopId
+        had = day.session.mine()
         val open = before?.let(day::open).orEmpty().toSet()
         phone.openShop(); day.rest()
         if (fuse.dead) { leaving = before; return }
@@ -291,7 +307,7 @@ private class Walk(val day: Day) {
             if (fuse.dead) return
             phone.wouldLose = null
         } else if (day.news.shopId != before && before != null && day.open(before).any { it in open && it !in day.vague }) day.fail("F a shop went away with open entries and nobody was asked")
-        if (day.news.shopId != before) { before?.let(::forget); follow() }
+        if (day.news.shopId != before) { before?.let { forget(it) }; follow() }
         leaving = null
         day.hears()
     }
@@ -309,6 +325,7 @@ private class Walk(val day: Day) {
         if (dice.chance(20)) { save(); if (fuse.dead) return; day.check() }
         light()
         val before = day.news.shopId
+        had = day.session.mine()
         val sends = dice.chance(50)
         val loose = day.open(null).filter { id -> day.session.waiting().any { it.id == id && !it.held } }
         if (sends) day.yes += loose
@@ -324,7 +341,7 @@ private class Walk(val day: Day) {
             if (done?.getOrNull() != true) day.fail("E it went into another shop and says that it did not")
             if (open > goes.stake.never + goes.stake.unknown + goes.stake.refused) day.fail("F more went away than the person was told")
             if (writing != Writing.Nothing && goes.writing == Writing.Nothing) day.fail("F words in the form went away and nobody was asked")
-            before?.let(::forget)
+            before?.let { forget(it) }
             draft = null
             if (!phone.draft.isEmpty) day.fail("E words stay in the form after a join")
         } else if (sends) day.yes -= loose.toSet()
@@ -471,7 +488,7 @@ private class Walk(val day: Day) {
         if (gone?.isSuccess != true) return
         day.saw("deleted")
         if (was?.over == false) day.fail("the key still works on the server after everything was deleted")
-        day.wishes.clear()
+        day.wishes.clear(); day.left.clear()
         draft = null
         if (!phone.draft.isEmpty) day.fail("E words stay in the form after everything was deleted")
         day.line.look(); day.rest()

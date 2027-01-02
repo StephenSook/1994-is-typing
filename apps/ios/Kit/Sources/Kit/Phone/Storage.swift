@@ -319,18 +319,36 @@ public actor Storage {
     let out = "checking <> \(Step.new.rawValue)"
     return Stake(
       never: try count("SELECT count(*) FROM unsent WHERE shop = ?") + count("SELECT count(*) FROM line WHERE shop = ? AND NOT \(out)"),
-      // Also a wish to take something back, or to insist on it, whose answer got lost. It stands only among the last entries.
+      // Also a wish to take something back, or to insist on it, whose answer got lost, and an entry that waits for a yes and of which the shop never
+      // said more than that it has no such number. They stand only among the last entries.
       unknown: try count("SELECT count(*) FROM line WHERE shop = ? AND \(out)") + count("""
-        SELECT count(*) FROM mine WHERE shop = ? AND CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.facts') IS NULL ELSE 0 END
-          AND id NOT IN (SELECT id FROM unsent) AND NOT EXISTS (SELECT 1 FROM line WHERE \(Self.number) = mine.id) AND NOT EXISTS (SELECT 1 FROM failed WHERE failed.id = mine.id)
+        SELECT count(*) FROM mine WHERE shop = ? AND \(Self.unanswered) AND NOT \(Self.goesElsewhere)
         """),
       refused: try count("SELECT count(*) FROM failed WHERE shop = ?"))
   }
-  /// What goes with "delete everything": also the entries that no shop has yet.
+  /// It went out, and no shop ever said more than that it has no such number.
+  private static let unanswered = """
+    (CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.facts') IS NULL
+      OR (json_extract(CAST(entry AS TEXT), '$.facts.gone') AND json_extract(CAST(entry AS TEXT), '$.facts.state') IS NULL) ELSE 0 END)
+    """
+  /// Another list has it too, and counts it.
+  private static let goesElsewhere = """
+    (id IN (SELECT id FROM unsent) OR EXISTS (SELECT 1 FROM line WHERE \(number) = mine.id) OR EXISTS (SELECT 1 FROM failed WHERE failed.id = mine.id))
+    """
+  /// Surely saved or surely undone, or the person found it in the book. With every other one the person has something to do still.
+  private static let settled = """
+    (CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.facts.proven') IS NOT NULL AND json_extract(CAST(entry AS TEXT), '$.facts.doubt') IS NULL
+      OR coalesce(json_extract(CAST(entry AS TEXT), '$.noted'), '') = '\(Entry.Noted.there.rawValue)' ELSE 0 END)
+    """
+  /// What goes with "delete everything": also the entries that no shop has yet, and the ones that a shop took and did not end.
   public func everything() throws -> Stake {
     var stake = try place().map { try atStake(shop: $0.shopId) } ?? Stake()
     guard let row = try rows("SELECT count(*) FROM unsent WHERE shop IS NULL", []).first else { throw StorageError(code: SQLITE_ERROR) }
     stake.never += Int(row.int(0))
+    let open = try rows("SELECT entry, shop FROM mine WHERE shop IS NOT NULL AND NOT \(Self.settled) AND NOT \(Self.unanswered) AND NOT \(Self.goesElsewhere)", [])
+    let refused = open.count { Self.entry($0)?.state?.isNotIn == true }
+    stake.refused += refused
+    stake.unknown += open.count - refused
     return stake
   }
   private var reads = 0
@@ -380,6 +398,13 @@ public actor Storage {
   }
   /// Takes away one that was only remembered, because the shop refused what it asked for.
   public func drop(_ id: String) throws { try run("DELETE FROM mine WHERE id = ?", [.text(id)]) }
+  /// The person deletes an entry of a shop that is over. Nothing of it stays, also not in the line.
+  public func throwAway(_ id: String) throws {
+    try inOneStep {
+      for table in ["mine", "unsent", "failed"] { try run("DELETE FROM \(table) WHERE id = ?", [.text(id)]) }
+      try run("DELETE FROM line WHERE \(Self.number) = ?", [.text(id)])
+    }
+  }
   /// The two things that change in an entry later. Each writes only its own part of what stands on the disk at that moment, so neither
   /// can take the other back. One that was taken away stays away.
   /// What is known of it now, as one piece. Once the shop has it, it waits for nothing here, and an earlier refusal was not the last word.
@@ -416,7 +441,7 @@ public actor Storage {
     try run("""
       DELETE FROM mine WHERE id NOT IN (SELECT id FROM mine ORDER BY at DESC LIMIT ?) AND id NOT IN (SELECT id FROM unsent)
         AND NOT EXISTS (SELECT 1 FROM line WHERE \(Self.number) = mine.id) AND NOT EXISTS (SELECT 1 FROM failed WHERE failed.id = mine.id)
-        AND CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.facts.proven') IS NOT NULL AND json_extract(CAST(entry AS TEXT), '$.facts.doubt') IS NULL ELSE 0 END
+        AND \(Self.settled)
       """, [.int(Int64(Self.lastEntries))])
   }
   /// The one way of an entry to the disk, and the draft has one of its own. What came out of a book is only ever in memory.
@@ -437,8 +462,8 @@ public actor Storage {
     left.insert(shop)
     _ = try? rows("PRAGMA wal_checkpoint(TRUNCATE)", [])
   }
-  private func wipe(_ shop: String) throws {
-    for table in ["line", "ids", "failed", "unsent", "mine", "draft", "place", "rights", "operations"] { try run("DELETE FROM \(table) WHERE shop = ?", [.text(shop)]) }
+  private func wipe(_ shop: String, andList: Bool = true) throws {
+    for table in ["line", "ids", "failed", "unsent", "draft", "place", "rights", "operations"] + (andList ? ["mine"] : []) { try run("DELETE FROM \(table) WHERE shop = ?", [.text(shop)]) }
   }
 
   // MARK: The shop
@@ -458,7 +483,11 @@ public actor Storage {
         let stake = try atStake(shop: old.shopId)
         if stake.exceeds(agreed) { throw WouldLose(stake: stake) }
         if takesDraft { try run("UPDATE draft SET shop = ?", [.text(next.shopId)]) }
-        try wipe(old.shopId)
+        // What `stake` does not name and what is not surely at its end stays, until the person deletes it. So nothing ever goes without a word.
+        try run("DELETE FROM mine WHERE shop = ? AND (\(Self.settled) OR \(Self.unanswered) OR \(Self.goesElsewhere))", [.text(old.shopId)])
+        try wipe(old.shopId, andList: false)
+        // Nobody asks about it as another person in the same shop, so it stays under another name of that shop.
+        try run("UPDATE mine SET shop = shop || ' before' WHERE shop = ?", [.text(next.shopId)])
       }
       // What was written before any shop goes by itself only into one of the person's own.
       if takesDraft { try run("UPDATE draft SET shop = ?", [.text(next.shopId)]) } else { try run("DELETE FROM draft WHERE shop IS NULL OR shop <> ?", [.text(next.shopId)]) }

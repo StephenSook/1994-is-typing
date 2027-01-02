@@ -475,7 +475,7 @@ import Testing
         if heard?.proof != true { fail("A it says saved, and no answer proves the newest word") }
       }
       // A version that nobody named may not be in the book.
-      if let facts = entry.facts, facts.version > heard?.version ?? 0 { fail("F the phone keeps a version that no word of now named") }
+      if entry.shopId == station.shop?.shopId, let facts = entry.facts, facts.version > heard?.version ?? 0 { fail("F the phone keeps a version that no word of now named") }
       if let receipt = station.book.receipt(entry.id), old(receipt.device, "DEVICE") != nil { fail("B a receipt of older rights is shown") }
       if let record = entry.record, old(record.values.values.joined(), "SECRET") != nil { fail("B a record of older rights is kept") }
     }
@@ -545,7 +545,7 @@ import Testing
       await rest()
     }
     for entry in station.mine { say("\(entry.id.prefix(4)) \(entry.kind) \(station.said(entry.id).status.name)") }
-    for entry in station.mine where shops[at]!.jobs[entry.id] != nil && entry.kind != .undo && station.said(entry.id).status.name != .saved { fail("D a newer Saved does not count, it says \(station.said(entry.id).status.name)") }
+    for entry in station.mine where entry.shopId == at && shops[at]!.jobs[entry.id] != nil && entry.kind != .undo && station.said(entry.id).status.name != .saved { fail("D a newer Saved does not count, it says \(station.said(entry.id).status.name)") }
     await check()
   }
 }

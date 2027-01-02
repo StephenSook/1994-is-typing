@@ -91,6 +91,8 @@ public struct Book: Sendable, Equatable {
   public private(set) var line = Line.none
   private(set) var right: Right
   private(set) var all: [String: One] = [:]
+  /// Sent by an earlier run of the app, see wentOutBefore.
+  private var before: Set<String> = []
   /// The highest version of each undo and restore that said saved. Each disturbs only once (rule 5), also after a restart.
   public private(set) var operations: [String: Int]
   private(set) var calls: [Int: Call] = [:]
@@ -187,8 +189,9 @@ public struct Book: Sendable, Equatable {
   /// Each message of a line that brought its picture confirms the right (rule 13).
   public mutating func speaks(_ now: TimeInterval) { if line == .open { right.confirm(lineBegan, at: now) } }
 
-  /// A picture under rights that are not lower than the known ones.
-  public mutating func picture(_ jobs: [Hint], rights now: Int, _ time: TimeInterval, _ date: Date) {
+  /// A picture under rights that are not lower than the known ones. What it says of the entries in `before` is from before the shop said that
+  /// it has no such number, so it is no word about them, and the shop is asked (rule 18).
+  public mutating func picture(_ jobs: [Hint], before: Set<String> = [], rights now: Int, _ time: TimeInterval, _ date: Date) {
     if now > rights { newRights(now) }
     // It was made for the rights of now, whatever its line was opened under.
     line = .open
@@ -198,7 +201,7 @@ public struct Book: Sendable, Equatable {
       if all[id]!.plain { all[id]!.take() }
       all[id]!.unnamed = !named.contains(id) && (all[id]!.facts.version > 0 || all[id]!.facts.taken || all[id]!.facts.gone)
     }
-    for job in jobs { hint(job, time, date) }
+    for job in jobs { if before.contains(job.id) { follow(job.id, time) } else { hint(job, time, date) } }
     speaks(time)
   }
   /// One job on the line, or the answer to a call that makes a job (rules 1, 2 and 17).
@@ -309,7 +312,7 @@ public struct Book: Sendable, Equatable {
         cameLate(id, time)
         return .late
       }
-      let knew = all[id]!.facts.version > 0 || all[id]!.facts.gone
+      let knew = all[id]!.facts.version > 0 || all[id]!.facts.gone || before.contains(id)
       all[id]!.answered(time)
       // What was asked before this says nothing about the entry any more.
       dropCalls(id)
@@ -389,6 +392,7 @@ public struct Book: Sendable, Equatable {
   /// The person says that an entry which the shop forgot goes once more, under its number. Its versions begin at 1 again, so nothing that was
   /// heard before counts. What was asked since the shop said that it has no such number can be true, so its answer counts as a late one (rule 18).
   public mutating func forgets(_ id: String) {
+    before.remove(id)
     for n in calls.keys where calls[n]!.id == id { calls[n]!.over = true }
     all[id] = nil
   }
@@ -402,6 +406,9 @@ public struct Book: Sendable, Equatable {
     one.unnamed = true
     all[id] = one
   }
+  /// An earlier run of the app sent it. That one can have heard that the shop has it and lost the word, because the phone was full when it was
+  /// closed. So when the shop has no such number, the person is asked (rule 18).
+  public mutating func wentOutBefore(_ id: String) { before.insert(id) }
   private mutating func dropCalls(_ id: String) { for n in calls.keys where calls[n]!.id == id { calls[n] = nil } }
   /// Gives up every question whose time is over, and names their entries.
   public mutating func giveUp(_ time: TimeInterval) -> [String] {

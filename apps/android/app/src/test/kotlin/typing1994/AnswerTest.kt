@@ -7,6 +7,7 @@ import android.os.BatteryManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -96,7 +97,7 @@ class AnswerTest {
         shop.set("""{"hide":"name"}""")
         save()
         says(Say.Saved)
-        rule.onNodeWithText(word(R.string.receipt)).performScrollTo().performClick()
+        rule.onNodeWithText(word(R.string.receipt)).assertIsDisplayed().performClick()
         val hidden = rule.onNodeWithText(Words(rule.activity).t(R.string.hidden, 1)).performScrollTo().fetchSemanticsNode()
         assertNull("no tick and no cross beside it", hidden.config.getOrNull(SemanticsProperties.ContentDescription))
         val boxes = rule.onAllNodesWithTextCount(word(R.string.found))
@@ -108,7 +109,7 @@ class AnswerTest {
         save()
         says(Say.Saved)
         assertEquals(0, rule.onAllNodesWithTextCount("How do you know?"))
-        rule.onNodeWithText(word(R.string.receipt)).performScrollTo().performClick()
+        rule.onNodeWithText(word(R.string.receipt)).assertIsDisplayed().performClick()
         rule.onNodeWithText("How do you know?").performScrollTo().assertHeightIsAtLeast(44.dp).performClick()
         rule.waitForIdle()
         val asked = shadowOf(rule.activity).nextStartedActivity
@@ -130,7 +131,7 @@ class NoSiteTest {
         for ((key, text) in listOf("name" to "Maria", "postcode" to "13010-000", "state" to "sp")) rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-$key"))).performScrollTo().performTextReplacement(text)
         rule.onNodeWithText(rule.activity.getString(R.string.buttonSave)).performClick()
         rule.until("saved") { shop.parts.phone.shown?.let { Words(rule.activity).told(shop.parts.line.news.value, it, shop.parts.program).say } == Say.Saved }
-        rule.onNodeWithText(rule.activity.getString(R.string.receipt)).performScrollTo().performClick()
+        rule.onNodeWithText(rule.activity.getString(R.string.receipt)).assertIsDisplayed().performClick()
         rule.waitForIdle()
         assertEquals("the receipt is open", 1, rule.onAllNodesWithTextCount(rule.activity.getString(R.string.checkRows)))
         assertEquals(0, rule.onAllNodesWithTextCount("How do you know?"))

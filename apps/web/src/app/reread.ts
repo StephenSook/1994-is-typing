@@ -17,19 +17,20 @@ export function openAgain(draft: Draft, now: RecordRow, at: number, { fields, re
   const own = other ? {} : onlyOwn(draft, fields, reader).values;
   const clash = same ? [] : Object.keys(own).filter((k) => of(own, k) !== of(now.values, k) && (bare || of(old!.values, k) !== of(now.values, k)));
   const orders = Object.fromEntries(Object.entries(draft.orders ?? {}).filter(([k]) => Object.hasOwn(own, k)));
-  return { ...draft, values: { ...now.values, ...own }, orders, row: now, at, bare: undefined, newer: undefined, clash: clash.length ? clash : undefined, unsure: [...new Set([...draft.unsure.filter((k) => Object.hasOwn(own, k)), ...clash])] };
+  return { ...draft, values: { ...now.values, ...own }, orders, row: now, at, bare: undefined, newer: undefined, gone: undefined, clash: clash.length ? clash : undefined, unsure: [...new Set([...draft.unsure.filter((k) => Object.hasOwn(own, k)), ...clash])] };
 }
 
 /** The shop was asked once more about the open record. What the person wrote is never touched here: they look first. */
 export function reread(draft: Draft, now: RecordRow | undefined, at: number, how: Parameters<typeof openAgain>[3]): Draft {
   const { row: old, bare } = draft;
-  // It is gone. The shop says so when it is saved, and where nothing of it can be shown the page says so itself.
-  if (!old || !now || now.key !== old.key) return { ...draft, at };
-  // A page that asked twice can hear the older answer last.
+  if (!old) return { ...draft, at };
+  // `newer` stays, because its version still tells an older answer from the one that brings the record back.
+  if (!now || now.key !== old.key) return { ...draft, at, gone: true };
+  // A page that asked twice can hear the older answer last. The version goes up also after a delete, so this one says nothing of a record that is back.
   if (now.rowVersion < (draft.newer ?? old).rowVersion) return { ...draft, at };
   if (bare === true || (now.rowVersion === old.rowVersion && now.hash === old.hash)) return openAgain(draft, now, at, how);
   const untouched = !bare && !Object.keys(onlyOwn(draft, how.fields, how.reader).values).length && of(old.values, how.name) === of(now.values, how.name);
-  return untouched ? openAgain(draft, now, at, how) : { ...draft, at, newer: now };
+  return untouched ? openAgain(draft, now, at, how) : { ...draft, at, gone: undefined, newer: now };
 }
 
 /** How often in a row the open record could not be read, and when it may be asked about again. It outlives the form going away under a no of the shop. */

@@ -39,7 +39,7 @@ private fun readable(reply: Reply) { if (!fits(reply.body)) throw UnclearAnswer(
 
 private val DOOR_STATUS = mapOf(DoorSource.Aws to 200, DoorSource.OldPc to 200, DoorSource.Starting to 202, DoorSource.Wait to 202, DoorSource.OldApp to 426, DoorSource.Practice to 503)
 
-class Backend(private val at: Addresses, private val http: Http, private val scope: CoroutineScope, private var session: DoorRequest?, private val onWakeError: (Exception) -> Unit = {}) {
+class Backend(private val at: Addresses, private val http: Http, private val scope: CoroutineScope, private var session: DoorRequest?, private val onWakeError: (Exception) -> Unit = {}, private val signIn: SignIn? = null) {
     private val wakes = mutableMapOf<String, Deferred<WakeAnswer>>()
     private val retries = mutableMapOf<String, kotlinx.coroutines.Job>()
     /** A wake that fails is heard by the one who waits for it, and ends nothing else. */
@@ -48,6 +48,9 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
     private var opening = 0
 
     private fun current() = checkNotNull(session) { "Open a shop first" }
+
+    /** Read anew for each call, because the person can sign out at any time. A guest has a credential, and needs no number. */
+    private fun MutableMap<String, String>.sign(shop: DoorRequest?) { if (shop != null && shop.guestCredential == null) signIn?.number()?.let { put(SignIn.HEADER, it) } }
 
     fun stopWakes() {
         wakeGeneration++
@@ -61,7 +64,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         val shop = if (name == "open_guest_shop" || name == "join_guest_shop") null else current()
         val who = listOfNotNull(shop?.let { "shop_id" to it.shopId }, shop?.guestCredential?.let { "guest_credential" to it })
         val body = JsonObject(args + who.associate { (key, value) -> key to JsonPrimitive(value) })
-        val headers = mapOf("apikey" to at.key, "Content-Type" to "application/json")
+        val headers = buildMap { put("apikey", at.key); put("Content-Type", "application/json"); sign(shop) }
         val reply = http.call("POST", "${at.url}/rest/rpc/$name", headers, body.toString())
         readable(reply)
         val data = try { Contract.fromText(reply.body) } catch (_: SerializationException) { null }
@@ -77,6 +80,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
     private suspend fun gate(path: String, body: JsonElement? = null): Reply {
         val headers = buildMap {
             if (body != null) put("Content-Type", "application/json") else current().guestCredential?.let { put("X-Guest-Credential", it) }
+            sign(current())
         }
         val reply = http.call(if (body == null) "GET" else "POST", at.gate + path, headers, body?.toString())
         readable(reply)

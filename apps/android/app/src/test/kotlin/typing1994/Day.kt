@@ -82,6 +82,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
 
     /** Everything that the phone took and did not say goodbye to, by the number of the entry. */
     val wishes = linkedMapOf<String, Wish>()
+    /** Entries of a shop that is left which it had taken and not ended. They stay until the person deletes them, each with its words. */
+    val left = linkedMapOf<String, Wish>()
     var saving: Wish? = null
     /** What the shop last said about a number that left the phone: true = it can be there. */
     val out = mutableMapOf<String, Boolean>()
@@ -393,7 +395,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         val one = shop.work.getValue(id)
         val wish = wishes[id]
         return when {
-            shop.shop.shopId != now.shopId -> "an entry of another shop"
+            // What the phone heard before it left that shop stays true with its time, also when there was no room to write it down.
+            shop.shop.shopId != now.shopId -> if (past && now.mine.find { it.id == id }?.shopId == shop.shop.shopId) null else "an entry of another shop"
             !past && shop.over && now.link != Link.Open -> "a shop that is over"
             one.job.state == JobState.Checking && (told[id] ?: 0) >= one.job.stateVersion -> "the machine still checks it, and the phone had heard so"
             !one.right -> "other words are in the book"
@@ -450,7 +453,14 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
             if (wish.kind != JobKind.Undo && entry.send["name"] != wish.name) fail("D an entry has other words")
             if (wish.shop != null && entry.shopId != wish.shop) fail("E an entry is in another shop")
         }
-        for (entry in kept) if (entry.id !in wishes) fail("E an entry is still here after it went away, or was never taken")
+        for ((id, wish) in left) {
+            val entry = kept.find { it.id == id }
+            if (entry == null) { fail("D an entry of a shop that is over is lost"); continue }
+            if (wish.kind != JobKind.Undo && entry.send["name"] != wish.name) fail("D an entry of a shop that is over has other words")
+            if (entry.shopId == null || entry.shopId == now.shopId) fail("E an entry of a shop that is over is in the next one")
+            if (now.mine.any { it.id == id } && now.said(id).let { !it.over || it.asks }) fail("F an entry of a shop that is over looks like one that somebody can be asked about")
+        }
+        for (entry in kept) if (entry.id !in wishes && entry.id !in left) fail("E an entry is still here after it went away, or was never taken")
         // What is open now is counted, each in its kind.
         val open = now.shopId?.let(::open).orEmpty()
         val stake = now.stake ?: return fail("F it does not count")
