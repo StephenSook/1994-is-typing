@@ -6,7 +6,7 @@ The learner is a helper. It looks at one form of an old program and drafts a map
 
 ```
 ./scripts/learn programs/sccv --run "set CLIPPER=F40;SCCV.EXE" --letters 860 \
-  --conf "keyboard_layout=po 860" --language pt --menu Enter --out ~/shop/learned/sccv
+  --conf "keyboard_layout=po 860" --language pt --menu Enter --out ~/shop/drafts/sccv
 ```
 
 It writes `form.json`, `map.json`, `report.json` and `page.md`. When a step or a test fails, it writes no map and no form. The report then says why. When an answer could help, it names one question.
@@ -34,7 +34,7 @@ Every run of these rounds, with its reason, is in finder.json. Single runs after
 
 For 4 of 8 old programs the drafted map typed 10 records and found them again. One run each. An AI agent answered the questions. Two of these four programs are small ones of our own. A person has to check each map before a shop uses it, and nobody has done that yet.
 
-The four ran again on January 1, 2027, with commit `a255e9ddfc615c6ad2f7e89fe816dca855aa3dca`. In each run one of the ten records was found again after another one was saved behind it.
+The four ran again on January 1, 2027, with commit `a255e9ddfc615c6ad2f7e89fe816dca855aa3dca`. In each run one of the ten records was found again after another one was saved behind it. After these runs the names of the boxes changed: `last-name` is `last_name` now.
 
 Programs that other people wrote:
 

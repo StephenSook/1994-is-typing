@@ -2,7 +2,7 @@
 
 This page was written before the round, and the round has not run. No result stands here. This page keeps the rules.
 
-On January 1, 2027 we changed words and rules on this page, still before the round. The names of boxes have `_` in them now, as our contract wants. Until then a program could count as "learned". Now the learner drafts a map, and a person has to check it before a shop uses it. Four rules are new in the code: each try types a value that names the record, one record is found again behind a newer one, the last five records show at least two different values, and "usable" needs exactly two good records.
+On January 1, 2027 we changed words and rules on this page, still before the round. Until then a program could count as "learned". Now the learner drafts a map, and a person has to check it before a shop uses it. Four rules are new in the code: each try types a value that names the record, one record is found again behind a newer one, the last five records show at least two different values, and "usable" needs exactly two good records. The names of boxes have `_` in them now, as our contract wants.
 
 ## What runs
 
