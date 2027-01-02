@@ -140,7 +140,7 @@ Only the real driver can tell, so we ask it. The learner holds no copy of its ru
 python3 -B learn/ready.py <program folder> --result <private folder> --typist <program> --driver <its commit>
 ```
 
-The learner picks one box for a free text first. Then the driver types two records into fresh copies: one begins with AA in this box, the other with ZZ. Both have to be in the files, and both have to be found again after a new start. Then the map is usable with the driver of that commit. A form without such a box is "not proven". Where the two records stand in the list of the program is not looked at.
+The learner picks one box for a free text first: the box that names the record, or else the first one in the form. Then the driver types two records into fresh copies: one begins with AA in this box, the other with ZZ. Both have to be in the files, and both have to be found again after a new start. Then the map is usable with the driver of that commit. A form without such a box is "not proven". Where the two records stand in the list of the program is not looked at.
 
 Some maps leave a place open for a text of the shop. Then `ready.py` checks the learned map first, asks for the text in the same way, and uses it only in memory. The result names the open place, and it holds only with such a text.
 

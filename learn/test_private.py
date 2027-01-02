@@ -913,6 +913,8 @@ class Ready(unittest.TestCase):
         no = [box("number", kind="digits"), box("day", kind="date"), box("state", pool=["SPSPSP"]), box("city", whose="borrowed"), box("sex", at=[9, 9, 1]), box("zip", mask="99999-999")]
         self.assertEqual(ready.free_text([*no, box("name"), box("street")]), "name")
         self.assertIsNone(ready.free_text(no))
+        both = [box("department", column="DEPT"), box("name", column="NAME")]
+        self.assertEqual([ready.free_text(both, c) for c in ("NAME", "NUMBER")], ["name", "department"], "a list is sorted by the name, so the early and the late text go in there")
         held = []
         k = types.SimpleNamespace(s=types.SimpleNamespace(home="", table="cp437"), private=types.SimpleNamespace(hold=held.append), brain=lambda op, **more: ["Springfield"])
         records = dict(borrowed=dict(city=dict(label="City", slots=12, how=0)), records=[dict(name="Sample Olive", number="25"), dict(name="Sample Cedar", number="31")])

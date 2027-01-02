@@ -15,9 +15,9 @@ from out import PLAIN
 from learn import PRIVATE, Stuck, Words, digest, page
 
 
-def free_text(boxes):
-    """The first box of the form that takes any text and has room for it, or None."""
-    return next((b["key"] for b in boxes if b["kind"] == "text" and b["whose"] == "ours" and b["at"][2] > 4 and not any(b.get(x) for x in ("choices", "pool", "further", "mask"))), None)
+def free_text(boxes, column=None):
+    """The box that names the record, when it takes any text and has room for it. Else the first box that does, or None."""
+    return next((b["key"] for b in sorted(boxes, key=lambda b: b.get("column") != column) if b["kind"] == "text" and b["whose"] == "ours" and b["at"][2] > 4 and not any(b.get(x) for x in ("choices", "pool", "further", "mask"))), None)
 
 
 def edges(k, box, records):
@@ -60,7 +60,7 @@ def main():
         PLAIN.stop("there is no published map in this folder")
     a.run, a.letters, a.conf = (report["given"][x] for x in ("run", "letters", "conf"))
     work, tries, names = pathlib.Path(tempfile.mkdtemp(prefix="ready-")).resolve(), [], []
-    k, box = cloud.learner(a, learned, work), free_text(report["boxes"])
+    k, box = cloud.learner(a, learned, work), free_text(report["boxes"], learned.get("keyColumn"))
     if box:
         try:
             map, names = given(k, learned)
