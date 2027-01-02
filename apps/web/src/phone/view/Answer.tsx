@@ -20,6 +20,8 @@ const TONES: Partial<Record<Key, Tone>> = {
   typing: 'old', saved: 'good', saved_in_browser: 'good', read_back: 'good', refused: 'stop', conflict: 'warn', unsure: 'warn', set_aside: 'warn',
   unknown: 'warn', power_cut: 'warn', waiting_on_phone: 'warn', offline: 'warn', dropped: 'warn', old_app: 'warn',
 };
+/** From these it can still become Saved, or come back from it, by itself. So the place of Undo stays free, and nothing moves under a finger. */
+const KEEPS = new Set<Key>(['waiting_on_phone', 'offline', 'waiting', 'checking', 'refreshing', 'saved', 'saved_at', 'undone', 'undone_at', 'machine_starting', 'machine_wait', 'database_asleep', 'power_cut', 'line_paused', 'keyboard_taken', 'idle']);
 /** Long words take the small letters, so they stay on one line. */
 const cellFor = (words: string) => (words.length > 22 ? 8 : 12);
 
@@ -44,6 +46,8 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={look(main)} onClick={onClick}>{label}</button>;
   /** An answer after which something is typed or given up. Each time the entry is in another state it is another question. */
   const answer = (label: string, onAnswer: () => void, main = false): ReactNode => <Careful what={`${entry.id} ${key} ${job?.stateVersion} ${entry.noted} ${twice}`} className={look(main)} onAnswer={onAnswer}>{label}</Careful>;
+  const adds = !sample && entry.kind === 'add';
+  const undoes = adds && !marked && (undoing ? key === 'saved' || key === 'saved_at' || key === 'refreshing' : key === 'saved' && !link);
   const next = !Ask && button(sample ? t('buttonTurn') : t('buttonAnother'), phone.another, true);
 
   return (
@@ -94,7 +98,8 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && isEmpty(phone.draft) && button(t('buttonReload'), () => location.reload(), true)}
       {/* Only an entry that was added can be taken back. While it waits the line can break, and that does not end it. What the page let go of is over. */}
-      {(undoing ? key === 'saved' || key === 'saved_at' || key === 'refreshing' : key === 'saved' && !link) && !sample && !marked && entry.kind === 'add' && <Undo key={`${entry.id} ${phone.now.gone}`} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
+      {undoes && <Undo key={`${entry.id} ${phone.now.gone}`} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
+      {!undoes && adds && KEEPS.has(key) && !phone.throwAway && !phone.practising && <span className="ph-quiet undo-kept" aria-hidden="true">{t('buttonUndo')}</span>}
       <Trick phone={phone} part="Offer" />
     </div>
   );

@@ -187,6 +187,7 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 .undo-ask { font-weight: 620; }
 /* It is there before it says something, because only then is it heard. */
 .undo-say:empty { position: absolute; }
+.undo-kept { visibility: hidden; }
 
 /* The answer and Save stay in view while the boxes scroll. Not with very large text: then they would cover the boxes. */
 @container phone (width >= 18rem) {
@@ -207,8 +208,9 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 /* Large text: the label goes above its box. */
 /* A phone lying on its side has room beside the words, so the entry above stays in sight. */
 @container phone (width >= 30rem) {
-  .answer:has(> .answer-say:first-child ~ .ph-second:last-child):not(:has(> .ph-main)) { grid-template-columns: minmax(0, 1fr) minmax(12rem, auto); align-items: center; }
-  .answer:has(> .ph-second:last-child) > .reading { grid-row: 2; grid-column: 1 / -1; }
+  .answer:has(> .answer-say:first-child ~ :is(.ph-second, .undo-kept):last-child):not(:has(> .ph-main)) { grid-template-columns: minmax(0, 1fr) minmax(12rem, auto); align-items: center; }
+  .answer > .ph-second + .undo-kept { display: none; }
+  .answer:has(> .ph-second:last-child, > .ph-second + .undo-kept) > .reading { grid-row: 2; grid-column: 1 / -1; }
   .answer:has(> .ph-main ~ .ph-quiet:last-child) { grid-template-columns: minmax(0, 1fr) auto; }
   .answer:has(> .ph-main ~ .ph-quiet:last-child) > :not(.ph-main, .ph-quiet) { grid-column: 1 / -1; }
   .answer > .ph-main ~ .ph-quiet:last-child { margin: 0; padding-inline: 24px; }
