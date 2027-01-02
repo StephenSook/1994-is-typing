@@ -4,13 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { RecordRow } from '@1994/contract';
 import { forgetBrowser } from '../../src/app/forget';
-import { atRest, openNow } from '../../src/app/now';
+import { atRest, hidden, openNow } from '../../src/app/now';
 import { customer } from '../../src/app/programs/sccv';
 import { Visit } from '../../src/app/Visit';
 import { openSession } from '../../src/session';
 import { loadWords } from '../../src/words';
 import { plain } from '../look/see';
-import { openPage } from './open-page';
+import { mine, openPage } from './open-page';
+import { ripe } from './ripe';
 
 const breaks = vi.hoisted(() => ({ phone: false, page: false }));
 vi.mock('../../src/phone/view/Spoken', async (whole) => {
@@ -109,7 +110,69 @@ it('"Forget everything" takes the kept words too, here and after the same tap in
   expect(inStore()).toBe('{}');
 });
 
-it.each(['', 'x', '{}', '[]', 'null', '{"values":{"name":7},"unsure":[]}', '{"values":{"name":"Ann"}}'])('something else under that name is no draft: %s', async (text) => {
+/** The next visit cannot be drawn at all. What the one before typed is forgotten, so it may not come back by that. */
+it.each(['this tab', 'another tab'])('"Forget everything" in %s, and then the page breaks at once: nothing of it is written again', async (where) => {
+  await openPage({ entries: [mine({ name: 'Bob' }, { taken: true })] });
+  await write('Name', 'Ann Lee');
+  if (where === 'this tab') {
+    await user.click(button('Forget everything on this browser'));
+    const yes = await ripe('Forget everything');
+    breaks.page = true;
+    await user.click(yes);
+  } else {
+    breaks.page = true;
+    await act(async () => void window.dispatchEvent(new StorageEvent('storage', { key: null })));
+  }
+  await waitFor(() => expect(page.getByRole('alert')).toBeTruthy());
+  expect(inStore()).not.toContain('Ann Lee');
+});
+
+const ROW: RecordRow = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'c'.repeat(64), values: { name: 'SAMPLE, ANN', address: '1 WAY', city: 'RECIFE' } };
+const NOW = { shopId: SHOP, link: 'open' as const };
+const FOUND = { find: async () => [ROW] };
+/** Ann's record is open with "2 Way" in it. */
+async function opened() {
+  const all = await openPage({ now: NOW, line: FOUND });
+  await user.click(button('More'));
+  await user.click(button('Find a record'));
+  await user.keyboard('ann{Enter}');
+  await user.click(await page.findByRole('button', { name: /SAMPLE, ANN/ }));
+  await write('Address', '2 Way');
+  return all;
+}
+it.each([['the rights are lowered', {}], ['the shop ends', { link: 'ended' as const }]])('%s, and the page breaks on that: nothing that the shop told is kept', async (_, more) => {
+  const { store } = await opened();
+  breaks.page = true;
+  await act(async () => void store.set({ ...hidden(store.get()), ...more }));
+  expect(page.getByRole('alert')).toBeTruthy();
+  for (const told of ['SAMPLE, ANN', '1 WAY', 'RECIFE']) expect(inStore()).not.toContain(told);
+});
+
+const OTHER = '7d1c5f1e-3a21-4c8e-9b63-1f0a2b3c4d5e';
+it('in another shop the words do not come back', async () => {
+  await broke('phone', await opened());
+  await loadAgain({ now: { ...NOW, shopId: OTHER }, line: FOUND });
+  expect(document.body.innerHTML).not.toContain('2 Way');
+  expect(inStore()).not.toContain('2 Way');
+});
+it('under another form the words do not come back', async () => {
+  await broke('phone', await opened());
+  sessionStorage.setItem('1994:typed', sessionStorage.getItem('1994:typed')!.replace(`"form":"${customer.id}"`, '"form":"another"'));
+  await loadAgain({ now: NOW, line: FOUND });
+  expect(document.body.innerHTML).not.toContain('2 Way');
+});
+it('a change of a record never comes back as a new entry: with its record, or not at all', async () => {
+  await broke('phone', await opened());
+  const kept = sessionStorage.getItem('1994:typed')!;
+  await loadAgain({ now: NOW, line: FOUND });
+  expect(page.getByRole('heading', { name: 'Change a record' })).toBeTruthy();
+  cleanup();
+  sessionStorage.setItem('1994:typed', kept.replace('"key":"923"', '"kye":"923"'));
+  await openPage({ now: NOW, line: FOUND });
+  expect(document.body.innerHTML).not.toContain('2 Way');
+});
+
+it.each(['', 'x', '{}', '[]', 'null', '{"form":"customer","kind":"add","draft":{"values":{"name":7},"unsure":[]}}', '{"values":{"name":"Ann"},"unsure":[]}'])('something else under that name is no draft: %s', async (text) => {
   sessionStorage.setItem('1994:typed', text);
   const session = openSession();
   const words = await loadWords('en');

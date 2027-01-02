@@ -7,7 +7,7 @@ import { App } from './App';
 import { OrBroke } from './Broke';
 import type { NowStore } from './now';
 import { alone, type OneTab } from './oneTab';
-import { dropTyped } from './typed';
+import { forgetTyped } from './typed';
 import type { Connect, Practise } from './useLine';
 
 interface Props {
@@ -42,12 +42,13 @@ export function Visit({ begin, words: first, missed: atFirst = false, tab = alon
     const { forgetBrowser } = await laterParts();
     const databases = session.end();
     await forgetBrowser(databases);
+    forgetTyped();
     next();
   }, [session, next]);
 
   // Somebody did it in another tab. This one must not keep it in its memory, or write it back.
   useEffect(() => {
-    const emptied = (e: StorageEvent) => { if (e.key === null) { session.end(); dropTyped(); next(); } };
+    const emptied = (e: StorageEvent) => { if (e.key === null) { session.end(); forgetTyped(); next(); } };
     window.addEventListener('storage', emptied);
     return () => window.removeEventListener('storage', emptied);
   }, [session, next]);

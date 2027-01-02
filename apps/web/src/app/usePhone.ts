@@ -34,7 +34,7 @@ interface Options {
 
 /** Everything the phone shows and does. The page around it only decides where the phone lies. */
 export function usePhone({ store, now, session, line, practise, form, program, words, ...forgetting }: Options) {
-  const [kept, setDraft] = useState<Draft>(() => typedBefore() ?? EMPTY);
+  const [kept, setDraft] = useState<Draft>(() => typedBefore(form, store.get().shopId ?? session.shop()?.shopId) ?? EMPTY);
   const { t, lang } = words;
   const reader = useMemo(() => readerFor(lang), [lang]);
   const fields = useMemo(() => fieldsFor(form, 'guest'), [form]);
@@ -51,7 +51,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   // The practice book is open, so the change of the real record is over. From here on the words belong to practice, also after it.
   if (now.practice === 'open' && practising(now) && own.row) setDraft({ ...draft, practice: true });
   const latest = useRef(draft);
-  useEffect(() => { latest.current = draft; typedNow(draft, fields, reader); });
+  useEffect(() => { latest.current = draft; typedNow(draft, form, fields, reader); });
   useEffect(dropTyped, []);
   const [shown, setShown] = useState<string>();
   /** The box that needs the person, after a tap on Save. `n` changes with each tap, so the keyboard goes there again. */
