@@ -1,11 +1,50 @@
 // What the shop had and then does not have any more, and a browser that has no room at the start. docs/plan/CONTRACT.md, rule 18.
 import { expect, it } from 'vitest';
-import { begin, calls, each, keys, saved } from './ours';
+import { again, begin, calls, each, keys, saved } from './ours';
 import type { Wild } from './world';
 
 const on = each(false);
 
-it.each([false, true])('the shop forgot an entry: one tap on "Try again" sends it again with the same number, and its first version counts (after a reload: %s)', async (reload) => {
+it.each(['waiting', 'saved'])('the page heard of it only as %s, and the shop forgot it: it asks "type it twice" before it goes again, and "It is there" sends nothing', async (state) => {
+  const { w } = on;
+  await begin(w);
+  const id = (await w.save('ANN ONE'))!;
+  await w.pass(1000);
+  if (state === 'saved') await w.run(id);
+  w.shop.jobs.delete(id);
+  await w.breaks();
+  await w.pass(3000);
+  // From the list, as from the window of the last ones, the same entry is opened.
+  await w.does(() => w.tab.phone.another());
+  await w.does(() => w.tab.phone.show(id));
+  expect(w.says(id).key).toBe('unsure');
+  const from = w.log.length;
+  await w.does(() => w.tab.phone.note('missing'));
+  await w.does(() => w.tab.phone.tryAgain());
+  await w.pass(5000);
+  expect([w.tab.phone.twice, calls(w, 'add_job', from)]).toEqual([true, 0]);
+  await w.does(() => w.tab.phone.note('there'));
+  await w.pass(5000);
+  expect([w.tab.phone.twice, calls(w, 'add_job', from)]).toEqual([false, 0]);
+  await again(w);
+  await w.pass(2000);
+  expect([calls(w, 'add_job', from), [...w.shop.jobs.keys()]]).toEqual([1, [id]]);
+});
+
+it('nobody could tell, and only the tap on "Try again" finds out that the shop forgot it: the page asks first here too', async () => {
+  const { w } = on;
+  await begin(w);
+  const id = (await w.save('ANN ONE'))!;
+  await w.pass(1000);
+  await w.run(id, 'unsure');
+  w.shop.jobs.delete(id);
+  await again(w);
+  await w.pass(2000);
+  expect(w.job(id)).toMatchObject({ state: 'waiting', v: 1 });
+  expect(w.shop.jobs.size).toBe(1);
+});
+
+it.each([false, true])('the shop forgot an entry: a yes sends it again with the same number, and its first version counts (after a reload: %s)', async (reload) => {
   const { w } = on;
   await begin(w);
   const id = await saved(w);
@@ -18,9 +57,7 @@ it.each([false, true])('the shop forgot an entry: one tap on "Try again" sends i
   const from = w.log.length;
   await w.pass(40000);
   expect(calls(w, 'add_job', from), 'it never goes by itself').toBe(0);
-  // The person looked at the old screen first.
-  await w.does(() => w.tab.phone.note('missing'));
-  await w.does(() => w.tab.phone.tryAgain());
+  await again(w);
   await w.pass(3000);
   expect(calls(w, 'add_job', from)).toBe(1);
   expect(shop.jobs.get(id)).toMatchObject({ state: 'waiting', v: 1 });
@@ -38,8 +75,7 @@ it('it was typed again, and nobody can tell once more: the person is asked to lo
   w.shop.jobs.delete(id);
   await w.does(() => { void w.tab.line.read(id).catch(() => undefined); });
   await w.pass(1000);
-  await w.does(() => w.tab.phone.note('missing'));
-  await w.does(() => w.tab.phone.tryAgain());
+  await again(w);
   await w.pass(3000);
   await w.run(id, 'unsure');
   await w.pass(1000);
@@ -165,8 +201,7 @@ it.each(['saved', 'waiting'])('the shop forgot an entry that was %s, the page is
   await w.does(() => w.tab.phone.show(id));
   await w.pass(5000);
   expect([w.shop.jobs.size, w.says(id).key]).toEqual([0, 'unsure']);
-  w.plan.push({ name: 'add_job', lost: true });
-  await w.does(() => { void w.tab.phone.askAgain(); });
+  await again(w, () => w.plan.push({ name: 'add_job', lost: true }));
   await w.pass(40000, undefined, 250);
   expect([w.shop.jobs.size, w.job(id)?.v]).toEqual([1, 1]);
   await w.run(id);
@@ -181,8 +216,7 @@ it('a yes, and a reload before the entry went: it goes, once', async () => {
   w.shop.jobs.delete(id);
   await w.breaks();
   await w.pass(4000);
-  w.plan.push({ name: 'read_job', ms: 5000 });
-  await w.does(() => { void w.tab.phone.askAgain(); });
+  await again(w, () => w.plan.push({ name: 'read_job', ms: 5000 }));
   await w.reload();
   await w.pass(8000, undefined, 250);
   expect(w.shop.jobs.size).toBe(1);
@@ -205,7 +239,7 @@ it('nobody looks at a forgotten entry and the line is quiet: the shop is not ask
   expect([calls(w, 'read_job', from), calls(w, 'add_job', from)]).toEqual([0, 0]);
   from = w.log.length;
   await w.does(() => w.tab.phone.show(id));
-  await w.does(() => { void w.tab.phone.askAgain(); });
+  await again(w);
   await w.pass(2000);
   expect(calls(w, 'read_job', from)).toBeGreaterThan(0);
   expect(w.says(id).key).toBe('waiting');
@@ -238,7 +272,7 @@ it.each([['a question', 'read_job'], ['its sending', 'add_job']])('the answer to
   await begin(w);
   const typing = (data: Wild) => ({ ...data, state: 'typing', stateVersion: 2, queuePosition: undefined });
   // The shop is at version 2 when it answers this one, and the answer takes half a minute.
-  const late = () => { w.plan.push({ name, ms: 30000 }); let once = true; w.answer = (called, a) => { if (called !== name || !a.data || !once) return a; once = false; return { ...a, data: typing(a.data) }; }; };
+  const late = () => { w.plan.push({ name, ms: 32000 }); let once = true; w.answer = (called, a) => { if (called !== name || !a.data || !once) return a; once = false; return { ...a, data: typing(a.data) }; }; };
   if (name === 'add_job') late();
   const id = (await w.save('ANN ONE'))!;
   await w.pass(300);
@@ -248,7 +282,7 @@ it.each([['a question', 'read_job'], ['its sending', 'add_job']])('the answer to
   await w.breaks();
   await w.pass(28000, undefined, 250);
   expect(w.says(id).key).toBe('unsure');
-  await w.does(() => { void w.tab.phone.askAgain(); });
+  await again(w);
   await w.pass(1000);
   expect(w.job(id)).toMatchObject({ state: 'waiting', v: 1 });
   const from = w.log.length;
@@ -267,7 +301,7 @@ it.each([401, 403, 410, 'other rights'])('a question is on its way, the entry go
   w.plan.push({ name: 'read_job', ms: 3000, ...(typeof what === 'number' && { status: what }) });
   await w.does(() => { void w.tab.line.read(id).catch(() => undefined); });
   if (what === 'other rights') w.shop.rights++;
-  await w.does(() => { void w.tab.phone.askAgain(); });
+  await w.does(() => { void w.tab.line.ask(id).catch(() => undefined); });
   const rights = w.tab.now.get().page!.rights;
   let hidden = false;
   await w.pass(3500, () => { hidden ||= !w.tab.now.get().valuesShown; }, 50);
