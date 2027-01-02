@@ -35,3 +35,13 @@ export async function changes(w: World, name = 'ANN B') {
   await w.does(() => w.tab.phone.open(found.rows[0], found));
   await w.write(name);
 }
+/** The person looked at the old screen and wants it once more. Then the page asks if it may be typed twice, and only the yes to that sends it. */
+export async function again(w: World, before: () => unknown = () => undefined) {
+  const from = w.log.length;
+  await w.does(() => w.tab.phone.note('missing'));
+  await w.does(() => w.tab.phone.tryAgain());
+  await w.pass(1000);
+  expect([w.tab.phone.twice, calls(w, 'add_job', from)], 'the page asks first').toEqual([true, 0]);
+  before();
+  await w.does(() => w.tab.phone.sendTwice());
+}

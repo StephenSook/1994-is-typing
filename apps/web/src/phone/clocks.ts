@@ -13,3 +13,5 @@ export const ANSWER_IN = questionLimit * 1000;
 export const PICTURE_IN = pictureLimit * 1000;
 export const FIRST_WAIT = firstWait * 1000;
 export const LONGEST_WAIT = longestWait * 1000;
+/** A timer stands still while the computer sleeps, and not every browser says that it slept. A wait that ends something looks at the clock so often, so the page sees the sleep right after the wake. */
+export const CLOCK_EVERY = 250;

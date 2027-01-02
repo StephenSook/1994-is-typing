@@ -15,8 +15,9 @@ export function history(log: readonly Log[], id: string) {
   let refusedAt = -1;
   let shop = '';
   let openLine: number | undefined;
-  /** Lines whose first picture came too late. Rule 16: such a line says nothing any more, so the page heard nothing of it. */
+  /** Lines whose first picture came too late, or that said nothing for 25 seconds. Rules 12 and 16: such a line is given up, so the page heard nothing of what came after. */
   const over = new Set<number>();
+  const spoke = new Map<number, number>();
   /** In a walk the time goes on in steps, so the page hears an answer together with what came right after it, and then the answer is late. */
   const alone = (i: number) => !log.slice(i + 1).some((x) => x.at <= log[i]!.at + 250 && ['msg', 'end', 'no'].includes(x.t));
   log.forEach((l, i) => {
@@ -38,6 +39,8 @@ export function history(log: readonly Log[], id: string) {
     const of = l.t === 'msg' ? l.e.shopId : l.t === 'answer' ? l.job.shopId : undefined;
     if (of && of !== shop) { shop = of; rights = 0; confirmed = -Infinity; }
     if (l.t === 'msg' && l.e.t === 'snapshot' && openLine !== l.line && l.at - (l.born ?? l.at) >= 8.5 * S) over.add(l.line);
+    if (l.t === 'msg' && l.line && l.at - (spoke.get(l.line) ?? l.at) >= 25 * S) { over.add(l.line); weak.push(i); if (openLine === l.line) openLine = undefined; }
+    if (l.t === 'msg') spoke.set(l.line, l.at);
     if (l.t === 'msg' && !over.has(l.line)) {
       if (l.gap) strong.push(i);
       if (l.e.t === 'snapshot') { higher(l.e.rightsVersion); weak.push(i); for (const j of l.e.jobs) one(j); openLine = l.line; }

@@ -39,6 +39,8 @@ export interface Lent {
 export function afterEntry({ store, now, session, form, draft, entry, ended, key, twice, numbers, here, run, fresh, post, throwAway, setTwice, setTrouble, written, noExample, another, practise, setShown, goOn }: Lent) {
   /** The number stays, so it can never go in twice. An undo whose preview is over goes away, and the entry that it was for stands there again. */
   const ask = async (l: Line) => { await l.ask(entry!.id); if (entry!.kind === 'undo' && !session.mine().some((e) => e.id === entry!.id)) setShown(entry!.of); };
+  /** The answer of a moment ago can have said it, so it is read where that is written down. An undo takes nothing back twice: its preview is over then. */
+  const forgotten = () => entry?.kind !== 'undo' && !!session.mine().find((e) => e.id === entry?.id)?.gone;
   return {
     /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
     intoPractice(newBook?: boolean) {
@@ -57,16 +59,20 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
     /** No shop has it, and nothing will type it in any more. So the person may throw it away, and only the person. */
     throwAway: entry && !entry.sample && !practising(now) && (key === 'dropped' || (ended && key === 'unknown')) ? () => throwAway(entry.id) : undefined,
     changeIt: () => entry && fresh({ shopId: here(), ...originOf(entry), ...draftOf(entry) }),
-    /** Nobody could tell, or the shop gave up. It can be there all the same, so the shop is asked about the old number before anything else. */
+    /**
+     * Nobody could tell, or the shop gave up. It can be there all the same, so the shop is asked about the old number before anything else. What the shop had
+     * and forgot can be in the file already, so the person reads that first.
+     */
     tryAgain() {
       if (!entry) return;
       // The practice book itself knows what it has under this number, so there the same one is tried again.
-      void run(async (l) => { if (practising(now)) await l.send(entry); else if (await l.read(entry.id)) setTwice(entry.id); else await ask(l); });
+      void run(async (l) => { if (practising(now)) await l.send(entry); else if (await l.read(entry.id) || forgotten()) setTwice(entry.id); else await ask(l); });
     },
-    /** The person read that there can be two of it then, and wants it. Only here the same words get a new number. */
+    /** The person read that there can be two of it then, and wants it. Only here the same words get a new number, but for a shop that forgot the old one that one is as good as new. */
     sendTwice() {
       if (!entry || twice !== entry.id) return;
       setTwice(undefined);
+      if (forgotten()) return void run(ask);
       const origin = originOf(entry);
       post({ ...entry, ...origin, ...NEW, id: numbers.another(), of: undefined }, mayBeIn(store.get(), session, origin));
     },
