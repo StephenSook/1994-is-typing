@@ -5,14 +5,14 @@ import { atRest, type Now } from '../../src/app/now';
 import { useOffer } from '../../src/desk/useOffer';
 import type { DeskState } from '../../src/desk/types';
 
-beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: Date.UTC(2027, 0, 1) }));
+beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date', 'performance'], now: Date.UTC(2027, 0, 1) }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 const see = (state: 'visible' | 'hidden') => act(() => { vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state); document.dispatchEvent(new Event('visibilitychange')); });
 const pass = (seconds: number) => act(() => void vi.advanceTimersByTime(seconds * 1000));
 const open = (now: Partial<Now>) => renderHook(() => useOffer({ now: { ...atRest(true, [], 0), ...now }, act: { practise: () => undefined } as unknown as DeskState['act'] })).result;
 
 it('a line that was lost while nobody looked brings the offer of the practice copy three seconds after they look again', () => {
-  const offer = open({ link: 'lost', lostAt: Date.now() });
+  const offer = open({ link: 'lost', lostAt: performance.now() });
   pass(5);
   see('hidden');
   pass(600);
@@ -24,7 +24,7 @@ it('a line that was lost while nobody looked brings the offer of the practice co
   expect(offer.current).toBe(true);
 });
 it('an offer that stood there before stays where it is', () => {
-  const offer = open({ link: 'lost', lostAt: Date.now() });
+  const offer = open({ link: 'lost', lostAt: performance.now() });
   pass(25);
   expect(offer.current).toBe(true);
   see('hidden');

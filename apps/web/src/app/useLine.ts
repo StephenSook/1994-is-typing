@@ -4,11 +4,12 @@ import { laterParts } from '../phone/view/useLater';
 import type { Session } from '../session';
 import { letGo, LetGo, type Line, type NowStore } from './now';
 import type { OneTab } from './oneTab';
+import { ran } from './useClock';
 
 interface Options { session: Session; now: NowStore; form: Form; onError: (error: unknown) => void }
 export type Connect = (options: Options) => Promise<Line>;
 /** `newBook` throws the old practice book away first. `onGone` hears that another tab did so. */
-export type Practise = (options: Options & { newBook: boolean; onGone: (error: unknown) => void }) => Promise<Line>;
+export type Practise = (options: Options & { newBook: boolean; take?: boolean; onGone: (error: unknown) => void }) => Promise<Line>;
 
 /** The one line to an old computer: in the cloud, or after a tap the copy in this browser. Never both. */
 export function useLine(connect: Connect | null, practise: Practise, session: Session, now: NowStore, form: Form, tab: OneTab) {
@@ -45,7 +46,7 @@ export function useLine(connect: Connect | null, practise: Practise, session: Se
       if (document.visibilityState !== 'visible' || !begun) return;
       document.removeEventListener('visibilitychange', look);
       // The file of the line did not come. The next signal brings another try, and so does the next tap.
-      if (connect && !opened.current) cloud().catch((error: unknown) => { console.error(error); now.set({ link: 'lost', lostAt: now.get().lostAt ?? Date.now() }); window.addEventListener('online', look, { once: true }); });
+      if (connect && !opened.current) cloud().catch((error: unknown) => { console.error(error); now.set({ link: 'lost', lostAt: now.get().lostAt ?? ran() }); window.addEventListener('online', look, { once: true }); });
     };
     const unwatch = tab.watch((works) => {
       if (works) {

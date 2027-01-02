@@ -33,6 +33,8 @@ export interface Options {
   dark?: number;
   /** Milliseconds until an old computer that did not start is tried again. */
   retry?: number;
+  /** The person wants the book here, whatever other tab has it. */
+  take?: boolean;
 }
 /** Somebody who gets in the way of one entry, once. It reaches the files at one place only: after the program closed them and before
  *  anything looked at them. From there on they go the same way as the files of every other entry. */
@@ -77,6 +79,8 @@ export interface Practice {
   /** Pulls the plug of the running computer, in the middle of a letter if need be. Then it starts again from the kept book,
    *  and an entry that was not kept yet is typed again. Done when it runs. */
   cut(): Promise<void>;
+  /** A person took the book over in another tab. It ends here at once, and `onGone` hears it. */
+  taken(): void;
   /** The old computer stands still, in the middle of a letter if need be, or goes on. After a minute it goes on by itself. */
   hold(on: boolean): void;
   /** Empties this browser of the practice copy and ends it. */
@@ -101,19 +105,19 @@ function shape(file: Uint8Array) {
   return { count: v.getUint32(4, true), start: v.getUint16(8, true), size: v.getUint16(10, true) };
 }
 
-export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, dark = 1500, retry = 3000 }: Options): Promise<Practice> {
+export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, dark = 1500, retry = 3000, take: takes }: Options): Promise<Practice> {
   const { keep, checker, computers, program, book } = parts;
   let shop: Shop;
   let line: Entry[];
   let questions: Question[];
   let head: Head;
   try {
-    shop = await keep.shop({ shopId: crypto.randomUUID(), deviceId: crypto.randomUUID() });
+    shop = await keep.shop({ shopId: crypto.randomUUID(), deviceId: crypto.randomUUID() }, takes);
     const kept = await keep.load();
     line = kept.line;
     questions = kept.questions;
     head = kept.head ?? { rev: 0, sha: await bookSha(book), files: book };
-  } catch (error) { throw error instanceof KeepError ? new PracticeError(error.why === 'full' ? 'full' : 'closed') : error; }
+  } catch (error) { throw error instanceof KeepError ? new PracticeError(error.why === 'full' ? 'full' : error.why === 'gone' || error.why === 'open_elsewhere' ? 'open_elsewhere' : 'closed') : error; }
   // The kept book must be byte for byte what was kept. We never type into another one.
   if ((await bookSha(head.files)) !== head.sha) throw new PracticeError('damaged');
   checker.rows(head.files);
@@ -504,11 +508,13 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     look();
     goOn();
   }
+  let elsewhere = false;
+  const endHere = (why?: 'open_elsewhere') => { if (!ended) { elsewhere = why !== undefined; close(); onGone?.(why); } };
   const moved = (error: unknown) => error instanceof KeepError && error.why === 'moved';
   /** True when the book was thrown away. Then this page has nothing more to say about it. */
   const gone = (error: unknown) => {
     if (!(error instanceof KeepError) || (error.why !== 'gone' && error.why !== 'lost')) return false;
-    if (!ended) { close(); onGone?.(error.why === 'gone' ? 'open_elsewhere' : undefined); }
+    endHere(error.why === 'gone' ? 'open_elsewhere' : undefined);
     return true;
   };
 
@@ -777,7 +783,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     const given = head;
     desk = { computer: await computer(given.files), head: given };
     if (!ready()) await desk.computer.rest();
-  }).catch((error: unknown) => { close(); throw error; });
+  }).catch((error: unknown) => { close(); throw elsewhere ? new PracticeError('open_elsewhere') : error; });
   goOn();
 
   return {
@@ -788,7 +794,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       return q && { number: q.id, id: q.entry, values: job?.kind === 'add' ? job.values : undefined, files: q.files, usable: isUsable(q) };
     },
     meddle: (id, hand) => { hands.set(id, hand); },
-    check,
+    check, taken: () => { endHere('open_elsewhere'); },
     stored: () => new Set(line.filter((e) => isSaved(e) && !lost().has(e.view.id)).map((e) => e.view.id)),
     lost,
     records: () => checker.rows(head.files).map((r) => ({ key: r.key, values: valuesOf(r) })),

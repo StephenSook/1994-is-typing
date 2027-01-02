@@ -1,29 +1,38 @@
 // Random orders in which shops end, people leave notes and browsers run full. The judge looks only at the store, the databases, the server and what the page
 // says. SEED and ORDERS run others: what is found names its order.
+import { act } from 'react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { unuse, use, world, type Wild } from './world';
 
 beforeEach(use);
 afterEach(unuse);
 const from = Number(process.env.SEED ?? 1), many = Number(process.env.ORDERS ?? 30);
+/** Orders that once lost an entry. 40384: another customer was typed over words that came back into the form. */
+const FOUND = process.env.SEED ? [] : [40384];
 const dice = (s: number) => () => { s = (s * 1664525 + 1013904223) >>> 0; let x = s; x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d) >>> 0; x ^= x >>> 12; return (x >>> 0) / 4294967296; };
 const dbRows = async (name: string) => new Promise<string>((done, fail) => { const ask = indexedDB.open(name); ask.onerror = () => fail(ask.error); ask.onsuccess = () => { const db = ask.result; const names = [...db.objectStoreNames]; if (!names.length) { db.close(); return done('[]'); } const tx = db.transaction(names); const all = names.flatMap((s) => [tx.objectStore(s).getAll(), tx.objectStore(s).getAllKeys()]); tx.oncomplete = () => { db.close(); done(JSON.stringify(all.map((x) => x.result))); }; }; });
-it.each(Array.from({ length: many }, (_, i) => from + i))('order %i', async (seed) => {
+it.each([...Array.from({ length: many }, (_, i) => from + i), ...FOUND])('order %i', async (seed) => {
   const r = dice(seed * 7919); for (let i = 0; i < 5; i++) r();
   const w = world(); const steps: string[] = []; const bad = new Map<string, string>();
   const note = (k: string) => { if (!bad.has(k)) bad.set(k, steps.slice(-9).join(' | ')); };
   const list = (): Wild[] => JSON.parse(w.kept.get('1994:mine') ?? '[]');
   const thrown = new Map<string, string>(); const taps = new Set<string>(); const names = new Map<string, string>(); let last: Wild[] = []; const gone = new Set<string>();
+  // What the phone knew of each entry right before it wrote its list. One can be proven and leave with its shop between two looks of the judge.
+  const written = new Map<string, Wild>();
+  const put = w.kept.set.bind(w.kept);
+  w.kept.set = (key, value) => { if (key === '1994:mine') for (const e of w.tab?.session.mine() ?? []) written.set(e.id, e); return put(key, value); };
   const serverOf = (e: Wild) => w.shops.get(e.shopId)?.jobs.get(e.id);
   const judge = () => {
-    
     const now = list(); const has = new Set(now.map((e) => e.id));
-    for (const e of last) if (!has.has(e.id) && !gone.has(e.id)) {
+    for (const old of last) if (!has.has(old.id) && !gone.has(old.id)) {
+      const then = written.get(old.id);
+      const e = { ...old, noted: old.noted ?? then?.noted, heard: (then?.heard?.version ?? 0) > (old.heard?.version ?? 0) ? then?.heard : old.heard };
       gone.add(e.id);
       if (taps.has(e.id)) continue;
-      
       const s = serverOf(e)?.state;
-      if (now.some((m) => m.kin === (e.kin ?? e.id)) || [...last].some((m) => m.id !== e.id && m.kin === (e.kin ?? e.id))) continue;
+      // Another entry took its place. Then that one holds the same words.
+      const heirs = [...now, ...last].filter((m) => m.id !== e.id && (m.kin ?? m.id) === (e.kin ?? e.id));
+      if (heirs.length) { if (!heirs.some((m) => JSON.stringify(Object.entries(m.send).sort()) === JSON.stringify(Object.entries(e.send).sort()))) note('WORDS GONE WITH THE OLD ENTRY'); continue; }
       // Somebody saw it there. That it is not there is no end: its words are still wanted.
       if (e.noted === 'there') continue;
       if (s === 'saved' || s === 'undone') { if (!['saved', 'undone'].includes(e.heard?.state)) note(`LEFT, server ${s}, but the page knew ${JSON.stringify(e.heard)}`); continue; }
@@ -33,15 +42,17 @@ it.each(Array.from({ length: many }, (_, i) => from + i))('order %i', async (see
     const at = new Map<string, number>(); for (const shop of w.shops.values()) for (const id of shop.jobs.keys()) at.set(id, (at.get(id) ?? 0) + 1);
     for (const [id, n] of at) if (n > 1) note(`ONE NUMBER IN ${n} SHOPS ${id}`);
     for (const e of now) { const k = w.says(e.id).key; if (w.tab.now.get().mine.some((m: Wild) => m.id === e.id) && ['saved', 'saved_at'].includes(k) && !['saved', 'undone'].includes(serverOf(e)?.state as string)) note(`SAYS ${k}, server ${serverOf(e)?.state}`); }
-    for (const [name, n] of Object.entries(Object.fromEntries([...w.shops.values()].flatMap((s) => [...s.jobs.values()]).filter((j) => j.kind === 'add').reduce((m, j) => m.set(`${j.values.name}`, (m.get(`${j.values.name}`) ?? 0) + 1), new Map<string, number>())))) if (n > 1 && ![...moved].includes(name)) note(`TYPED TWICE WITHOUT A TAP ${name}`);
+    // The person said yes to a second one, or it is not there twice.
+    const may = new Map<string, number>(); for (const shop of w.shops.values()) for (const j of shop.jobs.values()) if (!['refused', 'conflict', 'undone'].includes(j.state)) may.set(`${j.values.name}`, (may.get(`${j.values.name}`) ?? 0) + 1);
+    for (const [name, n] of may) if (n > 1 + (yes.get(name) ?? 0)) note(`TWICE WITHOUT THE QUESTION ${n} yeses ${yes.get(name) ?? 0}`);
   };
-  const moved = new Set<string>();
+  const yes = new Map<string, number>();
   const pass = (ms: number) => w.pass(ms, judge, 250);
   const pick = () => { const all = w.tab.session.mine().filter((e) => !e.sample); return all[Math.floor(r() * all.length)]; };
   let count = 0;
   const save = async () => { if (w.tab.session.mine().length > 14) return; const name = `Q${seed}X${count++}Z`; const id = await w.save(name); if (id) { names.set(id, name.toUpperCase()); } };
   const ends = async (how: number) => {
-    const shop = w.shop; if (!shop) return; 
+    const shop = w.shop; if (!shop) return;
     shop.over = r() < 0.8 ? 410 : 401;
     if (how < 0.4) { await w.breaks(); await pass(1500); }
     else { const k = JSON.parse(w.kept.get('1994:shop') ?? 'null'); if (k) w.kept.set('1994:shop', JSON.stringify({ ...k, endsAt: '2020-01-01T00:00:00Z' })); await w.reload(); await pass(500); }
@@ -66,7 +77,16 @@ it.each(Array.from({ length: many }, (_, i) => from + i))('order %i', async (see
     [2, 'offline', async () => { await w.online(false); await pass(r() * 5000); await w.online(true); }],
     [6, 'note', async () => { const e = pick(); if (!e) return; await w.does(() => w.tab.phone.show(e.id)); if (w.says(e.id).key === 'unsure') { await w.does(() => w.tab.phone.note(r() < 0.5 ? 'missing' : 'there')); } }],
     [3, 'throw', async () => { const e = pick(); if (!e) return; await w.does(() => w.tab.phone.show(e.id)); const go = w.tab.phone.throwAway; if (!go) return; taps.add(e.id); await w.does(go); await w.quiet(); if (!w.disk.full && !list().some((x) => x.id === e.id)) { thrown.set(e.id, e.values.name!); } else if (!w.disk.full) note('DELETE DID NOTHING'); }],
-    [3, 'new shop', async () => { const e = pick(); if (!e) return; await w.does(() => w.tab.phone.show(e.id)); if (!w.tab.phone.ended || !['unknown', 'dropped', 'set_aside', 'unsure', 'refused', 'conflict'].includes(w.says(e.id).key) || e.of) return; taps.add(e.id); moved.add(`${e.send.name}`); await w.does(() => w.tab.phone.intoNewShop()); await pass(3000); if (w.tab.phone.elsewhere) await w.does(() => w.tab.phone.moveHere()); await w.does(() => w.tab.phone.save()); if (w.tab.phone.doubt) await w.does(() => w.tab.phone.saveTwice()); await pass(500); }],
+    [9, 'new shop', async () => {
+      const e = pick(); if (!e) return; await w.does(() => w.tab.phone.show(e.id));
+      if (!w.tab.phone.ended || !['unknown', 'dropped', 'set_aside', 'refused', 'conflict', 'unsure'].includes(w.says(e.id).key) || e.of) return;
+      if (r() < 0.3) await w.does(() => { w.tab.phone.intoNewShop(); w.tab.phone.intoNewShop(); }); else await w.does(() => w.tab.phone.intoNewShop());
+      judge(); if (r() < 0.1) { await w.reload(); return; }
+      await pass(r() * 4000); if (w.tab.phone.elsewhere) await w.does(() => w.tab.phone.moveHere());
+      if (r() < 0.4) { await act(() => w.tab.phone.save()); if (!w.tab.phone.entry) await act(() => w.tab.phone.save()); await w.quiet(); } else await w.does(() => w.tab.phone.save());
+      if (w.tab.phone.doubt) { judge(); if (r() < 0.5) return; yes.set(e.send.name!, (yes.get(e.send.name!) ?? 0) + 1); await act(() => w.tab.phone.saveTwice()); if (w.tab.phone.doubt) await act(() => w.tab.phone.saveTwice()); if (r() < 0.3) { await w.reload(); return; } await w.quiet(); }
+      if (r() < 0.25) await w.reload(); await pass(500);
+    }],
   ];
   w.open(); await w.quiet(); await w.pass(2000); await save();
   const sum = acts.reduce((a, [n]) => a + n, 0);

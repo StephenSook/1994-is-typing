@@ -155,7 +155,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const ended = !!entry && shopEnded(now, entry);
 
   const listed = () => { const { shopId } = store.get(); store.set({ mine: session.mine(), waiting: practising(store.get()) ? 0 : session.toGo(shopId) }); };
-  const throwAway = (old: string) => import('./throwAway').then((m) => m.throwAway(session, old)).then(listed).catch(didNotWork);
+  const throwAway = (old: string, next?: Mine) => import('./throwAway').then((m) => m.throwAway(session, old, next)).then(listed).catch(didNotWork);
   const here = () => store.get().shopId ?? session.joined() ?? undefined;
   /** `rest` = the other numbers that these words had, when they are taken up again. `form` = they come from the form, which is empty then. */
   const post = (written: Mine, rest?: string[], form?: Draft) => {
@@ -171,7 +171,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     numbers.another();
     listed();
     // Its words are kept now under the new number.
-    if (form?.from) void throwAway(form.from);
+    if (form?.from) void throwAway(form.from, next);
     setTrouble(undefined);
     setDoubt(false);
     setExample('gone');

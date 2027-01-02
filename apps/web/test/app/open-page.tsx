@@ -33,6 +33,8 @@ interface Open {
   connect?: Connect;
   practise?: Practise;
   settings?: Record<string, string>;
+  /** The same for the practice copy, as an earlier visit left it. */
+  practiceSettings?: Record<string, string>;
   /** A test can fill this browser, and make room again. */
   room?: { full: boolean };
   /** False: a browser that forgets everything when the page is closed. */
@@ -41,7 +43,7 @@ interface Open {
   standing?: boolean;
 }
 
-export async function openPage({ now = {}, entries = [], on = true, line: own = {}, connected = true, connect, practise = () => Promise.reject(Error('No practice copy in this test')), settings = {}, standing = false, room = { full: false }, lasting = true }: Open = {}) {
+export async function openPage({ now = {}, entries = [], on = true, line: own = {}, connected = true, connect, practise = () => Promise.reject(Error('No practice copy in this test')), settings = {}, practiceSettings = {}, standing = false, room = { full: false }, lasting = true }: Open = {}) {
   const kept = new Map<string, string>();
   // Each test is a new browser, also for the note about its one example. The page of the test before can be busy with it still.
   await vi.waitFor(() => dropDatabase(SAMPLE));
@@ -50,6 +52,7 @@ export async function openPage({ now = {}, entries = [], on = true, line: own = 
   session.keepSample(entries.find((e) => e.sample)?.id ?? 'none');
   for (const entry of entries) session.remember(entry);
   for (const [name, value] of Object.entries(settings)) session.keepSetting(name, value);
+  for (const [name, value] of Object.entries(practiceSettings)) session.practice().keepSetting(name, value);
   const store = openNow({ ...atRest(true, session.mine(), 0), shop: true, link: 'opening', ...now });
   const line = { ...Object.fromEntries(none.map((name) => [name, vi.fn(async () => undefined)])), ...own } as unknown as Record<(typeof none)[number], Mock>;
   const say = machine(store);

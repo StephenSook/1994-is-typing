@@ -30,6 +30,11 @@ it('a shop past its end is not opened again', () => {
   openSession(() => store).keepShop(shop);
   expect(openSession(() => store, () => Date.parse(shop.endsAt) - 1).shop()).not.toBeNull();
   expect(openSession(() => store, () => Date.parse(shop.endsAt)).shop()).toBeNull();
+  // The date here can be wrong. So it is still there for whoever asks the shop, and it counts again when the shop is there.
+  const late = openSession(() => store, () => Date.parse(shop.endsAt));
+  expect(late.shop(true)).toEqual(shop);
+  late.keepShop(shop);
+  expect(late.shop()).toEqual(shop);
 });
 
 it('an entry without a shop waits on the phone, and the same tap is kept once', () => {

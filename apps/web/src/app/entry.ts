@@ -19,7 +19,7 @@ export interface Draft extends Pick<Mine, 'kin' | 'heirs' | 'orders'> {
   bare?: true | 'seen';
   /** What the shop has under this number now, when it is not what stands here. Nothing goes before the person looked at it. */
   newer?: RecordRow;
-  /** The entry of an ended shop that these words were taken from. It goes away when they are kept again, and not before. */
+  /** The entry of an ended shop that these words were taken from. It goes away when the same words are kept again, and not before. */
   from?: string;
   /** The form was emptied, and what stands in it now was typed after that. */
   cleared?: boolean;

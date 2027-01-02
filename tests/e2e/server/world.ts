@@ -29,12 +29,14 @@ export interface Rules {
   hold: boolean;
   /** The power stays off until the test lets it come back. */
   dark: boolean;
+  /** May the page read when an answer was written? Not every server allows that. */
+  date: boolean;
   /** The database does not answer. */
   database: 'on' | 'off';
   /** What becomes of the preview of an undo, after the first null. */
   preview: 'made' | 'never' | 'cannot';
 }
-const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, stand: false, end: 'saved', hold: false, dark: false, database: 'on', preview: 'made' };
+const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, stand: false, end: 'saved', hold: false, dark: false, date: true, database: 'on', preview: 'made' };
 type Body = LiveEvent extends infer E ? (E extends unknown ? Omit<E, 'shopId' | 'fence' | 'seq'> : never) : never;
 export interface Page { send: (event: LiveEvent) => void; close: () => void; seq: number }
 

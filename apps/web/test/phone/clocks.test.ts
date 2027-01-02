@@ -3,7 +3,7 @@ import clocks from '@1994/contract/clocks.json';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { steady } from '../../src/app/useClock';
+import { steady } from '../../src/phone/serverTime';
 import * as own from '../../src/phone/clocks';
 import { waitAfter } from '../../src/phone/wait';
 

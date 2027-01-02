@@ -9,10 +9,12 @@ export interface OneTab {
   watch(heard: (works: boolean) => void): () => void;
   /** The person taps "Use it here". */
   take(): void;
+  /** The note went with everything else. Without it a tab that slept would think that it still works. */
+  again(): void;
 }
 
 /** A page that shares its store with nobody, such as one in a test. */
-export const alone: OneTab = { may: () => true, watch(heard) { heard(true); return () => undefined; }, take: () => undefined };
+export const alone: OneTab = { may: () => true, watch(heard) { heard(true); return () => undefined; }, take: () => undefined, again: () => undefined };
 
 export function oneTab(open: () => Storage = () => localStorage, locks: LockManager | undefined = navigator.locks): OneTab {
   const me = crypto.randomUUID();
@@ -52,5 +54,5 @@ export function oneTab(open: () => Storage = () => localStorage, locks: LockMana
   window.addEventListener('pageshow', (e) => { if (e.persisted) ask(false); });
   // The other tab may be closed by now. Then the one that the person looks at goes on by itself.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !may() && locks) ask(false); });
-  return { may, watch(heard) { all.add(heard); if (works !== undefined) heard(works); return () => void all.delete(heard); }, take: () => ask(true) };
+  return { may, watch(heard) { all.add(heard); if (works !== undefined) heard(works); return () => void all.delete(heard); }, take: () => ask(true), again() { if (works) sign(); } };
 }

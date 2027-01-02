@@ -1,6 +1,7 @@
 import { NamedKey } from '@1994/contract';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useLeft } from '../app/useClock';
+import { useClock } from '../app/useClock';
+import { shopTime } from '../phone/serverTime';
 import { screenText } from '../look/crt';
 import { useWords } from '../words/use';
 import type { DeskState } from './types';
@@ -31,7 +32,8 @@ export function OldKeys({ state }: { state: DeskState }) {
   const { screen, keyboard } = state.now.page ?? {};
   const own = useMemo(() => (screen ? offered(screenText(screen)) : []), [screen]);
   const until = keyboard?.holder === 'person' ? Date.parse(keyboard.until) : undefined;
-  const left = useLeft(until);
+  // Whole seconds until then, and never less than none: the same clock, run backwards.
+  const left = useClock(until && -until - 999, () => -(shopTime() ?? Date.now()));
   if (!press) return null;
   const keys = (e: KeyboardEvent) => {
     if (e.metaKey || e.nativeEvent.isComposing) return;
@@ -49,8 +51,8 @@ export function OldKeys({ state }: { state: DeskState }) {
         ref={field} placeholder={t('keyboardMine')} value="" autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label={t('keyboardMine')} onKeyDown={keys} onFocus={() => setInUse(true)} onBlur={() => setInUse(false)}
         onChange={(e) => { for (const text of e.target.value) press({ text }); }}
       />
-      {/* The time that is left, in real seconds. */}
-      <button type="button" className="old-keys-give" onClick={give}>{t('buttonGive')}{left !== undefined && <span aria-hidden="true">{left}</span>}</button>
+      {/* The time that is left, in real seconds. Nobody gets that many: then the date of this device is wrong, and the shop did not say its own. */}
+      <button type="button" className="old-keys-give" onClick={give}>{t('buttonGive')}{left !== undefined && left <= 600 && <span aria-hidden="true">{left}</span>}</button>
       {own.map(({ key, words }) => button(key, words))}
       {(['Enter', 'Esc', 'Tab'] as const).filter((k) => !own.some((o) => o.key === k)).map((k) => button(k))}
       <div>{(['Up', 'Down', 'Left', 'Right'] as const).map((k) => button(k))}</div>

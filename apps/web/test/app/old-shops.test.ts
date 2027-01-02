@@ -31,8 +31,8 @@ it('the saved entries and the line of a shop that is over go away when the next 
   page.line.close();
 });
 
-it('a page that opens after the end of the shop throws its saved entries away before the next shop answers', async () => {
-  const { open, opened, all, database } = phone();
+it('a page that opens after the end of the shop throws its saved entries away as soon as that shop says that it is over', async () => {
+  const { open, opened, all, database, over } = phone();
   const first = open();
   await first.is('busy');
   const entry = mine(undefined, { shopId: opened[0] });
@@ -41,8 +41,9 @@ it('a page that opens after the end of the shop throws its saved entries away be
   await vi.waitFor(() => expect(first.session.mine()[0]?.heard?.on).toMatchObject({}));
   first.line.close();
   all.set('1994:shop', JSON.stringify({ ...JSON.parse(all.get('1994:shop')!), endsAt: '2020-01-01T00:00:00Z' }));
+  over.add(opened[0]!);
   const next = open();
-  expect(next.now.get().mine).toEqual([]);
+  await vi.waitFor(() => expect(next.now.get().mine).toEqual([]));
   next.line.close();
 });
 
@@ -53,7 +54,7 @@ it.each([
   ['set aside', { state: 'set_aside', stateVersion: 3, reason: 'computer_lost' }],
   ['refused', { state: 'refused', stateVersion: 3, reason: 'not_found' }],
 ] as const)('an entry that the shop took and that is %s when the shop ends stays in the list and in this browser, also after the next start', async (_, job) => {
-  const { open, opened, database, all, sentTo } = phone();
+  const { open, opened, database, all, sentTo, over } = phone();
   database.read_job = async () => ({ id: ID, kind: 'add', ...job });
   const first = open();
   await first.is('busy');
@@ -62,6 +63,7 @@ it.each([
   first.line.close();
   // The hour of the shop ends while the page is closed.
   all.set('1994:shop', JSON.stringify({ ...JSON.parse(all.get('1994:shop')!), endsAt: '2020-01-01T00:00:00Z' }));
+  over.add(opened[0]!);
   for (const visit of [1, 2]) {
     const next = open();
     expect(next.now.get().mine, `visit ${visit}, before the new shop`).toMatchObject([{ id: ID }]);

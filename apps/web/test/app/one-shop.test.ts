@@ -18,7 +18,7 @@ const never = () => new Promise<never>(() => undefined);
 const signal = () => window.dispatchEvent(new Event('online'));
 
 it('an entry that went to a shop before the page died never goes to the next shop, and nobody says that it was not typed', async () => {
-  const { open, opened, sentTo, database, all } = phone();
+  const { open, opened, sentTo, database, all, over } = phone();
   const add = database.add_job;
   database.add_job = never;
   const first = open();
@@ -27,6 +27,7 @@ it('an entry that went to a shop before the page died never goes to the next sho
   first.line.close();
   // The shop is past its end when the person comes back.
   all.set('1994:shop', JSON.stringify({ ...JSON.parse(all.get('1994:shop')!), endsAt: '2020-01-01T00:00:00Z' }));
+  over.add(opened[0]!);
   database.add_job = add;
   const again = open();
   await again.is('busy');

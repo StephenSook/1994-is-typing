@@ -97,6 +97,8 @@ test('the power strip cuts the real program in this browser, and the entry is ty
   // The reload can be faster than the answer of `whileTyping`. The load event is what shows that it came.
   const gone = (error: Error) => { if (!error.message.includes('Execution context was destroyed')) throw error; };
   await Promise.all([page.waitForEvent('load'), whileTyping(page, 'reload').catch(gone)]);
+  // The page says so before anything of the copy is loaded.
+  await expect(page.locator('.ph-note')).toContainText('1 waiting on this phone');
   await shop.button(/^Start practice/).click();
   await expect(shop.answer).toContainText('Could not tell', { timeout: 40000 });
   await shop.button('Try again').click();
@@ -154,6 +156,89 @@ test('a second tab leaves the practice book alone, and a tab whose book is gone 
   }));
   await expect(page.locator('.offer')).toContainText('It is open in another tab.');
   await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+});
+
+/** A tab that does nothing and hears nothing, as one in the background of a phone. In Chromium its scripts stand still. In the other two it is kept busy for a while. */
+async function asleep(page: Page, browserName: string) {
+  if (browserName === 'chromium') {
+    const tools = await page.context().newCDPSession(page);
+    await tools.send('Debugger.enable');
+    await tools.send('Debugger.pause');
+    return () => tools.send('Debugger.resume');
+  }
+  const over = page.evaluate(() => { const end = performance.now() + 45000; while (performance.now() < end); });
+  return () => over;
+}
+
+test('the book is in a tab that is asleep: a tap takes it over, the entry of that tab is in doubt and goes in once, and it can be taken back', async ({ page, shop, context, browserName }) => {
+  test.setTimeout(180000);
+  await page.goto(NO_ADDRESS);
+  await shop.button(/^Start practice/).click();
+  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  await shop.button('Your turn').click();
+  await shop.field('Name').fill('Sample, Ann');
+  await shop.field('Postcode').fill('50010000');
+  await page.getByRole('combobox', { name: 'State' }).selectOption('PE');
+  await shop.save.click();
+  await expect(shop.answer).toContainText('is typing', { timeout: 20000 });
+  const wake = await asleep(page, browserName);
+
+  const second = await context.newPage();
+  const other = new (shop.constructor as new (page: Page) => typeof shop)(second);
+  await second.goto(NO_ADDRESS);
+  await other.button('Use it here').click();
+  await other.button(/^Start practice/).click();
+  await expect(second.locator('.offer')).toContainText('It is open in another tab.', { timeout: 20000 });
+  await second.locator('.offer').getByRole('button', { name: 'Use it here' }).click();
+  await expect(other.answer).toContainText('Could not tell', { timeout: 40000 });
+  await other.button('Try again').click();
+  await expect(other.answer).toContainText('Saved in this browser', { timeout: 40000 });
+
+  // The first tab wakes up in the middle of its typing. It says what it is, and nothing of it reaches the book.
+  await wake();
+  await expect(page.getByText('Open in another tab')).toBeVisible({ timeout: 60000 });
+  await page.waitForTimeout(3000);
+  await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+  await expect(other.answer).toContainText('Saved in this browser');
+
+  // The same way back, and the copy goes on there by itself. 22 old rows, the example and this one.
+  await shop.button('Use it here').click();
+  await expect(second.getByText('Open in another tab')).toBeVisible();
+  await expect(page.locator('.last')).toContainText('Saved in this browser', { timeout: 40000 });
+  await expect(page.locator('.last')).toContainText('Sample, Ann');
+  await shop.sitDown();
+  await expect(await shop.window('Shop files')).toContainText('24');
+});
+
+test('the book is taken over while the other tab asks about the power: the question goes, and the entry goes in once', async ({ page, shop, context }) => {
+  test.setTimeout(150000);
+  await page.goto(NO_ADDRESS);
+  await shop.field('Name').fill('Sample, Ann');
+  await shop.field('Postcode').fill('50010000');
+  await shop.button(/^Start practice/).click();
+  await expect(shop.button('Power strip')).toBeEnabled({ timeout: 40000 });
+  await page.getByRole('combobox', { name: 'State' }).selectOption('PE');
+  await shop.save.click();
+  await whileTyping(page, 'ask');
+  await expect(shop.answer).toContainText('The line is paused');
+
+  const second = await context.newPage();
+  const other = new (shop.constructor as new (page: Page) => typeof shop)(second);
+  await second.goto(NO_ADDRESS);
+  await other.button('Use it here').click();
+  await expect(page.getByText('Open in another tab')).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await other.button(/^Start practice/).click();
+  const offer = second.locator('.offer').getByRole('button', { name: 'Use it here' });
+  await expect(other.answer.filter({ hasText: 'Could not tell' }).or(offer)).toBeVisible({ timeout: 40000 });
+  if (await offer.isVisible()) await offer.click();
+  await expect(other.answer).toContainText('Could not tell', { timeout: 40000 });
+  await other.button('Try again').click();
+  await expect(other.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+  await other.sitDown();
+  // 22 old rows and this one.
+  await expect(await other.window('Shop files')).toContainText('23');
 });
 
 test('somebody deletes the data of this site under an open page: nothing says Saved any more, and a new copy can begin', async ({ page, shop, context, browserName }) => {

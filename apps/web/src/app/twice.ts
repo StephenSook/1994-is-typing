@@ -8,6 +8,15 @@ const NOT_IN = new Set(['refused', 'conflict', 'undone', 'dropped']);
 
 const family = (mine: readonly Mine[], { kin }: Origin) => mine.filter((e) => (e.kin ?? e.id) === kin);
 
+/**
+ * Does one say exactly what the other says? Words from an entry can be changed in the form until they are another customer, and nobody can tell that from a
+ * correction. So only with the same words, as the same kind of wish, one entry takes the place of another.
+ */
+const wordsOf = ({ kind, row, values, orders }: Mine) => JSON.stringify([kind, row?.key, orders, Object.entries(values).sort()]);
+export const sameWords = (a: Mine, b: Mine) => wordsOf(a) === wordsOf(b);
+/** A later entry has its words, all of them. The list begins with the newest. */
+export const sentAgain = (mine: readonly Mine[], entry: Mine) => (family(mine, { kin: entry.kin ?? entry.id }).find((m) => sameWords(m, entry))?.id ?? entry.id) !== entry.id;
+
 /** Is this somebody else than the entry whose words stood in the form before it was emptied? Only when that one is still here and has another name. */
 export const isOther = (mine: readonly Mine[], origin: Origin, { send }: Mine, name: string) => {
   const names = family(mine, origin).map((e) => e.send[name]);

@@ -84,6 +84,16 @@ function orders(seed: number): [Happens[], Tap[]] {
     [...(plugs ? ['cut', 'cut'] as Tap[] : []), ...Array.from({ length: plugs ? 3 : 5 }, (): Tap => (any(3) ? TAPS[any(TAPS.length)]! : [BOTH[any(BOTH.length)]!, BOTH[any(BOTH.length)]!])), 'found', 'again'],
   ];
 }
+/** Two orders in which this judge was wrong, not the copy. 30400: a look at the other tab waited for this one, which was still opening and waited for that look.
+ *  30613: two answers at once, the first one failed, and the judge then forgot that the second one was on its way. */
+const JUDGE: [number, Happens[]][] = [
+  [30400, []], [30400, [{ at: 'open 2', does: 'taken', nth: 2 }, { at: 'answer', does: 'taken' }]],
+  [30613, []], [30613, [{ at: 'before put', does: 'taken' }]],
+];
+it.each(JUDGE)('order %i, with %j', async (seed, more) => {
+  const [happens, taps] = orders(seed);
+  expect(await play(checker, [...happens, ...more], taps)).toEqual([]);
+});
 const FROM = Number(process.env.MODEL_FROM ?? 1);
 const MANY = Number(process.env.MODEL_ORDERS ?? 200);
 it(`${MANY} random orders`, async () => {
@@ -92,6 +102,23 @@ it(`${MANY} random orders`, async () => {
     const [happens, taps] = orders(seed);
     const broken = await play(checker, happens, taps);
     if (broken.length) wrong.push(`${seed}: ${happens.map((h) => `${h.does} at ${h.at} (${h.nth})`).join(', ')}; ${JSON.stringify(taps)}: ${broken[0]}`);
+  }
+  expect(wrong).toEqual([]);
+}, 10000 + MANY * 3000);
+
+it.each(MOMENTS.map((at) => [at] as const))('the book is taken over in another tab: %s', async (at) => {
+  // A question is open at some of these moments only.
+  expect(await play(checker, [{ at, does: 'taken' }])).toEqual([]);
+  expect(await play(checker, [{ at: 'first', does: 'phone5' }, { at, does: 'taken' }], ['last', 'cut', 'again', 'found', 'again'])).toEqual([]);
+});
+it(`${MANY} random orders with a take-over in the middle, or several`, async () => {
+  const wrong: string[] = [];
+  for (let seed = FROM; seed < FROM + MANY; seed++) {
+    const [happens, taps] = orders(seed);
+    const any = dice(seed + 500000);
+    const all: Happens[] = [...happens, ...Array.from({ length: 1 + any(3) }, () => ({ at: MOMENTS[any(MOMENTS.length)]!, does: 'taken' as const, nth: 1 + any(2) }))];
+    const broken = await play(checker, all, taps);
+    if (broken.length) wrong.push(`${seed}: ${all.map((h) => `${h.does} at ${h.at} (${h.nth})`).join(', ')}; ${JSON.stringify(taps)}: ${broken[0]}`);
   }
   expect(wrong).toEqual([]);
 }, 10000 + MANY * 3000);

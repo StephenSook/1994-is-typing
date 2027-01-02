@@ -288,7 +288,7 @@ it('the power is cut only after a question, and Esc leaves it on', async () => {
 });
 
 it('a slow start shows its real seconds and never a screen that is not there', async () => {
-  const { container } = await openPage({ now: { askedAt: Date.now() - 17010 }, on: false });
+  const { container } = await openPage({ now: { askedAt: performance.now() - 17010 }, on: false });
   expect(screen.getAllByText('Starting the old computer')[0]).toBeSeen();
   expect(container.querySelectorAll('.wake-seconds i')).toHaveLength(17);
   expect(container.querySelectorAll('.wake li[data-done]')).toHaveLength(1);

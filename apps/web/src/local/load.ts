@@ -6,7 +6,7 @@ import engine from './js-dos/pkg/wdosbox.js?url';
 import engineWasm from './js-dos/pkg/wdosbox.wasm.pack?url';
 import { onlyHere, openKeep } from './keep';
 import type { Files } from './pc.worker';
-import { runPractice, type Options, type Practice } from './practice';
+import { PracticeError, runPractice, type Options, type Practice } from './practice';
 import pack from './sccv/sccv.pack?url';
 
 /** A host that sends nothing for so long is gone. A slow one that goes on sending is not. */
@@ -43,17 +43,24 @@ export function split(all: Uint8Array): { program: Files; book: Files } {
 }
 
 export async function load(options: Options): Promise<Practice> {
-  const letGo = await onlyHere();
+  let practice: Practice | undefined;
+  let taken = false;
+  const { letGo, still } = await onlyHere(options.take, () => { taken = true; practice?.taken(); });
   try {
     const [wasm, checker, files, keep] = await Promise.all([
       // The worker compiles the engine itself. WebKit sometimes ended the whole page over a program that was compiled here and then given to workers.
       unpacked(engineWasm), compile(checkerWasm).then(loadChecker), unpacked(pack).then(split), openKeep(),
     ]);
-    const practice = await runPractice({ keep, checker, computers: computers({ engine: new URL(engine, document.baseURI).href, wasm }), ...files }, { ...options, onGone(why) { letGo(); options.onGone?.(why); } });
+    // This tab can have slept since it got the lock. The number that it reads now would then be the one of the tab that took the book.
+    const own: typeof keep = { ...keep, async shop(...args) { const shop = await keep.shop(...args); await still(); return shop; } };
+    practice = await runPractice({ keep: own, checker, computers: computers({ engine: new URL(engine, document.baseURI).href, wasm }), ...files }, { ...options, onGone(why) { letGo(); options.onGone?.(why); } });
+    const opened = practice;
+    // It was taken over while the files came.
+    if (taken) { opened.close(); throw new PracticeError('open_elsewhere'); }
     return {
-      ...practice,
-      close() { practice.close(); letGo(); },
-      async clear() { try { await practice.clear(); } finally { letGo(); } },
+      ...opened,
+      close() { opened.close(); letGo(); },
+      async clear() { try { await opened.clear(); } finally { letGo(); } },
     };
   } catch (error) { letGo(); throw error; }
 }

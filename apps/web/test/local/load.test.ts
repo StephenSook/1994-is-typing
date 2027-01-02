@@ -11,7 +11,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 it('the page gives the worker the bytes of the engine, and no compiled program', async () => {
   const asks: Ask[] = [];
   // No other tab has the book.
-  vi.stubGlobal('navigator', { locks: { request: async (_: string, __: object, run: () => Promise<void>) => run() } });
+  vi.stubGlobal('navigator', { locks: { query: async () => ({}), request: async (_: string, __: object, run: () => Promise<void>) => run() } });
   vi.stubGlobal('Worker', class { postMessage(m: Ask) { asks.push(m); } terminate() { /* nothing runs */ } });
   const folders: Record<string, string> = { 'wdosbox.wasm.pack': 'js-dos/pkg/', 'sccv.pack': 'sccv/', 'web_bg.wasm.pack': 'checker/' };
   vi.stubGlobal('fetch', async (url: string) => { const name = url.split('/').pop()!.split('?')[0]!; return new Response(new Uint8Array(gunzipSync(readFileSync(`${import.meta.dirname}/../../src/local/${folders[name]!}${name}`)))); });

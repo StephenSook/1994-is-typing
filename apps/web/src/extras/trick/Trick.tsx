@@ -68,7 +68,8 @@ function Choice({ phone, tricks, onSent, onBack }: { phone: PhoneModel; tricks: 
     if (going) return;
     tricks.arm(way);
     setGoing(true);
-    phone.fill(values, []);
+    // The answer on the phone stays until Save has taken the words. This choice stands in it, and the first time it is the answer of the example.
+    phone.fill(values, [], true);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { e.stopPropagation(); onBack(); }

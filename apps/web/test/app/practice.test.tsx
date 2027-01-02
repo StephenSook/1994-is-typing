@@ -539,3 +539,52 @@ describe('the form of the copy', () => {
     expect(used.fields.map((f) => f.key).filter((key) => !fieldsFor(used, 'guest').some((f) => f.key === key))).toEqual(['code', 'group']);
   });
 });
+
+describe('entries that wait in the practice copy, after the page was loaded anew', () => {
+  const note = () => document.querySelector('.ph-note');
+  /** What the copy left in this browser. */
+  async function left(engine: ReturnType<typeof standIn>, session: Awaited<ReturnType<typeof openOff>>['session']) { await engine.tell(screen('main-menu')); return session.practice().setting('waits'); }
+
+  it('the copy writes down how many have no end yet, also when it dies before it answers', async () => {
+    const { engine, session, started } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    expect(await left(engine, session)).toBe('0');
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    for (const state of ['typing', 'checking', 'unsure', 'set_aside']) { await engine.say(state); expect(await left(engine, session), state).toBe('1'); }
+    await engine.say('saved', { stored: false });
+    expect(await left(engine, session), 'a receipt that was not kept').toBe('1');
+    await engine.say('saved');
+    expect(await left(engine, session)).toBe('0');
+  });
+
+  it.each(['1', '2'])('%s of them: the page says so at once, and starts nothing', async (waits) => {
+    const { practise, started } = await openOff(standIn(), { practiceSettings: { waits } });
+    await waitFor(() => expect(note()).toRead(`${waits} waiting on this phone`));
+    expect(note()).toRead('Practice copy in your browser');
+    expect(practise).not.toHaveBeenCalled();
+    // The old screen has the button already.
+    expect(page.getAllByRole('button', { name: /Start practice/ })).toHaveLength(1);
+    await user.click(button(START));
+    await started();
+    expect(note()?.textContent ?? '').not.toMatch(/waiting on this phone/);
+  });
+
+  it('a shop is there: the line has the button itself', async () => {
+    const practise = vi.fn<Practise>(() => new Promise(() => undefined));
+    await openPage({ practise, practiceSettings: { waits: '1' }, now: { shopId: SHOP, link: 'open' } });
+    await waitFor(() => expect(note()).toRead('1 waiting on this phone'));
+    expect(practise).not.toHaveBeenCalled();
+    await user.click(within(note() as HTMLElement).getByRole('button', { name: /Start practice/ }));
+    expect(practise).toHaveBeenCalledOnce();
+  });
+
+  it('none waits: no word of it', async () => {
+    await openOff(standIn(), { practiceSettings: { waits: '0' } });
+    await new Promise((done) => { setTimeout(done, 50); });
+    expect(document.body.textContent).not.toMatch(/waiting on this phone/);
+  });
+});

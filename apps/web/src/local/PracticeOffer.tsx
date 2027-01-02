@@ -29,7 +29,7 @@ export function PracticeOffer({ why, problem, onStart }: PracticeOfferProps) {
       <p role="status">{problem ? [t(WORDS[problem]), newBook ? t('newBookHint') : ''].filter(Boolean).join(' ') : t('practiceOffer')}</p>
       {newBook
         ? <Careful what={problem} className="offer-start" onAnswer={(e) => { e.stopPropagation(); onStart(true); }}>{t('buttonNewBook')}</Careful>
-        : <button type="button" className="offer-start" onClick={(e) => { e.stopPropagation(); onStart(false); }}>{problem ? t('buttonRetry') : t('buttonPractice', { count: practiceSize })}</button>}
+        : <button type="button" className="offer-start" onClick={(e) => { e.stopPropagation(); onStart(false); }}>{/* Nobody can know if the other tab sleeps, so the person takes the book over: startPractice.ts. */ problem === 'open_elsewhere' ? t('useHere') : problem ? t('buttonRetry') : t('buttonPractice', { count: practiceSize })}</button>}
       <p className="offer-notices">
         {NOTICES.map(({ name, licence, text, source }) => (
           <span key={name}><bdi>{name}</bdi>: <a href={text}>{licence}</a>, <a href={source}>{t('source')}</a></span>

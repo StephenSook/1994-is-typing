@@ -22,7 +22,7 @@ const rowsOf = (files: Files) => checker.rows(files).slice(22);
 let n = 0;
 const database = () => `practice ${n++}`;
 /** One tab. Its page hears the messages through the real store. */
-async function tab(name: string, { typing, change = (keep) => keep }: { typing?: () => Promise<void>; change?: (keep: Keep) => Keep } = {}) {
+async function tab(name: string, { typing, change = (keep) => keep, take }: { typing?: () => Promise<void>; change?: (keep: Keep) => Keep; take?: boolean } = {}) {
   const keep = change(await openKeep(name));
   let page = initial('');
   const left = gate();
@@ -31,7 +31,7 @@ async function tab(name: string, { typing, change = (keep) => keep }: { typing?:
   const state = (id: string) => job(id)?.state;
   const { ends, heard } = waits(state);
   const practice = await runPractice({ keep, checker, computers: oldComputers(checker, typing), program, book }, {
-    onGone: gone,
+    take, onGone: gone,
     onEvent(event: LiveEvent) { if (!page.shopId) page = initial(event.shopId); page = receive(page, event, 0); heard(); },
   });
   return { practice, keep, job, state, ends, page: () => page, gone, left: left.shut };
@@ -141,6 +141,53 @@ it('a tab that is still typing keeps nothing while another tab asks about the sa
   expect(rowsOf((await kept(name)).head!.files)).toHaveLength(1);
   typing.practice.close();
   other.practice.close();
+});
+
+it.each(['the browser tells it', 'nobody tells it, and it goes on typing', 'it stands still for a question, and goes on after that', 'it stands still for a question, and the browser tells it'] as const)('the book is taken over in another tab in the middle of an entry: %s', async (how) => {
+  const name = database();
+  const [begun, asleep] = [gate(), gate()];
+  const old = await tab(name, { typing: () => { begun.open(); return asleep.shut; } });
+  await old.practice.save(values('ANA'), ONE);
+  await old.ends(ONE, 'typing');
+  await begun.shut;
+  const asked = how.startsWith('it stands still');
+  if (asked) { old.practice.hold(true); expect(old.page().paused).toBe(true); }
+  const other = await tab(name, { take: true });
+  expect(other.job(ONE)).toMatchObject({ state: 'unsure', reason: 'computer_lost' });
+  // The question stood in the old tab. In the new one nothing stands still.
+  expect(other.page().paused).toBe(false);
+  if (how.endsWith('the browser tells it')) old.practice.taken();
+  if (asked) old.practice.hold(false);
+  asleep.open();
+  await old.left;
+  expect(old.gone.mock.calls).toEqual([['open_elsewhere']]);
+  expect(['typing', 'checking']).toContain(old.state(ONE));
+  expect(rowsOf((await kept(name)).head?.files ?? book)).toHaveLength(0);
+  await other.practice.choose('last', other.practice.question()!.number);
+  await other.ends(ONE, 'saved');
+  // The first tab takes it back in the same way.
+  const back = await tab(name, { take: true });
+  expect(back.practice.stored().has(ONE)).toBe(true);
+  await expect(other.practice.save(values('BEA'), TWO)).rejects.toMatchObject({ why: 'open_elsewhere' });
+  await other.left;
+  await back.practice.save(values('BEA'), TWO);
+  await back.ends(TWO, 'saved');
+  expect(rowsOf((await kept(name)).head!.files).map((r) => r.values.NOMCLI)).toEqual(['ANA', 'BEA']);
+  back.practice.close();
+});
+
+it('the book is taken over while this tab still opens it: it says so, and not that it is broken', async () => {
+  const name = database();
+  const left = await tab(name, { typing: () => new Promise(() => undefined) });
+  await left.practice.save(values('ANA'), ONE);
+  await left.ends(ONE, 'typing');
+  left.practice.close();
+  let other: Awaited<ReturnType<typeof tab>> | undefined;
+  // Ana was being typed, so the opening asks about her first. That is where the other tab comes.
+  const change = (keep: Keep): Keep => ({ ...keep, async ask(...all) { other = await tab(name, { take: true }); return keep.ask(...all); } });
+  await expect(tab(name, { change })).rejects.toMatchObject({ why: 'open_elsewhere' });
+  expect(other!.job(ONE)).toMatchObject({ state: 'unsure' });
+  other!.practice.close();
 });
 
 it('a number that another tab has saved is answered with that entry, and not typed again', async () => {

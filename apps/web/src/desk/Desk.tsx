@@ -3,7 +3,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, t
 import { createPortal } from 'react-dom';
 import { Bones } from '../app/Bones';
 import { Guard } from '../app/Guard';
-import { steady, useClock } from '../app/useClock';
+import { useClock } from '../app/useClock';
+import { steady } from '../phone/serverTime';
 import type { OldScreenView } from '../look/crt';
 import { Office } from '../look/desktop/Office';
 import { useWindows, type WindowId } from '../look/desktop/windows';

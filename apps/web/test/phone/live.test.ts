@@ -7,6 +7,9 @@ const aws = DoorAnswer.parse(recorded('requests/door-answer-aws'));
 if (aws.source !== 'aws') throw Error('fixture');
 const end = Date.parse(aws.endsAt);
 
+const HOUR = 3_600_000;
+/** The time that the shop says from the beginning on. */
+let during: number | undefined;
 function setup(...answers: unknown[]) {
   let shown = true;
   let changed = () => {};
@@ -34,8 +37,10 @@ function setup(...answers: unknown[]) {
   const onDoor = vi.fn();
   const now = vi.fn(() => end - 90000);
   const steady = vi.fn(() => now());
-  const client = live({ shopId: add.shopId, door, Socket, clock: { now, steady, later }, onDoor, sight });
-  return { steady, client, sockets, timers, door, onDoor, now, look, unwatch };
+  /** Most tests are about a shop that does not say what time it is. */
+  const server = vi.fn((): number | undefined => during);
+  const client = live({ shopId: add.shopId, door, Socket, clock: { now, steady, later, server }, onDoor, sight });
+  return { steady, client, sockets, timers, door, onDoor, now, look, unwatch, server };
 }
 
 it('validates every message and requests a full screen for a missing frame', async () => {
@@ -392,4 +397,57 @@ it('a message above 1 MB is not read', async () => {
   sockets[0]!.message(snapshot);
   expect(client.page.needSnapshot).toBe(false);
   client.close();
+});
+
+const WRONG = [['an hour and a half ahead', 1.5 * HOUR], ['three hours ahead', 3 * HOUR], ['ten years ahead', 87600 * HOUR], ['three hours behind', -3 * HOUR], ['in 1994', Date.parse('1994-01-04T09:00:00Z') - end]] as const;
+it.each(WRONG)('the date of this device is wrong (%s): what the door gives is used all the same, and it is renewed before the shop says that it is over', async (_, off) => {
+  during = end - 90000;
+  try {
+    const { client, sockets, timers, now, steady, door, server } = setup();
+    now.mockReturnValue(end - 90000 + off);
+    steady.mockReturnValue(5000);
+    await client.ready;
+    // The date is set only now, and that is later than the door was asked. So this line is the second one.
+    sockets[0]!.drop();
+    await timers.at(-1)!.run();
+    const socket = sockets.at(-1)!;
+    expect(sockets).toHaveLength(2);
+    socket.message(snapshot);
+    expect(client.page.needSnapshot).toBe(false);
+    expect(timers.some((t) => t.ms === 60000), 'half a minute before the end').toBe(true);
+    // The end is counted from the answer on, whatever the date says meanwhile.
+    steady.mockReturnValue(5000 + 90000);
+    server.mockReturnValue(end);
+    socket.message({ ...snapshot, seq: 2, headRev: 9 });
+    expect(client.page.headRev).not.toBe(9);
+    expect(door).toHaveBeenCalledTimes(2);
+    client.close();
+  } finally { during = undefined; }
+});
+it('nobody says what time it is, and the date of this device says that the door has ended: the line is tried, and it ends when the machine ends it', async () => {
+  const { client, sockets, timers, now, door } = setup();
+  sockets[0]?.drop();
+  now.mockReturnValue(end + 3 * HOUR);
+  await client.ready;
+  timers.length = 0;
+  sockets.at(-1)?.drop();
+  await timers.at(-1)!.run();
+  sockets.at(-1)!.message(snapshot);
+  expect(client.page.needSnapshot).toBe(false);
+  const asked = door.mock.calls.length;
+  sockets.at(-1)!.drop();
+  expect(client.page.needSnapshot).toBe(true);
+  await timers.at(-1)!.run();
+  expect(door).toHaveBeenCalledTimes(asked + 1);
+  client.close();
+});
+it('the shop itself says that the time of the door is over: no line is opened, whatever the date of this device says', async () => {
+  during = end + 1;
+  try {
+    const { client, sockets, now } = setup();
+    now.mockReturnValue(end - 90000);
+    await client.ready;
+    expect(sockets).toHaveLength(0);
+    client.close();
+  } finally { during = undefined; }
 });
