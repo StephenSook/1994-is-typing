@@ -39,9 +39,12 @@ export function Visit({ begin, words: first, missed: atFirst = false, tab = alon
     // First of all, so that nothing is half gone when it does not come. It comes with the button that asks for it.
     const { forgetBrowser } = await laterParts();
     const databases = session.end();
-    await forgetBrowser(databases);
+    // The words go at once, and the databases take a while. Another tab can wake up in between.
+    const gone = forgetBrowser(databases);
+    tab.again();
+    await gone;
     next();
-  }, [session, next]);
+  }, [session, next, tab]);
 
   // Somebody did it in another tab. This one must not keep it in its memory, or write it back.
   useEffect(() => {

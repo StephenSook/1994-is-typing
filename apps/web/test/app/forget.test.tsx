@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { forgetBrowser } from '../../src/app/forget';
 import { openLine } from '../../src/app/line';
 import { atRest, openNow, type NowStore } from '../../src/app/now';
+import { oneTab, type OneTab } from '../../src/app/oneTab';
 import type { Connect } from '../../src/app/useLine';
 import { Visit } from '../../src/app/Visit';
 import { openKeep } from '../../src/local/keep';
@@ -52,7 +53,7 @@ async function everything() {
 }
 
 let visits: { session: Session; store: NowStore }[];
-async function visit(connect: Connect | null = null) {
+async function visit(connect: Connect | null = null, tab?: OneTab) {
   visits = [];
   const begin = () => {
     const session = openSession();
@@ -60,7 +61,7 @@ async function visit(connect: Connect | null = null) {
     return visits.at(-1)!;
   };
   const words = await loadWords('en');
-  await act(async () => void render(<Visit begin={begin} connect={connect} practise={() => Promise.reject(Error('not in this test'))} words={words} />));
+  await act(async () => void render(<Visit begin={begin} connect={connect} practise={() => Promise.reject(Error('not in this test'))} words={words} tab={tab} />));
 }
 afterEach(async () => { cleanup(); await forgetBrowser([]); vi.restoreAllMocks(); });
 
@@ -97,6 +98,20 @@ it('takes away every entry, id, setting and database, and the page goes on as so
   expect(document.querySelector('.ph-foot')).toRead('This browser has forgotten everything.');
   expect(document.querySelector('.last')).toBeNull();
   book.close();
+});
+
+it('a tab that slept while another one took over and forgot everything wakes up and may write nothing', async () => {
+  // The browser gives the lock away, and the tab before it is asleep: it hears neither that nor what is written.
+  const lock = (name: string) => ({ request: async (_: string, __: LockOptions, run: (lock: Lock) => Promise<void>) => run({ name } as Lock) }) as unknown as LockManager;
+  const asleep = oneTab(undefined, lock('first'));
+  expect(asleep.may()).toBe(true);
+  const here = oneTab(undefined, lock('second'));
+  openSession().remember(entry(ids[0], { taken: true }));
+  await visit(null, here);
+  await user.click(button('Forget everything on this browser'));
+  await user.click(await ripe('Forget everything'));
+  await waitFor(() => expect(visits).toHaveLength(2));
+  expect([asleep.may(), here.may()]).toEqual([false, true]);
 });
 
 it('nothing goes before the second tap', async () => {
