@@ -1,6 +1,7 @@
 // An entry goes to one shop, once, and a page that does not know what became of it says so.
 import { expect, it, vi } from 'vitest';
 import type { CloudJob } from '@1994/contract';
+import { jobOf } from '../../src/app/now';
 import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { loadWords } from '../../src/words';
@@ -15,8 +16,6 @@ const theirs = () => ({ shopId: crypto.randomUUID(), guestCredential: 'y'.repeat
 const never = () => new Promise<never>(() => undefined);
 /** What the browser does when the signal comes back: every line tries at once. */
 const signal = () => window.dispatchEvent(new Event('online'));
-/** The browser tells every other tab that something was written. */
-const written = (key: string) => window.dispatchEvent(new StorageEvent('storage', { key }));
 
 it('an entry that went to a shop before the page died never goes to the next shop, and nobody says that it was not typed', async () => {
   const { open, opened, sentTo, database, all } = phone();
@@ -55,37 +54,6 @@ it('the shop is written down before the send. A browser that cannot do that send
   expect(seen).toHaveLength(2);
   for (const list of seen) expect(list).toMatchObject([{ id: ID, shopId: opened[0] }]);
   page.line.close();
-});
-
-it.each(['by the event', 'before the event came'])('a tab that stayed open sends nothing more after another tab joined a shop: %s', async (how) => {
-  const { open, opened, sentTo, database, calls } = phone();
-  const add = database.add_job;
-  database.add_job = async () => { throw { status: 503 }; };
-  const old = open();
-  await old.is('busy');
-  void old.save(mine(undefined, { shopId: opened[0] }));
-  await vi.waitFor(() => expect(sentTo()).toHaveLength(1));
-  const waits = mine(undefined, { id: crypto.randomUUID(), shopId: opened[0] });
-  void old.save(waits);
-  // The first one went out, so it does not wait on this phone any more.
-  await vi.waitFor(() => expect(old.now.get().waiting).toBe(1));
-  database.add_job = add;
-  const shop = theirs();
-  const other = open();
-  other.line.close();
-  other.session.join(shop);
-  if (how === 'by the event') { written('1994:shop'); await old.is('ended'); }
-  signal();
-  await old.line.send(waits).catch(() => undefined);
-  await new Promise((done) => setTimeout(done, 50));
-  expect(calls.filter(([name]) => name === 'add_job')).toHaveLength(1);
-  // The one that was tried may be there. The other one never left.
-  if (how === 'by the event') {
-    expect(said(old)).toEqual(['Could not tell', 'This browser has left that shop.']);
-    const { title } = statusOf(old.now.get(), waits.id, words, sccv);
-    expect(title).toBe('Not typed in');
-  }
-  old.line.close();
 });
 
 it('a tab whose shop ended goes to the shop that another tab joined, and does not throw that one away', async () => {
@@ -131,7 +99,7 @@ it('an answer that never came whole is "Could not tell", and one tap asks again 
   await vi.waitFor(() => expect(said(later)[0]).toBe('Could not tell'));
   database.read_job = async (id) => waitingJob({ id, kind: 'add' });
   await later.line.ask(ID);
-  await vi.waitFor(() => expect(later.now.get().answers.get(ID)?.state).toBe('waiting'));
+  await vi.waitFor(() => expect(jobOf(later.now.get(), ID)?.state).toBe('waiting'));
   expect(later.now.get().failed.size).toBe(0);
   expect(sentTo()).toHaveLength(1);
   later.line.close();
@@ -148,7 +116,7 @@ it('a clear no after a lost answer is not believed before the shop was asked', a
   await vi.waitFor(() => expect(sentTo()).toHaveLength(1));
   await new Promise((done) => setTimeout(done, 20));
   signal();
-  await vi.waitFor(() => expect(page.now.get().answers.get(ID)?.state).toBe('waiting'));
+  await vi.waitFor(() => expect(jobOf(page.now.get(), ID)?.state).toBe('waiting'));
   expect(page.now.get().failed.size).toBe(0);
   page.line.close();
 });

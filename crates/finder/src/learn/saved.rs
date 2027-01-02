@@ -6,11 +6,23 @@ use check::{Input, book_sha};
 use contract::*;
 use serde::Serialize;
 
-/// Facts for the caller. `saved` is true only when the real checker said yes.
+/// What the real checker said. Only it can lead away from `NotSaved`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum State {
+    Saved,
+    /// The program wrote a date by itself, into the record or into the head of its file. Nobody tells us which day its computer
+    /// had, so the record is saved and the date is not proven, also when it looks right.
+    SavedDateNotProven,
+    #[default]
+    NotSaved,
+}
+
+/// Facts for the caller.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Said {
-    pub saved: bool,
+    pub state: State,
     /// The checker's own reason when it said no.
     pub why: Option<String>,
     /// Every difference between a typed value and the stored one, also those that the marks explain.
@@ -20,6 +32,12 @@ pub struct Said {
     pub shown_at: Option<i32>,
     pub row: Option<u32>,
     pub other_files: Vec<String>,
+    /// The files with such a date, for `SavedDateNotProven`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub undated: Vec<String>,
+    /// Files that the save changed and that nobody has read as a whole.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_read: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -102,7 +120,9 @@ fn bytes_for(b: &BoxRule, kind: &str, table: &text::Table, value: &str) -> Vec<S
             Err(_) => Vec::new(),
         };
     }
-    let mut got = vec![hex(value)];
+    // The screen can show a comma. The file always has a point.
+    let mark = b.number.as_ref().map(|n| n.decimal.as_str()).filter(|_| kind == "N" || kind == "F");
+    let mut got = vec![hex(&mark.map_or(value.to_owned(), |mark| value.replace(mark, ".")))];
     if let Some(mask) = &b.mask {
         let mut left = value.chars();
         let marked: String = mask.chars().map(|m| if matches!(m, '9' | 'A' | 'X') { left.next().unwrap_or(' ') } else { m }).collect();
@@ -150,10 +170,14 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
     };
     said.shown_at = Some(shift);
     // The key must stand on that screen too, in its box or where the program prints it.
-    let on_screen = (0..frame.rows).any(|r| {
-        frame.line(&letters, r).split(|c: char| !c.is_alphanumeric()).any(|w| w == key.trim())
-            || frame.line(&letters, r).contains(key.trim())
-    });
+    // Its box was read already. Any other place counts only outside the boxes: a house number is no number of a record.
+    let boxed = map.boxes.iter().any(|b| b.column == map.key_column);
+    let mut lines: Vec<Vec<char>> = (0..frame.rows).map(|r| frame.letters(&letters, r)).collect();
+    for b in &map.boxes {
+        let row = usize::try_from(i32::from(b.at.0) + shift).ok().and_then(|r| lines.get_mut(r));
+        row.into_iter().flatten().skip(b.at.1.into()).take(b.at.2.into()).for_each(|c| *c = ' ');
+    }
+    let on_screen = boxed || lines.iter().any(|line| stands_alone(line, key.trim()));
     if !on_screen {
         return no(said, "the screen after the new start does not show the key of the row");
     }
@@ -180,6 +204,15 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         rows_before: rows,
         rows_after: rows + 1,
     };
+    // Nobody described a program that we are learning, also when it is one of ours: the learner has to find the same by itself.
+    // Its files are taken as they were before the save, the program itself among them, and a tag that the save changed does not
+    // count as known. The lists inside the checker know only the files of the book.
+    let map = &FormMap { program_id: format!("learned-{}", map.program_id), ..map.clone() };
+    let files = check::files_of(&[&parent, &saved], map);
+    let files = match files {
+        Ok(files) => files,
+        Err(r) => return no(said, &format!("the checker: {} {}: {}", r.code, r.about, r.why)),
+    };
     let input = Input {
         job: Job::Add {
             id: id(1),
@@ -194,10 +227,13 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         },
         map: map.clone(),
         fields: Vec::new(),
+        files,
         parent_rev: 0,
         parent_sha: book_sha(&parent.files),
         row_version: None,
         target_rev: None,
+        undoes: None,
+        machine_days: None,
         draft: ReceiptDraft {
             job_id: id(1),
             place: Place::Cloud,
@@ -208,11 +244,32 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
             proof: Proof::Add { typed, old_rows_same: true },
         },
     };
-    match check::check(&input, &parent, &saved, None) {
-        Ok(_) => said.saved = true,
+    // Nobody tells us which day the old computer had, and we do not take it from this computer's clock.
+    match check::check_but_the_days(&input, &parent, &saved) {
+        Ok(rest) => {
+            said.state = if rest.days.is_empty() { State::Saved } else { State::SavedDateNotProven };
+            (said.undated, said.not_read) = (rest.days, rest.files);
+        }
         Err(e) => said.why = e.first().map(|r| format!("the checker: {} {}: {}", r.code, r.about, r.why)),
     }
     said
+}
+
+/// Does this key stand in the line by itself? 12 is no part of 312, of 12.50, of 12/05/26 or of 12A. 00012 is the same number.
+pub fn stands_alone(line: &[char], key: &str) -> bool {
+    let key: Vec<char> = key.chars().collect();
+    let number = !key.is_empty() && key.iter().all(char::is_ascii_digit);
+    let part = |at: Option<usize>, next: Option<usize>| {
+        let c = |i: Option<usize>| i.and_then(|i| line.get(i)).copied().unwrap_or(' ');
+        c(at).is_alphanumeric() || (number && matches!(c(at), '.' | ',' | '/' | ':' | '-') && c(next).is_ascii_digit())
+    };
+    !key.is_empty()
+        && line.windows(key.len()).enumerate().any(|(i, w)| {
+            let end = i + key.len();
+            let zeros = if number { line[..i].iter().rev().take_while(|c| **c == '0').count() } else { 0 };
+            let first = i - zeros;
+            w == key && !part(first.checked_sub(1), first.checked_sub(2)) && !part(Some(end), Some(end + 1))
+        })
 }
 
 /// Stored bytes without the spaces that fill the column.

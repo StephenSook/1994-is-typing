@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { forgetBrowser } from '../../src/app/forget';
 import { atRest, openNow, type Line } from '../../src/app/now';
-import { customer, sccv } from '../../src/app/programs/sccv';
+import { customer } from '../../src/app/programs/sccv';
 import { fieldsFor } from '../../src/app/reader';
 import { useSample } from '../../src/app/useSample';
 import { screen } from '../../src/draft-assets/recorded';
@@ -26,7 +26,7 @@ function tab(session: Session = openSession(() => storeOn(new Map()))) {
   const store = openNow({ ...atRest(true, [], 0), link: 'open', page });
   const send = vi.fn(async (_: Mine) => undefined);
   const line = async () => ({ send }) as unknown as Line;
-  const view = renderHook(({ busy }) => useSample({ now: store.get(), store, session, line, form: customer, fields, fixed: sccv.fixed, reader, busy }), { initialProps: { busy: false } });
+  const view = renderHook(({ busy }) => useSample({ now: store.get(), store, session, line, form: customer, fields, reader, busy }), { initialProps: { busy: false } });
   return { session, send, view };
 }
 const settle = () => new Promise((done) => { setTimeout(done, 120); });

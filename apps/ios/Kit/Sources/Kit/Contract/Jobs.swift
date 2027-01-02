@@ -41,6 +41,14 @@ public struct Job: Contracted, Equatable {
     }
   }
 
+  /// The draft that the entry was made from.
+  public var draftId: String? {
+    switch ask {
+    case .add(let entry), .edit(let entry, _): entry.draft?.id
+    default: nil
+    }
+  }
+
   private enum Keys: CodingKey {
     case id, deviceId, shopId, placeVersion, place, kind, editsRow, sessionId, targetJobId, expectedHead, previewId, targetRev, uploadSha
   }
@@ -100,6 +108,7 @@ public struct Job: Contracted, Equatable {
     case .add(let entry): try check(entry)
     case .edit(let entry, let row):
       try check(entry)
+      try need(!entry.values.isEmpty, "an edit holds at least one box")
       try Rule.text(row.key, "editsRow.key")
       try Rule.positive(row.rowVersion, "rowVersion")
       try Rule.sha(row.seenHash, "seenHash")

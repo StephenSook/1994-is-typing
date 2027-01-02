@@ -82,7 +82,7 @@ struct InputRow: View {
 
   private func choices(_ value: String, _ at: Int, _ letter: String) -> some View {
     Flow(gap: 8, line: 8) {
-      if let twin = twin(of: letter) { small(Words.buttonUse(letter: twin)) { form.change(field, to: replace(at: at, in: value, by: twin)) } }
+      if let twin = twin(of: letter, in: field, form.form.text) { small(Words.buttonUse(letter: twin)) { form.change(field, to: replace(at: at, in: value, by: twin)) } }
       small(Words.buttonOmit) { form.change(field, to: replace(at: at, in: value, by: "")) }.accessibilityIdentifier("leave-out")
     }
     .padding(.vertical, 4)
@@ -114,17 +114,17 @@ struct SentRow: View {
 
   private var phase: LiveEvent.BoxPhase? { station.page?.boxes[entry.id]?[field.key] }
   private var typed: String {
-    guard let screen = station.page?.screen, let table = OldType.letters?.table(screen.table) else { return "" }
+    guard let screen = station.screen, let table = OldType.letters?.table(screen.table) else { return "" }
     return typedSoFar(screen, table, at: field.box.at)
   }
   /// What the receipt found in the file for this box. Only from a job that is saved.
   private var found: ReceiptView.Line? {
-    guard let job = station.job(entry.id), job.state == .saved else { return nil }
-    return job.receipt?.fields.first { $0.key == field.key }
+    guard station.state(entry.id) == .saved else { return nil }
+    return station.receipt(entry.id)?.fields.first { $0.key == field.key }
   }
 
   var body: some View {
-    let value = entry.values[field.key] ?? entry.send[field.key] ?? "", now = phase == .started && station.job(entry.id)?.state == .typing
+    let value = form.words(of: entry)[field.key] ?? entry.send[field.key] ?? "", now = phase == .started && station.state(entry.id) == .typing
     let right = phase == .matched || found.map { $0.asked != nil && $0.found == $0.asked } == true
     let old = found?.shown ?? (phase == .matched || phase == .changed ? typed : "")
     Row(label: Words.label(field), paper: now ? Paint.typing : nil, labelInk: now ? Paint.onTyping : Paint.muted) {
@@ -153,14 +153,12 @@ struct SentRow: View {
 /// A word on its way: what 1994 has already stands in its own letters, the rest still in ours.
 struct Crossing: View {
   let typed: String, rest: String
-  @Environment(\.accessibilityReduceMotion) private var still
   @ScaledMetric private var cursor: CGFloat = 11
   var body: some View {
     HStack(alignment: .lastTextBaseline, spacing: 0) {
       if !typed.isEmpty { PixelText(String(typed.suffix(14)), Paint.onTyping, size: 9).fixedSize().alignmentGuide(.lastTextBaseline) { $0.height * 0.8 } }
-      TimelineView(.periodic(from: .now, by: 0.27)) { time in
-        let on = still || Int(time.date.timeIntervalSinceReferenceDate / 0.27) % 2 == 0
-        Rectangle().fill(Paint.onTyping).frame(width: cursor, height: 3).opacity(on ? 1 : 0)
+      Ticker(every: 0.27) { step in
+        Rectangle().fill(Paint.onTyping).frame(width: cursor, height: 3).opacity((step ?? 0) % 2 == 0 ? 1 : 0)
       }
       .frame(width: cursor, height: 3)
       Text(rest).font(.body.weight(.medium)).foregroundStyle(Paint.onTyping).lineLimit(1).padding(.leading, 2)

@@ -14,29 +14,73 @@ public struct Addresses: Sendable, Equatable {
 }
 
 /// A bad reply does not tell us whether the database accepted the job.
-public enum Unclear: Error, Equatable { case answer(String), noSuchJob }
+public enum Unclear: Error, Equatable { case answer(String), noSuchJob
+  /// Nobody can tell what the receipt said, but the state and its version could be read, and those are kept.
+  case damaged(JobInSnapshot)
+}
 /// Refused by a server, or no server reached (status 0). Never holds the server's own text, because that can be private.
 public struct ServerError: Error, Equatable {
-  public var status: Int, code: String?
-  public init(status: Int, code: String? = nil) { (self.status, self.code) = (status, code) }
+  /// Why the shop does not take an entry back, in the `details` of its answer.
+  public enum Word: String, Sendable {
+    case only_an_add, not_saved, changed_later, cannot_rebuild, index, preview_too_large
+    /// The preview does not stand any more, and a new one can.
+    case book_moved, no_preview
+    /// Another question brings no other answer. A word that this app does not know is none of these: then it did not work, and nothing more is said.
+    var isFinal: Bool { self != .book_moved && self != .no_preview }
+  }
+  /// To a search: more records match than one answer holds, or the one that matches is too large. This is about what was typed, never about
+  /// the right to see.
+  public enum TooMuch: String, Sendable { case search_too_wide, answer_too_large }
+  public var tooMuch: TooMuch?
+  public var status: Int, code: String?, word: Word?
+  /// Does it say that this person may not see the book now? For a question about the book, not for a wish.
+  var isNo: Bool { Outcome.isNo(status) && tooMuch == nil }
+  /// So many seconds the shop wants to be left alone.
+  public var after: TimeInterval = 0
+  public init(status: Int, code: String? = nil, word: Word? = nil, after: TimeInterval = 0) { (self.status, self.code, self.word, self.after) = (status, code, word, after) }
 }
-public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed }
+public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed, unread, oldPreview, anotherRecord }
 
-/// Reads what the database said about one job, and believes it only when it is about this job.
-public func cloudAnswer(_ data: Data, id: String, kind: JobKind? = nil) throws -> JobInSnapshot {
+/// Reads what the database said about one job, and believes it only when it is about this job in this shop.
+/// Only a draft can be known under another number: when two phones send it, both get the one job that was accepted first.
+public func cloudAnswer(_ data: Data, id: String, shopId: String, kind: JobKind? = nil, draftId: String? = nil) throws -> JobInSnapshot {
   if String(decoding: data, as: UTF8.self).trimmed == "null" { throw Unclear.noSuchJob }
-  guard let answer = try? Contract.read(JobInSnapshot.self, from: data), answer.id == id, kind == nil || answer.kind == kind else { throw Unclear.answer("Wrong job answer") }
-  if let receipt = answer.receipt, receipt.place != .cloud || receipt.jobId != id || receipt.kind != answer.kind { throw Unclear.answer("Wrong receipt") }
-  return answer
+  var named: JobState?
+  let whole = try? Contract.read(JobAnswer.self, from: data)
+  guard let answer = whole ?? withoutReceipt(data, &named) else { throw Unclear.answer("Wrong job answer") }
+  var job = answer.job
+  let same = job.id == id ? draftId == nil || answer.draftId == nil || answer.draftId == draftId : draftId != nil && answer.draftId == draftId
+  guard same, answer.shopId == shopId, kind == nil || job.kind == kind else { throw Unclear.answer("Wrong job answer") }
+  if whole == nil || job.receipt.map({ $0.place != .cloud }) == true {
+    (job.named, job.state, job.receipt, job.reason) = (named ?? job.state, .unsure, nil, nil)
+    throw Unclear.damaged(job)
+  }
+  // The receipt did not fit into the answer, so nobody can tell what is in the file.
+  if job.receiptTooLarge == true { (job.named, job.state) = (job.state, .unsure) }
+  return job
+}
+/// A damaged answer without its receipt, its reason and its place, which can be what is wrong with it. `named` = the state that stands in it.
+private func withoutReceipt(_ data: Data, _ named: inout JobState?) -> JobAnswer? {
+  guard case .object(var said)? = try? Contract.json(from: data), case .text(let word)? = said["state"], let state = JobState(rawValue: word) else { return nil }
+  for key in ["receipt", "reason", "queuePosition"] { said[key] = nil }
+  said["state"] = .text("unsure")
+  named = state
+  return try? Contract.read(JobAnswer.self, from: .object(said))
 }
 
 public typealias Later = @MainActor (_ seconds: TimeInterval, _ run: @escaping @MainActor () async -> Void) -> Cancel
 public typealias Cancel = @MainActor () -> Void
 
 public struct Clock {
+  /// What the clock on the wall says. Anybody can set it, so it is only for times that a person or the server names.
   public var now: @MainActor () -> Date, later: Later
-  public init(now: @escaping @MainActor () -> Date, later: @escaping Later) { (self.now, self.later) = (now, later) }
-  @MainActor public static let real = Clock(now: { Date() }) { seconds, run in
+  /// Seconds that really went by, also while the phone slept. Nobody can set them back.
+  public var steady: @MainActor () -> TimeInterval
+  public init(now: @escaping @MainActor () -> Date, steady: (@MainActor () -> TimeInterval)? = nil, later: @escaping Later) {
+    (self.now, self.later) = (now, later)
+    self.steady = steady ?? { now().timeIntervalSinceReferenceDate }
+  }
+  @MainActor public static let real = Clock(now: { Date() }, steady: { TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 }) { seconds, run in
     let wait = Task { @MainActor in try? await Task.sleep(for: .seconds(seconds)) }
     // The work is not in the task that waits: putting the timer away stops the wait, never work that has begun, even when that work does it.
     Task { @MainActor in
@@ -60,33 +104,35 @@ public struct Clock {
     (self.addresses, self.session, self.later, self.send) = (addresses, session, later, send)
   }
 
-  /// No answer of ours is near this size.
-  public nonisolated static let longest = 1 << 20
-
   /// No cookies, no cache, no following to another address. An answer that does not end is cut off, one byte over the limit.
   public static let network: Send = {
     let config = URLSessionConfiguration.ephemeral
     config.requestCachePolicy = .reloadIgnoringLocalCacheData
-    config.timeoutIntervalForRequest = 20
+    // Station gives up after 25 seconds by itself. What comes a little later is heard all the same, because it can speak against a Saved.
+    config.timeoutIntervalForRequest = 2 * Times.questionLimit
     let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
     return { request in
       let (bytes, response) = try await session.bytes(for: request)
       var data = Data()
       for try await byte in bytes {
         data.append(byte)
-        if data.count > Backend.longest { bytes.task.cancel(); break }
+        if data.count > Contract.longest { bytes.task.cancel(); break }
       }
-      return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+      let http = response as? HTTPURLResponse, status = http?.statusCode ?? 0
+      // The one question that is asked again and again by itself waits as long as the shop says.
+      if status >= 400, request.url?.lastPathComponent == "read_job", let after = http?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init), after > 0 { throw ServerError(status: status, after: after) }
+      return (data, status)
     }
   }()
 
   // MARK: The database
 
-  /// Also used for a send in the background, so that both ways ask in the same words.
-  public func request(_ name: String, _ args: [String: JSON]) throws -> URLRequest {
+  func request(_ name: String, _ args: [String: JSON]) throws -> URLRequest {
     var args = args
+    // Every question names its shop. Only somebody who asks for a new one has none yet.
     if name != "open_guest_shop" {
       guard let session else { throw Misuse.noShop }
+      args["shop_id"] = .text(session.shopId)
       if let guest = session.guestCredential { args["guest_credential"] = .text(guest) }
     }
     return try bare(name, args)
@@ -101,13 +147,18 @@ public struct Clock {
     return request
   }
 
-  /// The body of a good answer. A refusal keeps its status and its code and nothing else.
+  /// The body of a good answer. A refusal keeps its status, its code and a word that we know, and nothing else.
   /// One that is too long is not read at all, so it says nothing: neither yes nor no.
-  nonisolated public static func body(_ data: Data, _ status: Int) throws -> Data {
-    guard data.count <= longest else { throw Unclear.answer("Too long") }
+  nonisolated static func body(_ data: Data, _ status: Int) throws -> Data {
+    guard data.count <= Contract.longest else { throw Unclear.answer("Too long") }
     if (200..<300).contains(status) { return data }
-    struct Refusal: Decodable { var code: String? }
-    throw ServerError(status: status, code: (try? JSONDecoder().decode(Refusal.self, from: data))?.code)
+    struct Code: Decodable { var code: String? }
+    struct Details: Decodable { var details: String? }
+    // Each by itself, so that details of another kind take nothing away from the code.
+    let read = JSONDecoder(), word = (try? read.decode(Details.self, from: data))?.details
+    var error = ServerError(status: status, code: (try? read.decode(Code.self, from: data))?.code, word: status == 409 ? word.flatMap(ServerError.Word.init) : nil)
+    if status == 422 { error.tooMuch = word.flatMap(ServerError.TooMuch.init) }
+    throw error
   }
 
   private func call(_ name: String, _ args: [String: JSON]) async throws -> Data {
@@ -120,9 +171,10 @@ public struct Clock {
     do { return try await send(request) } catch let error as ServerError { throw error } catch { throw ServerError(status: 0) }
   }
 
-  private func job(_ name: String, _ args: [String: JSON], _ id: String, _ kind: JobKind? = nil) async throws -> JobInSnapshot {
+  private func job(_ name: String, _ args: [String: JSON], _ id: String, _ kind: JobKind? = nil, draftId: String? = nil) async throws -> JobInSnapshot {
+    guard let shopId = session?.shopId else { throw Misuse.noShop }
     let now = generation
-    let answer = try cloudAnswer(try await call(name, args), id: id, kind: kind)
+    let answer = try cloudAnswer(try await call(name, args), id: id, shopId: shopId, kind: kind, draftId: draftId)
     // A failed wake must not put an accepted job back on the phone. A job whose first answer
     // was lost is only seen here by reading it back, and it needs the machine just as much.
     if now == generation, answer.state == .waiting { wakeQuietly(id) }
@@ -156,7 +208,7 @@ public struct Clock {
 
   /// Ends a session that this phone got and will not use. It runs out by itself when the server cannot be reached.
   public func end(_ guest: GuestShop) async {
-    guard let request = try? bare("end_guest_session", ["guest_credential": .text(guest.guestCredential)]) else { return }
+    guard let request = try? bare("end_guest_session", ["shop_id": .text(guest.shopId), "guest_credential": .text(guest.guestCredential)]) else { return }
     _ = try? await reach(request)
   }
 
@@ -166,9 +218,10 @@ public struct Clock {
     return try Contract.read(GuestShop.self, from: Self.body(data, status))
   }
 
-  /// The guest's shop ends now, not only when its time is over. It needs only the key, also when this phone is in no shop any more.
-  public func endGuestSession(_ guest: GuestShop) async throws {
-    let (data, status) = try await reach(bare("end_guest_session", ["guest_credential": .text(guest.guestCredential)]))
+  /// The phone that opened the shop closes it now, with every phone and invitation in it. A phone that joined only leaves, and the shop
+  /// goes on. It needs only the key, also when this phone is in no shop any more.
+  public func endGuest(_ guest: GuestShop, joined: Bool) async throws {
+    let (data, status) = try await reach(bare(joined ? "end_guest_session" : "end_guest_shop", ["shop_id": .text(guest.shopId), "guest_credential": .text(guest.guestCredential)]))
     _ = try Self.body(data, status)
   }
 
@@ -178,23 +231,24 @@ public struct Clock {
   public func addJob(_ job: CloudJob) async throws -> JobInSnapshot {
     try job.check()
     guard job.job.shopId == session?.shopId else { throw Misuse.wrongShop }
-    return try await self.job("add_job", Self.addArguments(job), job.job.id, job.job.kind)
+    return try await self.job("add_job", Self.addArguments(job), job.job.id, job.job.kind, draftId: job.job.draftId)
   }
-  public func readJob(_ id: String, shopId: String? = nil) async throws -> JobInSnapshot {
+  public func readJob(_ id: String, shopId: String? = nil, kind: JobKind? = nil) async throws -> JobInSnapshot {
     guard let session, shopId == nil || shopId == session.shopId else { throw Misuse.wrongShop }
-    return try await job("read_job", ["job_id": .text(id)], id)
+    return try await job("read_job", ["job_id": .text(id)], id, kind)
   }
   public func findRecords(_ formId: String, _ query: String) async throws -> [RecordRow] {
-    guard let session else { throw Misuse.noShop }
-    let rows = try Contract.read([RecordRow].self, from: try await call("find_records", ["shop_id": .text(session.shopId), "form_id": .text(formId), "query": .text(query)]))
+    let rows = try Contract.read([RecordRow].self, from: try await call("find_records", ["form_id": .text(formId), "query": .text(query)]))
     guard rows.allSatisfy({ $0.formId == formId }) else { throw Misuse.wrongForm }
     return rows
   }
   public func keepMine(_ id: String, over previous: String, rowVersion: Int, seenHash: String) async throws -> JobInSnapshot {
     try await job("keep_mine", ["request_id": .text(id), "job_id": .text(previous), "row_version": .number(Double(rowVersion)), "seen_hash": .text(seenHash)], id, .edit)
   }
-  public func previewUndo(_ target: String, head: Int) async throws -> UndoPreview {
-    let answer = try Contract.read(UndoPreview.self, from: try await call("preview_undo", ["target_job_id": .text(target), "expected_head": .number(Double(head))]))
+  /// One question. Nil = the shop has asked a machine for it, and there is none yet.
+  public func previewUndo(_ target: String, head: Int) async throws -> UndoPreview? {
+    let said = try Contract.read(PreviewAnswer.self, from: try await call("preview_undo", ["target_job_id": .text(target), "expected_head": .number(Double(head))]))
+    guard case .preview(let answer) = said else { return nil }
     guard answer.expectedHead == head, answer.targetJobId == target else { throw Misuse.wrongAnswer }
     return answer
   }
@@ -210,7 +264,7 @@ public struct Clock {
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = try Contract.write(body)
     let (data, status) = try await reach(request)
-    guard data.count <= Self.longest else { throw Unclear.answer("Too long") }
+    guard data.count <= Contract.longest else { throw Unclear.answer("Too long") }
     guard (200..<300).contains(status) || (path == "door" && [426, 503].contains(status)) else { throw ServerError(status: status) }
     return (data, status)
   }

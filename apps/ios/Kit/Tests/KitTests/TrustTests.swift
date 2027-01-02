@@ -28,6 +28,8 @@ private let invitation = "abcd-1234"
       }
     }
     var station: Station { world.station }
+    /// What the person does: they look at the other change, and then say that theirs counts.
+    func keep(_ change: Entry) async throws -> String { try await station.keepMine(change, over: try await station.theirs(change)) }
     func open(_ name: String = "Maria") async throws -> (FormModel, String) {
       try await station.openGuestShop()
       world.snapshot()
@@ -47,12 +49,24 @@ private let invitation = "abcd-1234"
     }
     /// The shop has the entry, and the app has taken in what the shop said about it. The list on the disk is empty a moment earlier, and a
     /// picture that comes in between finds no answer to ask about again.
-    func taken(_ id: String) async { await until { self.station.unanswered == 0 && self.station.answers[id] != nil } }
+    func taken(_ id: String) async { await until { self.station.unanswered == 0 && self.station.book.facts(id) != nil } }
+    /// The line says this of the entry, the shop is asked about it, and its answer proves it.
+    func proven(_ id: String, _ seq: Int = 2, version: Int = 4) async {
+      world.snapshot(seq, [good(id, version: version)])
+      await until { self.said(id) == .saved && self.station.book.receipt(id) != nil }
+      #expect(said(id) == .saved && station.book.receipt(id) != nil, "the control")
+    }
     func said(_ id: String) -> Status.Name { station.said(id).status.name }
     /// Runs the timer that waits to send again.
     func again() async {
-      await until { self.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
-      if let timer = world.timers.all.last(where: { !$0.cancelled && $0.seconds == 1 }) { timer.cancelled = true; await timer.run() }
+      await until { self.world.timers.all.contains { !$0.cancelled && $0.seconds == 0.5 } }
+      let timers = world.timers
+      timers.now += 0.5
+      // One of them can wait for an answer that another one asks for.
+      for _ in 0..<4 {
+        for timer in timers.all where !timer.cancelled && !timer.ran && timer.due <= timers.now { timer.ran = true; Task { await timer.run() } }
+        for _ in 0..<60 { await Task.yield() }
+      }
     }
     /// The answer of a machine that typed exactly this entry.
     func good(_ id: String, version: Int = 4, rev: Int = 41) -> JobInSnapshot {
@@ -60,6 +74,54 @@ private let invitation = "abcd-1234"
       job.stateVersion = version
       return job
     }
+  }
+
+  /// An ended shop sends nothing by itself, however the app comes and goes. What is in it stays for the person.
+  @Test func an_ended_shop_sends_nothing_and_keeps_its_entries() async throws {
+    let two = try Two()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    two.instead["add_job"] = { _ in throw URLError(.networkConnectionLost) }
+    let (_, id) = try await two.save()
+    await until { two.sent().count == 1 }
+    #expect(two.station.sendsLater, "the control: an open shop is asked again")
+    two.instead["door"] = { _ in (Data(), 410) }
+    await two.station.again()
+    await until { two.station.link == .ended }
+    two.instead["add_job"] = nil
+    let calls = two.world.server.calls.count
+    #expect(!two.station.sendsLater, "no wake is ordered for it")
+    for timer in two.world.timers.all where !timer.cancelled { await timer.run() }
+    await two.station.sendWaiting()
+    await two.station.sendAgain()
+    await two.station.setOffline(true)
+    await two.station.setOffline(false)
+    await two.station.look(false)
+    await two.station.look(true)
+    await until { false }
+    #expect(two.sent().count == 1)
+    #expect(two.world.server.calls.dropFirst(calls).allSatisfy { $0.path != "add_job" && $0.path != "read_job" })
+    #expect(two.station.mine.map(\.id) == [id])
+    #expect(try await two.station.outbox?.count() == 1)
+    #expect(two.station.unanswered == 1)
+  }
+
+  /// The system has started the app without a screen, and the phone does not know yet that its shop is over.
+  @Test(arguments: [401, 410]) func a_wake_for_a_shop_that_ended_is_the_last_one(_ status: Int) async throws {
+    let two = try Two()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    two.instead["add_job"] = { _ in throw URLError(.networkConnectionLost) }
+    let (_, id) = try await two.save()
+    await until { two.sent().count == 1 }
+    for name in ["door", "add_job", "read_job"] { two.instead[name] = { _ in (Data(), status) } }
+    try two.world.restart()
+    await two.station.look(false)
+    await two.station.begin()
+    await two.station.sendWaiting()
+    await until { !two.station.sendsLater }
+    #expect(!two.station.sendsLater && two.station.link == .ended)
+    #expect(two.station.mine.map(\.id) == [id] && two.station.unanswered == 1)
   }
 
   // MARK: 1. The same number never carries other words
@@ -104,6 +166,12 @@ private let invitation = "abcd-1234"
     two.world.jobs[id] = answer
     two.instead = [:]
     await two.again()
+    // A no to a question also ends the line, and that one comes back with a timer of its own.
+    if how == "a refusal" {
+      await two.again()
+      await until { two.world.server.paths.count { $0 == "door" } == 2 }
+      two.world.snapshot()
+    }
     await until { two.said(id) == .saved }
     await until { two.station.unanswered == 0 }
     #expect(two.said(id) == .saved && two.sent().count == 1 && two.station.unanswered == 0)
@@ -111,12 +179,13 @@ private let invitation = "abcd-1234"
   @Test func an_entry_that_the_shop_had_taken_is_not_called_not_typed_in_when_the_shop_ends() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
-    two.world.server.answer = { _ in (Data(), 404) }
+    two.world.server.answer = { _ in (Data(), 410) }
     two.world.sockets.last!.onClose?()
     await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
     #expect(two.station.link == .ended && two.said(id) == .unsure)
   }
-  @Test(arguments: [401, 403, 404, 410]) func a_refusal_after_a_lost_answer_does_not_say_not_typed_in_when_only_the_shop_is_gone(_ status: Int) async throws {
+  /// A 403 is a no of a shop that is there. Then its null to the number is the truth, and the entry is not in.
+  @Test(arguments: [401, 404, 410]) func a_refusal_after_a_lost_answer_does_not_say_not_typed_in_when_only_the_shop_is_gone(_ status: Int) async throws {
     let two = try Two()
     var times = 0
     two.instead["add_job"] = { _ in
@@ -125,11 +194,11 @@ private let invitation = "abcd-1234"
       return (Data("{}".utf8), status)
     }
     let (_, id) = try await two.open()
-    await until { times == 1 && two.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
+    await until { times == 1 && two.world.timers.all.contains { !$0.cancelled && $0.seconds == 0.5 } }
     // First it is asked about, and the shop does not know the number. Then it goes out again.
     await two.again()
-    await until { two.world.timers.all.contains { !$0.cancelled && $0.seconds == 2 } }
-    if let timer = two.world.timers.all.last(where: { !$0.cancelled && $0.seconds == 2 }) { timer.cancelled = true; await timer.run() }
+    await until { two.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
+    if let timer = two.world.timers.all.last(where: { !$0.cancelled && $0.seconds == 1 }) { timer.cancelled = true; await timer.run() }
     await until { times == 2 }
     try await Task.sleep(for: .milliseconds(20))
     #expect(times == 2 && two.said(id) != .dropped)
@@ -142,7 +211,13 @@ private let invitation = "abcd-1234"
     await two.taken(id)
     let old = two.good(id), gate = Gate()
     two.world.say(.job(.init(headRev: 41, job: old)), 2)
-    two.instead["read_job"] = { _ in await gate.wait(); return (json(old), 200) }
+    var times = 0
+    two.instead["read_job"] = { call in
+      times += 1
+      if times > 1 { return try await two.usual(call) }
+      await gate.wait()
+      return (json(old), 200)
+    }
     let read = Task { try await two.station.read(id) }
     await until { two.world.server.paths.contains("read_job") }
     var undone = old
@@ -172,7 +247,7 @@ private let invitation = "abcd-1234"
     _ = try? await read.value
     #expect(two.said(id) == .undone)
   }
-  @Test func the_version_in_an_answer_stays_known_when_the_second_question_gets_lost() async throws {
+  @Test func an_answer_older_than_a_picture_leaves_only_its_version_when_the_second_question_gets_lost() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
     let saved = two.good(id), gate = Gate()
@@ -189,9 +264,10 @@ private let invitation = "abcd-1234"
     gate.release()
     _ = try? await read.value
     #expect(times >= 2 && two.said(id) != .saved, "it may be about the time before")
-    #expect(two.station.mine[0].last?.stateVersion == saved.stateVersion)
-    await until { (try? await two.station.storage.mine().first?.last?.stateVersion) == saved.stateVersion }
-    #expect(try await two.station.storage.mine()[0].last?.stateVersion == saved.stateVersion)
+    #expect(two.station.mine[0].facts?.version == saved.stateVersion && two.station.mine[0].last?.state != .saved)
+    for _ in 0..<5 { _ = await two.station.draft() }
+    let kept = try await two.station.storage.mine()[0]
+    #expect(kept.facts?.version == saved.stateVersion && kept.last?.state != .saved)
   }
   @Test func an_answer_that_comes_after_the_line_was_opened_again_leaves_its_version() async throws {
     let two = try Two(), gate = Gate()
@@ -215,12 +291,15 @@ private let invitation = "abcd-1234"
     await until { two.station.unanswered == 0 }
     // On the disk already, and not yet in the list in memory.
     var entry = two.station.mine[0]
-    (entry.id, entry.last, entry.lastAt) = (newNumber(), nil, nil)
+    (entry.id, entry.facts) = (newNumber(), nil)
     try await two.station.storage.remember(entry, life: 0)
     let typing = JobInSnapshot(id: entry.id, kind: .add, state: .typing, stateVersion: 3)
     two.world.say(.job(.init(headRev: 41, job: typing)), 2)
+    // After each write of an entry the app reads the list again. So does a note on another one.
+    try await two.station.note(.missing, on: two.station.mine[0].id)
     await until { two.station.mine.first { $0.id == entry.id }?.last?.stateVersion == 3 }
     #expect(two.station.mine.first { $0.id == entry.id }?.last?.stateVersion == 3)
+    await until { (try? await two.station.storage.mine().first { $0.id == entry.id }?.last?.stateVersion) == 3 }
     #expect(try await two.station.storage.mine().first { $0.id == entry.id }?.last?.stateVersion == 3)
   }
   @Test func an_answer_from_before_the_book_changed_is_asked_again_also_when_nothing_was_known() async throws {
@@ -231,7 +310,8 @@ private let invitation = "abcd-1234"
     two.instead["read_job"] = { _ in asked = true; return (Data("null".utf8), 200) }
     two.world.say(.snapshot(.init(headRev: 42, eventNo: 200, power: .on, paused: false, jobs: [])), 2)
     await until { asked }
-    #expect(asked && two.station.answers.isEmpty)
+    await until { two.said(id) == .unsure }
+    #expect(asked && two.said(id) == .unsure, "the shop had it once")
     let old = two.good(id), gate = Gate()
     var undone = old, times = 0
     (undone.state, undone.stateVersion, undone.receipt) = (.undone, 5, nil)
@@ -305,6 +385,7 @@ private let invitation = "abcd-1234"
     var last = good
     last.stateVersion = 100
     two.world.snapshot(seq + 1, [last])
+    await until { two.said(id) == .saved }
     #expect(two.said(id) == .saved, "the control")
   }
 
@@ -314,9 +395,10 @@ private let invitation = "abcd-1234"
     let two = try Two(), world = two.world, form = FormModel(two.station, reader: Reader(order: .dmy))
     two.instead["add_job"] = { _ in (Data(#"{"code":"23505"}"#.utf8), 400) }
     try await two.station.openGuestShop()
+    world.snapshot()
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: world.station.shop!.shopId))
+    form.open(Found(row: row, shopId: world.station.shop!.shopId, turn: world.station.turn, rights: world.station.book.rights))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
     await form.save()
     let first = try #require(form.shown)
@@ -379,8 +461,11 @@ private let invitation = "abcd-1234"
       guard case .object(let body) = call.body, case .text(let number)? = body["request_id"] else { return (Data(), 400) }
       return (json(JobInSnapshot(id: number, kind: .undo, state: .set_aside, stateVersion: 1, queuePosition: nil, reason: nil, receipt: nil)), 200)
     }
-    let preview = UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
-    await form.undo(preview)
+    two.world.say(.job(.init(headRev: 42, job: two.good(id, rev: 42))), 2)
+    await until { two.said(id) == .saved }
+    two.instead["preview_undo"] = { _ in (json(two.world.preview(id)), 200) }
+    await form.askUndo()
+    await form.undo(try #require(form.preview))
     let back = try #require(form.entry)
     #expect(back.kind == .undo)
     await form.tryAgain()
@@ -392,13 +477,14 @@ private let invitation = "abcd-1234"
   @Test func a_second_tap_on_undo_or_keep_mine_after_a_lost_answer_uses_the_same_number() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
+    await two.proven(id)
     var numbers: [String] = []
     let lost: @MainActor (FakeServer.Call) async throws -> (Data, Int) = { call in
       if case .object(let body) = call.body, case .text(let number)? = body["request_id"] { numbers.append(number) }
       throw URLError(.timedOut)
     }
     (two.instead["request_undo"], two.instead["keep_mine"]) = (lost, lost)
-    let preview = UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
+    let preview = two.world.preview(id)
     let entry = two.station.mine[0]
     for _ in 0..<2 { _ = try? await two.station.undo(preview, of: entry) }
     #expect(numbers.count == 2 && Set(numbers).count == 1)
@@ -409,8 +495,8 @@ private let invitation = "abcd-1234"
     let rows = [row]
     two.instead["find_records"] = { _ in (json(rows), 200) }
     var change = entry
-    (change.kind, change.row) = (.edit, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
-    for _ in 0..<2 { _ = try? await two.station.keepMine(change) }
+    (change.kind, change.record, change.row) = (.edit, row, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
+    for _ in 0..<2 { _ = try? await two.keep(change) }
     #expect(numbers.count == 2 && Set(numbers).count == 1)
   }
   @Test func a_change_of_a_record_never_goes_to_another_shop() async throws {
@@ -420,8 +506,9 @@ private let invitation = "abcd-1234"
     let form = FormModel(two.station, reader: Reader(order: .dmy))
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: two.world.guest.shopId))
+    form.open(Found(row: row, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
+    #expect(form.row == row, "the control")
     try await two.station.join(invitation)
     await form.save()
     try await Task.sleep(for: .milliseconds(20))
@@ -434,10 +521,10 @@ private let invitation = "abcd-1234"
     let form = FormModel(two.station, reader: Reader(order: .dmy))
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: two.world.guest.shopId))
+    form.open(Found(row: row, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
     let usual = two.world.server.answer
-    two.world.server.answer = { _ in (Data(), 404) }
+    two.world.server.answer = { _ in (Data(), 410) }
     two.world.sockets.last!.onClose?()
     await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
     #expect(two.station.link == .ended)
@@ -456,8 +543,8 @@ private let invitation = "abcd-1234"
       let text = line.replacing(/"seq":[0-9]+/, with: "\"seq\":" + seq)
       return (try? Contract.read(LiveEvent.self, from: Data(text.utf8))) != nil
     }
-    for number in ["1", "4.0", "4e2", "9007199254740991"] { #expect(takes(seq: number), "\(number)") }
-    for number in ["-1", "4.5", "9007199254740992", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999"] { #expect(!takes(seq: number), "\(number)") }
+    for number in ["1", "2147483647"] { #expect(takes(seq: number), "\(number)") }
+    for number in ["-1", "4.0", "4e2", "4.5", "2147483648", "9007199254740991", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999"] { #expect(!takes(seq: number), "\(number)") }
     for time in ["2027-01-08T20:15:00Z", "2027-01-08T20:15:00.5Z", "2027-01-08T20:15:00.123Z", "2027-01-08T20:15:00.123456Z", "2028-02-29T23:59:59.123456789Z"] { #expect(moment(time) != nil, "\(time)") }
     for time in ["2027-01-08T20:15Z", "2027-01-08T20:15:00.0123456789Z", "2027-02-29T20:15:00Z", "2027-13-08T20:15:00Z", "2027-01-08T24:00:00Z", "2027-01-08T20:60:00Z", "2027-01-08T20:15:60Z",
                  "2027-01-08T20:15:00", "2027-01-08T20:15:00+00:00", "2027-01-08t20:15:00z", "2027-01-08 20:15:00Z", " 2027-01-08T20:15:00Z", "2027-1-8T20:15:00Z", "+12027-01-08T20:15:00Z", "2027-01-08T20:15:00.Z", "2027-01-08T20:15:00,5Z", ""] {
@@ -467,7 +554,7 @@ private let invitation = "abcd-1234"
   @Test func a_place_in_the_line_near_the_largest_number_is_refused_and_does_not_crash() throws {
     var job = try #require(Recorded.snapshot.shot.jobs.first { $0.state == .waiting })
     job.queuePosition = 9_007_199_254_740_992
-    #expect(throws: (any Error).self) { try cloudAnswer(json(job), id: job.id) }
+    #expect(throws: (any Error).self) { try cloudAnswer(json(job, shop: Recorded.shopId), id: job.id, shopId: Recorded.shopId) }
   }
   @Test func an_answer_over_one_megabyte_is_thrown_away_unread_and_says_nothing_about_the_entry() async throws {
     let two = try Two(), long = Data(repeating: 32, count: 2_000_000) + Data("null".utf8)
@@ -479,7 +566,10 @@ private let invitation = "abcd-1234"
     #expect(two.station.failed.isEmpty && two.said(id) != .dropped)
     let before = two.station.page
     two.world.sockets.last!.onMessage?(String(repeating: " ", count: 2_000_000) + String(decoding: json(LiveEvent(shopId: two.world.guest.shopId, fence: 7, seq: 2, body: .snapshot(.init(headRev: 41, eventNo: 300, power: .on, paused: false, jobs: [])))), as: UTF8.self))
-    #expect(two.station.page == before)
+    // Nothing of it is believed. And nobody knows what it said, so a new picture is asked for.
+    var asks = before
+    asks?.needSnapshot = true
+    #expect(before?.needSnapshot == false && two.station.page == asks && two.said(id) != .dropped)
   }
 
   @Test func an_entry_that_did_not_reach_the_shop_stays_in_the_list_however_many_come_after() async throws {
@@ -500,7 +590,8 @@ private let invitation = "abcd-1234"
   @Test func an_entry_that_is_saved_is_not_said_to_wait_while_another_one_waits() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id)])
+    await two.proven(id)
+    await until { two.said(id) == .saved }
     #expect(two.said(id) == .saved)
     await until { (try? await two.station.storage.mine().first?.last?.state) == .saved }
     await two.station.setOffline(true)
@@ -510,13 +601,42 @@ private let invitation = "abcd-1234"
     await two.station.begin()
     #expect(two.said(other) == .waiting_on_phone && two.said(id) != .waiting_on_phone && two.station.said(id).known?.state == .saved)
   }
+  /// The network can stay away for hours, and a button may not wait for it.
+  @Test(arguments: [false, true]) func a_tap_without_a_network_ends_at_once(_ before: Bool) async throws {
+    let two = try Two(), (form, id) = try await two.open()
+    await two.taken(id)
+    var open = two.good(id)
+    (open.state, open.receipt) = (.unsure, nil)
+    two.world.snapshot(2, [open])
+    await until { two.said(id) == .unsure }
+    await form.show(id)
+    let gate = Gate()
+    var asked = false, over = false
+    two.instead["read_job"] = { _ in
+      asked = true
+      await gate.wait()
+      throw URLError(.notConnectedToInternet)
+    }
+    if before { await two.station.setOffline(true) }
+    Task {
+      await form.ask()
+      over = true
+    }
+    if !before {
+      await until { asked }
+      await two.station.setOffline(true)
+    }
+    await until { over }
+    #expect(over && form.trouble == .failed && two.said(id) == .unsure)
+    gate.release()
+  }
   @Test func when_the_shop_ends_what_went_out_is_unknown_and_what_never_went_out_was_not_typed() async throws {
     let two = try Two()
     two.instead["add_job"] = { _ in throw URLError(.timedOut) }
     let (_, first) = try await two.open()
     await until { !two.sent().isEmpty }
     let (_, second) = try await two.save("Jose")
-    two.world.server.answer = { _ in (Data(), 404) }
+    two.world.server.answer = { _ in (Data(), 410) }
     two.world.sockets.last!.onClose?()
     await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
     await until { two.said(first) == .unsure }
@@ -530,6 +650,7 @@ private let invitation = "abcd-1234"
     bad.receipt!.fields[0].found = "SOMETHING ELSE"
     bad.stateVersion = 3
     two.world.snapshot(2, [bad])
+    await until { two.said(id) == .unsure }
     #expect(two.said(id) == .unsure && two.station.said(id).asks)
     two.world.jobs[id] = good
     await form.ask()
@@ -538,17 +659,26 @@ private let invitation = "abcd-1234"
   @Test func a_clear_no_to_an_undo_leaves_nothing_behind() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
+    await two.proven(id)
     two.instead["request_undo"] = { _ in (Data("{\"code\":\"P0001\"}".utf8), 409) }
-    let preview = UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
+    let preview = two.world.preview(id)
     await #expect(throws: ServerError.self) { try await two.station.undo(preview, of: two.station.mine[0]) }
     #expect(two.station.mine.map(\.id) == [id])
   }
-  @Test(arguments: [401, 403, 404, 410]) func delete_everything_works_when_the_shop_is_over(_ status: Int) async throws {
+  @Test(arguments: [401, 410]) func delete_everything_works_when_the_shop_is_over(_ status: Int) async throws {
     let two = try Two()
     _ = try await two.open("PRIVATE NAME")
-    two.instead["end_guest_session"] = { _ in (Data("{}".utf8), status) }
+    two.instead["end_guest_shop"] = { _ in (Data("{}".utf8), status) }
     try await two.station.deleteEverything()
     #expect(two.station.mine.isEmpty && two.station.shop == nil && !two.world.onDisk("PRIVATE NAME"))
+  }
+  /// No other number says that the shop is gone, so the app does not say it either.
+  @Test(arguments: [403, 404, 429, 503]) func delete_everything_claims_nothing_when_the_shop_did_not_say_that_it_is_over(_ status: Int) async throws {
+    let two = try Two()
+    _ = try await two.open("PRIVATE NAME")
+    two.instead["end_guest_shop"] = { _ in (Data("{}".utf8), status) }
+    await #expect(throws: (any Error).self) { try await two.station.deleteEverything() }
+    #expect(two.station.mine.count == 1 && two.station.shop != nil)
   }
   @Test(arguments: ["the end of the shop", "the line", "an entry", "no key"]) func delete_everything_works_whatever_is_stored(_ what: String) async throws {
     let two = try Two()
@@ -594,7 +724,7 @@ private let invitation = "abcd-1234"
   @Test(arguments: Way.allCases) func stopped_after_any_write_nothing_is_lost_doubled_or_sent_elsewhere(_ way: Way) async throws {
     let two = try Two(), world = two.world, stops = Stops(world.folder)
     func start(_ folder: URL, _ keeper: any ShopKeeping) throws -> Station {
-      Station(storage: try Storage(folder.appending(path: "line.db")), backend: Backend(BackendTests.there, later: world.timers.later, send: world.server.send), keeper: keeper,
+      Station(storage: try Storage(folder.appending(path: "line-3.db")), backend: Backend(BackendTests.there, later: world.timers.later, send: world.server.send), keeper: keeper,
               device: Device(folder.appending(path: "device")), clock: world.timers.clock, connect: { world.sockets.append(FakeSocket($0)); return world.sockets.last! })
     }
     world.station = try start(world.folder, Watched(stops))

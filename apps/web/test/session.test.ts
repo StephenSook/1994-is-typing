@@ -102,7 +102,7 @@ it('a full browser does not say that it joined', () => {
   expect([s.lasting, openSession(() => { throw Error('no'); }).lasting]).toEqual([true, false]);
 });
 
-it.each(['mine', 'waiting'])('what stays behind is left behind also when there was no room to write that on it: %s', (list) => {
+it.each(['mine', 'waiting'])('a browser that has no room to write down what stays behind stays in its shop, and nothing is changed: %s', (list) => {
   const kept = new Map<string, string>();
   let full = false;
   const session = openSession(() => storeOn(kept, { setItem: (n, v) => { if (full && n.startsWith(`1994:${list}`) && v.includes('left')) throw Error('full'); kept.set(n, v); } }));
@@ -111,7 +111,12 @@ it.each(['mine', 'waiting'])('what stays behind is left behind also when there w
   const entry = { id: '1', kind: 'add' as const, formId: 'customer', formVersion: 1, values: { name: 'Ann' }, send: { name: 'ANN' } };
   session.remember(entry);
   session.wait(entry);
+  const before = new Map(kept);
   full = true;
+  expect(session.join(shop('b'))).toBe(false);
+  expect(kept).toEqual(before);
+  // There is room again, so now it goes, and each entry says where it was written.
+  full = false;
   expect(session.join(shop('b'))).toBe(true);
   for (const s of [session, openSession(() => storeOn(kept))]) {
     expect([s.shop()?.shopId, s.joined(), s.toGo('b')]).toEqual(['b', 'b', 0]);
@@ -119,12 +124,14 @@ it.each(['mine', 'waiting'])('what stays behind is left behind also when there w
   }
 });
 
-it('remembers only the last jobs, the newest first', () => {
+it('remembers only the last jobs, the newest first, and each one that is not surely over', () => {
   const s = openSession(box);
-  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true });
-  s.remember({ ...entry('18'), taken: true });
+  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true }, () => true);
+  s.remember({ ...entry('18'), taken: true }, () => true);
   expect(s.mine()).toHaveLength(12);
   expect(s.mine().slice(0, 3).map((e) => e.id)).toEqual(['18', '19', '17']);
+  for (let i = 20; i < 40; i++) s.remember({ ...entry(String(i)), taken: true }, (e) => e.id !== '20');
+  expect(s.mine().map((e) => e.id).slice(-2)).toEqual(['28', '20']);
 });
 
 it('an entry that no shop has never falls out of the list, and is counted once', () => {
@@ -132,7 +139,7 @@ it('an entry that no shop has never falls out of the list, and is counted once',
   s.remember(entry('first'));
   s.wait(entry('first'));
   s.remember({ ...entry('example'), sample: true });
-  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true });
+  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true }, () => true);
   expect(s.mine().at(-1)!.id).toBe('first');
   expect(s.unsent()).toEqual({ never: 1, unknown: 0, refused: 0 });
 });

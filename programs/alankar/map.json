@@ -71,7 +71,7 @@
       "column": "DEPT",
       "required": false,
       "maxBytes": 15,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -85,7 +85,7 @@
       "column": "NAME",
       "required": true,
       "maxBytes": 40,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -141,7 +141,7 @@
       "column": "PLACE",
       "required": false,
       "maxBytes": 20,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -155,7 +155,7 @@
       "column": "CITY",
       "required": false,
       "maxBytes": 15,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -216,7 +216,7 @@
       "column": "DESC",
       "required": false,
       "maxBytes": 10,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     }
   ],
@@ -225,13 +225,7 @@
       "press": {
         "key": "Right"
       },
-      "waitFor": "[Save]",
-      "line": {
-        "row": 14,
-        "col": 22,
-        "width": 39,
-        "text": "[Change it] [Save] [Cancel]"
-      }
+      "waitFor": "[Save]"
     },
     {
       "press": {

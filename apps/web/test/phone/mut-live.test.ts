@@ -49,7 +49,7 @@ it('a retired socket cannot change a fresh picture or renew the new socket', asy
   const { client, sockets, timers } = await connect(end - 90000);
   try {
     sockets[0]!.hear(snapshot);
-    const heartbeat = timers.find(t => t.ms === 20000)!;
+    const heartbeat = timers.find(t => t.ms === 10000)!;
     const renew = timers.find(t => t.ms === 60000)!;
     await renew.run();
     sockets[1]!.hear(snapshot);
@@ -75,6 +75,22 @@ it('a failed door call is retried so the phone can get a fresh picture', async (
   try {
     await timers[0]!.run();
     sockets[0]!.hear(snapshot);
+    expect(client.page.needSnapshot).toBe(false);
+  } finally { client.close(); }
+});
+
+it('a picture of an older book is thrown away, a new one is asked for at once, and when that one is old too a new line opens', async () => {
+  const { client, sockets, timers } = await connect(end - 90000, { ...initial(add.shopId), headRev: snapshot.headRev + 1 });
+  const asked = () => sockets[0]!.send.mock.calls.filter(([said]) => said === JSON.stringify({ t: 'need_snapshot' })).length;
+  try {
+    sockets[0]!.hear(snapshot);
+    expect([client.page.needSnapshot, asked()]).toEqual([true, 1]);
+    sockets[0]!.hear({ ...snapshot, seq: 2 });
+    expect([client.page.needSnapshot, asked()]).toEqual([true, 1]);
+    await timers.filter(t => t.ms === 8000).at(-1)!.run();
+    await timers.at(-1)!.run();
+    expect(sockets).toHaveLength(2);
+    sockets[1]!.hear({ ...snapshot, headRev: snapshot.headRev + 1 });
     expect(client.page.needSnapshot).toBe(false);
   } finally { client.close(); }
 });

@@ -15,8 +15,8 @@ import Testing
 
   /// The number of files on the disk, so that an empty walk can never pass.
   @Test func every_file_and_every_schema_is_walked() throws {
-    #expect(Recorded.good.count >= 96)
-    #expect(Recorded.bad.count >= 35)
+    #expect(Recorded.good.count >= 130)
+    #expect(Recorded.bad.count >= 100)
     #expect(Set(Recorded.good.map(\.schema)) == Set(Schemas.all.keys))
     let source = try String(contentsOf: Recorded.repo.appending(path: "packages/contract/src/index.ts"), encoding: .utf8)
     let list = try #require(source.firstMatch(of: /SCHEMAS = \{([^}]*)\}/)).1
@@ -32,7 +32,8 @@ import Testing
       tried += 1
       #expect(throws: (any Error).self) { try read(Contract.write(changed)) }
     }
-    #expect(tried >= 1)
+    // A `null` has no place for a key.
+    #expect(tried >= 1 || example.value == .null)
   }
 
   /// Free lists such as values take any key, so they are left alone.
@@ -47,6 +48,58 @@ import Testing
       return list.indices.flatMap { i in variants(list[i], free: false).map { var copy = list; copy[i] = $0; return .list(copy) } }
     default: return []
     }
+  }
+
+  /// The odd cases of packages/contract/recorded/odd.json. TypeScript, Rust and Kotlin run the same list.
+  struct Odd: Decodable, Sendable, CustomTestStringConvertible {
+    var name: String, schema: String, from: String, good: Bool, set: [String: JSON]?, drop: [String]?
+    var testDescription: String { name }
+    struct File: Decodable { var cases: [Odd] }
+    static let all = try! JSONDecoder().decode(File.self, from: Data(contentsOf: Recorded.root.appending(path: "odd.json"))).cases
+
+    private static func change(_ at: JSON?, _ path: ArraySlice<String>, _ next: JSON?) -> JSON? {
+      guard let key = path.first else { return next }
+      switch at {
+      case .object(var box): box[key] = change(box[key], path.dropFirst(), next); return .object(box)
+      case .list(var list): list[Int(key)!] = change(list[Int(key)!], path.dropFirst(), next)!; return .list(list)
+      default: fatalError("no place \(path)")
+      }
+    }
+    /// {"repeat": x, "times": n} is x written n times, at any depth.
+    private static func whole(_ v: JSON) -> JSON {
+      switch v {
+      case .object(let box):
+        if case .text(let one)? = box["repeat"], case .number(let times)? = box["times"] { return .text(String(repeating: one, count: Int(times))) }
+        return .object(box.mapValues(whole))
+      case .list(let list): return .list(list.map(whole))
+      default: return v
+      }
+    }
+    var value: JSON {
+      var value: JSON? = Recorded.value(String(from.dropLast(5)))
+      for path in drop ?? [] { value = Self.change(value, path.split(separator: ".").map(String.init)[...], nil) }
+      for (path, v) in set ?? [:] { value = Self.change(value, path.split(separator: ".").map(String.init)[...], Self.whole(v)) }
+      return value!
+    }
+  }
+  @Test func the_list_of_odd_cases_is_whole() {
+    #expect(Odd.all.count >= 436)
+    #expect(Odd.all.allSatisfy { Schemas.all[$0.schema] != nil })
+  }
+  @Test(arguments: Odd.all) func every_odd_case_gets_the_answer_that_stands_in_the_file(_ odd: Odd) throws {
+    let read = try #require(Schemas.all[odd.schema]), data = try Contract.write(odd.value)
+    #expect(((try? read(data)) != nil) == odd.good)
+  }
+
+  /// The times that all clients share. A new one in the file has to come into this app too.
+  @Test func the_times_are_those_of_the_file() throws {
+    let file = Recorded.repo.appending(path: "packages/contract/clocks.json")
+    #expect(try JSONDecoder().decode([String: Double].self, from: Data(contentsOf: file)) == [
+      "hereEvery": Times.hereEvery, "lostAfter": Times.lostAfter, "askTheRightAfter": Times.askTheRightAfter, "hideValuesAfter": Times.hideValuesAfter,
+      "questionLimit": Times.questionLimit, "pictureLimit": Times.pictureLimit, "askOpenEntriesEvery": Times.askOpenEntriesEvery,
+      "firstWait": Times.firstWait, "longestWait": Times.longestWait,
+    ])
+    #expect((1...9).map { Times.wait(after: $0) } == [0.5, 1, 2, 4, 8, 16, 30, 30, 30])
   }
 
   @Test func null_is_not_the_same_as_missing() throws {

@@ -3,24 +3,27 @@ import type { ReceiptView, UndoPreview } from '@1994/contract';
 import { act, screen as page } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
-import { NoPreview } from '../../src/app/preview';
+import { Refused } from '../../src/app/preview';
 import { receiptFor } from '../../src/draft-assets/recorded';
 import { ID, mine, openPage } from './open-page';
-import { table, waitingJob } from './real-line';
+import { ofChange, table, waitingJob } from './real-line';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const later = <T,>() => { let done!: (v: T) => void; let fail!: (e: Error) => void; const promise = new Promise<T>((a, b) => { done = a; fail = b; }); return { promise, done, fail }; };
 const preview: UndoPreview = {
   previewId: crypto.randomUUID(), targetJobId: ID, expectedHead: 8, laterJobs: 0, endsAt: '2099-01-01T00:00:00Z',
-  gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '923', before: null, after: { name: 'SAMPLE, MARIA' }, beforeBytes: null, afterBytes: null }],
+  gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '901', before: { name: 'SAMPLE, MARIA' }, after: null, beforeBytes: null, afterBytes: null }],
 };
-const saved = (kind: 'add' | 'edit' = 'add') => ({ ...waitingJob({ id: ID, kind }), state: 'saved' as const, stateVersion: 4, queuePosition: undefined, receipt: { ...receiptFor(ID, mine().send), ...(kind === 'edit' && { kind, rowsBefore: 23, rowsAfter: 23 }), rev: 8 } as ReceiptView });
+const saved = (kind: 'add' | 'edit' = 'add') => ({ ...waitingJob({ id: ID, kind }), state: 'saved' as const, stateVersion: 4, queuePosition: undefined, receipt: { ...(kind === 'edit' ? ofChange(receiptFor(ID, mine().send), mine().send) : receiptFor(ID, mine().send)), rev: 8 } as ReceiptView });
+const SHOP = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
 const button = (name: string) => page.getByRole('button', { name });
 
+const FIRST = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03';
 async function open(kind: 'add' | 'edit' = 'add') {
   const asked: { signal: AbortSignal; wait: ReturnType<typeof later<UndoPreview>> }[] = [];
   const previewUndo = vi.fn((_: string, signal: AbortSignal) => { const wait = later<UndoPreview>(); asked.push({ signal, wait }); return wait.promise; });
-  const all = await openPage({ entries: [mine(undefined, { kind, shopId: '1994', taken: true, ...(kind === 'edit' && { row: { key: '900', rowVersion: 1, seenHash: 'a'.repeat(64) } }) })], line: { previewUndo: previewUndo as never } });
+  const all = await openPage({ entries: [mine(undefined, { kind, shopId: SHOP, taken: true, ...(kind === 'edit' && { row: { key: '901', rowVersion: 1, seenHash: 'a'.repeat(64) } }) })], line: { previewUndo: previewUndo as never } });
   await user.click(document.querySelector<HTMLElement>('.last button')!);
   await all.hear(table([saved(kind)], 8) as never);
   return { ...all, asked, previewUndo };
@@ -74,8 +77,8 @@ it('Keep it ends the wait, and a preview that comes later is thrown away', async
 it.each([['undoSlow', 'Not ready yet. Nothing was changed.'], ['undoCannot', 'This entry cannot be undone.']] as const)('%s is said in words, and the keyboard goes on', async (says, words) => {
   const { asked } = await open();
   await user.click(button('Undo'));
-  await act(async () => { asked[0]!.wait.fail(new NoPreview(says)); });
-  expect(page.getByRole('alert').textContent).toBe(words);
+  await act(async () => { asked[0]!.wait.fail(new Refused(says)); });
+  expect(document.querySelector('.ph-foot > .ph-note')!.textContent).toBe(words);
   expect(page.queryByRole('button', { name: 'Keep it' })).toBeNull();
   expect(document.activeElement).toBe(button('Undo'));
 });
@@ -93,7 +96,7 @@ it('a machine that starts for the preview does not end the wait for it', async (
   const { asked, hear, store } = await open();
   await user.click(button('Undo'));
   await act(async () => { store.set({ phone: { ...store.get().phone, machine: 'starting' } }); });
-  expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('machine_starting');
+  expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('saved');
   expect(asked[0]!.signal.aborted).toBe(false);
   await act(async () => { store.set({ phone: { ...store.get().phone, machine: undefined } }); });
   await act(async () => { asked[0]!.wait.done(preview); });
@@ -107,8 +110,8 @@ it('a machine that starts for the preview does not end the wait for it', async (
 });
 
 it('an undo that worked says Undone, in the list and when it is opened, and never Saved', async () => {
-  const { hear } = await openPage({ entries: [mine({}, { kind: 'undo', of: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03', shopId: '1994', taken: true })] });
-  const receipt = { ...receiptFor(ID, {}), kind: 'undo' as const, rowsBefore: 23, rowsAfter: 22, rev: 8 } as ReceiptView;
+  const { hear } = await openPage({ entries: [mine({}, { kind: 'undo', of: FIRST, goneRow: '23', shopId: SHOP, taken: true })] });
+  const receipt = { ...receiptFor(ID, {}), kind: 'undo' as const, fields: [], changedRowKey: undefined, targetJobId: FIRST, goneRowKey: '23', laterJobsSame: true, rowsBefore: 23, rowsAfter: 22, rev: 8 } as ReceiptView;
   await hear(table([{ ...waitingJob({ id: ID, kind: 'undo' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt }], 8) as never);
   const row = document.querySelector<HTMLElement>('.last button')!;
   expect(row).toRead(/This entry was undone/);
@@ -130,12 +133,12 @@ it('a book that goes on ends the preview at once, and a new one is asked for', a
   expect(asked).toHaveLength(2);
   expect(document.activeElement).toBe(button('Keep it'));
   await act(async () => { asked[1]!.wait.done({ ...preview, expectedHead: 9 }); });
-  await user.click(button('Undo'));
+  await user.click(await ripe('Undo'));
   expect(line.undo.mock.calls.map(([p]) => (p as UndoPreview).expectedHead)).toEqual([9]);
 });
 
 it('an undo that somebody else was faster than offers nothing that it cannot do', async () => {
-  const { hear } = await openPage({ entries: [mine({}, { kind: 'undo', of: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03', shopId: '1994', taken: true })] });
+  const { hear } = await openPage({ entries: [mine({}, { kind: 'undo', of: FIRST, goneRow: '23', shopId: SHOP, taken: true })] });
   await hear(table([{ ...waitingJob({ id: ID, kind: 'undo' }), state: 'conflict', stateVersion: 4, queuePosition: undefined }], 8) as never);
   await user.click(document.querySelector<HTMLElement>('.last button')!);
   expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('conflict');
@@ -149,7 +152,7 @@ it('the keyboard stays where it is while an undo is on its way, and goes to the 
   line.undo.mockImplementation(() => gone.promise);
   await user.click(button('Undo'));
   await act(async () => { asked[0]!.wait.done(preview); });
-  button('Undo').focus();
+  (await ripe('Undo')).focus();
   await user.keyboard('{Enter}');
   expect(document.activeElement).toBe(button('Undo'));
   // A second Enter asks for nothing.
@@ -160,4 +163,23 @@ it('the keyboard stays where it is while an undo is on its way, and goes to the 
   await hear(table([{ ...saved(), state: 'undone', stateVersion: 5 }], 9) as never);
   expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('undone');
   expect(document.activeElement).toBe(document.querySelector('.ph-foot'));
+});
+
+it('a yes to a preview that is over: the next one is asked for and shown, once for each yes, and nobody waits for it after the phone went away', async () => {
+  const { asked, line, unmount } = await open();
+  const answers: ReturnType<typeof later<boolean>>[] = [];
+  line.undo.mockImplementation(() => { const wait = later<boolean>(); answers.push(wait); return wait.promise; });
+  const yes = async () => user.click(await ripe('Undo'));
+  await user.click(button('Undo'));
+  await act(async () => { asked[0]!.wait.done(preview); });
+  await yes();
+  await act(async () => { answers[0]!.done(false); });
+  expect(asked).toHaveLength(2);
+  expect(document.querySelector('.undo-say')!.textContent).toBe('This takes a moment.');
+  await act(async () => { asked[1]!.wait.done({ ...preview, previewId: crypto.randomUUID(), gone: [{ ...preview.gone[0]!, before: { name: 'SAMPLE, EVA' } }] }); });
+  expect(page.getByRole('group', { name: 'Undo this entry?' }).textContent).toContain('SAMPLE, EVA');
+  await yes();
+  unmount();
+  await act(async () => { answers[1]!.done(false); });
+  expect(asked).toHaveLength(2);
 });

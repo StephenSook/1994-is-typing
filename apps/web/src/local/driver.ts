@@ -21,11 +21,14 @@ export interface Plan {
   /** Milliseconds between two letters. */
   pace: number;
 }
-export type Tell = (step: { key: string; phase: 'started' | 'matched' | 'failed' } | { step: 'checking' }) => void;
+/** starting: the program stands at its menu with its files closed, and nothing of this entry was typed yet. checking: the save key is pressed. */
+export type Step = { key: string; phase: 'started' | 'matched' | 'failed' } | { step: 'starting' } | { step: 'checking' };
+export type Tell = (step: Step) => void;
 
-/** refused: the old program would not take it. stopped: the screen was not what it must be, so nothing more was typed. */
+/** refused: the old program would not take it. stopped: the screen was not what it must be, so nothing more was typed.
+ *  touched: the disk was not as it was given any more before our first key, so nothing was typed at all. */
 export class Stop extends Error {
-  constructor(readonly how: 'refused' | 'stopped', readonly reason: string) { super(`${how}: ${reason}`); }
+  constructor(readonly how: 'refused' | 'stopped' | 'touched', readonly reason: string) { super(`${how}: ${reason}`); }
 }
 
 const ENTER = [13, 0x1c] as const;
@@ -91,10 +94,12 @@ export const onMenu = (f: Frame) => f.mode === 3 && f.cursor[0] === 4 && f.curso
   && line(f, 4)[2] === 32 && line(f, 4)[3] === 77 && line(f, 10).every((b) => b === 32);
 export const menu = (pc: Pc) => until(pc, onMenu, 'no menu');
 
-/** From a record that stands open back to the menu. R goes back to the number, and Escape leaves the form. */
+/** From a record that stands open, or from the question about a new number, back to the menu. R and N go back to the number, and Escape leaves the form. */
 async function home(pc: Pc) {
-  if (!has(line(pc.frame(), 23), WORDS.known)) return;
-  await press(pc, 82); // R
+  const asks = line(pc.frame(), 23);
+  const back = has(asks, WORDS.known) ? 82 : has(asks, WORDS.newCode) ? 78 : undefined;
+  if (!back) return;
+  await press(pc, back);
   await until(pc, (f) => inside(f, CODE), 'the record does not close');
   await press(pc, 27, 1);
 }
@@ -117,9 +122,10 @@ async function letters(pc: Pc, at: At, text: Uint8Array, pace: number) {
   if (inside(pc.frame(), at)) await press(pc, ...ENTER);
 }
 
-async function enterCode(pc: Pc, code: Uint8Array, pace: number) {
+async function enterCode(pc: Pc, code: Uint8Array, pace: number, atMenu: () => void = () => undefined) {
   await home(pc);
   await menu(pc);
+  atMenu();
   await press(pc, ...ENTER);
   await until(pc, (f) => inside(f, CODE), 'no customer form');
   await letters(pc, CODE, code, pace);
@@ -130,7 +136,7 @@ async function enterCode(pc: Pc, code: Uint8Array, pace: number) {
 /** Types a new customer, presses save, and goes back to the menu, where the program has closed its files. */
 export async function typeCustomer(pc: Pc, plan: Plan, tell: Tell) {
   const { boxes, pace } = plan;
-  if (await enterCode(pc, plan.code, pace)) throw new Stop('stopped', 'the customer number is taken');
+  if (await enterCode(pc, plan.code, pace, () => { tell({ step: 'starting' }); })) throw new Stop('stopped', 'the customer number is taken');
   await press(pc, 83); // S
   await until(pc, (f) => inside(f, boxes[0]!.at), 'no empty form');
   const places = boxes.map((b) => b.at);
@@ -172,9 +178,10 @@ export async function typeCustomer(pc: Pc, plan: Plan, tell: Tell) {
   await menu(pc);
 }
 
-/** Opens the customer again and gives back what each box shows. Nothing is changed. */
-export async function openCustomer(pc: Pc, plan: Plan): Promise<{ code: Uint8Array; boxes: Uint8Array[] }> {
-  if (!(await enterCode(pc, plan.code, 0))) throw new Stop('stopped', 'the program does not find the new customer');
+export interface Shown { code: Uint8Array; boxes: Uint8Array[] }
+/** Opens the customer again and gives back what each box shows, or nothing when the program does not find it. Nothing is changed. */
+export async function openCustomer(pc: Pc, plan: Plan): Promise<Shown | undefined> {
+  if (!(await enterCode(pc, plan.code, 0))) return undefined;
   const f = await until(pc, (now) => has(line(now, 23), WORDS.known), 'the record is not open');
   if ((await screenPrint(f, plan.boxes.map((b) => b.at))) !== plan.print) throw new Stop('stopped', 'this is not the form we know');
   return { code: boxBytes(f, CODE, true), boxes: plan.boxes.map((b) => boxBytes(f, b.at)) };

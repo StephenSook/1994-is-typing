@@ -2,23 +2,28 @@
 import type { UndoPreview } from '@1994/contract';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ID, mine } from './open-page';
-import { LATER, phone, table, timers, waitingJob } from './real-line';
+import { goneRow, LATER, phone, savedJob, table, timers } from './real-line';
 
 const MINUTE = 60000;
-const previewAt = (expectedHead: number): UndoPreview => ({ previewId: crypto.randomUUID(), targetJobId: ID, expectedHead, gone: [], laterJobs: 0, endsAt: LATER });
+const previewAt = (expectedHead: number): UndoPreview => ({ previewId: crypto.randomUUID(), targetJobId: ID, expectedHead, gone: [goneRow], laterJobs: 0, endsAt: LATER });
 const no = (details: string, status = 409) => Object.assign(Error('no'), { code: `PT${status}`, details, status });
 const see = (state: 'visible' | 'hidden') => { vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state); document.dispatchEvent(new Event('visibilitychange')); };
 afterEach(() => vi.restoreAllMocks());
 
 /** A shop with one entry, and what it says to each question. The last answer counts for all that follow. */
 async function open(...answers: ((head: number) => unknown)[]) {
-  const clock = timers();
-  const all = phone({ computer: true, clock });
+  const time = timers();
+  const all = phone({ computer: true, clock: time });
   const page = all.open();
+  /** While the time goes on the machine says every few seconds that it is there, as the real one does. */
+  const clock = { ...time, async pass(ms: number) {
+    for (let left = ms; left > 9000; left -= 9000) { await time.pass(9000); if (page.now.get().link === 'open') await page.hear({ t: 'here' } as never); }
+    await time.pass(ms % 9000 || Math.min(ms, 9000));
+  } };
   await page.hear(table([], 7));
   await page.save(mine());
   await clock.settle();
-  await page.hear(table([waitingJob({ id: ID, kind: 'add' })], 7, 8));
+  await page.hear(table([savedJob(mine(), 7)], 7, 8));
   all.rings.length = 0;
   const heads: number[] = [];
   /** How many questions have no answer yet, at most. */
@@ -111,7 +116,7 @@ it('a book that moved in between is asked about with the head that the page know
   const { ask, clock, heads, page } = await open(() => null, () => no('book_moved'), previewAt);
   const end = ask();
   await clock.pass(2000);
-  await page.hear(table([waitingJob({ id: ID, kind: 'add' })], 9, 9));
+  await page.hear(table([savedJob(mine(), 7)], 9, 9));
   await clock.pass(2000);
   expect(end.preview).toMatchObject({ expectedHead: 9 });
   expect(heads).toEqual([7, 7, 9]);
@@ -123,7 +128,7 @@ it('a preview of the book before is not shown over the new one', async () => {
   const { ask, clock, heads, page } = await open((head) => new Promise((done) => { give = () => done(previewAt(head)); }), previewAt);
   const end = ask();
   await clock.settle();
-  await page.hear(table([waitingJob({ id: ID, kind: 'add' })], 9, 9));
+  await page.hear(table([savedJob(mine(), 7)], 9, 9));
   give();
   await clock.pass(2000);
   expect(end.preview).toMatchObject({ expectedHead: 9 });
@@ -226,7 +231,6 @@ it('nobody who comes back after the preview has run out starts a new one', async
 
 it.each<[string, (o: Awaited<ReturnType<typeof open>>) => unknown]>([
   ['the shop says that it has ended', ({ others }) => { others.preview_undo = async () => { throw no('shop_ended', 410); }; }],
-  ['this browser went to another shop', ({ page }) => { page.session.keepShop({ shopId: crypto.randomUUID(), guestCredential: 'y'.repeat(24), endsAt: LATER }); window.dispatchEvent(new StorageEvent('storage', { key: '1994:shop' })); }],
   ['the page goes away', ({ page }) => page.line.close()],
 ])('it ends when %s, and a late answer changes nothing', async (_, happens) => {
   const all = await open(() => null);
@@ -242,7 +246,19 @@ it.each<[string, (o: Awaited<ReturnType<typeof open>>) => unknown]>([
   await clock.pass(MINUTE);
   expect(all.calls.filter(([name]) => name === 'preview_undo')).toHaveLength(count);
   expect(rings).toHaveLength(rung);
-  if (_ !== 'the page goes away') expect(page.now.get().link).toBe('ended');
+  if (_ === 'the shop says that it has ended') expect(page.now.get().link).toBe('ended');
+  page.line.close();
+});
+
+it('when this person may see less than before the waiting goes on, and a preview that was asked for before is not shown', async () => {
+  let give = () => {};
+  const { ask, clock, heads, page } = await open((head) => new Promise((done) => { give = () => done(previewAt(head)); }), () => null);
+  const end = ask();
+  await clock.settle();
+  await page.hear({ ...table([savedJob(mine(), 7)], 7, 9), rightsVersion: 2 } as never);
+  give();
+  await clock.pass(2000);
+  expect([heads.length, end]).toEqual([2, {}]);
   page.line.close();
 });
 

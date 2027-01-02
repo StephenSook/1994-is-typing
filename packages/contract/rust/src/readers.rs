@@ -1,4 +1,4 @@
-use crate::{BookTable, Checked, Rules, SideKind, Vals};
+use crate::{BookTable, Checked, Rules, SideKind, Vals, hexes_fit, is_hex, named_fit};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -107,7 +107,11 @@ pub struct BadLetter {
     pub letter: String,
     pub why: LetterWhy,
 }
-impl Checked for BadLetter {}
+impl Checked for BadLetter {
+    fn problems(&self) -> Vec<String> {
+        Rules::new().need(!self.letter.is_empty(), "which letter").done()
+    }
+}
 
 /// The files of one shop, as they are, and how to read them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -207,7 +211,17 @@ pub struct Diff {
     pub rows_before: u32,
     pub rows_after: u32,
 }
-impl Checked for Diff {}
+impl Checked for Diff {
+    fn problems(&self) -> Vec<String> {
+        let mut r = Rules::new();
+        for row in self.added.iter().chain(&self.changed).chain(&self.deleted) {
+            r.need(row.row_number > 0, "rows count from 1")
+                .need([&row.before, &row.after].into_iter().flatten().all(named_fit), "too many fields, or one too long")
+                .need([&row.before_bytes, &row.after_bytes].into_iter().flatten().all(hexes_fit), "bytes are lower-case hex");
+        }
+        r.done()
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -256,7 +270,11 @@ pub struct ScreenEvidence {
 }
 impl Checked for ScreenEvidence {
     fn problems(&self) -> Vec<String> {
-        Rules::new().need(self.boxes.iter().all(|b| crate::is_hex(&b.bytes)), "bytes are lower-case hex").done()
+        let mut r = Rules::new();
+        for b in &self.boxes {
+            r.field_key(&b.key).need(is_hex(&b.bytes), "bytes are lower-case hex");
+        }
+        r.done()
     }
 }
 

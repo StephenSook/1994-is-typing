@@ -44,6 +44,9 @@ private const val HTTPS = 443
 class Site private constructor(private val host: String, private val port: Int) {
     private fun isOurs(link: URI) = link.scheme.equals("https", ignoreCase = true) && link.rawUserInfo == null && link.host.equals(host, ignoreCase = true) && link.portOrHttps() == port
 
+    /** The page that tells how the checks behind Saved work. */
+    val proof get() = "https://$host" + (if (port == HTTPS) "" else ":$port") + "/proof/"
+
     /** The token of https://<our site>/join#<token>, or null when this is no invitation of ours. */
     fun token(link: String): String? = uri(link)?.takeIf { isOurs(it) && it.rawPath == "/join" && it.rawQuery == null }?.rawFragment?.takeIf(TOKEN::matches)
 

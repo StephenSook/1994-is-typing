@@ -42,8 +42,7 @@
 | H5 | Two-step sign-in on GitHub and AWS | Thu Dec 31 |
 | H6 | Pick the room and the phone form | Thu Dec 31 |
 | H7 | Two test phones | Thu Dec 31 |
-| H8 | Apple push key, Google ID check, Firebase project | Sat Jan 2 |
-| H9 | Keyboard board and adapter, $15 to $40 (ESTIMATE) | Sat Jan 2 |
+| H8 | Apple push key (the Firebase project is made, and Google asks for no further ID check) | Sat Jan 2 |
 | H10 | Find people who speak Portuguese, Spanish and German, 20 minutes each | Fri Jan 8 |
 | H12 | Publish | Tue Jan 12, 7 PM |
 
@@ -74,7 +73,7 @@ The full steps and every test name are in [`docs/plan/TASKS.md`](docs/plan/TASKS
 | M1 | Six one-hour phone tests | Sat Jan 2 | The pass marks in `docs/plan/MOBILE.md` |
 | M3 | iPhone app | Mon Jan 11 | An approved public link, or every iPhone download line comes out |
 | M4 | Android app | Sun Jan 10 | A signed file on GitHub Releases |
-| M5 | Type on a real old computer | Sun Jan 10 | 20 of 20 records right |
+| M5 | Type on a real old computer | Taken out | See `docs/plan/MOBILE.md` |
 | 22 | Polish by eye | Mon Jan 11 | Your yes on all 8 main states |
 | 24 | The film | Tue Jan 12 | Opens signed out |
 | 25 | README, article, project page | Tue Jan 12 | Every claim has its file |

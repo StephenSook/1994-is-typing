@@ -35,7 +35,7 @@
         {
           "id": "save",
           "asked": "Is one entry the same on the form, on the old screen and in the file?",
-          "result": "Yes, in all 11 boxes. The 22 old records stayed as they were and 1 new record came in.",
+          "result": "Yes, in all 10 boxes that were sent. The customer number was not sent, and the screen and the file both say 23. The 22 old records stayed as they were and 1 new record came in.",
           "tries": "1 whole save",
           "ran": "SCCV in an emulator on one Mac",
           "when": {
@@ -48,7 +48,7 @@
             {
               "file": "packages/contract/recorded/flows/sccv-add-customer.json",
               "line": 167,
-              "text": "\"rowsBefore\": 22, \"rowsAfter\": 23"
+              "text": "\"rowsBefore\": 22, \"rowsAfter\": 23, \"ms\": 16194, \"fields\": [{\"key\": \"code\", \"shown\": \"23\", \"found\": \"23\"}"
             },
             {
               "file": "programs/_tools/record_flow.py",
@@ -57,13 +57,14 @@
             }
           ],
           "counts": {
-            "boxes": 11,
+            "boxes": 10,
+            "notSent": 1,
             "oldRows": 22,
             "newRows": 1
           },
           "command": "./scripts/proof-run save",
           "needs": "Docker and the image from emulator/",
-          "not": "No phone and no AWS took part. The script that made the recording did the comparing, not the product's own check."
+          "not": "No phone and no AWS took part. The script that made the recording chose the customer number and did the comparing, not the product's own check."
         },
         {
           "id": "programs",
@@ -120,7 +121,7 @@
             },
             {
               "file": "crates/check/tests/real_saves.rs",
-              "line": 119,
+              "line": 160,
               "text": "fn each_changed_file_needs_its_own_rule()"
             }
           ],
@@ -130,7 +131,7 @@
           },
           "command": "./scripts/proof-run filecheck",
           "needs": "Rust",
-          "not": "We chose which bytes to change. The check compares the records, not the inside of the program's index."
+          "not": "We chose which bytes to change. On that day the check did not look inside the program's index yet."
         },
         {
           "id": "twin",
@@ -308,31 +309,32 @@
         {
           "id": "spec",
           "asked": "Can the order of steps itself lose an entry?",
-          "result": "The order we build passed in all 322,769 states of the model. The 4 orders we dropped each failed: 3 lost a sale and 1 doubled it.",
+          "result": "The order we build passed in all 324,802 states of the model. The 5 other designs each failed: 3 lost a sale, 1 doubled it and 1 made two jobs of one entry.",
           "tries": "Every state inside the limits",
           "ran": "A model checker on one Mac",
           "when": {
-            "date": "Dec 30, 2026",
-            "commit": "8ef3440",
+            "date": "Dec 31, 2026",
+            "commit": "930b5f6",
             "file": "docs/spikes/2f.md"
           },
           "sources": [
             {
               "file": "docs/spikes/2f.md",
               "line": 27,
-              "text": "| E, larger | 2,165,434 | 322,769 | Passed, depth 49 |"
+              "text": "| E, larger | 2,174,426 | 324,802 | Passed, depth 49 |"
             },
             {
               "file": "docs/spikes/2f.md",
-              "line": 111,
+              "line": 122,
               "text": "E allows three, or four in the larger run"
             }
           ],
           "counts": {
-            "states": 322769,
-            "dropped": 4,
+            "states": 324802,
+            "dropped": 5,
             "loses": 3,
             "doubles": 1,
+            "twoJobs": 1,
             "replacements": 4,
             "sales": 2
           },
@@ -342,7 +344,7 @@
           "more": [
             {
               "file": "docs/spikes/2f.md",
-              "line": 70,
+              "line": 78,
               "text": "One shop starts with row 0. Up to two sales arrive in order of acceptance."
             }
           ]
@@ -487,7 +489,7 @@
         {
           "id": "practice",
           "asked": "Can a visitor still try the real program?",
-          "result": "Yes, in the browser itself. The download is about 0.9 MB. A save takes about 3 seconds at reading speed in Chromium, Firefox and WebKit.",
+          "result": "Yes, in the browser itself. The download is about 1 MB. A save takes about 3 seconds at reading speed in Chromium, Firefox and WebKit.",
           "tries": "9 saves in each of 3 browsers",
           "ran": "Browsers on one Mac",
           "when": {
@@ -519,11 +521,11 @@
             {
               "file": "docs/spikes/practice.md",
               "line": 45,
-              "text": "\"Start practice, 0.9 MB\""
+              "text": "\"Start practice, 1 MB\""
             }
           ],
           "counts": {
-            "megabytes": 0.9,
+            "megabytes": 1,
             "browsers": 3,
             "saves": 9,
             "seconds": 3
@@ -562,12 +564,12 @@
     },
     {
       "id": "camera",
-      "heading": "Can a phone read an old monitor?",
+      "heading": "Why does no phone read an old monitor?",
       "entries": [
         {
           "id": "eye",
           "asked": "Does the camera reader ever give a wrong letter?",
-          "result": "0 wrong letters in this test. With 6 pictures of each screen, it read 21 of 21 clear screens and 20 of 21 blurred ones. Of the hard ones it read 0 of 21: it refused them all.",
+          "result": "Yes. In a drawn picture it read an E as a C and was sure of it, so it gave another name. The older test had shown 0 wrong letters. With 6 pictures of each screen, it read 21 of 21 clear screens and 20 of 21 blurred ones. Of the hard ones it read 0 of 21: it refused them all. We took the camera reader out of the product.",
           "tries": "6 pictures of each of 21 screens, at 3 levels",
           "ran": "One Mac, on pictures made by a computer",
           "when": {
@@ -578,27 +580,37 @@
           "sources": [
             {
               "file": "docs/spikes/eye.md",
-              "line": 19,
+              "line": 62,
+              "text": "An E was read as a C, and the reader was sure."
+            },
+            {
+              "file": "docs/spikes/eye.md",
+              "line": 3,
+              "text": "This part was taken out of the product."
+            },
+            {
+              "file": "docs/spikes/eye.md",
+              "line": 22,
               "text": "| Easy | 252,000 | 0 | 0 | 100% | 21/21 |"
             },
             {
               "file": "docs/spikes/eye.md",
-              "line": 20,
+              "line": 23,
               "text": "| Middle | 251,964 | 36 | 0 | 99.986% | 20/21 |"
             },
             {
               "file": "docs/spikes/eye.md",
-              "line": 21,
+              "line": 24,
               "text": "| Hard | 167,564 | 84,436 | 0 | 66.494% | 0/21 |"
             },
             {
               "file": "docs/spikes/eye.md",
-              "line": 10,
+              "line": 13,
               "text": "Each level uses six synthetic exposures of each of the 21 recorded pages in"
             },
             {
               "file": "docs/spikes/eye.md",
-              "line": 42,
+              "line": 45,
               "text": "doubts and 15 wrong background readings"
             }
           ],
@@ -613,13 +625,7 @@
           },
           "command": "./scripts/proof-run camera",
           "needs": "Rust",
-          "not": "No picture came from a real camera. An earlier version failed its first test with 15 wrong background colours. This is the run after the repair."
-        },
-        {
-          "id": "photo",
-          "asked": "Does it read a photo of a real monitor?",
-          "result": null,
-          "waits": "Tests on real monitors"
+          "not": "The older test had no picture like that one. No picture came from a real camera. An earlier version failed its first test with 15 wrong background colours, and the counts are from the run after that repair."
         }
       ]
     }
@@ -696,11 +702,19 @@
       }
     },
     {
-      "text": "The file check looks at the records. It does not look inside the program's index.",
+      "text": "The file check reads the indexes of the five programs and refuses a save whose index does not lead to the record. In five of those indexes it does not read the keys. There it only looks that each record is listed as often as it should be. Camera 3 lists each name once. A second person with the same name is saved, and the check names the record that the list leaves out.",
+      "source": {
+        "file": "docs/plan/DATABASE.md",
+        "line": 100,
+        "text": "the keys of five indexes (the three by date of Fluxo de Caixa, and `FITAS01.CDX` and `FITAS03.CDX` of Camera 3), where it proves only that each record stands in them as often as it should"
+      }
+    },
+    {
+      "text": "Every byte of every file has not been tried yet. On January 1, 2027 we changed every byte of the files with long texts and of the heads of the tables, and chosen bytes of the rest, in the version e7f0a553 of the file check. That is 288,556 damaged books, and only damage that our list names got through. The run with every byte was on the older version f6fd1398, and we stopped it before its end.",
       "source": {
         "file": "docs/spikes/2c.md",
-        "line": 150,
-        "text": "**The checker does not look inside an index.**"
+        "line": 195,
+        "text": "Every byte of every file has not been run to its end for the file check of `e7f0a553`."
       }
     },
     {
@@ -784,6 +798,14 @@
       "file": "docs/JUDGE.md",
       "before": "310 questions from the wrong people",
       "now": "310 questions about who may see what, 0 wrong answers"
+    },
+    {
+      "about": "Whether the camera reader gives a wrong letter",
+      "date": "Jan 01, 2027",
+      "commit": "88956d6",
+      "file": "docs/proof/numbers.json",
+      "before": "0 wrong letters in this test. With 6 pictures of each screen",
+      "now": "Yes. In a drawn picture it read an E as a C and was sure of it, so it gave another name."
     }
   ],
   "troubles": [
@@ -1013,8 +1035,8 @@
       "kept": "What was sent, shown and found",
       "source": {
         "file": "packages/contract/test/contract.test.ts",
-        "line": 35,
-        "text": "saved_event_without_receipt_is_rejected"
+        "line": 36,
+        "text": "saved_answer_without_receipt_is_rejected"
       },
       "state": "saved"
     },

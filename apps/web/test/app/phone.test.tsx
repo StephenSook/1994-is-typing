@@ -1,18 +1,22 @@
-import { act, screen as page, waitFor, within } from '@testing-library/react';
+import { act, render, screen as page, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { statusOf } from '../../src/app/usePhone';
 import { customer, sccv } from '../../src/app/programs/sccv';
 import { box, job, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
-import { fourChecks } from '../../src/phone/view/checks';
+import { boxesRight, fourChecks } from '../../src/phone/view/checks';
 import { replaceAt, twinOf } from '../../src/phone/view/letters';
+import { Proof } from '../../src/phone/view/Proof';
 import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
+import { WordsContext } from '../../src/words/use';
 import { plain } from '../look/see';
 import { ID, maria, mine, openPage } from './open-page';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const answer = () => within(document.querySelector<HTMLElement>('.ph-foot')!);
+const shown = () => document.querySelector<HTMLElement>('.answer-say')!;
 const says = (words: string) => page.getByText(words, { normalizer: plain });
 const field = (name: string) => page.getByRole('textbox', { name });
 /** What the old program asks for before it takes a new customer. */
@@ -85,7 +89,7 @@ it('shows the box that is being typed: old letters first, then what is still to 
   expect(row).toRead('SAMPLE, MA');
   expect(row.querySelector('.row-rest')).toRead(/^ria$/);
   expect(container.querySelectorAll('[data-phase="started"]')).toHaveLength(1);
-  expect(answer().getByRole('status')).toRead('1994 is typing');
+  expect(shown()).toRead('1994 is typing');
   expect(page.getByText('Example')).toBeSeen();
 });
 
@@ -116,14 +120,14 @@ it('Saved is said only for a saved entry with a receipt', async () => {
 });
 
 it('a receipt with the same number and other words is not called Saved', async () => {
-  const { hear, store } = await openPage({ entries: [mine()] });
+  const { hear, store } = await openPage({ entries: [mine(undefined, { taken: true })] });
   const words = await loadWords('en');
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, { ...mine().send, name: 'BEA' }) }));
   expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure', title: 'Could not tell' });
   const { city: _city, ...less } = mine().send;
-  // A list that is older than the book gives no answer at all. One of today does.
+  // A list and one more message are no answer, so the doubt stays.
   await hear(snapshot(), job(ID, 'saved', { receipt: receiptFor(ID, less) }));
-  expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'refreshing' });
+  expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure' });
   await hear({ ...snapshot(), headRev: 2 } as ReturnType<typeof snapshot>, job(ID, 'saved', { receipt: receiptFor(ID, less) }));
   expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure' });
 });
@@ -155,17 +159,18 @@ it('a saved entry keeps its ticks after a new start of the old computer, from it
   await hear(snapshot([{ id: ID, kind: 'add', state: 'saved', stateVersion: 5, receipt: { ...receipt, rev: 1, fields: receipt.fields.map((f) => (f.key === 'city' ? { ...f, found: 'RECIF' } : f)) } }]));
   expect(ticks()).toBe(0);
   await hear(snapshot([{ id: ID, kind: 'add', state: 'saved', stateVersion: 6, receipt: { ...receipt, rev: 1 } }]));
-  expect(ticks()).toBe(receipt.fields.length);
+  // Every box that the person filled. The number and the group are on no form of a guest.
+  expect(ticks()).toBe(Object.keys(mine().send).length);
 });
 
 it('Saved shows one new row, and the checks of its receipt behind one tap', async () => {
   const { hear } = await openPage({ entries: [mine()] });
   await openLast();
   await hear(job(ID, 'typing'), job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
-  expect(answer().getAllByRole('status')[0]!).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
+  expect(shown()).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
   expect(answer().getByText('Row count matches').closest('[hidden]')).not.toBeNull();
   await user.click(page.getByRole('button', { name: 'Receipt' }));
-  for (const line of ['Screen matches (7/7)', 'File matches (7/7)', 'Row count matches']) expect(answer().getByText(line)).toBeSeen();
+  for (const line of ['Screen matches (11/11)', 'File matches (11/11)', 'Row count matches']) expect(answer().getByText(line)).toBeSeen();
   // The receipt says nothing about a second opening, so the page does not either.
   expect(answer().queryByText('Still there after reopening')).toBeNull();
 });
@@ -178,10 +183,16 @@ it('the checks come from the receipt, so a lost letter or a lost row shows', asy
   expect(fourChecks(lost, t).map((c) => c.ok)).toEqual([false, false, false]);
   // What the receipt does not carry gets no line, good or bad.
   expect(fourChecks({ ...whole, rowsAfter: undefined }, t).map((c) => c.key)).toEqual(['screen', 'file']);
-  expect(fourChecks({ ...whole, hidden: true, fields: whole.fields.map(({ key }) => ({ key })) }, t).map((c) => c.key)).toEqual(['rows']);
+  expect(fourChecks({ ...whole, hidden: whole.fields.map(({ key }) => key), fields: [] }, t).map((c) => c.key)).toEqual(['rows']);
   expect(fourChecks({ ...whole, kind: 'undo', rowsBefore: 23, rowsAfter: 22, fields: [] }, t)).toEqual([]);
   const hides = { ...whole, fields: whole.fields.map(({ shown, ...f }) => (f.key === 'name' ? { ...f, notSeenOnScreen: true } : { ...f, shown })) };
-  expect(fourChecks(hides, t)[0]).toMatchObject({ ok: true, words: expect.stringContaining('6/6') as string });
+  expect(fourChecks(hides, t)[0]).toMatchObject({ ok: true, words: expect.stringContaining('10/10') as string });
+  // The mark excuses a picture that is missing, and never one that says something else.
+  const other = { ...whole, fields: whole.fields.map((f) => (f.key === 'name' ? { ...f, shown: 'BOB', notSeenOnScreen: true } : f)) };
+  expect(fourChecks(other, t)[0]).toMatchObject({ ok: false, words: expect.stringContaining('10/11') as string });
+  expect(boxesRight(other)).toBe(10);
+  const { container } = render(<WordsContext value={await loadWords('en')}><Proof receipt={other} form={customer} sent={mine().send} /></WordsContext>);
+  expect([...container.querySelectorAll('[data-ok=false] bdi')].map((e) => e.textContent)).toEqual(['BOB']);
 });
 
 it('old_refusal_stays_in_its_language', async () => {
@@ -195,16 +206,16 @@ it('old_refusal_stays_in_its_language', async () => {
 
 it.each([
   ['nobody could tell', { state: 'unsure', reason: 'strange_screen' }],
-  ['the receipt does not agree', { state: 'saved', receipt: { ...receiptFor(ID, mine().send), fields: receiptFor(ID, mine().send).fields.slice(1) } }],
+  ['the receipt does not agree', { state: 'saved', receipt: { ...receiptFor(ID, mine().send), fields: receiptFor(ID, mine().send).fields.filter((f) => f.key !== 'name') } }],
 ] as const)('a new number only after the shop was asked about the old one, and after a question that says there can be two: %s', async (_, { state, ...more }) => {
   let there!: (known: boolean) => void;
   const { hear, line, session } = await openPage({ entries: [mine(maria, { taken: true })], line: { read: vi.fn(() => new Promise<boolean>((done) => { there = done; })) } });
   await hear(job(ID, 'typing'), job(ID, state, more));
   await openLast();
-  expect(answer().getByRole('status')).toRead(/^Could not tell/);
-  await user.click(page.getByRole('button', { name: 'It is not there' }));
+  expect(shown()).toRead(/^Could not tell/);
+  await user.click(await ripe('It is not there'));
   expect(session.mine()[0]).toMatchObject({ id: ID, noted: 'missing' });
-  await user.click(page.getByRole('button', { name: 'Try again' }));
+  await user.click(await ripe('Try again'));
   // The shop has not answered yet, so nothing went and nothing is offered.
   expect(line.read.mock.calls).toEqual([[ID]]);
   expect(line.send).not.toHaveBeenCalled();
@@ -213,7 +224,7 @@ it.each([
   const question = page.getByRole('group', { name: 'It may be in already. Save it again?' });
   expect(question).toRead('Then there may be two.');
   expect(line.send).not.toHaveBeenCalled();
-  await user.click(within(question).getByRole('button', { name: 'Save it again' }));
+  await user.click(await ripe('Save it again'));
   expect(line.send).toHaveBeenCalledTimes(1);
   const [sent] = line.send.mock.calls[0]! as [Mine];
   expect(sent.id).not.toBe(ID);
@@ -225,7 +236,7 @@ it('a shop that does not have the old number gets the same number again, and no 
   const { hear, line } = await openPage({ entries: [mine(maria, { taken: true })], line: { read: vi.fn(async () => false) } });
   await hear(job(ID, 'typing'), job(ID, 'set_aside', { reason: 'failed_twice' }));
   await openLast();
-  await user.click(page.getByRole('button', { name: 'Try again' }));
+  await user.click(await ripe('Try again'));
   expect([line.read.mock.calls, line.ask.mock.calls, line.send.mock.calls]).toEqual([[[ID]], [[ID]], []]);
 });
 
@@ -233,29 +244,21 @@ it('an entry that was set aside and is there now is shown as it is, and nothing 
   const { hear, line } = await openPage({ entries: [mine(maria, { taken: true })], line: { read: vi.fn(async () => true) } });
   await hear(job(ID, 'typing'), job(ID, 'set_aside', { reason: 'failed_twice' }));
   await openLast();
-  await user.click(page.getByRole('button', { name: 'Try again' }));
+  await user.click(await ripe('Try again'));
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
-  expect(answer().getAllByRole('status')[0]!).toRead(/^Saved/);
+  expect(shown()).toRead(/^Saved/);
   expect(page.queryByRole('group', { name: 'It may be in already. Save it again?' })).toBeNull();
   expect(line.send).not.toHaveBeenCalled();
 });
 
-it('an entry that the machine no longer lists is read from the database, and never shows an old state as the present one', async () => {
-  const { hear, line } = await openPage({ entries: [mine(maria, { taken: true })] });
-  await hear(job(ID, 'refused', { reason: 'NO' }));
-  await openLast();
-  expect(line.read).not.toHaveBeenCalled();
-  await hear(snapshot());
-  expect(line.read.mock.calls).toEqual([[ID]]);
-});
 
 it('when nobody could tell, one tap asks again with the same number, and there is no way to send it as another one', async () => {
   const { line, store } = await openPage({ entries: [mine(maria, { tried: true })] });
   await act(async () => store.set({ failed: new Map([[ID, 'unknown']]) }));
   await openLast();
-  expect(answer().getByRole('status')).toRead(/^Could not tell/);
+  expect(shown()).toRead(/^Could not tell/);
   expect(page.queryByRole('button', { name: 'Change it' })).toBeNull();
-  await user.click(answer().getByRole('button', { name: 'Try again' }));
+  await user.click(await ripe('Try again'));
   expect(line.ask.mock.calls).toEqual([[ID]]);
   expect(line.send).not.toHaveBeenCalled();
 });
@@ -265,7 +268,7 @@ it('offline says how many entries are only on this phone', async () => {
   await fillIn();
   store.set({ phone: { ...store.get().phone, offline: true } });
   await user.click(page.getByRole('button', { name: 'Save' }));
-  expect(answer().getByRole('status')).toRead('1 waiting on this phone');
+  expect(shown()).toRead('1 waiting on this phone');
   expect(document.body.textContent).not.toMatch(/saved/i);
 });
 
@@ -276,7 +279,7 @@ it('without an address of an old computer the page says so, keeps the entry and 
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(session.waiting()).toMatchObject([{ values: { name: 'Ann' } }]);
   expect(line.send).not.toHaveBeenCalled();
-  expect(answer().getByRole('status')).toRead('1 waiting on this phone');
+  expect(shown()).toRead('1 waiting on this phone');
 });
 
 it('of an old record only the changed boxes go out', async () => {
@@ -314,13 +317,14 @@ it.each(['refused by the old program', 'refused by the shop', 'after a reload'])
   if (how === 'after a reload') {
     const entries = opened.session.mine();
     opened.unmount();
-    ({ line, hear, store } = await openPage({ now: { shopId }, entries: [...entries] }));
+    ({ line, hear, store } = await openPage({ now: { shopId }, entries: [...entries], line: { find: vi.fn(async () => [row]) } }));
     await openLast();
   }
   if (how === 'refused by the shop') await act(async () => store.set({ failed: new Map([[first.id, 'P0001']]) }));
   else await hear(job(first.id, 'refused', { kind: 'edit', reason: 'ENDERECO INVALIDO' }));
   await user.click(page.getByRole('button', { name: 'Change it' }));
-  expect(page.getByRole('heading', { name: 'Change a record' })).toBeSeen();
+  expect(await page.findByRole('heading', { name: 'Change a record' })).toBeSeen();
+  await waitFor(() => expect(field('Name')).toHold('SAMPLE, ANN'));
   for (const [box, text] of [['Name', 'SAMPLE, ANN'], ['Address', '2 Way'], ['City', ''], ['State', 'PE']] as const) expect(field(box)).toHold(text);
   await user.clear(field('Address'));
   await user.type(field('Address'), '3 Way');
@@ -364,7 +368,7 @@ it('an entry of an ended shop goes away when its words are in the next shop, and
   const [before, now] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01'];
   const { line, session } = await openPage({ now: { shopId: now }, entries: [mine(maria, { shopId: before })] });
   await openLast();
-  expect(answer().getByRole('status')).toRead(/^Not typed in/);
+  expect(shown()).toRead(/^Not typed in/);
   // Reading it takes nothing away.
   expect(session.mine()).toMatchObject([{ id: ID }]);
   await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
@@ -381,7 +385,7 @@ it('after the end of the shop a tap opens the next one, and nothing goes by itse
   await fillIn();
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(session.mine()[0]).toMatchObject({ kind: 'add', shopId });
-  expect(answer().getByRole('status')).toRead(/^Not typed in/);
+  expect(shown()).toRead(/^Not typed in/);
   await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
   expect(line.again).toHaveBeenCalledTimes(1);
   expect(line.send).toHaveBeenCalledTimes(1);
@@ -391,5 +395,5 @@ it('after the end of the shop a tap opens the next one, and nothing goes by itse
 it('an empty form says in words that the power is off', async () => {
   const { store } = await openPage();
   await act(async () => store.set({ cut: 'stopped', link: 'lost' }));
-  expect(answer().getByRole('status')).toRead('Power is off');
+  expect(document.querySelector('.ph-note')).toRead('Power is off');
 });

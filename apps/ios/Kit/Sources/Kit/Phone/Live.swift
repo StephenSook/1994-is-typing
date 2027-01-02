@@ -9,30 +9,51 @@ import Foundation
   func close()
 }
 
+/// What the live line means for the entries, in the order in which it happened.
+enum LineWord: Sendable, Equatable {
+  /// The door is asked. There is a line now. It is gone, or there will be none.
+  case knocks, opens, ends
+  /// A word never came, or nobody could read it.
+  case lost
+  case picture([Hint], rights: Int)
+  case job(Hint)
+  /// Any message that counts, also one that changes nothing.
+  case speaks
+}
+
 @MainActor public final class Live {
-  /// AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there.
-  public static let hereEvery: TimeInterval = 20, lostAfter: TimeInterval = 45
+  /// After a longer absence what was known is old, also when the socket still looks well.
+  static let shortLook: TimeInterval = 5
 
   public private(set) var page: Page
   public private(set) var badMessages = 0
   private let shopId: String, door: () async throws -> DoorAnswer, connect: (Door) -> any LiveSocket, clock: Clock
+  private let onWord: (LineWord) -> Void
   private let onPage: (Page) -> Void, onDoor: (DoorAnswer) -> Void, onError: (any Error) -> Void
 
   private var socket: (any LiveSocket)?
   private var closed = false, seen: Bool
   /// Hidden with no socket: wait until somebody looks.
   private var resting = false
+  /// Since when nobody looks.
+  private var away: TimeInterval?
+  /// When the machine last said a word.
+  private var heardAt: TimeInterval = 0
+  /// Since when this line owes a picture: its first one, or one that the phone asked for.
+  private var owedSince: TimeInterval?
   private var askedFullScreen = false
+  private var asksTheDoor = false
   private var failures = 0, generation = 0
   private var cancel: Cancel?, cancelConnect: Cancel?, cancelHere: Cancel?
   /// Set while a new snapshot is on its way.
   private var cancelAsk: Cancel?
 
   /// `known` = what the connection before knew of the same shop. Without it an old snapshot would bring old states back.
-  public init(shopId: String, known: Page? = nil, seen: Bool = true, clock: Clock = .real, door: @escaping () async throws -> DoorAnswer, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) },
-              onPage: @escaping (Page) -> Void = { _ in }, onDoor: @escaping (DoorAnswer) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
+  init(shopId: String, known: Page? = nil, seen: Bool = true, clock: Clock = .real, door: @escaping () async throws -> DoorAnswer, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) },
+              onWord: @escaping (LineWord) -> Void = { _ in }, onPage: @escaping (Page) -> Void = { _ in }, onDoor: @escaping (DoorAnswer) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
     page = known.flatMap { $0.shopId == shopId ? $0.reconnected() : nil } ?? Page(shopId: shopId)
     (self.shopId, self.seen, self.clock, self.door, self.connect, self.onPage, self.onDoor, self.onError) = (shopId, seen, clock, door, connect, onPage, onDoor, onError)
+    self.onWord = onWord
   }
 
   public func open() async {
@@ -41,14 +62,19 @@ import Foundation
     if page.seq > 0 { update(page.reconnected()) }
     resting = !seen
     if resting { return }
+    asksTheDoor = true
+    onWord(.knocks)
     do {
       let answer = try await door()
       if closed || id != generation { return }
+      asksTheDoor = false
       onDoor(answer)
-      if closed { return }
+      if closed || id != generation { return }
       switch answer {
-      case .practice, .old_pc, .old_app: return
-      case .starting(_, let seconds), .wait(let seconds): return schedule(TimeInterval(seconds))
+      case .practice, .old_pc, .old_app: onWord(.ends)
+      case .starting(_, let seconds), .wait(let seconds):
+        onWord(.ends)
+        schedule(TimeInterval(seconds))
       case .aws(let door): connected(door)
       }
     } catch {
@@ -59,15 +85,20 @@ import Foundation
   }
 
   private func connected(_ door: Door) {
-    guard let endsAt = moment(door.endsAt) else { return retry() }
-    let remaining = endsAt.timeIntervalSince(clock.now())
-    if remaining <= 0 { return retry() }
+    let endsAt = moment(door.endsAt) ?? .distantPast, remaining = endsAt.timeIntervalSince(clock.now())
+    if remaining <= 0 {
+      // The door answered, and nobody can use what it said.
+      onWord(.ends)
+      return retry()
+    }
     let current = connect(door)
     socket = current
+    owedSince = clock.steady()
+    onWord(.opens)
     current.onMessage = { [weak self, unowned current] text in
       guard let self, self.socket === current else { return }
       // A sleeping phone may receive buffered messages before the renewal timer runs.
-      if self.clock.now() >= endsAt { return self.retry() }
+      if self.clock.now() >= endsAt || self.isSilent { return self.retry() }
       self.heard(text, from: current)
     }
     current.onClose = { [weak self, unowned current] in
@@ -75,20 +106,52 @@ import Foundation
       self.retry()
     }
     schedule(remaining - min(30, remaining / 2))
-    cancelConnect = clock.later(8) { [weak self, weak current] in
+    cancelConnect = clock.later(Times.pictureLimit) { [weak self, weak current] in
       guard let self, let current, self.socket === current, self.cancelConnect != nil else { return }
       self.retry()
     }
   }
 
+  /// Nothing came for so long, or the picture that it owes, that this line counts as gone, also when the timer that looks for that slept with
+  /// the phone.
+  private var isSilent: Bool {
+    guard socket != nil else { return false }
+    return cancelConnect == nil && clock.steady() - heardAt >= Times.lostAfter || owedSince.map { clock.steady() - $0 >= Times.pictureLimit } ?? false
+  }
+  /// The phone wakes up. A line that was silent for too long is gone before anything is drawn, and the next one opens as soon as somebody looks.
+  func wakes() {
+    guard !closed else { return }
+    if isSilent {
+      disconnect()
+      update(page.reconnected())
+      resting = true
+    } else if slept, page.seq > 0 { old() }
+  }
+  /// Nobody looked for longer than a moment.
+  private var slept: Bool { away.map { clock.steady() - $0 > Self.shortLook } ?? false }
+  /// Nothing old is shown as the present until the machine has told it all again.
+  private func old() {
+    var old = page
+    old.needSnapshot = true
+    update(old)
+  }
+
   /// Is the app on the screen? A hidden app says nothing and does not come back by itself, so the machine may sleep.
   public func look(_ now: Bool) async {
     seen = now
-    if closed || !now { return }
+    if closed { return }
+    guard now else { return away = away ?? clock.steady() }
+    let slept = slept
+    away = nil
     if resting {
       failures = 0
       await open()
-    } else if page.seq > 0, send(.here) { sayHere() }
+    } else if page.seq > 0, send(.here) {
+      sayHere()
+      guard slept else { return }
+      old()
+      askSnapshot()
+    }
   }
 
   /// false = it did not go out. A dead line starts again by itself.
@@ -110,12 +173,37 @@ import Foundation
   }
 
   private func heard(_ text: String, from current: any LiveSocket) {
-    guard text.utf8.count <= Backend.longest, let event = try? Contract.read(LiveEvent.self, from: Data(text.utf8)), event.shopId == shopId else {
+    let event: LiveEvent, jobs: [Hint]
+    switch page.hear(text) {
+    case .event(let said, let all, let whole):
+      (event, jobs) = (said, all)
+      if !whole { badMessages += 1 }
+    case .notOurs:
       badMessages += 1
       return
+    case .lost:
+      badMessages += 1
+      // What it said can be anything, so nothing good is said any more until the machine has told it all again.
+      onWord(.lost)
+      var next = page
+      next.needSnapshot = true
+      update(next)
+      if socket === current { askSnapshot() }
+      return
     }
-    let next = page.receive(event, at: clock.now())
+    let (next, told) = page.hear(event)
     if next == page { return }
+    heardAt = clock.steady()
+    for one in told {
+      switch one {
+      case .lost: onWord(.lost)
+      // The machine behind it knows nothing newer.
+      case .oldRights: return retry()
+      case .job: for job in jobs { onWord(.job(job)) }
+      case .picture(let rights): onWord(.picture(jobs, rights: rights))
+      }
+    }
+    onWord(.speaks)
     update(next)
     guard socket === current else { return }
     // A machine that is going down cannot answer. Ask the door for the next one.
@@ -125,16 +213,26 @@ import Foundation
       failures = 0
       cancelAsk?()
       cancelConnect?()
-      (cancelAsk, cancelConnect) = (nil, nil)
+      (cancelAsk, cancelConnect, owedSince) = (nil, nil, nil)
       sayHere()
     }
     if !next.needFullScreen { askedFullScreen = false } else if !askedFullScreen { askedFullScreen = send(.need_full_screen) }
   }
 
+  func hide() { page.hide() }
+  /// The shop said no to something else, so this line counts no more, and neither does one that the door is asked about now. The next one
+  /// begins with its own question at the door.
+  func giveUp() {
+    if socket != nil || asksTheDoor { retry() }
+  }
+  /// Somebody named higher rights before this line did. A picture under lower ones counts no more.
+  func raise(to rights: Int) { page = page.raised(to: rights) }
+
   private func askSnapshot() {
     guard cancelAsk == nil, send(.need_snapshot) else { return }
+    owedSince = clock.steady()
     let id = generation
-    cancelAsk = clock.later(5) { [weak self] in
+    cancelAsk = clock.later(Times.pictureLimit) { [weak self] in
       guard let self, id == self.generation, !self.closed else { return }
       self.retry()
     }
@@ -142,10 +240,11 @@ import Foundation
 
   private func sayHere() {
     cancelHere?()
-    let id = generation
-    cancelHere = clock.later(Self.hereEvery) { [weak self] in
+    let id = generation, silent = clock.steady() - heardAt
+    // The silence can be over its limit before the next turn to speak.
+    cancelHere = clock.later(min(Times.hereEvery, max(0, Times.lostAfter - silent))) { [weak self] in
       guard let self, id == self.generation, !self.closed else { return }
-      if self.page.signalAge(at: self.clock.now()) ?? 0 > Self.lostAfter { return self.retry() }
+      if self.clock.steady() - self.heardAt >= Times.lostAfter { return self.retry() }
       if !self.seen || self.send(.here) { self.sayHere() }
     }
   }
@@ -157,9 +256,10 @@ import Foundation
 
   private func disconnect() {
     generation += 1
+    if socket != nil || asksTheDoor { onWord(.ends) }
     for stop in [cancel, cancelAsk, cancelConnect, cancelHere] { stop?() }
-    (cancel, cancelAsk, cancelConnect, cancelHere) = (nil, nil, nil, nil)
-    askedFullScreen = false
+    (cancel, cancelAsk, cancelConnect, cancelHere, owedSince) = (nil, nil, nil, nil, nil)
+    (askedFullScreen, asksTheDoor) = (false, false)
     let old = socket
     socket = nil
     old?.close()
@@ -177,8 +277,8 @@ import Foundation
     disconnect()
     update(page.reconnected())
     if closed { return }
-    schedule(min(30, 0.5 * pow(2, Double(failures))))
     failures += 1
+    schedule(Times.wait(after: failures))
   }
 }
 

@@ -32,6 +32,10 @@
     "keyboard": "po 860",
     "provenLetters": " !\"#$%&()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]_abcdefghijklmnopqrstuvwxyz{|}ÇüéâãàÁçêÊèÍÔìÃÂÉÀÈôõòÚùÌÕÜ¢£ÙÓáíóúñÑªº¿Ò½¼¡«»"
   },
+  "file": "SOCIOS.DBF",
+  "rowKey": {
+    "picked": true
+  },
   "fields": [
     {
       "key": "name",
@@ -49,7 +53,7 @@
         "column": "NOME_SOCIO",
         "required": true,
         "maxBytes": 33,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -112,7 +116,7 @@
         "column": "CIDA_SOCIO",
         "required": false,
         "maxBytes": 21,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -134,7 +138,7 @@
         "column": "ESTA_SOCIO",
         "required": false,
         "maxBytes": 2,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -222,7 +226,7 @@
         "column": "IDEN_SOCIO",
         "required": false,
         "maxBytes": 14,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -274,7 +278,7 @@
         "column": "DEP1_SOCIO",
         "required": false,
         "maxBytes": 30,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -295,7 +299,7 @@
         "column": "DEP2_SOCIO",
         "required": false,
         "maxBytes": 30,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -316,7 +320,7 @@
         "column": "DEP3_SOCIO",
         "required": false,
         "maxBytes": 30,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -337,7 +341,7 @@
         "column": "DEP4_SOCIO",
         "required": false,
         "maxBytes": 30,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []

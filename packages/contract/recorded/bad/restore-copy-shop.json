@@ -1,0 +1,10 @@
+{
+  "schema": "RestoreCopy",
+  "value": {
+    "request_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "rev": 3,
+    "expected_head": 7,
+    "shop_id": ""
+  },
+  "why": "shop_id must be a UUID when given"
+}

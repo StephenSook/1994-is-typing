@@ -118,7 +118,7 @@ for (const [locale, title] of [['he-IL', 'he'], ['fa-IR', 'fa']] as const) {
       // The same old picture in English, dot for dot.
       const other = await (await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', viewport: page.viewportSize()!, reducedMotion: 'reduce', extraHTTPHeaders: { 'x-world': `${world}-en` } })).newPage();
       await other.goto('/');
-      await expect(other.locator('.ph-foot [role=status]')).toContainText('Saved');
+      await expect(other.locator('.answer-say')).toContainText('Saved');
       // The page lets no style in from outside, so the bar is hidden through the element itself.
       const picture = async (p: Page) => {
         await p.locator('.bar').evaluateAll((bars) => bars.forEach((bar) => { (bar as HTMLElement).style.visibility = 'hidden'; }));
@@ -136,7 +136,7 @@ test.describe('de', () => {
   test('long German words fit, and Save stays in view', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(page.locator('.ph-foot [role=status]')).toContainText(/\p{Nd}/u);
+    await expect(page.locator('.answer-say')).toContainText(/\p{Nd}/u);
     await page.locator('.ph-main').click();
     await page.locator('.ph-more').click();
     expect(await wide(page)).toBe(0);
@@ -146,14 +146,17 @@ test.describe('de', () => {
   });
 });
 
-test('no white strip stands above Saved, and the button under the shop files has air', async ({ page, shop }) => {
+test('no white strip stands above Saved, and the note under the shop files has air', async ({ page, shop }) => {
   await page.goto('/');
   await expect(shop.answer).toContainText('Saved');
   await shop.answer.locator('..').getByRole('button', { name: 'Receipt' }).click();
   expect(await page.locator('.ph-foot').evaluate((foot) => foot.querySelector('.answer')!.getBoundingClientRect().top - foot.getBoundingClientRect().top)).toBe(0);
   await shop.button('Windows').click();
   await page.getByRole('menuitem', { name: 'Shop files' }).click();
-  const gap = await page.locator('.sheet .win-buttons button').first().evaluate((button) =>
-    button.getBoundingClientRect().top - button.closest('.sheet')!.querySelector('.copies')!.getBoundingClientRect().bottom);
+  const gap = await page.locator('.sheet .win-note').evaluate((note) => {
+    const words = document.createRange();
+    words.selectNodeContents(note);
+    return words.getBoundingClientRect().top - note.parentElement!.querySelector('.copies')!.getBoundingClientRect().bottom;
+  });
   expect(gap).toBeGreaterThanOrEqual(10);
 });

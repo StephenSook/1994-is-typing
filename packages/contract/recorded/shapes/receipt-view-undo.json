@@ -1,0 +1,19 @@
+{
+  "schema": "ReceiptView",
+  "value": {
+    "jobId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+    "kind": "undo",
+    "rev": 9,
+    "device": "yard",
+    "file": "CVBCLIEN.DBF",
+    "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "goneRowKey": "23",
+    "laterJobsSame": true,
+    "rowsBefore": 23,
+    "rowsAfter": 22,
+    "ms": 5100,
+    "fields": [],
+    "hidden": [],
+    "place": "cloud"
+  }
+}

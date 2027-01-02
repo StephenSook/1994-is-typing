@@ -13,6 +13,9 @@ export const inOrder = (text: string, from: Order, to: Order) => {
   return from === to || parts.length !== 3 ? text : [...to].map((k) => parts[from.indexOf(k)]).join('/');
 };
 
+/** Two texts of one day, also when one of them has no 0 in front. */
+export const sameDay = (a: string, b: string) => a === b || (/\d/.test(a) && a.split(/[./-]/).map(Number).join() === b.split(/[./-]/).map(Number).join());
+
 /** The order in which this box is written now. A day that came out of the file and was not touched is in the order of the old program. */
 export const orderOf = ({ values, row, orders }: Pick<Draft, 'values' | 'row' | 'orders'>, { key, box }: Field, reader: Reader): Order =>
   orders?.[key] ?? (row && values[key] && values[key] === row.values[key] ? box.date?.order : undefined) ?? reader.order ?? 'dmy';
@@ -24,7 +27,7 @@ export function readBy(draft: Draft, form: Pick<Form, 'text'>, fields: readonly 
   for (const field of fields) {
     const text = draft.values[field.key];
     const from = orderOf(draft, field, reader);
-    if (field.kind !== 'date' || !text || from === to || text === draft.row?.values[field.key] || check(field, form.text, text, { ...reader, order: from }).problems.length) continue;
+    if (field.kind !== 'date' || !text || from === to || !(draft.orders?.[field.key] || text !== draft.row?.values[field.key]) || check(field, form.text, text, { ...reader, order: from }).problems.length) continue;
     next = { ...next, values: { ...next.values, [field.key]: inOrder(text, from, to) }, orders: { ...next.orders, [field.key]: to } };
   }
   return next;

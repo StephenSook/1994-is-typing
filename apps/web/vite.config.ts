@@ -4,13 +4,14 @@ import { firstRoom } from './first-room.ts';
 import { withLearn } from './src/learn/build.ts';
 import { servers, withPolicy } from './policy.ts';
 import { withProof } from './src/proof/build.ts';
+import { withSetup } from './src/setup/build.ts';
 import { withSidePages } from './src/side/build.ts';
 import { splitWords } from './src/words/split.ts';
 
 const commit = process.env.COMMIT_ID ?? 'local';
 let live: ReturnType<typeof servers>;
 
-export default withLearn(withSidePages(withProof(defineConfig({
+export default withSetup(withLearn(withSidePages(withProof(defineConfig({
   plugins: [
     react(),
     splitWords(),
@@ -27,4 +28,4 @@ export default withLearn(withSidePages(withProof(defineConfig({
   // Without the preload helper for very old browsers: they load the same files, only a little later.
   build: { target: 'es2022', sourcemap: true, assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   test: { environment: 'jsdom', setupFiles: ['./test/setup.ts'], restoreMocks: true },
-}))));
+})))));

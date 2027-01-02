@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, t
 import { createPortal } from 'react-dom';
 import { Bones } from '../app/Bones';
 import { Guard } from '../app/Guard';
-import { useClock } from '../app/useClock';
+import { steady, useClock } from '../app/useClock';
 import type { OldScreenView } from '../look/crt';
 import { Office } from '../look/desktop/Office';
 import { useWindows, type WindowId } from '../look/desktop/windows';
@@ -14,8 +14,6 @@ import '../words/rest';
 import { useWords } from '../words/use';
 import { Bar } from './Bar';
 import { Hand } from './Hand';
-import { open as ask } from './history/asked';
-import { useQuestion } from './history/useQuestion';
 import { machineOf, silence } from './machine';
 import { ForgetQuestion, PowerQuestion } from './Question';
 import type { RoomViewProps } from './RoomView';
@@ -27,8 +25,6 @@ import './desk.css';
 
 const RoomView = lazy(() => import('./RoomView'));
 const UnderRoom = lazy(() => import('./UnderRoom'));
-const PowerCard = lazy(() => import('./history/PowerCard'));
-const CutQuestion = lazy(() => import('./history/CutQuestion'));
 
 export interface DeskProps extends Pick<DeskState, 'now' | 'form' | 'program' | 'old' | 'boxKey'> {
   /** The element that holds the old computer and the phone. */
@@ -59,15 +55,13 @@ export default function Desk(p: DeskProps) {
   const [roomView, setRoomView] = useState<OldScreenView | null>(null);
   const [there, setThere] = useState<'desk' | 'screen'>('desk');
   const [noRoom, setNoRoom] = useState(false);
-  const [asking, setAsking] = useState<'forget'>();
-  const power = useQuestion(now);
+  const [asking, setAsking] = useState<'power' | 'forget'>();
   const [menu, setMenu] = useState<string>();
   const [letterKeys, setLetterKeys] = useState(true);
-  const { lang } = useWords();
-  const windows = useWindows(width - COLUMN[slabOf(width, height) ?? 'flat'], height - BAR, direction(lang) === 'rtl');
+  const windows = useWindows(width - COLUMN[slabOf(width, height) ?? 'flat'], height - BAR, direction(useWords().lang) === 'rtl');
   const machine = machineOf(now);
   // The clock runs only while there is a picture that can grow old.
-  const silentFor = silence(now, useClock(machine === 'on' ? now.page?.lastSignal : undefined));
+  const silentFor = silence(now, useClock(machine === 'on' ? now.page?.lastSignal : undefined, steady));
   const box = useMemo(() => (machine === 'on' ? form.fields.find((f) => f.key === p.boxKey)?.box.at : undefined), [form, p.boxKey, machine]);
   const state: DeskState = { now, form, program: p.program, old: p.old, machine, box, boxKey: box && p.boxKey, silentFor, act };
 
@@ -86,11 +80,7 @@ export default function Desk(p: DeskProps) {
   useFocusOnMove(root, standing);
 
   const open = (id: WindowId) => { if (standing) sit(); windows.open(id); };
-  const waits = !act.cut || power.waits;
-  const cut: DeskActs['cut'] = (q) => { power.leave(); act.cut?.(q); };
-  // It stands in while the one with the moments is loading.
-  const plainCut = power.q && <PowerQuestion waits={waits} onNo={power.leave} onYes={() => cut(power.q!)} />;
-  const onCut = act.cut && (() => power.ask(ask(now, 'cut', 'now')));
+  const onCut = act.cut && (() => setAsking('power'));
   const shared: Omit<RoomViewProps, 'width' | 'height' | 'standing'> = { state, night, onNight, sound, onSound, onSit: sit, onCut, onOpen: open, onBell: p.onBell, play };
   const bar = (sitter?: ReactNode) => (
     <Bar
@@ -116,8 +106,7 @@ export default function Desk(p: DeskProps) {
       {layout === 'phone' && <Hand state={state} bar={bar} width={width} onView={setDeskView} onPet={purr} windows={windows} />}
       {layout === 'flat' && <>{bar()}<Office state={state} windows={windows} onView={setDeskView} onPet={purr} /></>}
       <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} dark={machine === 'off'} />
-      {now.asks?.some((a) => a.q.kind === 'cut') && <Guard instead={null}><Suspense><PowerCard state={state} layout={layout} /></Suspense></Guard>}
-      {(power.q || power.over) && <Guard instead={plainCut}><Suspense fallback={plainCut}><CutQuestion q={power.q} now={now} waits={waits} onNo={power.leave} onYes={cut} /></Suspense></Guard>}
+      {asking === 'power' && <PowerQuestion onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.cut?.(); }} />}
       {asking === 'forget' && act.forget && <ForgetQuestion unsent={act.forget.unsent} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.forget!.run(); }} />}
       {layout === 'phone' && !room && p.under && createPortal(<Guard instead={null}><Suspense><UnderRoom {...shared} width={width} onSit={() => scrollTo({ top: 0, behavior: 'smooth' })} /></Suspense></Guard>, p.under)}
     </>

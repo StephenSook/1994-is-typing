@@ -280,7 +280,8 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     await expect(shop.answer).toContainText('Saved');
     await tabTo(page, 'Your turn');
     await page.keyboard.press('Enter');
-    await shop.set({ letter: 60 });
+    // However slow this computer is: the entry stays open until the power is cut.
+    await shop.set({ letter: 60, hold: true });
     await tabTo(page, 'Name');
     for (const words of ['Sample, Ann', '1 Way', '50010000', 'PE']) { await page.keyboard.type(words); await page.keyboard.press('Enter'); }
     await expect(shop.answer).toContainText('is typing');
@@ -289,8 +290,11 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     if (width > 700) await page.keyboard.press('Enter');
     await expect(shop.button('Leave it on')).toBeFocused();
     await tabTo(page, 'Cut it');
+    // It takes an answer only after the question could be read.
+    await expect(shop.button('Cut it')).toBeEnabled();
     await page.keyboard.press('Enter');
     await expect(shop.answer).toContainText('Power is off');
+    await shop.set({ hold: false });
     await expect(shop.answer).toContainText('Saved', { timeout: 15000 });
     await tabTo(page, 'Receipt');
     await page.keyboard.press('Enter');
@@ -403,9 +407,11 @@ test('a chosen desk has its colours at once, also after a reload and before the 
   await page.keyboard.press('t');
   await page.getByRole('menuitemcheckbox', { name: 'Blueprint' }).click();
   expect(await paint()).toEqual(['rgb(42, 90, 156)', '#0f2f5e']);
-  await page.route(/\/assets\/Desk-/, () => new Promise(() => undefined)); // the desk never comes
+  let kept = 0;
+  await page.route(/\/assets\/WithDesk-/, () => { kept++; return new Promise(() => undefined); }); // the desk never comes
   await page.reload({ waitUntil: 'commit' });
   await expect(page.locator('.desk .office')).toBeAttached();
+  await expect.poll(() => kept, 'the page asked for the desk').toBeGreaterThan(0);
   await expect(page.locator('.win')).toHaveCount(0);
   expect(await paint()).toEqual(['rgb(42, 90, 156)', '#0f2f5e']);
 });

@@ -1,6 +1,6 @@
 //! JSON describes the files. Their contents travel in one Uint8Array.
 mod packet;
-use contract::{LetterMap, LetterOrder, LetterProof};
+use contract::{BookSource, FileError, FileProblem, Folder, LetterMap, LetterOrder, LetterProof};
 use packet::Packet;
 use serde::Serialize;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -16,10 +16,26 @@ pub fn check(meta: &str, bytes: &[u8]) -> Result<String, String> {
     json(&check::check(&input, &p.parent.ok_or("missing parent")?, &p.new, p.target.as_ref()))
 }
 
+/// A small broken file with one key a hundred thousand times would fill the memory of a phone with rows, only to be refused.
+fn distinct(source: &BookSource) -> Result<Folder, FileError> {
+    if let Some(file) = book::twin_key(source) {
+        let detail = "two records have the same key".into();
+        return Err(FileError { file: file.into(), at: None, code: FileProblem::BadHeader, detail });
+    }
+    book::read_book(source)
+}
+
 #[wasm_bindgen]
 pub fn read_book(meta: &str, bytes: &[u8]) -> Result<String, String> {
     let p = Packet::read(meta, bytes)?;
-    json(&book::read_book(&p.new).map(|f| f.tables))
+    json(&distinct(&p.new).map(|f| f.tables))
+}
+
+/// Every record of the form's file by the fields of the form: the records that a shop starts with. For the server only.
+#[wasm_bindgen]
+pub fn records(meta: &str, bytes: &[u8]) -> Result<String, String> {
+    let p = Packet::read(meta, bytes)?;
+    json(&check::records(&p.new, &p.map.ok_or("missing map")?, &p.book_files))
 }
 
 #[wasm_bindgen]

@@ -156,13 +156,7 @@
         {
           "key": "Enter"
         }
-      ],
-      "line": {
-        "row": 12,
-        "col": 19,
-        "width": 56,
-        "text": "1. APRINT6.EXE is running, continue."
-      }
+      ]
     }
   ],
   "expectTitle": {
@@ -365,6 +359,16 @@
       "file": "KEYSHOP.POS",
       "kind": "counter",
       "note": "the register's own totals and time"
+    },
+    {
+      "file": "NULL1",
+      "kind": "counter",
+      "note": "the totals of the day, printed anew with each start"
+    },
+    {
+      "file": "NULL2",
+      "kind": "counter",
+      "note": "the same page once more"
     },
     {
       "file": "POLE.DAT",

@@ -2,11 +2,11 @@
 import { screen as page } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
-import { receiptFor } from '../../src/draft-assets/recorded';
 import { parts } from '../../src/app/parts';
 import type { Mine } from '../../src/session';
 import { ID, maria, mine, openPage } from './open-page';
-import { phone, waitingJob } from './real-line';
+import { phone, waitingJob, settle } from './real-line';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const [A, B, OTHER] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03'];
@@ -34,7 +34,7 @@ it('refused words go again without a question once, and after that only when the
   // Another tap on Save is no answer to the question.
   await user.click(button('Save'));
   expect(sent(line)).toHaveLength(1);
-  await user.click(button('Save it again'));
+  await user.click(await ripe('Save it again'));
   expect(new Set([ID, ...sent(line).map((e) => e.id)]).size).toBe(3);
   expect(sent(line)[1]!.send).toEqual(sent(line)[0]!.send);
 });
@@ -61,9 +61,21 @@ it.each([
   await user.click(button('Save'));
   expect(!!page.queryByText(ASKS)).toBe(asks);
   expect(sent(line)).toHaveLength(asks ? 0 : 1);
-  if (asks) await user.click(button('Save it again'));
+  if (asks) await user.click(await ripe('Save it again'));
   expect(sent(line)).toMatchObject([{ shopId: B, kind: 'add' }]);
   expect(sent(line)[0]!.id).not.toBe(ID);
+});
+
+it('the same words under a new number: what was known of the old number is not known of the new one', async () => {
+  const { line, session } = await openPage({ now: { shopId: A }, line: { read: vi.fn(async () => true) }, entries: [mine(maria, { shopId: A, tried: true, taken: true, gone: true, had: true, heard: { version: 4, state: 'saved' }, noted: 'missing' })] });
+  await openOld();
+  await user.click(await ripe('Try again'));
+  await user.click(await ripe('Save it again'));
+  const [next] = sent(line);
+  expect(next!.id).not.toBe(ID);
+  for (const word of ['tried', 'taken', 'gone', 'had', 'heard', 'noted'] as const) expect(next![word], word).toBeUndefined();
+  expect(session.mine().find((e) => e.id === ID)).toMatchObject({ gone: true, had: true });
+  expect(session.toGo(A)).toBe(1);
 });
 
 it('a question that stands does not hold for the next form', async () => {
@@ -87,7 +99,7 @@ it('the same words typed again after the form was emptied are still the same wor
   await user.click(button('Save'));
   expect(page.getByText(ASKS)).toBeSeen();
   expect(sent(line)).toEqual([]);
-  await user.click(button('Save it again'));
+  await user.click(await ripe('Save it again'));
   expect(sent(line)).toHaveLength(1);
   // The old entry was not taken up again, so it is still here.
   expect(session.mine().map((e) => e.id)).toContain(ID);
@@ -109,112 +121,13 @@ it.each(['never sent', 'sent, and no answer came'])('a page that stays open brin
   await stays.look();
   await vi.waitFor(() => expect(stays.session.mine()[0]).toMatchObject({ id: ID, taken: true }));
   expect(sentTo()).toHaveLength(how === 'never sent' ? 1 : 0);
-  // The next look has nothing more to do.
-  const before = calls.length;
+  // The next look sends nothing more. Only the right to see the values is asked about, because there is no line here.
+  await settle();
+  const before = calls.map(([name]) => name);
   await stays.look();
-  expect(calls).toHaveLength(before);
+  expect(calls.map(([name]) => name).slice(before.length).filter((name) => name !== 'read_job')).toEqual([]);
+  expect(calls.length).toBeLessThanOrEqual(before.length + 1);
   stays.line.close();
-});
-
-it('a page that slept while the browser went to another shop finds out by itself', async () => {
-  const { open, sentTo } = phone();
-  const stays = open();
-  await stays.is('busy');
-  stays.session.join({ shopId: B, guestCredential: 'y'.repeat(24), endsAt: '2099-01-01T00:00:00Z' });
-  await stays.look();
-  expect(stays.now.get().link).toBe('ended');
-  expect(sentTo()).toEqual([]);
-  stays.line.close();
-});
-
-it('a page that was still busy with its shop does not go back into it after the browser left', async () => {
-  const { open, opened, database, sentTo } = phone();
-  const first = open();
-  await first.is('busy');
-  first.session.remember(mine(undefined, { shopId: opened[0] }));
-  first.line.close();
-  let give!: () => void;
-  database.add_job = (job) => new Promise((done) => { give = () => done(waitingJob(job)); });
-  const next = open();
-  await vi.waitFor(() => expect(give).toBeTruthy());
-  next.session.join({ shopId: B, guestCredential: 'y'.repeat(24), endsAt: '2099-01-01T00:00:00Z' });
-  window.dispatchEvent(new StorageEvent('storage', { key: '1994:shop' }));
-  expect(next.now.get().link).toBe('ended');
-  give();
-  await new Promise((done) => { setTimeout(done, 50); });
-  expect(next.now.get().link).toBe('ended');
-  expect(sentTo()).toHaveLength(1);
-  next.line.close();
-});
-
-it('"Keep mine" on a change that was kept already shows that one, and writes nothing again', async () => {
-  const { open, opened, others, database, calls } = phone();
-  const tab = open();
-  await tab.is('busy');
-  const row = { rev: 1, formId: 'customer', key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN' } };
-  others.find_records = async () => [row];
-  others.keep_mine = async ({ request_id }) => waitingJob({ id: String(request_id), kind: 'edit' });
-  const change = mine({ address: '2 Way' }, { kind: 'edit', shopId: opened[0]!, taken: true, row: { key: '923', rowVersion: 1, seenHash: row.hash }, was: row.values });
-  tab.session.remember(change);
-  const kept = await tab.line.keepMine(change);
-  const saved = { ...waitingJob({ id: kept, kind: 'edit' }), state: 'saved' as const, stateVersion: 4, queuePosition: undefined, receipt: { ...receiptFor(kept, { address: '2 WAY' }), kind: 'edit' as const, place: 'cloud' as const } };
-  database.read_job = async () => JSON.parse(JSON.stringify(saved));
-  tab.now.set({ answers: new Map([[kept, saved]]) });
-  expect(await tab.line.keepMine(change)).toBe(kept);
-  expect(calls.filter(([name]) => name === 'keep_mine')).toHaveLength(1);
-  tab.line.close();
-});
-
-it('a door that was asked for the shop before says nothing about this page', async () => {
-  const { open, gate } = phone();
-  let fail!: () => void;
-  gate.door = () => new Promise((_, no) => { fail = () => no(new TypeError('Failed to fetch')); });
-  const tab = open();
-  await vi.waitFor(() => expect(fail).toBeTruthy());
-  tab.session.join({ shopId: B, guestCredential: 'y'.repeat(24), endsAt: '2099-01-01T00:00:00Z' });
-  window.dispatchEvent(new StorageEvent('storage', { key: '1994:shop' }));
-  expect(tab.now.get().link).toBe('ended');
-  fail();
-  await new Promise((done) => { setTimeout(done, 20); });
-  expect(tab.now.get().link).toBe('ended');
-  tab.line.close();
-});
-
-it('a kept change that a closed page left is asked about at the second look, when no other tab can still be busy with it', async () => {
-  const { open, opened, calls } = phone();
-  const stays = open();
-  await stays.is('busy');
-  stays.session.remember(mine({ address: '2 Way' }, { kind: 'edit', of: OTHER, tried: true, shopId: opened[0]!, row: { key: '923', rowVersion: 1, seenHash: 'a'.repeat(64) } }));
-  const asked = () => calls.filter(([name]) => name === 'read_job').length;
-  await stays.look();
-  expect(asked()).toBe(0);
-  await stays.look();
-  await vi.waitFor(() => expect(stays.session.mine()[0]).toMatchObject({ id: ID, refused: true }));
-  expect(asked()).toBe(1);
-  stays.line.close();
-});
-
-it('a page that begins in the shop before leaves the line of the shop that another page is in alone', async () => {
-  const { open, opened } = phone();
-  const old = open();
-  await old.is('busy');
-  const stays = open();
-  await stays.is('busy');
-  // The browser goes to another shop, and one page follows. The other begins once more, slowly, and still in the shop before.
-  const next = { shopId: B, guestCredential: 'y'.repeat(24), endsAt: '2099-01-01T00:00:00Z' };
-  stays.line.close();
-  old.session.join(next);
-  const here = open();
-  await here.is('busy');
-  old.session.keepShop({ ...next, shopId: opened[0]! });
-  const late = open();
-  await vi.waitFor(() => expect(late.now.get().shopId).toBe(opened[0]));
-  late.session.keepShop(next);
-  await late.is('busy');
-  await new Promise((done) => { setTimeout(done, 50); });
-  await here.save(mine(undefined, { shopId: B }));
-  await vi.waitFor(() => expect(here.session.mine()[0]).toMatchObject({ id: ID, taken: true }));
-  for (const tab of [old, here, late]) tab.line.close();
 });
 
 it('while nobody can say whether old words are in already, they stay in the form and nothing goes', async () => {

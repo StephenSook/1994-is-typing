@@ -10,6 +10,7 @@ fn edit(i: &Input, before: &Folder, after: &Folder, new: &Row, asked: &Vals) -> 
     let Job::Edit { edits_row, .. } = &i.job else { return Ok(()) };
     let map = &i.map;
     let t = rows::table(before, &map.file)?;
+    keys::alone(t, &edits_row.key)?;
     let old = row(t, &edits_row.key)?;
     // The same words in other bytes are a change of the key too.
     if old.number != new.number || new.key != edits_row.key || old.bytes.get(&map.key_column) != new.bytes.get(&map.key_column) {
@@ -32,13 +33,21 @@ fn edit(i: &Input, before: &Folder, after: &Folder, new: &Row, asked: &Vals) -> 
     }
     for c in &t.columns {
         let name = &c.name;
-        let moved = old.bytes.get(name) != new.bytes.get(name)
-            || (c.kind == "M" && rows::memo_pointer(before, t, old, name) != rows::memo_pointer(after, t, new, name));
+        let other = old.bytes.get(name) != new.bytes.get(name);
+        let moved = other || (c.kind == "M" && rows::memo_pointer(before, t, old, name) != rows::memo_pointer(after, t, new, name));
         let approved = map.boxes.iter().any(|b| b.column == *name && asked.contains_key(&b.key));
         let side = map
             .side_changes
             .iter()
             .any(|s| s.file == map.file && s.column.as_ref() == Some(name) && c.kind != "M" && values::may_become(s.kind, c, new));
+        // The program may write a text again at the end of its file. The map says for which column.
+        let allowed = |s: &contract::SideChange| s.file == map.file && s.column.as_ref() == Some(name) && s.kind == SideKind::Memo;
+        if moved && !other && !approved {
+            if map.side_changes.iter().any(allowed) {
+                continue;
+            }
+            return Err(reason("field", name, "the text is the same, but it stands at another place, and the map does not allow that"));
+        }
         if moved && !approved && !side {
             return Err(reason("field", name, "an unasked column changed"));
         }
@@ -85,7 +94,10 @@ pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<
         {
             return Err(reason("map", &b.key, "check screen coordinates and unique business columns"));
         }
-        if add && !asked.contains_key(&b.key) {
+        // The program asks for a customer number, and the person does not know the next free one. The machine picks it.
+        // A key in words, like a name, is always the person's own.
+        let picked = b.column == map.key_column && b.number.is_some();
+        if add && !picked && !asked.contains_key(&b.key) {
             return Err(reason("field", &b.key, "missing field, even an empty box must be sent"));
         }
     }
@@ -109,7 +121,7 @@ pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<
         return Err(reason("asked", "asked", "the approved fields differ from the request"));
     }
     if !typed.reopened_same
-        || !asked.keys().eq(typed.screen_readback.keys())
+        || !asked.keys().filter(|k| !typed.not_seen_on_screen.contains(k)).eq(typed.screen_readback.keys())
         || typed.not_seen_on_screen.iter().any(|k| !asked.contains_key(k))
     {
         return Err(reason("screen", "screenReadback", "missing or unexpected screen evidence"));
@@ -118,8 +130,16 @@ pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<
     let mut found = Vals::new();
     let mut found_bytes = Vals::new();
     for b in &map.boxes {
-        let Some(want) = asked.get(&b.key) else { continue };
         let col = table.columns.iter().find(|c| c.name == b.column).ok_or_else(|| reason("map", &b.key, "missing column"))?;
+        let Some(want) = asked.get(&b.key) else {
+            if add {
+                // The number of the new row still has to fit its box. The receipt shows it as the key of the row, and not
+                // among the fields, because nobody asked for it.
+                let raw = new.values.get(&b.column).ok_or_else(|| reason("key", &map.file, "the new key cannot be read"))?;
+                values::read(b, col, map, new, &values::display(b, raw)?)?;
+            }
+            continue;
+        };
         let (value, bytes) = values::read(b, col, map, new, want)?;
         if !typed.not_seen_on_screen.contains(&b.key) && typed.screen_readback.get(&b.key) != Some(want) {
             return Err(reason("screen", &b.key, "the reopened box differs from the approved text"));

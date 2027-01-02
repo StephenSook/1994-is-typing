@@ -18,7 +18,7 @@ export class Shop {
   // ---------- the page ----------
   get save() { return this.#page.getByRole('button', { name: 'Save', exact: true }); }
   /** The answer under the form. Undo has a voice of its own below it. */
-  get answer() { return this.#page.locator('.ph-foot').getByRole('status').first(); }
+  get answer() { return this.#page.locator('.answer-say'); }
   /** The old screen that this page shows first. On a phone the room under the form has a second one. */
   get old() { return this.#page.locator('.old .crt-glass, .old .crt-flat').filter({ visible: true }).first(); } // the flat one stands in where the browser has no graphics
   field(name: string) { return this.#page.getByRole('textbox', { name, exact: true }); }

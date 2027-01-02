@@ -10,7 +10,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
     if (e.key !== 'Tab') return;
-    const all = [...self.current!.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href], select, [tabindex="0"]')];
+    const all = [...self.current!.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href], select')];
     const [first, last] = [all[0], all.at(-1)];
     if (e.shiftKey ? document.activeElement === first || document.activeElement === self.current : document.activeElement === last) {
       e.preventDefault();

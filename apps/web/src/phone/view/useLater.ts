@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 type Parts = typeof import('./later');
+/** The one place that asks for the file. */
+export const laterParts = () => import('./later');
 /** `failed` = they did not come. Then the page works with its plain words and offers another try. */
 interface Later { parts?: Parts; failed?: boolean }
 
@@ -15,7 +17,7 @@ async function bring(): Promise<boolean> {
   if (now.parts) return true;
   if (asking) return false;
   asking = true;
-  try { tell({ parts: await import('./later') }); } catch { tell({ failed: true }); }
+  try { tell({ parts: await laterParts() }); } catch { tell({ failed: true }); }
   asking = false;
   return !!now.parts;
 }
@@ -36,9 +38,10 @@ export function useLater(tap: unknown): Later {
 }
 
 /** The person asks for them. Safari remembers that a file did not come until the page is loaded anew, so then that happens, when nothing would be lost by it. */
-export async function bringAgain(mayReload: boolean) { if (!(await bring())) await reloadPage(mayReload); }
-export async function reloadPage(may: boolean) {
-  if (!may) return;
+export async function bringAgain(mayReload: () => boolean) { if (!(await bring())) await reloadPage(mayReload); }
+export async function reloadPage(may: () => boolean) {
+  if (!may()) return;
   // Only when the page itself can be had. Otherwise there would be nothing instead of little.
-  if (await fetch(location.href, { cache: 'no-store' }).then((r) => r.ok, () => false)) location.reload();
+  // The person can have begun to write meanwhile, so the form is looked at once more.
+  if (await fetch(location.href, { cache: 'no-store' }).then((r) => r.ok, () => false) && may()) location.reload();
 }

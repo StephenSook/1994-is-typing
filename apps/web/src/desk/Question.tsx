@@ -1,8 +1,9 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Careful } from '../phone/view/Careful';
 import { useWords } from '../words/use';
 
 /** Asks before something that cannot be taken back at once. The quiet answer has the keyboard first. */
-export function Question({ title, line, no, yes, waits, onNo, onYes }: { title: string; line: ReactNode; no: string; yes?: string; /** A yes cannot go out now. */ waits?: boolean; onNo: () => void; /** Missing: there is nothing to say yes to any more. */ onYes?: () => void }) {
+export function Question({ title, line, no, yes, onNo, onYes }: { title: string; line: ReactNode; no: string; yes: string; onNo: () => void; onYes: () => void }) {
   const self = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { const back = document.activeElement; first.current?.focus(); return () => { if (back instanceof HTMLElement) back.focus(); }; }, []);
@@ -12,13 +13,13 @@ export function Question({ title, line, no, yes, waits, onNo, onYes }: { title: 
     // The keyboard stays with the question until it is answered.
     e.preventDefault();
     const [a, b] = [...self.current!.querySelectorAll('button')];
-    (document.activeElement === a ? b ?? a : a)?.focus();
+    (document.activeElement === a ? b : a)?.focus();
   };
   return (
     <div className="ask on-picture" ref={self} role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-line" onKeyDown={keys}>
       <h2 id="ask-title">{title}</h2>
       <p id="ask-line">{line}</p>
-      <div><button type="button" ref={first} onClick={onNo}>{no}</button>{onYes && <button type="button" aria-disabled={waits} onClick={() => { if (!waits) onYes(); }}>{yes}</button>}</div>
+      <div><button type="button" ref={first} onClick={onNo}>{no}</button><Careful what={title} onAnswer={onYes}>{yes}</Careful></div>
     </div>
   );
 }
@@ -29,7 +30,7 @@ export function ForgetQuestion({ unsent, onNo, onYes }: { unsent: string; onNo: 
   return <Question title={t('forgetAsk')} line={line} no={t('buttonKeep')} yes={t('buttonForget')} onNo={onNo} onYes={onYes} />;
 }
 
-export function PowerQuestion({ waits, onNo, onYes }: { waits: boolean; onNo: () => void; onYes: () => void }) {
+export function PowerQuestion({ onNo, onYes }: { onNo: () => void; onYes: () => void }) {
   const { t } = useWords();
-  return <Question title={t('confirmCut')} line={t('confirmHint')} no={t('buttonLeave')} yes={t('buttonCut')} waits={waits} onNo={onNo} onYes={onYes} />;
+  return <Question title={t('confirmCut')} line={t('confirmHint')} no={t('buttonLeave')} yes={t('buttonCut')} onNo={onNo} onYes={onYes} />;
 }

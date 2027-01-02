@@ -13,7 +13,7 @@ Today that whole path works in your browser, as a practice copy. The path throug
 
 ## Try it in 60 seconds, no account
 
-1. Open the link and press **Start practice**. The real program starts in your browser, about 0.9 MB.
+1. Open the link and press **Start practice**. The real program starts in your browser, about 1 MB.
 2. One example types itself in first. Press **Your turn**, **Use an example** and **Save**. Watch the old program's boxes fill.
 3. Read the answer: "Saved in this browser". It comes after the file check, not before.
 4. Open `/proof/` on the same address. Every result and the worked cost estimate show with scripts off. Turn scripts on to change the estimate or compare two DBF files in your browser.
@@ -46,5 +46,5 @@ Every number, its source and its limits: [proof/numbers.json](proof/numbers.json
 - No entry has gone from a phone through AWS to the file as one piece.
 - No real phone and no real shop has used it.
 - The practice copy runs one program, SCCV, and adds customers. Six other old programs were tested apart, with new records only: [three with forms in Portuguese and English](spikes/2a.md) and [three with forms in Portuguese, German and Dutch](spikes/w5.md). For two of them a person has to settle the licence before we may share them. Changing, deleting and undoing are not built.
-- The camera reader has not seen a real photo. It refused all 21 hard test screens.
+- No app reads an old screen through the camera. We built a reader and took it out: [in a drawn picture it gave a wrong letter and was sure of it](spikes/eye.md). It has not seen a real photo.
 - Our host cannot set security headers for a site made of plain files, so another site could show ours in a frame. The rules for scripts are inside the pages.

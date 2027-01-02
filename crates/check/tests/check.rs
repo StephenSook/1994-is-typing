@@ -10,7 +10,7 @@ fn add() -> (Input, BookSource, BookSource) {
     let parent = mixed();
     let mut new = parent.clone();
     let rows = new.files.get_mut(DBF).expect("rows");
-    rows[4] = 3;
+    rows[1..5].copy_from_slice(&[26, 12, 31, 3]);
     rows.pop();
     rows.extend_from_slice(b"  24AL    ");
     rows.extend_from_slice(b"          \x1a");
@@ -21,6 +21,7 @@ fn add() -> (Input, BookSource, BookSource) {
     map["boxes"][0]["column"] = json!("NAME");
     map["boxes"].as_array_mut().expect("boxes").truncate(1);
     map["file"] = json!(DBF);
+    map["programId"] = json!("sample");
     map["keyColumn"] = json!("ID");
     map["sideChanges"] = json!([allow(DBF, SideKind::Header)]);
     job["values"] = json!({"name":"AL"});
@@ -39,7 +40,8 @@ fn add() -> (Input, BookSource, BookSource) {
     draft["rowsAfter"] = json!(4);
     draft["sha"] = json!(book_sha(&new.files));
     let input = serde_json::from_value(json!({
-        "job":job,"map":map,"draft":draft,"parentRev":draft["parentRev"],"parentSha":book_sha(&parent.files)
+        "job":job,"map":map,"files":serde_json::from_str::<Value>(FILES).expect("list"),"draft":draft,"parentRev":draft["parentRev"],"parentSha":book_sha(&parent.files),
+        "machineDays":{"start":"20261231","end":"20261231"}
     }))
     .expect("input");
     (input, parent, new)

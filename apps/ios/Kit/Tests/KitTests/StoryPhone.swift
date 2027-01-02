@@ -30,6 +30,16 @@ extension JSON {
   private lazy var ends = now + Self.lives
   private var timers: [Wait] = [], waits: [Asked] = []
   private var over: Set<String> = [], keys: [KeptShop] = []
+  /// How often the phone opened a live line.
+  var lines: Int { sockets.count }
+  /// When each question about a number went out, the oldest first.
+  private(set) var questions: [Date] = []
+  /// The most of them that were on their way at one time.
+  private(set) var atOnce = 0
+  /// What the last search brought, as the page of the search keeps it.
+  private(set) var found: [Found] = []
+  /// All live lines, the oldest first.
+  private var sockets: [FakeSocket] = []
   /// Every body that went out, the oldest first.
   private(set) var sent: [Vals] = []
   /// What each question about a number hears, until the machine or the shop says something newer.
@@ -37,7 +47,7 @@ extension JSON {
   private var answered = 0, calls = 0, offline = false, unknown: String?
   private var fuse = Fuse(), storage: Storage!, socket: FakeSocket?
   private(set) var station: Station!, form: FormModel!
-  private(set) var news: [JobInSnapshot] = []
+  private(set) var news: [TypingState] = []
 
   private struct Box: ShopKeeping {
     let phone: StoryPhone, fuse: Fuse
@@ -46,7 +56,7 @@ extension JSON {
   }
 
   func open() async throws {
-    let fuse = Fuse(), storage = try Storage(folder.appending(path: "line.db"))
+    let fuse = Fuse(), storage = try Storage(folder.appending(path: "line-3.db"))
     (self.fuse, self.storage, socket) = (fuse, storage, nil)
     let clock = Clock(now: { self.now }) { seconds, run in
       let wait = Wait(self.now + seconds, run)
@@ -59,7 +69,7 @@ extension JSON {
     }
     station = Station(storage: storage, backend: backend, keeper: Box(phone: self, fuse: fuse), device: Device(folder.appending(path: "device")), clock: clock) { door in
       let next = FakeSocket(door)
-      if !fuse.dead { self.socket = next }
+      if !fuse.dead { self.socket = next; self.sockets.append(next) }
       return next
     }
     station.onNews = { if !fuse.dead { self.news.append($0) } }
@@ -80,7 +90,7 @@ extension JSON {
     fuse.blow()
     timers = []
     for one in waits { one.answer.resume(throwing: URLError(.cancelled)) }
-    waits = []
+    (waits, open) = ([], 0)
     await quiet()
   }
   func clear() async {
@@ -110,14 +120,20 @@ extension JSON {
       await quiet()
       if let unknown { throw StoryError(unknown) }
       if isSo() { return }
-      now += 1
-      while let next = timers.filter({ $0.due <= now }).min(by: { $0.due < $1.due }) {
-        timers.removeAll { $0 === next }
-        await does(next.run)
-      }
+      await second()
     }
     throw StoryError("This never happened: \(what)")
   }
+
+  private func second() async {
+    now += 1
+    while let next = timers.filter({ $0.due <= now }).min(by: { $0.due < $1.due }) {
+      timers.removeAll { $0 === next }
+      await does(next.run)
+    }
+  }
+  /// The time goes on, and nothing else happens.
+  func wait(_ seconds: Int) async { for _ in 0..<seconds { await second() } }
 
   private func called(_ name: String, _ body: JSON) async throws -> (Data, Int) {
     calls += 1
@@ -132,23 +148,34 @@ extension JSON {
     case "wake": return (Data("{\"state\":\"starting\"}".utf8), 202)
     case "add_job":
       sent.append(body["job"]?["values"]?.vals ?? [:])
-      return try reply(try await wait(name))
+      return try reply(try await wait(name), body)
     case "read_job":
-      if let standing { answered += 1; return try reply(standing) }
-      return try reply(try await wait(name))
+      questions.append(now)
+      if let standing { answered += 1; return try reply(standing, body) }
+      return try reply(try await wait(name), body)
+    case "find_records", "preview_undo": return try reply(try await wait(name), body)
     default:
       unknown = "A call that this runner does not know: \(name)"
       return (Data(), 500)
     }
   }
-  private func wait(_ name: String) async throws -> JSON { try await withCheckedThrowingContinuation { waits.append(Asked(name: name, answer: $0)) } }
-  private func reply(_ hears: JSON) throws -> (Data, Int) {
+  private func wait(_ name: String) async throws -> JSON {
+    try await withCheckedThrowingContinuation {
+      waits.append(Asked(name: name, answer: $0))
+      atOnce = max(atOnce, waits.count { $0.name == "read_job" })
+    }
+  }
+  private func reply(_ hears: JSON, _ body: JSON) throws -> (Data, Int) {
     switch hears["answer"]?.text {
     case "none": throw URLError(.networkConnectionLost)
     case "unclear": return (Data("{}".utf8), 200)
-    case "refused": return (Data("{\"code\":\"\(hears["code"]!.text!)\"}".utf8), hears["status"]!.number!)
+    case "refused": return (try Contract.write(["code": hears["code"], "details": hears["details"]].compactMapValues(\.self)), hears["status"]!.number!)
+    case "records": return (try Contract.write(hears["records"]), 200)
     case "null": return (Data("null".utf8), 200)
-    case "job": return (try Contract.write(hears["job"]!), 200)
+    case "job":
+      guard case .object(var job)? = hears["job"], let shop = body["shop_id"] else { throw StoryError("a call without its shop, or a story without its job") }
+      if job["id"]?.text == "id:asked", let asked = body["job_id"] { job = try JSONDecoder().decode([String: JSON].self, from: Data(String(decoding: try Contract.write(job), as: UTF8.self).replacing("id:asked", with: asked.text!).utf8)) }
+      return (try Contract.write(JSON.object(["shopId": shop, "rightsVersion": .number(1)].merging(job) { $1 })), 200)
     case let other:
       unknown = "An answer that this runner does not know: \(other ?? "none at all")"
       return (Data(), 500)
@@ -156,34 +183,83 @@ extension JSON {
   }
 
   func send(_ hears: JSON) async throws {
+    try await sendStarts()
+    try await sendEnds(hears)
+  }
+  /// The entry goes out, and its answer is still on its way.
+  func sendStarts() async throws {
     try await until("the phone sends") { waits.contains { $0.name == "add_job" } }
     standing = nil
-    waits.remove(at: waits.firstIndex { $0.name == "add_job" }!).answer.resume(returning: hears)
+  }
+  func sendEnds(_ hears: JSON) async throws {
+    guard let one = waits.firstIndex(where: { $0.name == "add_job" }) else { throw StoryError("no entry is on its way") }
+    waits.remove(at: one).answer.resume(returning: hears)
     await quiet()
   }
-  /// False when the phone did not ask, because the machine had told it this very answer already.
-  func read(_ hears: JSON) async throws -> Bool {
+  func read(_ hears: JSON) async throws {
     let before = answered
-    var known = false
-    if let job = hears["job"], let said = try? Contract.read(JobInSnapshot.self, from: job) { known = station.page?.needSnapshot == false && station.page?.jobs[said.id] == said }
-    standing = hears
-    do {
-      try await until("the phone asks about the number", seconds: known ? 5 : 150) {
-        while let i = waits.firstIndex(where: { $0.name == "read_job" }) { answered += 1; waits.remove(at: i).answer.resume(returning: hears) }
-        return answered > before
-      }
-    } catch { if known, unknown == nil { return false } else { throw error } }
+    (standing, open) = (hears, 0)
+    try await until("the phone asks about the number") {
+      while let i = waits.firstIndex(where: { $0.name == "read_job" }) { answered += 1; waits.remove(at: i).answer.resume(returning: hears) }
+      return answered > before
+    }
     await quiet()
     if let unknown { throw StoryError(unknown) }
-    return true
   }
-  func machine(_ event: [String: JSON], other: Bool) async throws {
+  /// How many questions of the story have no answer yet.
+  private var open = 0
+  /// The phone asks by itself, and nothing comes back yet.
+  func readStarts() async throws {
     standing = nil
+    open += 1
+    try await until("the phone asks about the number") { waits.count { $0.name == "read_job" } >= open }
+  }
+  /// The answer to the oldest question on its way, or to the one after it, and to that one alone.
+  func readEnds(_ hears: JSON, _ question: Int) async throws {
+    let away = waits.indices.filter { waits[$0].name == "read_job" }
+    guard away.count >= question else { throw StoryError("no such question is on its way") }
+    open -= 1
+    waits.remove(at: away[question - 1]).answer.resume(returning: hears)
+    await quiet()
+    if let unknown { throw StoryError(unknown) }
+  }
+  /// The person looks for a record, as in the page of the search.
+  func findStarts() async throws {
+    found = []
+    Task { [station, form] in if let rows = try? await station!.find(form!.form.id, "ann") { self.found = rows } }
+    try await until("the search goes out") { waits.contains { $0.name == "find_records" } }
+  }
+  /// The answer to the first call of this kind that is on its way.
+  func answer(_ name: String, _ hears: JSON) async throws {
+    try await until("\(name) goes out") { waits.contains { $0.name == name } }
+    waits.remove(at: waits.firstIndex { $0.name == name }!).answer.resume(returning: hears)
+    await quiet()
+    if let unknown { throw StoryError(unknown) }
+  }
+  /// How many records of the last search the phone still shows.
+  var records: Int { found.count(where: station.shows) }
+
+  func machine(_ event: [String: JSON], other: Bool, line: Int?) async throws {
+    let stays = event["t"]?.text == "here"
+    try await noise(String(decoding: Contract.write(JSON.object(event.merging(["shopId": .text(other ? newNumber() : station.shop!.shopId), "fence": .number(2)]) { $1 })), as: UTF8.self), stays: stays, line: line)
+  }
+  /// Whatever the machine sends. The contract can refuse it, and the phone gets it all the same.
+  func noise(_ text: String, stays: Bool = false, line: Int? = nil) async throws {
+    if !stays { standing = nil }
+    if let line { try await until("live line \(line) is there") { sockets.count >= line } }
+    // A line can still bring something after the phone gave it up.
+    var from = line.map { sockets[$0 - 1] }
+    if from == nil {
+      try await until("the live line is open") { socket?.closed == 0 }
+      from = socket
+    }
+    from?.onMessage?(text)
+    await quiet()
+  }
+  /// The line ends, and the door still knows the shop.
+  func breaks() async throws {
     try await until("the live line is open") { socket?.closed == 0 }
-    let message = JSON.object(event.merging(["shopId": .text(other ? newNumber() : station.shop!.shopId), "fence": .number(2)]) { $1 })
-    // A message that the contract does not allow would be dropped without a word, and the story would prove nothing.
-    _ = try Contract.read(LiveEvent.self, from: message)
-    socket!.onMessage?(String(decoding: try Contract.write(message), as: UTF8.self))
+    socket!.onClose?()
     await quiet()
   }
   func end() async throws {

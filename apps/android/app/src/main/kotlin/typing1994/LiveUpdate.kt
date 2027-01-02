@@ -6,6 +6,7 @@ package typing1994
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -13,6 +14,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -25,6 +27,7 @@ import typing1994.contract.JobState
 import typing1994.logic.LockCard
 import typing1994.logic.Now
 import typing1994.logic.Say
+import typing1994.logic.Word
 import typing1994.logic.next
 
 class LiveUpdate : Service() {
@@ -40,6 +43,9 @@ class LiveUpdate : Service() {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else 0
         ServiceCompat.startForeground(this, NOTE, note(this, parts, card, parts.line.news.value), type)
         parts.following = true
+        // Somebody sees it there, so the shop is asked about it. The line of the app alone proves nothing.
+        parts.line.noticed = id
+        parts.line.rest()
         seen(this)
         follow?.cancel()
         follow = parts.scope.launch {
@@ -65,6 +71,7 @@ class LiveUpdate : Service() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
         follow?.cancel()
+        parts.line.rest()
     }
 
     companion object {
@@ -81,6 +88,18 @@ class LiveUpdate : Service() {
             } catch (_: IllegalStateException) {
                 // Android does not allow it from the background. The entry goes out all the same.
             }
+        }
+
+        /** What says how an entry ended. Every other word is only about the way there. */
+        private val ANSWERS = setOf(Say.Saved, Say.Refused, Say.Conflict, Say.Unsure, Say.SetAside, Say.Undone, Say.Dropped)
+        /** The answer on the lock screen was the newest one when it was written. Another one takes its place, and it goes with its entry. */
+        internal fun renew(context: Context, parts: Parts, now: Now) {
+            val there = context.getSystemService(NotificationManager::class.java).activeNotifications.find { it.id == ANSWER }?.notification ?: return
+            val id = there.extras.getString(JOB) ?: return
+            if (now.mine.none { it.id == id }) return seen(context)
+            if (now.said(id).status.say !in ANSWERS && now.word(id) != Word.Checking(again = true)) return
+            val next = note(context, parts, LockCard(id, JobState.Saved, 0), now)
+            if (listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT).any { "${next.extras.getCharSequence(it)}" != "${there.extras.getCharSequence(it)}" }) show(context, next, ANSWER)
         }
 
         /** The app is open, or the next entry is on its way. The last answer has done its work. */
@@ -111,11 +130,12 @@ class LiveUpdate : Service() {
                 .setSmallIcon(R.drawable.note_bubble)
                 .setColor(0xFF0000AA.toInt())
                 .setContentTitle(told.title)
-                .setContentText(if (typing && card.of > 0) words.t(R.string.boxesMatch, card.done, card.of) else told.more)
+                .setContentText(if (typing && card.of > 0) words.t(R.string.boxesMatch, card.done, card.of) else told.time ?: told.more)
                 .setContentIntent(open)
                 .setDeleteIntent(gone)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(card.over)
+                .addExtras(Bundle().apply { putString(JOB, card.jobId) })
                 .setCategory(if (card.over) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_PROGRESS)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .apply {

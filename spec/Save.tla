@@ -2,7 +2,7 @@
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS Design, Sales, History, LossLimit
-ASSUME /\ Design \in {"A", "B", "C", "D", "E"}
+ASSUME /\ Design \in {"A", "B", "C", "D", "E", "F"}
        /\ Sales \in Nat \ {0} /\ LossLimit \in Nat /\ History \in BOOLEAN
 
 \* Number requests by first arrival. Two identical sales have different ids.
@@ -16,9 +16,9 @@ Ends == {"saved", "undone", "set_aside", "conflict", "unsure", "refused"}
 Values(s) == {s[i] : i \in DOMAIN s}
 WithoutFirstSale(s) == SelectSeq(s, LAMBDA x : x # 1)
 
-VARIABLES jobs, books, dbRev, fence, tries, machine, upload, check, late,
+VARIABLES shared, claimed, jobs, books, dbRev, fence, tries, machine, upload, check, late,
           expected, target, phone, pending, audit
-vars == <<jobs, books, dbRev, fence, tries, machine, upload, check, late,
+vars == <<shared, claimed, jobs, books, dbRev, fence, tries, machine, upload, check, late,
           expected, target, phone, pending, audit>>
 
 Rev == Len(books) - 1
@@ -34,6 +34,11 @@ Shown == {j \in phone : j \in Adds}
 NeverLost == (Shown \cup (Saved \cap Adds)) \subseteq Values(Current.rows)
 NoLossOnCrash == machine.phase # "dead" \/ NeverLost
 NeverDoubled == Cardinality(Values(Current.rows)) = Len(Current.rows)
+\* With a shared draft both candidate ids name draft 1.
+Draft(j) == IF shared THEN 1 ELSE j
+OneJobPerDraft ==
+    LET accepted == DOMAIN jobs \cap Adds
+    IN Cardinality({Draft(j) : j \in accepted}) = Cardinality(accepted)
 NeverSavedEarly == audit.timely /\ phone \subseteq Saved
 OneActive == Cardinality(Held) <= 1
 HeadOnlyMovesForwardFromParent ==
@@ -70,6 +75,9 @@ Fresh == [bad |-> 0, lost |-> 0, number |-> 0]
 None == [job |-> 0, base |-> 0, fence |-> 0, attempt |-> 0, rows |-> <<>>]
 
 Init ==
+    /\ shared \in IF Design = "F" THEN {TRUE}
+                  ELSE IF Design = "E" THEN BOOLEAN ELSE {FALSE}
+    /\ claimed = 0
     /\ jobs = <<>> /\ books = <<Base>> /\ dbRev = 0
     /\ fence = 1 /\ tries = Fresh /\ machine = Idle
     /\ upload = Empty /\ check = None /\ late = None
@@ -299,11 +307,23 @@ Work ==
     \/ /\ pending # 0 /\ ReadAgain(pending)
     \/ Type \/ Freeze \/ WritePart \/ FinishCopy \/ Checker \/ Publish
     \/ Reject \/ Sweep \/ TellFromDisk \/ StoreDecides \/ FinishSeparate
+Submit(j) ==
+    IF shared /\ j \in Adds
+    THEN IF claimed # 0
+         THEN ReadAgain(claimed) /\ UNCHANGED claimed
+         ELSE Accept(j) /\ claimed' = IF Design = "F" THEN 0 ELSE j
+    ELSE Tap(j) /\ UNCHANGED claimed
+
 Next ==
-    \/ \E j \in 1..Limit : Tap(j)
-    \/ Work \/ JobFailed \/ Die \/ Pause \/ WakeLate
-    \/ /\ Open = {} /\ UNCHANGED vars
+    /\ UNCHANGED shared
+    /\ \/ \E j \in 1..Limit : Submit(j)
+       \/ /\ Design = "F" /\ claimed = 0 /\ shared /\ Len(jobs) > 0
+          /\ claimed' = 1 /\ UNCHANGED <<jobs, books, dbRev, fence, tries, machine,
+                upload, check, late, expected, target, phone, pending, audit>>
+       \/ /\ UNCHANGED claimed
+          /\ (Work \/ JobFailed \/ Die \/ Pause \/ WakeLate)
+       \/ /\ Open = {} /\ UNCHANGED vars
 
 Spec == Init /\ [][Next]_vars
-FairSpec == Spec /\ WF_vars(Work)
+FairSpec == Spec /\ WF_vars(Work /\ UNCHANGED <<shared, claimed>>)
 =======================================================================

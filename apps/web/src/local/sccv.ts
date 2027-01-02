@@ -2,6 +2,7 @@
 // Every place was read from the running program and every column from its own file, CVBCLIEN.DBF.
 import type { BookTable, BoxRule, Form, FormMap, LetterMap, SideChange, Vals } from '@1994/contract';
 import type { Checked } from '../phone/rules';
+import form from '../../../../programs/sccv/form.json';
 
 type Problem = Checked['problems'][number];
 
@@ -30,6 +31,10 @@ export const BOXES: readonly OldBox[] = [
   // S opens a second form that this copy does not type, so only N goes in.
   { key: 'group', at: [16, 64, 1], column: 'CONSOR', required: true, choices: ['N'] },
 ];
+/** What nobody is asked for: the same value in every new record. */
+const FIXED = new Map(form.fields.flatMap((f) => ('fixed' in f && f.fixed ? [[f.key, f.fixed] as const] : [])));
+/** The box that holds the number of the customer. */
+export const KEY = form.rowKey.box;
 /** The number of the customer, and today's date, which the program fills in by itself. */
 export const CODE: [number, number, number] = [8, 22, 5];
 export const TODAY: [number, number, number] = [13, 56, 8];
@@ -71,14 +76,14 @@ export const map: FormMap = {
   handFixes: 0,
 };
 
-/** The copy takes less than the program in a shop: some boxes have a fixed list here. A list of one is no question, so nobody is asked. */
+/** The copy takes less than the program in a shop: some boxes have a shorter list here. */
 export const forPractice = (form: Form): Form => ({
   ...form,
   text: { ...form.text, provenLetters: [...form.text.provenLetters].filter((c) => map.text.provenLetters.includes(c)).join('') },
   fields: form.fields.map((field) => {
     const { choices } = BOXES.find((b) => b.key === field.key) ?? {};
     if (!choices) return field;
-    return { ...field, kind: 'choice', box: { ...field.box, choices }, hiddenFor: choices.length > 1 ? field.hiddenFor : ['owner', 'staff', 'guest'] };
+    return { ...field, kind: 'choice', box: { ...field.box, choices } };
   }),
 });
 export const tables: BookTable[] = [{ file: FILE, reader: 'dbf', keyColumn: 'CODCLI' }];
@@ -125,7 +130,8 @@ export function approve(values: Vals): Approved {
   if (strange) return { problem: { key: strange, code: 'unknown' } };
   const out: Vals = {};
   for (const box of BOXES) {
-    const { send, problems } = checkBox(box, values[box.key] ?? '');
+    // In a shop the database puts the fixed values in. Here the copy does it, from the same form.
+    const { send, problems } = checkBox(box, values[box.key] ?? FIXED.get(box.key) ?? '');
     if (send === null) return { problem: { key: box.key, code: problems[0]!.code } };
     out[box.key] = send;
   }

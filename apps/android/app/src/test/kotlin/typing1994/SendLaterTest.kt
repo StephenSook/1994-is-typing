@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import typing1994.contract.JobKind
 import typing1994.logic.Mine
 
-private val WHOLE = mapOf("name" to "A", "postcode" to "13010000", "state" to "SP", "group" to "N")
+private val WHOLE = mapOf("name" to "A", "address" to "", "city" to "", "postcode" to "13010000", "state" to "SP", "phone" to "", "rg" to "", "cic" to "", "birthday" to "")
 
 /** The work without a screen: when the shop does not answer, the phone wakes the app again by itself. */
 @RunWith(RobolectricTestRunner::class)

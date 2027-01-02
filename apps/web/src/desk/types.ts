@@ -1,7 +1,7 @@
-import type { BoxRule, Form, Key, LiveEvent, UndoPreview } from '@1994/contract';
+import type { BoxRule, Form, Key, LiveEvent } from '@1994/contract';
 import type { Now } from '../app/now';
 import type { ProgramNamed } from '../app/programs';
-import type { Question } from './history/asked';
+import type { Seen } from '../app/seen';
 import type { ScreenState } from '../look/crt/state';
 
 type EventOf<T> = Extract<LiveEvent, { t: T }>;
@@ -41,16 +41,13 @@ export interface DeskState {
 
 /** Things a person can ask of the old computer here. One that is missing cannot be done now. */
 export interface DeskActs {
-  cut?: (q: Question) => void;
+  /** Which entries a place draws. With none it draws nothing any more. */
+  see?: (place: string, ids?: readonly string[]) => void;
+  cut?: () => void;
   take?: () => void;
   give?: () => void;
   press?: (key: Key) => void;
-  restore?: (q: Question) => void;
-  /** What would go with this entry. It can take minutes. Undefined: no answer came, and the phone says so. */
-  previewUndo?: (jobId: string, signal?: AbortSignal, shopId?: string) => Promise<UndoPreview | undefined>;
-  undo?: (preview: UndoPreview, q?: Question) => Promise<void>;
-  /** Asks once more what became of something that this tab asked. */
-  lookAgain?: (id: string) => void;
+  restore?: (asked: Seen & { rev: number }) => void;
   /** Starts the copy of the program in this browser. */
   practise?: (newBook?: boolean) => void;
   /** Takes away all that this page keeps in this browser. `unsent` says which entries no shop said yes to. */

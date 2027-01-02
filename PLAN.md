@@ -152,10 +152,10 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | 3 | Screen reader and file reader | `crates/text/`, `crates/screen/`, `crates/book/`, `crates/dbf/`, `crates/fixed/` | Claude | ✅ | 1 | One row added and the old rows are the same, on real files | The runner, the browser and the checker use this same code. Done Wed Dec 30, 11:08 PM EST: 40 of 42 real files read, 9,833 random edits all reported. |
 | 4 | The old programs: rights, clean sample books, maps | `programs/` | Claude, **Stephen** checks the rights | 🟡 | 3 for the maps | No original person's name is left in any byte. Each program has its licence and source | Started Wed Dec 30, 11:08 PM EST. |
 | 5 | **Tables, access rules, the line, the save rules** | `migrations/`, `tests/sql/`, `docs/design/` | **Deem** | 🟡 | 2e, 2f to finish | Every test named in Task 5 passes | Start on day one with the six small tables in `docs/design/`. Started Thu Dec 31, 5:39 PM EST. |
-| 6 | **The driver** | `crates/driver/` | **Deem** | 🟡 | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens. Started Thu Dec 31, 5:39 PM EST. Dec 31: a review found 12 faults, 6 of them serious, and none is fixed yet. It must not type into a real book before that. |
-| 7a | **The machine: start, load, save, recover** | `crates/runner/`, `machine/` | **Deem** | 🟡 | 2a, 2b, 5, 6 | One customer goes in live. A second process downloads the file and finds the row | Passes together with 8a. Started Thu Dec 31, 6:48 PM EST. |
+| 6 | **The driver** | `crates/driver/` | **Deem** | 🟡 | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens. Started Thu Dec 31, 5:39 PM EST. Jan 1: the 12 faults of the review are fixed, each with a test, in PR 27. It types customers into the real S.C.C.V. on a laptop. Alankar, Camera3, Fluxo and dhpos have only been tried on drawn screens, so it must not type into a real book of those before a live run of each. |
+| 7a | **The machine: start, load, save, recover** | `crates/runner/`, `machine/` | **Deem** | 🟡 | 2a, 2b, 5, 6 | One customer goes in live. A second process downloads the file and finds the row | Passes together with 8a. Started Thu Dec 31, 6:48 PM EST. Jan 1, on a laptop, nothing on AWS yet: a guest's entry goes through the real tables, the Gatekeeper, the real S.C.C.V. and the checker, and ends Saved with the row in the file. An open page sees the old screen meanwhile. Six tests, also against Amplify's own local stack. They need `lane/rules`. |
 | 7b | **The machine: keyboard restart and the 7 hour change-over** | `crates/runner/` | **Deem** | ⬜ | 11a | A swap at the age limit loses nothing |  |
-| 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | 🟡 | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files. Started Thu Dec 31, 6:14 PM EST. |
+| 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | 🟡 | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files. Started Thu Dec 31, 6:14 PM EST. Jan 1: `/door`, `/wake`, `/copy`, the checker and the sweep run on a laptop, also against Amplify's own local stack. Open: `/cut`, and everything on AWS. |
 | 8b | **Limits, cleaning, full house** | `functions/gatekeeper/`, `functions/cleaner/` | **Deem** | ⬜ | 7a, 8a | Ten visitors on one network. Guest data is gone within 24 hours |  |
 | 9 | The phone form, every state | `apps/web/src/phone/` | **Stephen** | 🟡 | 1 | Every state from recorded events. Saved is in view at 390 x 844 without scrolling | Started Wed Dec 30, 11:08 PM EST. |
 | 10 | The desk page, flat and finished | `apps/web/src/desk/` | **Stephen** | ✅ | 1 | Six widths with no sideways scroll. Works with scripts off for the first line | Started Wed Dec 30, 11:08 PM EST. Done Thu Dec 31, 5:15 AM EST: layout.spec.ts: no sideways scroll at 6 widths. access.spec.ts: one line without scripts. |
@@ -207,10 +207,10 @@ They never take time from 7a, 11a or 13.
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | M1 | Six one-hour phone tests | `spikes/mobile/` | **Stephen** | ⬜ | H7 | The pass marks in `docs/plan/MOBILE.md` |  |
-| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess | Started Wed Dec 30, 11:19 PM EST. The shared core builds for both phones and passes on a simulator and an emulator, with drawn pictures. No camera photo yet. See `docs/spikes/mobile-core.md`. |
+| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess. **Not met:** with faint dots it reads a wrong letter and is certain (`docs/spikes/eye.md`), so the camera reader is out of the product | Started Wed Dec 30, 11:19 PM EST. The shared core builds for both phones and passes on a simulator and an emulator, with drawn pictures. No camera photo yet. See `docs/spikes/mobile-core.md`. |
 | M3 | iPhone app | `apps/ios/` | **Stephen** | 🟡 | 1, H7, H8 | Sign in, fill, scan, send later, lock screen | Started Wed Dec 30, 11:58 PM EST. |
 | M4 | Android app | `apps/android/` | **Stephen** | 🟡 | 1, H8 | The same, as a signed file on GitHub Releases | Started Wed Dec 30, 11:58 PM EST. |
-| M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved |  |
+| M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved | Taken out. The last check still found a wrong letter read as certain. See `docs/plan/MOBILE.md` |
 | M6 | **Lock-screen sender** | `functions/notifier/` | **Deem** | ⬜ | 1 to start, 5 and H8 to finish | One message per change of state. An old message is ignored |  |
 
 ### Phase 7: finish (Mon Jan 11 to Wed Jan 13)
@@ -235,9 +235,9 @@ They never take time from 7a, 11a or 13.
 | H4 | Deem builds and tests in an AWS account of their own, with two-step sign-in. The code comes through this repo, and the public site is deployed from the project account | **Deem** | when 7a starts | ⬜ |
 | H5 | Two-step sign-in on GitHub and AWS, both of us | everyone | Thu Dec 31 | ⬜ |
 | H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ✅ |
-| H7 | An iPhone, and a Pixel or Samsung, on the desk for tests. The Pixel 10 is here, the iPhone is still missing | **Stephen** | Thu Dec 31 | 🟡 |
-| H8 | Apple push key, Google ID check, Firebase project | **Stephen** | Sat Jan 2 | ⬜ |
-| H9 | The keyboard board and its adapter, $15 to $40 (ESTIMATE) | **Stephen** | Sat Jan 2 | ⬜ |
+| H7 | An iPhone, and a Pixel or Samsung, on the desk for tests. The Pixel 10 and an iPhone 17 Pro are here | **Stephen** | Thu Dec 31 | ✅ |
+| H8 | Apple push key, Google ID check, Firebase project. Done Jan 1: the Firebase project with the Android app in it, and Google asks for no further ID check. The Apple app id with pushes and a push key that works for this app alone, for apps installed from a developer's Mac (an app from TestFlight or the store needs a second key). The Android signing key. Keys are in Stephen's Keychain only. The app record in the Play Console is a draft, nothing is published | **Stephen** | Sat Jan 2 | ✅ |
+| H9 | Not needed any more: the keyboard bridge is out of the product | n/a | n/a | n/a |
 | H10 | Read the phone's words in Portuguese, Spanish and German on a real phone, 20 minutes each | people Stephen finds | Fri Jan 8 | ⬜ |
 | H11 | Make the repo public | **Stephen** | Wed Dec 30 | ✅ |
 | H12 | Publish the project | **Stephen** | Tue Jan 12, 7 PM | ⬜ |
@@ -331,6 +331,18 @@ None yet.
     - While it waits, the person reads "This takes a moment." and can say no. After 2 minutes it stops and says that nothing was changed. A new tap goes on with the same preview, because yours counts for 10 minutes
     - We read the word in `details` of the 409, so please keep those words. `book_moved` is asked again with the new head, `cannot_rebuild` and `changed_later` say that this entry cannot be undone
     - Found on the way: our three pages also offered Undo on an edit, which `why_no_undo` rightly refuses. We take that button away
+- [ ] **Q6, for rows 5, 7a, 8a and 17:** Deem, `docs/plan/SQL_DIFFERENCES.md` lists 32 places where your SQL at 43dbd53 and `CONTRACT.md` or `DATABASE.md` say different things, the most harmful first. A `T` marks what touches the tables, so it is cheaper before the first deploy
+  - The last table there has five places where the new text asks more than our answers of Dec 31. Say no where it does not fit, and we talk about it
+  - It also has a proposal which tests have to be green for which step. Your tasks and dates are not changed
+  - **Deem, Jan 1:** most of it is right and built, in four new migrations on `lane/tables`. The numbers are those of your list, and 31 and 32 stand there twice
+    - **Done in the tables:** 1 without the message to a running machine, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 15, 18, 19, 20, 21, 22, 25, 26 and 28. 17 has its columns, but a preview does not use them yet. 23 stays as it is. 32 was there: a device name has at most 40 letters
+    - **With row 17:** 5, 6, 14, 24, 29 and the words of 31. **With the desk (11a):** 16 and 27. **With the cleaner:** 30
+    - **From the real runs:** 31, the fill signs of the cash register, is in work on `lane/driver`. 32 needs nothing from us. 34 is kept with every check
+    - **Yes** to the four gates, and to a desk visit that ends `unsure` when only the runner restarts. The joining was never built
+    - **33, the folder `FORKED`:** I propose that the map names the folders that a program may make, and that the machine carries those and refuses every other one. Until then a shop with one sale in the cash register is refused. OK?
+      - **Stephen, Jan 1: yes.** The map names each folder a program may make, and the machine carries those and refuses every other one. It stays as you built it until the map has the list. The list in the map is our side: for the cash register it is `FORKED`, for the other programs it is empty
+    - **Checked on Jan 1, on Amplify's own stack on a laptop: `sid` is in the token, but SQL never gets it.** So `take_keyboard` refused everybody who signed in. Our key instead (`lane/checker`, 27ce4928): the page makes one random number (`crypto.randomUUID()`), keeps it in its own storage and sends it as the header `x-sign-in` with each database call and to the Gatekeeper. Same number, same session. Without it a signed-in person can do everything but take the keyboard. It only tells the phones of one person apart and gives no right. **→ Stephen:** `backend.ts` needs this header once a shop can sign in. Guests need nothing
+    - **For `lane/rules`:** a guest add goes the whole way to `saved` with `lane/checker` and your branch merged together, with the real tables and the real checker, on a Mac. On `main` alone the apps refuse `shopId` and `rightsVersion`, so your branch has to be on `main` before the first live save
 - [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
   - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
@@ -361,7 +373,7 @@ How to build and test: [`AGENTS.md`](AGENTS.md).
 
 ## Not doing
 
-A chatbot. A dashboard. Typing whole sentences to an AI. Rebuilding an old program. App Store and Play Store releases. A browser extension. A second product.
+A chatbot. A dashboard. Typing whole sentences to an AI. Rebuilding an old program. App Store and Play Store releases. A browser extension. A second product. Typing into a real old computer (M5).
 
 ## Definition of Done
 

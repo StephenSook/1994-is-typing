@@ -2,19 +2,19 @@ mod saves;
 
 use check::{Input, book_sha, check};
 use contract::BookSource;
-use saves::{edited, replay};
+use saves::{edited, replay, whole_book};
 
 const STOCK: &str = "KEYSHOP.TBL";
 const NEW: usize = 977 * 120;
 
 #[test]
 fn every_real_save_is_accepted() {
-    for id in ["sccv", "alankar", "camera3", "dhpos"].into_iter().chain(FLUXO).chain(KIOSK).chain(MARJAN) {
+    for id in ["sccv", "alankar", "camera3", "dhpos"].into_iter().chain(FLUXO).chain(MARJAN_PLAIN) {
         let (input, parent, after) = replay(id);
         let answer = check(&input, &parent, &after, None).expect(id);
         assert_eq!(answer.receipt, input.draft);
         assert_eq!(answer.unchanged, answer.diff.rows_before);
-        assert_eq!(answer.row_changes.added.len(), 1);
+        assert_eq!(answer.row_changes.added.iter().filter(|r| r.file == input.map.file).count(), 1);
         assert!(answer.row_changes.changed.is_empty() && answer.row_changes.deleted.is_empty());
     }
 }
@@ -62,7 +62,8 @@ fn refused(input: &Input, before: &BookSource, after: &BookSource) -> &'static s
 
 #[test]
 fn one_changed_byte_in_a_real_save_is_refused() {
-    for id in ["sccv", "alankar", "camera3"].into_iter().chain(FLUXO).chain(KIOSK).chain(MARJAN) {
+    let plain = MARJAN.map(|id| format!("{id}-plain"));
+    for id in ["sccv", "alankar", "camera3"].into_iter().chain(FLUXO).chain(plain.iter().map(String::as_str)) {
         let (input, parent, mut after) = replay(id);
         check(&input, &parent, &after, None).expect(id);
         let table = after.files.get_mut(&input.map.file).expect("table");
@@ -105,6 +106,46 @@ fn one_changed_byte_in_a_real_save_is_refused() {
     }
 }
 
+/// Bytes 1 to 3 of the header are the day of the last change: year, month, day.
+#[test]
+fn a_header_day_that_does_not_exist_is_refused() {
+    for (id, table) in [("sccv", "CVBCLIEN.DBF"), ("alankar", "ADDRESS.TRP"), ("camera3", "SOCIOS.DBF"), ("fluxo-1", "BANCO.DBF")] {
+        let (mut input, parent, mut after) = replay(id);
+        for (day, good) in [
+            ([27, 1, 1], true),
+            ([28, 2, 29], true),
+            ([127, 12, 31], true),
+            ([26, 255, 31], false),
+            ([26, 13, 1], false),
+            ([26, 0, 31], false),
+            ([26, 12, 0], false),
+            ([26, 12, 32], false),
+            ([27, 2, 29], false),
+            ([26, 4, 31], false),
+            ([0, 0, 0], false),
+        ] {
+            after.files.get_mut(table).expect("table")[1..4].copy_from_slice(&day);
+            if good {
+                let end = format!("20{:02}{:02}{:02}", day[0] % 100, day[1], day[2]);
+                input.machine_days = Some(check::MachineDays { start: "20261231".into(), end });
+                let mut own = input.clone();
+                own.draft.sha = book_sha(&after.files);
+                check(&own, &parent, &after, None).expect("a day");
+            } else {
+                assert_eq!(refused(&input, &parent, &after), if day == [0; 3] { "side" } else { "file" }, "{id} {day:?}");
+            }
+            // The program wrote the file of a visit at the desk too. In a book from outside another tool may have left the day out.
+            let (key, none) = ([saved_key(&input)], day == [0; 3]);
+            let desk = if good { Ok(()) } else { Err(if none { "day" } else { "file" }) };
+            assert_eq!(whole_book("desk", &input, &parent, &after, &key), desk, "{id} {day:?}");
+            let import = if good || none { Ok(()) } else { Err("file") };
+            assert_eq!(whole_book("import", &input, &parent, &after, &key), import, "{id} {day:?}");
+        }
+    }
+}
+
+/// The register draws a heading as a line of dashes without a price.
+/// An item whose name begins with dashes is still an item, so it needs one.
 #[test]
 fn a_dashed_description_is_not_a_heading() {
     let (_, mut parent, _) = replay("dhpos");
@@ -152,6 +193,7 @@ const FLUXO: [&str; 5] = ["fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5"]
 const KIOSK: [&str; 5] = ["kiosk-1", "kiosk-2", "kiosk-3", "kiosk-4", "kiosk-5"];
 /// Five programs typed into Marjan from the Netherlands, 1992, unchanged.
 const MARJAN: [&str; 5] = ["marjan-1", "marjan-2", "marjan-3", "marjan-4", "marjan-5"];
+const MARJAN_PLAIN: [&str; 5] = ["marjan-1-plain", "marjan-2-plain", "marjan-3-plain", "marjan-4-plain", "marjan-5-plain"];
 
 /// The new row as bytes of the program's own file.
 fn new_row(id: &str) -> (Input, BookSource, BookSource, usize) {
@@ -231,8 +273,7 @@ fn german_customer_saved_with_umlauts() {
     let mut seen = std::collections::BTreeSet::new();
     let table = text::Table::by_name("cp437").expect("table");
     for id in KIOSK {
-        let (input, parent, mut after) = replay(id);
-        check(&input, &parent, &after, None).expect(id);
+        let (input, parent, after) = replay(id);
         let new = parent.files["KUNDEN.DAT"].len();
         assert_eq!(after.files["KUNDEN.DAT"].len(), new + 254);
         let values = input.job.values().expect("values").clone();
@@ -242,28 +283,7 @@ fn german_customer_saved_with_umlauts() {
             let from = new + at + 1;
             assert_eq!(usize::from(after.files["KUNDEN.DAT"][from - 1]), bytes.len());
             assert_eq!(after.files["KUNDEN.DAT"][from..from + bytes.len()], bytes, "{id} {key}");
-            for (i, c) in value.chars().enumerate().filter(|(_, c)| !c.is_ascii()) {
-                seen.insert(c);
-                // What an old program does when it loses the marks: a for \u{e4}, s for \u{df}.
-                let plain = match c {
-                    '\u{e4}' => b'a',
-                    '\u{f6}' => b'o',
-                    '\u{fc}' => b'u',
-                    '\u{c4}' => b'A',
-                    '\u{d6}' => b'O',
-                    '\u{dc}' => b'U',
-                    _ => b's',
-                };
-                after.files.get_mut("KUNDEN.DAT").expect("customers")[from + i] = plain;
-                refused(&input, &parent, &after);
-                after.files.get_mut("KUNDEN.DAT").expect("customers")[from + i] = bytes[i];
-            }
-        }
-        // The first four bytes and the ten numbers at the end belong to no box. Nobody asked for them.
-        for at in [0, 3, 214, 253] {
-            after.files.get_mut("KUNDEN.DAT").expect("customers")[new + at] ^= 1;
-            refused(&input, &parent, &after);
-            after.files.get_mut("KUNDEN.DAT").expect("customers")[new + at] ^= 1;
+            seen.extend(value.chars().filter(|c| !c.is_ascii()));
         }
     }
     assert_eq!(seen.into_iter().collect::<String>(), "\u{c4}\u{d6}\u{dc}\u{df}\u{e4}\u{f6}\u{fc}");
@@ -275,7 +295,6 @@ fn dutch_letters_are_kept() {
     let table = text::Table::by_name("cp437").expect("table");
     for id in MARJAN {
         let (input, parent, mut after) = replay(id);
-        check(&input, &parent, &after, None).expect(id);
         let name = input.job.values().expect("values")["name"].clone();
         let from = parent.files["PROGRAMS.DBF"].len(); // the new row starts at the old end mark, and its first byte is the delete mark
         for (i, c) in name.chars().enumerate() {
@@ -321,6 +340,8 @@ fn an_edit_changes_one_box_of_one_row() {
         if row == 22 {
             let mut own = input.clone();
             own.draft.sha = book_sha(&other.files);
+            assert_eq!(refused(&own, &parent, &other), "day", "the 30th was not the day of the computer");
+            own.machine_days = Some(check::MachineDays { start: "20261230".into(), end: "20261231".into() });
             check(&own, &parent, &other, None).expect("own date");
         } else {
             assert_eq!(refused(&input, &parent, &other), "rows", "row {row}");
@@ -344,7 +365,7 @@ fn a_new_row_has_no_value_that_nobody_asked_for() {
         (286, b"  0", b"  7", "field"),
         (286, b"  0", b" 0 ", "field"),
         (289, b"   ", b"  \x01", "file"),
-        (289, b"   ", b"202", "field"),
+        (289, b"   ", b"202", "file"),
         (297, b"  0", b" 90", "field"),
     ];
     for (at, was, bad, why) in cases {
@@ -358,17 +379,39 @@ fn a_new_row_has_no_value_that_nobody_asked_for() {
     let day = &mut after.files.get_mut("CVBCLIEN.DBF").expect("customers")[4334 + 149..4334 + 157];
     assert_eq!(day, b"20261231");
     day.copy_from_slice(b"20261331");
-    assert_eq!(refused(&input, &parent, &after), "field");
+    assert_eq!(refused(&input, &parent, &after), "file");
 }
 
 #[test]
 fn a_side_file_is_not_gone_and_not_cut() {
-    for (id, file) in [("sccv", "CVICLI1.NTX"), ("dhpos", "POLE.DAT"), ("kiosk-1", "KUNDEN.IDX"), ("marjan-1", "DISKNRS.DBF")] {
+    for (id, file, cut) in [
+        ("sccv", "CVICLI1.NTX", "side"),
+        ("dhpos", "POLE.DAT", "file"),
+        ("dhpos", "WLSDFKJN.DRY", "side"),
+        ("marjan-1-plain", "DISKNRS.DBF", "file"),
+    ] {
         let (input, parent, mut after) = replay(id);
         let size = parent.files[file].len();
         after.files.get_mut(file).expect("file").truncate(size - 1);
-        assert_eq!(refused(&input, &parent, &after), "side", "{file} is cut");
+        assert_eq!(refused(&input, &parent, &after), cut, "{file} is cut");
         after.files.remove(file);
-        assert_eq!(refused(&input, &parent, &after), "side", "{file} is gone");
+        assert_eq!(refused(&input, &parent, &after), "file", "{file} is gone");
     }
+}
+
+/// The index of Kiosk is of a kind that we cannot read, and nobody has seen how Marjan makes its keys from a letter with an accent.
+/// Neither is one of our programs. The checker says that it cannot say.
+#[test]
+fn a_save_that_nobody_can_prove_is_not_accepted() {
+    for id in KIOSK.into_iter().chain(MARJAN) {
+        let (input, parent, after) = replay(id);
+        let said = check(&input, &parent, &after, None).expect_err(id).remove(0);
+        assert_eq!(said.code, "index", "{id}");
+        assert!(said.why.starts_with("cannot say: "), "{id}: {}", said.why);
+    }
+}
+
+fn saved_key(input: &Input) -> &str {
+    let contract::Proof::Add { typed, .. } = &input.draft.proof else { panic!("an add") };
+    &typed.file_row_key
 }

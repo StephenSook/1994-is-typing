@@ -41,6 +41,6 @@ test('an entry that no shop took goes away for good, and only when the person sa
   await shop.button('Delete').click();
   await expect.poll(() => kept(page)).not.toContain('Throwaway');
   await page.reload();
-  await expect(shop.answer).toBeVisible();
+  await expect(page.locator('.ph-foot')).toBeVisible();
   await expect(page.getByText('Throwaway')).toHaveCount(0);
 });
