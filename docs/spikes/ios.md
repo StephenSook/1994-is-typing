@@ -87,7 +87,8 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - The first late answer about an entry is asked again at once. From the second in a row on the next question waits: half a second, then twice as long each time, at most 30 seconds. An answer in its time, or a tap on "Try again", begins from the start.
 - A wait stands still while the app is away, and it is never longer than it is: half a second after the first question that broke, 30 seconds at most. That holds for a question that broke before, while the app was away, and a moment after it came back.
 - The app can leave the screen while it still comes back, and the other way round. After every wait it looks whether that is still true, and that somebody looks is known before anything goes out.
-- An entry that the shop had and then forgot goes once more when the person taps "Try again", with the same number. When the machine had it in its hands, or the same words went out under another number too, the app asks first whether it may be typed twice. A forgotten undo goes once more too, after the person saw what would go now.
+- An entry that the shop had and then forgot goes once more when the person taps "Try again", with the same number. The app always asks first whether it may be typed twice: the machine can have typed it before the shop forgot it, whatever this phone heard last. The same holds when an answer comes to something from before the "no such number": it says nothing about the state, but the shop once had the entry. So the app stops sending it by itself and asks, until the shop has taken it again. Such an answer is also a reason for one question to the shop, because the shop can have taken a slow first send after it said so. This holds for every old answer, also when the person said yes before. Only a tap on the question lets the entry go: to open the row, to look again, a new line, a start of the app and a send in the background do not. "Keep mine" is itself the yes, because the person sees both versions: it goes again under the same number only with a tap, with the version and the hash that stand on the screen. A forgotten undo goes once more too, after the person saw what would go now.
+- "No such number" draws a line. What was asked or sent before that answer says nothing about the entry any more, also not "saved". Only its rights count.
 - When the line breaks, its last old screen goes away. The next line brings the whole screen again.
 - A line owes a picture when it opens and when the phone asks for one. After 8 seconds without it the line is given up, and a picture that comes later does not count, also when the phone slept with its timers.
 - A no of the door counts also when it comes late. Only the word about the line of now does not change with it.
@@ -101,12 +102,15 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - A record that is being changed is read again by itself when the right is back. No answer: again with the growing wait. A no: only with Save.
 - After a no the app does not say that the connection is lost. Where an entry, an open record or found records stood, it says that the details can no longer be shown. An empty form says nothing.
 - A record that is being changed loses its values with them. Its key, its version and the boxes that the person touched stay, and Save reads the record again first.
+- When it was read again, "Save it again?" from before is gone, because that question was about the record of before. Save asks anew. What goes out still names the version that the person opened, so the shop says conflict when somebody else changed the record, and both stand there before anything goes over it.
+- What keeps Save from taking the words always stands above Save, and first: the shop is over, the words are of another shop, the record has to be read again, the question, or nothing is changed. An error of something else stands under it and never hides it. The error of a reading goes when the next one works.
 - What was typed waits after a 401 for the same person. It goes when another person signs in. A guest is the session itself, so a guest who opens a new shop is another person, and the app asks before anything goes.
 - **No value of the shop is ever written to the disk.** The phone keeps the version, the state and the time of the proof. So a restart reads the receipt again, and a full disk leaves nothing behind.
 - The file of the app has a new name, `line-3.db`. Files of the older apps are deleted whole at the start. The app is in no store, so only test phones had one.
 
 Limits, accepted:
 
+- The iPhone app is not offered on a Mac. There a lid could close without a word to the app, and nobody tried what it shows after that.
 - Only pictures carry an `eventNo`. So a new line whose first picture is as old as the last picture that the phone saw still confirms the right, also when a message about an entry came in between.
 - A line that opened and ended before its first picture makes an answer on its way late too. The entry then shows an older time of "Saved at" until the next answer, and that time is true.
 - A doubt ("could not tell") that a full phone could not write down is lost when the app is closed. "Saved at" stays true by its time.
@@ -114,6 +118,16 @@ Limits, accepted:
 - On the lock screen Saved and Undone stand with the time of the proof. The app does not say Saved without an answer of the shop. While the app is closed nobody asks, so the lock screen says Saved only after the app was opened again. There is no push from the server yet.
 
 `RightsTests` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTests` holds what may confirm the right, `BackTests` holds the phone that comes back from no network, a sleep or a no, `PersonTests` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTests` holds the class alone. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
+
+Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. Seven seeds are known where the judge is stricter than the rules, and the app does what the rules say:
+
+| Seed | Walk | Why | Traced by |
+|---|---|---|---|
+| 201326, 202859 | first | An older picture on an open line is a word of that line too | the reviewer |
+| 100870 | second | The same | the reviewer |
+| 301351, 301720 | second | The same. The time of the right starts again with exactly that picture | us |
+| 100225 | first | The app gave up a line that never brought its first picture. That line ended too, so the answer on its way is late, and the time of the proof before it stays. The judge counts only a line that had a picture | us |
+| 200552, about 1 run in 16 | first | The phone asked while it knew the rights 2, and another answer named the rights 3 before its own came. So its own is late, and the time of the proof before it stays. The judge counts a question from the moment when it reaches the shop, and there it came after | us |
 
 ### What a no of the shop does
 
@@ -158,6 +172,12 @@ Each has a test in `SameTests` that failed on the code before. After a person cl
 ## The keyboard and "Invalid frame dimension"
 
 The warning came from the bar that the system puts over the keyboard (`ToolbarItemGroup(placement: .keyboard)`): one warning with it, none without it, at the moment when the keyboard opens on the name box. No size of ours was wrong. The buttons are now a row of our own above the keyboard. The number of rows of the old screen can also no longer be below 0.
+
+## A question is read first
+
+A question after which something is typed again, put back or deleted takes no answer before it was read for one second. Only pictures that were really drawn count, and a gap between two counts for at most 50 ms, so the second does not go by while the app stands still. The button is switched off until then: a tap that comes early, or a finger that went down early and stays, does nothing. Before this, such a tap answered at once. It is the same for both apps (`ReadFirst`).
+
+The system keeps a button that is switched off only in an alert. A confirmation dialog throws it away and puts an "OK" there. So these questions are alerts. Two screen tests stop the app for 7 seconds when the question comes and then tap once, twice and for 7 seconds.
 
 ## The cover
 
@@ -207,6 +227,13 @@ So the keyboard goes at Save without its slide. No test waits longer or skips a 
 **Still open:** once, on GitHub, the test that joins a shop by a typed code stood still after the tap on the code box. It was never seen again in 4 loops on slow cores, and there is no stack of it, so its cause is not known. One thing gives the same picture: with the system's privacy service (`tccd`) stopped for 20 seconds, the keyboard's own queue stood still at that tap. `screens.py` writes down the stack of the app if it happens again.
 
 It happened a second time on GitHub, at the first tap on the name box in the test of Save: the app answered every question, and no box got the keyboard. The tests now wait until the app says that the box is being written in, before they type. That makes the failure clear. It does not cure it.
+
+**A cause of this one is found, and it was the app.** The same failure came on `main`, in `test_an_empty_battery_is_said_while_an_entry_waits`, and a recording shows it. Whether the earlier one had the same cause is not known: the test of Save waits for the picture first. After a start in a shop that the phone had already, the form stood at the top. Then the first picture of the old program came in above it and pushed every box down by 172 points. The tap for the name landed on the old screen and opened the whole picture, so no keyboard came. Now these things hold, and `test_the_boxes_stay_where_they_are_when_the_first_picture_comes` and `test_the_last_boxes_stay_where_they_are_when_the_line_over_save_goes` look at them:
+
+- The place of the old screen stands there dark and in its full size from the first frame, as long as a picture can still come. It stays when the line is lost. It comes and goes only with something that the person did.
+- The line over Save keeps its place when it goes by itself.
+- What was half written before the app was closed comes back before the door is asked, so no box comes up under the finger a minute later.
+- **Still moving by itself:** a record that is being changed loses the shop's values when the right to see them was not confirmed for 30 seconds, and the boxes that hold nothing of the person go with them.
 
 **A third one, the test tool's:** after a return from the pulled down page of iOS, the tap on Close of the settings page sometimes makes XCTest wait 60 seconds for an animation that never reports its end. The test goes on and passes. The cover is not the reason, because it also happens without one:
 

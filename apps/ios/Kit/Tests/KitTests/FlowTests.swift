@@ -105,6 +105,27 @@ import Testing
     await last.restore()
     #expect(last.values["birthday"] == "1990/03/04")
   }
+  /// The boxes that the words fill come up with them. So they stand there before the shop answers, which can take a minute.
+  @Test func the_words_from_before_stand_there_before_the_shop_answers() async throws {
+    let two = try Two(), first = FormModel(two.station), gate = Gate(), usual = two.world.server.answer
+    try await two.station.openGuestShop()
+    first.change(box(first, "city"), to: "Recife")
+    await first.hold()
+    try two.world.restart()
+    two.world.server.answer = { call in
+      if call.path == "door" { await gate.wait() }
+      return try await usual(call)
+    }
+    let next = FormModel(two.station), start = Task { await two.station.begin() }
+    await until { two.world.server.paths.count { $0 == "door" } > 1 }
+    #expect(next.values["city"] == "Recife" && two.station.link == .opening, "the door said nothing yet")
+    // They come back once. What the person takes out of the form meanwhile stays out.
+    next.another()
+    gate.release()
+    await start.value
+    await next.restore()
+    #expect(next.isEmpty)
+  }
   @Test func the_words_of_an_entry_come_back_with_the_same_day() async throws {
     let two = try Two()
     try await two.station.openGuestShop()

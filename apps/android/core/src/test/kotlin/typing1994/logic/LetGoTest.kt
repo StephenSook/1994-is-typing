@@ -240,4 +240,39 @@ class LetGoTest : TwoShops() {
         assertEquals(4L, phone.now.mine.first { it.id == kept }.record?.rowVersion)
         phone.kill()
     }
+
+    /**
+     * The shop took "Keep mine" and forgot it. The tap is the yes, because the person sees both versions then. So nothing else sends it again,
+     * and what goes is the version of the second look.
+     */
+    @Test fun `a forgotten keep mine goes again only with a tap`() = runTest {
+        val at = Servers()
+        val phone = Phone(this, at)
+        phone.line.look(); runCurrent()
+        phone.line.post(change); runCurrent()
+        val conflict = listOf(JobInSnapshot(change.id, JobKind.Edit, JobState.Conflict, 3))
+        phone.snapshot(1, 41, conflict); runCurrent()
+        var now = ann.copy(rowVersion = 4, hash = "b".repeat(64), values = ann.values + ("city" to "NATAL"))
+        val sent = mutableListOf<String>()
+        at.instead["find_records"] = { Reply(200, "[${Contract.ROW.write(now)}]") }
+        at.instead["keep_mine"] = { b -> sent += b; at.say(JobInSnapshot(at.text(b, "request_id"), JobKind.Edit, JobState.Waiting, 1, queuePosition = 0)) }
+        val kept = phone.line.keepMine(change.asOf(phone.line), phone.line.theirs(change))
+        phone.snapshot(2, 41, conflict); runCurrent()
+        assertTrue("the control: the shop does not know it", phone.now.isForgotten(kept))
+        val adds = at.asked.count { it == "add_job" }
+        for (seq in 3L..5L) {
+            phone.snapshot(seq, 41, conflict); runCurrent()
+            phone.line.setOnline(false); runCurrent()
+            phone.line.setOnline(true); again(phone)
+            phone.line.sendWaiting(); runCurrent()
+        }
+        assertEquals("nothing goes by itself", 1 to adds, sent.size to at.asked.count { it == "add_job" })
+        now = now.copy(rowVersion = 5, hash = "c".repeat(64), values = now.values + ("city" to "BELEM"))
+        val seen = phone.line.theirs(change)
+        assertEquals("to look sends nothing", 1, sent.size)
+        assertEquals("the same number", kept, phone.line.keepMine(change.asOf(phone.line), seen))
+        assertEquals(listOf(kept, seen.hash, "5"), listOf("request_id", "seen_hash", "row_version").map { at.text(sent.last(), it) })
+        assertEquals(2, sent.size)
+        phone.kill()
+    }
 }

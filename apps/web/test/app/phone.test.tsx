@@ -237,7 +237,7 @@ it('a shop that does not have the old number gets the same number again, and no 
   await hear(job(ID, 'typing'), job(ID, 'set_aside', { reason: 'failed_twice' }));
   await openLast();
   await user.click(await ripe('Try again'));
-  expect([line.read.mock.calls, line.ask.mock.calls, line.send.mock.calls]).toEqual([[[ID]], [[ID]], []]);
+  expect([line.read.mock.calls, line.ask.mock.calls, line.send.mock.calls]).toEqual([[[ID]], [[ID, false]], []]);
 });
 
 it('an entry that was set aside and is there now is shown as it is, and nothing is sent', async () => {
@@ -259,7 +259,8 @@ it('when nobody could tell, one tap asks again with the same number, and there i
   expect(shown()).toRead(/^Could not tell/);
   expect(page.queryByRole('button', { name: 'Change it' })).toBeNull();
   await user.click(await ripe('Try again'));
-  expect(line.ask.mock.calls).toEqual([[ID]]);
+  // "Try again" is no yes to a second one.
+  expect(line.ask.mock.calls).toEqual([[ID, false]]);
   expect(line.send).not.toHaveBeenCalled();
 });
 

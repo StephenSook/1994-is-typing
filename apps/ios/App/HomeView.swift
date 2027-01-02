@@ -9,6 +9,9 @@ struct HomeView: View {
   @State private var path: [Place] = []
   @State private var over: Over?
   @State private var choosing = false
+  @State private var question = Question()
+  /// Everything that would go. When more goes, it is another question.
+  private var asked: String? { form.wouldLose.map { $0.lines(saysDraft: $0.writing == .change).joined(separator: "\n") } }
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -37,10 +40,12 @@ struct HomeView: View {
     .fullScreenCover(isPresented: Binding(get: { over == .screen }, set: { if !$0 { over = nil } })) { OldScreenView(station: station, form: form) }
     // An invitation that did not come from the scan page, as from a link later, meets the same question.
     .onChange(of: form.invited != nil) { _, asked in if asked { over = .scanJoin } }
-    .confirmationDialog(Words.goesAsk, isPresented: Binding(get: { form.wouldLose != nil }, set: { if !$0 { form.wouldLose = nil } }), titleVisibility: .visible, presenting: form.wouldLose) { goes in
+    .asks(question, asked)
+    .alert(Words.goesAsk, isPresented: Binding(get: { form.wouldLose != nil }, set: { if !$0 { form.wouldLose = nil } }), presenting: form.wouldLose) { goes in
+      Button(Words.buttonKeep, role: .cancel) {}
       // The words of a new entry can go into the next shop. A change of a record cannot, the record stays where it is.
-      if goes.writing == .words { Button(Words.keepDraft) { lose(goes, taking: true) }.accessibilityIdentifier("keep-draft") }
-      Button(Words.loseButton, role: .destructive) { lose(goes, taking: false) }.accessibilityIdentifier("lose")
+      if goes.writing == .words { Button(Words.keepDraft) { lose(goes, taking: true) }.disabled(!question.ripe(asked)).accessibilityIdentifier("keep-draft") }
+      Button(Words.loseButton, role: .destructive) { lose(goes, taking: false) }.disabled(!question.ripe(asked)).accessibilityIdentifier("lose")
     } message: { goes in Text(goes.lines(saysDraft: goes.writing == .change).joined(separator: "\n")) }
   }
 

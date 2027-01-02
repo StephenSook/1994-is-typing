@@ -88,6 +88,8 @@ struct SettingsView: View {
   let station: Station, form: FormModel, join: () -> Void
   /// What goes, as the person reads it. Nothing is asked and nothing is deleted while that cannot be counted.
   @State private var goes: FormModel.Leaving?
+  @State private var question = Question()
+  private var asked: String? { goes.map { $0.lines().joined(separator: "\n") } }
   @State private var working = false
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var open
@@ -111,7 +113,9 @@ struct SettingsView: View {
         Section {
           Button(role: .destructive) { Task { goes = await form.leaving() } } label: { HStack { Text(Words.deleteAll).foregroundStyle(Paint.stop); if working { Spacer(); ProgressView() } } }.disabled(working)
             .listRowSeparator(.hidden)
-            .confirmationDialog(Words.deleteAsk, isPresented: Binding(get: { goes != nil }, set: { if !$0 { goes = nil } }), titleVisibility: .visible, presenting: goes) { seen in
+            .asks(question, asked)
+            .alert(Words.deleteAsk, isPresented: Binding(get: { goes != nil }, set: { if !$0 { goes = nil } }), presenting: goes) { seen in
+              Button(Words.buttonKeep, role: .cancel) {}
               Button(Words.deleteAll, role: .destructive) {
                 working = true
                 Task {
@@ -120,6 +124,7 @@ struct SettingsView: View {
                   if gone { dismiss() }
                 }
               }
+              .disabled(!question.ripe(asked))
             } message: { seen in Text(seen.lines().joined(separator: "\n")) }
           Text(Words.deleteHint).font(.subheadline).foregroundStyle(Paint.muted)
           if form.trouble != nil { Text(Words.didNotWork).foregroundStyle(Paint.stop) }

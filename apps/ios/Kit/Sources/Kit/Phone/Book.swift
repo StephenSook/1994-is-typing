@@ -35,9 +35,6 @@ public struct Facts: Codable, Sendable, Equatable {
   /// The shop had it once and says now that it has no such number (rule 18).
   public var gone = false
   public init(version: Int = 0, state: JobState? = nil, at: Date? = nil) { (self.version, self.state, self.at) = (version, state, at) }
-
-  /// The machine had it in its hands. So it can stand in the book, whatever the shop says about its number now.
-  public var mayBeTyped: Bool { doubt != nil || [.typing, .checking, .saved, .unsure].contains(state) }
 }
 
 public struct Book: Sendable, Equatable {
@@ -199,7 +196,7 @@ public struct Book: Sendable, Equatable {
     for id in all.keys {
       lateNow(id)
       if all[id]!.plain { all[id]!.take() }
-      all[id]!.unnamed = !named.contains(id) && (all[id]!.facts.version > 0 || all[id]!.facts.taken)
+      all[id]!.unnamed = !named.contains(id) && (all[id]!.facts.version > 0 || all[id]!.facts.taken || all[id]!.facts.gone)
     }
     for job in jobs { hint(job, time, date) }
     speaks(time)
@@ -302,6 +299,11 @@ public struct Book: Sendable, Equatable {
   public mutating func answer(_ number: Int, _ job: JobInSnapshot?, proves: Bool, _ time: TimeInterval) -> Meaning {
     guard let call = calls.removeValue(forKey: number) else { return .nothing }
     let id = call.id
+    if all[id] == nil {
+      // The person sent it again meanwhile, and nobody heard of it since then.
+      guard job != nil else { return .nothing }
+      all[id] = One(asked: time)
+    }
     guard let job else {
       if call.late || call.over || isOver(call, time) {
         cameLate(id, time)
@@ -309,6 +311,8 @@ public struct Book: Sendable, Equatable {
       }
       let knew = all[id]!.facts.version > 0 || all[id]!.facts.gone
       all[id]!.answered(time)
+      // What was asked before this says nothing about the entry any more.
+      dropCalls(id)
       if knew {
         var facts = all[id]!.facts
         // Whether it may have been typed is known still, and nothing else.
@@ -383,11 +387,22 @@ public struct Book: Sendable, Equatable {
     (all[id]!.tried, all[id]!.wait, all[id]!.fails, all[id]!.lates) = (true, nil, 0, 0)
   }
   /// The person says that an entry which the shop forgot goes once more, under its number. Its versions begin at 1 again, so nothing that was
-  /// heard before counts, and no answer to a question from before (rule 18).
+  /// heard before counts. What was asked since the shop said that it has no such number can be true, so its answer counts as a late one (rule 18).
   public mutating func forgets(_ id: String) {
-    for n in calls.keys where calls[n]!.id == id { calls[n] = nil }
+    for n in calls.keys where calls[n]!.id == id { calls[n]!.over = true }
     all[id] = nil
   }
+  /// The answer to something from before the shop said that it has no such number. It says nothing about the state and proves nothing. But the
+  /// shop once had the entry, so as long as it has not taken it again, the entry is a forgotten one and the person is asked (rule 18).
+  /// The shop can have taken that one after it said so. So each such answer after a "no such number" is a reason for one question.
+  public mutating func had(_ id: String, _ time: TimeInterval, _ date: Date) {
+    var one = all[id] ?? One(asked: time)
+    guard one.facts.version == 0 else { return }
+    if !one.facts.gone { (one.facts.gone, one.facts.at) = (true, date) }
+    one.unnamed = true
+    all[id] = one
+  }
+  private mutating func dropCalls(_ id: String) { for n in calls.keys where calls[n]!.id == id { calls[n] = nil } }
   /// Gives up every question whose time is over, and names their entries.
   public mutating func giveUp(_ time: TimeInterval) -> [String] {
     let over = calls.filter { !$1.over && isOver($1, time) }.keys.sorted()

@@ -51,8 +51,10 @@ import kotlin.math.roundToInt
 import typing1994.logic.Now
 import typing1994.logic.OldScreen
 
+/** The old screen beside the name of the form. Null = there is no picture now. Then its place stands there dark, so that nothing beside it moves when one comes. */
 @Composable
-fun SmallGlass(screen: OldScreen, onOpen: () -> Unit) {
+fun SmallGlass(screen: OldScreen?, onOpen: () -> Unit) {
+    if (screen == null) return Box(Modifier.size(80.dp, 56.dp), Alignment.Center) { Box(Modifier.size(78.dp, 50.dp).clip(RoundedCornerShape(3.dp)).background(Color.Black)) }
     val parts = LocalParts.current
     val image = remember(screen) { picture(screen, parts.letters, parts.dots[0]) }
     val label = LocalWords.current.t(R.string.windowProgram)

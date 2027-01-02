@@ -29,8 +29,6 @@ data class Hint(val id: String, val kind: JobKind?, val state: JobState?, val ve
 ) {
     /** Two different things under one version, or an answer whose receipt does not prove the entry (rule 11). */
     enum class Doubt { Torn, Receipt }
-    /** The machine had it in its hands. So it can stand in the book, whatever the shop says about its number now. */
-    val mayBeTyped get() = doubt != null || state in setOf(JobState.Typing, JobState.Checking, JobState.Saved, JobState.Unsure)
 }
 
 /** The one thing to say about an entry, before the state of the phone and of the machine is looked at. */
@@ -202,7 +200,7 @@ class Book(
         val named = jobs.map { it.id }.toSet()
         for (id in all.keys) {
             lateNow(id)
-            change(id) { one -> (if (one.plain) one.take() else one).let { it.copy(unnamed = id !in named && (it.facts.version > 0 || it.facts.taken)) } }
+            change(id) { one -> (if (one.plain) one.take() else one).let { it.copy(unnamed = id !in named && (it.facts.version > 0 || it.facts.taken || it.facts.gone)) } }
         }
         for (job in jobs) hint(job, time, date)
         speaks(time)
@@ -284,9 +282,16 @@ class Book(
         val call = calls[number] ?: return Meaning.Nothing
         calls = calls - number
         val id = call.id
+        if (id !in all) {
+            // The person sent it again meanwhile, and nobody heard of it since then.
+            if (job == null) return Meaning.Nothing
+            all = all + (id to One(time))
+        }
         if (job == null) {
             if (call.late || call.over || call.isOver(time)) { cameLate(id, time); return Meaning.Late }
             val knew = all.getValue(id).facts.let { it.version > 0 || it.gone }
+            // What was asked before this says nothing about the entry any more.
+            dropCalls(id)
             change(id) { one ->
                 // Whether it may have been typed is known still, and nothing else.
                 if (!knew) one.answered(time) else one.answered(time).copy(facts = one.facts.copy(version = 0, at = call.date, proven = null, taken = false, gone = true), plain = false, reason = null, receipt = null, print = null, position = null)
@@ -354,9 +359,19 @@ class Book(
     fun follow(id: String, time: Long) { all = all + (id to (all[id] ?: One(time)).copy(late = true)) }
     /**
      * The person says that an entry which the shop forgot goes once more, under its number. Its versions begin at 1 again, so nothing that was
-     * heard before counts, and no answer to a question from before (rule 18).
+     * heard before counts. What was asked since the shop said that it has no such number can be true, so its answer counts as a late one (rule 18).
      */
-    fun forgets(id: String) { calls = calls.filterValues { it.id != id }; all = all - id }
+    fun forgets(id: String) { calls { if (it.id == id) it.copy(over = true) else it }; all = all - id }
+    /**
+     * The answer to something from before the shop said that it has no such number. It says nothing about the state and proves nothing. But the
+     * shop once had the entry, so as long as it has not taken it again, the entry is a forgotten one and the person is asked (rule 18).
+     * The shop can have taken that one after it said so. So each such answer after a "no such number" is a reason for one question.
+     */
+    fun had(id: String, time: Long, date: Long) {
+        val one = all[id] ?: One(time)
+        if (one.facts.version == 0L) all = all + (id to one.copy(facts = if (one.facts.gone) one.facts else one.facts.copy(gone = true, at = date), unnamed = true))
+    }
+    private fun dropCalls(id: String) { calls = calls.filterValues { it.id != id } }
     /** The person tapped "Try again", so nothing waits any more. */
     fun tryAgain(id: String, time: Long) { if (id !in all) follow(id, time) else change(id) { it.copy(tried = true, wait = null, fails = 0, lates = 0) } }
     /** Gives up every question whose time is over, and names their entries. */

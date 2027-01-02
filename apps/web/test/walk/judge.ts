@@ -1,5 +1,5 @@
 // The judge of the walks. It knows only what reached the page (the log) and docs/plan/CONTRACT.md, and the truth of the shop.
-import type { Log, Shop, Wild } from './world';
+import type { Birth, Log, Shop, Wild } from './world';
 
 const S = 1000;
 type Said = { key: string; at?: number };
@@ -14,9 +14,16 @@ export function history(log: readonly Log[], id: string) {
   let confirmed = -Infinity;
   let refusedAt = -1;
   let shop = '';
+  /** Shops that are over. What comes of them late is for nobody. */
+  const past = new Set<string>();
   let openLine: number | undefined;
-  /** Lines whose first picture came too late. Rule 16: such a line says nothing any more, so the page heard nothing of it. */
+  /** Lines whose first picture came too late, or that said nothing for 25 seconds. Rules 12 and 16: such a line is given up, so the page heard nothing of what came after. */
   const over = new Set<number>();
+  const spoke = new Map<number, number>();
+  /** When the shop said that it has no such entry. What was asked or sent before that says nothing about it: rule 18. */
+  let none = -1;
+  /** Each word that named it, and the place where the page asked or sent for that. A line message has its own place. */
+  const heard: { i: number; from: number }[] = [];
   /** In a walk the time goes on in steps, so the page hears an answer together with what came right after it, and then the answer is late. */
   const alone = (i: number) => !log.slice(i + 1).some((x) => x.at <= log[i]!.at + 250 && ['msg', 'end', 'no'].includes(x.t));
   log.forEach((l, i) => {
@@ -26,6 +33,7 @@ export function history(log: readonly Log[], id: string) {
     if (l.t === 'offline') offline = i;
     if (l.t === 'no' && (l.status === 403) && ['read_job', 'find_records', 'door'].includes(l.name)) { refusedAt = i; confirmed = -Infinity; }
     const one = (job: Wild, own = -1) => {
+      if (job.id === id) heard.push({ i, from: l.t === 'answer' ? asks.get(l.n)! : (l as Wild).sent ?? i });
       if (job.id === id && job.stateVersion > version) { version = job.stateVersion; if (own < 0) strong.push(i); }
       if (job.state === 'saved' && (job.kind === 'undo' || job.kind === 'restore') && job.stateVersion > (ops.get(job.id) ?? 0)) {
         ops.set(job.id, job.stateVersion);
@@ -36,16 +44,19 @@ export function history(log: readonly Log[], id: string) {
     const higher = (r: number) => { if (r > rights) { if (rights) { weak.push(i); confirmed = -Infinity; refusedAt = i; } rights = r; } };
     // Another shop has other rights.
     const of = l.t === 'msg' ? l.e.shopId : l.t === 'answer' ? l.job.shopId : undefined;
-    if (of && of !== shop) { shop = of; rights = 0; confirmed = -Infinity; }
+    if (of && past.has(of)) return;
+    if (of && of !== shop) { past.add(shop); shop = of; rights = 0; confirmed = -Infinity; }
     if (l.t === 'msg' && l.e.t === 'snapshot' && openLine !== l.line && l.at - (l.born ?? l.at) >= 8.5 * S) over.add(l.line);
+    if (l.t === 'msg' && l.line && l.at - (spoke.get(l.line) ?? l.at) >= 25 * S) { over.add(l.line); weak.push(i); if (openLine === l.line) openLine = undefined; }
+    if (l.t === 'msg') spoke.set(l.line, l.at);
     if (l.t === 'msg' && !over.has(l.line)) {
       if (l.gap) strong.push(i);
       if (l.e.t === 'snapshot') { higher(l.e.rightsVersion); weak.push(i); for (const j of l.e.jobs) one(j); openLine = l.line; }
-      if (l.e.t === 'job') { one(l.e); if (l.e.rightsVersion) higher(l.e.rightsVersion); }
+      if (l.e.t === 'job') { if (l.e.id !== id || (l.sent ?? i) > none) one(l.e); else heard.push({ i, from: l.sent! }); if (l.e.rightsVersion) higher(l.e.rightsVersion); }
       if (l.line && openLine === l.line) confirmed = Math.max(confirmed, l.at);
     }
     // Rule 18: the shop does not have it, in time and with nothing in between. So its versions and its proofs are over, and the next job begins at 1.
-    if (l.t === 'none' && l.id === id && l.at - l.asked < 25 * S && alone(i) && ![...strong, ...weak].some((s) => s > asks.get(l.n)!)) { version = 0; proofs = []; }
+    if (l.t === 'none' && l.id === id && l.at - l.asked < 25 * S && alone(i) && ![...strong, ...weak].some((s) => s > asks.get(l.n)!)) { version = 0; proofs = []; none = i; }
     if (l.t === 'answer') {
       const job = l.job;
       const inTime = l.at - l.asked < 25 * S;
@@ -55,11 +66,12 @@ export function history(log: readonly Log[], id: string) {
       higher(job.rightsVersion);
       if (inTime && same && q > refusedAt) confirmed = Math.max(confirmed, l.asked);
       const proves = job.id === id && inTime && same && job.stateVersion >= known;
+      if (job.id === id && q < none) { heard.push({ i, from: q }); return; }
       one(job, proves ? 1 : -1);
       if (proves) proofs.push({ asked: q, i, state: job.state, version: job.stateVersion });
     }
   });
-  return { version, strong, weak, proofs, offline, confirmed, openLine, log };
+  return { heard, version, strong, weak, proofs, offline, confirmed, openLine, log };
 }
 /** What is wrong with this word? Nothing when it stands on a proof that counts. */
 export function wrong(log: readonly Log[], id: string, said: Said): string | undefined {
@@ -78,6 +90,13 @@ export function wrong(log: readonly Log[], id: string, said: Said): string | und
     if (!holds.some((p) => p.asked > h.offline)) return `${said.key}, and the network was gone after its question`;
   }
   if (!plain && said.at !== undefined && !holds.some((p) => (log[p.asked] as { at: number }).at === said.at)) return `${said.key} with a time that no proof has`;
+}
+/** Rule 18: once the page heard that the shop has an entry, or had it, only a yes sends it again. `yeses` = the places in the log where a person gave one. */
+export function unasked(log: readonly Log[], born: Birth, yeses: readonly number[]): boolean {
+  const { heard } = history(log, born.id);
+  const yes = yeses.filter((y) => y <= born.sent).at(-1) ?? -1;
+  // What left before the word came is not to be stopped any more. A word after the yes asks anew, whatever it is about.
+  return heard.some((h) => h.i < born.sent && log[h.i]!.at < born.at - 250 && h.i >= yes);
 }
 /** More than one job for the same words, or a receipt or a reason of another entry. */
 export function doubles(shop: Shop, names: readonly string[]): string[] {

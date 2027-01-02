@@ -13,20 +13,22 @@ struct MainButton: ButtonStyle {
 }
 /// The other choice beside the main one, with a line around it.
 struct SecondButton: ButtonStyle {
+  @Environment(\.isEnabled) private var on
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.body.weight(.semibold)).multilineTextAlignment(.center).foregroundStyle(Paint.text)
       .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 56)
       .background(Paint.sheet, in: .rect(cornerRadius: 14, style: .continuous))
       .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Paint.fieldLine) }
-      .opacity(configuration.isPressed ? 0.7 : 1)
+      .opacity(!on ? 0.45 : configuration.isPressed ? 0.7 : 1)
   }
 }
 /// Words that can be tapped. As high as a finger needs.
 struct QuietButton: ButtonStyle {
+  @Environment(\.isEnabled) private var on
   var wide = true
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.body.weight(.medium)).foregroundStyle(Paint.action).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: wide ? .infinity : nil, minHeight: 44).contentShape(.rect).opacity(configuration.isPressed ? 0.6 : 1)
+      .frame(maxWidth: wide ? .infinity : nil, minHeight: 44).contentShape(.rect).opacity(!on ? 0.45 : configuration.isPressed ? 0.6 : 1)
   }
 }
 
