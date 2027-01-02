@@ -1,7 +1,7 @@
 // The judge of the walks is judged too: a log that no good page can have, written by hand.
 import { expect, it } from 'vitest';
 import { wrong } from './judge';
-import type { Log } from './world';
+import type { Log, Wild } from './world';
 
 it.each([[20, undefined], [40, 'saved without a line']])('a line says something again after %i silent seconds, and plain Saved stands there: %s', (silent, says) => {
   const [id, shopId, born] = ['a', 's', Date.now() - 42000];
@@ -13,4 +13,19 @@ it.each([[20, undefined], [40, 'saved without a line']])('a line says something 
     msg(born + 1000, { t: 'here' }), msg(born + 1000 + silent * 1000, { t: 'here' }),
   ];
   expect(wrong(log, id, { key: 'saved' })).toBe(says);
+});
+
+it.each(['a question', 'a sending'])('the shop has no such entry, and then the answer to %s from before that comes: it says nothing about the entry that went again', (what) => {
+  const [id, shopId, born] = ['a', 's', Date.now() - 42000];
+  const job = (state: string, stateVersion: number) => ({ id, shopId, kind: 'add', state, stateVersion, rightsVersion: 1 });
+  const ask = (n: number, at: number): Log => ({ t: 'ask', n, at: born + at, id });
+  const answer = (n: number, asked: number, at: number, of: Wild): Log => ({ t: 'answer', n, at: born + at, asked: born + asked, id, job: of });
+  const old = job('undone', 5);
+  const log: Log[] = [
+    ask(1, 0), ask(2, 26000), { t: 'none', n: 2, at: born + 26100, asked: born + 26000, id },
+    { t: 'msg', at: born + 30000, line: 1, born: born + 29900, gap: false, e: { t: 'snapshot', rightsVersion: 1, jobs: [job('saved', 4)] } },
+    what === 'a question' ? answer(1, 0, 31000, old) : { t: 'msg', at: born + 31000, line: 0, sent: 0, gap: false, e: { t: 'job', ...old } },
+    ask(3, 32000), answer(3, 32000, 32100, job('saved', 4)), { t: 'msg', at: born + 41000, line: 1, born: born + 29900, gap: false, e: { t: 'here' } },
+  ];
+  expect(wrong(log, id, { key: 'saved' })).toBe(undefined);
 });

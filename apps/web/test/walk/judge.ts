@@ -18,6 +18,8 @@ export function history(log: readonly Log[], id: string) {
   /** Lines whose first picture came too late, or that said nothing for 25 seconds. Rules 12 and 16: such a line is given up, so the page heard nothing of what came after. */
   const over = new Set<number>();
   const spoke = new Map<number, number>();
+  /** When the shop said that it has no such entry. What was asked or sent before that says nothing about it: rule 18. */
+  let none = -1;
   /** In a walk the time goes on in steps, so the page hears an answer together with what came right after it, and then the answer is late. */
   const alone = (i: number) => !log.slice(i + 1).some((x) => x.at <= log[i]!.at + 250 && ['msg', 'end', 'no'].includes(x.t));
   log.forEach((l, i) => {
@@ -44,11 +46,11 @@ export function history(log: readonly Log[], id: string) {
     if (l.t === 'msg' && !over.has(l.line)) {
       if (l.gap) strong.push(i);
       if (l.e.t === 'snapshot') { higher(l.e.rightsVersion); weak.push(i); for (const j of l.e.jobs) one(j); openLine = l.line; }
-      if (l.e.t === 'job') { one(l.e); if (l.e.rightsVersion) higher(l.e.rightsVersion); }
+      if (l.e.t === 'job') { if (l.e.id !== id || (l.sent ?? i) > none) one(l.e); if (l.e.rightsVersion) higher(l.e.rightsVersion); }
       if (l.line && openLine === l.line) confirmed = Math.max(confirmed, l.at);
     }
     // Rule 18: the shop does not have it, in time and with nothing in between. So its versions and its proofs are over, and the next job begins at 1.
-    if (l.t === 'none' && l.id === id && l.at - l.asked < 25 * S && alone(i) && ![...strong, ...weak].some((s) => s > asks.get(l.n)!)) { version = 0; proofs = []; }
+    if (l.t === 'none' && l.id === id && l.at - l.asked < 25 * S && alone(i) && ![...strong, ...weak].some((s) => s > asks.get(l.n)!)) { version = 0; proofs = []; none = i; }
     if (l.t === 'answer') {
       const job = l.job;
       const inTime = l.at - l.asked < 25 * S;
@@ -58,6 +60,7 @@ export function history(log: readonly Log[], id: string) {
       higher(job.rightsVersion);
       if (inTime && same && q > refusedAt) confirmed = Math.max(confirmed, l.asked);
       const proves = job.id === id && inTime && same && job.stateVersion >= known;
+      if (job.id === id && q < none) return;
       one(job, proves ? 1 : -1);
       if (proves) proofs.push({ asked: q, i, state: job.state, version: job.stateVersion });
     }
