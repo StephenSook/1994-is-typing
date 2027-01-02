@@ -4,19 +4,29 @@ import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import type { Finding, Answers } from '../../src/extras/fit/verdict';
 import { weigh } from '../../src/extras/fit/verdict';
-import { loadRules, type Files, type Rules } from '../../src/learn/rules';
 import * as checker from '../../src/local/checker/web.js';
 import { about, examine } from '../../src/setup/doctor';
 import { KNOWN } from '../../src/setup/known-lists';
 import { isLitter } from '../../src/setup/lists';
+import type { Files, Rules } from '../../src/setup/rules';
+import init, * as watch from '../../src/setup/rules/watch.js';
 
 export const web = resolve(import.meta.dirname, '../..');
 export const programs = resolve(web, '../../programs');
 const compile = (pack: string) => WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, pack)))));
+/** One reader for good. The page takes a fresh one after a break down, see readers.ts. */
+async function oneReader(pack: string): Promise<Rules> {
+  await init({ module_or_path: await compile(pack) });
+  return {
+    ask: (op, question) => JSON.parse(watch.ask(JSON.stringify({ op, ...question }))) as never,
+    keep: (folder, letters, files) => { watch.keep(folder, JSON.stringify([letters, files.map(([name, b]) => [name, b.length])]), Buffer.concat(files.map(([, b]) => b))); },
+    forget: watch.forget,
+  };
+}
 let loaded: Promise<Rules> | undefined;
 export const readers = () => loaded ??= (async () => {
   await checker.default({ module_or_path: await compile('src/local/checker/web_bg.wasm.pack') });
-  return loadRules(await compile('src/learn/rules/watch_bg.wasm.pack'));
+  return oneReader('src/setup/rules/watch_bg.wasm.pack');
 })();
 
 export const bytes = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
@@ -66,7 +76,8 @@ export const judge = async (files: Files, pick?: string, known = KNOWN) => {
   return { verdict: sheet.verdict, missing: sheet.missing, files: named('files'), system: named('system'), all };
 };
 
-/** A whole table that makes our fast reader break down: it looks for the next number of a counter, and behind this one there is none. */
+/** Our fast reader broke down over this whole table once: it looked for the next number of a counter, and behind this one there is none.
+    That fault is gone. So `brittle` lets the reader break down over it, in the same way. */
 export function crash(): Uint8Array {
   const rows = ['1', '18446744073709551615', '5'];
   const b = new Uint8Array(32 + 32 + 2 + rows.length * 21 + 1);
@@ -81,6 +92,29 @@ export function crash(): Uint8Array {
   rows.forEach((row, i) => { b.set(bytes(` ${row.padEnd(20)}`), 66 + 21 * i); });
   b[b.length - 1] = 26;
   return b;
+}
+/** From now on each new reader stops at the table `crash`, as a fault in it stops it, and is then of no use for anything. */
+export function brittle(web: typeof WebAssembly) {
+  const Real = web.Instance;
+  type Call = (...all: number[]) => unknown;
+  web.Instance = function (module: WebAssembly.Module, imports?: WebAssembly.Imports) {
+    const real = new Real(module, imports);
+    const { keep, ask, forget, memory } = real.exports as unknown as { keep?: Call; ask: Call; forget: Call; memory: WebAssembly.Memory };
+    if (!keep) return real;
+    let [holds, broken] = [false, false];
+    const unlessBroken = (call: Call): Call => (...all) => { if (broken) throw new web.RuntimeError('unreachable'); return call(...all); };
+    return { exports: {
+      ...real.exports,
+      keep: unlessBroken((...all) => {
+        holds = new TextDecoder('latin1').decode(new Uint8Array(memory.buffer, all[4]!, all[5]!)).includes('18446744073709551615');
+        return keep(...all);
+      }),
+      ask: unlessBroken((...all) => { broken = holds; return unlessBroken(ask)(...all); }),
+      forget: unlessBroken(forget),
+    } };
+  } as unknown as typeof Real;
+  // The loader of the checker asks whether it got one of these.
+  web.Instance.prototype = Real.prototype;
 }
 
 /** A whole table with one name and one place for longer words. `block`: where these words stand in its memo file. Without it there are none. */

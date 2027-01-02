@@ -143,7 +143,6 @@ export default {
     windowProgram: "Старая программа",
     windowLine: "Очередь",
     windowFiles: "Файлы магазина",
-    windowLearn: "Изучить программу",
     windowProof: "Подтверждение",
     howKnow: "Откуда вы знаете?",
     windowLimits: "Не работает, если",

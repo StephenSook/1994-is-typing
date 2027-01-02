@@ -3,7 +3,7 @@ import type { Pack } from '../catalog';
 export default {
   lang: 'sr',
   checked: null,
-  doubts: [{ key: 'windowLearn', reason: "Check wording for teaching the system to read a program." }],
+  doubts: [],
   words: {
     idle: "Спремно",
     waiting: "Чекање",
@@ -141,7 +141,6 @@ export default {
     windowProgram: "Стари програм",
     windowLine: "Ред",
     windowFiles: "Датотеке радње",
-    windowLearn: "Научи програм",
     windowProof: "Доказ",
     howKnow: "Како то знате?",
     windowLimits: "Не ради ако",

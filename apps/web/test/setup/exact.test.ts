@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readScreen } from '../../src/extras/fit/screen';
 import { weigh, type Finding } from '../../src/extras/fit/verdict';
-import type { Files } from '../../src/learn/rules';
+import type { Files } from '../../src/setup/rules';
 import { KNOWN } from '../../src/setup/known-lists';
 import { screen } from '../../src/setup/screens';
 import { program } from '../../src/setup/shapes';

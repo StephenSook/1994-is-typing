@@ -1,11 +1,10 @@
-"""The files that come out of the container are a stranger's files. python3 learn/test_fetch.py"""
+"""The files that come out of the container are a stranger's files. python3 programs/_tools/test_fetch.py"""
 import importlib.util, os, pathlib, sys, tempfile, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import box
 from fetch import Untrusted, fetch
 
-REPO = pathlib.Path(__file__).resolve().parents[1]
+REPO = pathlib.Path(__file__).resolve().parents[2]
 
 
 class Fetch(unittest.TestCase):
@@ -60,31 +59,6 @@ class Fetch(unittest.TestCase):
         (self.shared / "after" / "/".join("abcdefghijkl")).mkdir(parents=True)
         self.refused()
 
-    def test_our_logs_are_not_where_the_container_writes(self):
-        """The real start line, with the start itself taken out."""
-        asked = []
-
-        class NoStart:
-            def __init__(self, line, **_):
-                asked.extend(line)
-                self.stderr = open(os.devnull)
-
-        real, box.subprocess.Popen = box.subprocess.Popen, NoStart
-        try:
-            h = box.Hands("/nowhere", self.top / "run/out")
-        finally:
-            box.subprocess.Popen = real
-        h.log.join(5)
-        h.p.stderr.close()
-        writable = [v.split(":")[0] for v in asked if v.count(":") == 1 and v.startswith("/")]
-        self.assertEqual(writable, [str(h.shared)])
-        self.assertNotIn(h.shared, [h.out, *h.out.parents])
-        self.assertNotIn(h.out, h.shared.parents)
-        for d in (h.shared, h.out):
-            self.assertEqual(d.stat().st_mode & 0o777, 0o700)
-        self.assertEqual(asked[asked.index("--user") + 1], f"{os.getuid()}:{os.getgid()}")
-        self.assertTrue((h.out / "container.log").exists())
-
 
 class Older(unittest.TestCase):
     """The scripts of the spikes run the same strangers, so they keep the same rules."""
@@ -109,7 +83,7 @@ class Older(unittest.TestCase):
         words = (REPO / "scripts/proof-run").read_text()
         self.closed(words)
         self.assertIn('--user "$(id -u):$(id -g)"', words)
-        self.assertIn('learn/fetch.py "$box" shared "$out"', words)
+        self.assertIn('programs/_tools/fetch.py "$box" shared "$out"', words)
 
     def test_the_second_look_follows_no_link(self):
         look = self.script("look")

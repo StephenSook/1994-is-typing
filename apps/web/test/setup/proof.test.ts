@@ -3,19 +3,19 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it, onTestFinished } from 'vitest';
 import { weigh } from '../../src/extras/fit/verdict';
-import type { Files, Rules } from '../../src/learn/rules';
+import type { Files, Rules } from '../../src/setup/rules';
 import * as checker from '../../src/local/checker/web.js';
 import { about, examine } from '../../src/setup/doctor';
 import { LIMIT, readAll, walk, type Picked } from '../../src/setup/folder';
 import { KNOWN } from '../../src/setup/known-lists';
 import { steadyRules } from '../../src/setup/readers';
 import { shapeOf } from '../../src/setup/shapes';
-import { bytes, change, crash, exe, fileOf, judge, memo, readers, real, table, web } from './kit';
+import { brittle, bytes, change, crash, exe, fileOf, judge, memo, readers, real, table, web } from './kit';
 
 const isTable = (path: string, b: Uint8Array) => shapeOf(path, b, new Set()) === 'table';
-const pack = () => WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, 'src/learn/rules/watch_bg.wasm.pack')))));
+const pack = () => WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, 'src/setup/rules/watch_bg.wasm.pack')))));
 let rules: Rules;
 beforeAll(async () => { rules = await readers(); });
 const SHOPS = ['sccv', 'fluxo', 'alankar', 'camera3', 'dhpos'];
@@ -217,6 +217,9 @@ it('H5: two folders whose names differ only in capitals are not compared as one'
   expect(beside.files).toContain('twice OLD/, old/');
 });
 it('M1: a table over which our reader falls makes the folder one that is not whole', async () => {
+  const { Instance } = WebAssembly;
+  onTestFinished(() => { WebAssembly.Instance = Instance; });
+  brittle(WebAssembly);
   for (const shop of [real('camera3'), real('camera3').slice(0, -1), change(real('camera3'), 'CAM3.HLP', (b) => set(b, [9, 1]))]) {
     const got = about(await examine([...shop, ['CAMERA3/CRASH.DBF', crash()]], steadyRules(await pack()), checker, KNOWN));
     expect(got.filter((f) => f.point === 'known' || f.point === 'files').map((f) => [f.when, f.values?.what])).toEqual([['unread', 'CRASH.DBF'], ['rest', undefined]]);

@@ -138,7 +138,6 @@ export const en = {
   windowProgram: "The old program",
   windowLine: "The line",
   windowFiles: "Shop files",
-  windowLearn: "Learn a program",
   windowProof: "Proof",
   howKnow: "How do you know?",
   windowLimits: "Will not work if",

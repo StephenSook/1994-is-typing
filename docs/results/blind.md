@@ -1,3 +1,5 @@
+The helper that drafted maps was tried, drafted 3 of 8, did not pass its review and is not part of the product.
+
 # A blind test of the learner
 
 These rules were written and pushed before the program was opened. The result will stand below them, good or bad.

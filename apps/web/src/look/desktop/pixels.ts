@@ -52,23 +52,6 @@ export const PICTURES = {
 .#bbb#gggggg#bb#
 .###############
 ................`,
-  learn: `
-................
-.######..######.
-#wwwwww##wwwwww#
-#w####w##w####w#
-#wwwwww##wwwwww#
-#w####w##w####w#
-#wwwwww##wwwwww#
-#w###ww##w####w#
-#wwwwww##wwwwww#
-#w####w##w###ww#
-#wwwwww##wwwwww#
-#wwwwww##wwwwww#
-.######rr######.
-......#rr#......
-......#rr#......
-.......##.......`,
   proof: `
 ....######......
 ..##wwwwww##....

@@ -143,7 +143,6 @@ export default {
     windowProgram: "Stary program",
     windowLine: "Kolejka",
     windowFiles: "Pliki sklepu",
-    windowLearn: "Poznaj program",
     windowProof: "Dowód",
     howKnow: "Skąd to wiadomo?",
     windowLimits: "Nie działa, gdy",

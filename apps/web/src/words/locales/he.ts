@@ -141,7 +141,6 @@ export default {
     windowProgram: "התוכנה הישנה",
     windowLine: "התור",
     windowFiles: "קובצי החנות",
-    windowLearn: "לימוד תוכנה",
     windowProof: "הוכחה",
     howKnow: "איך יודעים?",
     windowLimits: "לא יעבוד אם",

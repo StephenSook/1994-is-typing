@@ -71,9 +71,9 @@ it('only the live page gets both servers and the socket', async () => {
   const made = await pages();
   check(made.get('index.html')!, `'self' blob: https://shop.example https://gate.example ${machine}`);
   check(made.get('join/index.html')!, "'self' https://shop.example");
-  const learn = check(made.get('learn/index.html')!, "'self'");
-  expect(learn).toContain("worker-src 'self'");
-  expect(learn).toContain("'wasm-unsafe-eval'");
+  const setup = check(made.get('setup/index.html')!, "'self'");
+  expect(setup).toContain("worker-src 'self'");
+  expect(setup).toContain("'wasm-unsafe-eval'");
   for (const page of ['404.html', 'proof/cost.html', 'proof/compare.html']) check(made.get(page)!, "'self'");
   const proof = made.get('proof/index.html')!;
   expect(check(proof, "'self'")).toContain("frame-src 'self'");

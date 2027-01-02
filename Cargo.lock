@@ -329,12 +329,10 @@ name = "finder"
 version = "1.0.0"
 dependencies = [
  "book",
- "check",
  "contract",
  "dbf",
  "serde",
  "serde_json",
- "sha2",
  "text",
 ]
 
@@ -1012,11 +1010,11 @@ dependencies = [
 name = "watch"
 version = "1.0.0"
 dependencies = [
+ "book",
  "contract",
  "finder",
  "serde",
  "serde_json",
- "sha2",
  "text",
  "wasm-bindgen",
 ]

@@ -9,7 +9,7 @@
 // can be the one that is meant. In every other case the file was not checked. An owner who hears about a healthy customer file that it is damaged does
 // not come back. An index can be made again by the old program, so nothing is said about one.
 import type { Finding } from '../extras/fit/verdict';
-import type { Files, Rules } from '../learn/rules';
+import type { Files, Rules } from './rules';
 import { compare, which, type Compared, type Known } from './known';
 import { base, dosName, hasForm, isBlank, isBroken, isMemo, isTable, program, shapeOf, tableName, UNLISTED, UNOPENED, wantsMemo, type Program, type Shape } from './shapes';
 
@@ -256,7 +256,7 @@ function stateOf(b: Uint8Array, memos: One[], rules: Rules, book: Book): State {
   const one: Files = [[TABLE, b], ...memos.map((m): Files[number] => [`TABLE${m.dos.slice(-4)}`, m.bytes])];
   try {
     rules.keep('one', PAGE, one);
-    rules.ask('columns', { folder: 'one', file: TABLE, row: 1, typed: [] });
+    rules.ask('columns', { folder: 'one', file: TABLE });
     return 'opened';
   } catch (e) {
     // Our reader broke down over it. Then we do not say that we opened it.

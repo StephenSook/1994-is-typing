@@ -7,7 +7,6 @@ export const WINDOWS = {
   program: { title: 'windowProgram', icon: 'program', width: 660 },
   line: { title: 'windowLine', icon: 'line', width: 324 },
   files: { title: 'windowFiles', icon: 'files', width: 324 },
-  learn: { title: 'windowLearn', icon: 'learn', width: 600 },
   proof: { title: 'windowProof', icon: 'proof', width: 660 },
   wont: { title: 'windowLimits', icon: 'wont', width: 400 },
   trash: { title: 'windowTrash', icon: 'trash', width: 380 },
@@ -29,7 +28,7 @@ export interface Spot { x: number; y: number }
 type Spots = Record<WindowId, Spot>;
 /** Where the icons stand: below the windows, at the top of the free left side, or one under the other at the edge. */
 type Icons = 'low' | 'high' | 'edge';
-/** The column of the icons at the edge: its width, and the height that all seven need. */
+/** The column of the icons at the edge: its width, and a height with room for all of them. */
 const EDGE = { width: 128, height: 830 };
 
 /** The first places of the windows: nothing covers the old program, and the program is next to the phone. */
@@ -53,7 +52,6 @@ export function tidy(width: number, height: number): { spots: Spots; open: Windo
     line: wide ? { x, y: roomy ? 42 : 20 } : { x: 14, y: height - 190 },
     files: wide ? { x, y: filesY } : { x: Math.max(14, width - 340), y: height - 212 },
     proof: { x: programX, y: tall && wide ? below : 200 },
-    learn: { x: Math.max(6, programX - 60), y: 120 },
     wont: { x: Math.max(6, programX - 40), y: 150 },
     trash: { x: Math.max(6, programX + 40), y: 210 },
     ...(edge && { proof: { x: proofX, y: 42 }, files: { x: programX, y: below }, line: { x: programX + WINDOWS.program.width - WINDOWS.line.width, y: below } }),

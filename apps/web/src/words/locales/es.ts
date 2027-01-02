@@ -141,7 +141,6 @@ export default {
     windowProgram: "Programa antiguo",
     windowLine: "Cola",
     windowFiles: "Archivos de la tienda",
-    windowLearn: "Aprender un programa",
     windowProof: "Prueba",
     howKnow: "¿Cómo se sabe?",
     windowLimits: "No funciona si",
