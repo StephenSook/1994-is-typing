@@ -87,6 +87,18 @@ for (const [way, finding] of WAYS) {
   });
 }
 
+test('a first visit: the example goes in, and one tap on Save types the trick', async ({ page, shop }) => {
+  test.setTimeout(120000);
+  await page.goto(NO_ADDRESS);
+  await shop.button(/^Start practice/).first().click();
+  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  await shop.button('Try to fool it').click();
+  await shop.save.click();
+  await expect(told(page)).toContainText('That try was not saved.', { timeout: 40000 });
+  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  await expect(told(page)).toContainText('This check found it');
+});
+
 test('by keyboard, and without a fault that axe can find', async ({ page, shop }) => {
   test.setTimeout(90000);
   await first(page, shop);

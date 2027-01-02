@@ -87,10 +87,10 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
       store.set({ mine: session.mine() });
       void run(async (l) => l.look());
     },
-    /** Puts what a pasted message says into the boxes. */
-    fill(values: Vals, unsure: string[]) {
+    /** Puts what a pasted message says into the boxes. `keeps`: the example stays on the phone, because what asked for this stands in its answer. */
+    fill(values: Vals, unsure: string[], keeps = false) {
       written((was) => ({ ...was, values: { ...was.values, ...values }, unsure }), true);
-      noExample();
+      if (!keeps) noExample();
     },
     async find(query: string): Promise<Found | undefined> {
       const { shopId, page, gone } = store.get();
