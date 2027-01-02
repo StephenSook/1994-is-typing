@@ -19,6 +19,7 @@ const ann = { name: 'SAMPLE, ANN', address: '1 WAY', city: 'RECIFE', postcode: '
 const version = (rowVersion: number, values: Record<string, string> = {}): RecordRow => ({ rev: rowVersion, formId: customer.id, key: '923', rowVersion, hash: String(rowVersion).repeat(64), copy: 'c'.repeat(64), values: { ...ann, ...values } });
 const write = async (name: string, text: string) => { await user.clear(field(name)); await user.type(field(name), text); };
 const LARGE = 'This record is too large to show here.';
+const GONE = 'This record is not in the book any more.';
 const WIDE = 'Too many records match. Type more of the name.';
 
 /** A page with Ann's record open, and "2 Way" written in it. `row` is what the shop answers, and an error is its no. */
@@ -81,7 +82,11 @@ const REASONS: [what: string, says: string[], make: (all: Opened) => Promise<unk
   ['the record is being read again', ['This takes a moment.'], async (all) => { all.find.mockImplementation(() => new Promise(() => undefined)); await loses(all); }],
   ['the record could not be read again', ['That did not work.', 'Try again'], async (all) => { all.book.row = Error('no'); await loses(all); await waitFor(() => expect(foot()).toContain('That did not work.')); }],
   ['the record is too large to be read again', [LARGE, 'Try again'], async (all) => { all.book.row = new Refused('findLarge'); await loses(all); await waitFor(() => expect(foot()).toContain(LARGE)); }],
-  ['the record is gone', ['Nothing found.'], async (all) => { all.book.row = undefined; await loses(all); await waitFor(() => expect(foot()).toContain('Nothing found.')); }],
+  ['the record was deleted while it stands here', [GONE, 'Add another'], ({ turns }) => turns(undefined, 2)],
+  ['the record was deleted, and a box needs a fix', [GONE], async ({ turns }) => { await user.clear(field('Name')); await turns(undefined, 2); }],
+  ['the record was deleted after somebody else had changed it', [GONE], async ({ turns }) => { await turns(version(2, { city: 'OLINDA' }), 2); await turns(undefined, 3); expect(foot()).not.toContain('Someone changed this'); }],
+  ['the record was deleted, and then the phone went offline', [GONE], async ({ store, turns }) => { await turns(undefined, 2); await act(async () => void store.set({ phone: { ...store.get().phone, offline: true } })); }],
+  ['the record is gone, and its values went from here too', [GONE, 'Add another'], async (all) => { all.book.row = undefined; await loses(all); await waitFor(() => expect(foot()).toContain(GONE)); }],
   ['the record has to be read again and the phone is offline', ['Your phone is offline'], async ({ store }) => { await act(async () => void store.set({ ...hidden(store.get()), phone: { ...store.get().phone, offline: true } })); }],
   ['the record has to be read again and the page gave its line up', ['Try again'], async ({ store }) => { await act(async () => void store.set({ ...hidden(store.get()), link: 'closed' })); expect(foot()).not.toContain('This takes a moment.'); }],
   ...([['busy', 'All computers are busy.'], ['lost', 'The connection is lost.'], ['opening', 'The old computer does not answer.'], ['off', 'The old computer is not connected yet.']] as const).map(([link, says]): typeof REASONS[number] =>
@@ -188,4 +193,69 @@ it('both values of a box stand there, and an error that comes later stands under
   await user.click(button('Load it again'));
   await all.searches();
   for (const words of ['Someone changed this', '9 ROAD', '2 Way', WIDE]) expect(foot()).toContain(words);
+});
+
+const box = (name: string) => (field(name) as HTMLInputElement).value;
+it('the record was deleted while somebody writes in it: what stands in the boxes stays, and only their own step makes it a new entry', async () => {
+  const all = await opened();
+  const boxes = () => page.getAllByRole('textbox').map((b) => (b as HTMLInputElement).value);
+  const [before, at] = [boxes(), document.activeElement];
+  expect(before).toContain('2 Way');
+  await all.turns(undefined, 2);
+  expect(foot()).toContain(GONE);
+  expect(boxes()).toEqual(before);
+  expect(document.activeElement).toBe(at);
+  // They may write on, and that is no answer to it either.
+  await write('City', 'Olinda');
+  await user.click(button('Save'));
+  expect(foot()).toContain(GONE);
+  expect(all.line.send).not.toHaveBeenCalled();
+  await user.click(button('Add another'));
+  expect(foot()).not.toContain(GONE);
+  expect([box('Name'), box('Address'), box('City')]).toEqual(['SAMPLE, ANN', '2 Way', 'Olinda']);
+  expect(all.line.send).not.toHaveBeenCalled();
+  await user.click(button('Save'));
+  const sent = all.line.send.mock.calls.at(-1)![0];
+  expect(sent).toMatchObject({ kind: 'add', send: { name: 'SAMPLE, ANN', address: '2 WAY', city: 'OLINDA' } });
+  expect(sent.row).toBeUndefined();
+});
+
+it('nothing was written yet, and the record was deleted: the person sees it at once, and not only after Save', async () => {
+  const all = await opened();
+  await write('Address', '1 WAY');
+  await all.turns(undefined, 2);
+  expect(foot()).toContain(GONE);
+  expect(box('Name')).toBe('SAMPLE, ANN');
+});
+
+it.each<[string, RecordRow, string[], number]>([
+  ['as it was', version(1), [], 1],
+  ['under a newer version, with the same words', version(2), ['Someone changed this', 'Load it again'], 2],
+  ['under a newer version, with other words in the same box', version(3, { address: '9 ROAD' }), ['Someone changed this', 'Load it again'], 3],
+])('the record was deleted and is back %s: that sentence goes, what was typed stays, and Save changes the record', async (_, back, says, rowVersion) => {
+  const all = await opened();
+  await all.turns(undefined, 2);
+  expect(foot()).toContain(GONE);
+  await all.turns(back, 3);
+  expect(foot()).not.toContain(GONE);
+  for (const words of says) expect(foot()).toContain(words);
+  expect(box('Address')).toBe('2 Way');
+  if (says.length) await user.click(button('Load it again'));
+  expect(box('Address')).toBe('2 Way');
+  await user.click(button('Save'));
+  expect(all.line.send.mock.calls.at(-1)![0]).toMatchObject({ kind: 'edit', row: { key: '923', rowVersion }, send: { address: '2 WAY' } });
+});
+
+it('the record was deleted while "Save it again?" stands there: that question waits, and a new entry is asked about again', async () => {
+  const all = await asked();
+  await all.turns(undefined, 3);
+  expect(foot()).toContain(GONE);
+  expect(foot()).not.toContain(ASKS);
+  expect(page.queryByRole('button', { name: /Save it again/ })).toBeNull();
+  await user.click(button('Save'));
+  expect(all.line.send).not.toHaveBeenCalled();
+  await user.click(button('Add another'));
+  await user.click(button('Save'));
+  expect(foot()).toContain(ASKS);
+  expect(all.line.send).not.toHaveBeenCalled();
 });
