@@ -34,7 +34,7 @@ Every run of these rounds, with its reason, is in finder.json. Single runs after
 
 For 4 of 8 old programs the drafted map typed 10 records and found them again. One run each. An AI agent answered the questions. Two of these four programs are small ones of our own. A person has to check each map before a shop uses it, and nobody has done that yet.
 
-The four ran again on January 1, 2027, with commit `a255e9ddfc615c6ad2f7e89fe816dca855aa3dca`. In each run one of the ten records was found again after another one was saved behind it. After these runs the names of the boxes changed: `last-name` is `last_name` now.
+The four ran again on January 1, 2027, with commit `a255e9ddfc615c6ad2f7e89fe816dca855aa3dca`. In each run one of the ten records was found again after another one was saved behind it. After these runs the names of the boxes changed: `last-name` is `last_name` now. With these names `own-club` ran two more times. On commit `67874503` it got no map, because the learner did not take a name with `_` for a box. With the repair, commit `95c27686`, it got one: 10 of 10 records, 61 copies, 518 seconds. The other three did not run again with the new names.
 
 Programs that other people wrote:
 

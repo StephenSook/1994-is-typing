@@ -105,7 +105,7 @@ fn a_box_without_words_takes_the_name_before_it() {
     let got = name(&[(Some("Codigo".to_owned()), (8, 22, 5)), (None, (8, 30, 5)), (Some("NOME".to_owned()), (9, 22, 35))]);
     assert_eq!(
         got.iter().map(|n| (n.key.as_str(), n.label.as_str())).collect::<Vec<_>>(),
-        [("codigo", "Codigo"), ("codigo-2", "Codigo 2"), ("nome", "Nome")]
+        [("codigo", "Codigo"), ("codigo_2", "Codigo 2"), ("nome", "Nome")]
     );
 }
 
