@@ -45,6 +45,18 @@ it.each([
   expect(unasked(log, { id, sent: left > 40000 ? 5 : 4, at: born + left }, yeses)).toBe(fault);
 });
 
+it('a person who was told that the shop had it said yes, and then a still older answer comes: the next sending needs a yes of its own', () => {
+  const [id, born] = ['a', Date.now() - 90000];
+  const job = { id, shopId: 's', kind: 'add', state: 'saved', stateVersion: 4, rightsVersion: 1 };
+  const log: Log[] = [
+    { t: 'ask', n: 1, at: born, id }, { t: 'msg', at: born + 1000, line: 1, born, gap: false, e: { t: 'job', ...job } }, { t: 'end', at: born + 2000, line: 1 },
+    { t: 'ask', n: 2, at: born + 26000, id }, { t: 'none', n: 2, at: born + 26100, asked: born + 26000, id },
+    { t: 'offline', at: born + 28000 }, { t: 'answer', n: 1, at: born + 40000, asked: born, id, job },
+  ];
+  expect([unasked(log, { id, sent: 6, at: born + 39000 }, [5]), unasked(log, { id, sent: 7, at: born + 45000 }, [5])]).toEqual([false, true]);
+  expect(unasked(log, { id, sent: 7, at: born + 45000 }, [5, 7])).toBe(false);
+});
+
 it('a slow answer of a shop that is over says nothing about the one that came after it', () => {
   const at = Date.now() - 5000;
   const picture = (line: number, shopId: string, when: number): Log => ({ t: 'msg', at: when, line, born: when - 100, gap: false, e: { t: 'snapshot', shopId, rightsVersion: 1, jobs: [] } });
