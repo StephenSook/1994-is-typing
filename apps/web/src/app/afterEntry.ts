@@ -38,7 +38,7 @@ export interface Lent {
 
 export function afterEntry({ store, now, session, form, draft, entry, ended, key, twice, numbers, here, run, fresh, post, throwAway, setTwice, setTrouble, written, noExample, another, practise, setShown, goOn }: Lent) {
   /** The number stays, so it can never go in twice. An undo whose preview is over goes away, and the entry that it was for stands there again. */
-  const ask = async (l: Line) => { await l.ask(entry!.id); if (entry!.kind === 'undo' && !session.mine().some((e) => e.id === entry!.id)) setShown(entry!.of); };
+  const ask = async (l: Line, yes = false) => { await l.ask(entry!.id, yes); if (entry!.kind === 'undo' && !session.mine().some((e) => e.id === entry!.id)) setShown(entry!.of); };
   /** The answer of a moment ago can have said it, so it is read where that is written down. An undo takes nothing back twice: its preview is over then. */
   const forgotten = () => entry?.kind !== 'undo' && !!session.mine().find((e) => e.id === entry?.id)?.gone;
   return {
@@ -72,12 +72,12 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
     sendTwice() {
       if (!entry || twice !== entry.id) return;
       setTwice(undefined);
-      if (forgotten()) return void run(ask);
+      if (forgotten()) return void run((l) => ask(l, true));
       const origin = originOf(entry);
       post({ ...entry, ...origin, ...NEW, id: numbers.another(), of: undefined }, mayBeIn(store.get(), session, origin));
     },
     /** Asks what became of it. */
-    askAgain: () => entry && void run(ask),
+    askAgain: () => entry && void run((l) => ask(l)),
     /** The shop did not answer, and the person does not want to wait for the next question. */
     askNow: () => entry && void run((l) => l.read(entry.id).catch(() => undefined)),
     note(noted: 'there' | 'missing') {

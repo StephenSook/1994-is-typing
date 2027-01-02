@@ -95,7 +95,8 @@ export interface Line {
   /** Reads one job from the database now. False: this shop has no job with that number. */
   read(jobId: string): Promise<boolean>;
   /** Asks again what became of an entry, and sends it once more with the same number when the shop does not have it. */
-  ask(jobId: string): Promise<void>;
+  /** `yes` = the person read that there can be two of it then, and wants it. Without it one that the shop had and forgot does not go. */
+  ask(jobId: string, yes?: boolean): Promise<void>;
   /** The shop's files as they are now, name and bytes. Only the practice copy can give them so far. */
   files?(): [name: string, bytes: Uint8Array][];
   /** Ways to get in the way of an entry. Only the practice copy has them. The line to the cloud does not. */
