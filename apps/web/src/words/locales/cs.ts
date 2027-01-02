@@ -235,6 +235,7 @@ export default {
     findNone: "Nic nenalezeno.",
     findWide: "Odpovídá příliš mnoho záznamů. Napište více písmen jména.",
     findLarge: "Tento záznam je příliš velký, nelze ho tu zobrazit.",
+    recordGone: "Tento záznam už v knize není.",
     editing: "Upravit záznam",
     noChange: "Zatím nic nezměněno.",
     buttonUndo: "Vrátit zpět",

@@ -5,8 +5,10 @@ import {
 } from '@1994/contract';
 import { cloudAnswer, draftOf, UnclearAnswer } from './answer';
 import { limited } from './limit';
+import { signIn } from './signIn';
 
-type Rpc = (name: string, args: Record<string, unknown>) =>
+/** `number` = the one of the sign-in, for a person who has one. */
+type Rpc = (name: string, args: Record<string, unknown>, number?: string) =>
   PromiseLike<{ data: unknown; error: { code?: string; details?: string } | null; status?: number }>;
 
 type Config = {
@@ -18,12 +20,14 @@ type Config = {
 
 /** The shop never cuts a list. With more than these it asks for a longer word. */
 const MOST_ROWS = 50;
+/** The only place where the number of a sign-in stands: never in an address, a body or an error. */
+const SIGN_IN = 'x-sign-in';
 const DOOR_STATUS = { aws: 200, old_pc: 200, starting: 202, wait: 202, old_app: 426, practice: 503 };
 
 function database(config: Config): Rpc {
   if (config.rpc) return config.rpc;
   const client = createClient(config.url, config.publishableKey, { global: { fetch: async (input, init) => limited(await fetch(input, init)) } });
-  return (name, args) => client.rpc(name, args);
+  return (name, args, number) => (number ? client.rpc(name, args).setHeader(SIGN_IN, number) : client.rpc(name, args));
 }
 
 export function backend(config: Config) {
@@ -54,13 +58,18 @@ export function backend(config: Config) {
     return { shopId, guestCredential };
   }
 
+  /** Read anew for each call, because the person can sign out in another tab. A guest has a credential, and needs no number. */
+  const numberNow = () => (current().guestCredential ? undefined : signIn.number());
+
   async function call(name: string, args: Record<string, unknown>) {
+    let number: string | undefined;
     // These two are asked by somebody who has no shop yet, or who leaves the one there is. Every other question names its shop.
     if (name !== 'open_guest_shop' && name !== 'join_guest_shop') {
       const { shopId, guestCredential } = current();
       args = { shop_id: shopId, ...args, ...(guestCredential && { guest_credential: guestCredential }) };
+      number = numberNow();
     }
-    const { data, error, status } = await rpc(name, args);
+    const { data, error, status } = await (number ? rpc(name, args, number) : rpc(name, args));
     // A truncated success body reaches us as an SDK error with the original HTTP status.
     if (error && !error.code && status && status >= 200 && status < 300) throw new UnclearAnswer('Invalid database answer');
     if (error) throw Object.assign(Error('Database request failed'), { code: error.code, status, details: error.details });
@@ -71,6 +80,8 @@ export function backend(config: Config) {
     const headers = new Headers();
     if (body) headers.set('Content-Type', 'application/json');
     else if (current().guestCredential) headers.set('X-Guest-Credential', current().guestCredential!);
+    const number = numberNow();
+    if (number) headers.set(SIGN_IN, number);
     const response = await limited(await request(gate + path, {
       method: body ? 'POST' : 'GET', headers, body: JSON.stringify(body),
       credentials: 'include', cache: 'no-store', redirect: 'error',
