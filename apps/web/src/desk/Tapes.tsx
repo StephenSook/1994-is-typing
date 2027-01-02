@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import { HandLink } from '../extras/versus/Link';
 import { useWords } from '../words/use';
 
 export interface TapesProps {
@@ -29,7 +28,6 @@ export function Tapes({ night, onNight, sound, onSound, onSit, onLook, onCut, pl
       {/* Small paper labels beside the tapes. Each opens a tab of its own, so the old computer stays as it is. */}
       <a href="/proof/" target="_blank" rel="noopener"><span>{t('howKnow')}</span></a>
       <a href="/setup/" target="_blank" rel="noopener"><span>{t('fitAsk')}</span></a>
-      <HandLink />
     </div>
   );
 }
