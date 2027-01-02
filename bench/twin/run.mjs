@@ -12,7 +12,7 @@ import { cpus, loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FAULTS } from './jobs.ts';
-import { compare, notPlanted, table, withRun, wrongJudge } from './report.ts';
+import { began, compare, notPlanted, table, withRun, wrongJudge } from './report.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const { chromium } = createRequire(join(root, 'tests/e2e/package.json'))('@playwright/test');
@@ -25,14 +25,22 @@ const THIRD = join(root, 'docs/results/twin-3.json');
 const PAGE = join(root, 'docs/results/twin.md');
 const ROUNDS = 3;
 
+const today = () => new Date().toISOString().slice(0, 10);
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 let commit;
+/** The page as it was before this run. */
+let page;
 if (process.argv[2] === '--write') {
   const no = existsSync(THIRD) ? 'docs/results/twin-3.json is there. The first whole run after the rule counts, so it is never written over.'
     : git('status', '--porcelain') ? 'Something here is not committed, so nobody could say what was measured.'
       : !withRun(readFileSync(PAGE, 'utf8'), '', 'third') ? 'docs/results/twin.md has no rule for a third run.' : '';
   if (no) { console.error(no); process.exit(2); }
   commit = git('rev-parse', 'HEAD');
+  // The line comes first and the result takes its place. So a run that somebody stops, or that breaks, cannot be repeated unseen.
+  page = readFileSync(PAGE, 'utf8');
+  const say = (why) => { writeFileSync(PAGE, withRun(page, began(today(), commit, why), 'third')); };
+  say();
+  process.on('uncaughtExceptionMonitor', (error) => { say(error instanceof Error ? error.message : String(error)); });
 }
 
 const out = mkdtempSync(join(tmpdir(), 'twin-'));
@@ -115,12 +123,12 @@ try {
       faults.push({ id, name, cases: runs });
       console.error(`${name}: plain ${runs.map((r) => r.plain.outcome).join(', ')} | ours ${runs.map((r) => r.ours.outcome).join(', ')}`);
     }
-    const result = { about: { ...about, label: 'The plain typer is a common method, rebuilt by us. No person typed.', browser: `Chromium ${browser.version()}`, computer: cpus()[0].model, ranOn: new Date().toISOString().slice(0, 10), rounds: ROUNDS, ...(commit && { commit }) }, controls, rounds, faults, person: null };
+    const result = { about: { ...about, label: 'The plain typer is a common method, rebuilt by us. No person typed.', browser: `Chromium ${browser.version()}`, computer: cpus()[0].model, ranOn: today(), rounds: ROUNDS, ...(commit && { commit }) }, controls, rounds, faults, person: null };
     const text = table(result, commit ? 'Results of the third run' : 'Results', commit ? 'twin-3.json' : 'the kept file');
     console.log(text);
     if (commit) {
       writeFileSync(THIRD, `${JSON.stringify(result, null, 1)}\n`);
-      writeFileSync(PAGE, withRun(readFileSync(PAGE, 'utf8'), text, 'third'));
+      writeFileSync(PAGE, withRun(page, text, 'third'));
     } else if (!trial) {
       const kept = [THIRD, SECOND, FIRST].find((file) => existsSync(file));
       const name = kept.slice(root.length);

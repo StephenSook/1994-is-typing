@@ -7,7 +7,7 @@ import type { Note } from './driver';
 import { FAULTS, goesFirst, JOBS, TUNING } from './jobs';
 import { asked, differences, outcome, readBook, shared, strangeFiles, withoutEmptyMarks, type Row } from './judge';
 import { plainKeys } from './plain';
-import { compare, notPlanted, table, withRun, wrongJudge, type Result } from './report';
+import { began, compare, notPlanted, table, withRun, wrongJudge, type Result } from './report';
 import { parting } from './trace';
 
 const TODAY = '20261231';
@@ -187,6 +187,16 @@ test('the second run is written under its rule, and nothing before it moves', ()
   const third = withRun(both, 'the third', 'third')!;
   expect(third.startsWith(both.trimEnd())).toBe(true);
   expect(third.trimEnd().endsWith('the third')).toBe(true);
+});
+
+test('a counted run that stopped leaves its line, and the next one cannot take it away', () => {
+  const page = 'all before\n<!-- third run: written by bench/twin/run.mjs -->\n';
+  const once = withRun(page, began('2027-01-01', '0123456789', 'the browser\nwent away'), 'third')!;
+  expect(once).toBe(`${page}\n- A run began on 2027-01-01 with commit 0123456 and gave no result. It stopped: the browser went away\n`);
+  const twice = withRun(once, began('2027-01-02', 'abcdef0123'), 'third')!;
+  expect(twice.match(/gave no result/g)).toHaveLength(2);
+  expect(withRun(twice, 'the result', 'third')!.split(/\n+/)).toEqual([...twice.trimEnd().split(/\n+/), 'the result', '']);
+  expect(withRun(once, 'the result', 'third')).toBe(`${once}\nthe result\n`);
 });
 
 test('the judge and the real checker of today take a right book, and refuse one with another day', async () => {

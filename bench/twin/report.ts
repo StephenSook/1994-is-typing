@@ -96,11 +96,16 @@ export function table(r: Result, title = 'Results', file = 'twin.json'): string 
   return out.join('\n');
 }
 
-/** The page with a later run under its rule, or nothing when it has no such rule. All that stands before stays. */
+/** What the page says of a run from its first moment on. Only its result takes this line away, so a run that stopped for any reason can be seen. */
+export const began = (day: string, commit: string, why = '') => `- A run began on ${day} with commit ${commit.slice(0, 7)} and gave no result.${why && ` It stopped: ${why.replace(/\s+/g, ' ').trim()}`}`;
+
+/** The page with a later run under its rule, or nothing when it has no such rule. All that stands before stays, and so does every run that gave no result. */
 export function withRun(page: string, text: string, run: 'second' | 'third'): string | undefined {
   const mark = `<!-- ${run} run: written by bench/twin/run.mjs -->`;
   const at = page.indexOf(mark);
-  return at < 0 ? undefined : `${page.slice(0, at)}${mark}\n\n${text}\n`;
+  if (at < 0) return undefined;
+  const stopped = page.slice(at).match(/^- A run began on .*$/gm) ?? [];
+  return `${[page.slice(0, at) + mark, stopped.join('\n'), text].filter(Boolean).join('\n\n')}\n`;
 }
 
 /** What is not the same as in the kept result. Times and load may differ, outcomes and books may not. */
