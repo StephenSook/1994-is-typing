@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { jobOf, LetGo } from '../../src/app/now';
 import { initial } from '../../src/phone/page';
 import type { Mine } from '../../src/session';
-import { seenNow } from '../../src/app/seen';
+import { open as question } from '../../src/desk/history/asked';
 import { phone, table, waitingJob, settle } from './real-line';
 import { event } from '../phone/recorded';
 
@@ -34,7 +34,7 @@ it('a lost restore reply is checked under the original number before repeating i
   try {
     await is('busy');
     now.set({ page: { ...initial(now.get().shopId!), needSnapshot: false } });
-    const asked = { ...seenNow(now.get()), rev: 4 };
+    const asked = { ...question(now.get(), 'cut', '4')!, kind: 'restore' as const };
     others.restore_copy = async () => { throw { status: 503 }; };
     await expect(line.restore(asked)).rejects.toThrow();
     const first = calls.find(([name]) => name === 'restore_copy')![1].request_id;

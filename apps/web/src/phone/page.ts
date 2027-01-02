@@ -46,6 +46,8 @@ export interface Page {
   local?: (job: JobInSnapshot) => boolean;
   /** Records that have grown too large to be told, by their number, and since which version of the book. '' is every record of the form. */
   large: ReadonlyMap<string, number>;
+  /** The records that the live line named without a gap up to now, as their form and key, with the copy that changed them last. One that went is not among them. */
+  records?: ReadonlyMap<string, number>;
   boxes: ReadonlyMap<string, ReadonlyMap<string, EventOf<'box'>['phase']>>;
   keyboard?: EventOf<'keyboard'>;
   power?: Power;
@@ -87,7 +89,7 @@ export const bare = ({ receipt: _, receiptTooLarge: __, ...job }: JobInSnapshot)
  * so does what the shop said of the entries of this person. `now`: what this person may see from here on.
  */
 export const emptied = (page: Page, now: Partial<Pick<Page, 'sees' | 'rights'>> = {}): Page => doubtful({
-  ...page, ...now, boxes: new Map(), large: new Map(), keyboard: undefined, paused: false, lineReason: undefined, screen: undefined, bytes: undefined,
+  ...page, ...now, boxes: new Map(), large: new Map(), records: undefined, keyboard: undefined, paused: false, lineReason: undefined, screen: undefined, bytes: undefined,
   needFullScreen: false, book: raise(page.book), jobs: new Map([...page.jobs].filter(([id]) => page.own(id)).map(([id, job]) => [id, bare(job)])),
 });
 

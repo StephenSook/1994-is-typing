@@ -14,6 +14,8 @@ import '../words/rest';
 import { useWords } from '../words/use';
 import { Bar } from './Bar';
 import { Hand } from './Hand';
+import { open as ask } from './history/asked';
+import { useQuestion } from './history/useQuestion';
 import { machineOf, silence } from './machine';
 import { ForgetQuestion, PowerQuestion } from './Question';
 import type { RoomViewProps } from './RoomView';
@@ -25,6 +27,8 @@ import './desk.css';
 
 const RoomView = lazy(() => import('./RoomView'));
 const UnderRoom = lazy(() => import('./UnderRoom'));
+const PowerCard = lazy(() => import('./history/PowerCard'));
+const CutQuestion = lazy(() => import('./history/CutQuestion'));
 
 export interface DeskProps extends Pick<DeskState, 'now' | 'form' | 'program' | 'old' | 'boxKey'> {
   /** The element that holds the old computer and the phone. */
@@ -55,7 +59,8 @@ export default function Desk(p: DeskProps) {
   const [roomView, setRoomView] = useState<OldScreenView | null>(null);
   const [there, setThere] = useState<'desk' | 'screen'>('desk');
   const [noRoom, setNoRoom] = useState(false);
-  const [asking, setAsking] = useState<'power' | 'forget'>();
+  const [asking, setAsking] = useState<'forget'>();
+  const power = useQuestion(now);
   const [menu, setMenu] = useState<string>();
   const [letterKeys, setLetterKeys] = useState(true);
   const windows = useWindows(width - COLUMN[slabOf(width, height) ?? 'flat'], height - BAR, direction(useWords().lang) === 'rtl');
@@ -80,7 +85,15 @@ export default function Desk(p: DeskProps) {
   useFocusOnMove(root, standing);
 
   const open = (id: WindowId) => { if (standing) sit(); windows.open(id); };
-  const onCut = act.cut && (() => setAsking('power'));
+  const waits = !act.cut || power.waits;
+  // Nobody reads as fast as the program types. So the old computer in this browser stands still while it is asked about, and the cut comes where the person saw it.
+  const holds = useRef(act.hold);
+  useEffect(() => { holds.current = act.hold; });
+  const asked = !!power.q;
+  useEffect(() => { if (!asked) return; holds.current?.(true); return () => holds.current?.(false); }, [asked]);
+  // It stands in while the one with the moments is loading.
+  const plainCut = power.q && <PowerQuestion empty={power.q.jobId === undefined} waits={waits} onNo={power.leave} onYes={() => { power.leave(); act.cut?.(power.q!); }} />;
+  const onCut = act.cut && (() => power.put(ask(now, 'cut', 'now')));
   const shared: Omit<RoomViewProps, 'width' | 'height' | 'standing'> = { state, night, onNight, sound, onSound, onSit: sit, onCut, onOpen: open, onBell: p.onBell, play };
   const bar = (sitter?: ReactNode) => (
     <Bar
@@ -106,7 +119,8 @@ export default function Desk(p: DeskProps) {
       {layout === 'phone' && <Hand state={state} bar={bar} width={width} onView={setDeskView} onPet={purr} windows={windows} />}
       {layout === 'flat' && <>{bar()}<Office state={state} windows={windows} onView={setDeskView} onPet={purr} /></>}
       <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} dark={machine === 'off'} />
-      {asking === 'power' && <PowerQuestion onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.cut?.(); }} />}
+      {now.asks?.some((a) => a.q.kind === 'cut') && <Guard instead={null}><Suspense><PowerCard state={state} layout={layout} /></Suspense></Guard>}
+      {(power.q || power.over) && <Guard instead={plainCut}><Suspense fallback={plainCut}><CutQuestion q={power.q} now={now} form={form} waits={waits} onNo={power.leave} onYes={(q) => { power.leave(); act.cut?.(q); }} /></Suspense></Guard>}
       {asking === 'forget' && act.forget && <ForgetQuestion unsent={act.forget.unsent} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.forget!.run(); }} />}
       {layout === 'phone' && !room && p.under && createPortal(<Guard instead={null}><Suspense><UnderRoom {...shared} width={width} onSit={() => scrollTo({ top: 0, behavior: 'smooth' })} /></Suspense></Guard>, p.under)}
     </>

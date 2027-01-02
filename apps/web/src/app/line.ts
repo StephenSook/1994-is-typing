@@ -1,6 +1,7 @@
 // The line to the old computer: the visitor's shop, the door, the socket and the entries that go out.
 // Loaded after the first screen. It writes what it hears into the one store and invents nothing.
-import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type UndoPreview } from '@1994/contract';
+import { CONTRACT_VERSION, type CloudJob, type CutStatus, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type UndoPreview } from '@1994/contract';
+import { inFile, stands, told as tell, yes, type Question, type When } from '../desk/history/asked';
 import { backend } from '../phone/backend';
 import { ANSWER_IN, LONGEST_WAIT } from '../phone/clocks';
 import { live } from '../phone/live';
@@ -17,7 +18,6 @@ import { asker, type Said } from './asker';
 import { after, type Happened, NEW } from './job';
 import { elsewhere, hidden, inEpoch, jobOf, letGo, LetGo, over as isOver, savedBy, settled, told, mayLeave, type Line, type Now, type NowStore } from './now';
 import { previews, Refused, waitForPreview } from './preview';
-import { stands } from './seen';
 import { isNo, sight, type Asked } from './sight';
 import { steady } from './useClock';
 import { goesByItself, type OpenShop } from './whichShop';
@@ -45,7 +45,8 @@ const LOOK_EVERY = 15000;
 /** Which undos and restores were heard as saved: page.ops. A page needs the newest ones only. */
 const OPS = 'ops';
 const MOST_OPS = 100;
-const CUT_ENDS = new Set(['ready', 'failed']);
+/** So long the page asks what became of a cut. After that nobody can tell. */
+const CUT_PATIENCE = 600000;
 /** What asks for values of the shop. A no to one of these is about all of them. */
 const READS: ReadonlySet<string> = new Set(['readJob', 'findRecords', 'door']);
 /** After so long without a no the next one is the first one again. Longer than the longest wait, else every no would be the first one. */
@@ -444,13 +445,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** It has no words of a person, so nothing of it stays. */
   function notThere(id: string) { session.drop(id); mine(); }
 
+  /** The shop heard it and will not do it. */
+  const clearNo = (error: unknown) => !(error instanceof UnclearAnswer) && !!permanentReason(error);
   /** A job without the form goes out, for the first time or once more. */
   async function wish(entry: Mine, run: () => Promise<JobAnswer>): Promise<JobAnswer> {
     if (!session.remember({ ...entry, ...NEW, tried: true }, (e) => mayLeave(now.get(), e))) throw noRoom();
     mine();
     try { return await sent(entry.id, run); } catch (error) {
       // After a clear no the next try is a new one.
-      if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(entry.id);
+      if (clearNo(error)) notThere(entry.id);
       throw error;
     }
   }
@@ -480,6 +483,50 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     }
     // Also the number of an earlier yes, when that one was on its way all the time.
     return job.id;
+  }
+
+  /** Sends one yes of the desk under its own number, and writes down what the shop said to it. */
+  async function ours(q: Question, run: (id: string) => Promise<JobAnswer>, from?: Partial<Mine>) {
+    if (stands(q, now.get()) !== 'yes') return;
+    inThisShop(q.shopId);
+    const id = yes(now, q);
+    try {
+      // The same yes went out before and had no answer. So the shop is asked about it first.
+      const job = entryOf(id) ? await questions.want(id, true) : null;
+      // Meanwhile something can have changed.
+      if (!job && stands(q, now.get()) !== 'yes') return void tell(now, id, { said: 'unknown' });
+      if (!job) await wish({ formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind: q.kind as 'undo' | 'restore', of: q.kind === 'undo' ? q.jobId! : q.target, shopId: q.shopId }, () => run(id));
+      tell(now, id, { said: 'accepted' });
+    } catch (error) {
+      tell(now, id, { said: clearNo(error) ? 'refused' : 'unknown' });
+      throw error;
+    }
+  }
+
+  /** Only the newest cut moves the lamp on the page. */
+  function lamp(id: string, cut: CutStatus['state'] | undefined) {
+    if (now.get().link !== 'ended' && now.get().asks?.findLast((a) => a.q.kind === 'cut')?.id === id) now.set({ cut });
+  }
+  /** Asks the gate about one cut until it names an end. */
+  async function followCut(id: string, cutId: string, since = clock.now()): Promise<void> {
+    const said = () => (closed ? undefined : now.get().asks?.find((a) => a.id === id)?.said);
+    if (!said()) return;
+    try {
+      const { state } = await api.cutStatus(cutId);
+      if (!said()) return;
+      // That the power stopped stays true, whatever comes after it.
+      const stopped = said() === 'proven';
+      lamp(id, state === 'failed' && stopped ? undefined : state);
+      if (state !== 'asked' && !stopped) tell(now, id, { said: state === 'failed' ? 'refused' : 'proven' });
+      if (state === 'ready' || state === 'failed') return;
+      if (clock.now() - since > CUT_PATIENCE) throw Error('Nobody says what became of the cut');
+      clock.later(700, () => followCut(id, cutId, since));
+    } catch (error) {
+      if (error instanceof LetGo || !said()) return;
+      if (said() !== 'proven') tell(now, id, { said: 'unknown' });
+      lamp(id, undefined);
+      onError(error);
+    }
   }
 
   async function ask(jobId: string, yes = false) {
@@ -543,22 +590,44 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (!session.wait(entry)) throw noRoom();
       count();
     },
-    async cut() {
+    async cut(q) {
+      if (stands(q, now.get()) !== 'yes') return;
+      inThisShop(q.shopId);
+      const id = yes(now, q);
       now.set({ cut: 'asked' });
+      const when = q.target as When;
       try {
-        const { cutId } = await api.cut('now');
-        const look = async (): Promise<void> => {
-          const { state } = await api.cutStatus(cutId);
-          if (closed) return;
-          now.set({ cut: state });
-          if (!CUT_ENDS.has(state)) clock.later(700, () => look().catch(onError));
-        };
-        await look();
+        // Only a moment of an entry needs the entry.
+        const { cutId } = await api.cut(when, when === 'now' ? undefined : q.jobId);
+        if (tell(now, id, { said: 'accepted', cutId })) await followCut(id, cutId);
       } catch (error) {
         if (error instanceof LetGo) return;
-        now.set({ cut: 'failed' });
+        const no = !!permanentReason(error);
+        if (tell(now, id, { said: no ? 'refused' : 'unknown' })) lamp(id, no ? 'failed' : undefined);
         onError(error);
       }
+    },
+    async lookAgain(id) {
+      const one = now.get().asks?.find((a) => a.id === id);
+      if (!one) return;
+      const { q, cutId, said } = one;
+      inThisShop(q.shopId);
+      if (q.kind !== 'cut') {
+        const entry = entryOf(id);
+        let no = false;
+        // An undo that the shop forgot goes once more under its own number: docs/plan/CONTRACT.md, rule 18. A copy to put back never does.
+        if (!(await questions.want(id, true)) && q.kind === 'undo' && entry?.preview) no = await wish(entry, () => takeBack(id, entry)).then(() => false, (error: unknown) => { if (clearNo(error)) return true; throw error; });
+        // That the shop does not have it is no no: the first request can be slow, and come after this.
+        tell(now, id, { said: jobOf(now.get(), id) ? 'accepted' : no ? 'refused' : 'unknown' });
+        return;
+      }
+      if (said === 'unknown' && cutId) { tell(now, id, { said: 'accepted' }); return followCut(id, cutId); }
+      const key = q.jobId && savedBy(now.get(), jobOf(now.get(), q.jobId))?.changedRowKey;
+      if (!key || inFile(now.get(), form, q.jobId!)) return void socket?.send({ t: 'need_snapshot' });
+      const [at, asked] = [head(), right.asks()];
+      const row = (await api.findRecords(form.id, key)).find((r) => r.key === key);
+      // The book went on meanwhile, or nobody can say if this person may still see it.
+      if (row && at === head() && !right.since(asked)) tell(now, id, { row: { key, rev: row.rev, head: at } });
     },
     async takeKeyboard() { inThisShop(shop?.shopId); await asked('desk', '', api.takeKeyboard); },
     giveKeyboard() {
@@ -577,8 +646,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (right.since(asked) || !now.get().valuesShown) throw new LetGo();
       return rows;
     },
-    async previewUndo(jobId, signal) {
-      const here = entryOf(jobId)?.shopId;
+    async previewUndo(jobId, signal, shopId) {
+      const here = shopId ?? entryOf(jobId)?.shopId;
       inThisShop(here);
       const ask = async () => {
         const [at, asked] = [head(), right.asks()];
@@ -590,19 +659,16 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       };
       return waits.of(jobId, (end) => waitForPreview({ ask, ring: () => api.wake(), clock, signal: end }), signal);
     },
-    async undo(preview) {
-      inThisShop(entryOf(preview.targetJobId)?.shopId);
+    async undo(preview, q) {
+      inThisShop(q?.shopId ?? entryOf(preview.targetJobId)?.shopId);
       takes(preview);
       // The person read what goes in one version of the book. In a newer one it can be something else.
       const still = () => { if (head() !== preview.expectedHead) throw Error('The book went on after this preview'); };
       const from = { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) };
+      if (q) return undone(ours(q, (id) => takeBack(id, { ...from, of: preview.targetJobId }), from));
       return undone(asked('undo', preview.targetJobId, (id) => takeBack(id, { ...from, of: preview.targetJobId }), from, still));
     },
-    async restore(to) {
-      // The person read what goes, in one version of the book. Over a newer one it would take out what nobody saw.
-      if (stands(to, now.get()) !== 'yes') throw Error('The book went on after this question');
-      await asked('restore', String(to.rev), (id) => api.restoreCopy(id, to.rev, to.head));
-    },
+    restore: (q) => ours(q, (id) => api.restoreCopy(id, Number(q.target), q.head)),
     ask,
     look: () => void socket?.send({ t: 'need_snapshot' }),
     read: readNow,

@@ -41,6 +41,8 @@ export function whatNow(state: DeskState, t: Said['t']): string {
   if (machine === 'checking' || (now.page!.needSnapshot && !practising(now))) return t('refreshing');
   const { keyboard, jobs, paused } = now.page!;
   if (keyboard?.holder === 'person') return t(keyboard.mine ? 'keyboardMine' : 'keyboard_taken');
+  // The copy in the browser stands still in the middle of an entry too.
+  if (paused && practising(now)) return t('line_paused');
   const field = form.fields.find((f) => f.key === boxKey);
   if (field) return t('typingBox', { label: field.oldLabel });
   const all = [...jobs.values()];

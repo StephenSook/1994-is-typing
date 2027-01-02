@@ -6,7 +6,7 @@ import { onMenu, openCustomer, Stop, typeCustomer, type Frame, type Pc, type Pla
 
 export type Files = [name: string, bytes: Uint8Array][];
 export interface Start { engine: string; /** Not compiled yet. Each worker compiles its own, once. */ wasm: Uint8Array<ArrayBuffer>; files: Files; today: string; seconds: number }
-export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' | 'last' | 'nights' | 'cut' | 'rest' | 'off' };
+export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' | 'last' | 'nights' | 'cut' | 'rest' | 'off' } | { op: 'hold' | 'go' };
 export type Answer =
   | { t: 'frame'; cells: Uint8Array; colours: Uint8Array; cursor: [number, number] }
   | { t: 'tell'; step: Exclude<Step, { step: 'starting' }> }
@@ -58,15 +58,20 @@ let tell: (name: string) => void;
 let base = 0;
 let video = 0;
 
+/** While it is held the time of the old computer stands still: no key goes in and nothing runs out. */
+let held: number | undefined;
+let lost = 0;
+const time = () => (held ?? performance.now()) - lost;
+
 /** Safari lets no timer run while js-dos sends itself messages. So each of those messages also looks who has slept enough. */
 const sleepers = new Set<{ until: number; wake: () => void }>();
 function tick() {
-  const now = performance.now();
+  const now = time();
   for (const s of sleepers) if (now >= s.until) { sleepers.delete(s); s.wake(); }
   watchClock();
   if (filming && now - shownAt >= 33) { shownAt = now; show(); }
 }
-const sleep = (ms: number) => new Promise<void>((wake) => { sleepers.add({ until: performance.now() + ms, wake }); setTimeout(tick, ms + 1); });
+const sleep = (ms: number) => new Promise<void>((wake) => { sleepers.add({ until: time() + ms, wake }); setTimeout(tick, ms + 1); });
 const word = (at: number) => M.HEAPU8[base + at]! | (M.HEAPU8[base + at + 1]! << 8);
 
 /** How often midnight came for the old computer. Its clock counts up from midnight, 18.2 times a second, and goes back to 0. */
@@ -101,6 +106,7 @@ async function start({ engine, wasm, files, today, seconds }: Start) {
   ]);
   const own = session = `practice ${++count}`;
   base = video = nights = 0;
+  stands = false;
   clock = Math.max(0, seconds - 10) * 18.2; // so a midnight while it starts counts too
   // A computer that was switched off gets no answer any more, so it sleeps for good and its memory is given back.
   loop.port2.onmessage = (e: MessageEvent<{ sessionId: string }>) => {
@@ -138,9 +144,9 @@ async function start({ engine, wasm, files, today, seconds }: Start) {
   for (const [name, bytes] of files) M.FS.writeFile(`${BOOK}/${name}`, bytes);
   given = files;
   tell('wc-run');
-  const end = performance.now() + SLOW;
+  const end = time() + SLOW;
   while (!find() || !onMenu(frame())) {
-    if (performance.now() > end) throw new Stop('stopped', 'the program did not start');
+    if (time() > end) throw new Stop('stopped', 'the program did not start');
     await Promise.race([fails, sleep(20)]);
   }
 }
@@ -187,7 +193,7 @@ function frame(): Frame {
 
 const pc: Pc = {
   frame, sleep,
-  now: () => performance.now(),
+  now: time,
   waiting: () => (word(0x41c) - word(0x41a) + 32) % 32 / 2,
   // Our code only runs while the old computer sleeps, so it never sees half a key.
   press(letter, scan = 0) {
@@ -210,6 +216,7 @@ function show() {
   say({ t: 'frame', cells, colours, cursor: [cursor[0], cursor[1]] });
 }
 let resting = false;
+let stands = false;
 let filming = false;
 let shownAt = 0;
 
@@ -235,17 +242,36 @@ const jobs = {
   cut: async () => { let files: Files | undefined; try { files = last(); } catch { session = ''; } say({ t: 'disk', files }); },
   nights: async () => { watchClock(); return nights; },
   off: async () => { session = ''; filming = resting = false; },
-  rest: async () => { resting = true; tell('wc-pause'); },
+  rest: async () => { resting = true; stand(); },
 };
+
+/** The computer itself stands still while it rests, and while somebody holds it. Before its program runs only its time can stand. */
+function stand() {
+  const now = resting || held !== undefined;
+  if (!video || !session || now === stands) return;
+  stands = now;
+  tell(now ? 'wc-pause' : 'wc-resume');
+}
+function hold(on: boolean) {
+  if (on === (held !== undefined)) return;
+  if (held === undefined) held = performance.now();
+  else {
+    lost += performance.now() - held;
+    held = undefined;
+    for (const s of sleepers) setTimeout(tick, s.until - time() + 1);
+  }
+  stand();
+}
 
 /** After these the computer is off. */
 const OFF = new Set<Ask['op']>(['last', 'cut', 'off']);
 self.addEventListener('message', (e: MessageEvent<Ask | undefined>) => {
   const ask = e.data;
+  if (ask?.op === 'hold' || ask?.op === 'go') return hold(ask.op === 'hold');
   if (!ask || !Object.hasOwn(jobs, ask.op)) return;
   filming = true;
-  if (resting && !OFF.has(ask.op) && ask.op !== 'start') tell('wc-resume');
   resting = false;
+  if (!OFF.has(ask.op) && ask.op !== 'start') stand();
   (jobs[ask.op] as (a: Ask) => Promise<unknown>)(ask).then(
     (result) => { const off = OFF.has(ask.op); if (!off) show(); if (off || ask.op === 'rest') filming = false; if (ask.op !== 'off' && ask.op !== 'cut') say({ t: 'done', result }); },
     (error: unknown) => { show(); say(error instanceof Stop ? { t: 'stop', how: error.how, reason: error.reason } : { t: 'stop', how: 'broken', reason: String(error) }); },
