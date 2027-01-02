@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.LocaleList
 import android.os.SystemClock
 import android.util.Log
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ import typing1994.logic.OldLetters
 import typing1994.logic.SCCV
 import typing1994.logic.Safe
 import typing1994.logic.Session
+import typing1994.logic.SignIn
 import typing1994.logic.Site
 import typing1994.logic.Wires
 import typing1994.logic.WouldLose
@@ -61,7 +63,7 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
         // The name of the mistake is enough. Its message could hold words of the shop.
         onError = { Log.w("typing1994", it.javaClass.simpleName) },
         // Nobody can turn this clock, and it counts on while the phone sleeps.
-        steady = SystemClock::elapsedRealtime,
+        steady = SystemClock::elapsedRealtime, signIn = SignIn(File(context.noBackupFilesDir, "sign-in")),
     )
     val phone = PhoneModel(line, form, program, scope, onSent = ::sent)
 

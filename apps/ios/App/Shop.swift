@@ -33,7 +33,7 @@ import UIKit
       guard inFront else { throw error }
       storage = .refusing()
     }
-    let backend = settings.addresses.map { Backend($0) }
+    let backend = settings.addresses.map { Backend($0, signIn: SignIn(folder.appending(path: "sign-in"))) }
     station = Station(storage: storage, backend: backend, keeper: keeper, device: Device(folder.appending(path: "device")), connect: settings.connect)
     form = FormModel(station, site: settings.site)
     // An app from before kept bodies with the key here, for the system to send.

@@ -203,6 +203,7 @@ class Line(
     private val onError: (Exception) -> Unit = {},
     /** Counts on whatever somebody does to the clock on the wall. */
     private val steady: () -> Long = now,
+    private val signIn: SignIn? = null,
 ) {
     private val state = MutableStateFlow(Now(if (addresses == null) Link.Off else Link.Resting))
     val news: StateFlow<Now> = state.asStateFlow()
@@ -499,10 +500,10 @@ class Line(
             Book.Meaning.Good -> answer(id) { it.complete(checkNotNull(said)) }
             is Book.Meaning.Unknown -> {
                 lives[id] = (lives[id] ?: 0) + 1
+                if (meant.knew) lost += id
                 answer(id) { it.completeExceptionally(NoSuchJob()) }
             }
         }
-                if (meant.knew) lost += id
         settle()
     }
     /** Everybody who waits for an answer about this entry has it now. */
@@ -606,7 +607,7 @@ class Line(
                 val left = !session.stake(old.shopId).isNone || session.mine().any { it.shopId == old.shopId } || session.held()?.draft?.shopId == old.shopId || inForm() == old.shopId
                 if (left) { over(410); return null }
             }
-            val client = Backend(checkNotNull(addresses), http, scope, kept?.let { DoorRequest(CONTRACT_VERSION, it.shopId, it.guestCredential) }, ::wakeFailed)
+            val client = Backend(checkNotNull(addresses), http, scope, kept?.let { DoorRequest(CONTRACT_VERSION, it.shopId, it.guestCredential) }, ::wakeFailed, signIn)
             if (kept != null) return openLine(client, kept)
             enter(client, client.openGuestShop(), asked) { session.enter(it, takesDraft = true) }
         }
@@ -713,7 +714,7 @@ class Line(
         val was = state.value.link
         try {
             opening.withLock {
-                val client = Backend(at, http, scope, null, ::wakeFailed)
+                val client = Backend(at, http, scope, null, ::wakeFailed, signIn)
                 enter(client, next(client), asked, write)
             }
         } catch (e: Exception) {
@@ -858,11 +859,6 @@ class Line(
     }
     /** Goes up when the shop says that it has no such number. What was sent before says nothing about its state then (rule 18). */
     private val lives = mutableMapOf<String, Int>()
-    /**
-     * An answer to something from before the shop said that it has no such number. The person is asked then, also one who was asked before.
-     * An undo takes nothing back twice.
-     */
-    private fun had(id: String) {
     /**
      * The lives when each picture that did not come yet was asked for. It can show the shop as it was then, so what it says of an entry that the
      * shop did not know since is about the life before.
@@ -1096,6 +1092,7 @@ class Line(
                 over(410)
                 throw e
             }
+            signIn?.end()
             closeLine()
         } finally {
             deleting = false
@@ -1113,7 +1110,7 @@ class Line(
         // and the server can have moved the time.
         val at = session.withKey()
         if (at != null && addresses != null) try {
-            val client = api ?: Backend(addresses, http, scope, DoorRequest(CONTRACT_VERSION, at.shopId, at.guestCredential), onError)
+            val client = api ?: Backend(addresses, http, scope, DoorRequest(CONTRACT_VERSION, at.shopId, at.guestCredential), onError, signIn)
             if (session.joined()) client.endGuestSession() else client.endGuestShop()
         } catch (e: Exception) {
             // A shop that is already over cannot be ended, and that keeps nothing on this phone.
