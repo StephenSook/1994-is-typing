@@ -99,6 +99,7 @@
     <string name="leaveUnsent">Ще не надіслано: %1$s. Це буде видалено.</string>
     <string name="length">Довше на %1$s. %2$s вміщує %3$s.</string>
     <string name="letter">%1$s не має літери %2$s</string>
+    <string name="licences">Ліцензії</string>
     <string name="line_paused">Чергу призупинено</string>
     <string name="looseAsk">Чекають без крамниці: %1$s. Надіслати до цієї?</string>
     <string name="lostLine">Зв\'язок втрачено. Пробуємо знову.</string>
@@ -135,8 +136,8 @@
     </plurals>
     <string name="read_back">Прочитано з екрана</string>
     <string name="receipt">Квитанція</string>
-    <string name="refreshing">Перевіряємо знову</string>
     <string name="recordGone">Цього запису вже немає в книзі.</string>
+    <string name="refreshing">Перевіряємо знову</string>
     <string name="refused">Стара програма відмовила ⁨(The old program said no)⁩</string>
     <string name="required">Заповніть поле %1$s.</string>
     <string name="restore">Копію відновлено.</string>

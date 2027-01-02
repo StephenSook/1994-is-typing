@@ -97,6 +97,7 @@
     <string name="leaveUnsent">अभी नहीं भेजी गईं: %1$s। ये मिटा दी जाएँगी।</string>
     <string name="length">%1$s ज़्यादा है। %2$s में %3$s की जगह है।</string>
     <string name="letter">%1$s में अक्षर %2$s नहीं है</string>
+    <string name="licences">लाइसेंस</string>
     <string name="line_paused">कतार रुकी है</string>
     <string name="looseAsk">बिना दुकान के रुकी हैं: %1$s। इसी दुकान को भेजें?</string>
     <string name="lostLine">संपर्क टूट गया। फिर कोशिश हो रही है।</string>
@@ -131,8 +132,8 @@
     </plurals>
     <string name="read_back">स्क्रीन से दोबारा पढ़ा गया</string>
     <string name="receipt">रसीद</string>
-    <string name="refreshing">दोबारा जाँच हो रही है</string>
     <string name="recordGone">यह रिकॉर्ड अब बही में नहीं है।</string>
+    <string name="refreshing">दोबारा जाँच हो रही है</string>
     <string name="refused">पुराने प्रोग्राम ने मना कर दिया ⁨(The old program said no)⁩</string>
     <string name="required">%1$s भरें।</string>
     <string name="restore">कॉपी बहाल हुई।</string>

@@ -98,6 +98,7 @@
     <string name="leaveUnsent">Још није послато: %1$s. Биће обрисано.</string>
     <string name="length">Предугачко за %1$s. У програм %2$s стаје %3$s.</string>
     <string name="letter">%1$s нема слово %2$s</string>
+    <string name="licences">Лиценце</string>
     <string name="line_paused">Ред је заустављен</string>
     <string name="looseAsk">Чека без радње: %1$s. Послати у ову?</string>
     <string name="lostLine">Веза је прекинута. Покушавамо поново.</string>
@@ -133,8 +134,8 @@
     </plurals>
     <string name="read_back">Прочитано са екрана</string>
     <string name="receipt">Потврда</string>
-    <string name="refreshing">Поновна провера</string>
     <string name="recordGone">Овог записа више нема у књизи.</string>
+    <string name="refreshing">Поновна провера</string>
     <string name="refused">Стари програм је одбио унос ⁨(The old program said no)⁩</string>
     <string name="required">Попуните поље %1$s.</string>
     <string name="restore">Копија је враћена.</string>

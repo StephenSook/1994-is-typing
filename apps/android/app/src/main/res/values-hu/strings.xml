@@ -97,6 +97,7 @@
     <string name="leaveUnsent">Még nincs elküldve: %1$s. Törlődni fog.</string>
     <string name="length">%1$s karakterrel túl hosszú. A megengedett hossz a következő programban: %2$s - %3$s.</string>
     <string name="letter">%1$s nem ismeri ezt a betűt: %2$s</string>
+    <string name="licences">Licencek</string>
     <string name="line_paused">A várólista szünetel</string>
     <string name="looseAsk">Bolt nélkül vár: %1$s. Küldjük ebbe?</string>
     <string name="lostLine">A kapcsolat megszakadt. Újra próbáljuk.</string>
@@ -131,8 +132,8 @@
     </plurals>
     <string name="read_back">A képernyőről visszaolvasva</string>
     <string name="receipt">Bizonylat</string>
-    <string name="refreshing">Újabb ellenőrzés</string>
     <string name="recordGone">Ez a rekord már nincs a könyvben.</string>
+    <string name="refreshing">Újabb ellenőrzés</string>
     <string name="refused">A régi program elutasította ⁨(The old program said no)⁩</string>
     <string name="required">Töltse ki ezt a mezőt: %1$s.</string>
     <string name="restore">Másolat visszaállítva.</string>

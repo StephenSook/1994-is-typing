@@ -33,7 +33,8 @@
   "goesRefused": "Refused by the shop: {count}. They will be deleted.",
   "goesDraft": "What you are writing will be deleted.",
   "goesAsk": "Leave this shop?",
-  "keepDraft": "Keep what I am writing"
+  "keepDraft": "Keep what I am writing",
+  "licences": "Licences"
  },
  "pt-BR": {
   "settings": "Configurações",
@@ -69,7 +70,8 @@
   "goesRefused": "Recusados pela loja: {count}. Serão apagados.",
   "goesDraft": "O que você está escrevendo será apagado.",
   "goesAsk": "Sair desta loja?",
-  "keepDraft": "Manter o que estou escrevendo"
+  "keepDraft": "Manter o que estou escrevendo",
+  "licences": "Licenças"
  },
  "es": {
   "settings": "Ajustes",
@@ -105,7 +107,8 @@
   "goesRefused": "Rechazados por la tienda: {count}. Se eliminarán.",
   "goesDraft": "Lo que está escribiendo se eliminará.",
   "goesAsk": "¿Salir de esta tienda?",
-  "keepDraft": "Conservar lo que escribo"
+  "keepDraft": "Conservar lo que escribo",
+  "licences": "Licencias"
  },
  "fr": {
   "settings": "Réglages",
@@ -141,7 +144,8 @@
   "goesRefused": "Refusés par la boutique : {count}. Ils seront supprimés.",
   "goesDraft": "Ce que vous écrivez sera supprimé.",
   "goesAsk": "Quitter cette boutique ?",
-  "keepDraft": "Garder ce que j'écris"
+  "keepDraft": "Garder ce que j'écris",
+  "licences": "Licences"
  },
  "de": {
   "settings": "Einstellungen",
@@ -177,7 +181,8 @@
   "goesRefused": "Vom Laden abgelehnt: {count}. Sie werden gelöscht.",
   "goesDraft": "Was Sie gerade schreiben, wird gelöscht.",
   "goesAsk": "Diesen Laden verlassen?",
-  "keepDraft": "Behalten, was ich schreibe"
+  "keepDraft": "Behalten, was ich schreibe",
+  "licences": "Lizenzen"
  },
  "it": {
   "settings": "Impostazioni",
@@ -213,7 +218,8 @@
   "goesRefused": "Rifiutati dal negozio: {count}. Saranno eliminati.",
   "goesDraft": "Quello che stai scrivendo sarà eliminato.",
   "goesAsk": "Lasciare questo negozio?",
-  "keepDraft": "Tieni quello che scrivo"
+  "keepDraft": "Tieni quello che scrivo",
+  "licences": "Licenze"
  },
  "nl": {
   "settings": "Instellingen",
@@ -249,7 +255,8 @@
   "goesRefused": "Geweigerd door de winkel: {count}. Ze worden verwijderd.",
   "goesDraft": "Wat u nu schrijft, wordt verwijderd.",
   "goesAsk": "Deze winkel verlaten?",
-  "keepDraft": "Bewaar wat ik schrijf"
+  "keepDraft": "Bewaar wat ik schrijf",
+  "licences": "Licenties"
  },
  "pl": {
   "settings": "Ustawienia",
@@ -285,7 +292,8 @@
   "goesRefused": "Odrzucone przez sklep: {count}. Zostaną usunięte.",
   "goesDraft": "To, co teraz piszesz, zostanie usunięte.",
   "goesAsk": "Opuścić ten sklep?",
-  "keepDraft": "Zachowaj to, co piszę"
+  "keepDraft": "Zachowaj to, co piszę",
+  "licences": "Licencje"
  },
  "cs": {
   "settings": "Nastavení",
@@ -321,7 +329,8 @@
   "goesRefused": "Odmítnuto obchodem: {count}. Budou smazány.",
   "goesDraft": "To, co právě píšete, bude smazáno.",
   "goesAsk": "Opustit tento obchod?",
-  "keepDraft": "Ponechat, co píšu"
+  "keepDraft": "Ponechat, co píšu",
+  "licences": "Licence"
  },
  "hu": {
   "settings": "Beállítások",
@@ -357,7 +366,8 @@
   "goesRefused": "A bolt elutasította: {count}. Törlődnek.",
   "goesDraft": "Amit éppen ír, törlődik.",
   "goesAsk": "Elhagyja ezt a boltot?",
-  "keepDraft": "Tartsa meg, amit írok"
+  "keepDraft": "Tartsa meg, amit írok",
+  "licences": "Licencek"
  },
  "tr": {
   "settings": "Ayarlar",
@@ -393,7 +403,8 @@
   "goesRefused": "Dükkanın reddettiği: {count}. Silinecekler.",
   "goesDraft": "Yazmakta olduğunuz şey silinecek.",
   "goesAsk": "Bu dükkandan ayrılınsın mı?",
-  "keepDraft": "Yazdığım kalsın"
+  "keepDraft": "Yazdığım kalsın",
+  "licences": "Lisanslar"
  },
  "el": {
   "settings": "Ρυθμίσεις",
@@ -429,7 +440,8 @@
   "goesRefused": "Απορρίφθηκαν από το μαγαζί: {count}. Θα διαγραφούν.",
   "goesDraft": "Αυτό που γράφετε τώρα θα διαγραφεί.",
   "goesAsk": "Έξοδος από αυτό το μαγαζί;",
-  "keepDraft": "Να μείνει αυτό που γράφω"
+  "keepDraft": "Να μείνει αυτό που γράφω",
+  "licences": "Άδειες χρήσης"
  },
  "ru": {
   "settings": "Настройки",
@@ -465,7 +477,8 @@
   "goesRefused": "Отклонено магазином: {count}. Они будут удалены.",
   "goesDraft": "То, что вы сейчас пишете, будет удалено.",
   "goesAsk": "Покинуть этот магазин?",
-  "keepDraft": "Оставить то, что я пишу"
+  "keepDraft": "Оставить то, что я пишу",
+  "licences": "Лицензии"
  },
  "uk": {
   "settings": "Налаштування",
@@ -501,7 +514,8 @@
   "goesRefused": "Відхилено крамницею: {count}. Їх буде видалено.",
   "goesDraft": "Те, що ви зараз пишете, буде видалено.",
   "goesAsk": "Залишити цю крамницю?",
-  "keepDraft": "Залишити те, що я пишу"
+  "keepDraft": "Залишити те, що я пишу",
+  "licences": "Ліцензії"
  },
  "bg": {
   "settings": "Настройки",
@@ -537,7 +551,8 @@
   "goesRefused": "Отказани от магазина: {count}. Ще бъдат изтрити.",
   "goesDraft": "Това, което пишете сега, ще бъде изтрито.",
   "goesAsk": "Да се напусне ли този магазин?",
-  "keepDraft": "Запази това, което пиша"
+  "keepDraft": "Запази това, което пиша",
+  "licences": "Лицензи"
  },
  "sr": {
   "settings": "Подешавања",
@@ -573,7 +588,8 @@
   "goesRefused": "Радња је одбила: {count}. Биће обрисано.",
   "goesDraft": "То што сада пишете биће обрисано.",
   "goesAsk": "Напустити ову радњу?",
-  "keepDraft": "Задржи то што пишем"
+  "keepDraft": "Задржи то што пишем",
+  "licences": "Лиценце"
  },
  "he": {
   "settings": "הגדרות",
@@ -609,7 +625,8 @@
   "goesRefused": "נדחו על ידי החנות: {count}. הם יימחקו.",
   "goesDraft": "מה שנכתב עכשיו יימחק.",
   "goesAsk": "לעזוב את החנות הזאת?",
-  "keepDraft": "לשמור את מה שאני כותב"
+  "keepDraft": "לשמור את מה שאני כותב",
+  "licences": "רישיונות"
  },
  "ar": {
   "settings": "الإعدادات",
@@ -645,7 +662,8 @@
   "goesRefused": "رفضها المتجر: {count}. ستُحذف.",
   "goesDraft": "سيُحذف ما تكتبه الآن.",
   "goesAsk": "مغادرة هذا المتجر؟",
-  "keepDraft": "احتفظ بما أكتبه"
+  "keepDraft": "احتفظ بما أكتبه",
+  "licences": "التراخيص"
  },
  "fa": {
   "settings": "تنظیمات",
@@ -681,7 +699,8 @@
   "goesRefused": "فروشگاه نپذیرفت: {count}. حذف می‌شوند.",
   "goesDraft": "آنچه اکنون می‌نویسید حذف می‌شود.",
   "goesAsk": "این فروشگاه را ترک می‌کنید؟",
-  "keepDraft": "نوشته‌ام را نگه دار"
+  "keepDraft": "نوشته‌ام را نگه دار",
+  "licences": "مجوزها"
  },
  "hi": {
   "settings": "सेटिंग",
@@ -717,6 +736,7 @@
   "goesRefused": "दुकान ने मना किया: {count}. ये मिटा दिए जाएँगे।",
   "goesDraft": "आप अभी जो लिख रहे हैं वह मिटा दिया जाएगा।",
   "goesAsk": "यह दुकान छोड़ें?",
-  "keepDraft": "मेरा लिखा हुआ रखें"
+  "keepDraft": "मेरा लिखा हुआ रखें",
+  "licences": "लाइसेंस"
  }
 }

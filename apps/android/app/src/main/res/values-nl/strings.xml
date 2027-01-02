@@ -97,6 +97,7 @@
     <string name="leaveUnsent">Nog niet verstuurd: %1$s. Ze worden verwijderd.</string>
     <string name="length">%1$s te lang. %2$s heeft plaats voor %3$s.</string>
     <string name="letter">%1$s heeft geen letter %2$s</string>
+    <string name="licences">Licenties</string>
     <string name="line_paused">Wachtrij gepauzeerd</string>
     <string name="looseAsk">Wachten zonder winkel: %1$s. Naar deze sturen?</string>
     <string name="lostLine">De verbinding is weg. We proberen het opnieuw.</string>
@@ -131,8 +132,8 @@
     </plurals>
     <string name="read_back">Teruggelezen op het scherm</string>
     <string name="receipt">Bon</string>
-    <string name="refreshing">Opnieuw controleren</string>
     <string name="recordGone">Dit record staat niet meer in het boek.</string>
+    <string name="refreshing">Opnieuw controleren</string>
     <string name="refused">Het oude programma weigerde ⁨(The old program said no)⁩</string>
     <string name="required">Vul %1$s in.</string>
     <string name="restore">Kopie hersteld.</string>

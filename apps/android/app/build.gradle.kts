@@ -1,3 +1,6 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -56,7 +59,39 @@ val web = rootDir.resolve("../web")
 val oldScreenFiles = tasks.register<OldScreenFiles>("oldScreenFiles") {
     from.from(web.resolve("src/look/crt/letters.json"), listOf("spleen-8x16.png", "spleen-12x24.png", "spleen-16x32.png", "SPLEEN-LICENSE.txt", "INSTRUMENT-SANS-LICENSE.txt").map { web.resolve("public/fonts/$it") })
 }
-androidComponents { onVariants { v -> v.sources.assets?.addGeneratedSourceDirectory(oldScreenFiles, OldScreenFiles::to) } }
+/** The notices of everything in the app, for the screen with the licences. A package that licences/packages.txt does not name stops the build. */
+abstract class Licences : DefaultTask() {
+    @get:Input abstract val packages: SetProperty<String>
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val from: DirectoryProperty
+    /** What lies in the app and comes from no package. */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val more: ConfigurableFileCollection
+    @get:OutputDirectory abstract val to: DirectoryProperty
+    @TaskAction fun write() {
+        val folder = from.get().asFile
+        val known = folder.resolve("packages.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split(" ") }.associate { it[0] to it.drop(1) }
+        val under = packages.get().sorted().groupBy { name -> known.keys.filter { name.startsWith(it) }.maxByOrNull { it.length }?.let(known::getValue) }
+        under[null]?.let { throw GradleException("No notice for $it. Read the licence of each and name it in apps/android/licences/packages.txt.") }
+        val texts = under.keys.filterNotNull().flatten().distinct().associateWith { text -> under.filterKeys { text in it!! }.values.flatten().sorted().joinToString("\n") + "\n\n" + folder.resolve(text).readText().trim() }
+        to.get().asFile.resolve("licences.txt").writeText((texts.values + more.files.map { it.readText().trim() }).joinToString("\n\n\n") + "\n")
+    }
+}
+/** Every package that stands behind this one, also over others. */
+fun names(root: ResolvedComponentResult): Set<String> {
+    val (all, next) = mutableSetOf(root) to ArrayDeque(listOf(root))
+    while (next.isNotEmpty()) for (to in next.removeFirst().dependencies) if (to is ResolvedDependencyResult && all.add(to.selected)) next += to.selected
+    return all.mapNotNull { it.id as? ModuleComponentIdentifier }.map { "${it.group}:${it.module}" }.toSet()
+}
+androidComponents {
+    onVariants { v ->
+        v.sources.assets?.addGeneratedSourceDirectory(oldScreenFiles, OldScreenFiles::to)
+        val licences = tasks.register<Licences>("licences${v.name.replaceFirstChar(Char::uppercase)}") {
+            packages.set(v.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root -> names(root) })
+            from.set(rootDir.resolve("licences"))
+            more.from(listOf("SPLEEN-LICENSE.txt", "INSTRUMENT-SANS-LICENSE.txt").map { web.resolve("public/fonts/$it") })
+        }
+        v.sources.assets?.addGeneratedSourceDirectory(licences, Licences::to)
+    }
+}
 
 val recorded = rootDir.resolve("../../packages/contract/recorded")
 // What happened, and what every client has to say then. The page and the iPhone answer the same files.

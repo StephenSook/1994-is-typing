@@ -98,6 +98,7 @@
     <string name="leaveUnsent">Pas encore envoyés : %1$s. Ils seront supprimés.</string>
     <string name="length">Trop long de %1$s. %2$s a de la place pour %3$s.</string>
     <string name="letter">%1$s n\'a pas la lettre %2$s</string>
+    <string name="licences">Licences</string>
     <string name="line_paused">File en pause</string>
     <string name="looseAsk">En attente sans magasin : %1$s. Les envoyer à celui-ci ?</string>
     <string name="lostLine">Connexion perdue. Nouvel essai en cours.</string>
@@ -133,8 +134,8 @@
     </plurals>
     <string name="read_back">Relu à l\'écran</string>
     <string name="receipt">Reçu</string>
-    <string name="refreshing">Nouvelle vérification</string>
     <string name="recordGone">Cette fiche n\'est plus dans le registre.</string>
+    <string name="refreshing">Nouvelle vérification</string>
     <string name="refused">L\'ancien logiciel a refusé ⁨(The old program said no)⁩</string>
     <string name="required">Remplissez %1$s.</string>
     <string name="restore">Copie restaurée.</string>

@@ -98,6 +98,7 @@
     <string name="leaveUnsent">Not sent yet: %1$s. They will be deleted.</string>
     <string name="length">Too long by %1$s. %2$s has room for %3$s.</string>
     <string name="letter">%1$s has no letter %2$s</string>
+    <string name="licences">Licences</string>
     <string name="line_paused">The line is paused</string>
     <string name="looseAsk">Waiting without a shop: %1$s. Send them to this one?</string>
     <string name="lostLine">The connection is lost. Trying again.</string>
@@ -132,8 +133,8 @@
     </plurals>
     <string name="read_back">Read back on the screen</string>
     <string name="receipt">Receipt</string>
-    <string name="refreshing">Checking again</string>
     <string name="recordGone">This record is not in the book any more.</string>
+    <string name="refreshing">Checking again</string>
     <string name="refused">The old program said no</string>
     <string name="required">Fill in %1$s.</string>
     <string name="restore">Copy restored.</string>

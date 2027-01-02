@@ -99,6 +99,7 @@
     <string name="leaveUnsent">Ещё не отправлено: %1$s. Это будет удалено.</string>
     <string name="length">Длиннее на %1$s. %2$s вмещает %3$s.</string>
     <string name="letter">%1$s не знает букву %2$s</string>
+    <string name="licences">Лицензии</string>
     <string name="line_paused">Очередь приостановлена</string>
     <string name="looseAsk">Ждут без магазина: %1$s. Отправить в этот?</string>
     <string name="lostLine">Связь потеряна. Пробуем снова.</string>
@@ -135,8 +136,8 @@
     </plurals>
     <string name="read_back">Прочитано с экрана</string>
     <string name="receipt">Квитанция</string>
-    <string name="refreshing">Проверяем ещё раз</string>
     <string name="recordGone">Этой записи больше нет в книге.</string>
+    <string name="refreshing">Проверяем ещё раз</string>
     <string name="refused">Старая программа отказала ⁨(The old program said no)⁩</string>
     <string name="required">Заполните поле %1$s.</string>
     <string name="restore">Копия восстановлена.</string>

@@ -97,6 +97,7 @@
     <string name="leaveUnsent">Henüz gönderilmedi: %1$s. Silinecek.</string>
     <string name="length">%1$s fazla. %2$s için sınır %3$s.</string>
     <string name="letter">%1$s içinde %2$s harfi yok</string>
+    <string name="licences">Lisanslar</string>
     <string name="line_paused">Sıra duraklatıldı</string>
     <string name="looseAsk">Dükkânsız bekleyen: %1$s. Buraya gönderilsin mi?</string>
     <string name="lostLine">Bağlantı koptu. Yeniden deneniyor.</string>
@@ -131,8 +132,8 @@
     </plurals>
     <string name="read_back">Ekrandan geri okundu</string>
     <string name="receipt">Makbuz</string>
-    <string name="refreshing">Tekrar kontrol ediliyor</string>
     <string name="recordGone">Bu kayıt artık defterde yok.</string>
+    <string name="refreshing">Tekrar kontrol ediliyor</string>
     <string name="refused">Eski program reddetti ⁨(The old program said no)⁩</string>
     <string name="required">%1$s alanını doldurun.</string>
     <string name="restore">Kopya geri yüklendi.</string>

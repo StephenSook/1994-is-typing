@@ -1,0 +1,22 @@
+# What the packages in the app are under, from the POM of each one, and the files here with the words of it. The build makes the list on the
+# screen from this one, and stops for a package that no line names. The longest name that fits counts.
+androidx. Apache-2.0.txt
+# It has a part of libyuv in it.
+androidx.camera:camera-core Apache-2.0.txt libyuv-BSD-3-Clause.txt
+com.google.auto.value: Apache-2.0.txt
+com.google.code.findbugs:jsr305 Apache-2.0.txt
+com.google.dagger: Apache-2.0.txt
+com.google.errorprone: Apache-2.0.txt
+com.google.guava: Apache-2.0.txt
+com.google.j2objc: Apache-2.0.txt
+# It has the list of publicsuffix.org in it.
+com.squareup.okhttp3: Apache-2.0.txt public-suffix-list.txt
+com.squareup.okio: Apache-2.0.txt
+io.github.zxing-cpp: Apache-2.0.txt
+jakarta.inject: Apache-2.0.txt jakarta-notice.txt
+javax.inject: Apache-2.0.txt
+org.checkerframework: checker-qual-MIT.txt
+org.jetbrains.kotlin: Apache-2.0.txt
+org.jetbrains.kotlinx: Apache-2.0.txt
+org.jetbrains:annotations Apache-2.0.txt
+org.jspecify: Apache-2.0.txt

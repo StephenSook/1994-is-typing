@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +43,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +53,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.coroutines.CoroutineStart
@@ -158,6 +162,7 @@ fun SettingsScreen(now: Now, onGo: (Page) -> Unit, onBack: () -> Unit) {
     Screen(words.t(R.string.settings), onBack) {
         GoRow(words.t(R.string.language), ownName(words.locale)) { onGo(Page.Language) }
         if (parts.connected) GoRow(words.t(R.string.join)) { onGo(Page.Join) }
+        GoRow(words.t(R.string.licences)) { onGo(Page.Licences) }
         if (!asked) return@Screen GoRow(words.t(R.string.deleteAll), colour = look.stop, mark = null) { asked = true }
         val ripe = canRead(goes ?: "nothing")
         Column(Modifier.fillMaxWidth().background(look.stopSoft).padding(20.dp), Arrangement.spacedBy(12.dp)) {
@@ -172,6 +177,18 @@ fun SettingsScreen(now: Now, onGo: (Page) -> Unit, onBack: () -> Unit) {
                     scope.launch { try { if (parts.phone.run { parts.deleteEverything(checkNotNull(goes)); true } == true) onBack() } finally { busy = false } }
                 }
             }
+        }
+    }
+}
+
+/** The notices of the packages and the letters in this app. The build writes them. They are in English, whatever the app speaks. */
+@Composable
+fun LicencesScreen(onBack: () -> Unit) {
+    val assets = LocalContext.current.assets
+    val parts = remember { assets.open("licences.txt").bufferedReader().use { it.readText() }.split("\n\n") }
+    Screen(LocalWords.current.t(R.string.licences), onBack) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), Arrangement.spacedBy(12.dp)) { for (part in parts) Say(part, Type.label) }
         }
     }
 }

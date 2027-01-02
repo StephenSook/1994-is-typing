@@ -97,6 +97,7 @@
     <string name="leaveUnsent">Още неизпратени: %1$s. Ще бъдат изтрити.</string>
     <string name="length">С %1$s по-дълго. %2$s побира %3$s.</string>
     <string name="letter">%1$s няма буквата %2$s</string>
+    <string name="licences">Лицензи</string>
     <string name="line_paused">Опашката е спряна временно</string>
     <string name="looseAsk">Чакат без магазин: %1$s. Да ги изпратя ли в този?</string>
     <string name="lostLine">Връзката се изгуби. Опитваме отново.</string>
@@ -131,8 +132,8 @@
     </plurals>
     <string name="read_back">Прочетено от екрана</string>
     <string name="receipt">Разписка</string>
-    <string name="refreshing">Повторна проверка</string>
     <string name="recordGone">Този запис вече не е в книгата.</string>
+    <string name="refreshing">Повторна проверка</string>
     <string name="refused">Старата програма отказа ⁨(The old program said no)⁩</string>
     <string name="required">Попълнете поле %1$s.</string>
     <string name="restore">Копието е възстановено.</string>

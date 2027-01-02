@@ -99,6 +99,7 @@
     <string name="leaveUnsent">Ještě neodesláno: %1$s. Bude to smazáno.</string>
     <string name="length">Delší o %1$s. %2$s má místo pro %3$s.</string>
     <string name="letter">%1$s nemá písmeno %2$s</string>
+    <string name="licences">Licence</string>
     <string name="line_paused">Fronta pozastavena</string>
     <string name="looseAsk">Čeká bez obchodu: %1$s. Odeslat do tohoto?</string>
     <string name="lostLine">Spojení se ztratilo. Zkoušíme to znovu.</string>
@@ -135,8 +136,8 @@
     </plurals>
     <string name="read_back">Přečteno z obrazovky</string>
     <string name="receipt">Potvrzení</string>
-    <string name="refreshing">Opětovná kontrola</string>
     <string name="recordGone">Tento záznam už v knize není.</string>
+    <string name="refreshing">Opětovná kontrola</string>
     <string name="refused">Starý program záznam odmítl ⁨(The old program said no)⁩</string>
     <string name="required">Vyplňte pole %1$s.</string>
     <string name="restore">Kopie obnovena.</string>

@@ -42,7 +42,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class Page { Form, Scan, Join, Find, Paste, History, Settings, Language, Glass }
+enum class Page { Form, Scan, Join, Find, Paste, History, Settings, Language, Licences, Glass }
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(base: Context) = super.attachBaseContext(base.inLanguage(base.parts.language))
@@ -137,6 +137,7 @@ fun Pages() {
                     Page.History -> HistoryScreen(now, back)
                     Page.Settings -> SettingsScreen(now, go, back)
                     Page.Language -> LanguageScreen(back)
+                    Page.Licences -> LicencesScreen(back)
                     Page.Glass -> GlassPage(now, back)
                 }
             }

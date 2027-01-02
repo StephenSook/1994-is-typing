@@ -22,6 +22,10 @@ fourth is our web page: only its links can invite a phone into a shop.
 The words come from the web's list. After a change of words, run
 `python3 words/strings.py`, or with `--check` to compare only.
 
+Every package in the app needs its line in `licences/packages.txt`, and the
+build makes the screen "Licences" from it. A package without one stops the
+build. Read the licence of the new package, and of what it carries inside.
+
 | Piece | Version |
 |---|---|
 | Oldest, target and compile Android | 10 (29), 16 (36), 17 (37.0) |
