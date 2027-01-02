@@ -18,3 +18,9 @@ it.each([
   expect(link.getAttribute('href')).toBe('/setup/');
   expect(link.getAttribute('target')).toBe('_blank');
 });
+
+it.each([undefined, nothing])('the room leads to the page for typing by hand, in a tab of its own', async (onLook) => {
+  render(<WordsContext value={await loadWords('en')}><Tapes night={false} onNight={nothing} sound={false} onSound={nothing} onSit={nothing} onLook={onLook} /></WordsContext>);
+  const link = screen.getByRole('link', { name: 'Type it by hand' });
+  expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual(['/by-hand/', '_blank', 'noopener']);
+});
