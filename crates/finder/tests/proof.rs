@@ -440,17 +440,18 @@ fn the_record_behind_it_is_the_one_that_was_typed_and_tells_the_two_apart() {
         let got = prove(&raw);
         (got.opened_again, got.older)
     };
+    use std::slice::from_ref;
     let (carp, other) = (["Carp", "9", "1", "30303"], row("Carp", 9, 1, b"30303"));
     let twin = row("Carp", 312, 7, b"40519");
-    assert_eq!(said(carp, &[other.clone()], &[other.clone()]), (true, true), "the control");
+    assert_eq!(said(carp, from_ref(&other), from_ref(&other)), (true, true), "the control");
     assert_eq!(said(carp, &[good()], &[good()]), (false, false), "it saved the first record once more");
     assert_eq!(said(GOOD, &[good()], &[good()]), (false, false), "the same key twice");
     assert_eq!(
-        said(["Carp", "312", "7", "40519"], &[twin.clone()], &[twin.clone()]),
+        said(["Carp", "312", "7", "40519"], from_ref(&twin), from_ref(&twin)),
         (true, false),
         "nothing on the screen tells the two apart"
     );
-    assert_eq!(said(carp, &[other.clone()], &[twin]), (false, false), "the new start changed the second one");
+    assert_eq!(said(carp, from_ref(&other), &[twin]), (false, false), "the new start changed the second one");
     assert_eq!(said(carp, &[other], &[]), (false, false), "the new start lost the second one");
 }
 
