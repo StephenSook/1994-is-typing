@@ -84,6 +84,8 @@ export interface Line {
   send(entry: Mine): Promise<void>;
   /** These three go out only while the question still stands. */
   cut(q: Question): Promise<void>;
+  /** The old computer stands still while a person is asked about it, or goes on. Only the practice copy can do that. */
+  hold?(on: boolean): void;
   takeKeyboard(): Promise<void>;
   giveKeyboard(): void;
   press(key: Key): void;

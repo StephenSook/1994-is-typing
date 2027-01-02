@@ -27,6 +27,7 @@ const KINDS = {
   takeKeyboard: 'free', giveKeyboard: 'free', press: 'free', look: 'free', read: 'free', files: 'free', close: 'free',
   // the desk
   download: 'free', take: 'free', give: 'free',
+  hold: 'free', // the old computer in this browser stands still, and goes on
 } as const satisfies Record<Calls<PhoneModel> | Calls<Line> | Calls<DeskActs>, 'answer' | 'free'>;
 /** A component gets an answer under this name too. */
 const ANSWERS = new Set([...Object.entries(KINDS).filter(([, kind]) => kind === 'answer').map(([name]) => name), 'onYes']);

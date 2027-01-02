@@ -77,6 +77,8 @@ export interface Practice {
   /** Pulls the plug of the running computer, in the middle of a letter if need be. Then it starts again from the kept book,
    *  and an entry that was not kept yet is typed again. Done when it runs. */
   cut(): Promise<void>;
+  /** The old computer stands still, in the middle of a letter if need be, or goes on. After a minute it goes on by itself. */
+  hold(on: boolean): void;
   /** Empties this browser of the practice copy and ends it. */
   clear(): Promise<void>;
   close(): void;
@@ -84,6 +86,8 @@ export interface Practice {
 
 const DEVICE = 'This browser';
 const MAX_TRIES = 2;
+/** So long the old computer stands still for a person who was asked something and went away. */
+const PATIENCE = 60000;
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const digits = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 const valuesOf = (row: BookRow): Vals => Object.fromEntries(BOXES.map((b) => [b.key, readColumn(b, row.values[b.column]!)]));
@@ -209,12 +213,17 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     for (const e of line.filter(active)) if (e.view.state === 'waiting') e.view.queuePosition = place(e);
     const jobs = [...line.map(told), ...[...arriving.values()].filter(({ id }) => !line.some((e) => e.view.id === id))];
     eventNo = Math.max(eventNo, jobs.reduce((n, view) => n + view.stateVersion, 0));
-    emit({ t: 'snapshot', headRev: head.rev, eventNo, rightsVersion: 1, power, paused: false, jobs });
+    emit({ t: 'snapshot', headRev: head.rev, eventNo, rightsVersion: 1, power, paused: held !== undefined, jobs });
     wholeScreen();
     emit({ t: 'keyboard', holder: 'driver', mine: false });
   }
 
   // ---------- the old computers ----------
+  /** Since when a person holds them, and how long they were held before. That is not time in which the program typed. */
+  let held: number | undefined;
+  let release: ReturnType<typeof setTimeout> | undefined;
+  let stood = 0;
+  const time = () => (held ?? performance.now()) - stood;
   async function computer(files: Files) {
     if (ended) throw new Stop('stopped', 'the practice copy was closed');
     const pc = computers.make({ frame: onFrame, tell: (step) => { listen(step); } });
@@ -383,7 +392,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       wrote(entry);
       tellJob(entry);
       powered(before);
-      const started = performance.now();
+      const started = time();
       listen = (s) => {
         if ('key' in s) emit({ t: 'box', jobId: job.id, key: s.key, phase: s.phase });
         else { step(entry, { state: 'checking' }); tellJob(entry); }
@@ -410,7 +419,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       on = { pc: second, fits: (now) => holds(now, sha) };
       const shown = await second.open(plan);
       if (!(await holds(await second.files(), sha))) throw new Refusal('files', map.file, 'the files changed while we only looked');
-      said = draftFor(job, parent, files, sha, shown, Math.round(performance.now() - started));
+      said = draftFor(job, parent, files, sha, shown, Math.round(time() - started));
       const { draft, own } = said;
       const strange = draft.otherFilesChanged.find((name) => !allowed.has(name));
       if (strange) throw new Refusal('files', strange, 'this file must not change');
@@ -655,6 +664,14 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
 
   const say = (to: Power) => { power = to; look(); };
   const pause = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
+  function hold(on: boolean) {
+    if (ended || on === (held !== undefined)) return;
+    clearTimeout(release);
+    if (on) release = setTimeout(() => { hold(false); }, PATIENCE);
+    if (held === undefined) held = performance.now(); else { stood += performance.now() - held; held = undefined; }
+    computers.hold(on);
+    emit({ t: 'line', paused: on });
+  }
   /** The plug itself goes at once. What was on the disk, and the new start, wait for their turn. */
   async function cut() {
     if (power !== 'on' || ended) return;
@@ -698,6 +715,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
 
   const close = () => {
     ended = true;
+    clearTimeout(release);
     computers.end();
     keep.close();
   };
@@ -763,7 +781,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   goOn();
 
   return {
-    shopId: shop.shopId, look, close, cut, choose,
+    shopId: shop.shopId, look, close, cut, hold, choose,
     question() {
       const [q] = questions;
       const job = q && line.find((e) => e.view.id === q.entry)?.job;

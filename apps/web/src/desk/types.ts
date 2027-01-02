@@ -44,6 +44,8 @@ export interface DeskActs {
   /** Which entries a place draws. With none it draws nothing any more. */
   see?: (place: string, ids?: readonly string[]) => void;
   cut?: (q: Question) => void;
+  /** The old computer stands still, or goes on. Only the one in this browser can do that. */
+  hold?: (on: boolean) => void;
   take?: () => void;
   give?: () => void;
   press?: (key: Key) => void;

@@ -33,7 +33,7 @@ export default function WithDesk({ store, phone, ...rest }: Props) {
     see: store.see,
     practise: phone.practise,
     forget: { run: () => void phone.forget(), unsent: unsentWords(phone.unsent(), t) },
-    ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) (await laterParts()).handOver(...found); }) }),
+    ...(now.practice === 'open' && { hold: (on: boolean) => void run(async (l) => l.hold?.(on)), download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) (await laterParts()).handOver(...found); }) }),
     ...((ready || (runs && now.practice === 'open')) && { cut: (q) => void run((l) => l.cut(q)), lookAgain: (id) => void run((l) => l.lookAgain(id)) }),
     ...(ready && { restore: (q) => void run((l) => l.restore(q)), previewUndo: phone.previewUndo, undo: phone.undo }),
     ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),

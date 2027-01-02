@@ -86,6 +86,11 @@ export default function Desk(p: DeskProps) {
 
   const open = (id: WindowId) => { if (standing) sit(); windows.open(id); };
   const waits = !act.cut || power.waits;
+  // Nobody reads as fast as the program types. So the old computer in this browser stands still while it is asked about, and the cut comes where the person saw it.
+  const holds = useRef(act.hold);
+  useEffect(() => { holds.current = act.hold; });
+  const asked = !!power.q;
+  useEffect(() => { if (!asked) return; holds.current?.(true); return () => holds.current?.(false); }, [asked]);
   // It stands in while the one with the moments is loading.
   const plainCut = power.q && <PowerQuestion waits={waits} onNo={power.leave} onYes={() => { power.leave(); act.cut?.(power.q!); }} />;
   const onCut = act.cut && (() => power.put(ask(now, 'cut', 'now')));

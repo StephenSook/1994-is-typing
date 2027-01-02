@@ -149,7 +149,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   }
   return {
     send: async (entry) => { await send(entry, entry.noted === 'missing'); }, ask, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
-    cut, tricks: tricks.face, choose,
+    cut, hold: book.hold, tricks: tricks.face, choose,
     takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, lookAgain: async () => book.look(),
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };
