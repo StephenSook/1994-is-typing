@@ -115,7 +115,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const sends = new Map<string, number>();
   /** How often an entry was disturbed. An answer to a question from before that is late. */
   const words = (id: string) => (now.get().page?.forAll ?? 0) + (now.get().page?.words.get(id) ?? 0) + (sends.get(id) ?? 0);
-  /** How often a person sent a number again. What was asked or sent before that is about the one that the shop forgot. */
+  /** How often the shop said of a number that it has no such entry: rule 18. What was asked or sent before that is about the one that it forgot. */
   const lives = new Map<string, number>();
   const lifeOf = (id: string) => lives.get(id) ?? 0;
   /** Entries that are on their way to the shop. It cannot say that it does not have one of those. */
@@ -127,7 +127,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   });
   /** The shop named this number, so it has the entry. What it says of it counts, and proves nothing unless it is an answer in time to a question. */
   function weigh(job: JobAnswer, at: number, late: boolean, before = false) {
-    // It was said of the number before a person sent it again. What this person may see is true all the same.
+    // It was asked or sent before the shop said that it has no such entry. What this person may see is true all the same.
     if (before) return turn((page) => under(page, job.rightsVersion));
     learn(job.id, { it: 'answer' });
     mine();
@@ -141,6 +141,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       // A device that slept can hear the answer before the clock.
       const undisturbed = !over && asked.at + ANSWER_IN > (clock.steady ?? clock.now)() && heard === words(id);
       if (!job) {
+        if (undisturbed) lives.set(id, lifeOf(id) + 1);
         // What was heard of this number is over. The next job under it begins at its first version.
         if (undisturbed && (versionOf(id) || entryOf(id)?.taken)) { missing(id); mine(); turn((page) => forget(page, id)); }
         return { job, good: undisturbed };
@@ -439,7 +440,6 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function wish(entry: Mine, run: () => Promise<JobAnswer>): Promise<JobAnswer> {
     if (!session.remember({ ...entry, ...NEW, tried: true }, (e) => mayLeave(now.get(), e))) throw noRoom();
     mine();
-    lives.set(entry.id, lifeOf(entry.id) + 1);
     try { return await sent(entry.id, run); } catch (error) {
       // After a clear no the next try is a new one.
       if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(entry.id);
@@ -486,7 +486,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // From here on it can go out again, so nobody says any more that the shop does not have it.
     if (!session.mark(jobId, after(entry!, { it: 'retry', known: versionOf(jobId) }))) throw noRoom();
     // An answer to a question from before this says nothing about what goes out now, and its versions are over.
-    for (const map of [sends, lives]) map.set(jobId, (map.get(jobId) ?? 0) + 1);
+    sends.set(jobId, (sends.get(jobId) ?? 0) + 1);
     mine();
     turn((page) => forget(page, jobId));
     questions.soon(jobId);
