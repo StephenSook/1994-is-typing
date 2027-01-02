@@ -153,6 +153,7 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
   const unsent = (e: Mine) => (!e.taken || !!e.gone) && written(e);
   /** What became known of an entry and had no room in the store. This page acts on it all the same. */
   const unwritten = new Map<string, Partial<Mine>>();
+  let runs: string | undefined;
   const keptShop = () => read<KeptShop | null>('shop', null);
   const asKnown = (all: Mine[]) => all.map((e) => (unwritten.has(e.id) ? { ...e, ...unwritten.get(e.id) } : e));
   const waiting = () => asKnown(waits.all());
@@ -171,13 +172,13 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     full,
     /** The same browser, for the practice copy. No entry goes from one to the other. */
     practice: () => openSession(open, now, newId, `${name}:practice`, visit),
-    /** The visitor's own copy of the shop, while it still runs. */
-    shop(): GuestShop | null {
+    /** The visitor's own copy of the shop, while it still runs. The date of this device can be wrong, so one that looks over (`past`) is asked first: line.ts. */
+    shop(past = false): GuestShop | null {
       const shop = keptShop();
-      return shop && Date.parse(shop.endsAt) > now() ? { shopId: shop.shopId, guestCredential: shop.guestCredential, endsAt: shop.endsAt } : null;
+      return shop && (past || shop.shopId === runs || Date.parse(shop.endsAt) > now()) ? { shopId: shop.shopId, guestCredential: shop.guestCredential, endsAt: shop.endsAt } : null;
     },
-    /** What is known of that same shop already stays with it. */
-    keepShop(shop: GuestShop) { const old = keptShop(); return write('shop', old?.shopId === shop.shopId ? { ...old, ...shop } : shop); },
+    /** It runs, whatever the date says here. What is known of that same shop already stays with it. */
+    keepShop(shop: GuestShop) { runs = shop.shopId; const old = keptShop(); return write('shop', old?.shopId === shop.shopId ? { ...old, ...shop } : shop); },
     forgetShop(shopId: string) { if (keptShop()?.shopId === shopId && mayWrite()) store.removeItem(`${name}:shop`); },
     /** The shop that this browser was invited to, while it is in it. It belongs to other people, so nothing goes there without a tap. */
     joined(): string | null {

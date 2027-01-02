@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useClock } from '../app/useClock';
+import { ran, useClock } from '../app/useClock';
 import type { DeskState } from './types';
 import { offersPractice, vainFrom } from './whatNow';
 
@@ -12,7 +12,7 @@ export function useOffer({ now, act }: Pick<DeskState, 'now' | 'act'>): boolean 
   /** When somebody looked again. 0: nobody looks now. */
   const [back, setBack] = useState<number>();
   useEffect(() => {
-    const look = () => setBack(document.visibilityState === 'visible' ? Date.now() : 0);
+    const look = () => setBack(document.visibilityState === 'visible' ? ran() : 0);
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
   }, []);

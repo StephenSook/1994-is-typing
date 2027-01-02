@@ -56,12 +56,15 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
   // The Amplify client asks who is signed in before each call. A guest is nobody.
   if (pathname.startsWith('/data/auth/')) return json(response, 200, null);
   const world = worldOf(name);
+  response.sendDate = world.rules.date;
   const call = pathname.match(/\/rpc\/(\w+)$/)?.[1];
   if (call) {
     if (world.rules.database === 'off') return json(response, 503, { message: 'the database is away' });
     try { return json(response, 200, world.call(call, await body(request))); } catch (error) { const { status = 400, code = 'P0001', details } = error as { status?: number; code?: string; details?: string }; return json(response, status, { code, message: String(error), details }); }
   }
   if (pathname === '/gate/door') {
+    // A shop that this world does not have looks like one that has ended.
+    if ((await body(request)).shopId !== world.shopId) return json(response, 410, { error: 'this shop has ended' });
     const { status, answer: said } = await world.door(`wss://localhost:${PORT}/live?world=${name}`);
     return json(response, status, said);
   }

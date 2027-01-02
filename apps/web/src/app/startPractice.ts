@@ -1,6 +1,7 @@
 import type { Session } from '../session';
 import { emptied } from '../phone/page';
 import { atRest, letGo, practising, type NotStarted, type NowStore } from './now';
+import { ran } from './useClock';
 import type { Connect, Practise } from './useLine';
 
 const why = (error: unknown) => (error instanceof Error && 'why' in error ? (error.why as NotStarted | undefined) : 'broken');
@@ -24,7 +25,7 @@ export function startPractice({ now, session, practise, newBook, leave, open, cl
   const left = practising(now.get()) ? now.get().left : { page: page && emptied(page), shopId };
   const blank = { page: null, shopId: undefined, askedAt: undefined, quietFrom: undefined, typed: undefined, cut: undefined, lostAt: undefined, form: undefined, stored: undefined };
   leave();
-  now.set({ ...atRest(true, own.mine(), 0), ...letGo(now.get()), ...blank, left, link: 'opening', phone: { mode: 'practice' }, practice: 'starting', valuesShown: true, askedAt: Date.now() });
+  now.set({ ...atRest(true, own.mine(), 0), ...letGo(now.get()), ...blank, left, link: 'opening', phone: { mode: 'practice' }, practice: 'starting', valuesShown: true, askedAt: ran() });
   // It did not start, or its book is gone. Either way nothing that it said stays on the page.
   const onGone = (error: unknown) => {
     console.warn(error);

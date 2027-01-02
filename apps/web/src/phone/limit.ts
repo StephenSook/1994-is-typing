@@ -1,4 +1,5 @@
 import { fromText } from '@1994/contract';
+import { wroteAt } from './serverTime';
 
 /** No answer that we ask for comes near this. A larger one is not read, so it cannot fill the memory of a phone. */
 export const MOST = 1024 * 1024;
@@ -9,6 +10,7 @@ export const MOST = 1024 * 1024;
  */
 export async function limited(response: Response): Promise<Response> {
   const { body, status, statusText, headers } = response;
+  wroteAt(headers.get('Date'));
   if (!body) return response;
   const cut = () => new Response('{', { status, statusText, headers });
   if (Number(headers.get('Content-Length')) > MOST) { void body.cancel().catch(() => undefined); return cut(); }

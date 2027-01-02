@@ -1,6 +1,7 @@
 import { NamedKey } from '@1994/contract';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLeft } from '../app/useClock';
+import { shopTime } from '../phone/serverTime';
 import { screenText } from '../look/crt';
 import { useWords } from '../words/use';
 import type { DeskState } from './types';
@@ -31,7 +32,7 @@ export function OldKeys({ state }: { state: DeskState }) {
   const { screen, keyboard } = state.now.page ?? {};
   const own = useMemo(() => (screen ? offered(screenText(screen)) : []), [screen]);
   const until = keyboard?.holder === 'person' ? Date.parse(keyboard.until) : undefined;
-  const left = useLeft(until);
+  const left = useLeft(until, () => shopTime() ?? Date.now());
   if (!press) return null;
   const keys = (e: KeyboardEvent) => {
     if (e.metaKey || e.nativeEvent.isComposing) return;

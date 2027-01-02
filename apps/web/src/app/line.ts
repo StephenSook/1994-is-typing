@@ -19,12 +19,14 @@ import { elsewhere, hidden, inEpoch, jobOf, letGo, LetGo, over as isOver, savedB
 import { previews, Refused, waitForPreview } from './preview';
 import { stands } from './seen';
 import { isNo, sight, type Asked } from './sight';
-import { steady } from './useClock';
+import { shopTime } from '../phone/serverTime';
+import { ran, steady } from './useClock';
 import { goesByItself, type OpenShop } from './whichShop';
 import { withPage } from './withPage';
 import { waitAfter } from '../phone/wait';
 
-type Clock = Parameters<typeof live>[0]['clock'];
+/** `ran`: how long this page is open. Only for what it counts up to a person. */
+type Clock = Parameters<typeof live>[0]['clock'] & { ran?: () => number };
 interface Options {
   addresses: Addresses;
   session: Session;
@@ -38,7 +40,7 @@ interface Options {
 }
 
 const ownClock: Clock = {
-  now: () => Date.now(), steady,
+  now: () => Date.now(), steady, ran, server: shopTime,
   later: (ms, run) => { const t = setTimeout(() => void run(), ms); return () => clearTimeout(t); },
 };
 const LOOK_EVERY = 15000;
@@ -71,6 +73,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     };
   } });
   let shop: GuestShop | null = null;
+  const since = clock.ran ?? clock.now;
+  /** When something was proven, for a person to read. The shop knows it better than this device. */
+  const time = () => clock.server?.() ?? clock.now();
   /** Opened for this visitor, and not written down yet. */
   let made: GuestShop | undefined;
   let socket: ReturnType<typeof live> | undefined;
@@ -140,7 +145,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   /** One question about one entry. Only here Saved and Undone can come from: docs/plan/CONTRACT.md, "Only an answer to read_job proves". */
   async function ask1(id: string): Promise<Said> {
-    const [at, asked, heard, life] = [clock.now(), right.asks(), words(id), lifeOf(id)];
+    const [at, asked, heard, life] = [time(), right.asks(), words(id), lifeOf(id)];
     let over = false;
     const going = api.readJob(id, shop!.shopId).catch((error: unknown) => (error instanceof NoSuchJob ? null : readable(error))).then((job): Said => {
       // A device that slept can hear the answer before the clock.
@@ -175,7 +180,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const arrived = () => { const left = onItsWay.get(id)! - 1; if (left) onItsWay.set(id, left); else onItsWay.delete(id); questions.pump(); };
     const life = lifeOf(id);
     let over = false;
-    const going = send().catch(readable).then((job) => { weigh(job, clock.now(), true, life !== lifeOf(id)); questions.must(job.id); return job; }).finally(() => { if (!over) arrived(); });
+    const going = send().catch(readable).then((job) => { weigh(job, time(), true, life !== lifeOf(id)); questions.must(job.id); return job; }).finally(() => { if (!over) arrived(); });
     return inTime(going, () => { over = true; arrived(); });
   }
   /** Something happened to an entry of this phone. It counts on this page also when there is no room to write it down. */
@@ -219,7 +224,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // The practice copy starts only after a tap. Until then the page says why no computer is free, and offers it.
     const said = answer.source === 'practice' ? { mode: 'cloud' as const, machine: 'wait' as const } : fromDoor(answer);
     // The door knows of the computer, but it is the computer itself that has to speak. Only "it is starting" is a reason to wait longer.
-    const quietFrom = answer.source === 'aws' ? now.get().quietFrom ?? clock.now() : answer.source === 'starting' ? clock.now() : undefined;
+    const quietFrom = answer.source === 'aws' ? now.get().quietFrom ?? since() : answer.source === 'starting' ? since() : undefined;
     const link = answer.source === 'practice' ? (answer.reason === 'full' ? 'busy' : 'closed') : answer.source === 'old_app' ? 'old' : 'opening';
     // Only a door that opens says what this person may see. While it is shut nothing changes about that.
     const sees = answer.source === 'aws' ? answer.sees === 'everything' : now.get().sees;
@@ -241,7 +246,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     }
   }
 
-  const lost = (refused = false) => now.set({ link: 'lost', refused, lostAt: now.get().lostAt ?? clock.now() });
+  const lost = (refused = false) => now.set({ link: 'lost', refused, lostAt: now.get().lostAt ?? since() });
 
   /** The shop of this visitor is gone. What waited for it was never typed in. */
   function ended() {
@@ -261,7 +266,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const had = socket?.close();
     socket = undefined;
     if (had && now.get().page) onPage(reconnect(now.get().page!));
-    now.set({ link: 'opening', askedAt: now.get().page?.screen ? undefined : now.get().askedAt ?? clock.now(), quietFrom: now.get().quietFrom ?? clock.now() });
+    now.set({ link: 'opening', askedAt: now.get().page?.screen ? undefined : now.get().askedAt ?? since(), quietFrom: now.get().quietFrom ?? since() });
   }
   function open() {
     cancel?.();
@@ -279,9 +284,17 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     let at = epoch();
     const over = () => closed || starts !== own || epoch() !== at;
     // A new try after a lost one stays "lost", so the page does not blink between the two.
-    if (now.get().link !== 'lost') now.set({ link: 'opening', quietFrom: now.get().quietFrom ?? clock.now(), askedAt: now.get().askedAt ?? clock.now() });
+    if (now.get().link !== 'lost') now.set({ link: 'opening', quietFrom: now.get().quietFrom ?? since(), askedAt: now.get().askedAt ?? since() });
     try {
       shop = session.shop();
+      // The date here says that it is over, and that can be wrong. So the door says it, before anything of it goes or a new one is opened.
+      const old = shop ? null : session.shop(true);
+      if (old) {
+        server.enter(old);
+        const runs = await server.door().then(() => true, (error: unknown) => { if ([401, 410].includes(status(error))) return false; throw error; });
+        if (over()) return;
+        if (runs) shop = old; else session.forgetShop(old.shopId);
+      }
       leave(shop?.shopId);
       mine();
       if (!shop) {
@@ -383,7 +396,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     for (const entry of session.mine()) {
       if (outbox !== here) return;
       // What the shop forgot waits for a picture or a person: onPage(). Only an undo whose preview is over is asked about once more, and then it goes.
-      if (entry.taken || entry.refused || entry.sample || (entry.gone && (entry.of === undefined || entry.until! > clock.now())) || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
+      if (entry.taken || entry.refused || entry.sample || (entry.gone && (entry.of === undefined || entry.until! > (clock.server?.() ?? Infinity))) || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
       if (!entry.tried) await enqueue(entry).catch(onError);
       // Another tab can have asked for this one a moment ago. Then it is too early to say that the shop does not have it.
       else if (entry.of !== undefined) { if (!old || old.has(entry.id)) void settle(entry).catch(onError); }
@@ -438,8 +451,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   /** What became of a job that went out without the form and got no answer. */
   async function settle(entry: Mine, person = false) {
-    // The first request for an undo can still be on its way, so its number lives as long as its preview does.
-    if (!(await questions.want(entry.id, person)) && !(entry.until! > clock.now())) notThere(entry.id);
+    // The first request for an undo can still be on its way, so its number lives as long as its preview does. Only the shop knows when that ends.
+    if (!(await questions.want(entry.id, person)) && entry.until! <= (clock.server?.() ?? -Infinity)) notThere(entry.id);
   }
   /** It has no words of a person, so nothing of it stays. */
   function notThere(id: string) { session.drop(id); mine(); }
@@ -588,7 +601,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
         takes(preview);
         return preview;
       };
-      return waits.of(jobId, (end) => waitForPreview({ ask, ring: () => api.wake(), clock, signal: end }), signal);
+      return waits.of(jobId, (end) => waitForPreview({ ask, ring: () => api.wake(), clock: { now: clock.steady ?? clock.now, later: clock.later }, signal: end }), signal);
     },
     async undo(preview) {
       inThisShop(entryOf(preview.targetJobId)?.shopId);

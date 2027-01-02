@@ -15,7 +15,7 @@ type Job = { id: string; kind: JobKind; shopId: string };
 export const waitingJob = (job: Pick<Job, 'id' | 'kind'>): JobInSnapshot => ({ id: job.id, kind: job.kind, state: 'waiting', stateVersion: 1, queuePosition: 0 });
 
 /** One browser with the real line. Every guest shop that it asks for is a new one, and the test can end a shop. `computer`: the door gives one, so the test can speak as the machine. */
-export function phone({ computer = false, clock }: { computer?: boolean; clock?: Pick<Timers, 'now' | 'later'> } = {}) {
+export function phone({ computer = false, clock, ends = () => LATER }: { computer?: boolean; clock?: Pick<Timers, 'now' | 'later'> & { server?: () => number | undefined }; ends?: () => string } = {}) {
   const all = new Map<string, string>();
   /** What this browser refuses to write. */
   const full = { of: (_name: string) => false };
@@ -40,7 +40,7 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
   const rpc = async (name: string, args: Record<string, unknown>) => {
     if (name === 'open_guest_shop') {
       opened.push(crypto.randomUUID());
-      return { data: { shopId: opened.at(-1), guestCredential: 'x'.repeat(24), endsAt: LATER }, error: null };
+      return { data: { shopId: opened.at(-1), guestCredential: 'x'.repeat(24), endsAt: ends() }, error: null };
     }
     calls.push([name, args]);
     try {
@@ -59,7 +59,7 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     if (gate.door && url.endsWith('/door')) return gate.door();
     if (over.has(shopId)) return new Response(null, { status: 410 });
     if (!url.endsWith('/door')) return Response.json({ state: 'starting' }, { status: 202 });
-    if (computer) return Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: 'everything' });
+    if (computer) return Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: ends(), sees: 'everything' });
     return Response.json({ source: 'practice', reason: 'full' }, { status: 503 });
   };
   /** The parts of a line that are not the real ones. */
@@ -86,7 +86,7 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     const began = Date.now();
     let gone = 0;
     const line = openLine({
-      ...stand, session, now, form: customer, Socket, clock: clock ?? { now: () => began + gone, later(ms, run) { const one = { ms, run }; waits.push(one); return () => { if (waits.includes(one)) waits.splice(waits.indexOf(one), 1); }; } },
+      ...stand, session, now, form: customer, Socket, clock: clock ? { server: clock.now, ...clock } : { now: () => began + gone, server: () => began + gone, later(ms, run) { const one = { ms, run }; waits.push(one); return () => { if (waits.includes(one)) waits.splice(waits.indexOf(one), 1); }; } },
     });
     const is = (link: string) => vi.waitFor(() => expect(now.get().link).toBe(link));
     /** What the page does with a tap on Save. */

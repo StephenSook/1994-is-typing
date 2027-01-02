@@ -12,7 +12,7 @@ const pass = (seconds: number) => act(() => void vi.advanceTimersByTime(seconds 
 const open = (now: Partial<Now>) => renderHook(() => useOffer({ now: { ...atRest(true, [], 0), ...now }, act: { practise: () => undefined } as unknown as DeskState['act'] })).result;
 
 it('a line that was lost while nobody looked brings the offer of the practice copy three seconds after they look again', () => {
-  const offer = open({ link: 'lost', lostAt: Date.now() });
+  const offer = open({ link: 'lost', lostAt: performance.now() });
   pass(5);
   see('hidden');
   pass(600);
@@ -24,7 +24,7 @@ it('a line that was lost while nobody looked brings the offer of the practice co
   expect(offer.current).toBe(true);
 });
 it('an offer that stood there before stays where it is', () => {
-  const offer = open({ link: 'lost', lostAt: Date.now() });
+  const offer = open({ link: 'lost', lostAt: performance.now() });
   pass(25);
   expect(offer.current).toBe(true);
   see('hidden');

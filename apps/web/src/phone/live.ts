@@ -19,8 +19,9 @@ interface Options {
   known?: Page;
   door: () => Promise<DoorAnswer>;
   Socket: SocketClass;
-  /** `now` is the time of day. `steady` only goes forward, also when somebody sets the clock: with it the page measures how long nobody spoke. */
-  clock: { now: () => number; steady?: () => number; later: (ms: number, run: () => Promise<void>) => () => void };
+  /** `now` is the time of day of this device, and can be wrong by years. `steady` only goes forward, also when somebody sets the clock: with it the page measures
+   *  how long nobody spoke. `server` is the time at the shop, as far as it said it. */
+  clock: { now: () => number; steady?: () => number; server?: () => number | undefined; later: (ms: number, run: () => Promise<void>) => () => void };
   onPage?: (page: Page) => void;
   onDoor?: (answer: DoorAnswer) => void;
   onError?: (error: unknown) => void;
@@ -86,10 +87,10 @@ export function live(options: Options) {
 
   function schedule(ms: number) {
     const id = generation;
-    const until = clock.now() + ms;
+    const until = steady() + ms;
     cancel = clock.later(Math.min(ms, LONGEST), async () => {
       if (id !== generation || closed) return;
-      if (ms > LONGEST && clock.now() < until) schedule(until - clock.now());
+      if (ms > LONGEST && steady() < until) schedule(until - steady());
       else await open();
     });
   }
@@ -205,20 +206,25 @@ export function live(options: Options) {
       options.onDoor?.(door);
       if (closed || door.source === 'practice' || door.source === 'old_pc' || door.source === 'old_app') return;
       if (door.source !== 'aws') return schedule(door.retryAfterSeconds * 1000);
-      const endsAt = Date.parse(door.endsAt);
-      const remaining = endsAt - clock.now();
-      if (remaining <= 0) return retry();
+      const time = clock.server?.();
+      let remaining = Date.parse(door.endsAt) - (time ?? clock.now());
+      if (remaining <= 0) {
+        if (time !== undefined) return retry();
+        // Only the date of this device says so. The door has just opened, so it is tried, and the machine itself closes the line when it is over.
+        remaining = Infinity;
+      }
+      const from = steady();
       const current = (options.connect ?? open8080)(Socket, door);
       socket = current;
       awaited = steady();
       current.onmessage = e => {
         if (socket !== current) return;
         // A sleeping phone may receive buffered messages before the renewal timer runs.
-        if (clock.now() >= endsAt || mute()) return retry();
+        if (steady() - from >= remaining || mute()) return retry();
         message(current, e.data);
       };
       current.onclose = current.onerror = () => { if (socket === current) retry(); };
-      schedule(remaining - Math.min(30000, remaining / 2));
+      if (remaining < Infinity) schedule(remaining - Math.min(30000, remaining / 2));
       look();
       cancelConnect = clock.later(PICTURE_IN, async () => {
         if (socket === current && cancelConnect) retry();
