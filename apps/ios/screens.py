@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Runs one part of the screen tests from tests that are already built.
 
-  python3 apps/ios/screens.py <save|delete|scan|rest> <folder Products> <folder for the report> [simulator id]
+  python3 apps/ios/screens.py <save|delete|scan|receipt|rest> <folder Products> <folder for the report> [simulator id]
   python3 apps/ios/screens.py --list
 
 "rest" runs every test that no other part names. A part fails when the number of passed tests is not the number that it should run.
 The Pictures class is not run here: it checks nothing by itself, it takes pictures for people.
 A test whose name ends with "_on_a_real_phone" is run by hand, on a phone.
 
-When a test says nothing for some seconds, the log gets what the main thread of the app does at that moment. It changes no limit and no
-result. It is there because a screen that hangs for one person in fifty cannot be found in any other way."""
+With LOOK=1, when a test says nothing for some seconds, the log gets what the main thread of the app does at that moment. It is there
+because a screen that hangs for one person in fifty cannot be found in any other way. It is off otherwise, because looking stops the app:
+a look of 2 seconds took 23 on a quiet Mac, and tests on GitHub failed while one ran."""
 import json, os, pathlib, re, subprocess, sys, threading, time
 
 PARTS = {
@@ -17,6 +18,8 @@ PARTS = {
     "delete": ["MainPath/test_delete_reaches_everything", "MainPath/test_delete_everything_ends_the_shop_and_starts_again", "Truths/test_an_entry_without_a_signal_waits_here_until_the_server_answers"],
     "scan": ["MainPath/test_a_code_that_fits_several_boxes_asks", "MainPath/test_an_invitation_in_front_of_a_box_does_not_move_the_phone", "MainPath/test_joining_waits_for_a_yes_and_then_the_shop_stays_in_sight", "MainPath/test_keep_it_while_the_phone_waits",
              "Truths/test_the_receipt_counts_the_boxes_that_match", "Truths/test_the_receipt_shows_only_the_boxes_that_the_person_is_asked_for"],
+    "receipt": ["Truths/test_an_empty_battery_is_said_while_an_entry_waits", "Truths/test_a_box_that_the_old_screen_hides_says_so", "Truths/test_a_receipt_that_hides_a_box_is_never_saved_and_says_nothing_about_the_owner",
+                "Truths/test_the_receipt_leads_to_the_page_about_the_checks", "Truths/test_without_a_page_the_receipt_has_no_link", "MainPath/test_keep_mine_shows_both_first", "MainPath/test_refused_words_that_are_taken_up_twice_ask_first"],
 }
 NOT_TESTS = "Pictures"
 BY_HAND = "_on_a_real_phone"  # A test with this name needs a phone in the hand. No part runs it.
@@ -97,7 +100,8 @@ def run_tests(command, device, out):
                 print(f"QUIET: {error!r}", flush=True)
 
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace") as tests:
-        threading.Thread(target=watch, daemon=True).start()
+        if os.environ.get("LOOK") == "1":
+            threading.Thread(target=watch, daemon=True).start()
         for line in tests.stdout:
             at[0] = time.monotonic()
             stalls += ANIMATES in line
