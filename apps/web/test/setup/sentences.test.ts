@@ -2,7 +2,7 @@
 // Each definite sentence of the sheet stands on bytes or names that prove it. Each folder here is one that a real shop can have, and with each of
 // them the sheet once said something that nobody could know. In doubt it says less: "not checked", or nothing.
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Files } from '../../src/learn/rules';
+import type { Files } from '../../src/setup/rules';
 import { program } from '../../src/setup/shapes';
 import { bytes, change, exe, fileOf, judge, memo, readers, real, table } from './kit';
 

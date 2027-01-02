@@ -141,7 +141,6 @@ export default {
     windowProgram: "Ancien logiciel",
     windowLine: "File d'attente",
     windowFiles: "Fichiers du magasin",
-    windowLearn: "Étudier un logiciel",
     windowProof: "Preuve",
     howKnow: "Comment le sait-on ?",
     windowLimits: "Ne fonctionne pas si",

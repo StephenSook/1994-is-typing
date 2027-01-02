@@ -103,7 +103,8 @@ def check_history():
 def files(staged):
     raw = sh("git", "diff", "--cached", "--name-only", "--diff-filter=ACMR") if staged else sh("git", "ls-files", "--cached", "--others", "--exclude-standard")
     for rel in filter(None, raw.split("\n")):
-        if rel.startswith(SKIP) or rel == "scripts/guards.py":
+        # The old programs are not ours to change. Our own tools beside them are checked like the rest.
+        if (rel.startswith(SKIP) and not rel.startswith("programs/_tools/")) or rel == "scripts/guards.py":
             continue
         p = ROOT / rel
         if p.is_file() and p.suffix.lower() in TEXT and p.stat().st_size < 2_000_000:

@@ -1,12 +1,12 @@
 """The second pair of eyes: did a record land? look.py <folder before> <folder of one copy, or of a whole run>...
 
 It shares no code with the script under test. It never prints what is in a record, only the numbers the script typed,
-because the old data may hold names of real people. The files are a stranger's: learn/fetch.py copies them out first, follows no
+because the old data may hold names of real people. The files are a stranger's: programs/_tools/fetch.py copies them out first, follows no
 link, and refuses what is no normal file or too big.
 """
 import os, pathlib, struct, sys, tempfile
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "learn"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "programs/_tools"))
 from fetch import Untrusted, fetch
 
 TYPED = [f"{7 + i % 3}{3100 + i * 37}".encode() for i in range(200)]  # every number the script can type

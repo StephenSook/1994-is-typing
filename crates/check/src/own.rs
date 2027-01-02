@@ -49,15 +49,6 @@ pub fn heads(before: &View, after: &View, adds: bool) -> Result<Vec<Head>, Reaso
     Ok(heads)
 }
 
-/// Every file with a date that the program wrote by itself, for somebody who does not know the day of that computer.
-pub fn dated(i: &Input, before: &View, after: &View) -> Result<Vec<String>, Reason> {
-    let columns = i.map.side_changes.iter().filter(|r| r.kind == SideKind::Date && r.column.is_some());
-    let mut all: Vec<String> = heads(before, after, true)?.into_iter().map(|h| h.file).chain(columns.map(|r| r.file.clone())).collect();
-    all.sort();
-    all.dedup();
-    Ok(all)
-}
-
 /// Every day that the program wrote is one of `machineDays`.
 pub fn days(i: &Input, before: &View, after: &View, diff: &Diff, changed: &[RowChange]) -> Result<(), Reason> {
     let visit = i.job.kind() == JobKind::Desk;

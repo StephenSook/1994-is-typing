@@ -16,7 +16,8 @@ const WONT = (says: string) => from(PLAN, says);
 const COUNTRIES = 'docs/spikes/w5.md';
 const MACHINE = 'emulator/machine.conf';
 const PRINTING = 'docs/spikes/2h.md';
-const LEARNER = 'docs/learner.md';
+const WHOLE = from('docs/plan/DATABASE.md', 'The checker says yes only when every file of both books is proven.');
+const START = from('programs/dhpos/manifest.json', '"command": "POS.EXE"');
 
 export const RULES: readonly Rule[] = [
   { point: 'screen', when: 'seen', mark: 'looked', why: 'wSeen', from: from(TYPING, 'It reads the screen and writes keys only through the emulator') },
@@ -56,41 +57,41 @@ export const RULES: readonly Rule[] = [
   { point: 'letters', when: 'other', mark: 'stops', why: 'wOther', from: WONT('letters we have not proven') },
 
   { point: 'known', when: 'same', mark: 'looked', why: 'wSame', from: from(TYPING, 'The text came out right in four programs') },
-  { point: 'known', when: 'changed', mark: 'open', why: 'wChanged', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
-  { point: 'known', when: 'lacks', mark: 'open', why: 'wLacks', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
+  { point: 'known', when: 'changed', mark: 'open', why: 'wChanged', from: WHOLE },
+  { point: 'known', when: 'lacks', mark: 'open', why: 'wLacks', from: WHOLE },
 
   { point: 'files', when: 'opened', mark: 'looked', why: 'wOpened', from: from('docs/spikes/2d.md', 'all four are dBase programs with text screens') },
-  { point: 'files', when: 'twice', mark: 'open', why: 'wTwice', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
-  { point: 'files', when: 'twins', mark: 'open', why: 'wTwins', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
-  { point: 'files', when: 'noMemo', mark: 'open', why: 'wNoMemo', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
-  { point: 'files', when: 'noTable', mark: 'open', why: 'wNoTable', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
+  { point: 'files', when: 'twice', mark: 'open', why: 'wTwice', from: WHOLE },
+  { point: 'files', when: 'twins', mark: 'open', why: 'wTwins', from: WHOLE },
+  { point: 'files', when: 'noMemo', mark: 'open', why: 'wNoMemo', from: WHOLE },
+  { point: 'files', when: 'noTable', mark: 'open', why: 'wNoTable', from: WHOLE },
   { point: 'files', when: 'some', mark: 'open', why: 'wSome', from: from(COUNTRIES, 'Our checker reads tables with rows of one size only.') },
   { point: 'files', when: 'damaged', mark: 'open', why: 'wDamaged', from: from('programs/fluxo/SOURCE.md', '`IMPRESS.DBF` has a broken third row since we got it. Our reader refuses that file.') },
-  { point: 'files', when: 'unread', mark: 'open', why: 'wUnread', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
-  { point: 'files', when: 'unchecked', mark: 'open', why: 'wUnchecked', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
-  { point: 'files', when: 'rest', mark: 'open', why: 'wRest', from: from(LEARNER, 'It does not check indexes, counters and other files of the program. It lists them.') },
-  { point: 'files', when: 'other', mark: 'looked', why: 'wLayout', from: from(LEARNER, 'It does not make up the layout of a file that is not dBase.') },
+  { point: 'files', when: 'unread', mark: 'open', why: 'wUnread', from: WHOLE },
+  { point: 'files', when: 'unchecked', mark: 'open', why: 'wUnchecked', from: WHOLE },
+  { point: 'files', when: 'rest', mark: 'open', why: 'wRest', from: WHOLE },
+  { point: 'files', when: 'other', mark: 'looked', why: 'wLayout', from: from('programs/dhpos/SOURCE.md', '`map.json` holds the layout, and each column was proved by typing.') },
 
   { point: 'keys', when: 'some', mark: 'looked', why: 'wKeys', from: from('docs/spikes/2d.md', 'read the keys and answers from the screen') },
-  { point: 'keys', when: 'none', mark: 'open', why: 'wNoKeys', from: from(LEARNER, 'the keys that show a saved record') },
+  { point: 'keys', when: 'none', mark: 'open', why: 'wNoKeys', from: from('docs/spikes/2d.md', 'read the keys and answers from the screen') },
   { point: 'keys', when: 'odd', mark: 'open', why: 'wOddLetters', from: WONT('letters we have not proven') },
 
   { point: 'system', when: 'dos', mark: 'looked', why: 'wDos', from: from(TYPING, 'The text came out right in four programs') },
   { point: 'system', when: 'windows', mark: 'stops', why: 'wWindows', from: WONT('pictures instead of text') },
   { point: 'system', when: 'maybeWindows', mark: 'open', why: 'wMaybeWindows', from: WONT('pictures instead of text') },
-  { point: 'system', when: 'unread', mark: 'open', why: 'wUnread', from: from(LEARNER, 'How the program starts, and its letter table.') },
-  { point: 'system', when: 'none', mark: 'looked', why: 'wNoProgram', from: from(LEARNER, 'How the program starts, and its letter table.') },
-  { point: 'system', when: 'pick', mark: 'open', why: 'wPick', from: from(LEARNER, 'How the program starts, and its letter table.') },
-  { point: 'system', when: 'com', mark: 'open', why: 'wCom', from: from(LEARNER, 'How the program starts, and its letter table.') },
-  { point: 'system', when: 'tail', mark: 'open', why: 'wTail', from: from(LEARNER, 'How the program starts, and its letter table.') },
-  { point: 'system', when: 'broken', mark: 'open', why: 'wBroken', from: from(LEARNER, 'How the program starts, and its letter table.') },
-  { point: 'system', when: 'unchecked', mark: 'open', why: 'wUnchecked', from: from(LEARNER, 'How the program starts, and its letter table.') },
+  { point: 'system', when: 'unread', mark: 'open', why: 'wUnread', from: START },
+  { point: 'system', when: 'none', mark: 'looked', why: 'wNoProgram', from: START },
+  { point: 'system', when: 'pick', mark: 'open', why: 'wPick', from: START },
+  { point: 'system', when: 'com', mark: 'open', why: 'wCom', from: START },
+  { point: 'system', when: 'tail', mark: 'open', why: 'wTail', from: START },
+  { point: 'system', when: 'broken', mark: 'open', why: 'wBroken', from: START },
+  { point: 'system', when: 'unchecked', mark: 'open', why: 'wUnchecked', from: START },
   { point: 'system', when: 'packed', mark: 'open', why: 'wPacked', from: WONT('A start-up doctor names known failures in plain words') },
 
   { point: 'error200', when: 'seen', mark: 'open', why: 'wError', from: from(MACHINE, 'cpu_cycles = 20000') },
 
-  { point: 'memory', when: 'fits', mark: 'looked', why: 'wFits', from: from('programs/dhpos/manifest.json', '"command": "POS.EXE"') },
-  { point: 'memory', when: 'more', mark: 'open', why: 'wMore', from: from('programs/dhpos/manifest.json', '"command": "POS.EXE"') },
+  { point: 'memory', when: 'fits', mark: 'looked', why: 'wFits', from: START },
+  { point: 'memory', when: 'more', mark: 'open', why: 'wMore', from: START },
   { point: 'memory', when: 'tooMuch', mark: 'stops', why: 'wTooMuch', from: from(PRINTING, 'It takes 16,880 bytes of DOS memory.') },
   { point: 'memory', when: 'above', mark: 'open', why: 'wAbove', from: from('docs/spikes/2d.md', 'all four are dBase programs with text screens') },
   { point: 'memory', when: 'unchecked', mark: 'open', why: 'wUnchecked', from: from('docs/spikes/2d.md', 'all four are dBase programs with text screens') },

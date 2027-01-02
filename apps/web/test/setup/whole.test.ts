@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Finding } from '../../src/extras/fit/verdict';
 import { lineOf, weigh } from '../../src/extras/fit/verdict';
-import type { Files, Rules } from '../../src/learn/rules';
+import type { Files, Rules } from '../../src/setup/rules';
 import * as checker from '../../src/local/checker/web.js';
 import { about, examine } from '../../src/setup/doctor';
 import { readAll, walk, type Picked } from '../../src/setup/folder';

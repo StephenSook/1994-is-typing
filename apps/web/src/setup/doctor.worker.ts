@@ -1,8 +1,8 @@
 // Reads the person's files on their own computer. The only thing it fetches is our own reader, and that at once, before any file is there.
 import { readScreen } from '../extras/fit/screen';
 import type { Finding } from '../extras/fit/verdict';
-import type { Rules } from '../learn/rules';
-import pack from '../learn/rules/watch_bg.wasm.pack?url';
+import type { Rules } from './rules';
+import pack from './rules/watch_bg.wasm.pack?url';
 import startChecker, { decode, read_book } from '../local/checker/web.js';
 import checker from '../local/checker/web_bg.wasm.pack?url';
 import { examine, type Examined } from './doctor';

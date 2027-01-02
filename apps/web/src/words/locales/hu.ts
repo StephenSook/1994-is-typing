@@ -139,7 +139,6 @@ export default {
     windowProgram: "Régi program",
     windowLine: "Várólista",
     windowFiles: "A bolt fájljai",
-    windowLearn: "Program tanulása",
     windowProof: "Bizonyíték",
     howKnow: "Honnan tudja?",
     windowLimits: "Nem működik, ha",
