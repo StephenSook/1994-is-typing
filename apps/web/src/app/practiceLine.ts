@@ -46,6 +46,8 @@ const NOTHING = { stored: undefined, fate: undefined, question: undefined };
 
 /** Changes with each new book, so that the other tabs hear of it. */
 const BOOK = 'book';
+/** How many entries of the practice copy have no end yet. The page says so after it was loaded anew, when nothing of the copy runs: app/afterEntry.ts. */
+const WAITS = 'waits';
 const cannot = () => Promise.reject(Error('The practice copy cannot do this'));
 
 export async function openPracticeLine({ session, now, form: whole, newBook, take, onGone, onError = console.error, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
@@ -55,6 +57,12 @@ export async function openPracticeLine({ session, now, form: whole, newBook, tak
   // Another tab began a new book, or this one was asleep and heard nothing of it. Then the answers here are about a book that is gone.
   const look = () => { if (document.visibilityState === 'visible') void practice?.check(); };
   const heard = ({ key }: StorageEvent) => { if (key?.endsWith(`:${BOOK}`)) void practice?.check(); };
+  const count = () => {
+    // In every other state it is typed again, or a person is asked.
+    const ends = (id: string) => practice?.stored().has(id) || jobOf(now.get(), id)?.state === 'refused';
+    const waits = session.mine().filter((m) => !m.sample && m.noted !== 'there' && !ends(m.id)).length;
+    if (session.setting(WAITS) !== `${waits}`) session.keepSetting(WAITS, `${waits}`);
+  };
   const tricks = openTricks({ meddle: (id, hand) => practice?.meddle(id, hand), cut });
   /** The list of this phone is short. An entry that a question is about must not fall out of it, or nobody could see the question. */
   const onTheList = (from: Practice) => {
@@ -73,6 +81,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, tak
         const page = receive(now.get().page ?? { ...initial(event.shopId), local: (job) => fits(job, { ...told(now.get()), mode: 'practice' }) }, event, performance.now());
         if (practice) onTheList(practice);
         now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && known(practice, now)) });
+        if (practice && (event.t === 'snapshot' || event.t === 'job')) count();
         tricks.hears(event);
       },
     });
@@ -99,6 +108,8 @@ export async function openPracticeLine({ session, now, form: whole, newBook, tak
   async function send(entry: Mine, looked = false): Promise<boolean> {
     // The example of the page goes in by itself. A trick is only for what the visitor sends.
     if (!entry.sample) tricks.sends(entry.id);
+    // Before the copy has it, because the page can go away at any moment.
+    count();
     try {
       const { problem } = await book.save(entry.send, entry.id, looked);
       // The page checks the same rules before. This is the second wall, and it says no without typing.
@@ -129,6 +140,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, tak
   // A question can be there from the start.
   onTheList(book);
   now.set({ practice: 'open', shop: true, shopId: book.shopId, ...known(book, now) });
+  count();
   // Written while it was still starting, or when the page was closed too early. They get into the line in this order, before anything that comes later.
   // Nobody waits for them here: while the first one is typed, the page needs this line for the plug and for going away.
   for (const entry of session.waiting()) {
@@ -138,7 +150,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, tak
     });
   }
   return {
-    send: async (entry) => { await send(entry, entry.noted === 'missing'); }, ask, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
+    send: async (entry) => { await send(entry, entry.noted === 'missing'); }, ask, look: () => { count(); return book.look(); }, close() { stopLooking(); book.close(); }, files: book.files,
     cut, tricks: tricks.face, choose,
     takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot,
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,

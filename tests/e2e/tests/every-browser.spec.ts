@@ -95,6 +95,8 @@ test('the power strip cuts the real program in this browser, and the entry is ty
   // The reload can be faster than the answer of `whileTyping`. The load event is what shows that it came.
   const gone = (error: Error) => { if (!error.message.includes('Execution context was destroyed')) throw error; };
   await Promise.all([page.waitForEvent('load'), whileTyping(page, 'reload').catch(gone)]);
+  // The page says so before anything of the copy is loaded.
+  await expect(page.locator('.ph-note')).toContainText('1 waiting on this phone');
   await shop.button(/^Start practice/).click();
   await expect(shop.answer).toContainText('Could not tell', { timeout: 40000 });
   await shop.button('Try again').click();

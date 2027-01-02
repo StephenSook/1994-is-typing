@@ -2,7 +2,9 @@
 import type { PhoneModel } from '../../app/usePhone';
 import type { Said } from '../../words/use';
 import { shownAs } from '../../app/dates';
+import { isEmpty } from '../../app/entry';
 import { whyNone } from '../../desk/whatNow';
+import { practiceSize } from '../../local';
 import { lineNote, type Noted } from './Note';
 
 export function askNote(model: PhoneModel, t: Said['t']): Noted | undefined {
@@ -16,5 +18,12 @@ export function askNote(model: PhoneModel, t: Said['t']): Noted | undefined {
   // The person took what the shop has, so there are no two values any more.
   const same = ask.same && !Object.keys(checks).length;
   if (draft.clash && !same) return { kind: 'warn', title: t('conflict'), both: form.fields.filter((f) => draft.clash!.includes(f.key)).map(({ key, label, box }) => ({ key, label, theirs: shownAs({ values: draft.row!.values, orders: box.date && { [key]: box.date.order } }, key, reader), mine: draft.values[key] })) };
-  return same ? { kind: 'plain', title: t('noChange') } : undefined;
+  if (same) return { kind: 'plain', title: t('noChange') };
+  // After the page was loaded anew nothing of the practice copy runs, and only a tap starts it. Until then its entries would be forgotten.
+  const quiet = isEmpty(draft) && !now.waiting && !now.phone.offline && !['closed', 'ended', 'old'].includes(now.link);
+  return model.practiceWaits && quiet ? {
+    kind: 'plain', title: t('waiting_on_phone', { count: model.practiceWaits }), more: t('practiceCopy'),
+    // Without a computer the old screen offers the same button.
+    ...(now.link === 'open' && { act: { label: t('buttonPractice', { count: practiceSize }), run: () => model.practise() } }),
+  } : undefined;
 }

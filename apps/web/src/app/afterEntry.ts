@@ -9,6 +9,14 @@ import type { Refused } from './preview';
 import { jobOf, practising, type Line, type Now, type NowStore } from './now';
 import { mayBeIn } from './twice';
 
+/** The list of the practice copy, which is not open. Made once, because the page looks at it each time it is drawn. */
+const copies = new WeakMap<Session, Session>();
+function copyOf(session: Session) {
+  const copy = copies.get(session) ?? session.practice();
+  copies.set(session, copy);
+  return copy;
+}
+
 /** What a search found, with the shop it is in, the version that its book had before, and when the values of the shop went last. */
 export interface Found { shopId: string; gone: number; rows: readonly RecordRow[]; at?: number }
 
@@ -42,6 +50,8 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
   /** The answer of a moment ago can have said it, so it is read where that is written down. An undo takes nothing back twice: its preview is over then. */
   const forgotten = () => entry?.kind !== 'undo' && !!session.mine().find((e) => e.id === entry?.id)?.gone;
   return {
+    /** So many entries wait in the practice copy, and nothing of it runs. Only its own tap starts it. */
+    practiceWaits: practising(now) ? 0 : Number(copyOf(session).setting('waits')) || 0,
     /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
     intoPractice(newBook?: boolean) {
       if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ ...originOf(entry), ...(ended ? { values: entry.values, orders: entry.orders, unsure: [], from: entry.id } : draftOf(entry)) });
