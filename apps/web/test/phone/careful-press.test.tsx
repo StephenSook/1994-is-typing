@@ -85,6 +85,13 @@ it('busy twice in a row, and a tap in the second time: the button is still quiet
   pass(300); blocked(1000); pass(8); blocked(600); pass(0); tap(b);
   expect(said).not.toHaveBeenCalled();
 });
+it('a long busy time at the very end: the timer comes first, and the tap that waited has the time at which the page heard of it', () => {
+  const { b, said, to } = page(); pass(1100); to('q2');
+  pass(1000); blocked(600); pass(0); tap(b);
+  expect(said).not.toHaveBeenCalled();
+  pass(100); tap(b, 2);
+  expect(said.mock.calls).toEqual([['q2']]);
+});
 it('a short busy time at the very end: a tap from before the button was ready does not count, also when the page hears of it after that', () => {
   const { b, said, to } = page(); pass(1100); to('q2');
   pass(1000); const at = now + 20; blocked(80); pass(0);
@@ -120,7 +127,7 @@ it('the first of the two came too early and the second in time: only the second 
 });
 it('the page was busy, and is drawn again for another reason before the tap that waited: the button is not ready by that', () => {
   const { b, said, to, draw } = page(); pass(1100); to('q2');
-  blocked(1300); draw(); // a message of the line comes first
+  pass(300); blocked(1300); draw(); // a message of the line comes first
   tap(b);
   expect(said).not.toHaveBeenCalled();
   pass(1100); tap(b, 2);
