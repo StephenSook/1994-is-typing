@@ -70,6 +70,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
   let quiet = false; // the other tab meets nothing new
   let open = new Set<string>(); // the questions that were kept, and those that a person answered
   const answered = new Set<string>();
+  const under = new Map<string, Change[][]>(); // the answers to a question that are on their way, each with the work of the desk that it gives up
   const slept = new Set<typeof tab>(); // tabs whose book was taken over. What they meet from then on is nobody's
   const lost = new Set<typeof tab>(); // the same, from the moment the other tab had the book
   const claims = new Set<string>(); // what such a tab called saved after that
@@ -272,7 +273,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
       const at = t ?? tab; // a reload changes it meanwhile
       const on = at?.page?.power === 'on' && at.practice;
       const active = [...(at?.page?.jobs.values() ?? [])].some((j) => ['waiting', 'typing', 'checking'].includes(j.state));
-      calm = on && !closing && (t || !writing) && (!active || question(at)) ? calm + 1 : 0;
+      calm = on && (t || (!closing && !writing)) && (!active || question(at)) ? calm + 1 : 0;
     }
     return calm >= 4;
   }
@@ -356,12 +357,20 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           const goes = found ? [] : changes.filter((c) => !c.given && shown.files && c.there(shown.files));
           for (const c of goes) c.given = 'choice';
           answered.add(shown.number);
+          under.set(shown.number, [...under.get(shown.number) ?? [], goes]);
           const answer = practice.choose(found ? 'found' : 'last', shown.number, asked[ONE] ? [{ id: ONE, values: ANA }] : []); // the phone still has what it sent
           await meet('answer').catch(() => undefined);
           // A book that another tab made old meanwhile cannot be taken any more.
           const no = await answer.then(() => undefined, (error: unknown) => error);
+          const others = under.get(shown.number)!.filter((g) => g !== goes);
+          under.set(shown.number, others);
           // The storage failed, so nothing was decided, and the same question still stands there.
-          if (no instanceof KeepError && question()?.number === shown.number) { answered.delete(shown.number); for (const c of goes) c.given = undefined; return; }
+          // With a second answer behind it, that one decides, and what both give up goes with it.
+          if (no instanceof KeepError && question()?.number === shown.number) {
+            if (others.length) others[0]!.push(...goes);
+            else { answered.delete(shown.number); for (const c of goes) c.given = undefined; }
+            return;
+          }
           if (no && !String(no).includes('cannot go on')) throw no;
           if (!twice) return;
           // The second tap comes 200 ms later, whatever stands in that place by then.

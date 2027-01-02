@@ -84,6 +84,16 @@ function orders(seed: number): [Happens[], Tap[]] {
     [...(plugs ? ['cut', 'cut'] as Tap[] : []), ...Array.from({ length: plugs ? 3 : 5 }, (): Tap => (any(3) ? TAPS[any(TAPS.length)]! : [BOTH[any(BOTH.length)]!, BOTH[any(BOTH.length)]!])), 'found', 'again'],
   ];
 }
+/** Two orders in which this judge was wrong, not the copy. 30400: a look at the other tab waited for this one, which was still opening and waited for that look.
+ *  30613: two answers at once, the first one failed, and the judge then forgot that the second one was on its way. */
+const JUDGE: [number, Happens[]][] = [
+  [30400, []], [30400, [{ at: 'open 2', does: 'taken', nth: 2 }, { at: 'answer', does: 'taken' }]],
+  [30613, []], [30613, [{ at: 'before put', does: 'taken' }]],
+];
+it.each(JUDGE)('order %i, with %j', async (seed, more) => {
+  const [happens, taps] = orders(seed);
+  expect(await play(checker, [...happens, ...more], taps)).toEqual([]);
+});
 const FROM = Number(process.env.MODEL_FROM ?? 1);
 const MANY = Number(process.env.MODEL_ORDERS ?? 200);
 it(`${MANY} random orders`, async () => {
