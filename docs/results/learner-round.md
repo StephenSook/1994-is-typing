@@ -41,7 +41,7 @@ All of these, and the learner decides it, not we:
 
 ## What counts as usable with the cloud typist
 
-`learn/ready.py` runs once for each learned map, with the driver of commit 56cb0092. The learner picks one box for a free text. The driver types two records into fresh copies: one begins with AA in this box, one with ZZ. A form without such a box is "not proven". Where the two stand in the order of the program is not looked at. Both must be in the files, and both must be found again after a new start. Everything else counts as not usable.
+`learn/ready.py` runs once for each learned map, with the driver of commit 56cb0092. The learner picks one box for a free text: the box that names the record, or else the first one in the form. The driver types two records into fresh copies: one begins with AA in this box, one with ZZ. A form without such a box is "not proven". Where the two stand in the order of the program is not looked at. Both must be in the files, and both must be found again after a new start. Everything else counts as not usable.
 
 The way to a record in `alankar` needs one word of the shop. The map leaves that place open. So the table says "yes, after a text was given" when the two records pass with that word, and never only "yes".
 

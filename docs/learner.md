@@ -65,9 +65,9 @@ Why four programs are not learned:
 - `signa`: no column is proven for the boxes `societa` and `anno`.
 - `chessclub`: the record is in the file, but after a new start no screen showed all its values in the places of the form.
 
-"Cloud typist" is the driver of commit 56cb0092 with the two records of `ready.py`:
+"Cloud typist" is the driver of commit 56cb0092 with the two records of `ready.py`. We ran this check with the later commit 8e68e3f8, on the same four maps:
 
-- `alankar` needs one word of the shop on the way to a record. An AI agent gave it. AA and ZZ stood in its first box for a free text, `Department`, and not in the name.
+- `alankar` needs one word of the shop on the way to a record. An AI agent gave it. AA and ZZ stood in the name, and the way to the record looks for that name.
 - `own-club`: the driver refuses, because one key of the map would go in without a look at the screen.
 - `own-boats`: the driver stops at a help line that the map does not know.
 
