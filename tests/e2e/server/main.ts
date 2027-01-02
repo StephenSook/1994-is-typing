@@ -78,6 +78,7 @@ function control(name: string, { set, act, rev, key }: { set?: Partial<World['ru
   if (act === 'drop') world.dropPages();
   if (act === 'restore') world.restoreAway(rev!);
   if (act === 'late') world.late();
+  if (act === 'lose') world.lose();
   if (act === 'change') world.changeRecord(key!);
   const invitation = act === 'invite' ? world.invite() : undefined;
   if (act === 'pause' || act === 'go') world.pause(act === 'pause');

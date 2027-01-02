@@ -335,3 +335,39 @@ it.each([401, 403, 410, 'other rights'])('the answer to a question from before t
   expect(w.lines).toBeGreaterThan(lines);
   expect([seen.has('saved'), seen.has('unsure')]).toEqual([false, false]);
 });
+
+it.each([['its first sending', 'add_job'], ['a question', 'read_job']])('the shop forgot an entry before the page ever heard of it, and it goes again by itself: the answer to %s from before that says "saved", and that is nothing about the new one', async (_, name) => {
+  const { w } = on;
+  await begin(w);
+  // The line names nothing, the sending gets no answer, and what the shop says of the saved entry takes a minute.
+  w.tab.socket!.mute = true;
+  if (name === 'read_job') w.plan.push({ name: 'add_job', lost: true });
+  w.plan.push({ name, ms: 60000 });
+  let once = true;
+  w.answer = (called, a) => {
+    if (called !== name || !a.data || !once) return a;
+    once = false;
+    const j = w.job((a.data as Wild).id)!;
+    for (let i = 0; i < 3; i++) w.step(w.shop, j, undefined, true);
+    return { ...a, data: { ...(a.data as Wild), state: j.state, stateVersion: j.v, queuePosition: undefined, receipt: j.receipt, rightsVersion: 2 } };
+  };
+  const id = (await w.save('ANN ONE'))!;
+  for (let i = 0; i < 60 && once; i++) await w.pass(250);
+  expect(once, 'the shop gave the answer that comes late').toBe(false);
+  w.shop.jobs.delete(id);
+  const from = w.log.length;
+  for (let i = 0; i < 200 && !w.job(id); i++) await w.pass(250);
+  expect(w.log.slice(from).some((l) => l.t === 'none'), 'the shop said that it has no such number').toBe(true);
+  await w.pass(1000);
+  expect([calls(w, 'add_job'), w.says(id).key, w.job(id)?.v]).toEqual([name === 'add_job' ? 1 : 2, 'waiting', 1]);
+  const old = () => w.log.slice(from).some((l) => (l.t === 'answer' ? l.job : l.t === 'msg' ? l.e : {}).stateVersion === 4);
+  expect(old(), 'not there yet').toBe(false);
+  expect(w.tab.now.get().page!.rights).toBe(1);
+  // What this person may see is true all the same.
+  w.shop.rights = 2;
+  expect(await keys(w, id, 50000)).toEqual(['waiting']);
+  expect([old(), w.tab.now.get().page!.rights, w.tab.now.get().page!.book.get(id)?.version]).toEqual([true, 2, 1]);
+  await w.run(id);
+  await w.pass(1000);
+  expect(w.says(id).key).toBe('saved');
+});
