@@ -58,11 +58,6 @@ const JOBS: Record<string, (page: Page, own: string) => Promise<void>> = {
     await expect(page.getByRole('alertdialog')).toBeHidden();
     expect(await holder(page)).toBe('Put it back');
   },
-  'Learn a program': async (page) => {
-    await tabTo(page, /^Nome/);
-    await page.keyboard.press('Enter');
-    await expect(page.locator(':focus')).toHaveAttribute('aria-pressed', 'true');
-  },
   'Proof': async (page, own) => {
     await expect(page.locator(own)).toContainText('SAMPLE, ANN');
     await expect(page.locator(own)).toContainText('This part types.');

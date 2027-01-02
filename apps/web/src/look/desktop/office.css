@@ -76,22 +76,8 @@
 .copies tr[data-picked] { background: var(--head); }
 .copies thead tr { border-bottom: 2px solid var(--ink); }
 
-/* Learn a program */
-.learn { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; padding: 14px; }
-.learn-map { display: block; width: 100%; aspect-ratio: 8 / 5; background: #000; direction: ltr; }
-.learn-map text { font: 400 2.2px 'Jersey 20', 'Jersey 20 near', monospace; fill: #a9adab; }
-.learn-map rect { fill: none; stroke: #fff; stroke-width: 0.3; }
-.learn-map g[data-on] rect { fill: #ffe23d; stroke: #ffe23d; }
-.learn-map g[data-on] text { fill: #ffe23d; }
-.learn-words p, .learn-words button { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.learn-words p { padding: 0 6px 4px; border-bottom: 2px solid var(--ink); }
-.learn-words button { width: 100%; min-height: 32px; padding: 2px 6px; align-items: center; border: 0; background: none; text-align: start; }
-.learn-words button span:first-child { color: var(--soft); }
-.learn-words button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
-.learn-words button[aria-pressed='true'] span { color: inherit; }
-@media (hover: hover) and (pointer: fine) { .learn-words button:hover { background: var(--ink); color: var(--paper); } .learn-words button:hover span { color: inherit; } }
 @media (pointer: coarse) {
-  .learn-words button, .copies label { min-height: 48px; }
+  .copies label { min-height: 48px; }
   .win-bar { height: 48px; }
   .win-close::before { inset: -17px; }
 }

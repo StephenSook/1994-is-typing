@@ -55,9 +55,6 @@ jobs:
           - { part: page 4 of 4, run: pnpm --filter e2e run e2e --project=e2e --shard=4/4 }
           - { part: slow computer, run: pnpm --filter e2e run e2e --project=alone --workers=1 }
           - { part: other browsers, run: pnpm --filter e2e run e2e --project=firefox --project=firefox-no-graphics --project=webkit }
-          - { part: learner in chromium, run: pnpm --filter e2e run e2e --project=learn-chromium --workers=1 }
-          - { part: learner in firefox, run: pnpm --filter e2e run e2e --project=learn-firefox --workers=1 }
-          - { part: learner in webkit, run: pnpm --filter e2e run e2e --project=learn-webkit --workers=1 }
           - { part: practice copy in chromium, run: ENGINES=chromium node apps/web/test/local/browser.mjs }
           - { part: practice copy in firefox, run: ENGINES=firefox node apps/web/test/local/browser.mjs }
           - { part: practice copy in webkit, run: ENGINES=webkit node apps/web/test/local/browser.mjs }
@@ -125,7 +122,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: ./spec/check.sh   # checks the hash of the checker before it runs
-      - name: The checker in the page and the finder are built from the source of this branch
+      - name: The checker and the readers in the page are built from the source of this branch
         run: python3 spikes/js-dos/build.py check && python3 crates/watch/pack.py check
   ios:
     runs-on: xcode-27

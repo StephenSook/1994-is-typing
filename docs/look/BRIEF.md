@@ -7,7 +7,7 @@ Everything a person sees or hears is our own code, art, words and sound. Fonts a
 ## Decisions (these win where part B differs)
 
 1. **The office computer is a full old-style desktop.** Menu bar, striped windows with hard shadows, drag, icons, Jersey 20 letters, start-up show, screen saver, power line, colour themes, sleep and wake with the camera pulling back to the room.
-2. **What the windows are for:** The old program (live), The line (jobs waiting), Shop files (history, download, restore), Learn a program, Proof, Will not work if..., Trash. The Trash joke is ours: it holds "Rewrite in the cloud, quote 2009.doc", and it always comes back.
+2. **What the windows are for:** The old program (live), The line (jobs waiting), Shop files (history, download, restore), Proof, Will not work if..., Trash. The Trash joke is ours: it holds "Rewrite in the cloud, quote 2009.doc", and it always comes back.
 3. **Themes change the desktop around the old program, never the program's own colours.** Its blue and red are the proof that it is real.
 4. **The phone is the opposite:** new, white, quiet, Instrument Sans, one button. That contrast is the story.
 5. **First view is the room at rest with both screens readable.** The start-up show plays inside the old computer while the real machine wakes, and it never hides a slow start or pretends to be ready.
@@ -32,7 +32,7 @@ What they settle, unless Stephen changes it:
 1. **First theme "Shop":** paper #fdfdfa, ink #12263f, desk #86b8b3 with #79ada8 dots, table head #e4efed. The desk colour comes from the old program's own blue-green, so the program looks at home.
 2. **Sizes that fit at 1440 x 900:** program window 640 x 400 inside, "The line" and "Shop files" beside it at 330 wide, phone column 352 wide on the right.
 3. **Title bars:** 22 px, striped only on the front window. Dots on the desk are soft (two close colours), so no ripples at browser zoom.
-4. **Icons:** our own 16 x 16 set: old program, line, files, learn, proof, trash, plug, and a cat that sleeps on the program window.
+4. **Icons:** our own 16 x 16 set: old program, line, files, proof, trash, plug, and a cat that sleeps on the program window.
 5. **"What just happened" window:** one plain sentence on what the machine did last, and one on what is next.
 
 Still open: the cat needs a better drawing, and the phone column has empty space below four boxes. Stephen picks in Task U0.

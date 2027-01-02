@@ -48,8 +48,8 @@ export function withPolicy(html: string, path = '/index.html', live: ReturnType<
     "default-src 'none'",
     ["script-src 'self' 'wasm-unsafe-eval'", ...inline].join(' '),
     "style-src 'self'",
-    // The room and the learner set sizes on individual elements.
-    main || path === '/learn/index.html' ? "style-src-attr 'unsafe-inline'" : "style-src-attr 'none'",
+    // The room sets sizes on individual elements.
+    main ? "style-src-attr 'unsafe-inline'" : "style-src-attr 'none'",
     "font-src 'self'",
     main ? "img-src 'self' data: blob:" : "img-src 'self'",
     "worker-src 'self'",

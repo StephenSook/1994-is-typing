@@ -3,10 +3,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { beforeAll, describe, expect, it } from 'vitest';
+import fresh from 'virtual:fresh-reader';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readScreen } from '../../src/extras/fit/screen';
 import { weigh } from '../../src/extras/fit/verdict';
-import type { Files } from '../../src/learn/rules';
+import type { Files, Rules } from '../../src/setup/rules';
 import * as checker from '../../src/local/checker/web.js';
 import { about, examine } from '../../src/setup/doctor';
 import { walk } from '../../src/setup/folder';
@@ -14,7 +15,7 @@ import { KNOWN } from '../../src/setup/known-lists';
 import { steadyRules } from '../../src/setup/readers';
 import { screen } from '../../src/setup/screens';
 import { UNOPENED } from '../../src/setup/shapes';
-import { change, crash, exe, fileOf, judge, readers, real, web } from './kit';
+import { brittle, change, crash, exe, fileOf, judge, readers, real, web } from './kit';
 
 beforeAll(async () => { await readers(); });
 const shut = (files: Files, name: string) => change(files, name, () => UNOPENED);
@@ -57,16 +58,24 @@ describe('on the way in', () => {
   });
 });
 
+it('the table that our reader once broke down over is read like any other', async () => {
+  const got = await judge([['S/A.EXE', exe()], ['S/CRASH.DBF', crash()]]);
+  expect(got.files).toEqual(['opened CRASH.DBF']);
+});
 describe('a table that makes our fast reader break down', () => {
-  const wasm = () => WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, 'src/learn/rules/watch_bg.wasm.pack')))));
+  const { Instance } = WebAssembly;
+  beforeAll(() => { brittle(WebAssembly); });
+  afterAll(() => { WebAssembly.Instance = Instance; });
+  const wasm = () => WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, 'src/setup/rules/watch_bg.wasm.pack')))));
   it('is named, and with a fresh reader all tables behind it are still read, and screens too', async () => {
     // With the one reader that we had before, the table after it is lost as well.
-    const old = await readers();
-    const ask = (rules: typeof old, b: Uint8Array) => { rules.keep('t', 'cp437', [['T.DBF', b]]); return rules.ask('columns', { folder: 't', file: 'T.DBF', row: 1, typed: [] }).columns.length; };
+    const old = fresh(await wasm());
+    const askOld = (b: Uint8Array) => { old.keep('t', JSON.stringify(['cp437', [['T.DBF', b.length]]]), b); return (JSON.parse(old.ask(JSON.stringify({ op: 'columns', folder: 't', file: 'T.DBF' }))) as { columns: unknown[] }).columns.length; };
+    const ask = (rules: Rules, b: Uint8Array) => { rules.keep('t', 'cp437', [['T.DBF', b]]); return rules.ask('columns', { folder: 't', file: 'T.DBF' }).columns.length; };
     const whole = fileOf(real('sccv'), 'CVBCLIEN.DBF');
-    expect(ask(old, whole)).toBeGreaterThan(5);
-    expect(() => ask(old, crash())).toThrow(WebAssembly.RuntimeError);
-    expect(() => ask(old, whole)).toThrow(WebAssembly.RuntimeError);
+    expect(askOld(whole)).toBeGreaterThan(5);
+    expect(() => askOld(crash())).toThrow(WebAssembly.RuntimeError);
+    expect(() => askOld(whole)).toThrow(WebAssembly.RuntimeError);
 
     const rules = steadyRules(await wasm());
     const files: Files = [...real('sccv'), ['SCCV/CRASH.DBF', crash()], ['SCCV/CRASH2.DBF', crash()]];

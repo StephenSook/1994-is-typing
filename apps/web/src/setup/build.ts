@@ -89,7 +89,7 @@ export function freshReader(): Plugin {
     resolveId: (id) => (id === READER ? `\0${READER}` : undefined),
     load(id) {
       if (id !== `\0${READER}`) return;
-      const file = resolve(import.meta.dirname, '../learn/rules/watch.js');
+      const file = resolve(import.meta.dirname, './rules/watch.js');
       this.addWatchFile(file);
       // Behind this line stands only the way that fetches the reader, and we bring it along.
       const [lines, rest] = readFileSync(file, 'utf8').split('\nlet __wbg_init_promise;');

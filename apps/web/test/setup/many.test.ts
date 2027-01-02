@@ -1,7 +1,7 @@
 // @vitest-environment node
 // One odd file must never take away the answer about the others, and a large folder must not take longer than the page waits.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Files } from '../../src/learn/rules';
+import type { Files } from '../../src/setup/rules';
 import { program } from '../../src/setup/shapes';
 import { bytes, exe, fileOf, found, judge, memo, readers, real } from './kit';
 

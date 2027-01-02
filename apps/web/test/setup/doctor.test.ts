@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readScreen } from '../../src/extras/fit/screen';
 import type { Finding } from '../../src/extras/fit/verdict';
-import type { Files, Rules } from '../../src/learn/rules';
+import type { Files, Rules } from '../../src/setup/rules';
 import { RUN, TOP } from '../../src/setup/doctor';
 import { screen } from '../../src/setup/screens';
 import { KINDS } from '../../src/setup/shapes';
@@ -196,7 +196,7 @@ describe('one saved screen', () => {
     const memory = new Uint8Array(4000).fill(0x1f);
     menu.forEach((c, i) => { memory[2 * i] = c; });
     // What a person sees, with the lines and corners of the old table as true signs.
-    const text = rules.ask('look', { frame: { rows: 25, cursor: [0, 0], cells: menu.toString('hex'), colours: '07'.repeat(2000) }, table: 'cp437' }).lines.join('\r\n');
+    const text = rules.ask('look', { frame: { rows: 25, cells: menu.toString('hex') }, table: 'cp437' }).lines.join('\r\n');
     expect(text).toMatch(/[\u2500-\u259f]/);
     const saved = new Uint8Array([0xfd, 0, 0xb8, 0, 0, 0xa0, 0x0f, ...memory]);
     const files = { old, memory, saved, utf8: new TextEncoder().encode(text), notepad: new Uint8Array([0xff, 0xfe, ...Buffer.from(text, 'utf16le')]) };

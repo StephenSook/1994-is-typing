@@ -1,7 +1,7 @@
 // Our fast reader. A file that makes it break down leaves it of no use: it still holds on to what it was doing. Then a fresh one takes its place,
 // out of the same module, so nothing is fetched because of a file, which could be seen from outside.
 import fresh from 'virtual:fresh-reader';
-import type { Files, Rules } from '../learn/rules';
+import type { Files, Rules } from './rules';
 
 export function steadyRules(wasm: WebAssembly.Module): Rules {
   let reader = fresh(wasm);

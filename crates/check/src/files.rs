@@ -16,9 +16,8 @@ pub fn changed(list: &[BookFile], before: &View, after: &View) -> Vec<String> {
     blind.filter(|f| before.data(&f.file) != after.data(&f.file)).map(|f| f.file.clone()).collect()
 }
 
-/// What a job may do to them. `real` is false for the learner, which tries a program out that nobody described: it may hear
-/// that a file changed for which the list has no ranges, and it has to name that file.
-pub fn check(i: &Input, list: &[BookFile], before: &View, after: &View, real: bool) -> Result<(), Reason> {
+/// What a job may do to them.
+pub fn check(i: &Input, list: &[BookFile], before: &View, after: &View) -> Result<(), Reason> {
     for f in list.iter().filter(|f| unread(f)) {
         let (was, now) = (before.data(&f.file), after.data(&f.file));
         // A file without a byte is there, and a missing one is not.
@@ -26,19 +25,18 @@ pub fn check(i: &Input, list: &[BookFile], before: &View, after: &View, real: bo
             return Err(reason("side", &f.file, A_SALE));
         }
         if f.frame.is_none() || was == now {
-            parts(i, f, before, after, real)?;
+            parts(i, f, before, after)?;
         } else if let Err(why) = page(i, f, before, after) {
             // The totals can be of a kind that we have never seen, like sales by card. Then they have to stay as they were.
-            parts(i, f, before, after, real).map_err(|_| why)?;
+            parts(i, f, before, after).map_err(|_| why)?;
         }
     }
     Ok(())
 }
 
 /// The old file with the new bytes in the ranges has to be the new file.
-fn parts(i: &Input, f: &BookFile, before: &View, after: &View, real: bool) -> Result<(), Reason> {
+fn parts(i: &Input, f: &BookFile, before: &View, after: &View) -> Result<(), Reason> {
     let (was, now) = (before.data(&f.file), after.data(&f.file));
-    let learned = !real && f.role != Role::Kept && f.ranges.is_empty() && now.len() >= was.len();
     let mut right = was.to_vec();
     for r in &f.ranges {
         let span = r.at..r.at.saturating_add(r.len);
@@ -53,7 +51,7 @@ fn parts(i: &Input, f: &BookFile, before: &View, after: &View, real: bool) -> Re
         }
         old.copy_from_slice(new);
     }
-    if right != now && !learned { Err(reason("side", &f.file, UNSEEN)) } else { Ok(()) }
+    if right != now { Err(reason("side", &f.file, UNSEEN)) } else { Ok(()) }
 }
 
 /// The program wrote the page anew as a whole. Everything but the ranges is as it always is, and the totals are the ones that
