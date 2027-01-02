@@ -1,0 +1,82 @@
+/* /by-hand: the card on the desk, and beside it the old screen or the phone. */
+@import '../../look/tokens.css';
+
+*, *::before, *::after { box-sizing: border-box; }
+[data-lamp='off'] { color-scheme: dark; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* The build shares the style of the first page with this one, and there the room is dark. */
+body:has(.vs) { margin: 0; height: auto; min-height: 100vh; background: var(--desk) radial-gradient(circle at 50% 50%, var(--desk-dot) 0 2px, transparent 2.5px) 0 0 / 20px 20px; color: var(--desk-ink); font: var(--weight-body) 1.0625rem/1.5 var(--font-phone); }
+.vs :is(h1, p, dl, dd) { margin: 0; }
+.vs :where(:is(a, button, input):not(.ph *)):focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.vs-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: 0 var(--s-4); min-height: 3rem; background: var(--bar); color: var(--bar-ink); border-bottom: 2px solid var(--line); }
+.vs-top a { display: inline-flex; align-items: center; min-height: 2.875rem; color: inherit; text-decoration: none; font: 400 1.5rem/1 var(--font-desk); }
+.vs-top small { color: var(--ink-soft); }
+.vs main { display: grid; gap: var(--s-4); max-width: 42rem; margin: 0 auto; padding: var(--s-5) var(--s-4) var(--s-7); }
+.vs main > * { min-width: 0; }
+.vs h1 { font: 400 clamp(2.25rem, 1.6rem + 3vw, 3.5rem)/0.95 var(--font-desk); text-wrap: balance; }
+.vs h1:focus { outline: 0; }
+.vs .vs-only-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.vs-intro { display: grid; gap: var(--s-3); }
+
+.vs-card, .vs-result { border: 2px solid var(--line); background: var(--paper); color: var(--ink); box-shadow: var(--hard-shadow) var(--hard-shadow) 0 var(--shadow); }
+.vs-card { padding: var(--s-3) var(--s-4) var(--s-4); }
+.vs-card p { padding-bottom: var(--s-2); color: var(--ink-soft); font-size: var(--size-label); }
+.vs-card dl { display: grid; gap: var(--s-1); }
+.vs-card dl div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--s-2); }
+.vs-card dt { color: var(--ink-soft); }
+.vs-card dd { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+
+.vs-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
+.vs-trouble { flex-basis: 100%; }
+.vs :where(button:not(.ph *)) { min-height: 3rem; padding: 0 var(--s-4); border: 2px solid var(--line); background: var(--paper); color: var(--ink); font: var(--weight-strong) 1rem/1.25 var(--font-phone); cursor: pointer; touch-action: manipulation; }
+.vs :where(button:not(.ph *)):active { transform: translate(1px, 1px); }
+.vs :where(button:not(.ph *)):disabled { opacity: 0.55; cursor: default; }
+.vs .vs-main { min-width: 10rem; background: var(--pick); color: var(--pick-ink); }
+
+.vs-side { display: grid; gap: var(--s-3); align-content: start; }
+.vs-guide { min-height: 3.25rem; padding: var(--s-2) var(--s-3); background: #ffe23d; color: #15181a; font: 400 1.5rem/1.25 var(--font-desk); overflow-wrap: anywhere; }
+.vs-say { position: sticky; top: 0; z-index: 2; display: grid; }
+.vs-goal { min-height: 3.25rem; padding: var(--s-2) var(--s-3); border: 2px solid var(--line); background: var(--paper); color: var(--ink); font: 400 1.5rem/1.25 var(--font-desk); }
+.vs-say .vs-quiet { border-top: 0; }
+.vs-say .vs-guide + .vs-quiet { border-top: 2px solid var(--line); }
+.vs-say [aria-disabled='true'] { color: var(--ink-soft); cursor: default; }
+.vs-knew { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-5); margin: 0; padding: 0; border: 0; }
+.vs-knew label { display: flex; align-items: center; gap: var(--s-2); min-height: 2.875rem; }
+.vs-how summary { min-height: 2.875rem; padding: var(--s-2) 0; cursor: pointer; }
+.vs-how summary:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.vs-how p + p { padding-top: var(--s-2); }
+.vs-glass { overflow: hidden; background: var(--crt-black); }
+.vs-glass .old { place-items: center start; }
+.vs-keys { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.vs-keys input { flex: 1 1 9rem; min-width: 0; min-height: 3rem; padding: 0 var(--s-3); border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--ink); font: inherit; }
+.vs-keys input::placeholder { color: var(--ink-soft); opacity: 1; }
+.vs-count { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.vs-count dl { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-5); }
+.vs-count dl div { display: flex; align-items: baseline; gap: var(--s-2); }
+.vs-count dd { min-width: 2ch; font: 400 1.75rem/1 var(--font-desk); font-variant-numeric: tabular-nums; }
+.vs-count dt { font-size: var(--size-label); }
+
+/* The phone is the same as on the first page. What would fill the form without a key is not part of this. */
+.vs-phone { border: 2px solid var(--line); box-shadow: var(--hard-shadow) var(--hard-shadow) 0 var(--shadow); }
+.vs-phone .ph { height: auto; }
+.vs-phone :is(.ph-head .ph-quiet, .extras, .last) { display: none; }
+
+.vs-result { padding: var(--s-4); display: grid; gap: var(--s-3); }
+.vs-result table { width: 100%; border-collapse: collapse; }
+.vs-result :is(th, td) { padding: var(--s-2) 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: baseline; }
+.vs-result :is(td, thead th) { padding-inline-start: var(--s-3); text-align: end; }
+.vs-result td { font: 400 1.75rem/1 var(--font-desk); font-variant-numeric: tabular-nums; }
+.vs-result th { font-weight: var(--weight-body); }
+.vs-result thead th { font-weight: var(--weight-strong); }
+
+@media (max-width: 43.74rem) { .vs-keys input { flex-basis: 100%; } .vs-keys button { flex: 1; } }
+@media (max-width: 69.99rem) {
+  .vs main:is([data-at='hand'], [data-at='form']) { padding-top: var(--s-3); }
+  .vs main:is([data-at='hand'], [data-at='form']) .vs-card dl { gap: 0; line-height: 1.35; }
+}
+@media (min-width: 70rem) {
+  .vs main:is([data-at='hand'], [data-at='form']) { max-width: none; grid-template-columns: minmax(18rem, 24rem) auto; justify-content: center; align-items: start; gap: var(--s-5); }
+  .vs-side { width: 640px; }
+  .vs-phone { width: 25rem; }
+}
+@media (min-width: 97.5rem) { .vs-side { width: 960px; } }

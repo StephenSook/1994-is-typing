@@ -24,7 +24,7 @@ export async function get(url: string, silent = SILENT): Promise<Uint8Array<Arra
   } finally { clearTimeout(timer!); }
 }
 /** We pack the big files ourselves, because not every host packs WebAssembly. A host that unpacks them on the way is fine too. */
-async function unpacked(url: string): Promise<Uint8Array<ArrayBuffer>> {
+export async function unpacked(url: string): Promise<Uint8Array<ArrayBuffer>> {
   const raw = await get(url);
   if (raw[0] !== 0x1f || raw[1] !== 0x8b) return raw;
   return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

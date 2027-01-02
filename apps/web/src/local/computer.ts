@@ -1,17 +1,21 @@
 // The page's side of one old computer. Each one is used for one job and then thrown away, so nothing of a failed try is left.
 import type { MachineDays } from './checker';
-import { Stop, type Plan, type Shown } from './driver';
+import { Stop, type Frame, type Plan, type Shown } from './driver';
 import type { Answer, Ask, Files, Start } from './pc.worker';
 
 export interface Seen {
   frame(f: Extract<Answer, { t: 'frame' }>): void;
   tell(step: Extract<Answer, { t: 'tell' }>['step']): void;
+  /** The screen right before a key of `press` went in. Once for each key, in their order. */
+  pressed?(at: Frame): void;
 }
 export interface Computer {
   start(files: Files, today: Date): Promise<void>;
   type(plan: Plan): Promise<void>;
   /** Nothing when the program says that it has no such customer. */
   open(plan: Plan): Promise<Shown | undefined>;
+  /** One key of a person, as the old keyboard sends it. Only the page where a person types by hand uses it. */
+  press?(letter: number, scan: number): void;
   files(): Promise<Files>;
   /** The disk as it is, and the computer is off in the same moment. */
   last(): Promise<Files>;
@@ -52,6 +56,7 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
       const answer = e.data;
       if (answer.t === 'frame') on?.frame(answer);
       else if (answer.t === 'tell') on?.tell(answer.step);
+      else if (answer.t === 'pressed') on?.pressed?.(answer.at);
       else if (answer.t === 'done') settle()?.done(answer.result);
       else if (answer.t === 'stop') settle()?.fail(answer.how === 'broken' ? new Error(answer.reason) : new Stop(answer.how, answer.reason));
     };
@@ -78,6 +83,7 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
     },
     type: (plan) => own(seen, { op: 'type', plan }),
     open: (plan) => own(seen, { op: 'open', plan }),
+    press: (letter, scan) => { if (on === seen) worker?.postMessage({ op: 'press', letter, scan } satisfies Ask); },
     files: () => own(seen, { op: 'files' }),
     last: async () => { const files = await own<Files>(seen, { op: 'last' }); if (on === seen) on = undefined; return files; },
     async days() {
