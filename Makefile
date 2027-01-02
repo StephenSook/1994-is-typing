@@ -57,3 +57,7 @@ prove:
 	pnpm --filter e2e exec playwright install chromium
 	pnpm exec vitest run bench/twin
 	pnpm exec node bench/twin/run.mjs
+# The table of the cards that a person typed by hand, from the kept runs. New ones: make by-hand FILES="a.json b.json"
+.PHONY: by-hand
+by-hand:
+	pnpm exec node bench/twin/person.mjs $(FILES)
