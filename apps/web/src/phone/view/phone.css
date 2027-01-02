@@ -246,8 +246,9 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
   .answer[data-key='saved'] .answer-title { text-wrap: auto; }
 }
 
-/* Preserve the focused row as the scroll anchor when adjacent rows reflow. */
-[data-layout='phone'] .ph { scroll-snap-type: y proximity; }
+/* Follow a row that reflows in the short form. With More open the reader
+   must be able to scroll past a focused field to the tools and Save. */
+[data-layout='phone'] .ph:has(.ph-more[aria-expanded='false']) { scroll-snap-type: y proximity; }
 .ph .row-value:focus { scroll-snap-align: start; }
 /* Two lines of label fit the existing 56px row even beside a short form. */
 @container phone (width >= 30rem) and (height <= 16rem) {
@@ -284,7 +285,7 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 @container phone (width >= 30rem) {
   .answer[data-key='saved'] { --undo: 0px; }
 }
-.answer:has(.pending-tick)::after { content: ''; height: calc(var(--actions) + var(--undo)); }
+.answer:has(.pending-tick) .ph-main { margin-top: 50px; margin-bottom: var(--undo); }
 @media (min-width: 20em) and (min-height: 45em) {
   @container phone (18rem <= width < 30rem) {
     .answer[data-key='saved'] .answer-say { scroll-margin-bottom: calc(14px + var(--actions) + var(--undo) + 20px); }

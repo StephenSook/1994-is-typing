@@ -17,7 +17,7 @@ export function Extras({ phone, onLanguage }: Props) {
     <button type="button" className="tool" aria-expanded={open === name} onClick={() => setOpen(open === name ? undefined : name)}>{label}</button>
   );
   return (
-    <div className="extras">
+    <div className="extras" ref={showTools}>
       {tool('paste', t('buttonPaste'))}
       {open === 'paste' && <Paste phone={phone} />}
       {!phone.practising && tool('find', t('find'))}
@@ -30,6 +30,16 @@ export function Extras({ phone, onLanguage }: Props) {
       </label>
     </div>
   );
+}
+
+// Opening More should expose the tools and Save together when they fit.
+// Only scroll the inner form, and keep the button that opened it in sight.
+function showTools(tools: HTMLDivElement | null) {
+  const form = tools?.closest('form');
+  const more = form?.querySelector<HTMLElement>('.ph-more:focus');
+  if (form && more && form.scrollHeight - more.offsetTop <= form.clientHeight) {
+    form.scrollTop = form.scrollHeight;
+  }
 }
 
 const ownName = (lang: Language) => {

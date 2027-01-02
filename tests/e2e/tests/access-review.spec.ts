@@ -30,7 +30,8 @@ test('320 double size receipt values below labels', async ({ page, shop }) => {
   await page.goto('/');
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await page.locator('.checks-open').click();
-  const first = page.locator('.cards li').first();
+  // The shop assigns its own number before the first box sent by the phone.
+  const first = page.locator('.cards li').filter({ has: page.getByText('Name', { exact: true }) });
   await expect(first.locator('dt')).toHaveText(['Phone sent', 'Old screen shows', 'File holds']);
   await expect(first.locator('dd')).toHaveText(['SAMPLE, MARIA', 'SAMPLE, MARIA', 'SAMPLE, MARIA']);
   const values = page.locator('.cards dd');

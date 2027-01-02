@@ -65,8 +65,10 @@ export function PhoneView({ phone, onLanguage }: Props) {
   useEffect(() => {
     const form = page.current!;
     const view = window.visualViewport;
-    const show = () => {
-      const field = form.querySelector<HTMLElement>('input:focus, textarea:focus, select:focus');
+    const show = (event: Event) => {
+      // Tab can reach Save while the keyboard is still open. Never follow a button on resize.
+      const field = form.querySelector<HTMLElement>('input:focus, textarea:focus, select:focus' +
+        (event.type === 'focusin' && view && view.height < innerHeight ? ',[type=submit]:focus' : ''));
       if (!field) return;
       field.scrollIntoView?.({ block: 'nearest' });
       if (!view) return;
@@ -91,7 +93,10 @@ export function PhoneView({ phone, onLanguage }: Props) {
     if (seen.current === moves) return;
     seen.current = moves;
     page.current?.querySelector<HTMLElement>(entry ? '.ph-foot' : '.ph-head h2')?.focus({ preventScroll: true });
-    if (!entry) page.current?.scrollTo?.({ top: 0 });
+    if (!entry) {
+      page.current?.scrollTo?.({ top: 0 });
+      document.documentElement.scrollTop = 0;
+    }
   }, [moves, entry]);
 
   const [compact, setCompact] = useState(false);

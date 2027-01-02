@@ -111,6 +111,6 @@ body { background: #fff; color: #1c1e1b; }
 [data-layout='phone']:has(.ph-foot:first-child) .strip:not(:has(.old-card, .old-keys)) { display: none; }
 [data-layout='phone'] > .phone-slot { grid-row: 3; }
 
-/* As the sent rows replace the form, the browser must not follow the room
+/* As a notice or answer changes height, the browser must not follow the room
    below them. That scroll would look like a deliberate move by the reader. */
-html:has(.ph .answer), .ph:has(.answer) { overflow-anchor: none; }
+html:has(.ph), .ph { overflow-anchor: none; }
