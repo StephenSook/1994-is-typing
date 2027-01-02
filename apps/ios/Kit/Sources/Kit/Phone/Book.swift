@@ -394,12 +394,13 @@ public struct Book: Sendable, Equatable {
   }
   /// The answer to something from before the shop said that it has no such number. It says nothing about the state and proves nothing. But the
   /// shop once had the entry, so as long as it has not taken it again, the entry is a forgotten one and the person is asked (rule 18).
-  /// The shop can have taken that one after it said so. So it is asked once more how it stands.
+  /// The shop can have taken that one after it said so. So each such answer after a "no such number" is a reason for one question.
   public mutating func had(_ id: String, _ time: TimeInterval, _ date: Date) {
-    guard all[id, default: One(asked: time)].facts.version == 0, all[id]?.facts.gone != true else { return }
-    all[id, default: One(asked: time)].facts.gone = true
-    all[id]!.facts.at = date
-    all[id]!.unnamed = true
+    var one = all[id] ?? One(asked: time)
+    guard one.facts.version == 0 else { return }
+    if !one.facts.gone { (one.facts.gone, one.facts.at) = (true, date) }
+    one.unnamed = true
+    all[id] = one
   }
   private mutating func dropCalls(_ id: String) { for n in calls.keys where calls[n]!.id == id { calls[n] = nil } }
   /// Gives up every question whose time is over, and names their entries.

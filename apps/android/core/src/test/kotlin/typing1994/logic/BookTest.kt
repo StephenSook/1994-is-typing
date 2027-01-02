@@ -288,6 +288,8 @@ class BookTest : TwoShops() {
             assertNull("one question", desk.next("a").id)
             desk.book.had("a", desk.now, desk.now)
             assertEquals("the shop has it again, so nothing changes", !there, desk.book.facts("a")?.gone)
+            assertEquals("one more for the next old answer", if (there) null else "a", desk.next("a").id)
+            if (!there) desk.asked("a", null)
             assertNull(desk.next("a").id)
         }
     }

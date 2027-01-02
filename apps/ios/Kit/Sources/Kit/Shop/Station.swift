@@ -862,11 +862,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     }
   }
   private func ask(_ id: String, _ backend: Backend) {
-    let number = book.ask(id, clock.steady(), clock.now()), kind = mine.first { $0.id == id }?.kind, session = session, life = lives[id] ?? 0
+    let number = book.ask(id, clock.steady(), clock.now()), kind = mine.first { $0.id == id }?.kind, session = session
     Task {
       // It runs a moment later. The phone can be in the next shop by then, and would ask that one.
       guard session == self.session else { return }
-      do { answered(number, id, try await backend.readJob(id, kind: kind), session, life) } catch Unclear.noSuchJob { answered(number, id, nil, session, life) } catch Unclear.damaged(let said) { answered(number, id, said, session, life) } catch {
+      do { answered(number, id, try await backend.readJob(id, kind: kind), session) } catch Unclear.noSuchJob { answered(number, id, nil, session) } catch Unclear.damaged(let said) { answered(number, id, said, session) } catch {
         // Also when the entry went again meanwhile and nobody waits for this number: a no is about the person or the shop (rule 15).
         guard session == self.session, link != .ended else { return }
         if book.fails(number, clock.steady(), after: (error as? ServerError)?.after ?? 0) { answer(id, .failure(error)) }
@@ -876,7 +876,7 @@ public struct Found: Sendable, Equatable, Identifiable {
       }
     }
   }
-  private func answered(_ number: Int, _ id: String, _ said: JobInSnapshot?, _ session: Int, _ life: Int) {
+  private func answered(_ number: Int, _ id: String, _ said: JobInSnapshot?, _ session: Int) {
     let meaning = book.answer(number, said, proves: said?.proves(mine.first { $0.id == id }) ?? false, clock.steady())
     switch meaning {
     // The shop said since then that it has no such number, so the job in it is from before (rule 18). But the rights that it names are of the
@@ -884,7 +884,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     case .nothing:
       guard let said, session == self.session, link != .ended else { return }
       heard(rights: said.rights)
-      had(id, life)
+      had(id)
     case .late: break
     case .otherRights: otherRights(line: false)
     case .good: answer(id, .success(said!))
@@ -954,7 +954,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func hinted(_ job: JobInSnapshot, _ before: [String: Int]) {
     heard(rights: job.rights)
     guard lives[job.id] == before[job.id] else {
-      had(job.id, before[job.id] ?? 0)
+      had(job.id)
       return settle()
     }
     book.hint(Hint(job), clock.steady(), clock.now())
@@ -997,19 +997,16 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// Goes up when the shop says that it has no such number. What was sent before says nothing about its state then (rule 18).
   @ObservationIgnored private var lives: [String: Int] = [:]
-  /// The life in which the person said yes to a forgotten entry.
-  @ObservationIgnored private var yeses: [String: Int] = [:]
-  /// An answer to something from before the shop said that it has no such number. What is from before the yes of the person brings nothing new,
-  /// and an undo takes nothing back twice.
-  private func had(_ id: String, _ life: Int) {
-    guard let entry = mine.first(where: { $0.id == id }), entry.kind != .undo, life >= yeses[id] ?? 0 else { return }
+  /// An answer to something from before the shop said that it has no such number. The person is asked then, also one who was asked before.
+  /// An undo takes nothing back twice.
+  private func had(_ id: String) {
+    guard let entry = mine.first(where: { $0.id == id }), entry.kind != .undo else { return }
     book.had(id, clock.steady(), clock.now())
   }
   /// They begin anew, and the disk does not know it yet. So what it says of them is from the time before.
   @ObservationIgnored private var beginning: Set<String> = []
   /// Nothing that was heard of this number counts any more. Whoever calls it takes the number out of `beginning` when the disk knows.
   private func begins(_ id: String) {
-    yeses[id] = lives[id] ?? 0
     beginning.insert(id)
     book.forgets(id)
     unwritten.remove(id)

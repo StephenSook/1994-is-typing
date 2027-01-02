@@ -365,11 +365,11 @@ class Book(
     /**
      * The answer to something from before the shop said that it has no such number. It says nothing about the state and proves nothing. But the
      * shop once had the entry, so as long as it has not taken it again, the entry is a forgotten one and the person is asked (rule 18).
-     * The shop can have taken that one after it said so. So it is asked once more how it stands.
+     * The shop can have taken that one after it said so. So each such answer after a "no such number" is a reason for one question.
      */
     fun had(id: String, time: Long, date: Long) {
         val one = all[id] ?: One(time)
-        if (one.facts.version == 0L && !one.facts.gone) all = all + (id to one.copy(facts = one.facts.copy(gone = true, at = date), unnamed = true))
+        if (one.facts.version == 0L) all = all + (id to one.copy(facts = if (one.facts.gone) one.facts else one.facts.copy(gone = true, at = date), unnamed = true))
     }
     private fun dropCalls(id: String) { calls = calls.filterValues { it.id != id } }
     /** The person tapped "Try again", so nothing waits any more. */

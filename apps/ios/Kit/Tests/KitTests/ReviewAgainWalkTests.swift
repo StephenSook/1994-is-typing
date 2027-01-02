@@ -32,8 +32,6 @@ import Testing
   struct Proof { var state: JobState, date: Date }
   /// Forgotten entries that the person sends once more.
   private var yes: Set<String> = []
-  /// The "no such number" after which the person said yes. An answer to something from before that one brings nothing new.
-  private var yesLife: [String: Int] = [:]
   struct Known { var version = 0, states: Set<JobState> = [], strong = 0, weak = 0, proof: Proof?, ever: [Proof] = [], plain = false, forgotten = false, loose = false, reasons: Set<String> = [], life = 0 }
 
   private(set) var seen: [String: Int] = [:]
@@ -327,18 +325,18 @@ import Testing
     if job.kind == .undo, job.state == .saved, job.stateVersion > ops[job.id] ?? 0 { ops[job.id] = job.stateVersion; if let target = job.targetJobId { strong([target]) } }
   }
   /// An answer from the life before. The shop once had the entry, so as long as it has not taken it again the person is asked first (rule 18).
-  private func had(_ id: String, _ asked: Int, _ kind: JobKind) {
+  private func had(_ id: String, _ kind: JobKind) {
     saw("an answer from the life before")
-    if kind != .undo, asked >= yesLife[id] ?? 0, known[id]?.version == 0, known[id]?.forgotten == false { known[id]!.forgotten = true; saw("the shop once had it") }
+    if kind != .undo, known[id]?.version == 0, known[id]?.forgotten == false { known[id]!.forgotten = true; saw("the shop once had it") }
   }
   private func heardHint(_ answer: JobAnswer, _ asked: Int) {
     raise(answer.rightsVersion)
-    if asked >= known[answer.job.id]?.life ?? 0 { hint(answer.job, answer.job.reason) } else { had(answer.job.id, asked, answer.job.kind) }
+    if asked >= known[answer.job.id]?.life ?? 0 { hint(answer.job, answer.job.reason) } else { had(answer.job.id, answer.job.kind) }
   }
   private func heardAnswer(_ id: String, _ answer: JobAnswer?, _ asked: Int, _ date: Date, _ isNull: Bool) {
     let one = known[id] ?? Known(), inTime = timers.now.timeIntervalSince(date) < 25
     // The shop said since then that it has no such number. What was asked before is about the life before (rule 18), and only its rights count.
-    if asked < one.life { if let answer { raise(answer.rightsVersion); had(id, asked, answer.job.kind) }; return }
+    if asked < one.life { if let answer { raise(answer.rightsVersion); had(id, answer.job.kind) }; return }
     var late = !inTime || asked < one.strong || asked < one.weak
     guard let answer else {
       if isNull, !late { let ever = one.ever; known[id] = Known(strong: n, ever: ever, forgotten: one.version > 0 || one.forgotten, life: n); saw("null counts") }
@@ -547,7 +545,6 @@ import Testing
     case 42, 43, 44, 45, 46:
       guard front, let entry = station.mine.first(where: { station.isForgotten($0.id) }) else { return }
       yes.insert(entry.id)
-      yesLife[entry.id] = known[entry.id]?.life
       saw("forgotten \(entry.kind) goes again"); say("forgotten \(entry.id.prefix(4)) again")
       await does { await form.show(entry.id) }
       n += 1
@@ -570,7 +567,7 @@ import Testing
       let name = station.said(entry.id).status.name
       if name == .unsure, station.said(entry.id).asks { say("ask"); Task { await form.ask() } } else if name == .set_aside { say("try again"); Task { await form.tryAgain() } }
       else if form.row != nil, !form.bare { form.change(form.fields.first { $0.key == "name" }!, to: "CHANGE\(steps)"); await does { await form.save() } }
-      if form.mayDouble { if let name = entry.send["name"] { twice.insert(name) }; saw("typed twice"); await does { await form.typeTwice(entry.id) } }
+      if form.mayDouble { if let name = entry.send["name"] { twice.insert(name) }; saw("typed twice"); if station.isForgotten(entry.id) { yes.insert(entry.id) }; await does { await form.typeTwice(entry.id) } }
     default:
       if dice.chance(30) { await storage.stumble(at: dice.roll(12)); saw("disk fails"); say("disk will fail"); return }
       if over || dice.chance(20), station.link == .ended {

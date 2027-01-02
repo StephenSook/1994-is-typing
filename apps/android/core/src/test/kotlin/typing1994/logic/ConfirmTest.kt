@@ -262,8 +262,8 @@ class ConfirmTest : TwoShops() {
     }
     private fun Phone.reads() = at.asked.count { it == "read_job" }
 
-    /** The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It is from before, so it says nothing (rule 18). */
-    @Test fun `a very late answer about a forgotten entry says nothing`() = runTest {
+    /** The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It is from before, so it says nothing but that the shop had the entry (rule 18). */
+    @Test fun `a very late answer about a forgotten entry gives no state`() = runTest {
         for (old in listOf(JobState.Waiting, JobState.Typing, JobState.Saved)) {
             val phone = phone(Servers())
             phone.snapshot()
@@ -279,8 +279,8 @@ class ConfirmTest : TwoShops() {
             assertEquals("the control: one hangs, and the next one heard null", before + 2, phone.reads())
             assertEquals(true, phone.now.entries.facts(one.id)?.gone)
             gate.complete(Unit)
-            quiet(phone, 2, seq)
-            assertEquals("nothing is new, so nobody asks", before + 2, phone.reads())
+            quiet(phone, 60, seq)
+            assertEquals("it is a reason for exactly one question", before + 3, phone.reads())
             assertEquals(Say.Unsure to true, phone.says(one.id) to phone.now.entries.facts(one.id)?.gone)
             assertEquals("the control: the same line all the time", 1, phone.wires.size)
             phone.kill()
@@ -347,8 +347,8 @@ class ConfirmTest : TwoShops() {
         }
     }
 
-    /** Two old answers, and the person says yes after the first one. The second one brings nothing new, so nobody is asked a second time. */
-    @Test fun `an old answer from before the yes asks nobody again`() = runTest {
+    /** Two old answers, and the person says yes after the first one. The second one says too that the shop had it, so the person is asked again. */
+    @Test fun `an old answer from before the yes asks the person again`() = runTest {
         for (first in listOf("read_job", "add_job")) {
             val phone = phone(Servers())
             phone.snapshot()
@@ -363,11 +363,46 @@ class ConfirmTest : TwoShops() {
             gates.getValue(first).complete(Unit); settle(100)
             assertTrue("$first, the control", phone.now.isForgotten(one.id))
             phone.does { phone.line.sendAgain(one.id) }; settle(100)
+            assertFalse("$first, the control: the person said yes", phone.now.isForgotten(one.id))
             val before = sends
             gates.values.forEach { it.complete(Unit) }; settle(100)
-            assertFalse("$first, the person was asked already", phone.now.isForgotten(one.id))
-            quiet(phone, 60, seq)
-            assertTrue("$first, so it goes on by itself", sends > before)
+            assertTrue("$first, the person is asked again", phone.now.isForgotten(one.id))
+            quiet(phone, 120, seq)
+            assertEquals("$first, and it does not go by itself", before to Say.Unsure, sends to phone.says(one.id))
+            phone.kill()
+        }
+    }
+
+    /**
+     * The send after the yes is still on its way when an old answer comes. Nobody can tell until that send is answered, and then the true state
+     * stands there, also when the shop said "no such number" once more in between.
+     */
+    @Test fun `an old answer while the send after the yes is on its way`() = runTest {
+        for (between in listOf(true, false)) {
+            val phone = phone(Servers())
+            phone.snapshot()
+            val one = entry(UUID.randomUUID().toString())
+            val (oldRead, oldSend, yes, slow) = List(4) { CompletableDeferred<Unit>() }
+            var (sends, there) = 0 to false
+            val old = { said(JobInSnapshot(one.id, JobKind.Add, JobState.Saved, 4), rights = 1) }
+            val now = JobInSnapshot(one.id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0)
+            phone.at.instead["read_job"] = { phone.at.instead -= "read_job"; oldRead.await(); old() }
+            phone.at.instead["add_job"] = { if (++sends > 1) throw OFFLINE; oldSend.await(); old() }
+            phone.line.post(one)
+            val seq = quiet(phone, 60, 1)
+            oldRead.complete(Unit); settle(1_000)
+            assertTrue("$between, the control", phone.now.isForgotten(one.id))
+            phone.at.instead["add_job"] = { sends++; yes.await(); said(now, rights = 1) }
+            phone.at.instead["read_job"] = { if (!between && !there) slow.await(); if (there) said(now, rights = 1) else Reply(200, "null") }
+            phone.does { phone.line.sendAgain(one.id) }; settle(100)
+            oldSend.complete(Unit); settle(100)
+            val before = sends
+            assertEquals("$between, nobody can tell", true to Say.Unsure, phone.now.isForgotten(one.id) to phone.says(one.id))
+            there = true
+            yes.complete(Unit); slow.complete(Unit)
+            quiet(phone, 20, seq)
+            assertEquals("$between, the true state", false to Say.Waiting, phone.now.isForgotten(one.id) to phone.says(one.id))
+            assertEquals("$between, it went out no more", before, sends)
             phone.kill()
         }
     }
@@ -386,7 +421,7 @@ class ConfirmTest : TwoShops() {
             val gate = hold ?: throw OFFLINE
             hold = null
             gate.await()
-            said(JobInSnapshot(one.id, JobKind.Add, JobState.Typing, 2), rights = 1)
+            said(JobInSnapshot(one.id, JobKind.Add, JobState.Saved, 4), rights = 1)
         }
         fun questions() = phone.at.asked.count { it == "read_job" }
         phone.line.post(one)
@@ -404,8 +439,10 @@ class ConfirmTest : TwoShops() {
         seq = quiet(phone, 60, seq)
         assertTrue("the control: no such number after the yes, so it goes by itself", sends > before && !phone.now.isForgotten(one.id))
         before = questions()
+        val went = sends
         second.complete(Unit)
         quiet(phone, 120, seq)
+        assertEquals("and nothing goes by itself", went to Say.Unsure, sends to phone.says(one.id))
         assertTrue("the shop had it after the yes too, so the person is asked again", phone.now.isForgotten(one.id))
         assertEquals("one question", before + 1, questions())
         phone.kill()

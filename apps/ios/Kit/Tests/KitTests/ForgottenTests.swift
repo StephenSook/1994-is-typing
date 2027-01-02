@@ -143,7 +143,7 @@ import Testing
     #expect(book.next(["x"], must: [], 2).id == nil, "one question")
     book.had("x", 2, .distantPast)
     #expect(book.facts("x")?.gone == !there, "the shop has it again, so nothing changes")
-    #expect(book.next(["x"], must: [], 2).id == nil)
+    #expect(book.next(["x"], must: [], 2).id == (there ? nil : "x"), "one more for the next old answer")
   }
   /// A book in which an old answer came after "no such number".
   private func once() -> Book {
@@ -203,9 +203,9 @@ import Testing
     }
     await settled()
   }
-  /// The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It brings an old
-  /// state back, so the entry needs a question again (rule 9). Without one it would stand there as Waiting until the next picture.
-  @Test(arguments: [JobState.waiting, .typing, .saved]) func a_very_late_answer_about_a_forgotten_entry_says_nothing(_ old: JobState) async throws {
+  /// The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It is from
+  /// before, so it says nothing but that the shop had the entry (rule 18).
+  @Test(arguments: [JobState.waiting, .typing, .saved]) func a_very_late_answer_about_a_forgotten_entry_gives_no_state(_ old: JobState) async throws {
     let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), gate = Gate(), usual = world.server.answer
     try await world.station.openGuestShop()
     world.snapshot()
@@ -227,8 +227,8 @@ import Testing
     await quiet(world, 27, &seq)
     #expect(numbers(world, "read_job", "job_id").count == before + 2 && world.station.isForgotten(id), "the control: one hangs, and the next one heard null")
     gate.release()
-    await quiet(world, 2, &seq)
-    #expect(numbers(world, "read_job", "job_id").count == before + 2, "nothing is new, so nobody asks")
+    await quiet(world, 60, &seq)
+    #expect(numbers(world, "read_job", "job_id").count == before + 3, "it is a reason for exactly one question")
     #expect(world.station.isForgotten(id) && world.station.said(id).status.name == .unsure && world.station.said(id).asks)
     #expect(world.sockets.count == 1, "the control: the same line all the time")
   }
@@ -313,8 +313,9 @@ import Testing
     #expect(world.station.book.facts(id)?.version == 1, "the person said yes")
     never.release()
   }
-  /// Two old answers, and the person says yes after the first one. The second one brings nothing new, so nobody is asked a second time.
-  @Test(arguments: ["read_job", "add_job"]) func an_old_answer_from_before_the_yes_asks_nobody_again(_ one: String) async throws {
+  /// Two old answers, and the person says yes after the first one. The second one says too that the shop had it, so the person
+  /// is asked again.
+  @Test(arguments: ["read_job", "add_job"]) func an_old_answer_from_before_the_yes_asks_the_person_again(_ one: String) async throws {
     let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), gates = ["read_job": Gate(), "add_job": Gate()], usual = world.server.answer
     try await world.station.openGuestShop()
     world.snapshot()
@@ -341,13 +342,14 @@ import Testing
     #expect(world.station.isForgotten(id) && back == 1, "the control")
     try await world.station.sendAgain(id)
     await settled()
+    #expect(!world.station.isForgotten(id), "the control: the person said yes")
     let before = numbers(world, "add_job", "id").count
     for gate in gates.values { gate.release() }
     await until { back == 2 }
-    await settled()
-    #expect(!world.station.isForgotten(id), "the person was asked already")
-    await quiet(world, 60, &seq)
-    #expect(numbers(world, "add_job", "id").count > before, "so it goes on by itself")
+    await until { world.station.isForgotten(id) }
+    #expect(world.station.isForgotten(id), "the person is asked again")
+    await quiet(world, 120, &seq)
+    #expect(numbers(world, "add_job", "id").count == before && world.station.said(id).status.name == .unsure, "and it does not go by itself")
   }
   /// An old answer is a reason for exactly one question. And when the shop loses the entry again after the yes, the person is asked again.
   @Test func an_old_answer_asks_the_shop_once_and_a_second_loss_asks_the_person_again() async throws {
@@ -386,11 +388,67 @@ import Testing
     for _ in 0..<9 where numbers(world, "add_job", "id").count == sends { await quiet(world, 10, &seq) }
     #expect(numbers(world, "add_job", "id").count > sends && !world.station.isForgotten(id), "the control: no such number after the yes, so it goes by itself")
     asked = world.server.calls.filter { $0.path == "read_job" }.count
+    let went = numbers(world, "add_job", "id").count
+    // To open the row is no yes.
+    await form.show(id)
     second.release()
     await until { world.station.isForgotten(id) }
     #expect(world.station.isForgotten(id), "the shop had it after the yes too, so the person is asked again")
     await quiet(world, 120, &seq)
     #expect(world.server.calls.filter { $0.path == "read_job" }.count == asked + 1, "one question")
+    #expect(numbers(world, "add_job", "id").count == went && world.station.said(id).status.name == .unsure, "and nothing goes by itself")
+  }
+  /// The send after the yes is still on its way when an old answer comes. Nobody can tell until that send is answered, and then the true state
+  /// stands there, also when the shop said "no such number" once more in between.
+  @Test(arguments: [true, false]) func an_old_answer_while_the_send_after_the_yes_is_on_its_way(_ between: Bool) async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), usual = world.server.answer
+    let old = ["read_job": Gate(), "add_job": Gate()], yes = Gate(), slow = Gate()
+    try await world.station.openGuestShop()
+    world.snapshot()
+    var first: Set = ["read_job", "add_job"]
+    world.server.answer = { asked in
+      guard old[asked.path] != nil else { return try await usual(asked) }
+      let id = try #require(world.station.mine.first?.id)
+      if first.remove(asked.path) != nil {
+        await old[asked.path]?.wait()
+        return (json(JobInSnapshot(id: id, kind: .add, state: .saved, stateVersion: 4, queuePosition: nil, reason: nil, receipt: nil)), 200)
+      }
+      if asked.path == "add_job" { throw URLError(.timedOut) }
+      return try await usual(asked)
+    }
+    fillIn(form, "Maria")
+    Task { await form.save() }
+    await until { numbers(world, "add_job", "id").count == 1 }
+    await settled()
+    var seq = 1
+    for _ in 0..<9 where numbers(world, "add_job", "id").count < 2 { await quiet(world, 10, &seq) }
+    let id = try #require(world.station.mine.first?.id)
+    old["read_job"]?.release()
+    await until { world.station.isForgotten(id) }
+    await quiet(world, 1, &seq)
+    #expect(world.station.isForgotten(id), "the control")
+    let taken = json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil))
+    world.server.answer = { asked in
+      guard old[asked.path] != nil, asked.path == "add_job" || !between else { return try await usual(asked) }
+      await (asked.path == "add_job" ? yes : slow).wait()
+      return (taken, 200)
+    }
+    let sends = numbers(world, "add_job", "id").count
+    try await world.station.sendAgain(id)
+    await until { numbers(world, "add_job", "id").count == sends + 1 }
+    #expect(numbers(world, "add_job", "id").count == sends + 1, "it goes at once, also when the last try failed a moment ago")
+    #expect(!world.station.isForgotten(id), "the control: the person said yes")
+    old["add_job"]?.release()
+    await until { world.station.isForgotten(id) }
+    await settled()
+    #expect(world.station.isForgotten(id) && world.station.said(id).status.name == .unsure, "nobody can tell")
+    world.server.answer = { old[$0.path] == nil ? try await usual($0) : (taken, 200) }
+    yes.release()
+    slow.release()
+    await until { world.station.state(id) == .waiting }
+    await quiet(world, 20, &seq)
+    #expect(world.station.state(id) == .waiting && !world.station.isForgotten(id) && world.station.said(id).status.name == .waiting, "the true state")
+    #expect(numbers(world, "add_job", "id").count == sends + 1, "it went out no more")
   }
   /// On a quiet open line nobody asks the database (rule 13), also not about an entry that the shop does not have.
   @Test func nobody_asks_about_a_forgotten_entry_on_a_quiet_line() async throws {
