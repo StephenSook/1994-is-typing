@@ -433,7 +433,8 @@ it.each([['one version', [J]], ['two contents', [J, { ...J, ...U4, receipt: unde
   expect(page.key()).toBe('unsure');
   const begun = { ...bareJ, state: 'waiting', stateVersion: 1, queuePosition: 0, rightsVersion: 1 };
   page.database.add_job = async () => { page.database.read_job = async () => begun; return begun; };
-  await page.line.ask(J.id);
+  // The tap on "Save it again".
+  await page.line.ask(J.id, true);
   await vi.waitFor(() => expect(page.now.get().page!.jobs.get(J.id)).toMatchObject({ state: 'waiting', stateVersion: 1 }), { timeout: 3000 });
   page.database.read_job = async () => ({ ...J, stateVersion: 2 });
   await page.picture([{ ...J, stateVersion: 2 }]);

@@ -42,7 +42,6 @@ import typing1994.contract.*
     /** Nobody can read what this phone kept of it. That it is there still counts, and it goes nowhere by itself. */
     val unread: Boolean = false,
 ) {
-    val mayBeTyped get() = facts?.mayBeTyped ?: false
     /** The last state that the shop named. */
     val state get() = facts?.state
     /** Some shop spoke about it. */

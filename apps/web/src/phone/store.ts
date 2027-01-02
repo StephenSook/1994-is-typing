@@ -126,7 +126,7 @@ export function forget(page: Page, id: string): Page {
 }
 
 /** The page under these rights. They only go up. Then the values go and every proof but one with its time, and what was unfit for the old ones can be right now. */
-function under(page: Page, rights: number): Page {
+export function under(page: Page, rights: number): Page {
   if (!page.rights || rights <= page.rights) return rights <= page.rights ? page : { ...page, rights };
   // First the plain ones: after emptied() none is left to find.
   const next = emptied(renewed(page), { rights });

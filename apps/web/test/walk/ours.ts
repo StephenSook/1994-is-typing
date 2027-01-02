@@ -35,3 +35,34 @@ export async function changes(w: World, name = 'ANN B') {
   await w.does(() => w.tab.phone.open(found.rows[0], found));
   await w.write(name);
 }
+/** The person looked at the old screen and wants it once more. Then the page asks if it may be typed twice, and only the yes to that sends it. */
+export async function again(w: World, before: () => unknown = () => undefined) {
+  const from = w.log.length;
+  await w.does(() => w.tab.phone.note('missing'));
+  await w.does(() => w.tab.phone.tryAgain());
+  await w.pass(1000);
+  expect([w.tab.phone.twice, calls(w, 'add_job', from)], 'the page asks first').toEqual([true, 0]);
+  before();
+  await w.does(() => w.tab.phone.sendTwice());
+}
+/** An entry goes out, and the page hears nothing of it: the line is silent, and what the shop says of it to `name` takes a minute. By then it was in this state, and the shop forgot it. */
+export async function slowWord(w: World, name: string, state: 'waiting' | 'saved' | 'undone', more: object = {}, kept: (j: Wild) => void = () => undefined) {
+  w.tab.socket!.mute = true;
+  if (name === 'read_job') w.plan.push({ name: 'add_job', lost: true });
+  w.plan.push({ name, ms: 60000 });
+  let once = true;
+  w.answer = (called, a) => {
+    if (called !== name || !a.data || !once) return a;
+    once = false;
+    const j = w.job((a.data as Wild).id)!;
+    if (state !== 'waiting') for (let i = 0; i < 3; i++) w.step(w.shop, j, undefined, true);
+    if (state === 'undone') w.move(w.shop, j, 'undone', {}, true);
+    return { ...a, data: { ...(a.data as Wild), state: j.state, stateVersion: j.v, queuePosition: state === 'waiting' ? 0 : undefined, receipt: j.receipt, ...more } };
+  };
+  const id = (await w.save('ANN ONE'))!;
+  for (let i = 0; i < 60 && once; i++) await w.pass(250);
+  expect(once, 'the shop gave the answer that comes late').toBe(false);
+  kept(w.job(id));
+  w.shop.jobs.delete(id);
+  return id;
+}

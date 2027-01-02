@@ -97,7 +97,7 @@ class AnswerTest {
         save()
         says(Say.Saved)
         rule.onNodeWithText(word(R.string.receipt)).performScrollTo().performClick()
-        val hidden = rule.onNodeWithText(word(R.string.hidden, "1")).performScrollTo().fetchSemanticsNode()
+        val hidden = rule.onNodeWithText(Words(rule.activity).t(R.string.hidden, 1)).performScrollTo().fetchSemanticsNode()
         assertNull("no tick and no cross beside it", hidden.config.getOrNull(SemanticsProperties.ContentDescription))
         val boxes = rule.onAllNodesWithTextCount(word(R.string.found))
         assertEquals("every box that went out, the empty ones too", 9, boxes)

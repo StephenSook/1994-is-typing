@@ -5,7 +5,7 @@ import { backend } from '../phone/backend';
 import { ANSWER_IN, LONGEST_WAIT } from '../phone/clocks';
 import { live } from '../phone/live';
 import { doubtful, emptied, initial, seeded, heardOf, sure, type Page } from '../phone/page';
-import { answer, disturbed, forget, reconnect } from '../phone/store';
+import { answer, disturbed, forget, reconnect, under } from '../phone/store';
 import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
 import { NoSuchJob, readable, refusedPreview, UnclearAnswer } from '../phone/answer';
@@ -115,6 +115,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const sends = new Map<string, number>();
   /** How often an entry was disturbed. An answer to a question from before that is late. */
   const words = (id: string) => (now.get().page?.forAll ?? 0) + (now.get().page?.words.get(id) ?? 0) + (sends.get(id) ?? 0);
+  /** How often the shop said of a number that it has no such entry: rule 18. What was asked or sent before that is about the one that it forgot. */
+  const lives = new Map<string, number>();
+  const lifeOf = (id: string) => lives.get(id) ?? 0;
   /** Entries that are on their way to the shop. It cannot say that it does not have one of those. */
   const onItsWay = new Map<string, number>();
   /** Nobody waits longer than this. What comes after it is a late word. */
@@ -123,19 +126,27 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     void going.then(yes, no).finally(stop);
   });
   /** The shop named this number, so it has the entry. What it says of it counts, and proves nothing unless it is an answer in time to a question. */
-  function weigh(job: JobAnswer, at: number, late: boolean) {
+  function weigh(job: JobAnswer, at: number, late: boolean, past: boolean) {
+    // It was asked or sent before the shop said that it has no such entry. What this person may see is true all the same.
+    if (past) {
+      // And the shop had it once, so it can be in the file already: a person decides if it goes again, also one who said yes before. An undo takes nothing back twice.
+      const entry = entryOf(job.id);
+      if (entry && entry.of === undefined && !entry.taken && !entry.gone) { learn(job.id, { it: 'missing', known: job.stateVersion }); mine(); }
+      return turn((page) => under(page, job.rightsVersion));
+    }
     learn(job.id, { it: 'answer' });
     mine();
     turn((page) => answer(page, job, { at, late, fits: fits(job, told(now.get())) }));
   }
   /** One question about one entry. Only here Saved and Undone can come from: docs/plan/CONTRACT.md, "Only an answer to read_job proves". */
   async function ask1(id: string): Promise<Said> {
-    const [at, asked, heard] = [clock.now(), right.asks(), words(id)];
+    const [at, asked, heard, life] = [clock.now(), right.asks(), words(id), lifeOf(id)];
     let over = false;
     const going = api.readJob(id, shop!.shopId).catch((error: unknown) => (error instanceof NoSuchJob ? null : readable(error))).then((job): Said => {
       // A device that slept can hear the answer before the clock.
       const undisturbed = !over && asked.at + ANSWER_IN > (clock.steady ?? clock.now)() && heard === words(id);
       if (!job) {
+        if (undisturbed) lives.set(id, lifeOf(id) + 1);
         // What was heard of this number is over. The next job under it begins at its first version.
         if (undisturbed && (versionOf(id) || entryOf(id)?.taken)) { missing(id); mine(); turn((page) => forget(page, id)); }
         return { job, good: undisturbed };
@@ -143,7 +154,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const same = job.rightsVersion === (now.get().page?.rights || job.rightsVersion);
       const good = undisturbed && same && !right.since(asked) && job.stateVersion >= versionOf(id);
       if (!over && same) confirm(asked);
-      weigh(job, at, !good);
+      weigh(job, at, !good, life !== lifeOf(id));
+      // Nobody waits for it any more, and it can be from before the last answer. So the shop is asked again: rule 9.
+      if (over) questions.must(id);
       return { job, good };
     });
     return inTime(going, () => { over = true; });
@@ -151,7 +164,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const questions = asker({
     steady: clock.steady ?? clock.now, later: clock.later, page: () => now.get().page, drawn: () => now.drawn().flatMap((id) => [id, ...now.get().mine.filter((e) => e.kind === 'undo' && e.of === id).map((e) => e.id)]),
     awake: () => !closed && !!shop && now.get().working && now.get().link !== 'ended' && !now.get().phone.offline && document.visibilityState !== 'hidden',
-    onItsWay: (id) => onItsWay.has(id), taken: (id) => !!entryOf(id)?.taken, ask: ask1,
+    onItsWay: (id) => onItsWay.has(id), taken: (id, must) => { const e = entryOf(id); return !!e?.taken || (must && !!e?.gone); }, ask: ask1,
     // A line that opens brings the right by itself. Only after a no nobody waits for that.
     rightAge() { const age = right.age(); return right.dark || age < Infinity || socket?.opening === false ? age : undefined; },
     onSilent: (silent) => now.set({ silent }),
@@ -160,8 +173,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function sent(id: string, send: () => Promise<JobAnswer>) {
     for (const map of [sends, onItsWay]) map.set(id, (map.get(id) ?? 0) + 1);
     const arrived = () => { const left = onItsWay.get(id)! - 1; if (left) onItsWay.set(id, left); else onItsWay.delete(id); questions.pump(); };
+    const life = lifeOf(id);
     let over = false;
-    const going = send().catch(readable).then((job) => { weigh(job, clock.now(), true); questions.must(job.id); return job; }).finally(() => { if (!over) arrived(); });
+    const going = send().catch(readable).then((job) => { weigh(job, clock.now(), true, life !== lifeOf(id)); questions.must(job.id); return job; }).finally(() => { if (!over) arrived(); });
     return inTime(going, () => { over = true; arrived(); });
   }
   /** Something happened to an entry of this phone. It counts on this page also when there is no room to write it down. */
@@ -193,6 +207,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     for (const { id } of named) learn(id, { it: 'answer' });
     if (named.length) mine();
     keepMarks();
+    // A new picture that does not name a forgotten entry is a reason for one question. Nothing else asks about it but a person: rule 9.
+    if (sure(page) && page.forAll !== before?.forAll) for (const e of now.get().mine) if (e.gone && !elsewhere(now.get(), e)) questions.must(e.id);
     // The line is open, and its picture is missing from now on. That can take long, so the shop is asked about each Saved at once: rule 9.
     if (before && sure(before) && page.live && !sure(page)) for (const id of page.proofs.keys()) questions.must(id);
     questions.pump();
@@ -307,20 +323,22 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     outbox = undefined;
     if (!session.keepOutbox(shopId)) throw noRoom();
     async function readOwn(id: string) {
-      const job = await questions.want(id);
+      // The shop had it and does not find it any more. That is no reason to send it once more, and none to ask once more: a person decides.
+      const job = entryOf(id)?.gone ? null : await questions.want(id);
       if (job) return job;
-      // The shop had it and does not find it any more. That is no reason to send it once more: a person decides.
       if (entryOf(id)?.gone) throw new UnclearAnswer();
       throw new NoSuchJob();
     }
     const own = await openOutbox({
       shopId, onError, readJob: readOwn,
       // The machine can have named it while it waited here. Then it is there already, and is only asked about.
-      send: (job) => (entryOf(job.id)?.taken ? readOwn(job.id) : sent(job.id, () => api.addJob(job))),
+      // One that the shop had and forgot waits for a yes, also when that became known a moment ago.
+      send: (job) => { const entry = entryOf(job.id); return entry?.taken || entry?.gone ? readOwn(job.id) : sent(job.id, () => api.addJob(job)); },
       onChange: () => { count(); void refused(); },
       mayGo(id) {
         const entry = entryOf(id);
-        if (taking()?.shopId !== shopId || (entry && !session.mark(id, after(entry, { it: 'goes' })))) return false;
+        if (taking()?.shopId !== shopId || (entry && !entry.gone && !session.mark(id, after(entry, { it: 'goes' })))) return false;
+        // One that waits for a yes does not go: `send` sees to that. What the person said of the old screen stays then.
         // From this moment on it does not wait on this phone any more, however long the answer takes.
         mine();
         count();
@@ -363,7 +381,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // A page can die between any two of its notes. What was written and has no answer goes on from here, and the line knows what it had already.
     for (const entry of session.mine()) {
       if (outbox !== here) return;
-      if (entry.taken || entry.refused || entry.sample || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
+      // What the shop forgot waits for a picture or a person: onPage(). Only an undo whose preview is over is asked about once more, and then it goes.
+      if (entry.taken || entry.refused || entry.sample || (entry.gone && (entry.of === undefined || entry.until! > clock.now())) || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
       if (!entry.tried) await enqueue(entry).catch(onError);
       // Another tab can have asked for this one a moment ago. Then it is too early to say that the shop does not have it.
       else if (entry.of !== undefined) { if (!old || old.has(entry.id)) void settle(entry).catch(onError); }
@@ -462,7 +481,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     return job.id;
   }
 
-  async function ask(jobId: string) {
+  async function ask(jobId: string, yes = false) {
     const entry = entryOf(jobId);
     inThisShop(entry?.shopId);
     if (entry!.kind === 'undo' && entry!.preview) {
@@ -471,6 +490,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       return;
     }
     if (entry!.of !== undefined) return settle(entry!, true);
+    // The shop had it and forgot it. Only the answer to the question if it may be typed twice lets it go: not a look at it, and not a page that did not know it yet.
+    if (entry!.gone && !yes) return;
     // From here on it can go out again, so nobody says any more that the shop does not have it.
     if (!session.mark(jobId, after(entry!, { it: 'retry', known: versionOf(jobId) }))) throw noRoom();
     // An answer to a question from before this says nothing about what goes out now, and its versions are over.

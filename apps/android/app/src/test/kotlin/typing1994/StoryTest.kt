@@ -111,6 +111,8 @@ class StoryTest {
         private fun play(step: JsonObject) {
             val what = step.text("do")
             if (what in setOf("save", "look", "back", "take")) for (one in ids) own.line.shows(one, false)
+            // The stories name no question of a client. This app asks whether it may be typed twice before a forgotten entry goes, and the person wants it.
+            if (what.startsWith("send") && phone.mayDouble) { phone.typeTwice(entry); own.quiet() }
             val line = step["line"]?.jsonPrimitive?.int
             plays(what, step, line)
         }

@@ -1,6 +1,6 @@
 // Random walks over the real page, judged by judge.ts. WALKS and WALK_SEED in the environment choose others, or one again.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { doubles, history, wrong } from './judge';
+import { doubles, history, unasked, wrong } from './judge';
 import { unuse, use, world, type Shop, type Wild } from './world';
 
 beforeEach(use);
@@ -17,6 +17,13 @@ it.each(seeds)('walk %i', async (seed) => {
   const found = new Map<string, string>();
   const names: string[] = [];
   let forgot = false;
+  /** Entries that a shop lost without a word, each with the shop that lost it. Only a yes of a person brings one back. */
+  const lost = new Map<string, Shop>();
+  /** Where in the log a person said yes to the question if it may be typed twice. */
+  const yeses = new Map<string, number[]>();
+  let born = 0;
+  /** Without room a phone cannot write down that an entry was lost, so then an earlier yes can go on after a reload. */
+  let wasFull = false;
   /** Each fault once, with the steps before it. */
   const note = (what: string) => { const k = what.replace(/[0-9a-f-]{36}/g, 'ID'); if (!found.has(k)) found.set(k, steps.slice(-6).join(' | ')); };
   w.latency = () => (r() < 0.06 ? 3000 + r() * 30000 : 30 + r() * 500);
@@ -49,7 +56,19 @@ it.each(seeds)('walk %i', async (seed) => {
       const { draft } = w.tab.phone;
       if (draft.newer || Object.keys(draft.row?.values ?? {}).length) note('a record without the right');
     }
+    for (const [id, shop] of lost) if (shop.jobs.has(id)) { lost.delete(id); if (!wasFull) note('a lost entry is there again, and nobody said yes'); }
+    for (; born < w.births.length; born++) { const b = w.births[born]!; if (!wasFull && unasked(w.log, b, yeses.get(b.id) ?? [])) note('an entry that the page had heard of went again without a yes'); }
     for (const shop of w.shops.values()) for (const d of doubles(shop, names)) note(d);
+  };
+  /** The person looked, wants it again, and says yes to the question if it may be typed twice. */
+  const yes = async (id: string) => {
+    // These buttons stand only under one that nobody could tell: Answer.tsx. One that went again by itself has none.
+    const offered = () => ['unsure', 'set_aside'].includes(w.says(id).key);
+    if (!offered()) return;
+    await w.does(() => w.tab.phone.note('missing')); await w.does(() => w.tab.phone.tryAgain()); await w.pass(1500, look, 250);
+    if (!w.tab.phone.twice || !offered()) return;
+    yeses.set(id, [...yeses.get(id) ?? [], w.log.length]);
+    lost.delete(id); await w.does(() => w.tab.phone.sendTwice()); await w.pass(1500, look, 250);
   };
   const acts: [number, string, () => Promise<unknown>][] = [
     [6, 'save', save],
@@ -57,7 +76,7 @@ it.each(seeds)('walk %i', async (seed) => {
     [22, 'machine', async () => { const shop = w.shop; const all = [...shop?.jobs.values() ?? []].filter((j) => ['waiting', 'typing', 'checking'].includes(j.state)); if (all.length) { const j = all[Math.floor(r() * all.length)]!; await w.does(() => w.step(shop, j, r() < 0.1 ? 'refused' : r() < 0.05 ? 'unsure' : undefined)); } }],
     [6, 'undo by another', async () => { const shop = w.shop; const all = [...shop?.jobs.values() ?? []].filter((j) => j.kind === 'add' && j.state === 'saved'); if (!all.length) return; const t = all[Math.floor(r() * all.length)]!; const u = { id: crypto.randomUUID(), kind: 'undo' as const, state: 'checking' as const, v: 3, values: {}, target: t.id }; shop.jobs.set(u.id, u); await w.does(() => w.step(shop, u)); }],
     [3, 'restore by another', async () => { const shop = w.shop; if (!shop) return; const u = { id: crypto.randomUUID(), kind: 'restore' as const, state: 'checking' as const, v: 2, values: {} }; shop.jobs.set(u.id, u); await w.does(() => w.step(shop, u)); }],
-    [5, 'own undo', async () => { const e = w.tab.phone.entry; if (!e) return; let p: Wild; await w.does(() => { void w.tab.phone.previewUndo(e.id).then((x) => { p = x; }); }); await w.pass(2500, look, 250); if (p) await w.does(() => { void w.tab.phone.undo(p); }); }],
+    [5, 'own undo', async () => { const e = w.tab.phone.entry; if (!e) return; let p: Wild; await w.does(() => { void w.tab.phone.previewUndo(e.id).then((x) => { p = x; }); }); await w.pass(2500, look, 250); if (p) { for (const m of w.tab.now.get().mine) if (m.of === e.id) lost.delete(m.id); await w.does(() => { void w.tab.phone.undo(p); }); } }],
     [6, 'breaks', () => w.breaks()],
     [4, 'mute', async () => { if (w.tab.socket) w.tab.socket.mute = true; }],
     [3, 'gap', async () => { if (w.tab.socket) w.tab.socket.seq++; }],
@@ -86,7 +105,57 @@ it.each(seeds)('walk %i', async (seed) => {
       await w.does(() => w.tab.phone.another()); await w.does(() => w.tab.phone.show(j.id)); await w.pass(1500, look, 250);
       if (said && shop.jobs.has(j.id)) note('a forgotten entry went again without a yes');
       if (r() < 0.5) return;
-      await w.does(() => w.tab.phone.note('missing')); await w.does(() => w.tab.phone.tryAgain()); await w.pass(1500, look, 250);
+      await yes(j.id);
+    }],
+    [2, 'the shop took it, forgot it, and says so late', async () => {
+      if (!w.shop || w.tab.now.get().link === 'ended') return;
+      // The line says nothing of it, so the slow answer is the first word.
+      if (r() < 0.8 && w.tab.socket) w.tab.socket.mute = true;
+      const name = r() < 0.6 ? 'add_job' : 'read_job';
+      w.plan.unshift(...(name === 'read_job' ? [{ name: 'add_job', lost: true }] : []), { name, ms: 26000 + r() * 40000 });
+      const went = Math.floor(r() * 4);
+      let waits = true;
+      w.answer = (called, a) => {
+        const j = called === name && waits ? w.shop?.jobs.get((a.data as Wild)?.id) : undefined;
+        if (!j || !names.at(-1) || j.values.name !== names.at(-1)) return a;
+        waits = false; forgot = true;
+        for (let i = 0; i < went; i++) w.step(w.shop, j, undefined, true);
+        w.shop.jobs.delete(j.id);
+        return { ...a, data: { ...(a.data as Wild), state: j.state, stateVersion: j.v, queuePosition: j.state === 'waiting' ? 0 : undefined, receipt: j.state === 'saved' ? j.receipt : undefined } };
+      };
+      await save();
+      await w.pass(24000 + r() * 4000, look, 250);
+      for (let i = Math.floor(r() * 5); i > 0; i--) w.plan.push({ name: 'add_job', status: 503 });
+      await w.pass(r() * 50000, look, 250);
+      // It had its chance. Later the shop would forget an entry that nobody asks about any more.
+      waits = false;
+    }],
+    [3, 'the shop loses an entry', async () => {
+      const { page, mine } = w.tab.now.get();
+      const known = [...w.shop?.jobs.values() ?? []].filter((j) => (page?.book.get(j.id)?.version ?? 0) > 0 && mine.some((m) => m.id === j.id && m.taken));
+      if (!known.length) return;
+      const j = known[Math.floor(r() * known.length)]!;
+      forgot = true; w.shop.jobs.delete(j.id); lost.set(j.id, w.shop);
+      if (r() < 0.5) await w.breaks();
+    }],
+    [3, 'yes to a lost entry', async () => {
+      const all = [...lost.keys()].filter((id) => w.tab.now.get().mine.some((m) => m.id === id && m.gone));
+      if (!all.length) return;
+      const id = all[Math.floor(r() * all.length)]!;
+      await w.does(() => w.tab.phone.show(id)); await w.pass(3000, look, 250);
+      // An answer of before can come in between. Then the page asks once more.
+      if (w.says(id).key !== 'unsure') await w.pass(45000, look, 250);
+      if (w.tab.now.get().link === 'ended' || w.shop !== lost.get(id)) return;
+      if (w.says(id).key !== 'unsure') note(`a lost entry says ${w.says(id).key}`);
+      await yes(id);
+    }],
+    [3, 'the computer sleeps, and its clocks too', async () => {
+      const said = r() < 0.5;
+      if (said) await w.looks(false);
+      vi.setSystemTime(Date.now() + 20000 + r() * 900000);
+      if (r() < 0.4) await w.pass(500, undefined, 50);
+      if (said) await w.looks(true); else await w.pass(300, undefined, 50);
+      look();
     }],
     [2, 'the door says no, and late', async () => {
       w.plan.push({ name: 'door', status: 403, ms: 1000 + r() * 6000 });
@@ -98,7 +167,7 @@ it.each(seeds)('walk %i', async (seed) => {
     [2, 'save the change', async () => { if (w.tab.phone.draft.row) await w.does(() => w.tab.phone.save()); }],
     [1, 'the shop ends', async () => { if (w.shop && r() < 0.5) { w.shop.over = r() < 0.5 ? 410 : 401; for (const s of [...w.sockets]) if (s.shop === w.shop && s.open) await w.breaks(); } }],
     [2, 'again', async () => { if (w.tab.now.get().link === 'ended') await w.does(() => w.tab.phone.again()); }],
-    [1, 'disk', async () => { w.disk.full = !w.disk.full; }],
+    [1, 'disk', async () => { w.disk.full = !w.disk.full; wasFull = true; }],
   ];
   const sum = acts.reduce((s, [n]) => s + n, 0);
   for (let i = 0; i < 70; i++) {

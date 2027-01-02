@@ -266,7 +266,7 @@ it('treats 25 silent seconds as a lost machine', async () => {
   await client.ready;
   sockets[0]!.message(snapshot);
   now.mockReturnValue(end - 90000 + 26000);
-  await timers.filter((t) => t.ms === 10000).at(-1)!.run();
+  await timers.filter((t) => t.ms === 250).at(-1)!.run();
   expect(sockets[0]!.close).toHaveBeenCalled();
   expect(client.page.needSnapshot).toBe(true);
   await timers.at(-1)!.run();

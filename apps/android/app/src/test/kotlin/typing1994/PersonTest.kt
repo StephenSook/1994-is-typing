@@ -418,10 +418,16 @@ class PersonTest {
         return id
     }
     private fun tap(id: String) { phone.ask(now.mine.single { it.id == id }); rest() }
+    /** The app asks whether it may be typed twice, and the person says yes. */
+    private fun twice(id: String) {
+        assertEquals("nothing goes before the yes", true to listOf(id), phone.mayDouble to went())
+        phone.typeTwice(now.mine.single { it.id == id }); rest()
+    }
 
     @Test fun `a forgotten entry goes once more under its number`() {
         val id = forgotten()
         tap(id)
+        twice(id)
         assertEquals(listOf(id, id), went())
         assertEquals("its versions begin again", Triple(JobState.Waiting, 1L, null), Triple(now.state(id), now.entries[id]?.facts?.version, phone.trouble))
         assertEquals(listOf(id) to id, now.mine.map { it.id } to phone.shown)
@@ -435,18 +441,20 @@ class PersonTest {
         val id = forgotten()
         line.setOnline(false); rest()
         tap(id)
+        twice(id)
         assertEquals(Triple(listOf(id), null, false), Triple(went(), phone.trouble, now.isForgotten(id)))
         close(); open()
         assertEquals(listOf(id, id) to JobState.Waiting, went() to jobs[id]?.state)
     }
-    /** The machine had it in its hands. So its words can stand in the book already, and the person hears that before they go once more. */
-    @Test fun `one that was typed asks the person first`() {
-        val id = forgotten(JobState.Typing)
+    /** The machine can have typed it, also when this phone only heard that it waits. So the person hears that before the words go once more. */
+    private fun asksFirst(heard: JobState) {
+        val id = forgotten(heard)
         tap(id)
-        assertEquals("nothing goes before the yes", true to listOf(id), phone.mayDouble to went())
-        phone.typeTwice(now.mine.single { it.id == id }); rest()
+        twice(id)
         assertEquals("the same number, and no second entry", Triple(false, listOf(id, id), listOf(id)), Triple(phone.mayDouble, went(), now.mine.map { it.id }))
     }
+    @Test fun `a forgotten entry that only waited asks the person first`() = asksFirst(JobState.Waiting)
+    @Test fun `a forgotten entry that was typed asks the person first`() = asksFirst(JobState.Typing)
     /** An undo goes once more too, with its number. But the person sees first what would go from the book of now. */
     @Test fun `a forgotten undo goes once more after a new look`() {
         open(); picture()

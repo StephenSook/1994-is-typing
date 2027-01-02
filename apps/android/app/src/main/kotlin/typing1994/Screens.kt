@@ -159,6 +159,7 @@ fun SettingsScreen(now: Now, onGo: (Page) -> Unit, onBack: () -> Unit) {
         GoRow(words.t(R.string.language), ownName(words.locale)) { onGo(Page.Language) }
         if (parts.connected) GoRow(words.t(R.string.join)) { onGo(Page.Join) }
         if (!asked) return@Screen GoRow(words.t(R.string.deleteAll), colour = look.stop, mark = null) { asked = true }
+        val ripe = canRead(goes ?: "nothing")
         Column(Modifier.fillMaxWidth().background(look.stopSoft).padding(20.dp), Arrangement.spacedBy(12.dp)) {
             Say(words.t(R.string.deleteAsk), Type.answer, colour = look.stop)
             Say(words.t(R.string.deleteHint))
@@ -166,7 +167,7 @@ fun SettingsScreen(now: Now, onGo: (Page) -> Unit, onBack: () -> Unit) {
             if (parts.phone.trouble != null || goes == null) Say(words.t(R.string.didNotWork), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop)
             Pair { side ->
                 SecondButton(words.t(R.string.buttonKeep), side, !busy) { asked = false }
-                SecondButton(words.t(R.string.buttonDelete), side, !busy && goes != null, look.stop) {
+                SecondButton(words.t(R.string.buttonDelete), side, !busy && goes != null && ripe, look.stop) {
                     busy = true
                     scope.launch { try { if (parts.phone.run { parts.deleteEverything(checkNotNull(goes)); true } == true) onBack() } finally { busy = false } }
                 }

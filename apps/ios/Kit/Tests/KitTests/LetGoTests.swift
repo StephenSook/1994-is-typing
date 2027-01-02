@@ -453,6 +453,56 @@ import Testing
     #expect(sent.contains(seen.hash) && !sent.contains(now.hash))
     #expect(two.station.mine.first { $0.over == id }?.record?.rowVersion == 4)
   }
+  /// The shop took "Keep mine" and forgot it. The tap is the yes, because the person sees both versions then. So nothing else sends it again,
+  /// and what goes is the version of the second look.
+  @Test func a_forgotten_keep_mine_goes_again_only_with_a_tap_while_both_stand_on_the_screen() async throws {
+    let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
+    form.change(box(form, "city"), to: "Olinda")
+    await form.save()
+    let id = try #require(form.shown)
+    await two.taken(id)
+    let conflict = JobInSnapshot(id: id, kind: .edit, state: .conflict, stateVersion: 3, queuePosition: nil, reason: nil, receipt: nil)
+    two.world.snapshot(2, [conflict])
+    var now = ann, sent: [[String: JSON]] = []
+    (now.rowVersion, now.hash, now.values["city"]) = (4, String(repeating: "b", count: 64), "NATAL")
+    two.instead["find_records"] = { _ in (json([now]), 200) }
+    two.instead["keep_mine"] = { call in
+      guard case .object(let body) = call.body, case .text(let number)? = body["request_id"] else { return (Data(), 400) }
+      sent.append(body)
+      return (json(JobInSnapshot(id: number, kind: .edit, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), 200)
+    }
+    await form.askMine()
+    let seen = try #require(form.theirs)
+    await form.keepMine(over: seen)
+    let kept = try #require(form.shown)
+    #expect(sent.count == 1 && kept != id, "the control")
+    await until { two.station.isForgotten(kept) }
+    #expect(two.station.isForgotten(kept), "the control: the shop does not know it")
+
+    let adds = two.world.server.paths.filter { $0 == "add_job" }.count
+    for seq in 3...5 {
+      two.world.snapshot(seq, [conflict])
+      await two.station.sendAgain()
+      await form.show(id)
+      await form.show(kept)
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    #expect(sent.count == 1 && two.world.server.paths.filter { $0 == "add_job" }.count == adds, "nothing goes by itself")
+    await form.show(id)
+    await form.keepMine(over: seen)
+    #expect(sent.count == 1, "nothing stands on the screen to compare")
+    (now.rowVersion, now.hash, now.values["city"]) = (5, String(repeating: "c", count: 64), "BELEM")
+    await form.askMine()
+    let newer = try #require(form.theirs)
+    await form.keepMine(over: seen)
+    #expect(sent.count == 1, "that is not the one on the screen")
+    await form.keepMine(over: newer)
+    #expect(sent.count == 2 && sent[1]["request_id"] == .text(kept) && sent[1]["seen_hash"] == .text(newer.hash) && newer.rowVersion == 5, "the same number, with what was shown")
+    #expect("\(sent[1]["row_version"]!)".contains("5"))
+  }
   @Test func a_receipt_shows_only_the_boxes_that_this_person_is_asked_for() async throws {
     let two = try Two(), (form, id) = try await two.open()
     var receipt = try #require(two.good(id).receipt)

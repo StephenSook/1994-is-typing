@@ -139,12 +139,44 @@ class WayTest {
         assertTrue(shop.asked().none { it.endsWith("/add_job") })
     }
 
+    @Test fun `a forgotten entry of an older app without such a box never goes out as it is`() {
+        open()
+        val facts = typing1994.logic.Facts(3, typing1994.contract.JobState.SetAside, 1)
+        val old = typing1994.logic.Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a09", typing1994.contract.JobKind.Add, "customer", 1, mapOf("name" to WHO), mapOf("name" to "ZEBULON QUARTERMAIN"), shopId = now.shopId, facts = facts)
+        typing1994.logic.Session(parts.db, shop.safe, System::currentTimeMillis, parts.db::store, { "x" }, parts.form).remember(old)
+        rule.until("the first picture") { now.page?.needSnapshot == false }
+        rule.runOnUiThread { parts.line.note(old, "seen"); parts.line.look(); parts.phone.show(old.id) }
+        // The note wishes for a new picture, and that one does not name the entry.
+        rule.until("the shop forgot it") { now.isForgotten(old.id) }
+        rule.runOnUiThread { parts.phone.ask(now.mine.single { it.id == old.id }) }
+        rule.until("the question") { parts.phone.mayDouble }
+        rule.runOnUiThread { parts.phone.typeTwice(now.mine.single { it.id == old.id }) }
+        rule.until("the box asks") { parts.phone.ask.key != null }
+        assertEquals("postcode" to WHO, parts.phone.ask.key to parts.phone.draft.values["name"])
+        assertTrue(shop.asked().none { it.endsWith("/add_job") })
+    }
+
     @Test fun `a letter that 1994 does not have is changed with one tap`() {
         open()
         write("name", "Mari\u0142a")
         rule.onNodeWithText(Words(rule.activity).t(R.string.buttonUse, "l")).performClick()
         assertEquals("Marila", parts.phone.draft.values["name"])
         rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-name")) and androidx.compose.ui.test.hasText("Marila")).assertExists()
+    }
+
+    /** The box would go from under the finger, and the keyboard with it. */
+    @Test fun `a box behind More stays when what was wrong in it is right`() {
+        open()
+        tap(R.string.buttonMore)
+        write("city", "S\u0142a")
+        tap(R.string.buttonMore)
+        rule.onNode(hasTestTag("box-city")).assertExists()
+        rule.onNode(hasTestTag("box-address")).assertExists()
+        write("city", "Sla")
+        rule.onNode(hasTestTag("box-city")).assertExists()
+        // A tap puts them away, because nothing is wrong any more.
+        tap(R.string.buttonMore)
+        rule.onNode(hasTestTag("box-city")).assertDoesNotExist()
     }
 
     @Test fun `an answer that gets lost or cannot be read does not make a second record`() {

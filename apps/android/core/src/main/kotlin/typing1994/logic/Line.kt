@@ -83,6 +83,8 @@ data class Now(
     fun shows(found: Found) = mayShow && found.shopId == shopId && found.turn == turn && found.rights == rights
     /** The old screen, while it may be shown. */
     val screen: OldScreen? get() = page?.screen?.takeIf { mayShow && sees }
+    /** Is there an old screen that can still come? Its place is kept free before the first picture, also while the line is lost. */
+    val awaitsScreen: Boolean get() = sees && link != Link.Off && link != Link.Ended && link != Link.Closed && link != Link.OldApp
     /** Did the shop have this entry once, and say since then that it has no such number? */
     fun isForgotten(id: String) = link != Link.Ended && entries[id]?.facts?.gone == true && mine.any { it.id == id && isHere(it) }
     /** The receipt of an entry, while it may be shown. */
@@ -333,9 +335,18 @@ class Line(
         }
         settle()
     }
-    /** What the answer to something that makes a job says. Its rights count, and the rest is a word like one of the line. */
-    private fun hinted(job: JobInSnapshot) {
-        if (book.rights in 1 until job.rights) otherRights(job.rights, line = false) else if (job.rights > book.rights) book.newRights(job.rights)
+    /** Somebody named the rights of this person. Lower ones say nothing. */
+    private fun heardRights(now: Long) { if (book.rights in 1 until now) otherRights(now, line = false) else if (now > book.rights) book.newRights(now) }
+    /**
+     * What the answer to something that makes a job says. Its rights count, and the rest is a word like one of the line.
+     * before = the lives when it was sent. When the shop said since then that it has no such number, the answer is about the life before.
+     */
+    private fun hinted(job: JobInSnapshot, before: Map<String, Int>) {
+        heardRights(job.rights)
+        if (lives[job.id] != before[job.id]) {
+            had(job.id)
+            return settle()
+        }
         book.hint(Hint(job), steady(), now())
         // It says which number to follow, and that number is asked about.
         book.follow(job.id, steady())
@@ -459,24 +470,32 @@ class Line(
     private fun ask(id: String, client: Backend) {
         val number = book.ask(id, steady(), now())
         val kind = state.value.mine.find { it.id == id }?.kind
+        val here = visit
+        fun isNow() = here == visit && state.value.link != Link.Ended
         scope.launch {
             val said = try { client.readJob(id, kind = kind) } catch (e: CancellationException) { throw e } catch (_: NoSuchJob) { null } catch (e: DamagedAnswer) { e.job } catch (e: Exception) {
-                if (!book.waits(number)) return@launch
+                // Also when the entry went again meanwhile and nobody waits for this number: a no is about the person or the shop (rule 15).
+                if (!isNow()) return@launch
                 if (book.fails(number, steady(), after = (e as? Refusal)?.after ?: 0)) answer(id) { it.completeExceptionally(e) }
                 onError(e)
                 heardNo(e)
                 return@launch settle()
             }
-            answered(number, id, said)
+            answered(number, id, said, isNow())
         }
     }
-    private fun answered(number: Int, id: String, said: JobInSnapshot?) {
+    private fun answered(number: Int, id: String, said: JobInSnapshot?, isNow: Boolean) {
         when (book.answer(number, said, proves = said?.proves(state.value.mine.find { it.id == id }) == true, steady())) {
-            Book.Meaning.Nothing -> return
+            // The shop said since then that it has no such number, so the job in it is from before (rule 18). But the rights that it names are of the
+            // person who is here, and the shop once had the entry.
+            Book.Meaning.Nothing -> if (said != null && isNow) { heardRights(said.rights); had(id) } else return
             Book.Meaning.Late -> Unit
             Book.Meaning.OtherRights -> otherRights(line = false)
             Book.Meaning.Good -> answer(id) { it.complete(checkNotNull(said)) }
-            is Book.Meaning.Unknown -> answer(id) { it.completeExceptionally(NoSuchJob()) }
+            is Book.Meaning.Unknown -> {
+                lives[id] = (lives[id] ?: 0) + 1
+                answer(id) { it.completeExceptionally(NoSuchJob()) }
+            }
         }
         settle()
     }
@@ -500,19 +519,20 @@ class Line(
         waiters += waits
         return try { settle(); waits.second.await() } finally { waiters -= waits }
     }
-    /** Sends something for an entry, and gives it up after 25 seconds. What the shop says is a hint, and it counts whenever it comes. */
+    /** Sends something for an entry, and gives it up after 25 seconds. What the shop says is a hint, and it counts also when it comes late. */
     private suspend fun send(run: suspend () -> JobInSnapshot): JobInSnapshot {
         val here = visit
+        val before = lives.toMap()
         val answer = CompletableDeferred<JobInSnapshot>()
         val stop = scope.launch { delay(Times.QUESTION_LIMIT); answer.completeExceptionally(NoAnswer()) }
         scope.launch {
             fun isNow() = here == visit && state.value.link != Link.Ended
             try {
                 val said = run()
-                if (isNow()) hinted(said)
+                if (isNow()) hinted(said, before)
                 answer.complete(said)
             } catch (e: Exception) {
-                if (e is DamagedAnswer && isNow()) hinted(e.job)
+                if (e is DamagedAnswer && isNow()) hinted(e.job, before)
                 if (e is Refusal && e.status in SHOP_OVER && isNow()) over(e.status!!)
                 answer.completeExceptionally(e)
                 if (e is CancellationException) throw e
@@ -543,7 +563,9 @@ class Line(
         if (seen()) { woken = false; lookAtRight() }
         rest()
         val open = live
-        if (open != null) open.looked() else go()
+        open?.looked()
+        // What waits beside the line goes too, also when the work in the background or a search opened the line while nobody looked.
+        if (open == null || seen() && state.value.link != Link.Ended) go()
         if (seen()) owed?.let { run -> owed = null; scope.launch { quietly(run) } }
     }
 
@@ -606,8 +628,10 @@ class Line(
         shop = at
         val here = visit
         fun isNow() = check(here == visit) { "Another shop, or none" }
+        // A forgotten one goes only when the person says so. The disk may still be busy with taking it out of this line.
+        fun mayGoAgain(id: String) = check(!state.value.isForgotten(id)) { "The person is asked first" }
         val line = Outbox(
-            Delivery(at.shopId, { job -> isNow(); send { client.addJob(job) } }, { id, _ -> isNow(); question(id) }), stores(at.shopId), scope, mayGoOut, disk,
+            Delivery(at.shopId, { job -> isNow(); mayGoAgain(job.id); send { client.addJob(job) } }, { id, _ -> isNow(); question(id) }), stores(at.shopId), scope, mayGoOut, disk,
             onChange = { _, _ -> refresh() }, onError = onError, onTaken = { n, id, answer -> session.finish(at.shopId, n, id, answer.id) },
         )
         outbox = line
@@ -824,6 +848,16 @@ class Line(
         // When it could not be kept it says again what the disk says of it.
         try { session.sendAgain(entry, at.shopId) } finally { refresh() }
         checkNotNull(outbox) { "The shop is over" }.setOnline(mayGoOut)
+    }
+    /** Goes up when the shop says that it has no such number. What was sent before says nothing about its state then (rule 18). */
+    private val lives = mutableMapOf<String, Int>()
+    /**
+     * An answer to something from before the shop said that it has no such number. The person is asked then, also one who was asked before.
+     * An undo takes nothing back twice.
+     */
+    private fun had(id: String) {
+        val entry = state.value.mine.find { it.id == id } ?: return
+        if (entry.kind != JobKind.Undo) book.had(id, steady(), now())
     }
     /** Nothing that was heard of this number counts any more. */
     private fun begins(id: String) {
@@ -1076,16 +1110,18 @@ class Line(
 
     private fun closeLine() {
         visit++
+        // The shop goes first. What stops below still says a word, and after a word somebody may be asked: about the shop that this phone leaves.
+        val (client, line, entries) = Triple(api, live, outbox)
+        live = null; outbox = null; api = null; shop = null
         stopUndo()
         nobodyAnswers(IllegalStateException("The phone went into another shop"))
         looks?.cancel()
         retry?.cancel()
         retry = null
         owed = null
-        api?.stopWakes()
-        live?.close()
-        outbox?.close()
-        live = null; outbox = null; api = null; shop = null
+        client?.stopWakes()
+        line?.close()
+        entries?.close()
     }
 
     // Last, because it needs everything above.
