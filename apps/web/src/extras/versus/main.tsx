@@ -24,5 +24,10 @@ void (async () => {
   const words = await loadVersusWords(site.lang);
   site.apply();
   document.title = `${words.t('title')}. 1994 Is Typing`;
-  createRoot(document.getElementById('by-hand')!).render(<WordsContext value={site}><Page words={words} runs={series ? openRuns() : undefined} /></WordsContext>);
+  // One tab has the series, from before its first card. The short wait is for a page that is being loaded again and has not let go yet.
+  const mine = !series || await new Promise<boolean>((has) => {
+    navigator.locks.request('1994:by-hand', { signal: AbortSignal.timeout(1500) }, () => { has(true); return new Promise<void>(() => undefined); }).catch(() => has(false));
+  });
+  const page = mine ? <Page words={words} runs={series ? openRuns() : undefined} /> : <div className="vs"><main><h1>{words.t('title')}</h1><p role="alert">{site.t('practiceElsewhere')}</p></main></div>;
+  createRoot(document.getElementById('by-hand')!).render(<WordsContext value={site}>{page}</WordsContext>);
 })();

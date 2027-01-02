@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { CARDS, MIX, SERIES, turnAt } from '../../../src/extras/versus/cards';
-import { fills, formStep, isWrong, isWrongIn, placeOf, type Look, type Wish } from '../../../src/extras/versus/steps';
+import { fills, formStep, placeOf, type Look, type Wish } from '../../../src/extras/versus/steps';
 import { approve, BOXES, CODE, TODAY } from '../../../src/local/sccv';
 
-const wish: Wish = { number: '23', taken: ['1', '22'], values: approve(CARDS[4]!).values! };
+const wish: Wish = { number: '23', values: approve(CARDS[4]!).values! };
 const box = (key: string) => BOXES.find((b) => b.key === key)!;
 /** A screen with these words at these places, and the cursor where it is said. */
 function screen(cursor: [number, number], ...words: [row: number, col: number, text: string][]): Look {
@@ -59,62 +59,9 @@ describe('where the old program is', () => {
   });
 });
 
-describe('a wrong key by hand', () => {
-  const wrong = (look: Look, key: string) => isWrong(look, key, wish);
-  it('is a letter that is not the next one on the card. Small letters are as good as large ones', () => {
-    expect(wrong(inBox('name'), 's')).toBe(false);
-    expect(wrong(inBox('name'), 'S')).toBe(false);
-    expect(wrong(inBox('name', 'SAMP'), 'l')).toBe(false);
-    expect(wrong(inBox('name', 'SAMP'), 'p')).toBe(true);
-    // After a letter that stays wrong the next one is counted by its own place.
-    expect(wrong(inBox('name', 'SAMX'), 'l')).toBe(false);
-  });
-  it('is Enter in a box that does not say what the card says', () => {
-    expect(wrong(inBox('name', 'SAMPLE, DIOGO DAMASCO'), 'Enter')).toBe(false);
-    expect(wrong(inBox('name', 'SAMPLE, DIOGO'), 'Enter')).toBe(true);
-    expect(wrong(inBox('city'), 'Enter')).toBe(true);
-  });
-  it('looks past the marks that the program writes by itself', () => {
-    const phone = '(0041)555-0144';
-    expect(wrong(inBox('phone', phone.slice(0, 6), 6), '5')).toBe(false);
-    expect(wrong(inBox('phone', phone.slice(0, 6), 6), '0')).toBe(true);
-    expect(wrong(inBox('postcode', '     -   ', 0), '8')).toBe(false);
-    expect(wrong(inBox('birthday', '  /  /  ', 0), 'Enter')).toBe(false);
-    expect(wrong(inBox('birthday', '1 /  /  ', 1), 'Enter')).toBe(true);
-  });
-  it('is the other answer to a question', () => {
-    expect(wrong(asks('Codigo novo'), 's')).toBe(false);
-    expect(wrong(asks('Codigo novo'), 'n')).toBe(true);
-    expect(wrong(asks('ja cadastrado'), 'r')).toBe(false);
-    const all = (name: string) => screen([23, 60], [23, 12, 'Os dados estao corretos'], ...BOXES.map((b): [number, number, string] => [b.at[0], b.at[1], b.key === 'name' ? name : wish.values[b.key]!]));
-    expect([wrong(all(wish.values.name!), 'S'), wrong(all(wish.values.name!), 'N')]).toEqual([false, true]);
-    // Something is not as on the card, so going back is no wrong key.
-    expect(wrong(all('SAMPLE, DIOGA'), 'N')).toBe(false);
-    expect(wrong(asks('Deseja continuar'), 'N')).toBe(false);
-  });
-  it('the number of the customer, the menu and the date of today', () => {
-    const code = (shown: string) => screen([8, 22 + shown.length], [8, 22, shown]);
-    expect([wrong(code(''), '2'), wrong(code('2'), '3'), wrong(code('23'), 'Enter')]).toEqual([false, false, false]);
-    expect([wrong(code(''), '7'), wrong(code('77'), 'Enter'), wrong(code(''), 'x'), wrong(code(''), 'Enter'), wrong(code('22'), 'Enter')]).toEqual([false, false, true, false, true]);
-    expect([wrong(menu, 'Enter'), wrong(menu, 'x'), wrong(screen([13, 56]), 'Enter'), wrong(screen([13, 56]), '1')]).toEqual([false, true, false, true]);
-  });
-  it('is never a key that takes something back', () => {
-    for (const key of ['Backspace', 'Delete', 'ArrowLeft', 'Escape']) expect(wrong(inBox('name', 'SAMX'), key)).toBe(false);
-  });
-});
-
 it('a box goes on by itself only when the card fills it', () => {
   expect(BOXES.filter((b) => fills(b, wish)).map((b) => b.key)).toEqual(['postcode', 'state', 'phone', 'rg', 'cic', 'group']);
-  expect(BOXES.filter((b) => fills(b, { number: '23', taken: [], values: approve(CARDS[5]!).values! })).map((b) => b.key)).toEqual(['postcode', 'state', 'phone', 'group']);
-});
-
-it('a wrong key in the form is counted in the same way, and a mark is none', () => {
-  const wrong = (key: string, value: string) => isWrongIn(key, value, value.length, wish);
-  expect([wrong('name', 's'), wrong('name', 'Sample, '), wrong('name', 'Sample, Diogo D')]).toEqual([false, false, false]);
-  expect([wrong('name', 'a'), wrong('name', 'Samplr'), wrong('name', 'Sample, Diogo Damascoo')]).toEqual([true, true, true]);
-  expect([wrong('phone', '0041 5'), wrong('phone', '(0041)'), wrong('phone', '0041 555-'), wrong('phone', '00415550144')]).toEqual([false, false, false, false]);
-  expect(wrong('phone', '0042')).toBe(true);
-  expect(wrong('postcode', '80010-')).toBe(false);
+  expect(BOXES.filter((b) => fills(b, { number: '23', values: approve(CARDS[5]!).values! })).map((b) => b.key)).toEqual(['postcode', 'state', 'phone', 'group']);
 });
 
 it('the next step of the form is its first box that is not as on the card, then the button before the others, then Save', () => {

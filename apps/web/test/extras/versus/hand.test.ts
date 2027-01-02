@@ -21,7 +21,7 @@ const after = (change: Record<string, string> = {}): Files => [...program, ...ty
 
 it('the customer number of the card is the next free one', () => {
   expect(DAY.start).toBe('20261231');
-  expect(wishFor(shop(), CARDS[0]!)).toMatchObject({ number: '23', taken: expect.arrayContaining(['1', '22']) as string[], values: { name: 'SAMPLE, ROSA', postcode: '13010000' } });
+  expect(wishFor(shop(), CARDS[0]!)).toMatchObject({ number: '23', values: { name: 'SAMPLE, ROSA', postcode: '13010000' } });
 });
 
 it('the judge says yes only to the book with this card in it', async () => {
@@ -62,15 +62,15 @@ function desk() {
   const pressed: number[] = [];
   const all: Computers = {
     make: (s) => { seen = s; return { start: async () => undefined, press: (letter: number) => { pressed.push(letter); }, last: async () => [...program, ...book] } as unknown as ReturnType<Computers['make']>; },
-    cut: async () => undefined, end: vi.fn(),
+    cut: async () => undefined, end: vi.fn(), hold: () => undefined,
   };
   const look = (cursor: [number, number], ...words: [number, number, string][]): Frame => {
     const cells = new Uint8Array(2000).fill(32);
     for (const [row, col, text] of [[7, 30, 'Manutencao    de    Clientes'] as const, ...words]) cells.set(Uint8Array.from(text, (c) => c.charCodeAt(0)), row * 80 + col);
     return { mode: 3, cells, colours: cells, cursor };
   };
-  const ms = { now: 1000 };
-  const hand = openHand(shop(() => all), wishFor(shop(), CARDS[0]!), () => ms.now);
+  const ms = { now: 1000, seen: true };
+  const hand = openHand(shop(() => all), () => ms.now, () => ms.seen);
   const show = ({ cells, cursor }: Frame) => { seen.frame({ t: 'frame', cells, colours: cells, cursor: [cursor[0], cursor[1]] }); };
   return { all, hand, pressed, ms, look, show, took: (f: Frame) => { seen.pressed!(f); } };
 }
@@ -87,7 +87,7 @@ it('the clock starts when the menu is there. The time of the person ends with th
   // Back at the menu without an entry: that is no end.
   show(menu);
   expect(hand.get().phase).toBe('on');
-  hand.press('x', true); took(look([9, 22]));
+  hand.press('x'); took(look([9, 22]));
   // The boxes do not say what the card says, so this No is right.
   hand.press('N'); took(asks);
   ms.now = 9000;
@@ -98,7 +98,7 @@ it('the clock starts when the menu is there. The time of the person ends with th
   ms.now = 9500;
   show(menu);
   const { counted, files } = await hand.end;
-  expect(counted).toMatchObject({ seconds: 8, until: 8.5, keys: 4, taps: 1, wrong: 1, stopped: false });
+  expect(counted).toMatchObject({ seconds: 8, until: 8.5, stopped: false });
   expect(files).toHaveLength(program.length + book.length);
   expect(pressed).toEqual([13, 120, 78, 115]);
 });
@@ -110,7 +110,8 @@ it('a stopped one keeps what was counted, and a key after that goes nowhere', as
   ms.now = 3000;
   await hand.stop();
   expect(hand.press('b')).toBe(true);
-  expect((await hand.end).counted).toMatchObject({ seconds: 2, until: 2, help: 0, keys: 1, stopped: true });
+  expect((await hand.end).counted).toMatchObject({ seconds: 2, help: 0, stopped: true });
+  expect((await hand.end).counted).not.toHaveProperty('until');
   expect(pressed).toEqual([97]);
   expect(all.end).toHaveBeenCalled();
 });
@@ -132,4 +133,26 @@ it('the next key is shown for one place, and each time that somebody asks is cou
   expect(hand.get().hint).toBe(false);
   await hand.stop();
   expect((await hand.end).counted.help).toBe(2);
+});
+
+it('the clock waits until the page is seen, and a page that is hidden later is marked', async () => {
+  const { hand, ms } = desk();
+  ms.seen = false;
+  hand.looked();
+  await hand.ready;
+  ms.now = 9000;
+  expect([hand.get().phase, hand.seconds()]).toEqual(['on', 0]);
+  ms.seen = true; hand.looked();
+  ms.now = 10000;
+  expect(hand.seconds()).toBe(1);
+  // Going back and forth does not start it again.
+  ms.seen = false; hand.looked(); ms.seen = true; hand.looked();
+  ms.now = 12000;
+  await hand.stop();
+  expect((await hand.end).counted).toMatchObject({ seconds: 3, away: true });
+  const other = desk();
+  await other.hand.ready;
+  other.hand.looked();
+  await other.hand.stop();
+  expect((await other.hand.end).counted.away).toBe(false);
 });

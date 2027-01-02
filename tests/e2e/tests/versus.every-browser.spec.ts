@@ -78,8 +78,6 @@ for (const width of [390, 1440]) test(`one card by hand and then from the form, 
   await expect(page.locator('.vs-result')).toBeVisible({ timeout: 90000 });
   await shot(page, `result-${page.viewportSize()!.width}`);
   await expect(cell(page, 'keys', 'hand')).toHaveText(String(entry().length));
-  await expect(cell(page, 'wrong', 'hand')).toHaveText('0');
-  await expect(cell(page, 'wrong', 'form')).toHaveText('0');
   await expect(cell(page, 'helps', 'hand')).toHaveText('1');
   await expect(cell(page, 'helps', 'form')).toHaveText('1');
   await page.getByText('How is this measured?').click();
@@ -103,7 +101,7 @@ for (const width of [390, 1440]) test(`one card by hand and then from the form, 
   expect(errors).toEqual([]);
 });
 
-test('a letter that stays wrong is counted, and the file is called what it is', async ({ page }) => {
+test('a letter that stays wrong is found in the file, and both are shown', async ({ page }) => {
   test.setTimeout(180000);
   await open(page);
   await type(page, entry('Sample, Rosi'));
@@ -112,27 +110,29 @@ test('a letter that stays wrong is counted, and the file is called what it is', 
   await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible({ timeout: 60000 });
   await button(page, 'Stop').click();
   await expect(page.locator('.vs-result')).toBeVisible({ timeout: 90000 });
-  // The letter, and the Enter that left it there.
-  await expect(cell(page, 'wrong', 'hand')).toHaveText('2');
   await expect(cell(page, 'same', 'hand')).toHaveText('No');
   await expect(page.locator('.vs-result')).toContainText(/Name\W+the file says \W?SAMPLE, ROSI\W+the card says \W?SAMPLE, ROSA/);
   await expect(cell(page, 'until', 'form')).toHaveText('Stopped');
   await expect(cell(page, 'same', 'form')).toHaveText('No');
 });
 
+/** Asks for the next key. A key that is still on its way takes the line away again, so then the person asks once more. */
+const asks = (page: Page, says: string) => expect(async () => {
+  if (await line(page).textContent() === GOAL) await button(page, HELP).click({ timeout: 1000 });
+  await expect(line(page)).toContainText(says, { timeout: 1000 });
+}).toPass({ timeout: 15000 });
 test('a person who is lost gets the way back, and can stop in the middle', async ({ page }) => {
   test.setTimeout(120000);
   await open(page);
-  const asks = async (text: string) => { await button(page, HELP).click(); await expect(line(page)).toContainText(text); };
   await type(page, ['Enter', '2', '3', 'Enter', 'S', 'X']);
-  await asks('Name');
+  await asks(page, 'Name');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(line(page)).toHaveText(GOAL);
-  await asks('the next free number');
+  await asks(page, 'the next free number');
   await page.keyboard.press('Escape');
   await expect(line(page)).toHaveText(GOAL);
-  await asks('Press Enter to open the customers.');
+  await asks(page, 'Press Enter to open the customers.');
   await button(page, 'Stop').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Now the form');
 });
@@ -146,6 +146,9 @@ const LOST: [pressed: string[], says: string, back: string[]][] = [
   [['ArrowDown', 'Enter'], 'This is not on the way. Esc goes back.', ['Escape']],
   // The employees have a number of their own, at the same place on the screen.
   [['ArrowRight', 'Enter'], 'This is not on the way. Esc goes back.', ['Escape', 'ArrowLeft']],
+  // The space on the disk, which the program offers in its last line. It harms nothing.
+  [['F1'], 'Press Enter to open the customers.', ['Escape']],
+  [['Enter', 'F1'], ', the next free number. Then press Enter.', ['Escape']],
   // Enter without a number opens the program's own list of the customers.
   [['Enter', 'Enter'], 'This is not on the way. Esc goes back.', ['Escape', 'Escape']],
 ];
@@ -154,12 +157,10 @@ test('a person who looks around in the old program is led back by the help', asy
   await open(page);
   for (const [pressed, says, back] of LOST) {
     for (const key of pressed) { await page.keyboard.press(key); await page.waitForTimeout(700); }
-    await button(page, HELP).click();
-    await expect(line(page), pressed.join(' ')).toHaveText(says);
+    await asks(page, says);
     await shot(page, `lost-${pressed.join('-')}`);
     for (const key of back) { await page.keyboard.press(key); await page.waitForTimeout(700); }
-    await button(page, HELP).click();
-    await expect(line(page), back.join(' ')).toHaveText(CUSTOMERS);
+    await asks(page, CUSTOMERS);
     // The line goes with the next place, so the next round starts without it.
     await page.keyboard.press('Enter');
     await expect(line(page)).toHaveText(GOAL);
@@ -168,30 +169,143 @@ test('a person who looks around in the old program is led back by the help', asy
   }
 });
 
-test('in a series a run that was left in the middle stays in the file, and the next card comes', async ({ page }) => {
+test('the calculator and the end of the program are kept out, and the page says so', async ({ page }) => {
   test.setTimeout(120000);
+  await open(page);
+  const says = page.locator('.vs-side > p[role=status]');
+  await page.keyboard.press('F2');
+  await expect(says).toHaveText('\u2068F2\u2069 leads out of this entry, so it does nothing here.');
+  await page.keyboard.press('Alt+KeyX');
+  await expect(says).toHaveText('\u2068Alt+X\u2069 leads out of this entry, so it does nothing here.');
+  await expect(page.locator('.vs-keys input')).toHaveValue('');
+  await page.keyboard.press('Enter');
+  await expect(says).toHaveCount(0);
+  await asks(page, 'the next free number');
+});
+
+/** The page is hidden, or seen again, as far as it can know. */
+const seen = (page: Page, is: boolean) => page.evaluate((state) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state }); document.dispatchEvent(new Event('visibilitychange')); }, is ? 'visible' : 'hidden');
+const clock = (page: Page) => page.locator('[data-count="seconds"]');
+test('the clock waits until the page is seen, and a page that was hidden is marked', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.goto('/by-hand/');
+  await seen(page, false);
+  await button(page, 'Start').click();
+  await expect(line(page)).toHaveText(GOAL, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  await expect(clock(page)).toHaveText('0');
+  await seen(page, true);
+  await expect(clock(page)).toHaveText('1', { timeout: 5000 });
+  await button(page, 'Stop').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Now the form');
+  await seen(page, false);
+  await button(page, 'Start').click();
+  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible({ timeout: 60000 });
+  await page.waitForTimeout(2500);
+  await expect(clock(page)).toHaveText('0');
+  await seen(page, true);
+  await expect(clock(page)).toHaveText('1', { timeout: 5000 });
+  await seen(page, false);
+  await seen(page, true);
+  await button(page, 'Stop').click();
+  await expect(page.locator('.vs-result')).toContainText('The clock went on.', { timeout: 60000 });
+  const file = page.waitForEvent('download');
+  await button(page, 'Save this run as a file').click();
+  const { runs } = JSON.parse(readFileSync(await (await file).path(), 'utf8')) as { runs: object[] };
+  expect(runs[0]).toMatchObject({ hand: { away: false }, form: { away: true } });
+});
+
+test('a save that fails has no time in the file', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.addInitScript(() => {
+    // The old computer breaks once, right after it was told to type the entry.
+    window.Worker = class extends Worker {
+      override postMessage(message: unknown, ...more: unknown[]) {
+        (super.postMessage as (...a: unknown[]) => void)(message, ...more);
+        if ((message as { op?: string }).op === 'type') setTimeout(() => this.dispatchEvent(new MessageEvent('message', { data: { t: 'stop', how: 'broken', reason: 'this test' } })), 300);
+      }
+    };
+  });
+  await open(page);
+  await button(page, 'Stop').click();
+  await byForm(page);
+  await button(page, 'Save').click();
+  await expect(cell(page, 'until', 'form')).toHaveText('Not in the file', { timeout: 90000 });
+  await expect(cell(page, 'same', 'form')).toHaveText('No');
+  await expect(cell(page, 'seconds', 'form')).not.toHaveText('Stopped');
+});
+
+const firstForm = async (page: Page) => {
   await page.goto('/by-hand/?series');
   await expect(page.locator('.vs-card')).toContainText('Card 1 of 20');
   await expect(button(page, 'Start')).toBeDisabled();
   await page.getByRole('radio', { name: 'No' }).check();
   await button(page, 'Start').click();
   await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused({ timeout: 60000 });
-  await page.reload();
-  await expect(page.locator('.vs-card')).toContainText('Card 2 of 20');
+};
+const savedRuns = async (page: Page) => {
   const file = page.waitForEvent('download');
   await button(page, 'Save this run as a file').click();
-  const { runs } = JSON.parse(readFileSync(await (await file).path(), 'utf8')) as { runs: object[] };
+  return (JSON.parse(readFileSync(await (await file).path(), 'utf8')) as { runs: Record<string, unknown>[] }).runs;
+};
+test('in a series a side that was left in the middle stays in the file and does not come again', async ({ page }) => {
+  test.setTimeout(180000);
+  await firstForm(page);
+  await page.reload();
+  // The same card goes on with its other side.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Now by hand');
+  await expect(page.locator('.vs-card')).toContainText('Card 1 of 20');
+  const runs = await savedRuns(page);
   expect(runs).toHaveLength(1);
-  expect(Object.keys(runs[0]!).sort()).toEqual(['card', 'day', 'first', 'id', 'knew', 'touch']);
+  expect(runs[0]).toMatchObject({ card: 13, left: ['form'] });
+  expect(Object.keys(runs[0]!).sort()).toEqual(['card', 'day', 'first', 'id', 'knew', 'left', 'touch']);
+  await button(page, 'Start').click();
+  await expect(line(page)).toHaveText(GOAL, { timeout: 60000 });
+  await page.reload();
+  // Both sides were begun, so the next card comes.
+  await expect(page.locator('.vs-card')).toContainText('Card 2 of 20');
+  expect((await savedRuns(page))[0]).toMatchObject({ card: 13, left: ['form', 'hand'] });
 });
-
-test('the form is open in one tab, and the other tab says so', async ({ page, context }) => {
-  test.setTimeout(120000);
-  const form = async (tab: Page) => { await tab.goto('/by-hand/?series'); await tab.getByRole('radio', { name: 'Yes' }).check(); await button(tab, 'Start').click(); };
+test('a side that is over is written down at once, also when it was stopped and the page is closed right then', async ({ page }) => {
+  test.setTimeout(180000);
+  await firstForm(page);
+  await page.keyboard.type('Sam', { delay: 30 });
+  // The page is loaded again in the same moment in which the side was written down, before the judge is done.
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name: string, value: string) { set.call(this, name, value); if (name.endsWith(':ended')) location.reload(); };
+  });
+  await button(page, 'Stop').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Now by hand', { timeout: 60000 });
+  expect((await savedRuns(page))[0]).toMatchObject({ card: 13, left: [], form: { keys: 3, stopped: true, there: false } });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Now by hand');
+  await button(page, 'Start').click();
+  await expect(line(page)).toHaveText(GOAL, { timeout: 60000 });
+  await button(page, 'Stop').click();
+  await expect(page.locator('.vs-result')).toBeVisible({ timeout: 60000 });
+  await page.reload();
+  await expect(page.locator('.vs-card')).toContainText('Card 2 of 20');
+  expect((await savedRuns(page))[0]).toMatchObject({ left: [], form: { keys: 3, stopped: true }, hand: { stopped: true } });
+});
+test('a series is open in one tab, from before its first card, and the other tab says so', async ({ page, context }) => {
+  await page.goto('/by-hand/?series');
+  await expect(button(page, 'Start')).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('/by-hand/?series');
+  await expect(other.getByRole('alert')).toHaveText('It is open in another tab.');
+  await expect(button(other, 'Start')).toHaveCount(0);
+  await noFaults(other);
+  await page.close();
+  await other.reload();
+  await expect(button(other, 'Start')).toBeVisible();
+});
+test('the form of one card is open in one tab, and the other tab says so', async ({ page, context }) => {
+  test.setTimeout(180000);
+  const form = async (tab: Page) => { await open(tab); await button(tab, 'Stop').click(); await button(tab, 'Start').click(); };
   await form(page);
   await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible({ timeout: 60000 });
   const other = await context.newPage();
-  await other.addInitScript(() => localStorage.clear());
   await form(other);
   await expect(other.getByRole('alert')).toHaveText('It is open in another tab.', { timeout: 60000 });
 });

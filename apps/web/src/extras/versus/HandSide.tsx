@@ -17,33 +17,35 @@ interface Props { shop: Shop; wish: Wish; words: Words; label: (key: string) => 
 /** The old program with a person at its keys. Every key goes in one by one, as from the old keyboard. */
 export function HandSide({ shop, wish, words: { t }, label, onEnd, onBroken }: Props) {
   const site = useWords();
-  const [hand] = useState(() => openHand(shop, wish));
+  const [hand] = useState(() => openHand(shop));
   const now = useSyncExternalStore(hand.subscribe, hand.get);
+  const keys = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [width] = useSize();
   const tell = useRef({ onEnd, onBroken });
   useEffect(() => { tell.current = { onEnd, onBroken }; });
   useEffect(() => {
-    const away = () => { if (document.visibilityState === 'hidden') hand.away(); };
-    document.addEventListener('visibilitychange', away);
+    document.addEventListener('visibilitychange', hand.looked);
+    hand.listen(keys.current!);
     void hand.end.then((end) => tell.current.onEnd(end));
-    return () => { document.removeEventListener('visibilitychange', away); hand.close(); };
+    return () => { document.removeEventListener('visibilitychange', hand.looked); hand.close(); };
   }, [hand]);
   const { phase, place, screen } = now;
   useEffect(() => { if (phase === 'on') field.current?.focus({ preventScroll: true }); if (phase === 'broken') tell.current.onBroken(); }, [phase]);
 
+  const [out, setOut] = useState<string>();
   const onKey = (e: KeyboardEvent) => {
+    // The program offers both in its last line. Alt+X ends it, and its calculator leaves torn letters here that Esc does not take away.
+    // On some keyboards Alt makes another letter of the X, so the place of the key decides.
+    const leads = e.key === 'F2' ? 'F2' : e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyX' ? 'Alt+X' : undefined;
+    if (leads || e.key !== 'Alt') setOut(leads);
+    if (leads) { e.preventDefault(); return; }
     // A letter arrives in the field itself, so a keyboard on glass works too. Tab stays with the page, so a person can always leave.
     if (e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing || e.key.length === 1 || e.key === 'Tab') return;
-    if (hand.press(e.key, false, e.timeStamp)) e.preventDefault();
+    if (hand.press(e.key, e.timeStamp)) e.preventDefault();
   };
-  const onText = (e: ChangeEvent<HTMLInputElement>) => {
-    const { value } = e.target;
-    const how = (e.nativeEvent as InputEvent).inputType;
-    if (value.length > 1 || (how && !['insertText', 'insertCompositionText'].includes(how))) hand.helped();
-    for (const letter of value) hand.press(letter, false, e.timeStamp);
-  };
-  const tap = (key: string) => { hand.press(key, true); field.current?.focus({ preventScroll: true }); };
+  const onText = (e: ChangeEvent<HTMLInputElement>) => { for (const letter of e.target.value) hand.press(letter, e.timeStamp); };
+  const tap = (key: string) => { hand.press(key); field.current?.focus({ preventScroll: true }); };
 
   const wide = width >= 700;
   const at = place?.box?.at;
@@ -58,11 +60,12 @@ export function HandSide({ shop, wish, words: { t }, label, onEnd, onBroken }: P
           zoom={width >= 1560 ? 1.5 : 1} follow={wide || !near ? null : { rows: 12, near }}
         />
       </div>
-      <div className="vs-keys" role="group" aria-label={t('typeHere')}>
+      <div className="vs-keys" ref={keys} role="group" aria-label={t('typeHere')}>
         {/* It stays empty: every letter goes to the old program at once. */}
         <input ref={field} value="" placeholder={t('typeHere')} aria-label={t('typeHere')} disabled={!on} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} onKeyDown={onKey} onChange={onText} />
         {BUTTONS.map(([key, name]) => <button key={key} type="button" disabled={!on} dir="ltr" onClick={() => tap(key)}>{name}</button>)}
       </div>
+      {out && <p role="status">{t('leads', { key: out })}</p>}
       <Counters words={t} seconds={hand.seconds} counted={() => hand.get().counted} onStop={() => void hand.stop()} />
     </section>
   );

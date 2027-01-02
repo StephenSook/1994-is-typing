@@ -41,12 +41,12 @@ it('the line names the key for every place', () => {
 
 it('a run stays in the list from its start, and the file has no name in it', () => {
   const kept = new Map<string, string>();
-  const runs = openRuns({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => void kept.set(n, v) });
-  const run: Run = { id: '12345678-aaaa', day: '2027-01-03', card: 14, first: 'form', touch: false };
+  const runs = openRuns({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => void kept.set(n, v), removeItem: (n) => void kept.delete(n) });
+  const run: Run = { id: '12345678-aaaa', day: '2027-01-03', card: 14, first: 'form', touch: false, left: [] };
   runs.put(run); runs.put({ ...run, id: 'b' }); runs.put({ ...run, touch: true });
   expect(runs.all().map((r) => [r.id, r.touch])).toEqual([['12345678-aaaa', true], ['b', false]]);
   expect(nameOf(runs.all())).toBe('by-hand-12345678.json');
-  expect(Object.keys(JSON.parse(new TextDecoder().decode(fileOf([run]))).runs[0]).sort()).toEqual(['card', 'day', 'first', 'id', 'touch']);
+  expect(Object.keys(JSON.parse(new TextDecoder().decode(fileOf([run]))).runs[0]).sort()).toEqual(['card', 'day', 'first', 'id', 'left', 'touch']);
   kept.set('1994:by-hand', '{broken');
   expect(runs.all()).toEqual([]);
 });

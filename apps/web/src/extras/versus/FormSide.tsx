@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { atRest, boxNow, openNow, over } from '../../app/now';
+import { atRest, boxNow, jobOf, openNow, over } from '../../app/now';
 import { alone } from '../../app/oneTab';
 import { openPracticeLine } from '../../app/practiceLine';
 import { inWords } from '../../app/programs';
@@ -43,6 +43,7 @@ export function FormSide({ shop, wish, words: { t }, label, onEnd, onBroken }: P
   const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten: false, forget: () => Promise.resolve(), entries: () => session.entries() });
   const [width] = useSize();
   const place = useRef<HTMLDivElement>(null);
+  const helps = useRef(0);
   const count = useRef<ReturnType<typeof countIn>>(undefined);
   const clock = useRef<{ begun?: number; saved?: number; away: boolean; ended: boolean }>({ away: false, ended: false });
   const tell = useRef({ onEnd, onBroken });
@@ -51,10 +52,9 @@ export function FormSide({ shop, wish, words: { t }, label, onEnd, onBroken }: P
   useEffect(() => { start(); return leave; }, [start, leave]);
   const { practice } = now;
   const open = practice === 'open';
-  useEffect(() => { if (practice && practice !== 'starting' && practice !== 'open' && !clock.current.ended) { clock.current.ended = true; tell.current.onBroken(practice); } }, [practice]);
 
   const [hint, setHint] = useState<FormStep>();
-  const help = () => { if (!place.current || !count.current) return; count.current.all.help++; setHint(formStep(place.current, wish)); };
+  const help = () => { if (!place.current || !count.current) return; helps.current++; setHint(formStep(place.current, wish)); };
   // The line is for one step. When the form needs something else, it is gone.
   useEffect(() => {
     const el = place.current;
@@ -74,29 +74,39 @@ export function FormSide({ shop, wish, words: { t }, label, onEnd, onBroken }: P
   useEffect(() => {
     const el = place.current;
     if (!open || !el) return;
-    const counter = count.current = countIn(el, wish);
-    clock.current.begun ??= performance.now();
+    const counter = count.current = countIn(el);
+    const begin = () => { if (document.visibilityState !== 'hidden') clock.current.begun ??= performance.now(); else if (clock.current.begun !== undefined) clock.current.away = true; };
+    begin();
     const saves = (e: Event) => { clock.current.saved = e.timeStamp; };
-    const away = () => { if (document.visibilityState === 'hidden' && clock.current.begun !== undefined) clock.current.away = true; };
     el.addEventListener('submit', saves, true);
-    document.addEventListener('visibilitychange', away);
+    document.addEventListener('visibilitychange', begin);
     el.querySelector<HTMLElement>('.ph-rows input')?.focus({ preventScroll: true });
-    return () => { counter.stop(); el.removeEventListener('submit', saves, true); document.removeEventListener('visibilitychange', away); };
-  }, [open, wish]);
+    return () => { counter.stop(); el.removeEventListener('submit', saves, true); document.removeEventListener('visibilitychange', begin); };
+  }, [open]);
   const id = phone.entry?.id;
   useEffect(() => { if (id) count.current?.stop(); }, [id]);
 
   const seconds = useCallback(() => { const { begun, saved } = clock.current; return begun === undefined ? 0 : ((id ? saved : undefined) ?? performance.now()) - begun; }, [id]);
+  // A refusal and a failure are an end too, and no entry in the file.
+  const isSaved = !!id && jobOf(now, id)?.state === 'saved';
   const finish = useCallback(async (stopped: boolean) => {
     if (clock.current.ended) return;
     clock.current.ended = true;
     const { begun = 0, away } = clock.current;
-    const until = clock.current.begun === undefined ? 0 : (performance.now() - begun) / 1000;
+    const until = (performance.now() - begun) / 1000;
+    const spent = seconds() / 1000;
     const files = await line().then((l) => l.files?.(), () => undefined);
-    const { keys = 0, taps = 0, wrong = 0, help = 0, helped = false } = count.current?.all ?? {};
+    const { keys = 0, taps = 0, helped = false } = count.current?.all ?? {};
     // The judge of the other side gets the program's files too, and here the book never left our hands.
-    tell.current.onEnd({ counted: { seconds: seconds() / 1000, until, keys, taps, wrong, help, helped, away, stopped }, files: files && [...shop.program, ...files], typed, ended: new Date() });
-  }, [line, seconds, shop, typed]);
+    tell.current.onEnd({ counted: { seconds: spent, ...(isSaved && !stopped && { until }), keys, taps, help: helps.current, helped, away: away || clock.current.away, stopped }, files: files && [...shop.program, ...files], typed, ended: new Date() });
+  }, [isSaved, line, seconds, shop, typed]);
+  useEffect(() => {
+    if (!practice || practice === 'starting' || practice === 'open' || clock.current.ended) return;
+    // It broke while the person was typing: that is an end, and no second try.
+    if (clock.current.begun !== undefined) { void finish(true); return; }
+    clock.current.ended = true;
+    tell.current.onBroken(practice);
+  }, [practice, finish]);
   const ended = !!id && (over(now, id) || now.failed.has(id));
   useEffect(() => { if (ended) void finish(false); }, [ended, finish]);
 
@@ -115,7 +125,7 @@ export function FormSide({ shop, wish, words: { t }, label, onEnd, onBroken }: P
           <div className="vs-glass"><OldGlass label={words.t('windowProgram')} lang="pt-BR" picture={screen} box={box} quiet zoom={width >= 1560 ? 1.5 : 1} follow={wide ? null : { rows: 12, near: screen ? { row: screen.cursor[0], col: screen.cursor[1], length: 1 } : undefined }} /></div>
         </>
       )}
-      <Counters words={t} seconds={() => seconds() / 1000} counted={() => count.current?.all ?? { keys: 0, wrong: 0 }} onStop={() => void finish(true)} />
+      <Counters words={t} seconds={() => seconds() / 1000} counted={() => count.current?.all ?? { keys: 0 }} onStop={() => void finish(true)} />
     </section>
   );
 }

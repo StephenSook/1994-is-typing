@@ -30,8 +30,7 @@ export const openShop = () => once ??= (async () => {
 export function wishFor({ checker, book }: Pick<Shop, 'checker' | 'book'>, card: Card): Wish {
   const { values, problem } = approve(card);
   if (!values) throw new Error(`the card does not fit: ${problem.key}`);
-  const taken = checker.rows(book).map((r) => String(Number(r.key)));
-  return { number: String(Math.max(0, ...taken.map(Number)) + 1), taken, values };
+  return { number: String(Math.max(0, ...checker.rows(book).map((r) => Number(r.key))) + 1), values };
 }
 
 /** Another name than the practice book has, and always empty at the start. */
