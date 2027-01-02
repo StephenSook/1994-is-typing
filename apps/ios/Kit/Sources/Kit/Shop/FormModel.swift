@@ -365,7 +365,8 @@ import Observation
   /// The person saw the warning.
   public func typeTwice(_ id: String) async {
     guard let entry, entry.id == id, entry.mayChange, [.unsure, .set_aside].contains(station.said(id).status.name) else { return }
-    if station.isForgotten(id) {
+    // One from an older app without a box that 1994 needs never goes out as it is.
+    if station.isForgotten(id), missing(entry) == nil {
       mayDouble = false
       return await sendAgain(entry)
     }
@@ -376,12 +377,34 @@ import Observation
   }
   private func again(_ entry: Entry) async {
     guard shown == entry.id else { return }
+    // Written by an older app that did not ask for a box that 1994 needs. So the words go into the form, with that box asking.
+    if let box = missing(entry) { return await comesBack(entry, asking: box.key) }
     var entry = entry
     let kin = entry.origin.kin, rest = station.mayBeIn(entry.origin)
     numbers.start()
     entry.begin(as: numbers.save(), entry.kind, at: now())
     (entry.kin, entry.heirs, entry.replaces, entry.over) = (kin, rest + [entry.id], nil, nil)
     await post(entry)
+  }
+  /// The first box that the old program needs and that this entry would leave empty. Nil = it can be typed.
+  /// A change of a record sends only some boxes, so there only an emptied one counts.
+  private func missing(_ entry: Entry) -> Field? {
+    fields.first { $0.box.required && (entry.send[$0.key].map { $0.trimmed.isEmpty } ?? (entry.kind == .add)) }
+  }
+  /// It can be in already, so its number goes with its words, and Save asks.
+  private func comesBack(_ entry: Entry, asking box: String) async {
+    guard let row = entry.row, entry.record?.isBare ?? true else {
+      take(entry, entry.record, true)
+      return (ask, asks) = (box, asks + 1)
+    }
+    let turn = station.turn
+    await about {
+      var now = try await self.station.again(entry.formId, row)
+      guard self.shown == entry.id, let entry = try self.station.still(entry, since: turn) else { return }
+      (now.rowVersion, now.hash) = (row.rowVersion, row.seenHash)
+      self.take(entry, now, true)
+      (self.ask, self.asks) = (box, self.asks + 1)
+    }
   }
   /// Opens one entry of this phone again, with its answer.
   public func show(_ id: String) async {

@@ -76,6 +76,28 @@ import Testing
     await twice(world, form, id)
     #expect(!form.mayDouble && numbers(world, "add_job", "id") == [id, id] && world.station.mine.map(\.id) == [id], "the same number, and no second entry")
   }
+  /// Written by an older app that did not ask for a box that 1994 needs. Its words go into the form, with that box asking.
+  @Test func a_forgotten_entry_of_an_older_app_without_such_a_box_never_goes_out_as_it_is() async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), id = newNumber(), sccv = Form.sccvCustomer
+    try await world.station.openGuestShop()
+    world.snapshot()
+    try await world.station.post(Entry(id: id, formId: sccv.id, formVersion: sccv.version, values: ["name": "Maria"], send: ["name": "MARIA"], at: world.timers.now))
+    await form.show(id)
+    await settled()
+    world.jobs[id] = nil
+    world.snapshot(2)
+    await settled()
+    await form.ask()
+    #expect(world.station.isForgotten(id) && form.mayDouble, "the control")
+    await form.typeTwice(id)
+    await settled()
+    #expect(numbers(world, "add_job", "id") == [id], "it did not go again")
+    #expect(form.shown == nil && form.ask == "postcode" && form.values["name"] == "Maria")
+    // It may be in already, so Save asks first.
+    fillIn(form, "Maria")
+    await form.save()
+    #expect(form.doubt && numbers(world, "add_job", "id") == [id])
+  }
   /// A question went out before the person said it. Its answer is about the time before.
   @Test func an_answer_to_a_question_from_before_says_nothing_about_it() {
     var book = Book(shopId: "a", rights: 1)
