@@ -6,7 +6,6 @@ use finder::learn::ask::{self, letters, out, whole};
 use finder::learn::{evidence, invent, look};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 #[derive(Default)]
@@ -123,10 +122,6 @@ enum Ours {
     Letters {
         table: String,
     },
-    /// One hash for the same value, wherever its keys stand.
-    Digest {
-        of: Value,
-    },
 }
 
 /// What stands on the screen after a key: a question, a row of answers, a window, a box, or nothing we know.
@@ -232,7 +227,6 @@ impl Rules {
                 json!(text.chars().map(|c| t.byte(c)).collect::<Option<Vec<u8>>>())
             }
             Ours::Letters { table } => json!(walk::letters(&letters(&table)?)),
-            Ours::Digest { of } => json!(text::raw_hex(&Sha256::digest(of.to_string().as_bytes()))),
         })
     }
 }

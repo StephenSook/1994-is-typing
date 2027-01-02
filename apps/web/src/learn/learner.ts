@@ -1,13 +1,13 @@
 // The order of the work, as in learn/learn.py: two unchanged copies, one walk, the same record twice, one box at a time, the small print,
-// a new start, and the tests that decide. Copies do the work, the Rust rules decide, and this file only passes one to the other.
+// a new start, and ten records with the finished map. Copies do the work, the Rust rules decide, and this file only passes one to the other.
 import type { Form, FormMap, KeyStep, Vals } from '@1994/contract';
 import type { Copies } from './copies';
 import type { Given, Known, Plan, Setup } from './copy';
 import type { Job, Outcome, Results, Stop } from './copy.worker';
 import type { Judge } from './judge';
-import type { At, Bytes, Column, Files, Frame, Guess, KeyName, Landed, Try, Understood, Verdict } from './rules';
+import type { At, Bytes, Column, Files, Frame, Guess, KeyName, Landed, Understood } from './rules';
 
-export type Stage = 'same' | 'walk' | 'pair' | 'boxes' | 'more' | 'again' | 'test' | 'unseen';
+export type Stage = 'same' | 'walk' | 'pair' | 'boxes' | 'more' | 'again' | 'ten';
 /** What one copy is busy with. `box` is the one box that is different this time. */
 export interface Work { stage: Stage; box?: string; value?: string }
 export interface Learning {
@@ -24,8 +24,9 @@ export type Told =
   | { t: 'record'; file: string; row: number; bytes: Bytes; columns: Column[]; size: number; noise: string[] }
   | { t: 'found'; found: Found }
   | { t: 'columns'; boxes: Learning[]; places: Bytes['columns']; understood: Understood }
-  | { t: 'try'; part: Try['part']; ok: boolean; undated?: boolean; unread?: boolean; why?: string }
-  | { t: 'end'; verdict: Verdict; form: Form; map: FormMap };
+  /** One record with the finished map: typed to its end, and found in the file byte for byte. */
+  | { t: 'try'; typed: boolean; found: boolean; why?: string }
+  | { t: 'end'; form: Form; map: FormMap };
 export type Tell = (told: Told) => void;
 
 /** The learner ends here, with a reason. */
@@ -69,8 +70,6 @@ export class Learner {
   private tableProof: 'words' | 'person' = 'person';
   private names: Awaited<ReturnType<Learner['name']>> = [];
   private folders = 0;
-  /** What every copy so far typed, by its places. The last five records may be none of these. */
-  private typed: Record<string, string>[] = [];
 
   constructor(private copies: Copies<Work>, private judge: Judge, private given: Given, private id: { program: string; form: string; name: string }, private tell: Tell) {
     this.setup = { given, idle: [], seed: 1, home: 'book', visits: [] };
@@ -83,7 +82,7 @@ export class Learner {
     await this.oneByOne();
     await this.more();
     const built = await this.again();
-    return this.test(built);
+    return this.ten(built);
   }
 
   private stage(stage: Stage) { this.tell({ t: 'stage', stage }); }
@@ -93,9 +92,7 @@ export class Learner {
     return name;
   }
   private async run<J extends Job>(job: J, work: Work, files?: Files, visits = this.setup.visits) {
-    const out = await this.copies.run(job, { ...this.setup, visits }, work, files);
-    this.typed.push(out.entered);
-    return out;
+    return this.copies.run(job, { ...this.setup, visits }, work, files);
   }
 
   // ---- 1. two copies without any change ----
@@ -124,7 +121,7 @@ export class Learner {
     let learned: { known: Known[]; broke: string[] } = { known: [], broke: [] };
     let why = '';
     for (let n = 0; n < ROUNDS; n++) {
-      const plan: Plan = { menu: this.menu, given: this.given.menu.length, boxes: [], kept: [], endKeys: [], answers: [], leaveKeys: [], opened: this.opened };
+      const plan: Plan = { menu: this.menu, boxes: [], kept: [], endKeys: [], answers: [], leaveKeys: [], opened: this.opened };
       const { got, stop } = await this.run({ op: 'walk', plan, learned }, { stage: 'walk' });
       if (!got) { why = stop!.why; continue; }
       learned = got;
@@ -194,7 +191,7 @@ export class Learner {
 
   // ---- 3. the same record twice, and what saves it ----
   private plan({ end, answers, leave }: Ending): Plan {
-    return { menu: this.menu, given: this.given.menu.length, boxes: this.boxes.map(({ key, at }) => ({ key, at })), kept: [...this.kept, ...runs(this.outside())], endKeys: end, answers: [...this.between, ...answers], leaveKeys: leave, opened: this.opened };
+    return { menu: this.menu, boxes: this.boxes.map(({ key, at }) => ({ key, at })), kept: [...this.kept, ...runs(this.outside())], endKeys: end, answers: [...this.between, ...answers], leaveKeys: leave, opened: this.opened };
   }
   private outside() {
     const inside = new Set([...this.boxes.map((b) => b.at), ...this.kept].flatMap(([r, c, n]) => Array.from({ length: n }, (_, i) => r * 80 + c + i)));
@@ -297,7 +294,7 @@ export class Learner {
     const understood = await this.judge.ask('understood', { folder: a.name, file: this.file, known: [...typed, ...own] });
     this.tell({ t: 'columns', boxes: this.shown(), places: this.places, understood });
     const lost = this.boxes.filter((x) => !x.column).map((x) => x.key);
-    if (lost.length) throw new NotLearned(`no column is proven for: ${lost.join(', ')}`);
+    if (lost.length) throw new NotLearned(`no column was found for: ${lost.join(', ')}`);
   }
   private async tellFound(x: Box, word: string, g: Kept) {
     const column = x.column!;
@@ -431,7 +428,7 @@ export class Learner {
     return built;
   }
   private mapPlan(map: FormMap): Plan {
-    return { menu: map.pathKeys, given: this.given.menu.length, boxes: map.boxes.map((rule) => ({ key: rule.key, at: rule.at, rule })), kept: map.maskedCells, endKeys: map.endKeys, answers: map.afterSaveAnswers, leaveKeys: map.leaveKeys, opened: this.opened };
+    return { menu: map.pathKeys, boxes: map.boxes.map((rule) => ({ key: rule.key, at: rule.at, rule })), kept: map.maskedCells, endKeys: map.endKeys, answers: map.afterSaveAnswers, leaveKeys: map.leaveKeys, opened: this.opened };
   }
   /** The look may change no file. Only when the program writes files at each start, an empty visit goes before it from the same saved files,
    *  and the look may change a file only into exactly the same bytes. */
@@ -450,53 +447,26 @@ export class Learner {
     const made = await this.run({ op: 'record', plan: this.plan(this.good), values: this.base, explore: true }, { stage: 'again' });
     const built = await this.build({ by: 'key', keys: this.menu });
     const again = await this.reopen(built.map, this.base, made.files, { stage: 'again' });
-    const said = await this.prove(built.map, this.keep(made.files), this.base, made, again);
-    if (said.lookedUp && said.state !== 'notSaved' && said.openedAgain) return built;
-    throw new NotLearned('the record is in the file, but the program did not show it after a new start');
+    if (again.got && (await this.judge.ask('shown', { frame: again.got.last, table: this.given.table, map: built.map, values: this.base }))) return built;
+    throw new NotLearned('the record is in the file, but after a new start the last screen does not show all its values');
   }
 
-  /** The one proof, with the files after the save and the files as they are after the new start. */
-  private async prove(map: FormMap, after: string, asked: Vals, made: Outcome<'record'>, again?: Outcome<'reopen'>, later?: [files: string, values: Vals]) {
-    const end = again?.got && this.keep(again.files);
-    const said = await this.judge.ask('proof', { map, before: 'book', after, asked, run: made.run!, again: end ? [again.run!, this.opened, end] : null, later });
-    if (end) this.judge.forget(end);
-    return said;
-  }
-
-  // ---- 7. the test that decides ----
-  private async test(built: { map: FormMap; form: Form }) {
+  // ---- 7. ten records with the finished map ----
+  /** Each record goes into a fresh copy. Then the file is read, and a new start shows the record on the page. Nothing here decides if the map is
+   *  right: it counts what was typed and what stands in the file. */
+  private async ten(built: { map: FormMap; form: Form }) {
     const { map } = built;
-    const digest = (of: unknown) => this.judge.ask('digest', { of });
-    const sha = await digest(map);
-    /** `next`: one more record goes in behind this one before it is looked up. Else a program that always opens its newest record passes. */
-    const one = async (part: Try['part'], values: Vals, next?: Vals): Promise<Try> => {
-      const work: Work = { stage: part === 'unseen' ? 'unseen' : 'test' };
-      const made = await this.run({ op: 'record', plan: this.mapPlan(map), values, explore: false }, work);
-      const name = await this.keep(made.files);
-      const more = made.stop || !next ? undefined : await this.run({ op: 'record', plan: this.mapPlan(map), values: next, explore: false }, work, made.files);
-      const again = made.stop || more?.stop ? undefined : await this.reopen(map, values, (more ?? made).files, work);
-      const later = more && this.keep(more.files);
-      const said = await this.prove(map, name, values, made, again, later ? [later, next!] : undefined);
-      for (const folder of [name, later]) if (folder) this.judge.forget(folder);
-      const { state, openedAgain, lookedUp, older, readBack } = said;
-      const got: Try = { part, values, map: sha, state, openedAgain, lookedUp, older, readBack };
-      const there = state !== 'notSaved' && openedAgain && lookedUp;
-      this.tell({ t: 'try', part, ok: there, undated: there && state === 'savedDateNotProven', unread: there && !!said.notRead?.length, why: made.stop?.why ?? more?.stop?.why ?? again?.stop?.why ?? said.why ?? undefined });
-      return got;
-    };
-    this.stage('test');
-    const [next, ...records] = await Promise.all([16, 11, 12, 13, 14, 15].map((s) => this.record(s)));
-    const tries = await Promise.all(records.map((v, n) => one('test', v, n ? undefined : next)));
-    // By where a box begins: its width was not always known.
-    const begins = (at: string) => at.split(',', 2).join();
-    const places = this.typed.map((t) => Object.fromEntries(Object.entries(t).map(([at, text]) => [begins(at), text])));
-    const earlier = places.map((t): Vals => Object.fromEntries(this.boxes.map((b) => [b.key, t[begins(b.at.join())] ?? ''])));
-    // Made only now, after the map is fixed and the test records are done.
-    this.stage('unseen');
-    const from = 1000 + crypto.getRandomValues(new Uint16Array(1))[0]!;
-    tries.push(...await Promise.all((await Promise.all([0, 1, 2, 3, 4].map((n) => this.record(from + n)))).map((v) => one('unseen', v))));
-    const verdict = await this.judge.ask('publish', { tries, earlier });
-    this.tell({ t: 'end', verdict, ...built });
-    return { verdict, ...built };
+    this.stage('ten');
+    const records = await Promise.all(Array.from({ length: 10 }, (_, n) => this.record(11 + n)));
+    await Promise.all(records.map(async (values) => {
+      const made = await this.run({ op: 'record', plan: this.mapPlan(map), values, explore: false }, { stage: 'ten' });
+      const after = this.keep(made.files);
+      const why = made.stop?.why ?? (await this.judge.ask('found', { map, before: 'book', after, typed: values }));
+      this.judge.forget(after);
+      this.tell({ t: 'try', typed: !made.stop, found: !why, why: why ?? undefined });
+      if (!made.stop) await this.reopen(map, values, made.files, { stage: 'ten' });
+    }));
+    this.tell({ t: 'end', ...built });
+    return built;
   }
 }

@@ -68,7 +68,7 @@ class Pages(unittest.TestCase):
     def test_a_place_that_nobody_can_prove_stops_the_walk(self):
         got, why = self.walk([(4, 0, 14), self.MENU, (6, 0, 14)], lambda at: one.Unproven("no") if at == self.MENU else None)
         self.assertEqual(got, [(4, 0, 14)])
-        self.assertIn("no proven box", why)
+        self.assertIn("not taken for a box", why)
 
     def test_a_form_ends_where_a_box_stands_in_the_place_of_another(self):
         got, why = self.walk([(4, 0, 14), (4, 15, 24), (4, 10, 20)])

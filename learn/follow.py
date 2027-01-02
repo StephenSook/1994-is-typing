@@ -27,13 +27,13 @@ class Typist(Copy):
                 raise Stop(f"waited for {words!r}")
             self.still(0.12)
 
-    def do(self, press, given=False, also=()):
+    def do(self, press, also=()):
         if "key" in press:
             skip, self.moved_on = self.moved_on and press["key"] == "Enter", False  # the value filled its box, and the program went on by itself
-            return None if skip else self.press(press["key"], quiet=0.12, given=given, also=also)
+            return None if skip else self.press(press["key"], quiet=0.12, also=also)
         text = press["text"]
         if len(text) == 1:  # a placeholder is longer, and `go` puts the real text in
-            return self.command(text, quiet=0.12, given=given)
+            return self.command(text, quiet=0.12)
         self.go([f"={text}"])
 
     def ask_nothing(self):
@@ -52,15 +52,6 @@ class Typist(Copy):
                 return True
         return False
 
-    def given(self, name, n, press):
-        """Did a person give this key? The keys to the form, but for the one that the learner found on the screen. And the keys that save, when
-        the ending is exactly what the person said. Not the same key at another step."""
-        if name == "openRow":
-            return n < self.s.given_row
-        own = name == "pathKeys" and self.s.added and n == len(self.map["pathKeys"]) - 1
-        said = [s["press"] for s in self.map["endKeys"]] == self.s.given_end
-        return name in ("startKeys", "pathKeys") and not own or name == "endKeys" and said
-
     def play(self, name, between=None):
         self.step = dict(endKeys="the save", leaveKeys="the leaving after the save").get(name, self.step)
         for n, step in enumerate(self.map["openRow"]["keys"] if name == "openRow" else self.map[name]):
@@ -74,7 +65,7 @@ class Typist(Copy):
                 self.shows(step["waitFor"])
             self.still(0.12 if name == "endKeys" else self.s.quiet)
             self.before.append((name, n, self.f))
-            self.do(step["press"], self.given(name, n, step["press"]), self.s.tries if name == "endKeys" else ())
+            self.do(step["press"], self.s.tries if name == "endKeys" else ())
 
     def cursor_box(self):
         """The box of the map under the cursor. A place that is left alone counts only when it is a box on this screen too: the map also
@@ -150,7 +141,7 @@ class Typist(Copy):
         if value:
             f = self.f
             try:
-                got = self.type(b["at"], value, ours=b["key"] not in self.s.secret, skip=loose, source=b["key"])
+                got = self.type(b["at"], value, ours=b["key"] not in self.s.secret, skip=loose)
             finally:
                 self.sent[b["key"]] = self.tried
             if got["typed"] == len(value) and not got["silent"]:
@@ -238,9 +229,9 @@ def type_record(setup, map, values, out, check=False, loose=False):
             kept = c.keep()
             shown = {at: raw.decode(setup.table, "replace") for at, raw in c.shown.items()}
             return dict(shown=shown, asked_on=c.asked_on, stays=stays, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered,
-                        sent=c.sent, before=c.before, at_box=c.at_box if stop else None, run=dict(steps=c.run, last=c.f))
+                        sent=c.sent, before=c.before, at_box=c.at_box if stop else None, last=c.f)
     except (Gone, RuntimeError) as e:
-        return dict(shown={}, asked_on=[], stays=None, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, before=[], at_box=None, run=None)
+        return dict(shown={}, asked_on=[], stays=None, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, before=[], at_box=None, last=None)
 
 
 def asks_for(steps):
@@ -250,8 +241,8 @@ def asks_for(steps):
 
 
 def open_again(setup, map, values, out, form):
-    """A new start of the old program on the files after the save, and the way to the record. Gives back the run, with every key and screen, and
-    the files as they are then.
+    """A new start of the old program on the files after the save, and the way to the record. Gives back the last
+    screen.
 
     `values`: the record that was saved, `form`: the empty form as the learner saw it open. The key goes only into its own box there."""
     boxes = {b["column"]: b for b in map["boxes"]}
@@ -266,7 +257,7 @@ def open_again(setup, map, values, out, form):
                 here = c.cursor_box()
                 if not done and not named and own and here and here.get("key") == own["key"]:
                     c.opened, c.form = [form], form
-                    c.type(own["at"], values[own["key"]], ours=own["key"] not in c.s.secret, source=own["key"])
+                    c.type(own["at"], values[own["key"]], ours=own["key"] not in c.s.secret)
                     shown = lambda b: c.brain("read_box", frame=c.f, table=c.s.table, rule=b)
                     if c.in_box(own["at"]) and any(shown(b) != values[b["key"]] for b in map["boxes"]):
                         c.press("Enter", quiet=0.12, at=own["at"])
@@ -281,9 +272,7 @@ def open_again(setup, map, values, out, form):
                 type_key()
                 c.still(c.s.quiet)
             except (Stop, Stuck, Danger) as e:
-                return dict(run=None, stop=str(e))
-            run = dict(steps=c.run, last=c.f)
-            c.keep()
-            return dict(run=run, files=out / "after", stop=None, before=c.before)
+                return dict(last=None, stop=str(e))
+            return dict(last=c.f, stop=None, before=c.before)
     except (Gone, RuntimeError) as e:
-        return dict(run=None, stop=f"the emulator: {e}")
+        return dict(last=None, stop=f"the emulator: {e}")

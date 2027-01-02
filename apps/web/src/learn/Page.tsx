@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import tried from 'virtual:tried';
 import { brand, oldWords } from '../words';
 import { FileView } from './FileView';
 import { fly } from './fly';
 import { given } from './given';
 import { Glass } from './Glass';
-import { Others } from './Others';
 import { PhoneForm } from './PhoneForm';
 import type { Session } from './session';
 import type { State } from './state';
@@ -19,7 +17,7 @@ const SAME = new Set(['same', 'pair', 'more', 'again']);
 /** The one sentence that says what is true now. */
 function sentence(s: State, { t }: Words): string {
   if (s.now === 'broke') return t('broke');
-  if (s.now === 'ended') return t(s.verdict?.published ? 'learned' : 'notLearned');
+  if (s.now === 'ended') return (['typed', 'found'] as const).map((key) => `${t(key)}: ${t('nOf', { n: s.ten[key], of: 10 })}.`).join(' ');
   if (s.now === 'paused') return t('paused');
   return t((s.stage ?? 'loading') as Key);
 }
@@ -44,9 +42,7 @@ export function Page({ session, words, draftWord }: Props) {
     shown.current = all.length;
   }, [s.found, session]);
 
-  const [good, note] = [s.now === 'ended' && s.verdict?.published, s.lost !== undefined && live ? t('lost', { n: s.lost }) : ''];
-  // Every test passed, and still nobody can say that the date or a file is right. So the page says that something is open.
-  const unproven = s.undated || s.unread;
+  const note = s.lost !== undefined && live ? t('lost', { n: s.lost }) : '';
   return (
     <>
       <header className="top">
@@ -61,12 +57,12 @@ export function Page({ session, words, draftWord }: Props) {
 
         {s.now === 'finger' ? <p className="computer">{t('computer')}</p> : <>
         <div className="state">
-          <p className="badge" data-good={(good && !unproven) || undefined}>{t(good ? (unproven ? 'unproven' : 'learned') : live ? 'rough' : 'notLearned')}</p>
+          <p className="badge">{t(s.now === 'ended' ? 'learned' : live ? 'rough' : 'notLearned')}</p>
           <button type="button" aria-disabled={s.now === 'loading' || undefined}
             onClick={() => { if (live) session.pause(s.now !== 'paused'); else { pick(undefined); shown.current = 0; session.start(); } }}>
             {t(!live ? 'rerun' : s.now === 'paused' ? 'goOn' : 'pause')}
           </button>
-          <p className="now" role="status">{!good && sentence(s, words)} {s.now === 'ended' && s.undated && t('undated')} {s.unread && t('unread')} {note}</p>
+          <p className="now" role="status">{sentence(s, words)} {note}</p>
         </div>
 
         <section className="desk" aria-label={t('practice')}>
@@ -90,7 +86,6 @@ export function Page({ session, words, draftWord }: Props) {
           </dl>
           <p>{t('allowedWhy')}</p>
         </section>
-        <Others tried={tried} words={words} />
       </main>
     </>
   );

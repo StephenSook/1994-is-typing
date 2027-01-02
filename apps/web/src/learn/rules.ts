@@ -19,10 +19,6 @@ export interface Filled { at: At; start: Frame; done: Frame; typed: string }
 export interface Text { at: At; typed?: [Frame, string]; walked?: [Frame, Frame, Frame] }
 /** What was seen on the way to the form, and since it opened. */
 export interface Opened { way: Frame[]; opened: Frame[]; had: At[]; wrote: boolean }
-/** One key that the program took, and the screen that it went in on. `from`: the box of the record whose value this letter belongs to. */
-export interface Pressed { on: Frame; press: Press; from?: string }
-/** One run of the old program, from its start to its last screen. */
-export interface Run { steps: Pressed[]; last: Frame | null }
 /** Why a key stays out. `allow`: nobody allowed this key on exactly this screen. `walk`: only the cursor can tell. The names of `No` in
  * crates/finder/src/learn/place.rs. */
 export type No = { kind: 'allow'; why: { screen: string } } | { kind: 'ended' | 'unknown' | 'walk' | 'nothing' | 'differs'; why: string };
@@ -46,13 +42,6 @@ export interface Column { name: string; type: string; len: number; places: numbe
 export interface Place { at: number; len: number }
 export interface Bytes { record: Place; columns: Record<string, Place>; bytes: number[]; differ: Place[] | null }
 export interface Named { key: string; oldLabel: string; label: string; at: At }
-/** What the checker says about a record. Nobody else says that one is saved.
- * `savedDateNotProven`: the record is in the file, and the program wrote a date by itself. We do not see its clock, so nobody can prove the date. */
-export type State = 'saved' | 'savedDateNotProven' | 'notSaved';
-/** `notRead`: files that the save changed and that nobody has read as a whole. */
-export interface Proof { state: State; undated?: string[]; notRead?: string[]; why: string | null; openedAgain: boolean; /** a value that names it went in first */ lookedUp: boolean; /** another record was saved after it */ older: boolean; /** the values that the new start showed by itself */ readBack: Vals }
-export interface Try { part: 'test' | 'unseen'; values: Vals; map: string; state: State; openedAgain: boolean; lookedUp: boolean; older: boolean; readBack: Vals }
-export interface Verdict { published: boolean; why: string[]; test: [number, number]; unseen: [number, number] }
 export interface Understood { bytes: number; of: number; unknown: Place[] }
 export interface Seen {
   formId: string; formName: string; programId: string; language: string; table: string; tableProof: 'words' | 'person'; keyboard: string; evidenceId: string; provenLetters: string;
@@ -64,7 +53,7 @@ export interface Seen {
 /** Each question of crates/watch/src/ask.rs, with the shape of its answer. */
 export interface Questions {
   look: [{ frame: Frame; table: string; around?: Around; last?: Frame }, Look];
-  may: [{ frame: Frame; table: string; press: Press; around?: Around; form?: Opened; text?: Text; given?: boolean }, No | null];
+  may: [{ frame: Frame; table: string; press: Press; around?: Around; form?: Opened; text?: Text }, No | null];
   shows: [{ before: Frame; frame: Frame; table: string; at: At; typed: string }, boolean];
   content: [{ frame: Frame; table: string; at: At }, string];
   guess: [{ content: string; label: string }, Guess];
@@ -92,13 +81,14 @@ export interface Questions {
   title: [{ frame: Frame; table: string; first: At; covered: At[] }, Seen['title'] | null];
   build: [{ seen: Seen; before: string; afters: string[] }, { map: FormMap; form: Form; problems: string[] }];
   read_box: [{ frame: Frame; table: string; rule: BoxRule }, string | null];
-  proof: [{ map: FormMap; before: string; after: string; asked: Vals; run: Run; again: [run: Run, empty: Frame, folder: string] | null; /** the folder after one more record and what was typed for it, when the new start began on it */ later?: [folder: string, values: Vals] }, Proof];
+  /** The screen shows each of these values in its box, this many rows lower. Null when one is missing. */
+  shown: [{ frame: Frame; table: string; map: FormMap; values: Vals }, [rows: number, values: Vals] | null];
+  /** Null when the file holds one more record with exactly the bytes of these values. Else why not. */
+  found: [{ map: FormMap; before: string; after: string; typed: Vals }, string | null];
   strayed: [{ first: Hashes; now: Hashes; visits: Hashes[] }, string[]];
   understood: [{ folder: string; file: string; known: string[] }, Understood];
-  publish: [{ tries: Try[]; earlier: Vals[] }, Verdict];
   encode: [{ table: string; text: string }, number[] | null];
   letters: [{ table: string }, string[]];
-  digest: [{ of: unknown }, string];
 }
 
 export interface Rules {

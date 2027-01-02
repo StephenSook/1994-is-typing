@@ -20,7 +20,6 @@ vi.mock('../../src/learn/rules', () => ({ loadRules: () => Promise.resolve({ kee
 vi.mock('../../src/learn/copy', () => ({
   Stuck: class extends Error {},
   Copy: class {
-    entered = {};
     constructor(private e: { sleep(): Promise<void> }) {}
     /** A wait that counts the rests of the old computer. */
     async reopen() { while (pc.rests < 1e9) await this.e.sleep(); }

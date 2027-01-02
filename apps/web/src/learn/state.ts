@@ -1,13 +1,12 @@
 // What the page knows, built only from what the learner tells. No rule stands here.
 import type { Found, Learning, Stage, Told, Work } from './learner';
-import type { Place, Understood, Verdict } from './rules';
+import type { Place, Understood } from './rules';
 
-/** `finger`: there is only a finger to point with, so nothing runs here. */
+/** `finger`: there is only a finger to point with, so nothing runs here. `ended`: there is a draft. A run without one is `broke`. */
 export type Now = 'loading' | 'running' | 'paused' | 'ended' | 'broke' | 'finger';
 export interface Lane { work?: Work; lost: boolean }
 /** One byte of the new record. `box` = the box it belongs to, `own` = the program fills it itself, neither = nobody knows. */
 export interface Cell { byte: number; box?: string; own?: boolean; first?: boolean }
-export interface Tally { good: number; of: number }
 export interface State {
   now: Now;
   stage?: Stage;
@@ -18,13 +17,8 @@ export interface State {
   /** All places are settled: a box without a changed copy has the only column that holds its word. */
   settled: boolean;
   understood?: Understood;
-  tests: { test: Tally; unseen: Tally };
-  /** The program wrote a date by itself, and nobody can prove it, because we do not see its clock. Its sentence also says that the records
-   *  came back, so after a run without a map it is not shown. */
-  undated?: boolean;
-  /** A save changed a file that nobody has read as a whole. */
-  unread?: boolean;
-  verdict?: Verdict;
+  /** The records that were typed with the finished map. */
+  ten: { typed: number; found: number };
   /** the last copy that stopped answering, from 1 */
   lost?: number;
   /** why the run ended early, in English, for the person who has to look into it */
@@ -40,9 +34,8 @@ export type Event =
   | { t: 'pause'; on: boolean }
   | { t: 'broke'; why: string };
 
-const none = () => ({ test: { good: 0, of: 5 }, unseen: { good: 0, of: 5 } });
 const free = (n: number): Lane[] => Array.from({ length: n }, () => ({ lost: false }));
-export const start = (lanes: number): State => ({ now: 'loading', lanes: free(lanes), boxes: [], found: {}, settled: false, tests: none() });
+export const start = (lanes: number): State => ({ now: 'loading', lanes: free(lanes), boxes: [], found: {}, settled: false, ten: { typed: 0, found: 0 } });
 
 /** Puts the bytes of one column into the picture of the file and gives them to a box. */
 function mark(file: NonNullable<State['file']>, place: Place, bytes: number[], box: string): NonNullable<State['file']> {
@@ -54,7 +47,7 @@ export function next(s: State, e: Event): State {
   switch (e.t) {
     case 'start': return start(e.lanes);
     case 'finger': return { ...start(s.lanes.length), now: 'finger' };
-    case 'stage': return { ...s, now: s.now === 'paused' ? 'paused' : 'running', stage: e.stage, ...(e.stage === 'test' && { tests: none(), undated: undefined, unread: undefined }) };
+    case 'stage': return { ...s, now: s.now === 'paused' ? 'paused' : 'running', stage: e.stage };
     case 'begin': return { ...s, lanes: s.lanes.map((l, i) => (i === e.lane ? { work: e.work, lost: false } : l)) };
     case 'done': return { ...s, lanes: s.lanes.map((l, i) => (i === e.lane ? { lost: false } : l)) };
     case 'lost': return { ...s, lost: e.lane + 1, lanes: s.lanes.map((l, i) => (i === e.lane ? { lost: true } : l)) };
@@ -77,11 +70,8 @@ export function next(s: State, e: Event): State {
       file = { ...file, cells: file.cells.map((c, i) => (c.box || unknown(i) ? c : { ...c, own: true })) };
       return { ...s, boxes: e.boxes, settled: true, understood: e.understood, file };
     }
-    case 'try': {
-      const old = s.tests[e.part];
-      return { ...s, undated: s.undated || e.undated, unread: s.unread || e.unread, tests: { ...s.tests, [e.part]: { ...old, good: old.good + Number(e.ok) } } };
-    }
-    case 'end': return { ...s, now: 'ended', undated: e.verdict?.published && s.undated, verdict: e.verdict, lanes: free(s.lanes.length) };
+    case 'try': return { ...s, ten: { typed: s.ten.typed + Number(e.typed), found: s.ten.found + Number(e.found) } };
+    case 'end': return { ...s, now: 'ended', lanes: free(s.lanes.length) };
     case 'pause': return s.now === 'running' && e.on ? { ...s, now: 'paused' } : s.now === 'paused' && !e.on ? { ...s, now: 'running' } : s;
     case 'broke': return { ...s, now: 'broke', why: e.why, lanes: free(s.lanes.length) };
   }

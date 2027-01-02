@@ -112,8 +112,7 @@ pub struct Open {
 }
 
 /// Did a person say yes to exactly this key on exactly this screen? `at`: the proven box that the cursor is in.
-pub fn allowed(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &Form, at: Option<At>) -> Result<(), Box<Open>> {
-    let name = press.name();
+pub fn allowed(frame: &Frame, table: &Table, name: &str, around: &Around, form: &Form, at: Option<At>) -> Result<(), Box<Open>> {
     let mut yes = around.yes.iter().filter(|y| y.key == name);
     if yes.any(|y| name_of(frame, table, around, form, at, &y.clocks).as_ref() == Some(&y.screen)) {
         return Ok(());

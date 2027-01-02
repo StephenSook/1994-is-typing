@@ -33,9 +33,9 @@ pub struct Form {
 pub struct Text {
     pub at: At,
     /// A person typed this text on the command line, like a password, and chose its place in the row of keys. There is no form yet.
-    /// It is never set for a value of the record.
+    /// It is never set for a value of the record. The name of the text, for the yes that it needs on its screen like a key.
     #[serde(default)]
-    pub given: bool,
+    pub given: Option<String>,
     /// The screens after one step of the cursor inside the place, and after the step back.
     #[serde(default)]
     pub walked: Option<(Frame, Frame, Frame)>,
@@ -72,9 +72,8 @@ fn unknown(why: &str) -> Result<(), No> {
 }
 
 /// The one gate before a key or a text. `text` must come with every typed letter, or the letter stays out. With a key it says that the
-/// cursor is in this box, and that needs the same proof. `given`: a person gave this key for the way to the form, or as an answer. It is for
-/// the screen that the person expected, so an open question stops it like every other key, also when the same letter would answer it.
-pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &Form, text: Option<&Text>, given: bool) -> Result<(), No> {
+/// cursor is in this box, and that needs the same proof.
+pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &Form, text: Option<&Text>) -> Result<(), No> {
     let seen = text
         .iter()
         .flat_map(|t| t.typed.iter().map(|f| &f.0).chain(t.walked.iter().flat_map(|w| [&w.0, &w.1, &w.2])))
@@ -85,22 +84,21 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
     if text.is_some_and(|t| t.at.0 >= frame.rows || t.at.2 == 0 || t.at.1 + t.at.2 > COLS) {
         return unknown("this place is not on the screen");
     }
-    let asked = || {
-        let before = around.before.clone().or_else(|| form.way.last().cloned()); // on the way, new is what the last screen did not show
-        frame.asks(table, &Around { before, ..around.clone() }).is_some()
-    };
     if let Some(t) = text {
         match &t.typed {
             Some((before, typed)) => next_letter(before, frame, table, around, t, typed)?,
-            None if t.given && asked() => return unknown("the screen asks something here, and a text is no answer"),
-            None if t.given => self::given(frame, table, t.at)?,
+            None if t.given.is_some() => given(frame, table, t.at)?,
             None => proof(frame, table, around, form, t)?,
         }
     }
+    let allow = |name: &str| keys::allowed(frame, table, name, around, form, text.map(|t| t.at)).map_err(No::Allow);
     match press {
         Press::Typed(_) if text.is_none() => unknown("nobody proved the place"),
-        Press::Typed(_) => Ok(()),
-        _ if given && !asked() || !given && press.free() => Ok(()),
+        Press::Typed(_) => match text.filter(|t| t.typed.is_none()).and_then(|t| t.given.as_ref()) {
+            Some(name) => allow(name),
+            None => Ok(()),
+        },
+        _ if press.free() => Ok(()),
         // Enter takes the lit line of a menu. When the program is back on a screen from before the form, that is no key of the form.
         Press::Key(name)
             if name == "Enter"
@@ -110,7 +108,7 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
         {
             ended("the program is back at a place where it waited before the form opened")
         }
-        _ => keys::allowed(frame, table, press, around, form, text.map(|t| t.at)).map_err(No::Allow),
+        _ => allow(&press.name()),
     }
 }
 
@@ -334,7 +332,7 @@ fn next_letter(before: &Frame, now: &Frame, table: &Table, around: &Around, t: &
     if moved.iter().any(|i| !place.contains(i) && !counts(before, now, table, *i)) {
         return unknown("the last key changed something else on the screen");
     }
-    if t.given && hides(before, now, table, t.at, typed) {
+    if t.given.is_some() && hides(before, now, table, t.at, typed) {
         return Ok(());
     }
     if shows(before, now, table, t.at, typed) { Ok(()) } else { Err(No::Differs("this place does not show what was typed so far".into())) }

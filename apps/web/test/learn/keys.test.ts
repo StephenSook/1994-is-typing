@@ -20,7 +20,7 @@ beforeAll(async () => { real = await loadRules(new Uint8Array(gunzipSync(here('s
 type At = [number, number, number];
 const rule = (key: string, at: At, column: string) => ({ key, screen: 'main', at, column, maxBytes: at[2], letters: 'as_typed' as const, required: false, readBack: 'trimmed' as const });
 const BOXES = [rule('name', [3, 12, 10], 'NAME'), rule('code', [5, 12, 5], 'CODE')];
-const plan: Plan = { menu: [], given: 0, boxes: BOXES.map((b) => ({ key: b.key, at: b.at, rule: b })), kept: [], endKeys: [{ press: { key: 'F10' } }], answers: [], leaveKeys: [] };
+const plan: Plan = { menu: [], boxes: BOXES.map((b) => ({ key: b.key, at: b.at, rule: b })), kept: [], endKeys: [{ press: { key: 'F10' } }], answers: [], leaveKeys: [] };
 
 /** A dBase file with these rows. */
 function table(rows: string[][]): Uint8Array {
@@ -132,8 +132,8 @@ async function looks(visits: Hashes[], ...holds: number[]) {
 }
 it('a copy that only looks ends at every change that an empty visit does not make, byte for byte', async () => {
   const visit = await hashes([['A.DBF', new Uint8Array([7])]]);
-  await expect(looks([], 0)).resolves.toEqual({ typed: false });
-  await expect(looks([visit], 7)).resolves.toEqual({ typed: false });
+  await expect(looks([], 0)).resolves.toHaveProperty('last');
+  await expect(looks([visit], 7)).resolves.toHaveProperty('last');
   await expect(looks([], 7), 'red before: the first look did not count').rejects.toThrow('a file changed');
   await expect(looks([visit], 8), 'red before: the name of the file was enough').rejects.toThrow('a file changed');
 });
@@ -153,8 +153,8 @@ it('an index that each start builds again is compared on the same files', async 
     expect(ran).toEqual(['visit', 'reopen']);
     return got;
   };
-  await expect(after(8), 'red before: the control came from the files before the save').resolves.toEqual({ typed: false });
-  await expect(after(6), 'red before: only the end of the control counted').resolves.toEqual({ typed: false });
+  await expect(after(8), 'red before: the control came from the files before the save').resolves.toHaveProperty('last');
+  await expect(after(6), 'red before: only the end of the control counted').resolves.toHaveProperty('last');
   await expect(after(9), 'the look changed something else').rejects.toThrow('a file changed');
 });
 
@@ -204,31 +204,36 @@ it('a copy that stopped in the middle is no walk through the form', async () => 
   expect(runs).toBe(8);
 });
 
-/** Red before: each of the ten was looked up as the newest record, so a program that always opens its last one passed. */
-it('one more record goes in behind the first test record before that one is looked up', async () => {
-  const seen: [look: string, files: unknown, later: unknown][] = [];
-  const made: string[] = [];
+/** The ten records are counted, and nothing else is said about them. */
+it('a record that stopped counts as not typed, and one that the file does not hold counts as not found', async () => {
+  const told: unknown[] = [];
+  const looked: string[] = [];
   const me = Object.assign(Object.create(Learner.prototype) as object, {
-    stage() {}, tell() {}, typed: [], boxes: [], mapPlan: () => plan, keep: (f: unknown) => f, judge: { ask: () => Promise.resolve(null), forget() {} },
-    record: (n: number) => Promise.resolve({ name: n > 999 ? 'unseen' : String(n) }),
-    run: ({ values }: { values: Record<string, string> }, _work: unknown, files?: string) => { made.push(values.name!); return Promise.resolve({ files: `${files ?? ''}+${values.name}` }); },
-    reopen: (_map: unknown, values: Record<string, string>, files: unknown) => { seen.push([values.name!, files, undefined]); return Promise.resolve({}); },
-    prove: (_map: unknown, _after: string, asked: Record<string, string>, _made: unknown, _again: unknown, later: unknown) => { seen.find((s) => s[0] === asked.name)![2] = later; return Promise.resolve({ state: 'saved', openedAgain: true, lookedUp: true, older: !!later, readBack: {} }); },
+    stage() {}, tell: (e: unknown) => told.push(e), mapPlan: () => plan, keep: (f: unknown) => f, record: (n: number) => Promise.resolve({ name: String(n) }),
+    judge: { ask: (_: string, { typed }: { typed: Record<string, string> }) => Promise.resolve(typed.name === '12' ? 'other bytes' : null), forget() {} },
+    run: ({ values }: { values: Record<string, string> }) => Promise.resolve({ files: values.name, ...(values.name === '11' && { stop: { why: 'a window' } }) }),
+    reopen: (_: unknown, values: Record<string, string>) => { looked.push(values.name!); return Promise.resolve({}); },
   });
-  await (me as unknown as { test(b: object): Promise<unknown> }).test({ map: { boxes: [] }, form: {} });
-  expect(seen.find(([name]) => name === '11')).toEqual(['11', '+11+16', ['+11+16', { name: '16' }]]);
-  expect(seen.filter(([, , later]) => later !== undefined)).toHaveLength(1);
-  expect([made.length, seen.length]).toEqual([11, 10]);
+  await (me as unknown as { ten(b: object): Promise<unknown> }).ten({ map: {}, form: {} });
+  expect(told.slice(0, 3)).toEqual([{ t: 'try', typed: false, found: false, why: 'a window' }, { t: 'try', typed: true, found: false, why: 'other bytes' }, { t: 'try', typed: true, found: true, why: undefined }]);
+  expect(told.slice(3)).toEqual([...Array.from({ length: 7 }, () => ({ t: 'try', typed: true, found: true, why: undefined })), { t: 'end', map: {}, form: {} }]);
+  expect(looked).toHaveLength(9);
 });
 
-/** Red before: a key that a person gave for the menu went into a question that came in its place. */
-it.each([['Proceed (Y/N)?', 0], ['1. Customers', 1]] as const)('a given key answers no open question: %s', async (words, goes) => {
-  const p = program({});
-  const { screen } = p.pc;
-  const s = (): Screen => { const f = screen(); f.colours.fill(7); for (let i = 0; i < words.length; i++) f.cells[10 * 80 + 5 + i] = words.charCodeAt(i); f.cursor = [10, 21]; return f; };
-  const c = new Copy(Object.assign(p.pc, { find: () => true, screen: s }), real, { given, idle: [], seed: 1, home: 'book', visits: [] }, [], () => {});
-  await c.open({ ...plan, menu: [{ press: { text: 'Y' } }], given: 1 }).catch((error: unknown) => { if (!(error instanceof Stuck)) throw error; });
-  expect(p.pressed.length).toBe(goes);
+/** Red before: a key that a person gave for the menu went in by itself on every screen that the rules did not take for a question. */
+it.each(['Erase all records?', 'Erase all records? Y/N', 'Proceed (Y/N)?', '1. Customers'])('a key given in advance needs its own yes on its screen: %s', async (words) => {
+  const send = async (yes: Given['yes']) => {
+    const p = program({});
+    const { screen } = p.pc;
+    const s = (): Screen => { const f = screen(); f.colours.fill(7); for (let i = 0; i < words.length; i++) f.cells[10 * 80 + 5 + i] = words.charCodeAt(i); f.cursor = [10, 40]; return f; };
+    const c = new Copy(Object.assign(p.pc, { find: () => true, screen: s }), real, { given: { ...given, yes }, idle: [], seed: 1, home: 'book', visits: [] }, [], () => {});
+    const no = await c.open({ ...plan, menu: [{ press: { text: 'Y' } }] }).then(() => undefined, (error: { no?: No }) => error.no);
+    return { pressed: p.pressed.length, screen: no?.kind === 'allow' ? no.why.screen : '' };
+  };
+  const first = await send([]);
+  expect([first.pressed, first.screen.length]).toEqual([0, 32]);
+  expect((await send([{ screen: first.screen, key: '=Y' }])).pressed).toBe(1);
+  expect((await send([{ screen: first.screen, key: '=N' }])).pressed).toBe(0);
 });
 
 /** Red before: each change gave the wait its whole time again, so a screen that always moves kept the copy for ever. */
@@ -242,5 +247,5 @@ it('a wait for words ends also when the screen never stands still', async () => 
     return f;
   };
   const c = new Copy(Object.assign(p.pc, { find: () => true, screen: s }), rules, { given, idle: [], seed: 1, home: 'book', visits: [] }, [], () => {});
-  await expect(c.open({ ...plan, menu: [{ press: { key: 'Enter' }, waitFor: 'Orders' }], given: 1 })).rejects.toThrow('waited for "Orders"');
+  await expect(c.open({ ...plan, menu: [{ press: { key: 'Enter' }, waitFor: 'Orders' }] })).rejects.toThrow('waited for "Orders"');
 });

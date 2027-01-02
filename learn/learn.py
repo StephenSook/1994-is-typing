@@ -20,12 +20,7 @@ PRIVATE = "Private to the shop. This can hold words from the shop's book. It sta
 AT_ONCE = 4  # emulators
 CLOCK = 200  # more cells than this are no clock, but another screen
 ROUNDS = 8  # copies that may get stuck before we give up
-TRY = ("state", "openedAgain", "lookedUp", "older", "readBack")  # what the proof says about one try, for the gate
-
-
-def found(t):
-    """Was this record saved, looked up by a value that names it, and shown?"""
-    return t["state"] != "notSaved" and t["openedAgain"] and t["lookedUp"]
+SEEDS = range(11, 21)  # the ten records that are typed with the finished map
 
 
 def keep_away(event, args):
@@ -62,10 +57,10 @@ def ours():
 
 
 def write_tested(out, built, shas, private=PLAIN):
-    """Writes exactly the objects that were tested. What stands in the files is read back and must have the same hash."""
+    """Writes exactly the objects that the records were typed with. What stands in the files is read back and must have the same hash."""
     for name, sha in shas.items():
         if digest(built[name]) != sha:
-            raise NotLearned(f"the {name} changed after the test")
+            raise NotLearned(f"the {name} changed after the last record")
     try:
         for name in shas:
             private.exact(out / f"{name}.json", as_file(built[name]).encode())
@@ -77,7 +72,7 @@ def write_tested(out, built, shas, private=PLAIN):
         if digest(json.loads((out / f"{name}.json").read_text("utf8"))) != sha:
             for n in shas:
                 (out / f"{n}.json").unlink(missing_ok=True)
-            raise NotLearned(f"the file of the {name} is not what was tested")
+            raise NotLearned(f"the file of the {name} is not the one that the records were typed with")
 
 
 def runs(places):
@@ -114,7 +109,7 @@ class Learner:
                 self.private.stop(f"{name} has a letter that is not in the table {a.letters}")
         home, encode = self.stage(), f"cp{a.letters}"
         self.s = argparse.Namespace(folder=str(home), home=str(home), lines=a.run.split(";"), number=a.letters, table=encode, conf=dict(x.split("=", 1) for x in a.conf), idle=[],
-                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=self.told, private=self.private, allowed=Allowed(self.private), visits=[], added=None, tries=(), given_end=[press_of(k) for k in self.answers["save"] or []], given_row=0, seen=[], gaps=[], secret=set(), texts=self.texts, byte=lambda ch: ch.encode(encode)[0])
+                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=self.told, private=self.private, allowed=Allowed(self.private), visits=[], tries=(), gaps=[], secret=set(), texts=self.texts, byte=lambda ch: ch.encode(encode)[0])
         self.pool = concurrent.futures.ThreadPoolExecutor(AT_ONCE)
 
     def said(self, kind, **words):
@@ -245,7 +240,6 @@ class Learner:
                 why = f"{boxes} boxes, and then {end}"
                 continue
             self.trail, self.end, self.add, self.kept, self.form, self.steps_seen, self.split, self.path, self.rounds = trail, end, add, kept, c.form, steps, c.split, c.path, n + 1
-            self.s.added = add
             return
         raise NotLearned(f"no copy came to the end of the form: {why}")
 
@@ -656,7 +650,7 @@ class Learner:
     def build(self, open_row):
         lost = [x["key"] for x in self.boxes if not x["column"]]
         if lost:
-            raise NotLearned(f"no column is proven for: {', '.join(lost)}", [ask.question("column", box=k) for k in lost])
+            raise NotLearned(f"no column was found for: {', '.join(lost)}", [ask.question("column", box=k) for k in lost])
         seen_boxes = []
         for x in self.boxes:
             g, day = x["guess"], self.kinds[x["column"]]["type"] == "D"
@@ -703,14 +697,10 @@ class Learner:
         def one(way, out):
             built = self.build(way)
             got = self.look_at(after, built["map"], self.base, out)
-            said = self.proof(built["map"], self.base, self.pair[0], got)
-            if said["openedAgain"] and not said["lookedUp"]:
-                return "the program showed the record, and nobody had asked for it by a value"
-            return built if said["openedAgain"] else got["stop"] or said["why"]
+            return built if self.shows(built["map"], self.base, got) else got["stop"] or "the last screen does not show all values of the record"
 
         self.reopens = []
         for name, way in ways:
-            self.s.given_row = len(way["keys"]) if name.startswith("the keys that a person gave") else len(path)
             # one after the other, so nobody is asked about a key that is not needed
             got = one(way, self.new("reopen"))
             good = isinstance(got, dict)
@@ -719,6 +709,11 @@ class Learner:
             if good:
                 return got
         raise NotLearned("the record is in the file, but after a new start no screen showed all its values in the places of the form", [self.show_question()])
+
+    def shows(self, m, values, again):
+        """Does the last screen show every value of this record? It helps to choose the keys to a record, and nothing more: a program that always
+        opens its newest record does that too."""
+        return bool(again["last"]) and self.brain_new("shown", frame=again["last"], table=self.s.table, map=m, values=values)
 
     def cut_ways(self):
         """A way that types the value of one box at its end. The driver of the cloud does that by itself: it goes to the place, types the
@@ -732,15 +727,14 @@ class Learner:
         return [("the keys that a person gave, up to the box " + box["key"], dict(by, keys=steps[: typed[0][0]]))]
 
     def fill_words(self, built):
-        """The words in front of each key, from two more proven records. The driver of the cloud needs them in front of the first key of
+        """The words in front of each key, from two more records. The driver of the cloud needs them in front of the first key of
         each row. In front of the others they only make it safer. Words that stand there once and not again are no words to wait for."""
         m, records = built["map"], [self.record(s) for s in (17, 18)]
 
         def one(values):
             made = type_record(self.s, m, values, self.new("words"), check=True)
             again = self.look_at(made["after"], m, values, self.new("words-again")) if made["after"] and not made["stop"] else None
-            good = again and again["run"] and self.proof(m, values, made, again)
-            return dict(before=(made["before"], again["before"]), last=made["run"]["last"], asked_on=made["asked_on"]) if good and good["state"] != "notSaved" and good["openedAgain"] else None
+            return dict(before=(made["before"], again["before"]), last=made["last"], asked_on=made["asked_on"]) if again and self.shows(m, values, again) else None
 
         got = self.each([(one, v) for v in records])
         if all(got):
@@ -780,12 +774,6 @@ class Learner:
         typed = [bare(v) for v in self.texts.values() if len(v) > 1] + [bare(v) for v in also if len(bare(v)) > 2]
         return not any(t and t in bare(text) for t in typed) and not self.old([text])[0] and self.private.clean([text]) == [text]
 
-    def proof(self, m, values, made, again=None, later=None):
-        """The one proof, from raw things: the files before and after, every screen with the key that went in on it, and where each letter
-        came from. `later`: the files after one more record and its values, when the new start began on those."""
-        seen = [again["run"], self.form_opened, again["files"]] if again and again["run"] else None
-        return self.brain_new("proof", map=m, before=self.s.home, after=made["after"], asked=values, run=made["run"], again=seen, later=later)
-
     def show_question(self):
         return ask.question("show")
 
@@ -797,35 +785,29 @@ class Learner:
         finally:
             b.close()
 
-    # ---- 7. the test that decides ----
-    def test(self, built):
+    # ---- 7. ten records with the finished map ----
+    def type_ten(self, built):
+        """Types ten records, each into a fresh copy, and counts how many stand in the file afterwards. Then it starts the program again and keeps
+        the last screen for a person to look at. Nothing here decides if the map is right."""
         m = built["map"]
         self.shas = {name: digest(built[name]) for name in ("form", "map")}
-        sha = self.shas["map"]
 
-        def one(part, values, next=None):
-            """`next`: one more record goes in behind this one before it is looked up. Else a program that always opens its newest record passes."""
-            made = type_record(self.s, m, values, self.new(part), check=True)
-            again, more = None, None
-            if made["after"] and not made["stop"]:
-                more = next and type_record(self.setup(folder=str(made["after"])), m, next, self.new(part + "-next"), check=True)
-                if not (more and more["stop"]):
-                    again = self.look_at((more or made)["after"], m, values, self.new(part + "-again"))
-            said = self.proof(m, values, made, again, [str(more["after"]), next] if more and again else None) if made["after"] else dict(state="notSaved", openedAgain=False, lookedUp=False, older=False, readBack={})
-            return dict(part=part, values=values, map=sha, **{k: said[k] for k in TRY},
-                        why=made["stop"] or more and more["stop"] or again and again["stop"] or said.get("why") or (None if said["lookedUp"] else "nothing that names it was typed"), said=said, made=made)
+        def one(values):
+            made, again = type_record(self.s, m, values, self.new("record"), check=True), None
+            why = made["stop"] or self.brain_new("found", map=m, before=self.s.home, after=made["after"], typed=values)
+            if not made["stop"]:
+                again = self.look_at(made["after"], m, values, self.new("look"))
+            return dict(typed=not made["stop"], found=not why, why=why, made=made, screen=again and again["last"], stop=again and again["stop"])
 
-        got = self.each([(one, "test", self.record(s), self.record(16) if s == 11 else None) for s in range(11, 16)])
-        keys = {tuple(x["at"][:2]): x["key"] for x in self.boxes}  # where a box begins: its width was not always known
-        before = [{at[:2]: text for at, text in seen.items()} for seen in list(self.s.seen)]  # every copy so far, the walks too
-        earlier = [{key: seen.get(at, "") for at, key in keys.items()} for seen in before]
-        # Made only now, after the map is fixed and the test records are done.
-        got += self.each([(one, "unseen", self.record(s)) for s in range(self.a.unseen, self.a.unseen + 5)])
-        for g in got:
-            good = found(g)
-            self.say(f"{g['part']}: {'found and seen again' if good else f'not saved ({g['why']})'}")
-        self.tries = got
-        self.verdict = self.brain("publish", tries=[{k: g[k] for k in ("part", "values", "map", *TRY)} for g in got], earlier=earlier)
+        self.tries = self.each([(one, self.record(s)) for s in SEEDS])
+        for n, g in enumerate(self.tries, 1):
+            self.say(f"record {n}: {'typed, and found in the file' if g['found'] else g['why']}")
+
+    def looks(self):
+        """The last screen of each look for a record, as text and without a word about it."""
+        for n, g in enumerate(self.tries, 1):
+            lines = self.brain("look", frame=g["screen"], table=self.s.table)["lines"] if g["screen"] else [f"no screen: {g['stop'] or g['why']}"]
+            yield "\n".join([f"---- record {n}, the last screen after a new start", *(line.rstrip() for line in lines), ""])
 
     def letters(self):
         got = self.found_table = self.brain("letter_table", folder=self.s.home, screens=[self.first_form["cells"]])
@@ -834,7 +816,7 @@ class Learner:
                              [ask.question("letters", [got["proven"], self.s.table])])
         proven = got.get("proven") == self.s.table
         self.table_proof = "words" if proven else "person"
-        self.say(f"letters: {self.s.table}, {'proven by words in the files' if proven else 'named by a person'}")
+        self.say(f"letters: {self.s.table}, {'named by words in the files' if proven else 'named by a person'}")
 
     def go(self):
         self.unchanged()
@@ -845,7 +827,7 @@ class Learner:
         self.opened()
         self.one_by_one()
         built = self.fill_words(self.reopen())
-        self.test(built)
+        self.type_ten(built)
         return built
 
     # ---- what is left behind ----
@@ -856,22 +838,17 @@ class Learner:
                  | dict(kind=x["guess"]["kind"], mask=x["guess"].get("mask"), first=None if x["whose"] == "borrowed" else x["first"], firstLength=len(x["first"])) for x in mine]
         by_itself = self.filled_by_program() if get("columns") else {}
         under = self.brain("understood", folder=self.pair[0]["after"], table=self.s.table, file=self.file, known=sorted({x["column"] for x in mine if x["column"]} | set(by_itself))) if get("columns") else None
-        verdict, waiting = get("verdict"), self.s.allowed.waiting()
+        waiting, tries = self.s.allowed.waiting(), get("tries", [])
         one = next((q for q in [*(fail.open if fail else []), *self.asked] if len(q["answers"]) != 1), None)
-        if waiting and not (verdict and verdict["published"]):
+        if waiting and not built:
             one = ask.question("allow", waiting)
-        tries = []
-        for g in get("tries", []):
-            differ = g["said"].get("differences", [])
-            there = found(g)
-            tries.append(dict({k: g[k] for k in ("part", "state", "openedAgain", "lookedUp", "older")}, why=None if there else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), undated=g["said"].get("undated", []) if there else [], notRead=g["said"].get("notRead", []) if there else [], changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
-        return dict(private=PRIVATE, program=a.id, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=one, verdict=verdict,
+        return dict(private=PRIVATE, program=a.id, draft=bool(built), why=str(fail) if fail else None, ask=one, typed=sum(g["typed"] for g in tries), found=sum(g["found"] for g in tries),
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
                        answers=self.s.told, allowed=self.s.allowed.count(), layout=bool(a.layout)),
                     boxes=boxes, leftAlone=[list(b) for b in get("kept_boxes", [])], filledByProgram=by_itself, noise=sorted(get("causes", {}).get("noise", [])),
                     stoppedAt=get("end"), refusedValues={str(list(at)): len(what) for at, what in (self.w.broke if get("w") else {}).items()},
                     endings=[self.ending(g) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
-                    tries=tries, understood=under, letterTable=get("found_table"), shas=get("shas"), ownFiles=get("own_files", []), copies=self.copies, controlVisits=len(get("controls", [])),
+                    tries=[dict({k: g[k] for k in ("typed", "found", "why")}, changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]) for g in tries], understood=under, letterTable=get("found_table"), shas=get("shas"), ownFiles=get("own_files", []), copies=self.copies, controlVisits=len(get("controls", [])),
                     longestGapMs=round(1000 * max(self.s.gaps, default=0.0), 2),
                     seconds=round(time.time() - self.t0), staged=dict(files=len(self.given), sha=hashlib.sha256(json.dumps(self.given, sort_keys=True).encode()).hexdigest(), answerFiles=sum(pathlib.Path(f).name.lower() in ANSWERS for f in self.given)),
                     made=datetime.date.today().isoformat(), code=ours())
@@ -888,13 +865,9 @@ class Learner:
         return got
 
 
-def page(r, form, cloud=None):
-    """The plain page for a person. `cloud`: what learn/ready.py found out."""
-    lines = [r["private"], "", f"# {form['name'] if form else r['program']}", "", "A draft of a map. A person has to check it before a shop uses it." if r["published"] else f"No map: {r['why']}.", ""]
-    if r["published"]:
-        first = f"After somebody gave the text for {', '.join(cloud['given'])} (in our own runs an AI agent did), the" if cloud and cloud["given"] else "The"
-        lines += [f"{first} cloud typist typed two records with this map and found them again. Tried with its commit {cloud['driver']}, the box {cloud['box']} once with AA at its start and once with ZZ." if cloud and cloud["usable"]
-                  else f"Not usable with the cloud typist yet: {cloud['why'] if cloud else 'nobody has tried it, learn/ready.py does'}.", ""]
+def page(r, form):
+    """The plain page for a person. It says what was done and counted, and no opinion about the map."""
+    lines = [r["private"], "", f"# {form['name'] if form else r['program']}", "", "A draft of a map. Nobody has checked it. A person has to do that before a shop uses it." if r["draft"] else f"No map: {r['why']}.", ""]
     if r["ask"]:
         lines += [f"One question: {r['ask']['question']}", "", *[f"- {a}" for a in r["ask"]["answers"]], ""]
     if form:
@@ -908,19 +881,29 @@ def page(r, form, cloud=None):
     if r["understood"]:
         u = r["understood"]
         gaps = ", ".join(f"{g['at']} to {g['at'] + g['len'] - 1}" for g in u["unknown"]) or "none"
-        lines += [f"We understand {u['bytes']} of {u['of']} bytes of this record. Unknown bytes: {gaps}.", ""]
+        lines += [f"The boxes, and the values that we saw the program fill in, have {u['bytes']} of the {u['of']} bytes of one record. Bytes without a name: {gaps}.", ""]
     if r["tries"]:
-        good = lambda p: f"{sum(found(t) for t in r['tries'] if t['part'] == p)} of {sum(t['part'] == p for t in r['tries'])}"
-        lines += [f"Test records saved: {good('test')}. New records that the learner never saw: {good('unseen')}.", ""]
-        old = sorted({f for t in r["tries"] for f in t.get("undated", [])})
-        if old:
-            lines += [f"Saved, but the date is not proven: the program writes it by itself into {', '.join(old)}, and nobody tells us the day of its clock.", ""]
-        closed = sorted({f for t in r["tries"] for f in t.get("notRead", [])})
-        if closed:
-            lines += [f"The save also changed {', '.join(closed)}. Nobody has read these files as a whole, so nothing is proven about them.", ""]
+        files = sorted({f for t in r["tries"] for f, _ in t["changes"]})
+        lines += [f"With this map the learner typed {r['typed']} of {len(r['tries'])} invented records to the end, and found {r['found']} of them in the file afterwards. Found means: one more record stands in the file, "
+                  "all others are as they were, and each box of the map has exactly the bytes of the typed value in its column. Any other byte counts as not found.", "",
+                  f"These files changed while it typed: {', '.join(files) or 'none'}. Nobody has read what else changed in them.", "",
+                  "looks.txt has the last screen for each record after a new start of the program. It is there for a person to look at, and the learner says nothing about it.", ""]
     n = r["given"]["allowed"]
-    lines += [f"All of this was done on copies. By itself the learner pressed only the arrows and Tab, and typed its own letters into proven boxes. For other keys it asked {n['looks']} times, each time about one screen: {n['yes']} keys allowed, {n['no']} refused."]
+    lines += [f"All of this was done on copies. By itself the learner pressed only the arrows and Tab, and typed its own letters into the boxes. For all other keys, also those that were given in advance, it asked {n['looks']} times, each time about one screen: {n['yes']} keys allowed, {n['no']} refused."]
     return "\n".join(lines) + "\n"
+
+
+def new_folder(out, program):
+    """The place for the result, when nothing is there yet. A folder that is there can hold files of somebody, also when it looks empty or is only
+    a link, so the learner writes into none of them."""
+    at = out.parent.resolve() / out.name
+    if os.path.lexists(at):
+        PLAIN.stop("--out must be a new folder, and something has this name already")
+    if not at.parent.is_dir():
+        PLAIN.stop("--out must stand in a folder that is there")
+    if {program, REPO} & {*at.parents}:
+        PLAIN.stop("--out must not stand in the folder of the program and not in the repo")
+    return at
 
 
 def main():
@@ -937,23 +920,25 @@ def main():
     p.add_argument("--answer", nargs="*", default=[], help="the whole text of a question, as the report shows it, then = and the answer. Every question of the report can be answered like this")
     p.add_argument("--layout", type=pathlib.Path, help="how the records of a file that is not dBase are laid out. The learner never makes this up")
     p.add_argument("--quiet", type=float, default=0.6, help="seconds a screen must stand still on the way to the form")
-    p.add_argument("--unseen", type=int, default=0, help="where the last five records start. 0: a new place every time")
-    p.add_argument("--out", type=pathlib.Path, required=True, help="the shop's own folder for the result. Never in the repo")
+    p.add_argument("--out", type=pathlib.Path, required=True, help="a new folder for the result. It must not be there yet, and the folder around it must")
     p.add_argument("--work", type=pathlib.Path, help="where the copies go. Never into the repo")
     a = p.parse_args()
-    a.folder, a.out = a.folder.resolve(), a.out.resolve()
+    a.folder = a.folder.resolve()
     os.umask(0o077)  # what is written here is for the shop alone: folders 0700, files 0600
     a.id = a.id or a.folder.name
     top = pathlib.Path(a.work or tempfile.gettempdir()).resolve()
-    if REPO in (top, *top.parents) or REPO in a.out.parents:
-        PLAIN.stop("the copies and the results are private to the shop, so they never go into the repo")
+    a.out = new_folder(a.out, a.folder)
+    if REPO in (top, *top.parents):
+        PLAIN.stop("the copies are private to the shop, so they never go into the repo")
+    if a.folder in (top, *top.parents):
+        PLAIN.stop("the copies never go into the folder of the program")
     if a.layout:
         os.environ["LEARN_LAYOUTS"] = str(a.layout.resolve())
     sys.addaudithook(keep_away)
     private = Out(Brain)
     private.watch()
     try:
-        sys.exit(0 if once(a, top, private)["published"] else 3)
+        sys.exit(0 if once(a, top, private)["draft"] else 3)
     except ask.BadAnswer as e:
         private.stop(e)
 
@@ -961,36 +946,31 @@ def main():
 def once(given, top, private=None):
     """One whole attempt with what the person gave so far. Everything about it is new, so that nothing of an earlier attempt helps it."""
     a = argparse.Namespace(**vars(given))
-    a.unseen = a.unseen or 1000 + int.from_bytes(os.urandom(2), "big")
+    a.out.mkdir(0o700)  # and never one that is there: this stops then
     a.work = pathlib.Path(tempfile.mkdtemp(prefix=f"learn-{a.id}-", dir=top)).resolve()
-    a.out.mkdir(parents=True, exist_ok=True)
-    a.out.chmod(0o700)
-    k = Learner(a, private)
+    try:
+        k = Learner(a, private)
+    except BaseException:
+        a.out.rmdir()  # ours, and still empty
+        raise
     built, fail = None, None
     try:
         built = k.go()
     except NotLearned as e:
         fail = e
         k.say(f"no map: {e}")
-    for f in a.out.iterdir():
-        if f.is_file():
-            f.chmod(0o600)  # of an earlier run
-    for name in ("form", "map", "records", "cloud"):
-        (a.out / f"{name}.json").unlink(missing_ok=True)  # a map of an earlier run must not stand beside this report
-    if built and k.verdict["published"]:  # a map that failed its test is no map
+    if built:
         try:
             write_tested(a.out, built, k.shas, k.private)
-            # For learn/ready.py. A value of the shop stays out: only how to find it again stands here.
-            borrowed = {b["key"]: dict(label=b["guess"]["label"], slots=b["at"][2], how=b["how"]) for b in k.boxes if b["whose"] == "borrowed"}
-            tests = [{n: v for n, v in g["values"].items() if n not in borrowed} for g in k.tries if g["part"] == "test"]
-            k.private.write(a.out / "records.json", dict(private=PRIVATE, map=k.shas["map"], borrowed=borrowed, records=tests))
+            k.private.write(a.out / "looks.txt", "\n".join([PRIVATE, "", *k.looks()]))
         except NotLearned as e:
-            built, fail, k.verdict = None, e, None
+            built, fail = None, e
             k.say(f"no map: {e}")
     report = k.private.clean(k.report(built, fail))
     k.private.write(a.out / "report.json", report)
     k.private.write(a.out / "page.md", page(report, built and built["form"]))
-    k.say(f"{'a draft, and a person has to check it' if report['published'] else 'no map'}: {report['why'] or 'ten records were saved and found again'}. {k.copies} copies, {report['seconds']} seconds")
+    said = f"a draft, and nobody has checked it: {report['typed']} of {len(report['tries'])} records typed to the end, {report['found']} found in the file" if report["draft"] else f"no map: {report['why']}"
+    k.say(f"{said}. {k.copies} copies, {report['seconds']} seconds")
     k.private.say(a.work)
     k.pool.shutdown()
     k.brain.close()

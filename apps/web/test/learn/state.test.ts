@@ -30,24 +30,10 @@ describe('what the page knows', () => {
     expect(s.file!.cells.map((c) => (c.box ? 'b' : c.own ? 'o' : '?')).join('')).toBe('obbbooo?');
   });
 
-  it('counts a failed try as run, never as good', () => {
-    const s = go([{ t: 'try', part: 'test', ok: true }, { t: 'try', part: 'test', ok: false }]);
-    expect(s.tests.test).toEqual({ good: 1, of: 5 });
-  });
-
-  it('remembers that a date was not proven, until the tests run again', () => {
-    const s = go([{ t: 'try', part: 'test', ok: true, undated: true }, { t: 'try', part: 'unseen', ok: true, undated: false }]);
-    expect(s).toMatchObject({ undated: true, tests: { test: { good: 1 }, unseen: { good: 1 } } });
-    expect(next(s, { t: 'stage', stage: 'test' }).undated).toBeUndefined();
-    const read = go([{ t: 'try', part: 'test', ok: true, unread: true }, { t: 'try', part: 'unseen', ok: true, unread: false }]);
-    expect(read.unread).toBe(true);
-    expect(next(read, { t: 'stage', stage: 'test' }).unread).toBeUndefined();
-  });
-
-  it('does not say that the records came back when the run gave no map', () => {
-    const tries = go([{ t: 'try', part: 'test', ok: true, undated: true }, { t: 'try', part: 'test', ok: false }]);
-    expect(next(tries, { t: 'end', verdict: { published: false, why: [] } } as unknown as Event).undated).toBeFalsy();
-    expect(next(tries, { t: 'end', verdict: { published: true, why: [] } } as unknown as Event).undated).toBe(true);
+  it('counts what was typed and what was found, and calls the end a draft', () => {
+    const s = go([{ t: 'try', typed: true, found: true }, { t: 'try', typed: true, found: false }, { t: 'try', typed: false, found: false }]);
+    expect(s.ten).toEqual({ typed: 2, found: 1 });
+    expect(next(s, { t: 'end' } as unknown as Event)).toMatchObject({ now: 'ended', ten: { typed: 2, found: 1 } });
   });
 
   it('stays paused when a stage changes, and says which copy was lost', () => {

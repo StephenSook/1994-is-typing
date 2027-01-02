@@ -161,7 +161,7 @@ class Walk:
                     self.over = words
                     return trail, "a file changed" if c.wrote else "the form is over"
                 except (Unproven, Danger) as e:
-                    return trail, f"a place that is no proven box: {e}"
+                    return trail, f"a place that is not taken for a box: {e}"
                 self.seen.append(at)
                 before = c.f
                 if at in self.known:

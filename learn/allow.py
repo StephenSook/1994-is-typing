@@ -1,7 +1,7 @@
 """What a person allowed: one key on exactly one screen, for one run.
 
-The learner presses only the arrows and Tab by itself, and types its own invented letters into proven boxes. For every other key it asks at the
-terminal. One question can name more than one key of the same screen, and each key gets its own yes or no. Nobody can allow all keys at once.
+The learner presses only the arrows and Tab by itself, and types its own invented letters into boxes that passed the checks of the gate. For
+every other key it asks at the terminal, also for a key or a text that a person gave in advance. One question can name more than one key of the same screen, and each key gets its own yes or no. Nobody can allow all keys at once.
 The answers stand in no file, so the next run asks again.
 """
 import sys, threading
@@ -65,7 +65,10 @@ def chosen(keys, answer):
 
 def about(one, keys):
     """What a yes means, in plain words."""
-    what = lambda key: f"type the letter {key[1:]}" if key.startswith("=") else f"press {key}"
+    def what(key):
+        where, _, n = key[2:-1].partition("-")
+        return f"type what you gave as key {n} of --{where}" if n else f"type the letter {key[1:]}" if key.startswith("=") else f"press {key}"
+
     says = [f"CAREFUL. This screen says: {', '.join(one['labels'])}"] if one["labels"] else []
     enter = ["Enter in the last box of a form can save."] if "Enter" in keys else []
     copy = f"The learner works on a copy. A yes counts for this key on exactly this screen, in this run, and only for this step: {one['step']}."

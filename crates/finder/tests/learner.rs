@@ -2,10 +2,8 @@
 
 use contract::Column;
 use finder::learn::evidence::{self, Files};
-use finder::learn::gate::{Part, Try, publish};
 use finder::learn::invent::{Kind, Want, value};
 use finder::learn::names::name;
-use finder::learn::saved::State;
 use finder::learn::words::dangerous;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -128,53 +126,6 @@ fn no_two_boxes_get_one_key() {
     let keys: Vec<String> = name(&boxes).into_iter().map(|n| n.key).collect();
     let cut = "a".repeat(78) + "_2";
     assert_eq!(keys, ["box_2", "box_2_2", "code_2", "code", "code_2_2", &"a".repeat(80), &cut, "box_2_2_2"]);
-}
-
-fn tries() -> Vec<Try> {
-    let one = |part, n: usize| Try {
-        part,
-        values: [("name".to_owned(), format!("{part:?}{n}"))].into(),
-        map: "m".into(),
-        state: State::Saved,
-        opened_again: true,
-        looked_up: true,
-        older: n == 0,
-        read_back: [("town".to_owned(), format!("Town {}", n % 2))].into(),
-    };
-    let mut all: Vec<Try> = (0..5).map(|n| one(Part::Test, n)).collect();
-    all.extend((0..5).map(|n| one(Part::Unseen, n)));
-    all
-}
-
-#[test]
-fn published_only_after_all_tests() {
-    let first = tries()[0].values.clone();
-    assert!(publish(&tries(), std::slice::from_ref(&first)).published);
-    let no = |change: &dyn Fn(&mut Vec<Try>), why: &str| {
-        let mut t = tries();
-        change(&mut t);
-        assert!(!publish(&t, std::slice::from_ref(&first)).published, "{why}");
-    };
-    no(&|t| t[2].state = State::NotSaved, "a test record is missing");
-    no(&|t| t[2].opened_again = false, "it was not seen again");
-    no(&|t| t[8].looked_up = false, "red before: it came without being looked up");
-    no(&|t| t.iter_mut().for_each(|t| t.older = false), "red before: each one was the newest record");
-    let same = |t: &mut Vec<Try>| t[5..].iter_mut().for_each(|t| t.read_back = [("town".to_owned(), "N".to_owned())].into());
-    no(&same, "red before: the five new ones showed the same");
-    no(&|t| t[2].read_back.clear(), "no value came from the program itself");
-    no(
-        &|t| t.iter_mut().for_each(|t| t.read_back = [("town".to_owned(), "N".to_owned())].into()),
-        "red before: it shows the same every time",
-    );
-    no(&|t| t[2].values = t[1].values.clone(), "the same record twice");
-    no(&|t| t[8].state = State::NotSaved, "a new record is missing");
-    no(&|t| drop(t.pop()), "four new records");
-    no(&|t| t[8].values = t[0].values.clone(), "a new record was seen before");
-    no(&|t| t[8].map = "other".into(), "the map changed");
-    // A copy that only looked around typed it already. That is no new record either.
-    let typed_before = tries()[8].values.clone();
-    assert!(!publish(&tries(), &[typed_before]).published);
-    assert!(!publish(&tries(), &[]).published, "nobody said what was typed before");
 }
 
 #[test]

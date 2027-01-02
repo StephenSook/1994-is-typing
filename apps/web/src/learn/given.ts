@@ -4,6 +4,7 @@ import type { Given } from './copy';
 /** Each yes is for one key on exactly one screen of S.C.C.V. at one step of the work, on the given day. Our AI agent looked at each screen and said yes, no person did.
  *  Nobody allowed a key in the second window that comes after an S for the consortium, so what stands behind it is not in the map. */
 const yes = ([
+  ['133daa814ef5648a4ee8de74e61fe31c', 'Enter'], // the menu of the customers, on its first line: the way to the form
   ['dce3e8c5c0ed6c4013fd28fe47487451', 'Esc'], // the empty form
   ['133daa814ef5648a4ee8de74e61fe31c', 'Esc'], // the menu of the customers, on the way out
   ['de583c6b5e26ecf1950073e8dcb4ed21', 'Enter'], // the box of the code
@@ -13,6 +14,7 @@ const yes = ([
   ['a10528ea18e7deb396f6ee71631ebb40', '=S'], // and the same question at the save
   ['62da4a4c4b999943db5dc9a744ea5b7c', '=N'], // Deseja continuar (S/N)? The whole record stands there, and it comes after an N for the consortium
   ['9de477660deea511808d2b8e6980873b', 'Esc'], // the menu of the customers again, after the save
+  ['02b14c3931e0a57eab4c657fe090d139', 'Enter'], // the menu of the customers in a new start, on the way to a saved record
   ['86d778282e42f8d43334c3e72a5e7509', 'Enter'], // the box of the code again, at the look for a saved record
 ] as const).map(([screen, key]) => ({ screen, key }));
 

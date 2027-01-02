@@ -3,7 +3,7 @@
 import type { KeyStep, Vals } from '@1994/contract';
 import { Copy, hashes, Stuck, type Learned, type Note, type Plan, type Setup, type Typed, type Walked } from './copy';
 import { Emulator, say, type Code, type Power } from './emulator';
-import { loadRules, type Files, type Frame, type Hashes, type Rules, type Run } from './rules';
+import { loadRules, type Files, type Frame, type Hashes, type Rules } from './rules';
 
 export type Job =
   /** To the form and away again, with nothing typed. */
@@ -12,11 +12,11 @@ export type Job =
   | { op: 'record'; plan: Plan; values: Vals; explore: boolean }
   | { op: 'reopen'; plan: Plan; keyBox?: string; values: Vals };
 export interface Visited { steps: KeyStep[]; first: Frame; opened: Frame; idle: number[]; /** all files when the form stands, and after leaving */ files: Hashes[]; /** does the program write other bytes by itself? */ rewrites: boolean }
-export interface Results { visit: Visited; walk: Walked; record: Typed; reopen: { typed: boolean } }
+export interface Results { visit: Visited; walk: Walked; record: Typed; reopen: { /** what the program shows then */ last: Frame } }
 /** Why a copy stopped before its end. */
 export interface Stop { why: string }
 /** `files` is there also when the copy stopped: what it did to them is evidence too. */
-export type Outcome<K extends Job['op']> = { got?: Results[K]; stop?: Stop; /** every key and its screen, of a job that proves something */ run?: Run; /** the last text of each place */ entered: Record<string, string>; files: Files };
+export type Outcome<K extends Job['op']> = { got?: Results[K]; stop?: Stop; files: Files };
 
 export type Ask =
   | { t: 'plug'; power: Power; rules: Code; book: Files; letters: string }
@@ -70,7 +70,6 @@ async function run(job: Job, setup: Setup, files: Files): Promise<Outcome<Job['o
     if (e.rests !== rests && performance.now() - heard > 500) { ({ rests } = e); heard = performance.now(); tell({ t: 'alive' }); }
   };
   // What the files hold and what the screens showed is evidence also when the copy stopped.
-  const left = () => ({ ...((job.op === 'record' || job.op === 'reopen') && { run: c.run }), entered: c.entered, files: e.files() });
   try {
     const got = await (async () => {
       switch (job.op) {
@@ -94,11 +93,11 @@ async function run(job: Job, setup: Setup, files: Files): Promise<Outcome<Job['o
       }
     })();
     film(true);
-    return { got, ...left() };
+    return { got, files: e.files() };
   } catch (error) {
     if (!(error instanceof Stuck)) throw error;
     film(true);
-    return { stop: { why: error.message }, ...left() };
+    return { stop: { why: error.message }, files: e.files() };
   } finally {
     e.onRest = () => {};
     e.end();

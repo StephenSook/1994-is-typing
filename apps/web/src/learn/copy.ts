@@ -3,7 +3,7 @@
 // next is asked from the Rust rules. No name, word or place of any program stands here.
 import type { BoxRule, KeyStep, Vals } from '@1994/contract';
 import type { Emulator, Screen } from './emulator';
-import type { Around, At, Filled, Files, Frame, Guess, Hashes, KeyName, Look, No, Press, Pressed, Rules, Run, Text, Whose, Yes } from './rules';
+import type { Around, At, Filled, Files, Frame, Guess, Hashes, KeyName, Look, No, Press, Rules, Text, Whose, Yes } from './rules';
 
 /** What a person has to give before anything can start. */
 export interface Given {
@@ -21,7 +21,7 @@ export interface Known { at: At; label: string | null; guess: Guess; content: st
 export interface Step { kind: 'box' | 'question' | 'answers' | 'window'; at?: At; keys: string[]; words: string | null; asks?: string }
 export interface Learned { known: Known[]; broke: string[] }
 export interface Walked extends Learned { trail: Step[]; end: string; /** the copy stopped in the middle */ broken: boolean; form: Frame }
-export interface Plan { menu: KeyStep[]; boxes: { key: string; at: At; rule?: BoxRule }[]; kept: At[]; endKeys: KeyStep[]; /** how many keys of `menu` a person gave */ given: number; answers: { whenShown: string; press: KeyStep['press'][] }[]; leaveKeys: KeyStep[]; opened?: Frame }
+export interface Plan { menu: KeyStep[]; boxes: { key: string; at: At; rule?: BoxRule }[]; kept: At[]; endKeys: KeyStep[]; answers: { whenShown: string; press: KeyStep['press'][] }[]; leaveKeys: KeyStep[]; opened?: Frame }
 export interface Typed { shown: Record<string, string>; extra: { kind: 'question' | 'answers'; words: string; keys: string[] }[] }
 
 /** The copy cannot go on. */
@@ -76,15 +76,10 @@ export class Copy {
   private keys: string[] = [];
   private f!: Screen;
   private disk?: string;
-  /** Every key with the screen that it went in on. This is the evidence, and nobody here draws a conclusion from it. */
-  private steps: Pressed[] = [];
-  /** The last text that went into each place. */
-  readonly entered: Record<string, string> = {};
   private idle: Set<number>;
 
   constructor(private pc: Emulator, private rules: Rules, private setup: Setup, private files: Files, private note: (n: Note) => void) { this.idle = new Set(setup.idle); }
 
-  get run(): Run { return { steps: this.steps, last: this.pc.found ? frameOf(this.pc.screen()) : null }; }
   get frame(): Frame { return frameOf(this.f); }
   private get table() { return this.setup.given.table; }
 
@@ -138,28 +133,30 @@ export class Copy {
 
   // ---- press ----
   /** The one gate. Says what else it wants to see before it can tell, or null for a yes. Everything else stops here. */
-  private gate(press: Press, name: string, text?: Text, given = false): 'walk' | 'nothing' | null {
+  private gate(press: Press, name: string, text?: Text): 'walk' | 'nothing' | null {
     const around = { ...this.around(), ...('typed' in press ? { since: [] } : { boxes: this.filled.map(({ at, start, done, typed }) => ({ at, start, done, typed })) }) };
     const form = { way: this.way, opened: this.opened, had: this.had.slice(0, -1), wrote: this.wrote };
-    const no = this.rules.ask('may', { frame: this.frame, table: this.table, press, around, form, text, given });
+    const no = this.rules.ask('may', { frame: this.frame, table: this.table, press, around, form, text });
     if (!no) return null;
     if (no.kind === 'walk' || no.kind === 'nothing') return no.kind;
     throw new Refused(no, name);
   }
-  private sure(press: Press, name: string, text?: Text, given = false) {
-    if (this.gate(press, name, text, given)) throw new Refused({ kind: 'unknown', why: 'nobody can tell what it does here' }, name);
+  private sure(press: Press, name: string, text?: Text) {
+    if (this.gate(press, name, text)) throw new Refused({ kind: 'unknown', why: 'nobody can tell what it does here' }, name);
   }
   /** The one way to a key. It goes in only on the screen that the gate looked at, every place of it, clocks too. When the program drew
    *  something in between, the gate looks again. */
-  private async send(may: () => void | Promise<void>, press: Press, [scan, letter]: [number, number], from?: string) {
+  private async send(may: () => void | Promise<void>, [scan, letter]: [number, number]) {
     const { pc } = this;
     const end = pc.now() + 8000;
     const first = pc.now();
     for (;;) {
       this.f = pc.screen();
       try { await may(); } catch (error) {
-        // Our last letter can still be on its way to the screen. The gate stays as strict, it only looks again.
-        if (!(error instanceof Refused) || error.no.kind === 'allow' || !this.opened.length || pc.now() - first > 300) throw error;
+        // Our last letter can still be on its way to the screen, or before the form opens the rest of the screen. The gate stays as strict, it
+        // only looks again.
+        const wait = error instanceof Refused ? (error.no.kind === 'allow' ? (this.opened.length ? 0 : 1500) : this.opened.length ? 300 : 0) : 0;
+        if (pc.now() - first >= wait) throw error;
         await pc.sleep(8);
         continue;
       }
@@ -169,9 +166,7 @@ export class Copy {
         await pc.sleep(2);
       }
       if (stands(pc.screen(), on)) {
-        const frame = frameOf(on);
-        if (!this.opened.length) this.way.push(frame);
-        this.steps.push({ on: frame, press, ...(from && { from }) });
+        if (!this.opened.length) this.way.push(frameOf(on));
         this.since = [];
         pc.press(letter, scan);
         return on;
@@ -186,13 +181,13 @@ export class Copy {
   }
 
   /** A key by its name, or `=S` for one letter as an answer. With `at` it is a key for that box, and the box is proven again on every
-   *  screen that the key could meet. `given`: a person gave this key for the way to the form. */
-  async press(step: string, quiet = 24, { at, given }: { at?: At; given?: boolean } = {}) {
+   *  screen that the key could meet. */
+  async press(step: string, quiet = 24, { at }: { at?: At } = {}) {
     const press = pressOf(step);
     const code = 'key' in press ? KEYS[press.key] : 'command' in press ? [0, this.byte(press.command)] as [number, number] : undefined;
     if (!code) throw new Stuck(`there is no key ${step}`);
     // Just behind a full box the place can already belong to something else. There the key is asked about like everywhere.
-    await this.send(async () => { this.sure(press, step, at && inside(this.f.cursor, at) ? await this.prove(at) : undefined, given); }, press, code);
+    await this.send(async () => { this.sure(press, step, at && inside(this.f.cursor, at) ? await this.prove(at) : undefined); }, code);
     this.keys.push(step);
     this.note({ t: 'key', key: step });
     return this.still(quiet);
@@ -227,10 +222,9 @@ export class Copy {
 
   /** Letters into one box. The first one needs the proof of the place. Each later one needs a screen where only this place changed, and it
    *  shows exactly what went in so far. Says how many went in, and which ones changed nothing. */
-  private async type(at: At, text: string, from?: string) {
+  private async type(at: At, text: string) {
     this.note({ t: 'box', at, value: text });
     this.typed.push(text);
-    this.entered[at.join()] = text;
     this.filled = this.filled.filter((o) => !equal(o.at, at));
     if (!this.stood.has(at.join())) this.stood.set(at.join(), this.raw(at));
     const silent: number[] = [];
@@ -243,7 +237,7 @@ export class Copy {
       let moved = false;
       // A letter that changes nothing gets a second chance, because a key can be lost.
       for (let again = 0; again < 2 && !moved; again++) {
-        const on = await this.send(async () => { this.sure(press, 'a letter', start ? { at, typed: [start, took] } : await this.prove(at, letter)); }, press, [0, this.byte(letter)], from);
+        const on = await this.send(async () => { this.sure(press, 'a letter', start ? { at, typed: [start, took] } : await this.prove(at, letter)); }, [0, this.byte(letter)]);
         const end = this.pc.now() + 60;
         const rests = this.pc.rests + 60;
         while (!(moved = !this.quietly(this.pc.screen(), on)) && !(this.pc.now() > end && this.pc.rests > rests)) await this.pc.sleep(1);
@@ -270,7 +264,7 @@ export class Copy {
       try {
         for (const key of how) {
           for (let n = key === 'End' ? 1 : at[2]; n > 0; n--) {
-            const on = await this.send(async () => { this.sure({ key }, key, start ? { at, typed: [start, ''] } : await this.prove(at)); }, { key }, KEYS[key]!);
+            const on = await this.send(async () => { this.sure({ key }, key, start ? { at, typed: [start, ''] } : await this.prove(at)); }, KEYS[key]!);
             start ??= frameOf(on);
             await this.still(12);
             const { here } = this.look();
@@ -299,7 +293,7 @@ export class Copy {
       if (this.pc.now() > end) throw new Stuck('the program shows nothing');
     }
   }
-  /** The person's keys to the form, slowly, because nobody knows yet what to wait for. Gives back the screen before each key. */
+  /** The person's keys to the form, slowly, because nobody knows yet what to wait for. Each one still needs its yes. Gives back the keys. */
   async walkIn(): Promise<{ steps: KeyStep[]; first: Frame; opened: Frame }> {
     const first = await this.first();
     const steps: KeyStep[] = [];
@@ -308,7 +302,7 @@ export class Copy {
       const waitFor = this.newWords(before);
       steps.push({ press: key.startsWith('=') ? { text: key.slice(1) } : { key: key as KeyName }, ...(waitFor && { waitFor }) });
       before = this.frame;
-      await this.press(key, 400, { given: true });
+      await this.press(key, 400);
     }
     const offer = this.look().keys.find((k) => k.role === 'add');
     if (offer) {
@@ -351,7 +345,7 @@ export class Copy {
       await this.pc.sleep(10);
     }
     await this.still(40);
-    await this.play(plan, plan.menu, 60, plan.given);
+    await this.play(plan, plan.menu, 60);
     if (plan.opened) await this.isForm(plan.opened);
     this.form = this.frame;
     this.opened = [this.form];
@@ -366,13 +360,12 @@ export class Copy {
       await this.still(40);
     }
   }
-  /** `given`: so many keys at the start came from a person. */
-  private async play(plan: Plan, steps: KeyStep[], quiet: number, given = 0, between?: () => Promise<void>) {
-    for (const [n, step] of steps.entries()) {
+  private async play(plan: Plan, steps: KeyStep[], quiet: number, between?: () => Promise<void>) {
+    for (const step of steps) {
       await this.known(plan);
       await between?.();
       if (step.waitFor) await this.shows(step.waitFor);
-      await this.press('key' in step.press ? step.press.key : `=${step.press.text}`, quiet, { given: n < given });
+      await this.press('key' in step.press ? step.press.key : `=${step.press.text}`, quiet);
     }
   }
   /** What a person said to this question before. */
@@ -457,7 +450,7 @@ export class Copy {
           if (why) return done(why);
           this.begin(at);
           try { await this.prove(at); } catch (error) {
-            if (error instanceof Refused) return done(this.wrote ? 'saved' : `a place that is no proven box: ${error.message}`);
+            if (error instanceof Refused) return done(this.wrote ? 'saved' : `a place that is not taken for a box: ${error.message}`);
             throw error;
           }
           seen.push(at);
@@ -549,7 +542,7 @@ export class Copy {
       const value = values[here.key] ?? '';
       this.begin(here.at);
       await this.prove(here.at); // also when it stays empty: Enter alone can take a line of a menu
-      if (value) await this.type(here.at, value, here.key);
+      if (value) await this.type(here.at, value);
       else this.note({ t: 'box', at: here.at });
       if (this.waits(plan, here)) {
         await this.press('Enter', 24, { at: here.at });
@@ -595,7 +588,7 @@ export class Copy {
       if (typed || !key || !here || here === 'pass' || here.key !== keyBox) return;
       this.form = plan.opened;
       this.opened = plan.opened ? [plan.opened] : [];
-      await this.type(here.at, key, keyBox);
+      await this.type(here.at, key);
       await this.still(40);
       const stands = plan.boxes.every((b) => b.rule && this.rules.ask('read_box', { frame: this.frame, table: this.table, rule: b.rule }) === values[b.key]);
       if (!stands && this.waits(plan, here)) await this.press('Enter', 24, { at: here.at });
@@ -609,10 +602,10 @@ export class Copy {
       await this.pc.sleep(10);
     }
     await this.still(40);
-    await this.play({ ...plan, answers: [] }, plan.menu, 60, plan.given, typeKey);
+    await this.play({ ...plan, answers: [] }, plan.menu, 60, typeKey);
     await this.still(60);
     await typeKey();
     await this.still(60);
-    return { typed };
+    return { last: this.frame };
   }
 }

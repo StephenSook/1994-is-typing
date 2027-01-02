@@ -12,7 +12,6 @@ pub mod map;
 pub mod names;
 pub mod place;
 pub mod private;
-pub mod proof;
 pub mod saved;
 pub mod words;
 

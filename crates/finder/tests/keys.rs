@@ -31,13 +31,13 @@ fn key(name: &str) -> Press {
 /// What a person would be asked about this screen. Nobody allowed anything.
 fn open(f: &Frame, around: &Around) -> Open {
     let around = Around { yes: vec![], ..around.clone() };
-    *allowed(f, &table(), &key("F9"), &around, &Form::default(), None).expect_err("nobody allowed it")
+    *allowed(f, &table(), "F9", &around, &Form::default(), None).expect_err("nobody allowed it")
 }
 
 /// The same with the cursor in this box of a form that opened like `empty`.
 fn open_in(f: &Frame, around: &Around, empty: &Frame, at: Option<At>) -> Open {
     let form = Form { opened: vec![empty.clone()], ..Form::default() };
-    *allowed(f, &table(), &key("F9"), around, &form, at).expect_err("nobody allowed it")
+    *allowed(f, &table(), "F9", around, &form, at).expect_err("nobody allowed it")
 }
 
 fn named(f: &Frame, since: &[&Frame]) -> String {
@@ -53,7 +53,7 @@ fn only_the_keys_that_move_the_cursor_are_free() {
     assert!(!Press::Command('S').free() && !Press::Typed('S').free());
     for f in [screen(&[]), screen(&[(5, 5, "New record"), (23, 2, "F2=Save")])] {
         for press in KEYS.iter().map(|k| key(k)).chain([Press::Command('S')]) {
-            assert!(allowed(&f, &table(), &press, &Around::default(), &Form::default(), None).is_err(), "{press:?}");
+            assert!(allowed(&f, &table(), &press.name(), &Around::default(), &Form::default(), None).is_err(), "{press:?}");
         }
     }
 }
@@ -63,8 +63,9 @@ fn only_the_keys_that_move_the_cursor_are_free() {
 fn a_yes_is_for_one_key_on_one_screen() {
     let f = screen(&[(5, 5, "Void all boats"), (23, 2, "F2=Save")]);
     let yes = |k: &str| vec![Yes { screen: open(&f, &Around::default()).screen, key: k.into(), clocks: vec![] }];
-    let may =
-        |f: &Frame, press: Press, yes| allowed(f, &table(), &press, &Around { yes, ..Around::default() }, &Form::default(), None).is_ok();
+    let may = |f: &Frame, press: Press, yes| {
+        allowed(f, &table(), &press.name(), &Around { yes, ..Around::default() }, &Form::default(), None).is_ok()
+    };
     assert!(may(&f, key("F2"), yes("F2")));
     assert!(!may(&f, key("F3"), yes("F2")) && !may(&f, Press::Command('F'), yes("F2")));
     assert!(may(&f, Press::Command('V'), yes("=V")) && !may(&f, Press::Command('v'), yes("=V")));
@@ -318,7 +319,7 @@ fn a_yes_holds_while_the_clock_rests() {
     assert_eq!(said.clocks, [(3, 2, 8)]);
     let may = |f: &Frame, clocks: &[At]| {
         let yes = vec![Yes { screen: said.screen.clone(), key: "F2".into(), clocks: clocks.to_vec() }];
-        allowed(f, &table(), &key("F2"), &Around { yes, ..Around::default() }, &Form::default(), None).is_ok()
+        allowed(f, &table(), "F2", &Around { yes, ..Around::default() }, &Form::default(), None).is_ok()
     };
     assert!(may(&later, &said.clocks) && !may(&later, &[]));
     assert!(!may(&menu("closed ", at), &said.clocks), "no time stands there any more");
@@ -446,7 +447,7 @@ fn a_form_that_opens_in_two_steps_has_one_name() {
     let now = Frame { cursor: (FORM[1].0, FORM[1].1), ..later.clone() };
     let name = |opened: Vec<Frame>| {
         let form = Form { opened, ..Form::default() };
-        let no = allowed(&now, &table(), &Press::Key("Enter".into()), &around, &form, Some(FORM[1]));
+        let no = allowed(&now, &table(), "Enter", &around, &form, Some(FORM[1]));
         no.expect_err("nobody was asked").screen
     };
     assert_eq!(name(vec![empty.clone()]), name(vec![empty, later]));

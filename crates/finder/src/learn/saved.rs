@@ -1,58 +1,7 @@
-//! Is the record saved? Only the real checker in `crates/check` says so. It is asked when there is one new living row and when
-//! `proof` found that the old program itself showed the record after a new start.
+//! What a box shows, and what stands in the file for one typed record. These are plain facts. Nothing here says that a map is right.
 
-use super::{evidence::Files, evidence::LAYOUTS, evidence::same_value, evidence::tables, look::Frame, look::border, proof::bare};
-use check::{Input, book_sha};
-use contract::*;
-use serde::{Deserialize, Serialize};
-
-/// What the real checker said. Only it can lead away from `NotSaved`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum State {
-    Saved,
-    /// The program wrote a date by itself, into the record or into the head of its file. Nobody tells us which day its computer
-    /// had, so the record is saved and the date is not proven, also when it looks right.
-    SavedDateNotProven,
-    #[default]
-    NotSaved,
-}
-
-/// Facts for the caller.
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Said {
-    pub state: State,
-    /// The checker's own reason when it said no.
-    pub why: Option<String>,
-    /// Every difference between a typed value and the stored one, also those that the marks explain.
-    pub differences: Vec<Difference>,
-    pub key: Option<String>,
-    /// The old program showed the record, this many lines away from where it was typed.
-    pub shown_at: Option<i32>,
-    pub row: Option<u32>,
-    /// New living rows in the file, whatever they hold.
-    pub rows: usize,
-    /// Nobody could read the file, so `rows` says nothing. The old program can leave a row there that breaks its own layout.
-    pub unread: bool,
-    pub other_files: Vec<String>,
-    /// The files with such a date, for `SavedDateNotProven`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub undated: Vec<String>,
-    /// Files that the save changed and that nobody has read as a whole.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub not_read: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Difference {
-    pub field: String,
-    /// Our own typed value, never one of an old record.
-    pub typed: String,
-    pub stored: String,
-    /// "marks", "capitals", "number", a date order, or "wrong".
-    pub kind: String,
-}
+use super::{evidence::Files, evidence::is_number, evidence::tables, look::Frame, look::border};
+use contract::{BoxRule, Column, DateOrder, FormMap, Row, Rows, Table, Vals};
 
 /// What a box shows, without fill and without the printed marks of its pattern.
 pub fn read_box(frame: &Frame, table: &text::Table, b: &BoxRule, shift: i32) -> Option<String> {
@@ -96,201 +45,74 @@ pub fn shown(frame: &Frame, table: &text::Table, map: &FormMap, asked: &Vals) ->
     })
 }
 
-/// The bytes that the approved value must become. Two forms, because some programs keep the marks in the file.
-fn bytes_for(b: &BoxRule, kind: &str, table: &text::Table, value: &str) -> Vec<String> {
-    let hex = |s: &str| text::raw_hex(&s.chars().filter_map(|c| table.byte(c)).collect::<Vec<_>>());
-    if value.is_empty() {
-        return vec![String::new()];
-    }
-    if let Some(d) = &b.date {
-        let p: Vec<&str> = value.split('/').collect();
-        let [a, m, z] = p[..] else { return Vec::new() };
-        let (day, month, year) = match d.order {
+/// The bytes of the whole column for a typed value, with the fill. There is one form for each kind of column and no second one: a program
+/// that stores it in another way gets a no. None: this value has no such form.
+fn stored(b: &BoxRule, column: &Column, table: &text::Table, value: &str) -> Option<Vec<u8>> {
+    let len = column.len as usize;
+    let letters = |s: &str| s.chars().map(|c| table.byte(c)).collect::<Option<Vec<u8>>>();
+    let filled = |mut bytes: Vec<u8>, with: u8| (bytes.len() <= len).then(|| (bytes.resize(len, with), bytes).1);
+    if column.kind == "D" {
+        let parts: Vec<&str> = value.split('/').collect();
+        let (date, [a, m, z]) = (b.date.as_ref()?, <[&str; 3]>::try_from(parts).ok()?);
+        let (day, month, year) = match date.order {
             DateOrder::Dmy => (a, m, z),
             DateOrder::Mdy => (m, a, z),
             DateOrder::Ymd => (z, m, a),
         };
-        let year = if d.year_digits == 2 { format!("19{year}") } else { year.to_owned() };
-        return vec![hex(&format!("{year}{month}{day}"))];
+        let century = if date.year_digits == 2 { "19" } else { "" };
+        return letters(&format!("{century}{year}{month}{day}")).filter(|d| d.len() == len);
     }
-    if let (Some(n), "digits" | "i32-le") = (&b.number, kind) {
-        // The point is not stored: 12.50 is 1250 cents.
-        let (whole, part) = value.split_once('.').unwrap_or((value, ""));
-        let cents = format!("{whole}{part:0<width$}", width = usize::from(n.places));
-        let digits = cents.trim_start_matches('0').to_owned();
-        return match cents.parse::<i32>() {
-            Ok(c) if kind == "i32-le" => vec![text::raw_hex(&c.to_le_bytes())],
-            Ok(_) => vec![hex(&cents), hex(&digits)],
-            Err(_) => Vec::new(),
+    if is_number(&column.kind) {
+        let places = usize::from(column.places);
+        let (whole, part) = value.split_once(['.', ',']).unwrap_or((value, ""));
+        let (whole, part) = (whole.parse::<u32>().ok()?, format!("{part:0<places$}"));
+        let digits = format!("{whole}{part}");
+        let text = match column.kind.as_str() {
+            _ if part.len() != places => return None,
+            "N" | "F" if places == 0 => format!("{whole:>len$}"),
+            "N" | "F" => format!("{:>len$}", format!("{whole}.{part}")),
+            "digits" => format!("{digits:>len$}"),
+            _ => {
+                let bytes = digits.parse::<u32>().ok()?.to_le_bytes();
+                return (len <= 4 && bytes[len..].iter().all(|b| *b == 0)).then(|| bytes[..len].to_vec());
+            }
         };
+        return Some(text.into_bytes()).filter(|t| t.len() == len);
     }
-    if let (Some(n), "u8" | "i16-le") = (&b.number, kind) {
-        // These count whole things, and the reader never moves a point in them.
-        return match (n.places, value.parse::<i16>()) {
-            (0, Ok(v)) if kind == "i16-le" => vec![text::raw_hex(&v.to_le_bytes())],
-            (0, Ok(v)) => u8::try_from(v).map(|v| vec![text::raw_hex(&[v])]).unwrap_or_default(),
-            _ => Vec::new(),
-        };
-    }
-    // The screen can show a comma. The file always has a point.
-    let mark = b.number.as_ref().map(|n| n.decimal.as_str()).filter(|_| kind == "N" || kind == "F");
-    let mut got = vec![hex(&mark.map_or(value.to_owned(), |mark| value.replace(mark, ".")))];
-    if let Some(mask) = &b.mask {
-        let mut left = value.chars();
-        let marked: String = mask.chars().map(|m| if matches!(m, '9' | 'A' | 'X') { left.next().unwrap_or(' ') } else { m }).collect();
-        got.push(hex(marked.trim_end()));
-    }
-    got
-}
-
-/// The one place that can say "saved". `seen`: what `proof` says about the new start: the values on the screen, and how many lines away
-/// from the form.
-pub(super) fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, seen: Option<Result<&(Vals, i32), &str>>) -> Said {
-    let mut said = Said { other_files: super::evidence::changed_files(before, after), ..Said::default() };
-    said.other_files.retain(|f| *f != map.file);
-    let no = |mut said: Said, why: &str| {
-        said.why = Some(why.into());
-        said
-    };
-    let Some(letters) = text::Table::by_name(&map.text.storage.table) else {
-        return no(Said { unread: true, ..said }, "no such letter table");
-    };
-    let (old, new) = (tables(before, letters.name()), tables(after, letters.name()));
-    let find = |t: &[Table]| t.iter().find(|t| t.file == map.file).cloned();
-    let (Some(old), Some(new)) = (find(&old), find(&new)) else { return no(Said { unread: true, ..said }, "the table cannot be read") };
-    let fresh: Vec<&Row> = new.live().filter(|r| !old.live().any(|o| o.number == r.number)).collect();
-    said.rows = fresh.len();
-    let [row] = fresh[..] else { return no(said, &format!("{} new living rows, and one is wanted", fresh.len())) };
-    said.row = Some(row.number);
-    let Some(key) = row.values.get(&map.key_column).cloned().filter(|k| !k.is_empty()) else { return no(said, "the new row has no key") };
-    said.key = Some(key.clone());
-    let mut bytes = Vals::new();
-    for b in &map.boxes {
-        let want = asked.get(&b.key).cloned().unwrap_or_default();
-        let stored = row.values.get(&b.column).cloned().unwrap_or_default();
-        if stored != want {
-            let kind = new.columns.iter().find(|c| c.name == b.column).and_then(|c| same_value(&c.kind, &stored, &want)).unwrap_or("wrong");
-            said.differences.push(Difference { field: b.key.clone(), typed: want.clone(), stored, kind: kind.into() });
+    // The marks of a pattern stand in the box, so they belong to what was saved.
+    let mut left = value.chars();
+    let text = match &b.mask {
+        Some(mask) => {
+            letters(&mask.chars().map(|m| if matches!(m, '9' | 'A' | 'X') { left.next().unwrap_or(' ') } else { m }).collect::<String>())?
         }
-        let column = row.bytes.get(&b.column).cloned().unwrap_or_default();
-        let kind = new.columns.iter().find(|c| c.name == b.column).map_or("", |c| c.kind.as_str());
-        let ways = bytes_for(b, kind, &letters, &want);
-        bytes.insert(
-            b.key.clone(),
-            ways.iter().find(|w| trimmed(&column) == **w || column == **w).or(ways.first()).cloned().unwrap_or_default(),
-        );
+        None => letters(value)?,
+    };
+    match column.kind.as_str() {
+        "text-len" => filled([&[u8::try_from(text.len()).ok()?][..], &text].concat(), 0),
+        "text-nul" => filled(text, 0),
+        _ => filled(text, b' '),
     }
-    let (readback, shift) = match seen {
-        None => return no(said, "the old program was not opened again"),
-        Some(Err(why)) => return no(said, why),
-        Some(Ok(seen)) => seen,
-    };
-    said.shown_at = Some(*shift);
-    let given = before.get(LAYOUTS).and_then(|j| serde_json::from_slice::<Vec<BookTable>>(j).ok()).unwrap_or_default();
-    let dbase = BookTable { file: map.file.clone(), reader: Reader::Dbf, key_column: map.key_column.clone(), layout: None };
-    let spec = vec![given.into_iter().find(|t| t.file == map.file).unwrap_or(dbase)];
-    let real = |files: &Files| files.iter().filter(|(n, _)| *n != LAYOUTS).map(|(n, d)| (n.clone(), d.clone())).collect();
-    let book = |files: &Files| BookSource { files: real(files), tables: spec.clone(), storage_table: letters.name().into() };
-    let (parent, saved) = (book(before), book(after));
-    let id = |n: u8| format!("00000000-0000-4000-8000-0000000000{n:02x}");
-    let rows = old.live().count() as u32;
-    let typed = Typed {
-        file: map.file.clone(),
-        changed_row_key: key.clone(),
-        file_row_key: key.clone(),
-        screen_row_key: key,
-        asked: asked.clone(),
-        screen_readback: readback.clone(),
-        found: asked.clone(),
-        asked_bytes: bytes.clone(),
-        found_bytes: bytes,
-        not_seen_on_screen: Vec::new(),
-        reopened_same: true,
-        rows_before: rows,
-        rows_after: rows + 1,
-    };
-    // Nobody described a program that we are learning, also when it is one of ours: the learner has to find the same by itself.
-    // Its files are taken as they were before the save, the program itself among them, and a tag that the save changed does not
-    // count as known. The lists inside the checker know only the files of the book.
-    let map = &FormMap { program_id: format!("learned-{}", map.program_id), ..map.clone() };
-    let files = check::files_of(&[&parent, &saved], map);
-    let files = match files {
-        Ok(files) => files,
-        Err(r) => return no(said, &format!("the checker: {} {}: {}", r.code, r.about, r.why)),
-    };
-    let input = Input {
-        job: Job::Add {
-            id: id(1),
-            device_id: id(2),
-            shop_id: id(3),
-            place: Place::Cloud,
-            place_version: 1,
-            form_id: map.form_id.clone(),
-            form_version: map.version,
-            values: asked.clone(),
-            draft: None,
-        },
-        map: map.clone(),
-        fields: Vec::new(),
-        files,
-        parent_rev: 0,
-        parent_sha: book_sha(&parent.files),
-        row_version: None,
-        target_rev: None,
-        undoes: None,
-        machine_days: None,
-        draft: ReceiptDraft {
-            job_id: id(1),
-            place: Place::Cloud,
-            parent_rev: 0,
-            sha: book_sha(&saved.files),
-            ms: 1,
-            other_files_changed: said.other_files.clone(),
-            proof: Proof::Add { typed, old_rows_same: true },
-        },
-    };
-    // Nobody tells us which day the old computer had, and we do not take it from this computer's clock.
-    match check::check_but_the_days(&input, &parent, &saved) {
-        Ok(rest) => {
-            said.state = if rest.days.is_empty() { State::Saved } else { State::SavedDateNotProven };
-            (said.undated, said.not_read) = (rest.days, rest.files);
-        }
-        Err(e) => said.why = e.first().map(|r| format!("the checker: {} {}: {}", r.code, r.about, r.why)),
-    }
-    said
 }
 
-/// Do both files hold the same one more row beside all the old ones, with what was typed for it and under another key than ours?
-pub(super) fn second(map: &FormMap, before: &Files, after: [&Files; 2], ours: &Vals, asked: &Vals) -> bool {
-    let table = |files: &Files| tables(files, &map.text.storage.table).into_iter().find(|t| t.file == map.file);
-    let [Some(old), Some(new), Some(now)] = [before, after[0], after[1]].map(table) else { return false };
-    let more = |t: &Table| -> Option<Row> {
-        let all: Vec<&Row> = t.live().collect();
-        let there = |r: &&Row| all.iter().any(|n| (n.number, &n.bytes) == (r.number, &r.bytes));
-        let mut fresh = all.iter().filter(|n| !old.live().any(|r| r.number == n.number));
-        fresh.next().filter(|_| all.len() == old.live().count() + 1 && old.live().all(|r| there(&r))).map(|r| (*r).clone())
+/// Does the file hold this record now? Exactly one row is new, every other row is as it was, and each box of the map has exactly the bytes of
+/// its typed value in its column, with the fill. No letter is folded and no mark is left out. Gives back why not.
+pub fn found(map: &FormMap, before: &Files, after: &Files, typed: &Vals) -> Result<(), String> {
+    let letters = text::Table::by_name(&map.text.storage.table).ok_or("no such letter table")?;
+    let table = |files: &Files| tables(files, letters.name()).into_iter().find(|t| t.file == map.file);
+    let (Some(old), Some(new)) = (table(before), table(after)) else { return Err(format!("{} cannot be read", map.file)) };
+    let row = one_new(&old, &new).ok_or_else(|| format!("{} does not hold exactly one more record beside the old ones", map.file))?;
+    let holds = |b: &&BoxRule| {
+        let column = new.columns.iter().find(|c| c.name == b.column);
+        let want = column.and_then(|c| stored(b, c, &letters, typed.get(&b.key).map_or("", String::as_str)));
+        want.is_some_and(|w| row.bytes.get(&b.column) == Some(&text::raw_hex(&w)))
     };
-    let (Some(row), Some(still)) = (more(&new), more(&now)) else { return false };
-    let value = |of: &Vals, b: &BoxRule| of.get(&b.key).cloned().unwrap_or_default();
-    let kind = |b: &BoxRule| new.columns.iter().find(|c| c.name == b.column).map_or("", |c| c.kind.as_str());
-    let holds = |b: &BoxRule| {
-        let (want, stored) = (value(asked, b), row.values.get(&b.column).cloned().unwrap_or_default());
-        stored == want || same_value(kind(b), &stored, &want).is_some()
-    };
-    let key = map.boxes.iter().find(|b| b.column == map.key_column);
-    (row.number, &row.bytes) == (still.number, &still.bytes)
-        && map.boxes.iter().all(holds)
-        && key.is_some_and(|b| bare(&value(asked, b)) != bare(&value(ours, b)))
+    let other: Vec<&str> = map.boxes.iter().filter(|b| !holds(b)).map(|b| b.key.as_str()).collect();
+    if other.is_empty() { Ok(()) } else { Err(format!("other bytes than the typed ones stand in the file for: {}", other.join(", "))) }
 }
 
-/// Stored bytes without the spaces that fill the column.
-fn trimmed(hex: &str) -> &str {
-    let mut h = hex;
-    while let Some(rest) = h.strip_suffix("20").filter(|r| r.len().is_multiple_of(2)) {
-        h = rest;
-    }
-    while let Some(rest) = h.strip_prefix("20") {
-        h = rest;
-    }
-    h
+/// The one living row that was not there before. It can stand in the place of a deleted one.
+fn one_new<'a>(old: &Table, new: &'a Table) -> Option<&'a Row> {
+    let mut fresh = new.rows.iter().enumerate().filter(|(i, r)| old.rows.get(*i) != Some(*r));
+    let (at, row) = fresh.next().filter(|_| new.rows.len() >= old.rows.len())?;
+    (fresh.next().is_none() && !row.deleted && old.rows.get(at).is_none_or(|o| o.deleted)).then_some(row)
 }

@@ -1,6 +1,6 @@
 //! The questions that both hands ask: `learn/` on our own computer and the page /learn. One question in, one answer out. Only where the files
 //! of a folder come from is different, and that is the trait `Folders`.
-use super::{Frame, evidence, gate, invent, keys, look, map, names, place, proof, saved};
+use super::{Frame, evidence, gate, invent, keys, look, map, names, place, saved};
 use crate::table;
 use contract::{BookSource, BookTable, FormMap, Reader, Row, Table, Vals};
 use serde::Deserialize;
@@ -25,15 +25,12 @@ pub enum Ask {
         table: String,
         press: keys::Press,
         #[serde(default)]
-        around: look::Around,
+        around: Box<look::Around>,
         /// What was seen of the form so far. Without it no typed letter goes in.
         #[serde(default)]
         form: Box<place::Form>,
         #[serde(default)]
         text: Option<Box<place::Text>>,
-        /// A person gave this key for the way to the form, or as an answer.
-        #[serde(default)]
-        given: bool,
     },
     /// Does this place show exactly what was typed, and nothing that the program put there?
     Shows {
@@ -114,18 +111,19 @@ pub enum Ask {
         table: String,
         rule: Box<contract::BoxRule>,
     },
-    /// The one proof about a record. It gets raw things, and no conclusions. `again`: the run after the new start, the empty form, and the
-    /// folder with the files as they were at the end of that run.
-    Proof {
+    /// Does this screen show these values, each in its box? It helps to choose the keys to a record and says nothing about a file.
+    Shown {
+        frame: Frame,
+        table: String,
+        map: Box<FormMap>,
+        values: Vals,
+    },
+    /// Does the file hold what was typed, byte for byte? The answer is null, or why not.
+    Found {
         map: Box<FormMap>,
         before: String,
         after: String,
-        asked: Vals,
-        run: proof::Run,
-        again: Option<(proof::Run, Frame, String)>,
-        /// The folder with the files after one more record, when the new start began on those.
-        #[serde(default)]
-        later: Option<(String, Vals)>,
+        typed: Vals,
     },
     Understood {
         folder: String,
@@ -139,10 +137,6 @@ pub enum Ask {
         first: gate::Hashes,
         now: gate::Hashes,
         visits: Vec<gate::Hashes>,
-    },
-    Publish {
-        tries: Vec<gate::Try>,
-        earlier: Vec<Vals>,
     },
 }
 
@@ -180,9 +174,9 @@ impl Ask {
             from.tables(folder, letters)?.iter().find(|t| t.file == file).cloned().ok_or_else(|| "the table cannot be read".to_owned())
         };
         Ok(match self {
-            Self::May { frame, table, press, around, form, text, given } => {
+            Self::May { frame, table, press, around, form, text } => {
                 whole(&frame)?;
-                json!(place::may(&frame, &letters(&table)?, &press, &around, &form, text.as_deref(), given).err())
+                json!(place::may(&frame, &letters(&table)?, &press, &around, &form, text.as_deref()).err())
             }
             Self::Shows { before, frame, table, at, typed } => {
                 whole(&before)?;
@@ -229,27 +223,15 @@ impl Ask {
                 whole(&frame)?;
                 json!(saved::read_box(&frame, &letters(&table)?, &rule, 0))
             }
-            Self::Proof { map, before, after, asked, run, again, later } => {
-                let runs = [Some(&run), again.as_ref().map(|a| &a.0)].into_iter().flatten();
-                let screens = runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last));
-                screens.chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
-                let (before, after) = (from.files(&before)?, from.files(&after)?);
-                let now = again.as_ref().map(|a| from.files(&a.2)).transpose()?;
-                let later = later.map(|(f, next)| from.files(&f).map(|f| (f, next))).transpose()?;
-                let again = again.as_ref().zip(now.as_deref()).map(|((run, form, _), now)| (run, form, now));
-                out(proof::prove(&proof::Raw {
-                    map: &map,
-                    before: &before,
-                    after: &after,
-                    asked: &asked,
-                    run: &run,
-                    again,
-                    later: later.as_ref().map(|(f, next)| (&**f, next)),
-                }))?
+            Self::Shown { frame, table, map, values } => {
+                whole(&frame)?;
+                json!(saved::shown(&frame, &letters(&table)?, &map, &values))
+            }
+            Self::Found { map, before, after, typed } => {
+                json!(saved::found(&map, &*from.files(&before)?, &*from.files(&after)?, &typed).err())
             }
             Self::Understood { folder, table, file, known } => out(evidence::understood(&one(&folder, &table, &file)?.columns, 1, &known))?,
             Self::Strayed { first, now, visits } => json!(gate::strayed(&first, &now, &visits)),
-            Self::Publish { tries, earlier } => out(gate::publish(&tries, &earlier))?,
         })
     }
 }

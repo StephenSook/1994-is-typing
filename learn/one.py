@@ -148,8 +148,6 @@ class Copy:
     def __init__(self, setup, out):
         self.s, self.out, self.brain, self.idle, self.keys, self.t0, self.typed = setup, out, Brain(), set(setup.idle), [], time.time(), []
         self.since, self.calm = [], False  # every screen since the last key, and whether we looked long enough at the last one
-        self.entered, self.run = {}, []  # the last text of each place, and every key with the screen it went in on: for the proof
-        setup.seen.append(self.entered)
         self.form, self.ours, self.shown, self.stood, self.tried, self.split, self.path = None, {}, {}, {}, None, 0, 0
         self.hands = Hands(setup.folder, out, setup.private)
         self.filled_with = {}  # the screens before and after a text went into a place, and the text
@@ -191,8 +189,14 @@ class Copy:
         """What the gate has to know besides the screen: the form, our own values that still stand in it, the clock, what a person said."""
         ours = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
         step = self.step or ("the form" if self.opened else "the way to the form")
-        return dict(before=self.form, ours=ours, moving=sorted(self.idle), since=self.since, yes=self.s.allowed.yes(), step=step,
+        return dict(before=self.form, ours=ours, moving=sorted(self.idle), since=self.since, yes=[dict(y, key=self.letter(y["key"])) for y in self.s.allowed.yes()], step=step,
                     under=self.alone and dict(screen=self.alone[0], ours=self.alone[1]))
+
+    def letter(self, key):
+        """A letter that a person gave stands in every record only as ={menu-1}. The gate knows it by itself, like =3."""
+        name = BOX.fullmatch(key[1:])
+        text = name and self.s.texts.get(name[1], "")
+        return f"={text}" if text and len(text) == 1 else key
 
     def raw(self, at):
         r, c, n = at
@@ -229,11 +233,11 @@ class Copy:
         return words
 
     # ---- press ----
-    def _gate(self, press, name, text=None, given=False, also=()):
+    def _gate(self, press, name, text=None, also=()):
         """The one gate. Says what else it wants to see before it can tell, or None. Everything else that is not yes stops here. `also`: keys
-        that will be tried on this same screen, so a person can settle them in the same look. `given`: a person gave this key for the way."""
+        that will be tried on this same screen, so a person can settle them in the same look."""
         form = dict(way=list(self.way), opened=list(self.opened), had=[list(b) for b in self.had[:-1]], wrote=self.wrote)
-        may = lambda: self.brain("may", frame=self.f, table=self.s.table, press=press, around=around(), form=form, text=text, given=given)
+        may = lambda: self.brain("may", frame=self.f, table=self.s.table, press=press, around=around(), form=form, text=text)
         boxes = [] if "typed" in press else [dict(at=list(at), start=a, done=b, typed=t) for at, (a, b, t) in self.filled_with.items()]
         around = lambda: dict(self.around(), boxes=boxes)
         no = may()
@@ -254,21 +258,21 @@ class Copy:
                 got = may()
                 self.calm = not got or got["kind"] != "allow" or got["why"]["calm"]
                 if self.calm:
-                    return self._gate(press, name, text, given, also)
+                    return self._gate(press, name, text, also)
             raise Danger(f"{name} stays out: the screen does not stand still, so nobody can say yes to it")
         key = name if "key" in press else f"={name}"
-        if self.s.allowed.ask(no["why"], [key, *(k for k in also if k != key)], (self.look()["lines"], self.f["cursor"])):
-            return self._gate(press, name, text, given, also)
+        if self.s.allowed.ask(no["why"], [key, *(k for k in also if k != key)], (self.look()["lines"], self.f["cursor"])) and not may():
+            return None
         raise Danger(f"{name} stays out: nobody allowed this key on this screen")
 
-    def _yes(self, press, name, text=None, given=False, also=()):
+    def _yes(self, press, name, text=None, also=()):
         """For a key: every answer of the gate that is not a plain yes stops it."""
-        if self._gate(press, name, text, given, also):
+        if self._gate(press, name, text, also):
             raise Unproven(f"{name} stays out: nobody can tell what it does here")
 
-    def _send(self, may, do, press, source=None, **more):
+    def _send(self, may, do, **more):
         """A key goes in only on the screen that the gate looked at, every place of it. When the program drew something in between, also the
-        digit of a clock, the gate looks again. `source`: the box of the record whose value this letter belongs to."""
+        digit of a clock, the gate looks again."""
         for turn in range(9):
             may()
             if not self.opened and (not self.way or self.way[-1] is not self.f):
@@ -281,7 +285,6 @@ class Copy:
             if got.get("taken"):
                 self.since, self.calm = [], False
                 self.alone = alone or self.alone
-                self.run.append({"on": self.f, "press": press, "from": source})
                 return
             if not got.get("moved"):
                 # It is not sent again: the program may have thrown it away with all keys that waited. It counts for nothing.
@@ -294,26 +297,26 @@ class Copy:
                 self.still()
         raise Stuck("the screen does not stand still, so no key can be sent to what we saw")
 
-    def press(self, name, quiet=0.1, at=None, given=False, also=()):
+    def press(self, name, quiet=0.1, at=None, also=()):
         """One key. With `at` it is Enter for a box, also an empty one: the box is proven again on every screen that the key could meet,
-        because Enter alone can take a line of a menu. `given`: a person gave this key for the way."""
+        because Enter alone can take a line of a menu."""
 
         def may():
             # Just behind a full box the place can already belong to something else. There the key is asked about like everywhere.
             box = at and self.inside(at) and self.prove(at)
-            self._yes({"key": name}, name, box or None, given, IN_A_BOX if box else also)
+            self._yes({"key": name}, name, box or None, IN_A_BOX if box else also)
 
-        self._send(may, "key", {"key": name}, name=name)
+        self._send(may, "key", name=name)
         self.keys.append(name)
         self.note("key", key=name)
         return self.still(quiet)
 
-    def command(self, letter, quiet=0.1, name=None, given=False):
+    def command(self, letter, quiet=0.1, name=None):
         """One letter as an answer or a choice of a menu. `name` stands for it in every record when a person gave it."""
         name = name or letter
         if name != letter:
             self.s.private.hold(letter)
-        self._send(lambda: self._yes({"command": letter}, name, given=given), "key", {"command": letter}, byte=self.s.byte(letter))
+        self._send(lambda: self._yes({"command": letter}, name), "key", byte=self.s.byte(letter))
         self.keys.append(f"={name}")
         self.note("answer", letter=name)
         return self.still(quiet)
@@ -329,11 +332,11 @@ class Copy:
         row, col = self.f["cursor"]
         return row == at[0] and at[1] <= col < at[1] + at[2]
 
-    def prove(self, at, letter="x", given=False):
+    def prove(self, at, letter="x", given=None):
         """Stops when this place is no proven box of the form. Words in it can be a value or the line of a menu, and only the cursor
-        can tell: it walks inside a value. Gives back what proves it."""
+        can tell: it walks inside a value. Gives back what proves it. `given`: the name of a text of a person, which needs a yes like a key."""
         text = dict(at=list(at), given=given)
-        if self._gate({"typed": letter}, "a text", text) != "walk":
+        if self._gate({"typed": letter}, given[1:] if given else "a text", text) != "walk":
             return text
         seen, keys = [self.f], ["Right", "Left"]
         while keys:
@@ -348,7 +351,7 @@ class Copy:
             raise Unproven("a text stays out: the cursor does not walk inside this place, so it is no box for text")
         return dict(text, walked=seen)
 
-    def type(self, at, text, ours=True, given=False, skip=False, source=None):
+    def type(self, at, text, ours=True, given=None, skip=False):
         """Letter by letter. The first one needs the proof of the place. Each later one needs a screen where only this place changed, and
         it shows exactly what went in so far. The key goes in only on the very screen that the gate said yes to.
 
@@ -361,7 +364,6 @@ class Copy:
         self.filled_with.pop(tuple(at), None)
         self.note("typed", at=list(at), **({"value": text} if ours else {"value": "not written down"}))
         self.typed.append(text)
-        self.entered[tuple(at)] = text
         self.ours.pop(tuple(at), None)
         start, took, silent, last, looks, marks = None, "", [], b"", 0, 0
         self.tried = None  # the last letter that was sent
@@ -372,7 +374,7 @@ class Copy:
             may = (lambda: self.prove(at, ch, given)) if start is None else (lambda: self.next_letter(at, start, took, ch, given))
             for _ in range(1 if given else 2):
                 try:
-                    self._send(may, "letter", {"typed": ch}, source, byte=self.s.byte(ch))
+                    self._send(may, "letter", byte=self.s.byte(ch))
                 except Unproven:
                     # A program that still draws moves the cursor away for a moment. Only a person's own text waits for it to come back.
                     looks += 1
@@ -402,7 +404,7 @@ class Copy:
                 self.filled_with[tuple(at)] = (start, self.f, took)
         return dict(typed=len(took) + marks, silent=silent, last=last)  # `last`: what stood in the box right before its last letter
 
-    def next_letter(self, at, start, took, ch="x", given=False):
+    def next_letter(self, at, start, took, ch="x", given=None):
         """Stops unless this place shows exactly what went in since `start`, and nothing else changed. Nothing went in: it is being emptied."""
         text = dict(at=list(at), given=given, typed=[start, took])
         if self._gate({"typed": ch}, "the next letter", text):
@@ -423,7 +425,7 @@ class Copy:
         return at or [*self.f["cursor"], 1]
 
     def go(self, steps):
-        """Keys that a person gave: a name, or =text. The real text of a placeholder is known only here."""
+        """Keys that a person gave: a name, or =text. Each one needs a yes on the screen that it goes into. The real text of a placeholder is known only here."""
         for step in steps:
             if self.moved_on and step == "Enter":
                 self.moved_on = False  # the value filled its box, and the program went on by itself
@@ -433,23 +435,23 @@ class Copy:
             self.on_the_way(text)
             self.steps.append((step, self.f))
             if text is None:
-                self.press(step, quiet=self.s.quiet, given=True)
+                self.press(step, quiet=self.s.quiet)
             elif step[2:-1] in self.values:
                 # A value of the record is no text of a person: the place has to prove that it is a box, like every box of a form.
                 at = self.edges(text)
                 self.opened = [self.f]
                 try:
-                    self.type(at, text, ours=step[2:-1] not in self.s.secret, source=step[2:-1])
+                    self.type(at, text, ours=step[2:-1] not in self.s.secret)
                 finally:
                     self.opened = ()
                 self.still(self.s.quiet)
                 self.moved_on = not self.in_box(at)
             elif len(text) == 1:
-                self.command(text, quiet=self.s.quiet, name=step[1:], given=True)
+                self.command(text, quiet=self.s.quiet, name=step[1:])
             else:
                 at = self.edges(text)
                 for _ in range(4):  # a program that still draws its first screen loses the first keys
-                    if 0 not in self.type(at, text, ours=False, given=True)["silent"]:
+                    if 0 not in self.type(at, text, ours=False, given=step)["silent"]:
                         break
                 self.still(self.s.quiet)
 
@@ -533,7 +535,7 @@ class Copy:
                             box = self.prove(at) if start is None else self.next_letter(at, start, "")
                             self._yes({"key": k}, k, box, also=IN_A_BOX)
 
-                        self._send(may, "key", {"key": k}, name=k)
+                        self._send(may, "key", name=k)
                         on, start = self.sent_on, start or self.sent_on
                         self.still(FAST)
                         if not self.in_box(at):

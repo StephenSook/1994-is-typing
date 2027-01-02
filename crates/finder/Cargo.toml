@@ -9,13 +9,15 @@ rust-version.workspace = true
 
 [dependencies]
 book = { path = "../book" }
-check = { path = "../check" }
 contract.workspace = true
 dbf = { path = "../dbf" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 text = { path = "../text" }
+
+[dev-dependencies]
+check = { path = "../check" }
 
 [lints]
 workspace = true

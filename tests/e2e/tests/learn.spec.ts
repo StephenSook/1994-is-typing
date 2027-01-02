@@ -26,7 +26,7 @@ test('it drafts a map of the program in this browser, and finds the same places 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/learn/');
-  // Until the checks passed it does not speak of a draft, and no box has a place before a copy changed it.
+  // Until its end it does not speak of a draft, and no box has a place before a copy changed it.
   await expect(page.locator('.badge')).toHaveText('Rough, still working');
   expect(await page.locator('.phone [data-column]').count()).toBe(0);
   await expect(page.locator('.phone [data-found]').first()).toBeVisible({ timeout: 60000 });
@@ -39,10 +39,10 @@ test('it drafts a map of the program in this browser, and finds the same places 
   await ended(page);
   expect(truth).toHaveLength(11);
   expect(await found(page)).toEqual(truth);
-  await expect(page.locator('.badge')).toHaveText('A draft, and something is not proven. A person has to check the map.');
-  // S.C.C.V. writes the day by itself, and this page does not see the clock that it writes it from.
-  await expect(page.locator('.now')).toContainText('so the date is not proven.');
-  await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '5 of 5']);
+  await expect(page.locator('.badge')).toHaveText('A draft. Nobody has checked this map. A person has to check the map.');
+  // Two counts and no verdict.
+  await expect(page.locator('.now')).toHaveText('New records typed to the end: 10 of 10. Found in the file afterwards, byte for byte: 10 of 10.');
+  await expect(page.locator('.tests dd')).toHaveText(['10 of 10', '10 of 10']);
   await expect(page.locator('.legend b')).toHaveText('178 of 178 bytes understood');
   // The word in each box is the word that stands in the bytes of that box.
   for (const box of await page.locator('.phone button').all()) {
@@ -133,7 +133,7 @@ test('a copy that dies in the middle is said, and a new one does its work', asyn
   await expect(page.locator('.now')).toContainText('Copy 2 stopped. A new one does its work.', { timeout: 40000 });
   await ended(page);
   expect(await found(page)).toEqual(truth);
-  await expect(page.locator('.badge')).toHaveText('A draft, and something is not proven. A person has to check the map.');
+  await expect(page.locator('.badge')).toHaveText('A draft. Nobody has checked this map. A person has to check the map.');
 });
 
 test('it stops when the reader says so, and goes on from there', async ({ page }) => {
@@ -149,18 +149,9 @@ test('it stops when the reader says so, and goes on from there', async ({ page }
   await expect(page.locator('.phone [data-box]').first()).toBeVisible({ timeout: 60000 });
 });
 
-test('the failed programs stand beside the others, in the same size', async ({ page }) => {
+// A phone is not wide enough for a file, so it breaks into rows and nothing runs out of the page.
+test('nothing runs out of the page', async ({ page }) => {
   await page.goto('/learn/');
-  const cards = page.locator('.others li');
-  await expect(cards).toHaveCount(8);
-  // The live run above can fail while the stored one passed, so each card says which run it speaks of.
-  await expect(cards.locator('.earlier')).toHaveText(Array<string>(8).fill('Earlier run on our computer, with an older version'));
-  await expect(cards.filter({ hasText: 'SIGNA' })).toContainText('No map');
-  await expect(cards.filter({ hasText: 'ChessClubDB' })).toContainText('None of us knew this program before its first test, and it failed that test.');
-  await expect(cards.filter({ hasText: 'A small practice program that we wrote ourselves.' })).toHaveCount(2);
-  const sizes = await cards.evaluateAll((all) => all.map((c) => [Math.round(c.getBoundingClientRect().width), getComputedStyle(c.querySelector('.verdict')!).fontSize].join()));
-  expect(new Set(sizes).size).toBe(1);
-  // A phone is not wide enough for a file, so it breaks into rows and nothing runs out of the page.
   for (const width of [320, 390, 834, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBeLessThanOrEqual(0);
@@ -179,7 +170,6 @@ test.describe('on a phone', () => {
     await page.goto('/learn/');
     await expect(page.locator('.computer')).toContainText('This part needs a computer, so it does not start here.');
     await expect(page.locator('.state, .desk, .phone')).toHaveCount(0);
-    await expect(page.locator('.others li')).toHaveCount(8);
     await noFaults(page);
     await page.waitForTimeout(3000);
     expect(await workers(page)).toEqual([]);
