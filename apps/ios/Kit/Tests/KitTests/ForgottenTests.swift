@@ -88,6 +88,63 @@ import Testing
     #expect(book.answer(old, nil, proves: false, 4) == .nothing)
     #expect(book.word("x") == .state(.waiting) && book.facts("x")?.version == 1)
   }
+  /// Lets time go by on a line that is open and says nothing but that it is there. Nobody waits for what a timer started: it can hang.
+  private func quiet(_ world: World, _ seconds: Int, _ seq: inout Int) async {
+    let timers = world.timers
+    for second in 1...seconds {
+      let end = timers.now + 1
+      while let next = timers.all.filter({ !$0.cancelled && !$0.ran && $0.due <= end }).min(by: { $0.due < $1.due }) {
+        timers.now = max(timers.now, next.due)
+        next.ran = true
+        Task { await next.run() }
+        for _ in 0..<5 { try? await Task.sleep(for: .milliseconds(1)) }
+      }
+      timers.now = end
+      if second % 10 == 0 {
+        seq += 1
+        world.say(.here, seq)
+      }
+    }
+    await settled()
+  }
+  /// The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It brings an old
+  /// state back, so the entry needs a question again (rule 9). Without one it would stand there as Waiting until the next picture.
+  @Test(arguments: [JobState.waiting, .typing]) func a_very_late_answer_about_a_forgotten_entry_is_asked_again(_ old: JobState) async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), gate = Gate(), usual = world.server.answer
+    try await world.station.openGuestShop()
+    world.snapshot()
+    fillIn(form, "Maria")
+    await form.save()
+    await settled()
+    let id = try #require(form.shown), before = numbers(world, "read_job", "job_id").count
+    let late = JobInSnapshot(id: id, kind: .add, state: old, stateVersion: old == .waiting ? 1 : 2, queuePosition: nil, reason: nil, receipt: nil)
+    var first = true
+    world.server.answer = { call in
+      guard call.path == "read_job", first else { return try await usual(call) }
+      first = false
+      await gate.wait()
+      return (json(late), 200)
+    }
+    world.jobs[id] = nil
+    var seq = 2
+    world.snapshot(seq)
+    await quiet(world, 27, &seq)
+    #expect(numbers(world, "read_job", "job_id").count == before + 2 && world.station.isForgotten(id), "the control: one hangs, and the next one heard null")
+    gate.release()
+    await quiet(world, 2, &seq)
+    #expect(numbers(world, "read_job", "job_id").count == before + 3, "it is asked again")
+    #expect(world.station.isForgotten(id) && world.station.said(id).status.name == .unsure && world.station.said(id).asks)
+    #expect(world.sockets.count == 1, "the control: the same line all the time")
+  }
+  /// On a quiet open line nobody asks the database (rule 13), also not about an entry that the shop does not have.
+  @Test func nobody_asks_about_a_forgotten_entry_on_a_quiet_line() async throws {
+    let (world, form, id) = try await forgotten(), before = numbers(world, "read_job", "job_id").count
+    world.station.shows(row: id, true)
+    var seq = 3
+    await quiet(world, 300, &seq)
+    #expect(form.shown == id && world.station.isForgotten(id) && world.sockets.count == 1, "the control: it is seen, and the line is the same")
+    #expect(before > 0 && numbers(world, "read_job", "job_id").count == before)
+  }
   /// An undo goes once more too, with its number. But the person sees first what would go from the book of now.
   @Test func a_forgotten_undo_goes_once_more_after_a_new_look() async throws {
     let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), before = world.server.answer

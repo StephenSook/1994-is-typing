@@ -245,4 +245,63 @@ class ConfirmTest : TwoShops() {
         assertEquals(Link.Open to true, phone.now.link to phone.now.mayShow)
         phone.kill()
     }
+
+    // ---------- an entry that the shop forgot (rule 18) ----------
+
+    /** Time goes by on a line that is open and says nothing but that it is there. */
+    private fun TestScope.quiet(phone: Phone, seconds: Int, from: Long): Long {
+        var seq = from
+        repeat(seconds) { second ->
+            settle(1_000)
+            if (second % 10 == 9) phone.wires.last().say(HereSaid(phone.now.shopId!!, Recorded.snapshot.fence, ++seq, "here"))
+        }
+        runCurrent()
+        return seq
+    }
+    private fun Phone.reads() = at.asked.count { it == "read_job" }
+
+    /**
+     * The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It brings an
+     * old state back, so the entry needs a question again (rule 9). Without one it would stand there as Waiting until the next picture.
+     */
+    @Test fun `a very late answer about a forgotten entry is asked again`() = runTest {
+        for (old in listOf(JobState.Waiting, JobState.Typing)) {
+            val phone = phone(Servers())
+            phone.snapshot()
+            val one = entry(UUID.randomUUID().toString())
+            phone.line.post(one); settle(100)
+            val before = phone.reads()
+            val gate = CompletableDeferred<Unit>()
+            var first = true
+            phone.at.jobs -= one.id
+            phone.at.instead["read_job"] = { if (first) { first = false; gate.await(); phone.at.say(JobInSnapshot(one.id, JobKind.Add, old, if (old == JobState.Waiting) 1 else 2)) } else phone.at.say(null) }
+            phone.snapshot(2)
+            val seq = quiet(phone, 27, 2)
+            assertEquals("the control: one hangs, and the next one heard null", before + 2, phone.reads())
+            assertEquals(true, phone.now.entries.facts(one.id)?.gone)
+            gate.complete(Unit)
+            quiet(phone, 2, seq)
+            assertEquals("it is asked again", before + 3, phone.reads())
+            assertEquals(Say.Unsure to true, phone.says(one.id) to phone.now.entries.facts(one.id)?.gone)
+            assertEquals("the control: the same line all the time", 1, phone.wires.size)
+            phone.kill()
+        }
+    }
+
+    /** On a quiet open line nobody asks the database (rule 13), also not about an entry that the shop does not have. */
+    @Test fun `nobody asks about a forgotten entry on a quiet line`() = runTest {
+        val phone = phone(Servers())
+        phone.snapshot()
+        val one = entry(UUID.randomUUID().toString())
+        phone.line.post(one); settle(100)
+        phone.at.jobs -= one.id
+        phone.snapshot(2); settle(100)
+        assertEquals(true, phone.now.entries.facts(one.id)?.gone)
+        val before = phone.reads()
+        quiet(phone, 300, 2)
+        assertEquals("the control: the same line all the time", 1, phone.wires.size)
+        assertTrue("the control: it was asked about once", before > 0)
+        assertEquals(before, phone.reads())
+        phone.kill()
+    }
 }
