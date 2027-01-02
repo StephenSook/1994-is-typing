@@ -12,7 +12,8 @@ com.google.j2objc: Apache-2.0.txt
 # It has the list of publicsuffix.org in it.
 com.squareup.okhttp3: Apache-2.0.txt public-suffix-list.txt
 com.squareup.okio: Apache-2.0.txt
-io.github.zxing-cpp: Apache-2.0.txt
+# Its reader has libzueci in it, and that has the UTF-8 decoder of Bjoern Hoehrmann in it. Read in the source of 3.2.3.
+io.github.zxing-cpp: Apache-2.0.txt zueci-BSD-3-Clause.txt utf8-decoder-MIT.txt
 jakarta.inject: Apache-2.0.txt jakarta-notice.txt
 javax.inject: Apache-2.0.txt
 org.checkerframework: checker-qual-MIT.txt

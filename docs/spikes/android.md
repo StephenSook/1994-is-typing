@@ -26,6 +26,14 @@ Every package in the app needs its line in `licences/packages.txt`, and the
 build makes the screen "Licences" from it. A package without one stops the
 build. Read the licence of the new package, and of what it carries inside.
 
+What was read inside the scanner, zxing-cpp 3.2.3: its CMake puts libzueci
+(BSD-3-Clause) into every reader, and that holds a UTF-8 decoder (MIT). The
+tables of both are in the library that the app ships. libzint is in the source
+and not in the app, because the app reads codes and makes none. The rest is
+under Apache 2.0. In the files of libzueci stands only the name of its licence,
+so the words of it come from libzint 2.15.0, from which it was made.
+`LicenceTest` fails without them, and for another version of the scanner.
+
 | Piece | Version |
 |---|---|
 | Oldest, target and compile Android | 10 (29), 16 (36), 17 (37.0) |
