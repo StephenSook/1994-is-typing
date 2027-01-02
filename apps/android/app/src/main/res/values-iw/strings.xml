@@ -133,6 +133,7 @@
     </plurals>
     <string name="read_back">נקרא שוב מהמסך</string>
     <string name="receipt">אישור</string>
+    <string name="recordGone">הרשומה הזאת כבר לא בספר.</string>
     <string name="refreshing">בדיקה חוזרת</string>
     <string name="refused">התוכנה הישנה סירבה ⁨(The old program said no)⁩</string>
     <string name="required">נא למלא את השדה %1$s.</string>

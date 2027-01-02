@@ -283,6 +283,8 @@ async def client(reader, writer):
                     for s in shops.values(): s.tell(**s.screen())
                 if data.get("head"):  # somebody else's entry gets into the book
                     for s in shops.values():
+                        if data.get("rows") == "gone": s.kept, s.rows = s.rows, {}  # and takes every record out of it
+                        if data.get("rows") == "back": s.rows = s.kept
                         s.head += 1
                         s.tell(t="record", op="delete", rev=s.head, formId="customer", key="1", rowVersion=2)
                 if data.get("cut"):  # every open line breaks

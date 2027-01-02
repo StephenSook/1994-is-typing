@@ -131,6 +131,7 @@
     </plurals>
     <string name="read_back">स्क्रीन से दोबारा पढ़ा गया</string>
     <string name="receipt">रसीद</string>
+    <string name="recordGone">यह रिकॉर्ड अब बही में नहीं है।</string>
     <string name="refreshing">दोबारा जाँच हो रही है</string>
     <string name="refused">पुराने प्रोग्राम ने मना कर दिया ⁨(The old program said no)⁩</string>
     <string name="required">%1$s भरें।</string>

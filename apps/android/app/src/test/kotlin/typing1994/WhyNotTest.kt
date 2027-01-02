@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -38,7 +39,7 @@ import typing1994.logic.Say
 class WhyNotTest(private val reason: String, private val after: Boolean) {
     companion object {
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}, after an old error: {1}")
-        fun all() = listOf("same", "doubt", "offline", "not read", "too large", "reading", "other shop", "over").flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
+        fun all() = listOf("same", "doubt", "gone", "offline", "not read", "too large", "reading", "other shop", "over").flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
     @get:Rule(order = 0) val shop = TestShop()
     @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
@@ -84,6 +85,12 @@ class WhyNotTest(private val reason: String, private val after: Boolean) {
                 rule.runOnUiThread { phone.show(first); phone.changeIt(line.news.value.mine.first { it.id == first }) }
                 word(R.string.twiceAsk)
             }
+            "gone" -> {
+                opens(); write("name", "Marta")
+                shop.set("""{"head":true,"rows":"gone"}""")
+                rule.until("the delete") { phone.whyNot(line.news.value) == WhyNot.Gone }
+                word(R.string.recordGone)
+            }
             "offline" -> { bare("""{"find":"held"}"""); rule.runOnUiThread { line.setOnline(false) }; word(R.string.offline) + ". " + word(R.string.offlineHint) }
             "not read" -> { bare("""{"find":"broken"}"""); rule.until("the no") { phone.whyNot(line.news.value) == WhyNot.Unread(Trouble.Failed) }; word(R.string.didNotWork) }
             "too large" -> { bare("""{"find":"answer_too_large"}"""); rule.until("the no") { phone.whyNot(line.news.value) == WhyNot.Unread(Trouble.TooLarge) }; word(R.string.findLarge) }
@@ -117,7 +124,35 @@ class WhyNotTest(private val reason: String, private val after: Boolean) {
         assertEquals("$reason: why", 1, count(words))
         assertEquals("the error of something else is not lost", if (after) 1 else 0, count(word(R.string.findWide)))
         // The way on stays too.
-        when (reason) { "doubt" -> assertEquals(1, count(word(R.string.buttonTwice))); "over" -> assertEquals(1, count(word(R.string.buttonReload))) }
+        when (reason) { "doubt" -> assertEquals(1, count(word(R.string.buttonTwice))); "gone" -> assertEquals(1, count(word(R.string.buttonAnother))); "over" -> assertEquals(1, count(word(R.string.buttonReload))) }
+    }
+
+    /** What was typed stays when the record goes, and only the person makes a new entry of it. */
+    @Test fun `a record that was deleted while it is open`() {
+        if (reason != "gone") return
+        val words = begins()
+        val (typed, sent) = phone.draft.values to shop.jobs().size
+        assertEquals("the control", "Marta", typed["name"])
+        shop.set("""{"head":true,"rows":"back"}""")
+        rule.until("it is back") { phone.whyNot(line.news.value) == null }
+        shop.set("""{"head":true,"rows":"gone"}""")
+        rule.until("the delete") { phone.whyNot(line.news.value) == WhyNot.Gone }
+        rule.runOnUiThread { line.setOnline(false) }
+        rule.waitForIdle()
+        assertEquals("also without a network", 1, count(words))
+        rule.runOnUiThread { line.setOnline(true) }
+        tap(R.string.buttonSave)
+        rule.waitForIdle()
+        assertEquals(typed, phone.draft.values)
+        tap(R.string.buttonAnother)
+        rule.waitForIdle()
+        assertEquals(typed, phone.draft.values)
+        assertEquals("nothing goes out by that", sent, shop.jobs().size)
+        assertNull(phone.draft.row)
+        tap(R.string.buttonSave)
+        says(Say.Saved)
+        assertEquals("add", shop.jobs().last().getValue("kind").jsonPrimitive.content)
+        assertEquals(sent + 1, shop.jobs().size)
     }
 
     /** What stands there, from above. */

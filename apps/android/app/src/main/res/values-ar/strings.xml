@@ -139,6 +139,7 @@
     </plurals>
     <string name="read_back">تمت القراءة من الشاشة</string>
     <string name="receipt">إيصال</string>
+    <string name="recordGone">لم يعد هذا السجل في الدفتر.</string>
     <string name="refreshing">فحص من جديد</string>
     <string name="refused">رفض البرنامج القديم الإدخال ⁨(The old program said no)⁩</string>
     <string name="required">يرجى ملء %1$s.</string>

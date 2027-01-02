@@ -14,6 +14,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import typing1994.contract.*
 
+/** The shop has no record with this key any more. */
+class NoRecord : Exception("No such record")
 /** The phone has no room, or cannot write. Nothing of the step was kept. */
 class NoRoom(cause: Throwable? = null) : Exception("The phone keeps nothing more", cause)
 

@@ -29,6 +29,7 @@ import typing1994.logic.JobNumbers
 import typing1994.logic.Line
 import typing1994.logic.Link
 import typing1994.logic.Mine
+import typing1994.logic.NoRecord
 import typing1994.logic.NoRoom
 import typing1994.logic.Now
 import typing1994.logic.OldPreview
@@ -56,9 +57,10 @@ import typing1994.logic.paste
 import typing1994.logic.ready
 import typing1994.logic.turned
 
-enum class Trouble { Full, Failed, /** These words are of another shop. */ Elsewhere, /** Nobody made the preview of an undo in time. */ UndoSlow, /** The shop does not take it back. */ UndoCannot, /** More records match than one answer holds. */ TooWide, /** The one that matches is too large. */ TooLarge }
+enum class Trouble { Full, Failed, /** These words are of another shop. */ Elsewhere, /** Nobody made the preview of an undo in time. */ UndoSlow, /** The shop does not take it back. */ UndoCannot, /** More records match than one answer holds. */ TooWide, /** The one that matches is too large. */ TooLarge, /** The shop has no such record any more. */ Gone }
 internal fun troubleOf(error: Exception) = when {
     error is NoRoom -> Trouble.Full
+    error is NoRecord -> Trouble.Gone
     error is Refusal && error.tooMuch == Refusal.TooMuch.Wide -> Trouble.TooWide
     error is Refusal && error.tooMuch == Refusal.TooMuch.Large -> Trouble.TooLarge
     else -> Trouble.Failed
@@ -69,6 +71,8 @@ sealed interface WhyNot {
     data object Over : WhyNot
     /** The words are of another shop. */
     data object Elsewhere : WhyNot
+    /** The record is not in the book any more. */
+    data object Gone : WhyNot
     /** The record has to be read again first. It could not be, or it is being read. */
     data class Unread(val trouble: Trouble?) : WhyNot
     /** The same words may be in already, and the person is asked. */
@@ -116,12 +120,18 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     var trouble by mutableStateOf<Trouble?>(null)
     /** Why the record that is open here could not be read again. It lives with that reading, and goes when the next one works. */
     private var unread by mutableStateOf<Trouble?>(null)
+    /** The shop has no such record any more. What stands here stays to read and to copy, and only the person makes a new entry of it. */
+    private var recordGone by mutableStateOf(false)
+    /** The book in which the record that is open here was last seen. */
+    private var lookedAt: Long? = null
+    private var looking = false
     /** What keeps Save from taking these words. It always stands first above Save, and an error of something else never hides it. */
     fun whyNot(now: Now): WhyNot? {
         val over = now.link == Link.Ended
         return when {
             over && draft.shopId != null -> WhyNot.Over
             !draft.isEmpty && now.shopId != null && (draft.shopId != null || draft.row != null) && draft.shopId != now.shopId -> WhyNot.Elsewhere
+            recordGone -> WhyNot.Gone
             draft.isBare -> WhyNot.Unread(unread)
             doubt -> WhyNot.Doubt
             ask.same -> WhyNot.Same
@@ -153,6 +163,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     init {
         line.onLetGo = ::letGo
         line.onShow = { if (draft.isBare && !readRefused) { readFails = 0; readAgain() } }
+        line.onBook = ::lookAgain
         line.inForm = { draft.takeUnless { it.isEmpty }?.shopId }
         if (!line.keeps()) trouble = Trouble.Full
         // What was being written when Android ended the app.
@@ -177,9 +188,11 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (tapped) unread = null
         // An entry can stand on the screen meanwhile, and nothing of this is said under it.
         if (shown == null) trouble = null
+        val head = line.news.value.page?.headRev
         scope.launch {
             val now = try { line.again(row.key) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 if (draft.row != row) return@launch
+                if (e is NoRecord) { unread = null; recordGone = true; lookedAt = head; return@launch }
                 unread = troubleOf(e)
                 if (shown == null) trouble = unread
                 if (!tapped && e is Refusal && e.isNo) readRefused = true
@@ -187,6 +200,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
             }
             if (draft.row == row) {
                 unread = null
+                recordGone = false
+                lookedAt = head
                 draft = draft.readAgain(now, form)
                 // The question was about the record of before, so Save asks anew.
                 doubt = false
@@ -209,7 +224,28 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         nextRead = scope.launch {
             do delay(maxOf((error as? Refusal)?.after ?: 0, Times.waitAfter(readFails))) while (!line.mayAsk)
             // Without the right to see nobody asks. When it is there again the reading begins by itself.
-            if (draft.isBare && line.news.value.mayShow) readAgain()
+            if (draft.row != null && line.news.value.mayShow) if (draft.isBare) readAgain() else lookAgain()
+        }
+    }
+    /**
+     * The book is another one, so somebody can have deleted the record that is open here, or brought it back. Nobody waits for this answer, so it
+     * says nothing when none comes.
+     */
+    private fun lookAgain() {
+        val row = draft.row ?: return
+        val head = line.news.value.page?.headRev ?: return
+        if (head == lookedAt || !line.news.value.mayShow || !line.mayAsk || looking) return
+        if (draft.isBare) { if (recordGone) readAgain(); return }
+        looking = true
+        scope.launch {
+            var failed: Exception? = null
+            val gone = try { line.again(row.key); false } catch (_: NoRecord) { true } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = e; false } finally { looking = false }
+            if (draft.row != row) return@launch lookAgain()
+            failed?.let { return@launch readLater(it) }
+            recordGone = gone
+            lookedAt = head
+            readFails = 0
+            lookAgain()
         }
     }
     val writing get() = if (draft.row != null) Writing.Change else if (draft.isEmpty) Writing.Nothing else Writing.Words
@@ -233,6 +269,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         // Whoever still waits for the question of an undo goes on waiting. The line ends that when it has to.
         preview = null
         theirs = null
+        recordGone = false
         val less = draft.letGo(form)
         if (less == draft) return
         draft = less
@@ -273,6 +310,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (reader.order != order) readAs(reader)
         // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
         if (over && draft.shopId != null) { openShop(); return false }
+        // A change needs its record. The form says that there is none, with the way to a new entry.
+        if (recordGone) { ask = Ask(n = ask.n + 1); return false }
         // The person sees the record before a change of it goes out.
         if (draft.isBare) { readAgain(tapped = true); return false }
         return when (val next = ready(draft, form, fields, checkAll(draft, form, fields, reader), numbers.save())) {
@@ -300,12 +339,27 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         return true
     }
 
+    /** The record is not in the book any more, and the person makes a new entry of what stands here. Nothing goes out by that. */
+    fun asNew() {
+        if (!recordGone) return
+        numbers.start()
+        draft = draft.copy(row = null)
+        recordGone = false
+        unread = null
+        trouble = null
+        doubt = false
+        ask = Ask(n = ask.n)
+        if (stored) hold()
+    }
+
     private fun fresh(next: DraftEntry = DraftEntry()) {
         numbers.start()
         draft = next.copy(order = order)
         shown = null
         trouble = null
         unread = null
+        recordGone = false
+        lookedAt = next.row?.let { line.news.value.page?.headRev }
         unused = null
         mayDouble = false
         doubt = false

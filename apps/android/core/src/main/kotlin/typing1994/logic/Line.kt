@@ -214,6 +214,8 @@ class Line(
     var onLetGo: () -> Unit = {}
     /** Called when the shop's values may stand there again. */
     var onShow: () -> Unit = {}
+    /** Called when the book of the shop is another one than before. */
+    var onBook: () -> Unit = {}
 
     private var api: Backend? = null
     private var shop: GuestShop? = null
@@ -781,9 +783,11 @@ class Line(
 
     private fun onPage(page: Page) {
         if (state.value.link == Link.Ended) return
+        val moved = page.headRev != state.value.page?.headRev
         state.update { it.copy(page = page, link = if (page.needSnapshot) it.link else Link.Open, saysNo = it.saysNo && page.needSnapshot).typed() }
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
+        if (moved) onBook()
     }
     /** The letters of the box that is being typed, read from the old screen. */
     private fun Now.typed(): Now {
@@ -931,7 +935,15 @@ class Line(
         return since(turn) { rows.map { Found(it, at, turn, rights) } }
     }
     /** One record as it is now. */
-    suspend fun again(key: String): RecordRow = checkNotNull(find(key).find { it.row.key == key }?.takeIf(state.value::shows)) { "The record is gone" }.row
+    suspend fun again(key: String): RecordRow {
+        val rights = book.rights
+        val rows = find(key)
+        // What this person may not see is not gone.
+        check(state.value.mayShow && rights == book.rights) { "Another right to see" }
+        val found = rows.find { it.row.key == key } ?: throw NoRecord()
+        check(state.value.shows(found)) { "Another right to see" }
+        return found.row
+    }
 
     /** The preview of an undo that is not there yet. */
     private var undoing: UndoWait? = null

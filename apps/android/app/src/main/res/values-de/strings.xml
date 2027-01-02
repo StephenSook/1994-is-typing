@@ -131,6 +131,7 @@
     </plurals>
     <string name="read_back">Vom Bildschirm abgelesen</string>
     <string name="receipt">Beleg</string>
+    <string name="recordGone">Dieser Datensatz ist nicht mehr im Buch.</string>
     <string name="refreshing">Erneute Prüfung</string>
     <string name="refused">Das alte Programm hat abgelehnt ⁨(The old program said no)⁩</string>
     <string name="required">Bitte %1$s ausfüllen.</string>

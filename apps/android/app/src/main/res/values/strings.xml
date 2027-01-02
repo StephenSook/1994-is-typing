@@ -132,6 +132,7 @@
     </plurals>
     <string name="read_back">Read back on the screen</string>
     <string name="receipt">Receipt</string>
+    <string name="recordGone">This record is not in the book any more.</string>
     <string name="refreshing">Checking again</string>
     <string name="refused">The old program said no</string>
     <string name="required">Fill in %1$s.</string>

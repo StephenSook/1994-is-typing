@@ -131,6 +131,7 @@
     </plurals>
     <string name="read_back">Прочетено от екрана</string>
     <string name="receipt">Разписка</string>
+    <string name="recordGone">Този запис вече не е в книгата.</string>
     <string name="refreshing">Повторна проверка</string>
     <string name="refused">Старата програма отказа ⁨(The old program said no)⁩</string>
     <string name="required">Попълнете поле %1$s.</string>

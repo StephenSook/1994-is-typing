@@ -135,6 +135,7 @@
     </plurals>
     <string name="read_back">Odczytano z ekranu</string>
     <string name="receipt">Potwierdzenie</string>
+    <string name="recordGone">Tego rekordu nie ma już w księdze.</string>
     <string name="refreshing">Ponowne sprawdzanie</string>
     <string name="refused">Stary program odmówił ⁨(The old program said no)⁩</string>
     <string name="required">Wypełnij pole %1$s.</string>

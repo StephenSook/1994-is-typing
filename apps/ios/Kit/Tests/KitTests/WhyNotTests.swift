@@ -85,7 +85,7 @@ import Testing
   }
   /// Every pair of a reason and a state of the line. What the line says never takes the place of the reason, and is not lost under it.
   @Test func the_reason_stands_first_whatever_the_line_says() {
-    let whys: [FormModel.WhyNot] = [.over, .elsewhere, .unread(.failed), .unread(.tooLarge), .unread(.tooWide), .doubt, .same]
+    let whys: [FormModel.WhyNot] = [.over, .elsewhere, .gone, .unread(.failed), .unread(.tooLarge), .unread(.tooWide), .doubt, .same]
     for why in whys { for talks in [false, true] { for trouble in [nil, .tooWide, .failed] as [FormModel.Trouble?] {
       let notes = FormModel.notes(why, trouble, lineTalks: talks), same = trouble.map { why == .unread($0) } ?? true
       #expect(notes.first == .why(why), "\(notes)")
@@ -112,6 +112,67 @@ import Testing
     }
     #expect(two.station.phone.offline || two.station.link != .open, "the control: \(two.station.link)")
     #expect(form.notes == [.why(.unread(.tooLarge)), .line], "\(form.notes)")
+  }
+  /// Somebody deletes the record that is open here. `bare` = false: the boxes of it are there, or the phone could not show them any more.
+  @Test(arguments: [false, true]) func a_record_that_was_deleted_while_it_is_open_says_so(_ bare: Bool) async throws {
+    let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy)), one = json([ann()]), none = Data("[]".utf8)
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    await until { two.station.link == .open }
+    if bare { await self.bare(two, form) { _ in throw URLError(.timedOut) } } else {
+      opens(two, form)
+      change(form, "city", "Olinda")
+    }
+    let boxes = form.values, sent = two.sent().count
+    #expect(form.whyNot != .gone, "the control")
+    var seq = 10
+    func book(_ head: Int, _ rows: Data) {
+      seq += 1
+      two.instead["find_records"] = { _ in (rows, 200) }
+      two.world.say(.snapshot(.init(headRev: head, eventNo: 300 + seq, rightsVersion: bare ? 2 : 1, power: .on, paused: false, jobs: [])), seq)
+    }
+    book(50, none)
+    if bare { await form.save() }
+    await until { form.whyNot == .gone }
+    #expect(form.notes == [.why(.gone)], "\(form.notes)")
+    #expect(form.values == boxes, "what was typed stays to read")
+    await form.save()
+    #expect(form.shown == nil && two.sent().count == sent && form.writing == .change, "Save takes nothing, and nothing becomes a new entry by itself")
+    await two.station.setOffline(true)
+    #expect(form.notes.first == .why(.gone), "also without a network")
+    await two.station.setOffline(false)
+    // It is back, for example with an undo of the delete.
+    book(51, one)
+    await until { form.whyNot == nil }
+    #expect(form.whyNot == nil && form.values["city"] == "Olinda", "\(form.notes)")
+    book(52, none)
+    await until { form.whyNot == .gone }
+    let words = form.values
+    form.asNew()
+    #expect(form.whyNot == nil && form.writing == .words && form.values == words && two.sent().count == sent, "nothing goes out by that")
+    // A new entry has boxes that must be there, and a change has not.
+    change(form, "postcode", "01310-100")
+    await form.save()
+    let id = form.shown.flatMap { id in two.station.mine.first { $0.id == id } }
+    #expect(id?.kind == .add && id?.record == nil && id?.send["city"] == "OLINDA", "a new entry, by the own step of the person: \(form.ask ?? "-")")
+  }
+  /// No answer is not "there is none", and a no is not either. The form says nothing then.
+  @Test func only_the_shop_says_that_a_record_is_gone() async throws {
+    let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    await until { two.station.link == .open }
+    opens(two, form)
+    change(form, "city", "Olinda")
+    for (n, no) in [(Data(), 500), (Data("{\"details\":\"search_too_wide\"}".utf8), 422), (Data("{}".utf8), 200)].enumerated() {
+      let asked = two.world.server.paths.count { $0 == "find_records" }
+      two.instead["find_records"] = { _ in no }
+      two.world.say(.snapshot(.init(headRev: 60 + n, eventNo: 400 + n, power: .on, paused: false, jobs: [])), 20 + n)
+      await until { two.world.server.paths.count { $0 == "find_records" } > asked }
+      for _ in 0..<50 { await Task.yield() }
+      #expect(two.world.server.paths.count { $0 == "find_records" } > asked, "the control: it looked again")
+      #expect(form.notes.isEmpty, "\(form.notes)")
+    }
   }
   /// The error of a reading lives with that reading. When the next one works it is over, and nothing keeps Save back any more.
   @Test func the_error_of_a_reading_goes_when_the_next_one_works() async throws {

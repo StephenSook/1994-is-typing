@@ -196,6 +196,11 @@ struct FootNote: View {
       }
     case .elsewhere: Trouble(trouble: .elsewhere)
     case .unread(let trouble): if let trouble { Trouble(trouble: trouble) } else { line(Words.moment) }
+    case .gone:
+      VStack(spacing: 2) {
+        line(Words.recordGone, nil, Paint.warn)
+        Button(Words.buttonAnother) { form.asNew() }.buttonStyle(QuietButton()).accessibilityIdentifier("as-new")
+      }
     case .doubt:
       VStack(spacing: 2) {
         line(Words.twiceAsk, nil, Paint.warn)

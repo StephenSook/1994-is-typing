@@ -200,7 +200,7 @@ private fun Twice(entry: Mine) {
     }
 }
 
-internal fun sayOf(trouble: Trouble) = when (trouble) { Trouble.Full -> R.string.phoneFull; Trouble.Failed -> R.string.didNotWork; Trouble.Elsewhere -> R.string.wordsElsewhere; Trouble.UndoSlow -> R.string.undoSlow; Trouble.UndoCannot -> R.string.undoCannot; Trouble.TooWide -> R.string.findWide; Trouble.TooLarge -> R.string.findLarge }
+internal fun sayOf(trouble: Trouble) = when (trouble) { Trouble.Full -> R.string.phoneFull; Trouble.Failed -> R.string.didNotWork; Trouble.Elsewhere -> R.string.wordsElsewhere; Trouble.UndoSlow -> R.string.undoSlow; Trouble.UndoCannot -> R.string.undoCannot; Trouble.TooWide -> R.string.findWide; Trouble.TooLarge -> R.string.findLarge; Trouble.Gone -> R.string.recordGone }
 
 /** An entry that the person did not want to send to the shop of somebody else. It stays until they send it or throw it away. */
 @Composable
@@ -349,6 +349,10 @@ fun NoteLine(now: Now, form: Form) {
             QuietButton(words.t(R.string.buttonTwice), enabled = canRead("save")) { phone.saveTwice(words.reader) }
         }
         WhyNot.Same -> OneLine(words.t(R.string.noChange))
+        WhyNot.Gone -> Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            Say(words.t(R.string.recordGone), Type.button, colour = LocalLook.current.warn)
+            QuietButton(words.t(R.string.buttonAnother)) { phone.asNew() }
+        }
         // Nothing failed yet, so the line is the whole reason, or it takes a moment. Else its state stands under the reason.
         is WhyNot.Unread -> if (why.trouble == null) LineNote(now, otherwise = words.t(R.string.moment)) else { Wrong(why.trouble); LineNote(now, otherwise = null) }
         null -> if (also == null) News(now, form)

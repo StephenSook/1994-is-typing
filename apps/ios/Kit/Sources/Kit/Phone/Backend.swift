@@ -39,7 +39,7 @@ public struct ServerError: Error, Equatable {
   public var after: TimeInterval = 0
   public init(status: Int, code: String? = nil, word: Word? = nil, after: TimeInterval = 0) { (self.status, self.code, self.word, self.after) = (status, code, word, after) }
 }
-public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed, unread, oldPreview, anotherRecord }
+public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed, unread, oldPreview, anotherRecord, noRecord }
 
 /// Reads what the database said about one job, and believes it only when it is about this job in this shop.
 /// Only a draft can be known under another number: when two phones send it, both get the one job that was accepted first.

@@ -133,6 +133,7 @@
     </plurals>
     <string name="read_back">Riletto sullo schermo</string>
     <string name="receipt">Ricevuta</string>
+    <string name="recordGone">Questa scheda non è più nel registro.</string>
     <string name="refreshing">Nuovo controllo</string>
     <string name="refused">Il vecchio programma ha detto di no ⁨(The old program said no)⁩</string>
     <string name="required">Compila %1$s.</string>

@@ -127,6 +127,7 @@ struct Trouble: View {
     case .undoCannot: Words.undoCannot
     case .tooWide: Words.findWide
     case .tooLarge: Words.findLarge
+    case .gone: Words.recordGone
     }
   }
   var body: some View {

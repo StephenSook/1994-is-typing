@@ -131,6 +131,7 @@
     </plurals>
     <string name="read_back">Ekrandan geri okundu</string>
     <string name="receipt">Makbuz</string>
+    <string name="recordGone">Bu kayıt artık defterde yok.</string>
     <string name="refreshing">Tekrar kontrol ediliyor</string>
     <string name="refused">Eski program reddetti ⁨(The old program said no)⁩</string>
     <string name="required">%1$s alanını doldurun.</string>

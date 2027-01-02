@@ -126,6 +126,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   @ObservationIgnored public var onRead: @MainActor () async -> Void = {}
   /// Called when the shop's values may stand there again.
   @ObservationIgnored public var onShow: [@MainActor () -> Void] = []
+  /// Called when the book of the shop is another one than before.
+  @ObservationIgnored var onBook: [@MainActor () -> Void] = []
   /// The turn in which a start is under way.
   @ObservationIgnored private var starting: Int?
   @ObservationIgnored private var joins = 0
@@ -432,9 +434,11 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   private func heard(_ next: Page) {
     guard link != .ended else { return }
+    let moved = next.headRev != page?.headRev
     page = next
     if next.screen != nil || !sees { askedAt = nil }
     if !next.needSnapshot { (link, saysNo) = (.open, false) }
+    if moved { for run in onBook { run() } }
   }
   private func heard(_ word: LineWord) {
     guard link != .ended else { return }
@@ -832,7 +836,11 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// One record as it is now.
   func again(_ formId: String, _ row: Job.Row) async throws -> RecordRow {
-    guard let found = try await find(formId, row.key).first(where: { same($0.row.key, row.key) }), shows(found) else { throw Misuse.wrongAnswer }
+    let rights = book.rights, rows = try await find(formId, row.key)
+    // What this person may not see is not gone.
+    guard mayShow, rights == book.rights else { throw Misuse.wrongAnswer }
+    guard let found = rows.first(where: { same($0.row.key, row.key) }) else { throw Misuse.noRecord }
+    guard shows(found) else { throw Misuse.wrongAnswer }
     return found.row
   }
   /// The person sees this entry now, or none.
