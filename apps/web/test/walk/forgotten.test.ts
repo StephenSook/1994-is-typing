@@ -1,6 +1,6 @@
 // What the shop had and then does not have any more, and a browser that has no room at the start. docs/plan/CONTRACT.md, rule 18.
 import { expect, it } from 'vitest';
-import { again, begin, calls, each, keys, saved } from './ours';
+import { again, begin, calls, each, keys, saved, slowWord } from './ours';
 import type { Wild } from './world';
 
 const on = each(false);
@@ -339,22 +339,7 @@ it.each([401, 403, 410, 'other rights'])('the answer to a question from before t
 it.each([['its first sending', 'add_job'], ['a question', 'read_job']])('the shop forgot an entry before the page ever heard of it, and it goes again by itself: the answer to %s from before that says "saved", and that is nothing about the new one', async (_, name) => {
   const { w } = on;
   await begin(w);
-  // The line names nothing, the sending gets no answer, and what the shop says of the saved entry takes a minute.
-  w.tab.socket!.mute = true;
-  if (name === 'read_job') w.plan.push({ name: 'add_job', lost: true });
-  w.plan.push({ name, ms: 60000 });
-  let once = true;
-  w.answer = (called, a) => {
-    if (called !== name || !a.data || !once) return a;
-    once = false;
-    const j = w.job((a.data as Wild).id)!;
-    for (let i = 0; i < 3; i++) w.step(w.shop, j, undefined, true);
-    return { ...a, data: { ...(a.data as Wild), state: j.state, stateVersion: j.v, queuePosition: undefined, receipt: j.receipt, rightsVersion: 2 } };
-  };
-  const id = (await w.save('ANN ONE'))!;
-  for (let i = 0; i < 60 && once; i++) await w.pass(250);
-  expect(once, 'the shop gave the answer that comes late').toBe(false);
-  w.shop.jobs.delete(id);
+  const id = await slowWord(w, name, 'saved', { rightsVersion: 2 });
   const from = w.log.length;
   for (let i = 0; i < 200 && !w.job(id); i++) await w.pass(250);
   expect(w.log.slice(from).some((l) => l.t === 'none'), 'the shop said that it has no such number').toBe(true);
@@ -370,4 +355,100 @@ it.each([['its first sending', 'add_job'], ['a question', 'read_job']])('the sho
   await w.run(id);
   await w.pass(1000);
   expect(w.says(id).key).toBe('saved');
+});
+
+it.each(['add_job', 'read_job'].flatMap((name) => (['saved', 'waiting', 'undone'] as const).map((state) => [name, state] as const)))('the shop says that it has no such entry, each new sending fails, and then the old answer to %s says "%s": it was there once, so it goes again only after a yes', async (name, state) => {
+  const { w } = on;
+  await begin(w);
+  const id = await slowWord(w, name, state);
+  w.plan.push({ name: 'add_job', status: 503, always: true });
+  const from = w.log.length;
+  const named = () => w.log.slice(from).some((l) => (l.t === 'answer' ? l.job : l.t === 'msg' ? l.e : {}).id === id);
+  await w.pass(50000, () => expect(named()).toBe(false));
+  expect([w.log.slice(from).some((l) => l.t === 'none'), calls(w, 'add_job', from) > 0], 'the shop said no, and it went again by itself').toEqual([true, true]);
+  for (let i = 0; i < 100 && !named(); i++) await w.pass(250);
+  await w.pass(5000);
+  // It proves nothing and gives no state.
+  expect([named(), w.says(id).key, w.tab.now.get().page!.book.get(id)]).toEqual([true, 'unsure', undefined]);
+  w.plan.length = 0;
+  const since = w.log.length;
+  expect(await keys(w, id, 120000)).toEqual(['unsure']);
+  await w.reload();
+  await w.pass(60000);
+  expect([calls(w, 'add_job', since), w.job(id), w.says(id).key], 'nobody said yes').toEqual([0, undefined, 'unsure']);
+  await w.does(() => w.tab.phone.show(id));
+  await again(w);
+  await w.pass(2000);
+  expect(w.job(id)).toMatchObject({ state: 'waiting', v: 1 });
+  await w.run(id);
+  await w.pass(1000);
+  expect(w.says(id).key).toBe('saved');
+});
+
+it('the old answer comes after a person said yes, and the new sending is slow: the yes still counts, and it is not asked for twice', async () => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  w.plan.push({ name: 'read_job', ms: 40000 });
+  await w.does(() => { void w.tab.line.read(id).catch(() => undefined); });
+  await w.pass(1000);
+  w.shop.jobs.delete(id);
+  await w.pass(36000, undefined, 250);
+  expect(w.says(id).key).toBe('unsure');
+  const from = w.log.length;
+  await again(w, () => w.plan.push({ name: 'add_job', ms: 8000 }));
+  const seen = await keys(w, id, 15000);
+  expect(w.log.slice(from).some((l) => l.t === 'answer' && l.job.state === 'saved'), 'the old one came').toBe(true);
+  expect(seen).not.toContain('unsure');
+  expect([w.says(id).key, w.job(id)?.v]).toEqual(['waiting', 1]);
+});
+
+it.each(['add_job', 'read_job'].flatMap((name) => [true, false].map((has) => [name, has] as const)))('the shop says that it has no such entry, and then the old answer to %s comes: the shop is asked about it once, and it has it: %s', async (name, has) => {
+  const { w } = on;
+  await begin(w);
+  let job: Wild;
+  const id = await slowWord(w, name, 'waiting', {}, (j) => { job = j; });
+  w.plan.push({ name: 'add_job', status: 503, always: true });
+  const from = w.log.length;
+  const named = () => w.log.slice(from).findIndex((l) => (l.t === 'answer' ? l.job : l.t === 'msg' ? l.e : {}).id === id);
+  await w.pass(45000);
+  expect([named(), w.log.slice(from).some((l) => l.t === 'none')]).toEqual([-1, true]);
+  // The first sending reached the shop only now. The line says nothing of it.
+  if (has) w.shop.jobs.set(id, job);
+  // So that only the old answer can be the reason for a question: what goes by itself waits after each no.
+  for (let i = 0; i < 400 && named() < 0; i++) await w.pass(50, undefined, 50);
+  const since = from + named();
+  await w.pass(5000);
+  expect(w.says(id).key).toBe(has ? 'waiting' : 'unsure');
+  expect(w.log.slice(since).filter((l) => l.t === 'ask' && l.id === id), 'questions after the old answer').toHaveLength(1);
+  w.plan.length = 0;
+  const later = w.log.length;
+  // The line is quiet, so nobody asks again and nothing goes again by it.
+  await w.pass(180000);
+  expect(w.log.slice(since).filter((l) => l.t === 'ask' && l.id === id)).toHaveLength(1);
+  expect([calls(w, 'add_job', later), w.job(id)?.v, w.says(id).key]).toEqual([0, has ? 1 : undefined, has ? 'waiting' : 'unsure']);
+});
+
+it('a person said yes, the shop took the entry and forgot it once more, and the slow answer to that sending comes: it is new, so the person is asked once more', async () => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  w.shop.jobs.delete(id);
+  await w.does(() => { void w.tab.line.read(id).catch(() => undefined); });
+  await w.pass(1000);
+  expect(w.says(id).key).toBe('unsure');
+  w.tab.socket!.mute = true;
+  const from = w.log.length;
+  await again(w, () => w.plan.push({ name: 'add_job', ms: 60000 }, { name: 'add_job', status: 503, always: true }));
+  for (let i = 0; i < 20 && !w.job(id); i++) await w.pass(250);
+  expect(w.job(id)?.v, 'the shop took it').toBe(1);
+  w.shop.jobs.delete(id);
+  const named = () => w.log.slice(from).some((l) => (l.t === 'answer' ? l.job : l.t === 'msg' ? l.e : {}).id === id);
+  for (let i = 0; i < 300 && !named(); i++) await w.pass(250);
+  expect([named(), calls(w, 'add_job', from) > 1], 'the old answer came, and before it the entry went again by the first yes').toEqual([true, true]);
+  await w.pass(5000);
+  w.plan.length = 0;
+  const since = w.log.length;
+  expect(await keys(w, id, 120000)).toEqual(['unsure']);
+  expect([calls(w, 'add_job', since), w.job(id)]).toEqual([0, undefined]);
 });

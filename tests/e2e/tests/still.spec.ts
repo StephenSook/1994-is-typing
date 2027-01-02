@@ -2,14 +2,22 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './shop.ts';
 
-interface Seen { ms: number; rows: Record<string, number> }
+/** left, top, width, height, and if it can be seen. */
+type Place = [number, number, number, number, boolean];
+interface Seen { ms: number; rows: Record<string, Place> }
 /** Writes down in each frame where every box stands, from the first frame on. */
 const watch = (page: Page) => page.addInitScript(() => {
-  const seen: { ms: number; rows: Record<string, number> }[] = [];
+  const seen: { ms: number; rows: Record<string, unknown> }[] = [];
   Object.assign(window, { seen });
+  let any = false;
   const look = () => {
-    const rows = Object.fromEntries([...document.querySelectorAll('.ph-rows > .row')].map((row) => [row.querySelector('.row-label')?.textContent ?? '', row.getBoundingClientRect().top]));
-    if (Object.keys(rows).length && JSON.stringify(rows) !== JSON.stringify(seen.at(-1)?.rows)) seen.push({ ms: Math.round(performance.now()), rows });
+    const rows = Object.fromEntries([...document.querySelectorAll('.ph-rows > .row')].map((row) => {
+      const { left, top, width, height } = row.getBoundingClientRect();
+      return [row.querySelector('.row-label')?.textContent ?? '', [left, top, width, height, row.checkVisibility({ opacityProperty: true, visibilityProperty: true })]];
+    }));
+    any ||= Object.keys(rows).length > 0;
+    // Before the form is there nothing can move. From then on a frame without its boxes counts too.
+    if (any && JSON.stringify(rows) !== JSON.stringify(seen.at(-1)?.rows)) seen.push({ ms: Math.round(performance.now()), rows });
     requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
@@ -17,12 +25,12 @@ const watch = (page: Page) => page.addInitScript(() => {
 const frames = (page: Page) => page.evaluate(() => (window as unknown as { seen: Seen[] }).seen);
 /** Only what comes from here on counts. */
 const fresh = (page: Page) => page.evaluate(() => { const { seen } = window as unknown as { seen: Seen[] }; seen.splice(0, seen.length - 1); });
-/** Every box had one place. The first one tells where the form begins. */
-async function still(page: Page, when: string, which = (i: number) => i >= 0) {
+/** Every box had one place. The first one tells where the form begins. `may`: this part of this row may change. */
+async function still(page: Page, when: string, may: (row: number, part: number) => boolean = () => false) {
   const all = await frames(page);
-  if (process.env.TOPS) process.stderr.write(`${when} ${page.viewportSize()!.width}: ${all.map(({ ms, rows }) => `${ms} ms ${Object.values(rows).join(' ')}`).join(' | ')}\n`);
+  if (process.env.TOPS) process.stderr.write(`${when} ${page.viewportSize()!.width}: ${all.map(({ ms, rows }) => `${ms} ms ${Object.values(rows).map((at) => at[1]).join(' ')}`).join(' | ')}\n`);
   expect(all.length, `${when}: the boxes were seen`).toBeGreaterThan(0);
-  const places = all.map(({ rows }) => Object.fromEntries(Object.entries(rows).filter((_, i) => which(i))));
+  const places = all.map(({ rows }) => Object.fromEntries(Object.entries(rows).map(([name, at], i) => [name, at.map((part, k) => (may(i, k) ? 'may change' : part))])));
   expect.soft(places, when).toEqual(all.map(() => places[0]));
 }
 const note = (page: Page) => page.locator('.ph .ph-note');
@@ -103,9 +111,9 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
       await shop.act('drop');
       await expect(shop.button('It is not there')).toBeVisible({ timeout: 20000 });
       await page.waitForTimeout(500);
-      // How the old program wrote the postcode was the word of the shop, so that line under it goes too. These rows are closed: nobody can tap in them.
+      // How the old program wrote the postcode was the word of the shop, so that line under it goes too, and the row below comes up. These rows are closed: nobody can tap in them.
       await expect(page.locator('.ph-rows :is(input, select, button)')).toHaveCount(0);
-      await still(page, 'forgotten', (i) => i < 2);
+      await still(page, 'forgotten', (row, part) => (row === 1 && part === 3) || (row === 2 && part === 1));
     });
   });
 }
