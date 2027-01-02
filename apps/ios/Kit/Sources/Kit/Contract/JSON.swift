@@ -136,6 +136,16 @@ enum Rule {
     let good = (1...80).contains(letters.count) && (97...122).contains(letters.first!) && letters.allSatisfy { (97...122).contains($0) || (65...90).contains($0) || (48...57).contains($0) || $0 == UInt8(ascii: "_") }
     try need(good, "\(name) is not a key of a field")
   }
+  /// The name of a file or of a folder as DOS writes it, in capitals. One name only, never a path, and no device of DOS, also not with an ending.
+  static func dosName(_ v: String, _ name: String) throws {
+    let parts = v.utf8.split(separator: UInt8(ascii: "."), maxSplits: 1, omittingEmptySubsequences: false)
+    let good = zip(parts, [8, 3]).allSatisfy { part, most in
+      (1...most).contains(part.count) && part.allSatisfy { (65...90).contains($0) || (48...57).contains($0) || "_$~!#%&@^{}()'-".utf8.contains($0) }
+    }
+    let base = parts[0], numbered = base.count == 4 && (49...57).contains(base.last!)
+    let device = ["CON", "PRN", "AUX", "NUL", "CLOCK$"].contains { base.elementsEqual($0.utf8) } || numbered && ["COM", "LPT"].contains { base.starts(with: $0.utf8) }
+    try need(good && !device, "\(name) is not a DOS name in capitals")
+  }
   static func text(_ v: String, _ name: String) throws { try need(!v.isEmpty, "\(name) is empty") }
   static func count(_ v: Int?, _ name: String) throws { if let v { try need((0...JSON.largest).contains(v), "\(name) is under 0 or too large") } }
   static func positive(_ v: Int, _ name: String) throws { try need((1...JSON.largest).contains(v), "\(name) is under 1 or too large") }

@@ -41,6 +41,7 @@
     "TYPENR.NTX",
     "TYPENRS.DBF"
   ],
+  "bookFolders": [],
   "tables": [
     {
       "file": "PROGRAMS.DBF",
