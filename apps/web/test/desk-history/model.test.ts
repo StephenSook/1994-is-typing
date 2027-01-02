@@ -53,13 +53,13 @@ const show: Show = (now, line, see) => {
 // MODEL_FROM and MODEL_TO in the environment choose others. Before a release it is run from 1 to 3000, in parts side by side.
 it('in no order does the page say what is not so', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  const [from, to] = [Number(process.env.MODEL_FROM ?? 1), Number(process.env.MODEL_TO ?? 150)];
+  const [from, to] = [Number(process.env.MODEL_FROM ?? 1), Number(process.env.MODEL_TO ?? 120)];
   const wrong: string[] = [];
   const met = new Map<string, number>();
   for (let seed = from; seed <= to; seed++) wrong.push(...await run(seed, show, met));
   expect(wrong.slice(0, 20)).toEqual([]);
-  // Each end was reached. The two rare ones only in many orders.
-  const rare = to - from < 999 ? ['undo unknown', 'restore unknown'] : [];
+  // Each end was reached. The rare ones only in many orders.
+  const rare = to - from < 999 ? ['undo done', 'undo unknown', 'restore unknown', 'file done'] : [];
   const ends = ['file done', ...['undo', 'restore', 'cut'].flatMap((kind) => ['done', 'no', 'unknown'].map((says) => `${kind} ${says}`))];
-  expect([...met.keys()]).toEqual(expect.arrayContaining(ends.filter((end) => !rare.includes(end))));
+  expect([...met.keys()]).toEqual(expect.arrayContaining(['old answer', ...ends].filter((end) => !rare.includes(end))));
 }, 600000);

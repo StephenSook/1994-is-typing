@@ -151,9 +151,11 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     if (yes) yes.id = id; else wrong.add(`request: ${kind} came without a yes to exactly that (seed ${seed})`);
   };
   let calm = false;
+  /** The next answers come now, or none of them comes before it is let go. */
+  let next: 'now' | 'held' | undefined;
   /** An answer comes now, comes later, is lost on its way back, or the question never arrives. */
   const answer = async <T,>(work: () => T): Promise<T> => {
-    const how = calm ? 9 : roll(10);
+    const how = calm || next === 'now' ? 9 : next === 'held' ? 2 : roll(10);
     if (how === 0) throw { status: 503 };
     const is = work();
     if (how === 1) throw { status: 503 };
@@ -183,6 +185,8 @@ export async function run(seed: number, show: Show, met = new Map<string, number
   world.gate.door = async (shopId) => (world.over.has(shopId) ? new Response(null, { status: 410 }) : Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: sees.get(shopId) === false ? 'no_screen' : 'everything' }));
   const previews = new Map<string, { shop: Shop; entry: string; head: number; key: string }>();
   world.database.read_job = (id) => answer(() => { const shop = [...shops.values()].find((s) => s.find(id)); if (shop) values(shop.id); return shop ? shop.answer(shop.find(id)!) : null; });
+  // Nobody says here that an entry goes again. So one that the shop had, and forgot, never comes here a second time.
+  world.database.add_job = async (job) => { wrong.add(`request: an entry went again by itself (seed ${seed})`); return shopOf(job.shopId).answer(shopOf(job.shopId).find(job.id) ?? shopOf(job.shopId).add({ id: job.id, kind: 'add', name: 'AGAIN1X' })); };
   Object.assign(world.others, {
     preview_undo: (args: Record<string, unknown>) => answer(() => {
       const shop = shopOf(String(args.shop_id));
@@ -389,6 +393,35 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     }],
     // It goes on from a copy of its database that is a moment old. What it said of that one before can still be on its way.
     [3, 'the shop forgets', (tab) => { const shop = tab.shop(); const at = shop?.jobs.findLastIndex((j) => j.state === 'waiting') ?? -1; if (!tab.book && at >= 0) shop!.jobs.splice(at, 1); }],
+    // An answer is on its way, the shop forgets the request and says so, and then that old answer comes.
+    [2, 'an old answer after the shop forgot', async (tab) => {
+      const shop = tab.shop();
+      if (tab.book || !shop || closed.has(shop.id)) return;
+      if (!tab.question) tab.ask(often(50) ? 'undo' : 'restore');
+      await settle();
+      next = 'now';
+      tab.yes();
+      await settle();
+      const ask = tab.now().asks?.findLast((a) => a.q.kind !== 'cut' && shop.find(a.id)?.state === 'waiting');
+      const old = open.length;
+      next = 'held';
+      if (ask) void tab.line.lookAgain(ask.id).catch(() => undefined);
+      await settle();
+      next = 'now';
+      // Nobody waits longer than 25 seconds for an answer. The line brings its pictures all the while.
+      for (let i = 0; ask && i < 4; i++) { await clock.pass(7000); tab.picture(); await settle(); }
+      if (ask && shop.find(ask.id)?.state === 'waiting') {
+        shop.jobs.splice(shop.jobs.findIndex((j) => j.id === ask.id), 1);
+        await tab.line.lookAgain(ask.id).catch(() => undefined);
+        met.set('old answer', (met.get('old answer') ?? 0) + 1);
+      }
+      const says = () => tab.face.claims().find((c) => c.id === ask?.id)?.says;
+      const before = says();
+      for (const go of open.splice(old)) go();
+      await settle();
+      if (ask && !shop.find(ask.id) && before !== 'open' && says() === 'open') wrong.add(`${ask.q.kind}: an old answer brings back what the shop forgot (seed ${seed})`);
+      next = undefined;
+    }],
     [2, 'practice', (tab) => practise(tab)],
     [4, 'look again', (tab) => { const c = tab.face.claims().find((x) => x.says === 'unknown' && x.id); if (c) tab.face.again(c.id!); }],
   ];
