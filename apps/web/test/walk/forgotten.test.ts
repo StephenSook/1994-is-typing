@@ -309,3 +309,29 @@ it.each([401, 403, 410, 'other rights'])('a question is on its way, the entry go
   if (what === 'other rights') expect(w.tab.now.get().page!.rights).toBe(rights + 1);
   else if (what !== 403) expect(w.tab.now.get().link).toBe('ended');
 });
+
+it.each([401, 403, 410, 'other rights'])('the answer to a question from before the shop forgot the entry comes after the yes, and it is %s: that counts, and the entry keeps its new state', async (what) => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  w.plan.push({ name: 'read_job', ms: 40000, ...(typeof what === 'number' && { status: what }) });
+  // Only this answer names the other rights yet. The shop follows a moment later.
+  if (what === 'other rights') w.answer = (name, a) => { const job = a.data as Wild; return name === 'read_job' && job?.id === id && job.state === 'saved' ? { ...a, data: { ...job, rightsVersion: 2 } } : a; };
+  await w.does(() => { void w.tab.line.read(id).catch(() => undefined); });
+  await w.pass(1000);
+  w.shop.jobs.delete(id);
+  await w.pass(30000, undefined, 250);
+  expect(w.says(id).key).toBe('unsure');
+  await again(w);
+  await w.pass(2000);
+  expect([w.says(id).key, w.job(id)?.v]).toEqual(['waiting', 1]);
+  if (what === 'other rights') { await w.pass(3000); w.shop.rights = 2; }
+  const { lines } = w;
+  let hidden = false;
+  const seen = new Set<string>();
+  await w.pass(12000, () => { seen.add(w.says(id).key); hidden ||= !w.tab.now.get().valuesShown; }, 50);
+  if (what === 401 || what === 410) return expect(w.tab.now.get().link).toBe('ended');
+  expect(hidden).toBe(true);
+  expect(w.lines).toBeGreaterThan(lines);
+  expect([seen.has('saved'), seen.has('unsure')]).toEqual([false, false]);
+});

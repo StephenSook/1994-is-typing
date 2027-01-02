@@ -1,6 +1,6 @@
 // A computer that sleeps. Its clocks stand still meanwhile, and not every browser says that it slept. docs/plan/CONTRACT.md, rules 4, 12 and 14.
 import { expect, it, vi } from 'vitest';
-import { each, saved } from './ours';
+import { calls, each, saved } from './ours';
 
 const on = each();
 /** So long after the wake the page may still not know that it slept. */
@@ -52,4 +52,31 @@ it('it sleeps while there is no line: what the shop gave is gone right after the
   await w.pass(WAKE, undefined, 50);
   expect(w.tab.phone.job?.receipt).toBeUndefined();
   expect(w.tab.now.get().valuesShown).toBe(false);
+});
+
+it.each([50, 7000, 14000])('nothing sleeps, and the line is good: for 20 minutes it stays, and nobody asks the door or rings (the way takes %i ms)', async (ms) => {
+  const { w } = on;
+  const id = await saved(w);
+  w.latency = () => ms;
+  await w.pass(30000, undefined, 250);
+  const [from, lines] = [w.log.length, w.lines];
+  const seen = new Set<string>();
+  await w.pass(1200000, () => seen.add(`${w.says(id).key} ${w.tab.now.get().valuesShown}`), 250);
+  expect([w.lines - lines, calls(w, 'door', from), calls(w, 'wake', from)]).toEqual([0, 0, 0]);
+  // Rule 13 allows one question when the words of the line begin to come so seldom.
+  expect(calls(w, 'read_job', from)).toBeLessThanOrEqual(ms > 10000 ? 1 : 0);
+  expect([...seen]).toEqual(['saved true']);
+});
+
+it('a hidden page lets its line go and asks for nothing, and it comes back when somebody looks', async () => {
+  const { w } = on;
+  await saved(w);
+  await w.looks(false);
+  await w.pass(60000, undefined, 250);
+  const from = w.log.length;
+  await w.pass(600000, undefined, 250);
+  expect(w.log.slice(from).filter((l) => l.t === 'call')).toEqual([]);
+  await w.looks(true);
+  await w.pass(3000);
+  expect(w.tab.now.get().link).toBe('open');
 });
