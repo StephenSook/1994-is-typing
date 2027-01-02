@@ -57,8 +57,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const [trouble, setTrouble] = useState<'phoneFull' | 'practiceClosed' | 'didNotWork' | Refused['says'] | undefined>(() => (session.full ? 'phoneFull' : session.lasting ? undefined : 'practiceClosed'));
   /** The shop was asked about this entry just now and still cannot tell. Only then may the same words go in under a new number, after a question. */
   const [twice, setTwice] = useState<string>();
-  /** The words of an old entry are in the form, and they may be in the book already. The person is asked before they go again. */
-  const [doubt, setDoubt] = useState(false);
+  /** The words of an old entry are in the form, and they may be in the book already. The person is asked before they go again. The version of the record that it was asked about, and 0 without one. */
+  const [doubt, setDoubt] = useState<number | false>(false);
   const [example, setExample] = useState<'before' | 'shown' | 'gone'>('before');
   const [numbers] = useState(() => jobNumbers());
   const turn = useRef(0);
@@ -233,7 +233,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       const ours = !practising(store.get()) || session.mine().some((e) => (e.kin ?? e.id) === kin);
       const rest = kin && ours ? twice!.mayBeIn(store.get(), session, { kin, heirs }).filter((id) => id !== next.entry.id) : undefined;
       if (!rest?.length || sure) return post({ ...next.entry, kin }, rest, draft);
-      setDoubt(true);
+      setDoubt(row?.rowVersion ?? 0);
     }
     setAsk((was) => ({ n: was.n + 1, ...('fix' in next ? { key: next.fix } : 'same' in next && { same: true }) }));
   };
@@ -253,7 +253,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     forgotten: forgetting.forgotten, unsent: forgetting.unsent,
     forget: () => forgetting.forget().catch(didNotWork),
     rows, more: kin.length - rows.length, showAll: () => setAllRows(true),
-    draft, checks, ask, trouble: trouble ?? missedFor, entry, run, moves, elsewhere: elsewhere(), twice: !!entry && twice === entry.id,
+    draft, checks, ask, trouble: trouble ?? (entry ? undefined : missedFor), entry, run, moves, elsewhere: elsewhere(), twice: !!entry && twice === entry.id,
     sample: !!entry?.sample, practising: practising(now),
     status,
     /** What the practice copy asks, with one of the entries. */
@@ -266,7 +266,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     save: () => save(),
     /** The person read that there may be two of it then, and wants it. */
     saveTwice: () => save(true),
-    doubt: doubt && !entry,
+    /** A question about a record is over as soon as another version of it is here, whichever way that came: a yes to the old one would hide what somebody else wrote. */
+    doubt: doubt === (row?.rowVersion ?? 0) && !entry,
     /** The same words for the shop that is here now. A record of the other shop is not here, so they are a new entry. */
     moveHere: () => setDraft((was) => ({ ...asNew(inPlace(was)), practice: false, shopId: here() })),
     /** What the shop has in this record now, with the words of the person in it. */
