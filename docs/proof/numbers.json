@@ -595,7 +595,7 @@
       "text": "It is not made for programs that draw pictures instead of letters, need a hardware key, or are only rented.",
       "source": {
         "file": "docs/plan/TASKS.md",
-        "line": 242,
+        "line": 244,
         "text": "pictures instead of text, a hardware key, several PCs that write to the same files, a program you only rent"
       }
     },
