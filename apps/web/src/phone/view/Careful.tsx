@@ -19,20 +19,21 @@ interface Props {
 /** The button of every answer after which something is typed, put back or given up. It answers only what the person could read.
  *  test/phone/careful.test.ts goes through all files and finds a button that does such a thing without it. */
 export function Careful({ what, className, busy, onAnswer, children }: Props) {
-  const [, draw] = useState(0);
   /** How many answers it gave. After each one the question has to stand for a second again. */
   const [given, give] = useState(0);
   const [first] = useState(() => readFirst());
+  const question = `${given} ${what}`;
+  /** The question that stood long enough. Only the timer says so: the page can be drawn again for another reason right after it was busy, before the tap from that time. */
+  const [ready, setReady] = useState<string>();
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
-    const again = () => draw((n) => n + 1);
     const wait = (ms: number, once = false) => {
       const due = performance.now() + ms;
       timer = setTimeout(() => {
         // It comes late, so the page was busy. A tap from that time can still wait, and it has to find the button quiet.
         const late = !once && performance.now() - due > LATE;
-        if (late || !first.ripe(what)) wait(20, late || once); else again();
+        if (late || !first.ripe(what)) wait(20, late || once); else setReady(question);
       }, ms);
     };
     // Nobody reads a page that is not in front.
@@ -40,15 +41,15 @@ export function Careful({ what, className, busy, onAnswer, children }: Props) {
       clearTimeout(timer);
       const seen = document.visibilityState === 'visible';
       first.shows(seen ? what : undefined);
+      setReady(undefined);
       if (seen) wait(READ_FIRST);
-      again();
     };
     document.addEventListener('visibilitychange', look);
     look();
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look); };
-  }, [first, what, given]);
+  }, [first, what, question]);
 
-  const quiet = busy || !first.ripe(what);
+  const quiet = busy || ready !== question || !first.ripe(what);
   /** A busy page hears late of an early tap. Some browsers give it the time at which the page heard of it. But the button was not drawn ready then. */
   const begins = (at: number, by: number | 'key') => { first.begins(what, quiet ? -Infinity : at, by); };
   const down = ({ pointerId, timeStamp }: PointerEvent) => {

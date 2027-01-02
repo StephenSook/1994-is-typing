@@ -19,7 +19,7 @@ function page() {
   const said = vi.fn(); let to!: (what: string) => void;
   function P() { const [what, set] = useState('q1'); to = set; return <Careful what={what} onAnswer={() => said(what)}>x</Careful>; }
   const view = render(<P />);
-  return { b: view.getByRole('button'), said, to: (what: string) => act(() => { to(what); }) };
+  return { b: view.getByRole('button'), said, to: (what: string) => act(() => { to(what); }), draw: () => { view.rerender(<P />); } };
 }
 /** `at`: when the finger really did it. The page can hear of it much later. */
 const event = (type: string, pointerId: number, at = performance.now()) => Object.defineProperty(Object.assign(new MouseEvent(type, { bubbles: true, detail: 1 }), { pointerId }), 'timeStamp', { value: at });
@@ -53,6 +53,14 @@ it('the page was busy, and its timer comes before the tap that waited: the butto
   tap(b);
   expect(said).not.toHaveBeenCalled();
   pass(40); tap(b, 2);
+  expect(said.mock.calls).toEqual([['q2']]);
+});
+it('the page was busy, and is drawn again for another reason before the tap that waited: the button is not ready by that', () => {
+  const { b, said, to, draw } = page(); pass(1100); to('q2');
+  blocked(1300); draw(); // a message of the line comes first
+  tap(b);
+  expect(said).not.toHaveBeenCalled();
+  pass(1000); pass(40); tap(b, 2);
   expect(said.mock.calls).toEqual([['q2']]);
 });
 it('the finger went down too early, and its click comes late', () => {
