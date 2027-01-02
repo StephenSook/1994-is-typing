@@ -53,6 +53,8 @@ struct SheetView: View {
     .onChange(of: form.shown) { box = nil; more = false; proof = false; kept = 0; place = station.awaitsScreen }
     .onChange(of: box) { place = station.awaitsScreen }
     .onChange(of: station.shop?.shopId) { place = station.awaitsScreen }
+    // A shop that was over goes on only because the person opened it again.
+    .onChange(of: station.link == .ended) { _, over in if !over { place = station.awaitsScreen } }
     .onChange(of: station.mayShow) { _, now in if !now { proof = false } }
     .sheet(isPresented: $proof) { if let entry, let receipt = station.receipt(entry.id) { ProofView(receipt: receipt, entry: entry, form: form) } }
     .sensoryFeedback(trigger: feeling) { _, now in now }

@@ -131,7 +131,9 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit) {
     val lit = now.box?.takeIf { entry != null && it.first == entry.id && told?.say != Say.PowerCut }?.second
     val glass = screen != null && entry != null && now.state(entry.id) == JobState.Typing
     // The place of the old screen comes and goes only with something that the person did. So no picture pushes what a finger is on the way to.
-    val place = remember(phone.shown, now.shopId) { now.awaitsScreen }
+    var place by remember(phone.shown, now.shopId) { mutableStateOf(now.awaitsScreen) }
+    // A shop that was over goes on only because the person opened it again.
+    LaunchedEffect(now.link == Link.Ended) { if (now.link != Link.Ended) place = now.awaitsScreen }
     val scroll = rememberScrollState()
 
     BoxWithConstraints(Modifier.fillMaxSize().background(look.paper)) {
