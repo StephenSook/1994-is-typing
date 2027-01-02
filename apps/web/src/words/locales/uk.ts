@@ -143,7 +143,6 @@ export default {
     windowProgram: "Стара програма",
     windowLine: "Черга",
     windowFiles: "Файли крамниці",
-    windowLearn: "Вивчити програму",
     windowProof: "Підтвердження",
     howKnow: "Звідки ви знаєте?",
     windowLimits: "Не працює, якщо",

@@ -139,7 +139,6 @@ export default {
     windowProgram: "Altes Programm",
     windowLine: "Warteschlange",
     windowFiles: "Ladendateien",
-    windowLearn: "Programm kennenlernen",
     windowProof: "Nachweis",
     howKnow: "Woher wissen Sie das?",
     windowLimits: "Geht nicht, wenn",

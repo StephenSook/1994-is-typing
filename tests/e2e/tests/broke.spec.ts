@@ -54,19 +54,7 @@ test('/setup breaks: the answers are there after loading again', async ({ page }
   await expect(maker).toHaveValue('Sample Software');
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
 });
-test('/learn breaks: it says that nothing was learned, and the old computers stop', async ({ page }, info) => {
-  await page.goto('/learn');
-  const pause = page.locator('.state button');
-  await expect(pause).not.toHaveAttribute('aria-disabled', 'true', { timeout: 30_000 });
-  await breakPage(page);
-  // The page can hear of a copy before this tap.
-  await pause.click({ timeout: 2000 }).catch(() => undefined);
-  const again = await said(page, info, 'learn');
-  await expect(page.getByRole('alert')).toContainText('Not learned');
-  await expect.poll(() => page.workers().length).toBe(0);
-  await again.click();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-});
+
 test('/join breaks: the invitation is still there, and stands nowhere', async ({ page }, info) => {
   await page.goto('/join#an-invitation-of-somebody');
   await page.getByRole('heading', { level: 1 }).waitFor();

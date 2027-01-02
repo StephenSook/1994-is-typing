@@ -143,7 +143,6 @@ export default {
     windowProgram: "Starý program",
     windowLine: "Fronta",
     windowFiles: "Soubory obchodu",
-    windowLearn: "Poznat program",
     windowProof: "Důkaz",
     howKnow: "Jak to víte?",
     windowLimits: "Nefunguje, když",

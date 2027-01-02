@@ -139,7 +139,6 @@ export default {
     windowProgram: "برنامه قدیمی",
     windowLine: "صف",
     windowFiles: "فایل‌های مغازه",
-    windowLearn: "یادگیری برنامه",
     windowProof: "مدرک",
     howKnow: "از کجا می‌دانید؟",
     windowLimits: "کار نمی‌کند اگر",

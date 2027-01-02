@@ -202,18 +202,6 @@ fn a_counter_of_an_old_row_stays() {
     }
 }
 
-/// The learner does not hear the day of its old computers. It asks without the days, and only the days are left out.
-#[test]
-fn the_learner_can_ask_everything_but_the_days() {
-    let (mut input, parent, after) = replay("sccv");
-    input.machine_days = None;
-    assert!(check::check_but_the_days(&input, &parent, &after).is_ok());
-    let mut bad = after.clone();
-    bad.files.get_mut("CVBCLIEN.DBF").expect("customers")[418 + 6] ^= 1;
-    input.draft.sha = check::book_sha(&bad.files);
-    assert_eq!(check::check_but_the_days(&input, &parent, &bad).expect_err("another row")[0].code, "rows");
-}
-
 const WHOLE: [&str; 14] = [
     "sccv",
     "alankar",
@@ -320,15 +308,6 @@ fn a_refusal_about_the_day_says_which_kind_it_is() {
     let old = dated(&after, b"20261231", [26, 12, 30]);
     assert_eq!(&parent.files[TABLE][1..4], &[26, 12, 30]);
     assert_eq!(why(&input, &parent, &old), (TABLE.into(), check::HEAD_KEPT.into()));
-    // Who does not know the day cannot say that any of them is right, also not the one that looks good.
-    let undated = |after: &BookSource| {
-        let mut i = input.clone();
-        i.draft.sha = book_sha(&after.files);
-        check::check_but_the_days(&i, &parent, after).expect("all but the days").days
-    };
-    for book in [&old, &after, &dated(&after, b"19940101", [26, 12, 31])] {
-        assert_eq!(undated(book), [TABLE]);
-    }
     let wrong = dated(&after, b"20261231", [26, 12, 29]);
     assert_eq!(why(&input, &parent, &wrong), (TABLE.into(), "the day in the head of the file is not the day of the computer".into()));
     // Without the day nobody can say that the program left it alone.

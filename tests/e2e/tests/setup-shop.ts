@@ -40,7 +40,8 @@ export const worst = () => {
   cpSync(join(to, 'BANCO.DBF'), join(to, 'ANOTHER PROGRAM/BANCO.DBF'));
   return to;
 };
-/** A whole table that makes our fast reader break down: it looks for the next number of a counter, and behind this one there is none. */
+/** Our fast reader broke down over this whole table once: it looked for the next number of a counter, and behind this one there is none.
+    That fault is gone. So `brittle` lets the reader break down over it, in the same way. */
 export const crash = () => {
   const rows = ['1', '18446744073709551615', '5'];
   const head = Buffer.alloc(66);
@@ -52,6 +53,29 @@ export const crash = () => {
   head[64] = 13;
   return Buffer.concat([head, Buffer.from(rows.map((row) => ` ${row.padEnd(20)}`).join('') + '\x1a', 'latin1')]);
 };
+/** From now on each new reader stops at the table `crash`, as a fault in it stops it, and is then of no use for anything. */
+export function brittle(web: typeof WebAssembly) {
+  const Real = web.Instance;
+  type Call = (...all: number[]) => unknown;
+  web.Instance = function (module: WebAssembly.Module, imports?: WebAssembly.Imports) {
+    const real = new Real(module, imports);
+    const { keep, ask, forget, memory } = real.exports as unknown as { keep?: Call; ask: Call; forget: Call; memory: WebAssembly.Memory };
+    if (!keep) return real;
+    let [holds, broken] = [false, false];
+    const unlessBroken = (call: Call): Call => (...all) => { if (broken) throw new web.RuntimeError('unreachable'); return call(...all); };
+    return { exports: {
+      ...real.exports,
+      keep: unlessBroken((...all) => {
+        holds = new TextDecoder('latin1').decode(new Uint8Array(memory.buffer, all[4]!, all[5]!)).includes('18446744073709551615');
+        return keep(...all);
+      }),
+      ask: unlessBroken((...all) => { broken = holds; return unlessBroken(ask)(...all); }),
+      forget: unlessBroken(forget),
+    } };
+  } as unknown as typeof Real;
+  // The loader of the checker asks whether it got one of these.
+  web.Instance.prototype = Real.prototype;
+}
 export const folder = (page: Page) => page.locator('input[type=file][webkitdirectory]');
 export const file = (page: Page) => page.locator('input[type=file]:not([webkitdirectory])');
 export const verdict = (page: Page) => page.locator('.verdict');
