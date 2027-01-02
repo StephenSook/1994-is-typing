@@ -8,7 +8,7 @@ It does not cover the machine of the cloud, its jobs or its pictures. Each line 
 
 **What the trials of three programs say.** Each number is about the maps of that time, and some programs were tried with more than one map. Two maps came from the repo and not from the learner, the table names them:
 
-- For Alankar, the cash register and the car shop the learner made a map, and it passed the proof of that time. Today's proof asks for more. Our AI agent gave the way to each form and answered the questions about keys. No person did that in these runs.
+- For Alankar, the cash register and the car shop the learner made a map, and it passed the proof of that time. The learner of today has no such proof any more. Our AI agent gave the way to each form and answered the questions about keys. No person did that in these runs.
 - Usable means that the driver typed two records, and found both again after a new start. In the car shop it did that with a later map, [the last one on this page](#the-map-that-passed-with-two-records). In Alankar it found only one of two with the first map, and both with a map that searches by name, after one text of the shop was filled in. In the cash register it stopped in the first box.
 
 | Program | Map | SHA-256 of the map | Commit of the learner | Record | File | How it ended |
@@ -30,7 +30,7 @@ Every run used the driver of commit `56cb00923147c5662a6c5b063dc8a19c8a34d952` o
 
 Two maps, one for Alankar and the one for Camera 3, came from the repository, for comparison. The learner made the others earlier on the same day and the same laptop, each with the state that it had at that hour. The map files here are the same bytes.
 
-"Saved" means what our proof says: the record is in the file with every value, the old rows are the same, and it stood on the screen after a new start. The check of that time was weaker than the one of today: it did not look if a value had been typed in another box on the way to the record. The date of the file could not be proven, so the word for it is `savedDateNotProven`.
+"Saved" means what our proof says: the record is in the file with every value, the old rows are the same, and it stood on the screen after a new start. The check of that time was weak: it did not look if a value had been typed in another box on the way to the record. The date of the file could not be proven, so the word for it is `savedDateNotProven`.
 
 What these runs show:
 
@@ -40,13 +40,13 @@ What these runs show:
 - Camera 3 refused a record with a wrong tax number. The driver stopped with the program's own words: "CPF Digitado é Inválido !!!". It never came to the save key.
 - On January 1, 2027, with the learner of commit `e51610d6`, the driver could not type our stock number into the cash register. While the value goes in, that program draws bars in the free part of the box, and the driver reads them as the value. It never came to the save key. The learner had made a map of this form on that commit, and that map was not usable with the driver of commit `56cb0092`. With the later commit `76469539` the learner made no map of this program any more ([why](../learner.md#the-state-before)).
 - In the car shop the learned map (`2e1af3b5727b`) saved a customer and found it again, with N at the question about the consortium. That is one record in one run. It does not say that the map is usable.
-- With S the same program opens a second window after the save. The driver stopped there and said so, with the words of that window. The learner now offers only N for this box, and its report says why.
-- In Alankar the fault is in our map and not in the driver. The map says that the form opens on the last record (`openRow`, `by: last`), and it showed another one. The learner does not look for such a way any more. When the learner also gets the keys for a search by name (`--show`: F7, a client code, then the name), it makes a map with that search. With this map (`cbe1c545cfa1`) the driver found both AARON TEST SHOP and ZETA TEST SHOP. The search needs a client code of the shop. The map leaves the place `{show-8}` open. Our AI agent filled in `MISC` there by hand for these two runs.
+- With S the same program opens a second window after the save. The driver stopped there and said so, with the words of that window. The learner of a later commit offered only N for this box.
+- In Alankar the fault is in our map and not in the driver. The map says that the form opens on the last record (`openRow`, `by: last`), and it showed another one. In the next trial the learner of commit `c19de0ee` also got the keys for a search by name (`--show`: F7, a client code, then the name), and it made a map with that search. One day later [it made no map of this program any more](../learner.md#the-drafts-of-january-2-2027). With this map (`cbe1c545cfa1`) the driver found both AARON TEST SHOP and ZETA TEST SHOP. The search needs a client code of the shop. That map left the place `{show-8}` open. Our AI agent filled in `MISC` there by hand for these two runs.
 - An AI agent of ours gave the keys and the answers in all of these runs. No person did.
 
 ## The map that passed with two records
 
-The learner of commit `4c0f6992` made one more map of the car shop, and then `learn/ready.py` gave [that map](cloud-typing/sccv-learned-n.json) to the driver. SHA-256 of the file: `75eedccc314fd7da1318806ae9488474167a2f7522aa07616e30916b6bdd819f`
+The learner of commit `4c0f6992` made one more map of the car shop, and then a script, `learn/ready.py`, which is no longer in the repo, gave [that map](cloud-typing/sccv-learned-n.json) to the driver. SHA-256 of the file: `75eedccc314fd7da1318806ae9488474167a2f7522aa07616e30916b6bdd819f`
 
 | Record | Saved | Found again after a new start |
 |---|---|---|

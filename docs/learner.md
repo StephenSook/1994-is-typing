@@ -9,11 +9,11 @@ The learner is a helper. It looks at one form of an old program and drafts a map
   --conf "keyboard_layout=po 860" --language pt --menu Enter --out ~/shop/drafts/sccv
 ```
 
-It writes `form.json`, `map.json`, `report.json` and `page.md`. When a step or a test fails, it writes no map and no form. The report then says why. When an answer could help, it names one question.
+`--out` names a new folder, so each run needs another name. The helper makes it and writes `form.json`, `map.json`, `looks.txt`, `report.json` and `page.md` into it. When it finds no map, it writes only the report and `page.md`. They say why, and when an answer could help, they name one question. When something has the name already, also a link or an empty folder, it stops before it writes or changes anything.
 
 ## How well it works
 
-All of this is history, in the words that we used then. It was measured with earlier states of the learner. "Passed" and "a tested form" mean only that the run did what the rules of that day asked. The results stand in [finder.json](results/finder.json). Since then the rules got stricter. No line of this list says that the learner of today passes. Its own runs stand [below the list](#the-drafts-of-today).
+**These are old numbers**, up to [what a person gives](#what-a-person-gives), in the words that we used then. They come from earlier states of the learner. "Passed" and "a tested form" mean only that the run did what the rules of that day asked. The results stand in [finder.json](results/finder.json). Since then the rules got stricter. No line of this list says that the learner of today passes. Later runs stand [below the list](#the-drafts-of-january-2-2027).
 
 - It wrote a tested form for our four programs. Each saved 5 of 5 test records, then 5 of 5 new ones.
 - Its first try failed on every program. We repaired general faults while we looked at these same programs.
@@ -28,13 +28,15 @@ All of this is history, in the words that we used then. It was measured with ear
 - After that round one more small repair went in. Only `sccv` ran again on that code, once, and it passed.
 - Nobody has tried the repaired learner on a program that none of us has seen.
 
-Every run of these rounds, with its reason, is in finder.json. Single runs after them are not in it. The rules of the next round were [written down before it](results/learner-round.md).
+Every run of these rounds, with its reason, is in finder.json. Single runs after them are not in it.
 
-### The drafts of today
+### The drafts of January 2, 2027
 
-For 3 of 8 old programs the drafted map typed 10 records and found them again. One run each. An AI agent answered the questions. Two of these three programs are small ones of our own, so only one of them was written by other people. A person has to check each map before a shop uses it, and nobody has done that yet.
+**The number is 3 of 8.** It was counted with an older, stricter rule: ten records had to be typed, saved and found again by a lookup after a new start. We took that rule out, because it could be fooled, and the helper now gives [no verdict at all](#what-the-helper-says-at-the-end). So a program like `alankar` can get a draft today only because a check is gone. We do not count that as a success: the number stays 3 of 8, and `alankar` stays "no map".
 
-Four of the eight ran again on January 2, 2027, on the code of today, commit `4b2e633733e6e2d83b26ada0cb6a57ff51a80de7`. In each run that wrote a map, one of the ten records was found again after another one was saved behind it. Later commits on this page change only words.
+For these 3 the drafted map typed 10 records and the run of that day found them again. One run each. An AI agent answered the questions. Two of these three programs are small ones of our own, so only one of them was written by other people. A person has to check each map before a shop uses it, and nobody has done that yet.
+
+Four of the eight ran again that day, with commit `4b2e633733e6e2d83b26ada0cb6a57ff51a80de7`.
 
 Programs that other people wrote:
 
@@ -50,17 +52,17 @@ Small programs of our own:
 | own-club | yes | 5 of 5 | 5 of 5 | no | 61 | 0 | 484 | 4 | 4 |
 | own-boats | yes | 5 of 5 | 5 of 5 | no | 84 | 0 | 763 | 44 | 44 |
 
-**`alankar` gets no map any more.** With commit `a255e9dd`, one day earlier, it got one. Since then a rule got stricter: only what was typed before the whole record stood on the screen for the first time counts as a lookup. The address book of this program opens with a record on the screen, and after the new start that was our record. Nobody had asked for it yet. Then the keys of the person emptied the form, the name went in, and the record came back. That second look does not count, so the helper writes no map. We did not make the rule weaker for it.
+**`alankar` got no map.** With commit `a255e9dd`, one day earlier, it got one. Then a rule got stricter: only what was typed before the whole record stood on the screen for the first time counted as a lookup. The address book of this program opens with a record on the screen, and after the new start that was our record. Nobody had asked for it yet. Then the keys of the person emptied the form, the name went in, and the record came back. That second look did not count.
 
-"Questions" are screens with keys that need a yes. An AI agent of ours answered them. For a screen that it knew from an earlier run, a script outside the learner repeated its answer, and the last column counts these. "Cloud typist" is the driver of the same commit with the two records of `ready.py`:
+"Questions" are screens with keys that need a yes. An AI agent of ours answered them. For a screen that it knew from an earlier run, a script outside the learner repeated its answer, and the last column counts these. "Cloud typist" is the driver of the same commit with two records. The script of that trial is no longer in the repo:
 
 - `sccv`: both records were saved and found again.
 - `own-club`: the driver refuses, because one key of the map would go in without a look at the screen.
 - `own-boats`: an AI agent gave the two menu letters that the map leaves open. Then the driver stops at a help line that the map does not know.
 
-The other four, `camera3`, `dhpos`, `signa` and `chessclub`, got no map in [the state before](#the-state-before). We did not run them again, because no change touches the reason. The rules got stricter since then, so they can also stop earlier now. In `camera3` that is likely: it asks for a word at the start, and such a word now needs a place whose ends the screen shows.
+The other four, `camera3`, `dhpos`, `signa` and `chessclub`, got no map in [the state before](#the-state-before). We did not run them again, because no change touches the reason.
 
-These are single runs while we worked. They are not the [round that is planned](results/learner-round.md), and one run does not say how often the next one passes.
+These are single runs while we worked. One run does not say how often the next one passes.
 
 ### The state before
 
@@ -97,7 +99,7 @@ Why four programs got no map:
 - `signa`: no column is proven for the boxes `societa` and `anno`.
 - `chessclub`: the record is in the file, but after a new start no screen showed all its values in the places of the form.
 
-"Cloud typist" is the driver of commit 56cb0092 with the two records of `ready.py`. We ran this check with the later commit 8e68e3f8, on the same four maps:
+"Cloud typist" is the driver of commit 56cb0092 with two records. We ran this check with the later commit 8e68e3f8, on the same four maps:
 
 - `alankar` needs one word of the shop on the way to a record. An AI agent gave it. AA and ZZ stood in the name, and the way to the record looks for that name.
 - `own-club`: the driver refuses, because one key of the map would go in without a look at the screen.
@@ -122,70 +124,51 @@ The report names one question at a time. Give the answer with the next run: `--a
 | Which keys show a saved record? | The same as `--show` |
 | Which of these keys may the learner press? | A yes or no for each key, at the terminal, during the run. That also holds for the letter of an answer |
 
-In the runs that we list, an AI agent of ours gave the keys to each form and answered these questions. No person did. The page /learn says "Given to it" for these. To answer them yourself, start the command at the top of this page in a terminal.
+In the runs that we list, an AI agent of ours gave the keys to each form and answered these questions. No person did. To answer them yourself, start the command at the top of this page in a terminal.
 
 Some programs ask for a name before they show a record. Then `--show` names the box: `@last_name` types what the saved record holds in the box `last_name`. When that value fills its place, the program goes on by itself, and an `Enter` after it stays out.
 
 ## The steps
 
-1. Two copies go to the form and do nothing there. The keys that were given for the way still go in. What moves in the form moves by itself.
+1. Two copies go to the form and do nothing there. The keys that were given for the way go in, each after its yes. What moves in the form moves by itself.
 2. Copies walk from box to box with invented values. A list over the form does not come into the map.
 3. One ending in each copy. An ending counts only when one new living row is in the file.
 4. One key less in each copy, until the record does not land any more. Two copies must agree before a key goes.
 5. Each copy tries to change one box. This shows which column belongs to the box. Sometimes only one column holds its value, and then that is the proof.
 6. Letters: only a letter that was typed, shown and stored may be typed for a person later. A letter that a box changes is left out, and the others get another try.
-7. A new start of the program. The record must stand on the screen again. The way to it has to type a value that names the record, or a person gives the keys with `--show`, and these have to type one too.
-8. Five test records. Behind one of them one more record is saved before that one is looked up. Then five more records, made after the map is fixed.
+7. A new start of the program. The helper tries ways to the saved record, until the last screen of one shows every value in its place. It types the value that names the record where the program asks for it. Or a person gives the keys with `--show`.
+8. Ten more records go in with the finished draft, each into a fresh copy. The helper counts them, and keeps the last screen after one more new start of each.
 
 The record needs one column that names it, and a box of the form has to fill that column. Some programs count their records in a column that no box fills. The learner knows one pattern of that: two or more old rows, all with a whole number there, and the new row has the highest one plus one. Then there is no form. Another way to count is not seen. An empty form can show the next number before anything is saved, so that number on the screen proves nothing.
 
-A draft is written when these things are true. The code calls that "published". It makes nothing public, and it is no yes for a shop:
+A draft is written when steps 1 to 7 came to their end. What happens with the ten records does not change that.
 
-- Every box that the form keeps is proven. The report lists the boxes that it leaves alone.
-- Five records were saved, found in the files by the checker, and read back after a new start.
-- Five more records that the learner had not used before came out the same way.
-- In each of these ten tries a value that names the record went in, letter by letter, before the whole record stood on the screen for the first time. What goes in after that does not count.
-- At least one of the ten was found again after another record was saved behind it. That second record has another value in the box that names the record, and both records are in the file after the save and after the new start. At least one value that the program showed by itself differs between the two. So a program that only opens its newest record does not pass. When nothing that it shows tells the two apart, this is not proven, and there is no form.
-- Over the last five records, the program showed at least two different values by itself.
+## What the helper says at the end
 
-## Saved
+It hands over a draft and plain numbers. It has no word for "right", "finished" or "good enough":
 
-A record is saved when these things are true:
+- How many of the ten records it typed to the end.
+- How many of them it found in the file afterwards.
+- That nobody has checked the map.
 
-- The checker in `crates/check` finds one new living row. A row with the deleted mark is no record.
-- Each stored value is the typed one. Marks and capitals that the program adds are listed.
-- After a new start the screen shows the record, each value in its place. At least one value has to come from the program: right before the key that looks up the record it did not stand there, we typed it nowhere in this run, no key went into its box, and the empty form does not show it. The box that names the record does not count. When no such value is left, there is no way back, and there is no form.
-- After that new start the same check runs again, on the files as they are then. No file may be again as it was before the save.
+**"Found" means the bytes.** The file holds exactly one living row more, every old row has the same bytes as before, and in the column of every box stand exactly the bytes of the typed value, with the fill behind or before it. Nothing is folded: another accent, another capital or another fill counts as not found. For each kind of column the helper knows one form only. So a program that stores a number with zeros in front, where the helper expects blanks, counts as not found, also when the record is right.
 
-This does not show where the program took the value from. It shows that we did not give it.
+"Found" does not say more than that:
 
-Only the checker says "saved". It has two more things to say. The report shows both, and so does the run on the page /learn. The cards of earlier runs there do not:
+- It does not say that a column belongs to the right label. A person has to read that.
+- It does not look at what the program wrote by itself, like a date, and not at its other files. The report lists the files that changed.
+- The ten records are invented by the helper. Real ones can meet rules of the program that these did not.
 
-- The date is not proven. Many programs write the day by themselves, into the record or into the head of the file. The learner does not see the clock of the old computer, so it cannot say that this day is right, also when it looks right.
-- A file was changed that nobody has read as a whole. The checker reads the table of the record: every old row with its bytes, the new row, and the head. For the other files of a program that nobody described it says only that they changed. Nothing is proven about such a file, and the report names it.
+`looks.txt` holds the last screen after a new start for each record. It is there to look at. The helper says nothing about these screens, and a screen can show a record that nobody asked for.
 
-Each value of a try is looked for in one file, in one box, for one record.
+There is no mark in the map or the report that says "a person checked this", and the helper has no command that could set one. That step belongs to the person alone. Earlier states asked the driver of the cloud to type two records and then called a map usable. That script is gone. Its old trials are [written down](results/cloud-typing.md).
 
-## Is the map ready for the driver of the cloud?
-
-Only the real driver can tell, so we ask it. The learner holds no copy of its rules.
-
-```
-python3 -B learn/ready.py <program folder> --result <private folder> --typist <program> --driver <its commit>
-```
-
-The learner picks one box for a free text first: the box that names the record, or else the first one in the form. That box need not be a name. Then the driver types two records into fresh copies: one begins with AA in this box, the other with ZZ. Both have to be in the files, and both have to be found again after a new start, with a value that was typed for the search. With any other number of records, or with one that fails, the map is not usable. So "usable" stands for two records in one run with the driver of that commit, and for no more. A form without such a box is "not proven". Where the two records stand in the list of the program is not looked at.
-
-Some maps leave a place open for a text of the shop. Then `ready.py` checks the drafted map first, asks for the text in the same way, and uses it only in memory. It asks in the order start, menu, show, and by number within each. The result names the open place, and it holds only with such a text.
-
-The learner helps the driver where it can:
+Some things make the map fit the driver better:
 
 - A key can get words to wait for. They come from outside the boxes.
 - When the program asks something on one row, the map names that row. It never does so for a window.
-- Sometimes one letter in a box opens another window after the save. When other letters are proven, the map offers only those, and the report says so. The browser page does not do this.
+- Sometimes one letter in a box opens another window after the save. When other letters arrive whole, the map offers only those, and the report says so. The browser page does not do this.
 - A text goes in only when the screen shows where its box ends, and only when the map says the same. When the two do not agree, the run stops and nothing more is typed.
-
-Earlier trials of the driver are [written down](results/cloud-typing.md). `ready.py` runs by hand and not in our checks.
 
 ## Keys and questions
 
@@ -193,14 +176,13 @@ All keys go through one function in Rust, on our computer and in the browser pag
 
 - The arrows and Tab. They move the cursor.
 - The letters of a value that the learner made up, each one inside a box that is proven at that moment.
-- The keys that a person gave for the way to the form, as long as no question stands open.
 
-Every other key needs a yes for exactly this key on exactly this screen. That holds for Enter, Backspace and End in a box, for the key that saves, and for the letter of an answer. The question shows the screen, and what the learner does right now. When a word like "delete" stands on it, the question says so louder, and the word decides nothing.
+Every other key needs a yes for exactly this key on exactly this screen. That holds for the keys that a person gave in advance with `--start`, `--menu` and `--show`, for the first letter of a text that a person gave (the rest of it goes in only while the same place takes it), for Enter, Backspace and End in a box, for the key that saves, and for the letter of an answer. The question shows the screen, and what the learner does right now. When a word like "delete" stands on it, the question says so louder, and the word decides nothing.
 
 - One question can name several keys of one screen. Each gets its own yes or no. Nobody can say yes to all at once.
 - A yes holds for one key, on one screen, at one step, in one run. The steps are the way to the form, the form, the save, the leaving after it, and a look at a saved record. The look at the empty form belongs to the way to the form. Right before the key goes in, the whole screen and the step are compared again. Another letter, another colour or another place of the cursor makes it another screen, and then the learner asks again. That counts for the colour of the open box too.
 - An answer names only the letter for one question. It does not allow the key. The same words can ask about another thing when a line above them changes, so the letter needs its own yes for the whole screen and the step. It does not stand among the keys to the form: each copy reads the question again. The keys that a person gave for the save count at the save and nowhere else.
-- An open question always stops the keys that were given. It needs its own yes, also when the next given letter would fit it. A question is seen only when the screen shows its answers, like `(Y/N)` or a row with a yes and a no, or a question mark where the program waits.
+- To give a key in advance says only which key comes next. It is no yes. The arrows and Tab are the exception: they go in without one, also when they were given in advance.
 - Two things do not count: what stands in a proven box, and the digits of a clock that the learner saw going on by itself on this very screen. So one yes for Enter holds in all boxes of a form. A clock without seconds can bring a new question each minute.
 - When a window lies over the form, our own letters beside it do not count either. Every cell of the window does.
 - The key Delete is never asked about while a box is emptied, because there is another way to do it.
@@ -260,7 +242,7 @@ Some honest forms stay closed, because a repair would make the gate weaker:
 
 ## Private first
 
-The result is private to the shop. It can hold words from the shop's book, and nobody takes them out. The folder is for one user only. No command of the learner makes anything in it public. What we publish about our own programs, with invented records, we copy by hand. The map and the form are exactly what was tested: they have the same hash.
+The result is private to the shop. It can hold words from the shop's book, and nobody takes them out. The folder is for one user only. No command of the learner makes anything in it public. What we publish about our own programs, with invented records, we copy by hand. The map and the form are exactly the ones that typed the ten records: they have the same hash.
 
 The learner is made for a copy and for invented data. Its report holds what was found and given, with the words of questions. We do not promise that no private text can get out, so give it only a password that you can throw away.
 
@@ -293,7 +275,7 @@ This holds for the keys. An answer that you give with `--answer` stands on the c
 - A box that shows other words than were typed is left alone. Nobody could see later what was typed there.
 - It does not check indexes, counters and other files of the program. It lists them.
 - It compares the places of a saved record with each other. When the program shows the whole record some lines higher or lower, that passes.
-- It wants all values of a record on one screen, in the places of the form. When a program shows them on two screens or in other places, the learner writes no form.
+- It wants all values of a record on one screen after a new start, in the places of the form. When a program shows them on two screens or in other places, the learner writes no form.
 - It does not make up the layout of a file that is not dBase.
 - The page /learn needs much memory in WebKit, the engine of Safari. In two whole runs on our computer the page grew to 3.3 and 3.6 GB. In our automatic tests a WebKit page closed by itself more than once: cause not found. So the page starts no run where the browser knows only a finger, and says that this part needs a computer ([below](#the-memory-of-the-page)).
 
@@ -301,16 +283,12 @@ This holds for the keys. An answer that you give with `--answer` stands on the c
 
 We know these ways and do not close them. A person who checks the map has to look for them:
 
-- A question that shows no answers and no question mark is not seen as a question. Then a key that was given for the way goes in.
+- The arrows and Tab go in without a yes. A program can do more with them than move a cursor.
+- The way to a saved record is chosen because its last screen shows all values. A program that always opens its newest record, or a screen that kept our words, looks the same. So the map can hold a wrong way to a record.
 - The gate takes a place for a box by its colours and its cursor. When the program splits a box with a line in the same colour, that is not seen.
-- A lookup counts from the first screen that shows the whole record. A part of the record that stood there earlier is not noticed.
-- Only one of the ten records is looked up behind a newer one, and only one newer record lies behind it. In a longer list the program can behave in another way.
 - On the page /learn the keys go into a queue. The program can draw something new before it takes the key.
 
-And two ways in which it says no too often:
-
-- When the record already stands on the first screen, before anybody asked for it, a later lookup of it does not count, and there is no map. That happened in `alankar`.
-- A menu with a word like `QUIT` on it can count as an open question. Then a key that was given for the way needs a yes there too.
+And one way in which it says no too often: a program that stores a value in another form than the one that the helper knows gets "not found" for a record that is right.
 
 ## The memory of the page
 

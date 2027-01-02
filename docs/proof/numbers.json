@@ -183,7 +183,7 @@
           },
           "command": "./scripts/proof-run learn",
           "needs": "Docker and the image from emulator/",
-          "not": "A person has to check such a map before a shop uses it. We repaired it while we looked at these same programs, so this says little about the next one. An AI agent of ours gave the start line, the letter table and the keys to the form. The learner ran at commit 5becf19, and the results were written down with commit 6568bda. The command runs only the car shop, with the learner of today. It does not repeat these four results."
+          "not": "These are old numbers, from older rules. Today the learner hands over a draft and gives no verdict on it. A person has to check such a map before a shop uses it. We repaired it while we looked at these same programs, so this says little about the next one. An AI agent of ours gave the start line, the letter table and the keys to the form. The learner ran at commit 5becf19, and the results were written down with commit 6568bda. The command runs only the car shop, with the learner of today. It does not repeat these four results."
         },
         {
           "id": "sealed",
