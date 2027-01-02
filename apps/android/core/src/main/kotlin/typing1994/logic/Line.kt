@@ -629,9 +629,10 @@ class Line(
         val here = visit
         fun isNow() = check(here == visit) { "Another shop, or none" }
         // A forgotten one goes only when the person says so. The disk may still be busy with taking it out of this line.
+        // Looked at in the moment in which it goes: an old answer can have come since this line took it.
         fun mayGoAgain(id: String) = check(!state.value.isForgotten(id)) { "The person is asked first" }
         val line = Outbox(
-            Delivery(at.shopId, { job -> isNow(); mayGoAgain(job.id); send { client.addJob(job) } }, { id, _ -> isNow(); question(id) }), stores(at.shopId), scope, mayGoOut, disk,
+            Delivery(at.shopId, { job -> isNow(); send { mayGoAgain(job.id); client.addJob(job) } }, { id, _ -> isNow(); question(id) }), stores(at.shopId), scope, mayGoOut, disk,
             onChange = { _, _ -> refresh() }, onError = onError, onTaken = { n, id, answer -> session.finish(at.shopId, n, id, answer.id) },
         )
         outbox = line

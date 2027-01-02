@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -399,6 +400,44 @@ class SameTest {
         line.close()
     }
 
+    /** The shop has the entry, and then it says that it has no such number. */
+    private fun TestScope.forgotten(): Line {
+        server()
+        val line = line()
+        line.look(); settle()
+        line.post(entry()); settle()
+        has.clear()
+        line.tryAgainQuietly(this); settle()
+        assertTrue("the control", line.news.value.isForgotten(entry().id))
+        return line
+    @Test fun `an old answer in the moment of the send stops it`() = runTest {
+        var orders = 0
+        for (yields in 0 until 60) {
+            keep.clear(); has.clear(); asked.clear()
+            val line = forgotten()
+            val (gate, known) = CompletableDeferred<Unit>() to mutableListOf<Boolean>()
+            // An answer from before: the shop had the entry when this question went out.
+            val read = answers.getValue("read_job")
+            val had = JobInSnapshot(entry().id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0)
+            answers["read_job"] = { gate.await(); say(had) }
+            line.tryAgainQuietly(this)
+            settle(26_000)
+            answers["read_job"] = read
+            settle(60_000)
+            val add = answers.getValue("add_job")
+            answers["add_job"] = { body -> known += line.news.value.isForgotten(entry().id); add(body) }
+            assertTrue("the control", line.news.value.isForgotten(entry().id))
+            backgroundScope.launch { try { line.sendAgain(entry().id) } catch (_: Exception) { } }
+            repeat(yields) { yield() }
+            gate.complete(Unit)
+            settle()
+            if (known.isNotEmpty()) orders++
+            assertFalse("$yields: it went out although the phone knew that it has to ask", true in known)
+            line.close()
+        }
+        assertTrue("the control: $orders", orders > 0)
+    }
+    private fun Line.tryAgainQuietly(scope: TestScope) { scope.backgroundScope.launch { try { ask(entry().id) } catch (_: Exception) { } } }
     // ---------- while everything is deleted ----------
 
     /** The network comes back, or the work in the background starts, while the server is still asked to end the shop. */

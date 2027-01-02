@@ -591,8 +591,12 @@ public struct Found: Sendable, Equatable, Identifiable {
                       send: { [weak self] job in
                         guard let self else { return try await backend.addJob(job) }
                         // A forgotten one goes only when the person says so. The disk may still be busy with taking it out of this line.
-                        guard session == self.session, !isForgotten(job.job.id) else { throw Misuse.closed }
-                        return try await send { try await backend.addJob(job) }
+                        // Looked at in the moment in which it goes: an old answer can have come since this line took it.
+                        guard session == self.session else { throw Misuse.closed }
+                        return try await send {
+                          guard !self.isForgotten(job.job.id) else { throw Misuse.closed }
+                          return try await backend.addJob(job)
+                        }
                       }, read: { [weak self] id, _ in
                         guard let self, session == self.session else { throw Misuse.closed }
                         return try await question(id)
