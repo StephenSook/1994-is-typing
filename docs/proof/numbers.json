@@ -90,7 +90,7 @@
           },
           "command": "./scripts/proof-run programs",
           "needs": "Docker and the image from emulator/",
-          "not": "A person corrected each map by hand first. Each program got one new record of one kind, not a day of work."
+          "not": "The maps stood in the repository, and this run does not test how they were made. Each program got one new record of one kind, not a day of work."
         },
         {
           "id": "refuse",

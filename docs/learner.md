@@ -143,8 +143,8 @@ A draft is written when these things are true. The code calls that "published". 
 - Every box that the form keeps is proven. The report lists the boxes that it leaves alone.
 - Five records were saved, found in the files by the checker, and read back after a new start.
 - Five more records that the learner had not used before came out the same way.
-- In each of these ten tries a value that names the record went in, letter by letter, before the record was shown.
-- At least one of the ten was found again after another record was saved behind it. So a program that only opens its newest record does not pass.
+- In each of these ten tries a value that names the record went in, letter by letter, before the whole record stood on the screen for the first time. What goes in after that does not count.
+- At least one of the ten was found again after another record was saved behind it. That second record has another value in the box that names the record, and both records are in the file after the save and after the new start. At least one value that the program showed by itself differs between the two. So a program that only opens its newest record does not pass. When nothing that it shows tells the two apart, this is not proven, and there is no form.
 - Over the last five records, the program showed at least two different values by itself.
 
 ## Saved
@@ -192,13 +192,14 @@ All keys go through one function in Rust, on our computer and in the browser pag
 
 - The arrows and Tab. They move the cursor.
 - The letters of a value that the learner made up, each one inside a box that is proven at that moment.
-- The keys that a person gave for the way to the form.
+- The keys that a person gave for the way to the form, as long as no question stands open.
 
 Every other key needs a yes for exactly this key on exactly this screen. That holds for Enter, Backspace and End in a box, for the key that saves, and for the letter of an answer. The question shows the screen, and what the learner does right now. When a word like "delete" stands on it, the question says so louder, and the word decides nothing.
 
 - One question can name several keys of one screen. Each gets its own yes or no. Nobody can say yes to all at once.
-- A yes holds for one key, on one screen, at one step, in one run. The steps are the way to the form, the form, the save, the leaving after it, and a look at a saved record. Right before the key goes in, the whole screen and the step are compared again. Another letter, another colour or another place of the cursor makes it another screen, and then the learner asks again. That counts for the colour of the open box too.
+- A yes holds for one key, on one screen, at one step, in one run. The steps are the way to the form, the form, the save, the leaving after it, and a look at a saved record. The look at the empty form belongs to the way to the form. Right before the key goes in, the whole screen and the step are compared again. Another letter, another colour or another place of the cursor makes it another screen, and then the learner asks again. That counts for the colour of the open box too.
 - An answer names only the letter for one question. It does not allow the key. The same words can ask about another thing when a line above them changes, so the letter needs its own yes for the whole screen and the step. It does not stand among the keys to the form: each copy reads the question again. The keys that a person gave for the save count at the save and nowhere else.
+- An open question always stops the keys that were given. It needs its own yes, also when the next given letter would fit it. A question is seen only when the screen shows its answers, like `(Y/N)` or a row with a yes and a no, or a question mark where the program waits.
 - Two things do not count: what stands in a proven box, and the digits of a clock that the learner saw going on by itself on this very screen. So one yes for Enter holds in all boxes of a form. A clock without seconds can bring a new question each minute.
 - When a window lies over the form, our own letters beside it do not count either. Every cell of the window does.
 - The key Delete is never asked about while a box is emptied, because there is another way to do it.
@@ -226,7 +227,7 @@ Without proof nothing is sent, and the form ends there.
 
 ### One rule for each letter
 
-Each letter goes in only after the whole screen was compared with the one that the gate said yes to: every cell, every colour and the cursor, also where a clock runs. When anything differs, the gate is asked again. After each letter the box must show exactly what was typed so far, as typed or in capitals, or the text stops. The last letter of a full box is the exception: the cursor can already be in the next place.
+Each letter goes in only after the whole screen was compared with the one that the gate said yes to: every cell, every colour and the cursor, also where a clock runs. When anything differs, the gate is asked again. After each letter the box must show exactly what was typed so far, as typed or in capitals, or the text stops. The last letter of a full box is the exception: the cursor can already be in the next place. Before each next letter the place under the cursor must also begin and end where it did at the first letter, or the text stops.
 
 - Fill, printed marks and the zeros of a number do not count. An old value may still stand behind the letters.
 - A text that a person gave, and a value of the record in a search, can go into a box that is no box of the form. It needs a place whose two ends the screen shows by its colours. Without them only one letter goes in, and then the run stops. So a program that asks for a password in a place without colour stops here.
@@ -260,7 +261,7 @@ Some honest forms stay closed, because a repair would make the gate weaker:
 
 The result is private to the shop. It can hold words from the shop's book, and nobody takes them out. The folder is for one user only. No command of the learner makes anything in it public. What we publish about our own programs, with invented records, we copy by hand. The map and the form are exactly what was tested: they have the same hash.
 
-The learner is made for a copy and for invented data. Its report holds what was found and given, with the words of questions. The screens stand in the folder `traces` beside it. We do not promise that no private text can get out, so give it only a password that you can throw away.
+The learner is made for a copy and for invented data. Its report holds what was found and given, with the words of questions. We do not promise that no private text can get out, so give it only a password that you can throw away.
 
 A text that a person gave to type can be a password. The map holds a name for it, like `{start-1}`. The program that types must put the real text there. That holds for a single letter too.
 
@@ -293,7 +294,18 @@ This holds for the keys. An answer that you give with `--answer` stands on the c
 - It compares the places of a saved record with each other. When the program shows the whole record some lines higher or lower, that passes.
 - It wants all values of a record on one screen, in the places of the form. When a program shows them on two screens or in other places, the learner writes no form.
 - It does not make up the layout of a file that is not dBase.
-- The page /learn needs much memory in WebKit, the engine of Safari. In two whole runs on our computer the page grew to 3.3 and 3.6 GB. In our automatic tests a WebKit page closed by itself more than once: cause not found. So on a phone or a tablet the page does not start the run, and says that this part needs a computer. The numbers stand [below](#the-memory-of-the-page).
+- The page /learn needs much memory in WebKit, the engine of Safari. In two whole runs on our computer the page grew to 3.3 and 3.6 GB. In our automatic tests a WebKit page closed by itself more than once: cause not found. So the page starts no run where the browser knows only a finger, and says that this part needs a computer ([below](#the-memory-of-the-page)).
+
+### What can still fool it
+
+We know these ways and do not close them. A person who checks the map has to look for them:
+
+- A question that shows no answers and no question mark is not seen as a question. Then a key that was given for the way goes in.
+- The gate takes a place for a box by its colours and its cursor. When the program splits a box with a line in the same colour, that is not seen.
+- A lookup counts from the first screen that shows the whole record. A part of the record that stood there earlier is not noticed.
+- A program that shows its newest record first and the looked-up one after it counts as not looked up, and gets no form.
+- Only one of the ten records is looked up behind a newer one, and only one newer record lies behind it. In a longer list the program can behave in another way.
+- On the page /learn the keys go into a queue. The program can draw something new before it takes the key.
 
 ## The memory of the page
 
@@ -307,7 +319,9 @@ Measured once on January 1, 2027, on a laptop with 48 GB, on the built page: one
 
 - In WebKit the memory goes up to about 1.3 GB with the first few copies and then stays there. Ended workers do not add to it each time. Eight seconds after the last one it was still 1,357 MB.
 - One worker that is used again is worse: about 70 MB more with each copy.
-- The page runs two to six copies at once, and that is how it gets to more than 3 GB. We found no small way out, so the page does not start on a phone. We have not tried it on a real iPhone.
+- The page runs two to six copies at once, and that is how it gets to more than 3 GB. We found no small way out, so a phone should not start it.
+- What the page checks is the pointer and not the memory. Before each start it asks the browser for two things: is there a finger (`any-pointer: coarse`), and is there anything finer, like a mouse, a touchpad or a pen (`any-pointer: fine`). Only a finger: nothing starts. When that answer changes, the page follows it: a mouse that comes starts a run, and a mouse that goes ends it. A laptop with a touch screen and a mouse works.
+- So a tablet with a mouse and a phone with a pen do start, and they can run out of memory. We have not tried any of this on a real iPhone or iPad.
 
 ## Two programs of our own
 

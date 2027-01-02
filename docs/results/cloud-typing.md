@@ -28,7 +28,7 @@ Every run used the driver of commit `56cb00923147c5662a6c5b063dc8a19c8a34d952` o
 
 "Not looked at" means that the driver stopped and the harness of that commit did not read the files then, so we do not know what stands in them. In the car shop that was after the save key, in the two others before it.
 
-The maps were made earlier on the same day and the same laptop, each by the state of the learner that we had at that hour. The map files here are the same bytes.
+Two maps, one for Alankar and the one for Camera 3, came from the repository, for comparison. The learner made the others earlier on the same day and the same laptop, each with the state that it had at that hour. The map files here are the same bytes.
 
 "Saved" means what our proof says: the record is in the file with every value, the old rows are the same, and it stood on the screen after a new start. The check of that time was weaker than the one of today: it did not look if a value had been typed in another box on the way to the record. The date of the file could not be proven, so the word for it is `savedDateNotProven`.
 
