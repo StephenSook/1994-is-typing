@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { Form } from '@1994/contract';
 import { jobOf, practising, type Now } from '../../app/now';
 import { Careful } from '../../phone/view/Careful';
 import { useWords } from '../../words/use';
 import { typed, type Question as Asked, type When } from './asked';
-import { WHENS } from './said';
+import { became, WHENS } from './said';
 import { useSay } from './useSay';
 import './history.css';
 
@@ -14,7 +15,7 @@ let last: Element | null = document.activeElement;
 document.addEventListener('focusin', (e) => { last = e.target as Element; });
 
 /** Asks before the power is cut, and when. A moment in the life of an entry can only be chosen while it is still ahead of that entry. */
-export default function CutQuestion({ q, now, waits, onNo, onYes }: { /** None: something changed, and nothing can be said yes to. */ q?: Asked; now: Now; waits: boolean; onNo: () => void; onYes: (q: Asked) => void }) {
+export default function CutQuestion({ q, now, form, waits, onNo, onYes }: { /** None: something changed, and nothing can be said yes to. */ q?: Asked; now: Now; form: Form; waits: boolean; onNo: () => void; onYes: (q: Asked) => void }) {
   const { t } = useWords();
   const say = useSay();
   const self = useRef<HTMLDivElement>(null);
@@ -26,6 +27,11 @@ export default function CutQuestion({ q, now, waits, onNo, onYes }: { /** None: 
   // It ends under the finger of the person. So it keeps its size, and where the yes was nothing is: a tap that comes now must not go to the page behind it.
   const ended = !q;
   useEffect(() => { if (ended) first.current?.focus(); }, [ended]);
+  // Whoever was too late for the cut reads how far the entry is. Of another shop nothing is said.
+  const [asked, setAsked] = useState(q);
+  if (q && q !== asked) setAsked(q);
+  const { jobId } = asked ?? {};
+  const late = !q && jobId !== undefined && asked!.shopId === (now.shopId ?? now.page?.shopId) && asked!.gone === now.gone && jobOf(now, jobId) ? became(now, form, jobId, { t, say }) : undefined;
   const job = q?.jobId === undefined ? undefined : jobOf(now, q.jobId);
   const free = (m: When) => (!!q && m === 'now') || (!!job && typed(job.kind) && (m === 'before_copy' || job.state !== 'checking'));
   const keys = (e: KeyboardEvent) => {
@@ -39,7 +45,7 @@ export default function CutQuestion({ q, now, waits, onNo, onYes }: { /** None: 
   return (
     <div className="ask on-picture" ref={self} role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-line" onKeyDown={keys}>
       <h2 id="ask-title">{t('confirmCut')}</h2>
-      <p id="ask-line" aria-live="polite">{q ? t(q.jobId === undefined ? 'nothing' : 'confirmHint') : say('moved')}</p>
+      <p id="ask-line" aria-live="polite">{q ? t(q.jobId === undefined ? 'nothing' : 'confirmHint') : say('moved')}{late && <> {late.name && <><bdi>{late.name}</bdi>: </>}{late.state}</>}</p>
       {/* The practice copy knows one moment. */}
       {!practising(now) && (
         <fieldset className="cut-when">

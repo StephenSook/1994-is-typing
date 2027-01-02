@@ -30,6 +30,21 @@ export function wishSaid(ask: Ask, now: Now, form: Form, { t, say }: Words): Tol
   };
 }
 
+/** How far the entry of a cut is now, whether the power stopped or the question came to an end before. */
+export function became(now: Now, form: Form, jobId: string, { t, say }: Words, row?: Ask['row']): Pick<Told, 'name' | 'state' | 'again'> {
+  const job = jobOf(now, jobId);
+  const way = job?.kind === 'undo' || job?.kind === 'restore' ? job.kind : undefined;
+  const name = way ? t(WAYS[way]) : nameOf(now, form, jobId);
+  if (!now.page || now.page.needSnapshot) return { again: false, name, state: t('refreshing') };
+  const word = job && resultOf(job, now.page, { ...now.phone, stored: now.stored });
+  if (!word || word === 'unsure') return { again: true, name, state: t('unsure') };
+  // Its receipt is here. An undo that was itself taken back says so like an entry.
+  if (way && job!.state === 'saved' && savedBy(now, job)) return { again: false, name, state: t(way) };
+  if (!written(word)) return { again: false, name, state: t(word === 'undone_at' ? 'undone' : word) };
+  // It was saved, and that says nothing about the file of now.
+  return inFile(now, form, jobId, row) ? { again: false, name, state: say('inFile') } : { again: true, name, state: t('unsure') };
+}
+
 /** The newest cut: the one entry of its question, as it is now. Nothing before the power stopped, except a moment that is waited for. */
 export function cutSaid(now: Now, form: Form, { t, say }: Words): Told | undefined {
   const ask = now.asks?.findLast((a) => a.q.kind === 'cut');
@@ -40,15 +55,5 @@ export function cutSaid(now: Now, form: Form, { t, say }: Words): Told | undefin
   if (state === 'unknown') return { ...all, state: t('unsure'), again: !!ask.cutId };
   if (state !== 'proven') return state === 'accepted' && target !== 'now' ? { ...all, state: say('armed', { when: say(WHENS[target as When]) }) } : undefined;
   if (jobId === undefined) return { ...all, state: say('noEntry') };
-  const job = jobOf(now, jobId);
-  const way = job?.kind === 'undo' || job?.kind === 'restore' ? job.kind : undefined;
-  const name = way ? t(WAYS[way]) : nameOf(now, form, jobId);
-  if (!now.page || now.page.needSnapshot) return { ...all, name, state: t('refreshing') };
-  const word = job && resultOf(job, now.page, { ...now.phone, stored: now.stored });
-  if (!word || word === 'unsure') return { ...all, name, state: t('unsure'), again: true };
-  // Its receipt is here. An undo that was itself taken back says so like an entry.
-  if (way && job!.state === 'saved' && savedBy(now, job)) return { ...all, name, state: t(way) };
-  if (!written(word)) return { ...all, name, state: t(word === 'undone_at' ? 'undone' : word) };
-  // It was saved, and that says nothing about the file of now.
-  return inFile(now, form, jobId, row) ? { ...all, name, state: say('inFile') } : { ...all, name, state: t('unsure'), again: true };
+  return { ...all, ...became(now, form, jobId, { t, say }, row) };
 }

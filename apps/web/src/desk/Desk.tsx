@@ -120,7 +120,7 @@ export default function Desk(p: DeskProps) {
       {layout === 'flat' && <>{bar()}<Office state={state} windows={windows} onView={setDeskView} onPet={purr} /></>}
       <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} dark={machine === 'off'} />
       {now.asks?.some((a) => a.q.kind === 'cut') && <Guard instead={null}><Suspense><PowerCard state={state} layout={layout} /></Suspense></Guard>}
-      {(power.q || power.over) && <Guard instead={plainCut}><Suspense fallback={plainCut}><CutQuestion q={power.q} now={now} waits={waits} onNo={power.leave} onYes={(q) => { power.leave(); act.cut?.(q); }} /></Suspense></Guard>}
+      {(power.q || power.over) && <Guard instead={plainCut}><Suspense fallback={plainCut}><CutQuestion q={power.q} now={now} form={form} waits={waits} onNo={power.leave} onYes={(q) => { power.leave(); act.cut?.(q); }} /></Suspense></Guard>}
       {asking === 'forget' && act.forget && <ForgetQuestion unsent={act.forget.unsent} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.forget!.run(); }} />}
       {layout === 'phone' && !room && p.under && createPortal(<Guard instead={null}><Suspense><UnderRoom {...shared} width={width} onSit={() => scrollTo({ top: 0, behavior: 'smooth' })} /></Suspense></Guard>, p.under)}
     </>

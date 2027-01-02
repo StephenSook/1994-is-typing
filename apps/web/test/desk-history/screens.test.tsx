@@ -7,6 +7,7 @@ import { box, job, receiptFor, screen, snapshot } from '../../src/draft-assets/r
 import { hidden, letGo } from '../../src/app/now';
 import { Refused } from '../../src/app/preview';
 import CutQuestion from '../../src/desk/history/CutQuestion';
+import { customer } from '../../src/app/programs/sccv';
 import { PowerQuestion } from '../../src/desk/Question';
 import type { Ask, Question } from '../../src/desk/history/asked';
 import { loadWords } from '../../src/words';
@@ -275,6 +276,9 @@ describe('the power', () => {
     if (what === 'a new copy') await hear({ t: 'record', op: 'upsert', rev: 4, formId: 'customer', key: '901', rowVersion: 2, hash: 'a'.repeat(64), values: {} } as never);
     expect(page.queryByRole('button', { name: 'Cut it' })).toBeNull();
     expect(page.getByRole('alertdialog')).toRead('Something changed since then.');
+    // Too late for the cut: the page says how far that entry is, and of another shop nothing.
+    if (what === 'another shop') expect(page.getByRole('alertdialog').textContent).not.toMatch(/SAMPLE|typing/);
+    else expect(page.getByRole('alertdialog')).toRead(`Something changed since then. SAMPLE, MARIA: ${what === 'the entry goes on' ? 'Checking the file' : 'The old program is typing'}`);
     expect(page.getByRole('button', { name: 'Close' })).toHaveKeyboard();
     expect(free()).toEqual([false, false, false, false]);
     await user.click(within(page.getByRole('alertdialog')).getByRole('button'));
@@ -302,7 +306,7 @@ it.each(['Cut it', 'Leave it on'])('the keyboard stays on "%s" when the question
   const Late = lazy(() => new Promise<{ default: typeof CutQuestion }>((done) => { come = done; }));
   const shared = { waits: false, onNo: vi.fn(), onYes: vi.fn() };
   const words = await loadWords('en');
-  render(<WordsContext value={words}><Suspense fallback={<PowerQuestion empty {...shared} />}><Late {...shared} q={{ kind: 'cut', target: 'now' } as Question} now={store.get()} /></Suspense></WordsContext>);
+  render(<WordsContext value={words}><Suspense fallback={<PowerQuestion empty {...shared} />}><Late {...shared} q={{ kind: 'cut', target: 'now' } as Question} now={store.get()} form={customer} /></Suspense></WordsContext>);
   const on = () => document.activeElement?.textContent;
   expect(on()).toBe('Leave it on');
   // Nothing is in the line, so nothing comes back.
