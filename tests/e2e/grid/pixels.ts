@@ -69,7 +69,7 @@ export async function verdictInk(el: Locator) {
       'white-space', 'text-wrap', 'text-align', 'text-transform', 'overflow-wrap', 'word-break', 'padding', 'color'])
       ref.style.setProperty(prop, css.getPropertyValue(prop));
     Object.assign(ref.style, { position: 'fixed', inset: 'auto', left: box.left + 'px', top: box.top + 'px',
-      boxSizing: 'border-box', width: box.width + 'px', height: box.height + 'px', border: 'none', margin: '0' });
+      boxSizing: 'border-box', width: box.width + 'px', height: 'auto', maxHeight: 'none', overflow: 'visible', border: 'none', margin: '0' });
     document.body.append(ref);
     ref.showPopover();
   });
