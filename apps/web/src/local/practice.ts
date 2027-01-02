@@ -172,13 +172,19 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     if (missing?.head === head && missing.of === saved.length) return missing.lost;
     const rows = checker.rows(head.files);
     const found = new Map<string, Lost>();
+    // An entry of an older version of this page has only its receipt.
+    const own = (e: Entry) => rows.some((now) => now.key === keyOf(e) && (e.row ? JSON.stringify(now.bytes) === JSON.stringify(e.row.bytes) : !!e.view.receipt?.fields.every((f) => f.key === KEY || f.found === undefined || valuesOf(now)[f.key] === f.found)));
+    // One record is the proof of one entry: the newest whose own record it is. When somebody deletes a customer at the old computer, the program gives
+    // the number to the next one, and an old file can bring the first one back.
+    const newest = [...saved].reverse().sort((a, b) => savedAt(b) - savedAt(a));
+    const proofOf = new Map<string | undefined, Entry>();
+    for (const e of newest) if (!proofOf.has(keyOf(e)) && own(e)) proofOf.set(keyOf(e), e);
     for (const e of saved) {
-      const { view, row } = e;
-      // One record is the proof of one entry. When somebody deletes it at the old computer, the program gives its number to the next customer.
-      if (saved.some((x) => keyOf(x) === keyOf(e) && savedAt(x) > savedAt(e))) { found.set(view.id, 'gone'); continue; }
-      // An entry of an older version of this page has only its receipt.
-      const as = (now: BookRow) => (row ? now.key === row.key && JSON.stringify(now.bytes) === JSON.stringify(row.bytes) : !!view.receipt?.fields.every((f) => f.found === undefined || valuesOf(now)[f.key] === f.found));
-      if (!rows.some(as)) found.set(view.id, row && rows.some((now) => now.key === row.key) ? 'changed' : 'gone');
+      const key = keyOf(e);
+      if (proofOf.get(key) === e) continue;
+      // The record under its number was changed, unless it is the one of another entry.
+      const changed = e.row && rows.some((now) => now.key === key) && !proofOf.has(key) && newest.find((x) => keyOf(x) === key) === e;
+      found.set(e.view.id, changed ? 'changed' : 'gone');
     }
     missing = { head, of: saved.length, lost: found };
     return found;
