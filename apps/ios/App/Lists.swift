@@ -5,13 +5,17 @@ import SwiftUI
 struct FindView: View {
   let form: FormModel, station: Station, done: () -> Void
   @State private var query = ""
-  @State private var rows: [Found]?
-  @State private var broken = false
+  @State private var search: Search
+
+  init(form: FormModel, station: Station, done: @escaping () -> Void) {
+    (self.form, self.station, self.done) = (form, station, done)
+    _search = State(initialValue: Search(station: station, form: form.form))
+  }
 
   var body: some View {
     List {
-      if broken { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
-      ForEach((rows ?? []).filter(station.shows)) { found in
+      if let trouble = search.trouble, station.mayShow { Trouble(trouble: trouble) }
+      ForEach((search.rows ?? []).filter(station.shows)) { found in
         let row = found.row
         Button {
           form.open(found)
@@ -29,21 +33,20 @@ struct FindView: View {
     }
     .listStyle(.plain)
     .overlay {
-      if rows?.isEmpty == true, !broken { ContentUnavailableView(Words.findNone, systemImage: "magnifyingglass") }
-      else if rows == nil, !broken { ContentUnavailableView(Words.findLabel, systemImage: "magnifyingglass") }
+      // Without a word of the shop in the last half minute nobody may see what was found.
+      if !station.mayShow, search.stood || search.rows != nil || search.trouble != nil, let why = Words.hidden(station, stood: search.stood || search.rows?.isEmpty == false) { ContentUnavailableView(why, systemImage: station.saysNo ? "eye.slash" : "wifi.slash") }
+      else if search.rows?.isEmpty == true, search.trouble == nil { ContentUnavailableView(Words.findNone, systemImage: "magnifyingglass") }
+      else if search.rows == nil, search.trouble == nil { ContentUnavailableView(Words.findLabel, systemImage: "magnifyingglass") }
     }
     .navigationTitle(Words.find)
+    // The shop is over, or this person may see less now. So what was found is not theirs to see any more.
+    .onChange(of: "\(station.turn) \(station.mayShow)") { Task { await search.again() } }
     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Words.findLabel)
     .autocorrectionDisabled()
-    .task(id: [query, "\(station.page?.rights ?? 0)"]) {
-      let text = query.trimmingCharacters(in: .whitespaces)
-      if text.isEmpty { (rows, broken) = (nil, false); return }
-      try? await Task.sleep(for: .milliseconds(300))
-      if Task.isCancelled { return }
-      do {
-        let found = try await station.find(form.form.id, text)
-        if !Task.isCancelled { (rows, broken) = (found, false) }
-      } catch { if !Task.isCancelled { (rows, broken) = (nil, true) } }
+    .onSubmit(of: .search) { Task { await search.look(query) } }
+    .task(id: query) {
+      if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+      if !Task.isCancelled { await search.look(query) }
     }
   }
 }
@@ -61,17 +64,20 @@ struct EntriesView: View {
         HStack(spacing: 12) {
           VStack(alignment: .leading, spacing: 3) {
             Text(form.fields.lazy.compactMap { entry.values[$0.key] }.first { !$0.isEmpty } ?? (entry.kind == .undo ? Words.buttonUndo : Words.another)).font(.body.weight(.medium)).foregroundStyle(Paint.text)
-            Text(said.known.map { Words.title($0.state, form.program) + ", " + $0.at.formatted(date: .omitted, time: .shortened) } ?? saying.title)
-              .font(.subheadline).foregroundStyle(said.known != nil ? Paint.muted : said.status.name == .saved ? Paint.good : said.tone == .plain ? Paint.muted : said.tone.ink)
+            Text(said.known.map { Words.title($0, form.program) + ", " + $0.at.told() } ?? saying.title)
+              .font(.subheadline).foregroundStyle(said.known != nil && said.status.name != .saved ? Paint.muted : said.status.name == .saved ? Paint.good : said.tone == .plain ? Paint.muted : said.tone.ink)
           }
           Spacer(minLength: 8)
-          Text(entry.at.formatted(date: Calendar.current.isDateInToday(entry.at) ? .omitted : .abbreviated, time: .shortened)).font(.footnote).foregroundStyle(Paint.muted)
+          Text(entry.at.told()).font(.footnote).foregroundStyle(Paint.muted)
         }
         .padding(.vertical, 4).contentShape(.rect)
       }
       .buttonStyle(.plain).accessibilityElement(children: .combine)
+      // The shop is asked about the rows that somebody sees, and about no other one.
+      .onAppear { station.shows(row: entry.id, true) }.onDisappear { station.shows(row: entry.id, false) }
     }
     .listStyle(.plain)
+    .onDisappear { for entry in station.mine { station.shows(row: entry.id, false) } }
     .overlay { if station.mine.isEmpty { ContentUnavailableView(Words.nothingYet, systemImage: "tray", description: Text(Words.intro)) } }
     .navigationTitle(Words.lastJobs)
   }
@@ -92,8 +98,8 @@ struct SettingsView: View {
         Section {
           if let shop = station.shop {
             LabeledContent(station.joined ? Words.shopJoined : Words.yourShop) { Text(verbatim: station.joinedMark ?? form.program.called) }
-            if let ends = moment(shop.endsAt) { LabeledContent(Words.endsAt, value: ends.formatted(date: Calendar.current.isDateInToday(ends) ? .omitted : .abbreviated, time: .shortened)) }
-          } else { Text(Words.why(station.link) ?? Words.openShopHint).foregroundStyle(Paint.muted) }
+            if let ends = moment(shop.endsAt) { LabeledContent(Words.endsAt, value: ends.told()) }
+          } else { Text(Words.why(station, stood: false) ?? Words.openShopHint).foregroundStyle(Paint.muted) }
           if station.link != .off { Button(Words.join, action: join).accessibilityIdentifier("join") }
         }
         Section {

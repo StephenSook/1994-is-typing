@@ -5,7 +5,7 @@ import Testing
 private let token = "abcdefghij_KLMNOPQRST-0123"
 
 /// A name, and the two other boxes that the old program needs.
-@MainActor private func fillIn(_ form: FormModel, _ name: String) {
+@MainActor func fillIn(_ form: FormModel, _ name: String) {
   for (key, value) in [("name", name), ("postcode", "13010-000"), ("state", "SP")] { form.change(form.fields.first { $0.key == key }!, to: value) }
 }
 
@@ -13,8 +13,11 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   var shops: [KeptShop] = []
   /// The one that counts between two changes.
   var shop: KeptShop? { get { shops.first } set { shops = newValue.map { [$0] } ?? [] } }
-  func read() -> [KeptShop] { shops }
-  func write(_ shops: [KeptShop]) { self.shops = shops }
+  /// Until the first unlock of the phone.
+  var locked = false
+  struct Locked: Error {}
+  func read() throws -> [KeptShop] { if locked { throw Locked() } else { shops } }
+  func write(_ shops: [KeptShop]) throws { if locked { throw Locked() } else { self.shops = shops } }
 }
 
 /// The whole app without a screen, against a server that keeps jobs as the real one does.
@@ -22,8 +25,10 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
 @MainActor final class World {
   let server = FakeServer(), timers = Timers(), drawer = Drawer()
   let folder = FileManager.default.temporaryDirectory.appending(path: "1994-" + newNumber())
-  var sockets: [FakeSocket] = [], errors: [any Error] = [], news: [JobInSnapshot] = []
+  var sockets: [FakeSocket] = [], errors: [any Error] = [], news: [TypingState] = []
   var jobs: [String: JobInSnapshot] = [:]
+  /// The rights of the person in this shop, as the last picture named them.
+  var rights = 1
   var door = "aws"
   var guest = Recorded.read(GuestShop.self, "requests/guest-shop")
   var station: Station!
@@ -38,7 +43,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   }
   func restart(connected: Bool = true) throws {
     let backend = connected ? Backend(BackendTests.there, later: timers.later, send: server.send) : nil
-    station = Station(storage: try Storage(folder.appending(path: "line.db")), backend: backend, keeper: drawer, device: Device(folder.appending(path: "device")), clock: timers.clock,
+    station = Station(storage: try Storage(folder.appending(path: "line-3.db")), backend: backend, keeper: drawer, device: Device(folder.appending(path: "device")), clock: timers.clock,
                       connect: { self.sockets.append(FakeSocket($0)); return self.sockets.last! })
     station.onError = { self.errors.append($0) }
     station.onNews = { self.news.append($0) }
@@ -57,12 +62,25 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
       let made = jobs[job.id] ?? JobInSnapshot(id: job.id, kind: job.kind, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)
       jobs[job.id] = made
       return (json(made), 200)
-    case "read_job": return (jobs[text("job_id")].map { json($0) } ?? Data("null".utf8), 200)
+    case "read_job":
+      // Like the real one it names the rights of now. One that always names older ones would be asked without an end.
+      return (jobs[text("job_id")].map { json($0, rights: rights) } ?? Data("null".utf8), 200)
     default: return (Data("{}".utf8), 200)
     }
   }
-  func say(_ body: LiveEvent.Body, _ seq: Int) { sockets.last!.say(LiveEvent(shopId: guest.shopId, fence: 7, seq: seq, body: body)) }
+  func say(_ body: LiveEvent.Body, _ seq: Int) {
+    // What the line says of an entry, the shop says too when it is asked.
+    if case .snapshot(let picture) = body { rights = max(rights, picture.rightsVersion) }
+    for job in body.jobs where job.stateVersion > jobs[job.id]?.stateVersion ?? 0 { jobs[job.id] = job }
+    sockets.last!.say(LiveEvent(shopId: guest.shopId, fence: 7, seq: seq, body: body))
+  }
   func snapshot(_ seq: Int = 1, _ jobs: [JobInSnapshot] = []) { say(.snapshot(.init(headRev: 41, eventNo: 100 + seq, power: .on, paused: false, jobs: jobs)), seq) }
+  /// What would go, as the shop says it: one row, for the book that this phone knows.
+  func preview(_ id: String, head: Int? = nil, rows: [Vals] = [["name": "MARIA", "state": "SP"]]) -> UndoPreview {
+    UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: head ?? station.page?.headRev ?? 1, gone: rows.map(Self.row), laterJobs: 0, endsAt: guest.endsAt)
+  }
+  /// The row that an undo takes away. Like every row of this form it has the box with the key, unless there is nothing in it at all.
+  static func row(_ words: Vals) -> RowChange { RowChange(file: "CVBCLIEN.DBF", rowNumber: 23, key: "7", before: words.values.allSatisfy(\.isEmpty) ? words : words.merging(["code": "7"]) { $1 }, after: nil, beforeBytes: nil, afterBytes: nil) }
   func onDisk(_ letters: String) -> Bool {
     let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
     return files.contains { (try? Data(contentsOf: $0))?.range(of: Data(letters.utf8)) != nil }
@@ -112,15 +130,61 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     (job.state, job.stateVersion, job.queuePosition) = (.typing, 2, nil)
     world.say(.job(.init(headRev: 41, job: job)), 2)
     world.say(.box(.init(jobId: id, key: "name", phase: .started)), 3)
-    #expect(world.station.said(id).status.name == .typing && world.station.page?.boxNow?.key == "name")
+    #expect(world.station.said(id).status.name == .typing && world.station.boxNow?.key == "name")
     world.say(.job(.init(headRev: 42, job: { var s = world.saved(id); s.stateVersion = 4; return s }())), 4)
+    await until { world.station.said(id).status.name == .saved }
     #expect(world.station.said(id).status.name == .saved && world.station.said(id).status.line != nil)
     // A late "typing" changes nothing, and nobody is told about it.
     let told = world.news.count
     world.say(.job(.init(headRev: 42, job: job)), 5)
+    await until { world.station.said(id).status.name == .saved }
     #expect(world.station.said(id).status.name == .saved && world.news.count == told)
-    #expect(world.news.last?.state == .saved)
+    #expect(world.news.last?.shown == .saved, "what the lock screen says")
     #expect(world.station.mine[0].last?.state == .saved)
+  }
+  /// The system wakes the app when the server answers. The phone may still think that it has no signal.
+  @Test func woken_up_it_sends_all_that_waits_once_and_under_the_same_numbers() async throws {
+    let world = try World(), form = form(world)
+    try await world.station.openGuestShop()
+    world.snapshot()
+    await world.station.setOffline(true)
+    var ids: [String] = []
+    for name in ["Maria", "Ana"] {
+      fill(form, name)
+      await form.save()
+      ids.append(try #require(form.shown))
+      form.another()
+    }
+    #expect(ids.allSatisfy { world.station.said($0).status.name == .waiting_on_phone } && !world.server.paths.contains("add_job"))
+    #expect(try await world.station.atStake() == Stake(never: 2))
+    // The first try is lost on its way. Asked again, the shop does not know the number, so the same one goes again.
+    let answer = world.server.answer
+    world.server.answer = { call in if call.path == "add_job" { throw URLError(.networkConnectionLost) }; return try await answer(call) }
+    await world.station.look(false)
+    await world.station.sendWaiting()
+    #expect(try await world.station.atStake() == Stake(never: 1, unknown: 1))
+    world.server.answer = answer
+    for _ in 0..<2 { await world.station.sendWaiting() }
+    await until { world.station.unanswered == 0 }
+    #expect(Set(world.jobs.keys) == Set(ids) && world.station.unanswered == 0)
+    let sent = world.server.calls.filter { $0.path == "add_job" }.compactMap { try? Contract.read(CloudJob.self, from: { if case .object(let body) = $0 { body["job"]! } else { .null } }($0.body)).job.id }
+    #expect(sent == [ids[0], ids[0], ids[1]])
+  }
+  @Test func woken_up_in_the_middle_of_a_deletion_it_sends_nothing() async throws {
+    let world = try World(), form = form(world), gate = Gate()
+    try await world.station.openGuestShop()
+    await world.station.setOffline(true)
+    fill(form, "Maria")
+    await form.save()
+    let answer = world.server.answer
+    world.server.answer = { call in if call.path == "end_guest_shop" { await gate.wait() }; return try await answer(call) }
+    let deletion = Task { try await world.station.deleteEverything() }
+    await until { world.server.paths.contains("end_guest_shop") }
+    await world.station.sendWaiting()
+    #expect(!world.server.paths.contains("add_job"))
+    gate.release()
+    try await deletion.value
+    #expect(!world.server.paths.contains("add_job") && world.station.mine.isEmpty)
   }
   @Test func a_restart_goes_on_in_the_same_shop_and_shows_what_was_known_with_its_time() async throws {
     let world = try World(), form = form(world)
@@ -135,8 +199,10 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     await world.station.begin()
     #expect(world.server.paths.filter { $0 == "open_guest_shop" }.count == 1)
     let said = world.station.said(id)
-    #expect(said.status.name == .refreshing && said.known?.state == .saved)
+    #expect(said.status.name == .saved && said.known?.state == .saved && said.status.line == nil, "what was proven, with its time")
+    world.station.shows(entry: id)
     world.snapshot(1, [world.saved(id, rev: 40)])
+    await until { world.station.said(id).status.name == .saved && world.station.said(id).known == nil }
     #expect(world.station.said(id).status.name == .saved && world.station.said(id).known == nil)
   }
   @Test func a_shop_that_ended_is_said_and_never_saved() async throws {
@@ -146,7 +212,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     fill(form, "Maria")
     await form.save()
     await until { world.station.unanswered == 0 }
-    world.server.answer = { _ in (Data(), 404) }
+    world.server.answer = { _ in (Data(), 410) }
     world.sockets.last!.onClose?()
     await world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
     #expect(world.station.link == .ended)
@@ -205,7 +271,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(world.onDisk("PRIVATE NAME") && forgot == 0) // not reached, so nothing is taken away and nothing is claimed
     world.server.answer = { _ in (Data("null".utf8), 200) }
     try await world.station.deleteEverything()
-    #expect(world.server.paths.last == "end_guest_session" && forgot == 1)
+    #expect(world.server.paths.last == "end_guest_shop" && forgot == 1)
     #expect(world.station.mine.isEmpty && world.station.shop == nil && world.drawer.shop == nil && world.station.link == .resting)
     #expect(!world.onDisk("PRIVATE NAME"))
   }
@@ -255,7 +321,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(form.trouble == nil && state == "true true true" && told == 0) // the lock screen forgets when nothing can come any more
     for mark in marks + [world.guest.guestCredential] { #expect(!world.onDisk(mark), "\(mark) is still on the disk") }
     #expect(world.drawer.shop == nil && world.station.backend?.session == nil)
-    #expect(world.station.mine.isEmpty && world.station.failed.isEmpty && world.station.answers.isEmpty && world.station.unanswered == 0 && world.station.page == nil)
+    #expect(world.station.mine.isEmpty && world.station.failed.isEmpty && world.station.book.all.isEmpty && world.station.unanswered == 0 && world.station.page == nil)
     #expect(form.isEmpty && form.shown == nil && form.invited == nil)
 
     // The same app goes on, and nothing ties the next entry to the old ones.
@@ -327,7 +393,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     }
   }
   func ended(_ world: World) -> [String] {
-    world.server.calls.filter { $0.path == "end_guest_session" }.map { call in
+    world.server.calls.filter { $0.path.hasPrefix("end_guest_s") }.map { call in
       guard case .object(let body) = call.body, case .text(let key)? = body["guest_credential"] else { return "?" }
       return key
     }
@@ -356,6 +422,26 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     _ = await save(world, "Maria")
     await until { world.station.unanswered == 0 }
     #expect(sentTo(world) == [other.shopId])
+  }
+  /// A tap can still be under way when the phone is in the next shop already, and its entries are not read yet.
+  @Test func a_shop_is_never_asked_about_an_entry_of_the_shop_before() async throws {
+    let (world, other) = try world()
+    try await world.station.openGuestShop()
+    let form = await save(world, "Maria"), id = form.shown!
+    await until { world.station.unanswered == 0 }
+    func asked(_ shop: String) -> Int { world.server.calls.count { $0.path == "read_job" && $0.body["shop_id"]?.text == shop } }
+    Task { try? await world.station.ask(id) }
+    await until { asked(world.guest.shopId) > 0 }
+    var late = 0
+    world.station.onForget = {
+      late += 1
+      Task { try? await world.station.ask(id) }
+      Task { _ = try? await world.station.isThere(id) }
+      for _ in 0..<50 { await Task.yield() }
+    }
+    try await world.station.join("abcd-1234", losing: world.station.atStake())
+    for _ in 0..<50 { await Task.yield() }
+    #expect(late == 1 && world.station.shop == other && asked(other.shopId) == 0)
   }
   @Test func an_entry_from_before_any_shop_asks_before_it_goes_to_a_joined_one() async throws {
     let (world, other) = try world()
@@ -526,7 +612,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     world.server.answer = { call in
       guard call.path == "door", case .object(let body) = call.body, body["shopId"] == .text(world.guest.shopId) else { return try await usual(call) }
       await gate.wait()
-      return (Data(), 404)
+      return (Data(), 410)
     }
     let open = Task { try await world.station.openGuestShop() }
     await until { world.server.paths.contains("door") }
@@ -579,9 +665,10 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   }
   @Test func of_an_old_record_only_the_changed_boxes_go() async throws {
     let (world, form) = try await shopForm()
+    world.snapshot()
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: world.station.shop!.shopId, rights: 1))
+    form.open(Found(row: row, shopId: world.station.shop!.shopId, turn: world.station.turn, rights: world.station.book.rights))
     await form.save()
     #expect(form.nothingChanged && world.station.unanswered == 0)
     form.change(field(form, "city"), to: "")
@@ -734,17 +821,39 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(Scanned("1m8gdm9axkp042788", form: form, fields: form.fields, reader: reader, site: nil) == .fills(form.fields[2], "1M8GDM9AXKP042788"))
     #expect(Scanned("1M8GDM9A1KP042788", form: form, fields: form.fields, reader: reader, site: nil) == .doubtful(VIN("1M8GDM9A1KP042788")!, [form.fields[2]]))
   }
+  private static let then = Date(timeIntervalSince1970: 1_800_000_000)
+  /// Nobody asks the shop from the lock screen. So Saved and Undone stand there with their time, and nothing else does.
+  @Test func the_lock_screen_says_saved_only_with_its_time() {
+    var state = TypingState(Recorded.event("job-saved").job.job, at: Self.then)
+    #expect(state.time == Self.then)
+    state.kind = .undo
+    #expect(state.time == Self.then)
+    state.rev = nil
+    #expect(state.time == nil, "without a proof there is nothing to give a time to")
+    for other in [JobState.waiting, .typing, .checking, .unsure, .refused] {
+      state.state = other
+      #expect(state.time == nil)
+    }
+  }
+  @Test func a_time_of_another_day_has_its_day() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "America/Sao_Paulo")!
+    func told(_ hours: Double) -> String { Self.then.told(now: Self.then + hours * 3600, calendar, Locale(identifier: "en_GB")) }
+    #expect(told(0) == "5:00" && told(18) == "5:00", "the same day")
+    #expect(told(20) == "15 Jan 2027 at 5:00" && told(-6) == "15 Jan 2027 at 5:00")
+  }
   @Test func the_lock_screen_never_goes_back() {
     func state(_ s: JobState, _ v: Int, _ q: Int? = nil) -> TypingState {
-      TypingState(JobInSnapshot(id: "a", kind: .add, state: s, stateVersion: v, queuePosition: q, reason: nil, receipt: nil))
+      TypingState(JobInSnapshot(id: "a", kind: .add, state: s, stateVersion: v, queuePosition: q, reason: nil, receipt: nil), at: Self.then)
     }
     #expect(TypingState.latest(state(.saved, 4), state(.typing, 2)) == state(.saved, 4))
-    #expect(TypingState.latest(state(.saved, 4), state(.refused, 4)) == state(.saved, 4))
+    #expect(TypingState.latest(state(.saved, 4), state(.unsure, 0)) == state(.unsure, 0), "two different contents, or a shop that does not know the number any more")
+    #expect(TypingState.latest(state(.refused, 4), state(.checking, 4)) == state(.checking, 4), "the same version, and less is known of it")
     #expect(TypingState.latest(state(.waiting, 1, 3), state(.waiting, 1, 2)) == state(.waiting, 1, 2))
     #expect(TypingState.latest(state(.typing, 2), state(.saved, 4)) == state(.saved, 4))
     #expect(state(.saved, 4).shown == .checking && !state(.saved, 4).isOver) // no receipt, so it is not called saved
-    #expect(TypingState(Recorded.event("job-saved").job.job).shown == .saved)
-    var undo = TypingState(Recorded.event("job-saved").job.job)
+    #expect(TypingState(Recorded.event("job-saved").job.job, at: Self.then).shown == .saved)
+    var undo = TypingState(Recorded.event("job-saved").job.job, at: Self.then)
     undo.kind = .undo
     #expect(undo.shown == .undone && undo.isOver)
     undo.rev = nil
@@ -752,17 +861,17 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   }
   @Test func the_lock_screen_speaks_about_the_entry_that_is_typed() {
     func state(_ id: String, _ s: JobState, _ v: Int = 1) -> TypingState {
-      TypingState(JobInSnapshot(id: id, kind: .add, state: s, stateVersion: v, queuePosition: nil, reason: nil, receipt: nil))
+      TypingState(JobInSnapshot(id: id, kind: .add, state: s, stateVersion: v, queuePosition: nil, reason: nil, receipt: nil), at: Self.then)
     }
     #expect(TypingState.next(state("a", .typing), state("b", .waiting)).id == "a")
     #expect(TypingState.next(state("a", .waiting), state("b", .typing)).id == "b")
     #expect(TypingState.next(state("a", .refused), state("b", .waiting)).id == "b")
-    #expect(TypingState.next(state("a", .checking), state("a", .typing, 1)).state == .checking)
+    #expect(TypingState.next(state("a", .checking, 2), state("a", .typing, 1)).state == .checking)
     #expect(TypingState.next(nil, state("a", .waiting)).id == "a")
   }
   /// What goes to Apple for the lock screen holds no word of the entry.
   @Test func the_lock_screen_payload_has_only_these_keys() throws {
-    guard case .object(let keys) = try JSONDecoder().decode(JSON.self, from: json(TypingState(Recorded.event("job-saved").job.job))) else { return }
-    #expect(Set(keys.keys) == ["id", "kind", "state", "stateVersion", "rev"])
+    guard case .object(let keys) = try JSONDecoder().decode(JSON.self, from: json(TypingState(Recorded.event("job-saved").job.job, at: Self.then))) else { return }
+    #expect(Set(keys.keys) == ["id", "kind", "state", "stateVersion", "rev", "at"])
   }
 }

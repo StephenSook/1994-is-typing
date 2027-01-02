@@ -44,7 +44,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -121,11 +120,11 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit) {
     val form = remember(words) { words.inWords(parts.form) }
     val fields = remember(form) { fieldsFor(form, typing1994.contract.Role.Guest) }
     val entry = phone.shown?.let { id -> now.mine.find { it.id == id } }
-    val screen = now.page?.screen?.takeIf { now.sees }
+    val screen = now.screen
     val told = entry?.let { words.told(now, it.id, parts.program) }
     // Nobody types while the power is off, so no row is lit then.
     val lit = now.box?.takeIf { entry != null && it.first == entry.id && told?.say != Say.PowerCut }?.second
-    val glass = screen != null && entry != null && now.job(entry.id)?.state == JobState.Typing
+    val glass = screen != null && entry != null && now.state(entry.id) == JobState.Typing
     val scroll = rememberScrollState()
 
     BoxWithConstraints(Modifier.fillMaxSize().background(look.paper)) {
@@ -146,9 +145,10 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit) {
                 if (screen != null && !glass) SmallGlass(screen) { onGo(Page.Glass) }
             }
         }
+        val written = entry?.let(phone::words).orEmpty()
         val rows: @Composable ColumnScope.() -> Unit = {
-            if (entry == null) OpenForm(form, fields, onGo)
-            else for (f in fields) entry.values[f.key]?.takeIf { it.isNotEmpty() }?.let { value ->
+            if (entry == null) OpenForm(form, if (phone.draft.isBare) fields.filter { it.key in phone.draft.values } else fields, onGo)
+            else for (f in fields) written[f.key]?.takeIf { it.isNotEmpty() }?.let { value ->
                 SentRow(f, form, value, now.phases(entry.id)[f.key], if (lit == f.key) now.typed.orEmpty() else null, writtenAs(now, entry, f.key))
             }
         }
@@ -302,7 +302,7 @@ private fun InputRow(
             problem != null -> Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
                 Say(problem, Type.label.copy(fontWeight = Type.button.fontWeight), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop)
                 if (letter != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    twinOf(letter.letter)?.let { twin -> SecondButton(words.t(R.string.buttonUse, twin), Modifier.defaultMinSize(minHeight = 48.dp)) { onChange(replaceAt(value, letter.at, twin)) } }
+                    twinOf(letter.letter, f, form.text)?.let { twin -> SecondButton(words.t(R.string.buttonUse, twin), Modifier.defaultMinSize(minHeight = 48.dp)) { onChange(replaceAt(value, letter.at, twin)) } }
                     SecondButton(words.t(R.string.buttonOmit), Modifier.defaultMinSize(minHeight = 48.dp)) { onChange(replaceAt(value, letter.at, "")) }
                 }
             }
@@ -346,7 +346,8 @@ fun TextBox(
     val look = LocalLook.current
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
-    val state = rememberTextFieldState(value)
+    // Not rememberTextFieldState: Android would keep the text, and with it what the shop put there.
+    val state = remember { TextFieldState(value) }
     BothWays(state, value, onChange)
     val fixed by rememberUpdatedState(fix)
     val line by animateColorAsState(if (wrong) look.stop else if (focused) look.action else look.fieldLine, label = "line")
@@ -415,7 +416,7 @@ private fun OldWay(says: String, text: String) = Column(Modifier.padding(bottom 
 
 /** How the old program wrote a box, when that is more than capitals. From the receipt, or else not at all. */
 private fun writtenAs(now: Now, entry: Mine, key: String): String? =
-    now.job(entry.id)?.receipt?.fields?.find { it.key == key }?.shown?.trim()?.takeIf { it.isNotEmpty() && it != entry.values[key]?.uppercase(java.util.Locale.ROOT) }
+    now.receipt(entry.id)?.fields?.find { it.key == key }?.shown?.trim()?.takeIf { it.isNotEmpty() && it != entry.values[key]?.uppercase(java.util.Locale.ROOT) }
 
 /** One box after Save: closed, being typed in 1994, or typed. typed is set while the machine is in it. */
 @Composable

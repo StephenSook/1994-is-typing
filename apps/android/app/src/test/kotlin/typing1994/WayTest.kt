@@ -74,6 +74,10 @@ class WayTest {
         tap(R.string.buttonSave)
         says(Say.Saved)
         rule.onNodeWithText("Saved").assertIsDisplayed()
+        // Nobody writes the notice again when it changes, so Saved stands there with its time also while the line is open (rule 12).
+        fun notice() = LiveUpdate.note(rule.activity, parts, typing1994.logic.LockCard(now.mine.first().id, typing1994.contract.JobState.Saved, 0), now).extras.run { "${getString("android.title")}, ${getString("android.text")}" }
+        assertEquals("the control: no time on the screen of the app", null, now.said(now.mine.first().id).before)
+        assertTrue(notice(), Regex("Saved, \\d{1,2}:\\d\\d.*").matches(notice()))
         val job = shop.jobs().single()
         assertEquals("saved", job.getValue("state").jsonPrimitive.content)
         assertEquals(mapOf("name" to "ZEBULON QUARTERMAIN", "address" to "", "city" to "", "postcode" to "13010000", "state" to "SP", "phone" to "00195550101", "rg" to "", "cic" to "", "birthday" to "", "group" to "N"), job.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content })
@@ -83,6 +87,7 @@ class WayTest {
         tap(R.string.buttonUndo)
         rule.until("two jobs") { shop.jobs().size == 2 && shop.jobs().first().getValue("state").jsonPrimitive.content == "undone" }
         rule.until("it says so") { rule.onAllNodesWithTextCount(word(R.string.undone)) == 1 }
+        assertTrue(notice(), Regex("${word(R.string.undone)}, \\d{1,2}:\\d\\d.*").matches(notice()))
         assertEquals("nothing says Saved after an undo", 0, rule.onAllNodesWithTextCount(word(R.string.saved)))
     }
 
@@ -122,8 +127,10 @@ class WayTest {
     @Test fun `an entry of an older app without such a box comes back into the form on Try again`() {
         open()
         val old = typing1994.logic.Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a09", typing1994.contract.JobKind.Add, "customer", 1, mapOf("name" to WHO), mapOf("name" to "ZEBULON QUARTERMAIN"), shopId = now.shopId)
-        typing1994.logic.Session(parts.db, shop.safe, System::currentTimeMillis, parts.db::store) { "x" }.remember(old)
-        rule.runOnUiThread { parts.line.look(); parts.phone.show(old.id); parts.phone.tryAgain(old) }
+        typing1994.logic.Session(parts.db, shop.safe, System::currentTimeMillis, parts.db::store, { "x" }, parts.form).remember(old)
+        rule.until("the first picture") { now.page?.needSnapshot == false }
+        // The line reads its list again with every word that it writes, and this entry came past it.
+        rule.runOnUiThread { parts.line.note(old, "seen"); parts.line.look(); parts.phone.show(old.id); parts.phone.tryAgain(old) }
         rule.until("the shop does not know it, ${parts.phone.trouble} ${shop.asked()}") { parts.phone.ask.key != null }
         assertNull(parts.phone.shown)
         assertEquals("postcode", parts.phone.ask.key)
@@ -193,9 +200,9 @@ class WayTest {
         tap(R.string.buttonDelete)
         rule.until("empty") { !onPhone(WHO) && now.mine.isEmpty() }
         // The words are gone first. The shop and the lock screen come a moment after them, and on a slow computer that moment is long.
-        rule.until("the shop was told") { shop.asked().any { it.endsWith("/end_guest_session") } }
+        rule.until("the shop was told") { shop.asked().any { it.endsWith("/end_guest_shop") } }
         rule.until("nothing on the lock screen") { shade.activeNotifications.isEmpty() }
-        assertEquals("told once", 1, shop.asked().count { it.endsWith("/end_guest_session") })
+        assertEquals("told once", 1, shop.asked().count { it.endsWith("/end_guest_shop") })
         assertTrue(shop.jobs().isEmpty())
     }
 
@@ -243,7 +250,7 @@ class WayTest {
         for (table in listOf("line", "failed", "used", "kept")) assertEquals(table, 0, rows(table))
         for (words in listOf(WHO, old, shopId, credential)) assertFalse(words, onPhone(words))
         assertNull("the key in the safe", shop.safe.key)
-        now.run { assertTrue(answers.isEmpty() && failed.isEmpty() && page == null && unanswered == 0 && stake == Stake() && shopName == null) }
+        now.run { assertTrue(entries.isEmpty() && failed.isEmpty() && page == null && unanswered == 0 && stake == Stake() && shopName == null) }
         parts.phone.let { assertTrue(it.draft.isEmpty && it.shown == null && it.unused == null) }
         assertEquals(0, shade.activeNotifications.size)
         assertNull("the service of the lock screen", shadowOf(app).nextStartedService.takeIf { parts.following })
@@ -317,7 +324,7 @@ class WayTest {
         }
         java.net.Socket("127.0.0.1", far.localPort).use {
             val reply = kotlinx.coroutines.runBlocking { Net(parts.scope).call("GET", "http://127.0.0.1:${far.localPort}/$mine", emptyMap(), null) }
-            assertTrue(reply.body.length > typing1994.logic.LONGEST_ANSWER)
+            assertTrue(reply.body.length > typing1994.contract.LONGEST_ANSWER)
         }
         assertTrue("it hung up", hungUp.await(5, java.util.concurrent.TimeUnit.SECONDS))
         far.close()
@@ -342,7 +349,7 @@ class WayTest {
         open()
         val seen = typing1994.contract.RecordRow(41, parts.form.id, "7", 3, "a".repeat(64), mapOf("name" to "OLD NAME", "city" to "CAMPINAS"), "c".repeat(64))
         rule.runOnUiThread {
-            parts.phone.open(Found(seen, now.shopId!!, 1)); parts.phone.change("name", WHO)
+            parts.phone.open(Found(seen, now.shopId!!, now.turn, now.rights)); parts.phone.change("name", WHO)
             shop.set("""{"net":"refuse"}""")
             assertTrue(parts.phone.save(Words(rule.activity).reader))
             val entry = now.mine.single { it.id == parts.phone.shown }

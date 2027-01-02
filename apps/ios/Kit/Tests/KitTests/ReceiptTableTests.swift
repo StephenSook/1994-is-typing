@@ -7,7 +7,7 @@ import Testing
 struct ReceiptCase: Decodable, Sendable, CustomTestStringConvertible {
   struct Undo: Decodable, Sendable { var targetJobId: String, goneRowKey: String }
   struct Sent: Decodable, Sendable { var kind: JobKind, values: Vals, row: Job.Row?, undo: Undo?, restore: Int? }
-  var name: String, sent: Sent?, hiddenFor: [String: [Role]]?, job: JobInSnapshot, headRev: Int, saved: Bool, why: String
+  var name: String, sent: Sent?, hiddenFor: [String: [Role]]?, formWithout: [String]?, contract: String?, job: JobInSnapshot, headRev: Int, saved: Bool, why: String
   var testDescription: String { name }
 
   static let file = Recorded.repo.appending(path: "packages/contract/stories/receipts.json")
@@ -16,7 +16,7 @@ struct ReceiptCase: Decodable, Sendable, CustomTestStringConvertible {
 
 @MainActor @Suite struct ReceiptTableTests {
   /// A file with fewer cases than it had is not a file that we agree with.
-  private let cases = 149
+  private let cases = 174
 
   @Test func no_case_is_lost_and_none_says_something_that_this_runner_does_not_know() throws {
     #expect(ReceiptCase.all.count >= cases)
@@ -24,18 +24,35 @@ struct ReceiptCase: Decodable, Sendable, CustomTestStringConvertible {
     for saved in [true, false] { #expect(ReceiptCase.all.filter { $0.saved == saved }.count > 15) }
     guard case .list(let raw) = try JSONDecoder().decode(JSON.self, from: Data(contentsOf: ReceiptCase.file)) else { Issue.record("no list"); return }
     for case .object(let one) in raw {
-      #expect(Set(one.keys).subtracting(["hiddenFor"]) == ["name", "sent", "job", "headRev", "saved", "why"])
+      #expect(Set(one.keys).subtracting(["hiddenFor", "formWithout", "contract"]) == ["name", "sent", "job", "headRev", "saved", "why"])
       if case .object(let sent)? = one["sent"] { #expect(Set(sent.keys).isSubset(of: ["kind", "values", "row", "undo", "restore"])) } else { #expect(one["sent"] == .null) }
     }
+  }
+
+  /// The machine finds the number of a new customer by itself. The receipt never says that this phone sent it.
+  @Test func only_boxes_that_were_sent_count_as_sent_and_all_that_match_are_counted() throws {
+    func receipt(_ name: String) throws -> (Entry, ReceiptView) {
+      let one = try #require(ReceiptCase.all.first { $0.name == name })
+      let sent = try #require(one.sent)
+      return (Entry(id: one.job.id, kind: sent.kind, formId: "customer", formVersion: 1, values: sent.values, send: sent.values, at: Date()), try #require(one.job.receipt))
+    }
+    let (entry, filled) = try receipt("a new customer")
+    #expect(filled.fields.filter { !entry.sent($0.key) }.map(\.key) == ["code", "group"] && filled.fields.count == 11)
+    #expect(ReceiptChecks(filled).right == 11)
+    var wrong = filled
+    // One that is wrong in the file, one that is wrong on the screen, and one that the screen cannot show.
+    wrong.fields[0].found = "ANN"
+    wrong.fields[1].shown = "RUA"
+    (wrong.fields[2].shown, wrong.fields[2].notSeenOnScreen) = (nil, true)
+    #expect(ReceiptChecks(wrong).right == 9)
   }
 
   @Test(arguments: ReceiptCase.all) func the_form_the_list_the_lock_screen_and_what_is_kept_say_the_same(_ one: ReceiptCase) async throws {
     let world = try World(), id = one.job.id
     var form = Form.sccvCustomer
-    // The contract refuses the receipt of another job or kind, and a box that is there twice, so no message brings them here. The rule does not
-    // take them for evidence either.
+    // What the contract refuses comes here in no message. The rule does not take it for evidence either.
+    #expect(((try? one.job.check()) == nil) == (one.contract == "refuses"))
     let foreign = one.job.receipt.map { $0.jobId != id || $0.kind != one.job.kind || Set($0.fields.map(\.key)).count != $0.fields.count } ?? false
-    #expect(((try? one.job.check()) == nil) == foreign)
     try await world.station.openGuestShop()
     let entry = one.sent.map { sent in
       var entry = Entry(id: id, kind: sent.kind, formId: form.id, formVersion: form.version, values: sent.values, send: sent.values, at: world.timers.now)
@@ -43,12 +60,13 @@ struct ReceiptCase: Decodable, Sendable, CustomTestStringConvertible {
       (entry.over, entry.goneRow) = (sent.undo?.targetJobId ?? sent.restore.map(String.init), sent.undo?.goneRowKey)
       return entry
     }
-    // The app has its form built in, and that one hides nothing. So a form that hides something is asked where the rule is. And where nothing was
-    // sent, this phone shows the entry of another device.
+    // The app has its form built in, and that one hides nothing. So another form is asked where the rule is. And where nothing was sent, this
+    // phone shows the entry of another device.
+    form.fields.removeAll { one.formWithout?.contains($0.key) == true }
     for i in form.fields.indices { if let roles = one.hiddenFor?[form.fields[i].key] { form.fields[i].hiddenFor = roles } }
-    #expect((one.job.state == .saved && one.job.proof(for: entry, head: one.headRev, form: form) == .good) == one.saved, "the rule: \(one.why)")
-    guard let entry, one.hiddenFor == nil else { return }
-    if foreign { #expect(one.job.proof(for: entry, head: one.headRev) == (one.job.receipt.map { $0.jobId != id || $0.kind != one.job.kind } == true ? .open : .bad)) }
+    #expect((one.job.state == .saved && one.job.proof(for: entry, form: form) == .good) == one.saved, "the rule: \(one.why)")
+    guard let entry, one.hiddenFor == nil, one.formWithout == nil else { return }
+    if foreign { #expect(one.job.proof(for: entry) == (one.job.receipt.map { $0.jobId != id || $0.kind != one.job.kind } == true ? .open : .bad)) }
     try await world.station.storage.remember(entry, life: 0)
     try world.restart()
     await world.station.begin()
@@ -56,15 +74,13 @@ struct ReceiptCase: Decodable, Sendable, CustomTestStringConvertible {
     world.say(.snapshot(.init(headRev: one.headRev, eventNo: 100, power: .on, paused: false, jobs: [])), 1)
     world.jobs[id] = one.job
     // An answer about something else does not come through the door of the database. The machine can still say it.
-    do { try await world.station.read(id) } catch Unclear.answer { world.say(.job(.init(headRev: one.headRev, job: one.job)), 2) }
+    do { try await world.station.read(id) } catch is Unclear { world.say(.job(.init(headRev: one.headRev, job: one.job)), 2) }
     #expect((world.station.said(id).status.name == .saved) == one.saved, "the form: \(one.why)")
     #expect((world.station.job(id)?.state == .saved) == one.saved, "the list: \(one.why)")
     #expect(world.news.contains { $0.state == .saved } == one.saved, "the lock screen: \(one.why)")
-    // What is kept is shown with its time, so there a book that this phone has not seen yet is no reason.
-    let kept = one.saved || one.job.state == .saved && one.job.receipt!.rev > one.headRev
-    #expect((world.station.mine.first?.last?.state == .saved) == kept, "what is kept: \(one.why)")
-    await until { (try? await world.station.storage.mine().first?.last) != nil }
-    #expect((try await world.station.storage.mine().first?.last?.state == .saved) == kept, "the disk: \(one.why)")
+    #expect((world.station.mine.first?.last?.state == .saved) == one.saved, "what is kept: \(one.why)")
+    await until { (try? await world.station.storage.mine().first?.facts) == world.station.mine.first?.facts }
+    #expect((try await world.station.storage.mine().first?.last?.state == .saved) == one.saved, "the disk: \(one.why)")
   }
 }
 
@@ -96,7 +112,8 @@ struct AnswerCase: Decodable, Sendable, CustomTestStringConvertible {
 /// The shared table of previews: what does an answer of preview_undo say? See packages/contract/stories/README.md.
 struct PreviewCase: Decodable, Sendable, CustomTestStringConvertible {
   struct Asked: Decodable, Sendable { var target_job_id: String, expected_head: Int }
-  var name: String, asked: Asked, answer: JSON, gives: String, why: String
+  struct Add: Decodable, Sendable { var file: String, changedRowKey: String, fields: [ReceiptView.Line]? }
+  var name: String, program: String?, asked: Asked, of: Add, answer: JSON, gives: String, why: String
   var testDescription: String { name }
 
   private static let file = try! JSONDecoder().decode([JSON].self, from: Data(contentsOf: Recorded.repo.appending(path: "packages/contract/stories/previews.json")))
@@ -107,7 +124,7 @@ struct PreviewCase: Decodable, Sendable, CustomTestStringConvertible {
 
 @MainActor @Suite struct PreviewTableTests {
   @Test func no_case_is_lost() {
-    #expect(PreviewCase.count >= 20 && PreviewCase.all.count >= 9)
+    #expect(PreviewCase.count >= 31 && PreviewCase.all.count >= 20)
     #expect(Set(PreviewCase.all.map(\.gives)) == ["making", "preview", "unclear"])
   }
   @Test(arguments: PreviewCase.all) func the_answer_says_what_stands_in_the_table(_ one: PreviewCase) async throws {
@@ -115,7 +132,11 @@ struct PreviewCase: Decodable, Sendable, CustomTestStringConvertible {
     let addresses = try #require(Addresses(url: "https://db.invalid", key: "publishable", gate: "https://gate.invalid"))
     let client = Backend(addresses, session: DoorRequest(shopId: shop, guestCredential: shop), send: { _ in (body, 200) })
     let said: String
-    do { said = try await client.previewUndo(one.asked.target_job_id, head: one.asked.expected_head) == nil ? "making" : "preview" } catch { said = "unclear" }
+    // The saved add, as its receipt names it, and the form of its program.
+    let form = try one.program.map { try Contract.read(Form.self, from: Data(contentsOf: Recorded.repo.appending(path: "programs/\($0)/form.json"))) } ?? .sccvCustomer
+    var add = try #require(Recorded.event("job-saved").job.job.receipt)
+    (add.file, add.changedRowKey, add.fields) = (one.of.file, one.of.changedRowKey, one.of.fields ?? add.fields)
+    do { said = try await client.previewUndo(one.asked.target_job_id, head: one.asked.expected_head).map { $0.takes(add, form) ? "preview" : "unclear" } ?? "making" } catch { said = "unclear" }
     #expect(said == one.gives, "\(one.why)")
   }
 }

@@ -1,3 +1,4 @@
+import ImageIO
 import XCTest
 
 extension XCUIElement {
@@ -25,9 +26,9 @@ extension XCUIElement {
     server.stop()
   }
 
-  func launch(server on: Bool = true, fresh: Bool = true, language: String? = nil, size: String? = nil) {
+  func launch(server on: Bool = true, fresh: Bool = true, language: String? = nil, size: String? = nil, more: [String: String] = [:]) {
     let language = language ?? self.language
-    app.launchEnvironment = (on ? ["TEST_SERVER": server.url] : [:]).merging(fresh ? ["TEST_FRESH": "1"] : [:]) { $1 }.merging(["TEST_SITE": "https://1994.example"]) { $1 }
+    app.launchEnvironment = (on ? ["TEST_SERVER": server.url] : [:]).merging(fresh ? ["TEST_FRESH": "1"] : [:]) { $1 }.merging(["TEST_SITE": "https://1994.example"]) { $1 }.merging(more) { $1 }
     app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", ["he": "he_IL", "de": "de_DE"][language] ?? "en_GB"]
     if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
     // After the simulator starts, the system can wake the app by itself for old transfers, and then the first launch shows that copy without these settings.
@@ -62,7 +63,13 @@ extension XCUIElement {
   }
   func fill(_ key: String, _ text: String) {
     let box = see("box-" + key)
+    write(box, text)
+  }
+  /// The app decides which box is being written in. So the letters wait until it says that it is this one.
+  func write(_ box: XCUIElement, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
     box.tap()
+    let writes = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: box)
+    XCTAssertEqual(XCTWaiter.wait(for: [writes], timeout: 8 * Self.slow), .completed, "the tap did not open the box", file: file, line: line)
     box.typeText(text)
   }
 }
@@ -137,12 +144,20 @@ final class MainPath: ShopCase {
     app.buttons["Open your own shop"].tap()
     fill("name", "Maria")
     let cover = app.descendants(matching: .any)["cover"].firstMatch, system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    // The page of iOS that is pulled down over the app. A pull can get lost, and then the app is still the active one and rightly has no cover.
+    let over = system.descendants(matching: .any)["lockscreen-date-view"].firstMatch
+    func drag(_ x: Double, _ from: Double, _ to: Double) {
+      system.coordinate(withNormalizedOffset: CGVector(dx: x, dy: from)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: x, dy: to)))
+    }
     XCTAssertFalse(cover.exists)
+    XCTAssertFalse(over.exists, "the control")
     for page in ["", "settings"] {
       if !page.isEmpty { see(page).tap() }
-      system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9)))
+      for _ in 0..<3 where !over.exists { drag(0.2, 0, 0.9); _ = over.comes(4) }
+      XCTAssertTrue(over.exists, "iOS did not open its page")
       XCTAssertTrue(cover.comes(4), "not covered over: \(page)")
-      system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+      for _ in 0..<3 where over.exists { drag(0.5, 0.99, 0.1); _ = over.waitForNonExistence(timeout: 4 * Self.slow) }
+      XCTAssertFalse(over.exists, "iOS did not close its page")
       XCTAssertTrue(cover.waitForNonExistence(timeout: 4 * Self.slow))
     }
     app.buttons["Close"].firstMatch.tap()
@@ -152,6 +167,157 @@ final class MainPath: ShopCase {
     Thread.sleep(forTimeInterval: 1)
     shot("last-apps")
   }
+
+  /// The very pictures that iOS keeps of the app and shows among the last apps, for light and for dark. This is why there is a cover.
+  func test_the_picture_that_iOS_keeps_holds_only_the_cover() throws {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    fill("name", "Maria")
+    let left = Date()
+    XCUIDevice.shared.press(.home)
+    var kept: [URL] = []
+    for _ in 0..<Int(40 * Self.slow) where kept.count < 2 {
+      Thread.sleep(forTimeInterval: 0.25)
+      kept = pictures(since: left)
+    }
+    XCTAssertGreaterThanOrEqual(kept.count, 2, "iOS kept no new picture")
+    for file in kept {
+      let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil)), picture = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+      let shown = XCTAttachment(image: UIImage(cgImage: picture))
+      (shown.name, shown.lifetime) = ("kept-by-iOS", .keepAlways)
+      add(shown)
+      let rows = points(picture), wide = 60, plain = rows[0]
+      // The name of the app stands in the middle. Everything above and below it is one colour.
+      let marked = (0..<rows.count / wide).filter { row in rows[row * wide..<(row + 1) * wide].contains { abs(Int($0) - Int(plain)) > 12 } }
+      XCTAssertFalse(marked.isEmpty, "the control: the name of the app is not in the picture")
+      XCTAssertTrue(marked.allSatisfy { (60...70).contains($0) }, "iOS kept more than the cover, in the rows \(marked)")
+    }
+  }
+  /// Only a simulator lets a test see the folders of another app.
+  private func pictures(since left: Date) -> [URL] {
+    let apps = URL.homeDirectory.deletingLastPathComponent(), files = FileManager.default
+    let scenes = ((try? files.contentsOfDirectory(at: apps, includingPropertiesForKeys: nil)) ?? []).map { $0.appending(path: "Library/SplashBoard/Snapshots/sceneID:app.oldtyping.phone-default") }
+    return scenes.flatMap { (try? files.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] }.filter { file in
+      file.pathExtension == "ktx" && ((try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) > left
+    }
+  }
+
+  /// The person comes back, and the disk gives no answer until this test has looked. The cover does not wait for the disk.
+  /// Only what belongs to the app is judged: what happens after iOS told it that it is the active one. How long iOS takes for that is written down and not judged.
+  /// Only pictures of the screen are looked at, because an app that is busy gives no answer about itself.
+  func test_the_cover_is_gone_before_the_app_does_anything_else() {
+    Sign.looked.set()
+    launch(language: "en", more: ["TEST_SLOW_DISK": "1"])
+    app.buttons["Open your own shop"].tap()
+    see("settings").tap()
+    XCTAssertTrue(app.buttons["Close"].firstMatch.comes(4))
+    Thread.sleep(forTimeInterval: 1)
+    let page = look(), system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    XCTAssertTrue(same(look(), page), "the control")
+    server.late = 10
+    let over = system.descendants(matching: .any)["lockscreen-date-view"].firstMatch
+    func drag(_ from: Double, _ to: Double) {
+      system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: from)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: to)))
+    }
+    Sign.away.set(0)
+    for _ in 0..<3 where !over.exists { drag(0, 0.9); _ = over.comes(4) }
+    XCTAssertTrue(over.exists, "iOS did not open its page")
+    func wait(_ seconds: Double, _ until: () -> Bool) {
+      let began = Sign.now
+      while !until(), since(began) < seconds { Thread.sleep(forTimeInterval: 0.02) }
+    }
+    // While its page comes down, iOS calls the app active and not active in turn.
+    wait(4 * Self.slow) { Sign.away.time != 0 }
+    XCTAssertNotEqual(Sign.away.time, 0, "the app is still in front")
+    XCTAssertFalse(same(look(), page), "the control")
+    Sign.allCases.forEach { $0.set(0) }
+    var pull = Sign.now
+    // A pull can get lost. Then the page of iOS is still there.
+    for _ in 0..<3 where Sign.active.time == 0 && over.exists {
+      pull = Sign.now
+      drag(0.99, 0.1)
+      wait(4 * Self.slow) { Sign.active.time != 0 }
+    }
+    wait(60) { Sign.held.time != 0 }
+    XCTAssertNotEqual(Sign.held.time, 0, "iOS did not give the app back, or the disk did not hold it up")
+    // 5 seconds are for a slow computer. On a Mac the first picture is already without the cover.
+    let began = Sign.now
+    var now = look()
+    while !same(now, page), since(began) < 5 { now = look() }
+    let looked = Sign.now, (active, uncovered, held) = (Sign.active.time, Sign.uncovered.time, Sign.held.time)
+    shot("came-back")
+    Sign.looked.set()
+    print("iOS said active \(since(pull, active)) s after the pull began, and that is not judged")
+    print("the app had the cover off \(since(active, uncovered)) s later, and the picture \(same(now, page) ? "without" : "still with") it was there \(since(active, looked)) s later")
+    XCTAssertTrue(same(now, page), "the cover waited for the disk")
+    XCTAssertNotEqual(held, 0, "the control: the disk still held up the app when the picture was taken")
+    XCTAssertTrue(active != 0 && uncovered >= active, "the app did not take the cover off")
+    XCTAssertLessThan(since(active, uncovered), 5, "the app did something else before it took the cover off")
+  }
+  /// On a real phone, and only by hand: home and back. It opens nothing else, pulls nothing down and keeps no picture of anything but the app.
+  func test_home_and_back_on_a_real_phone() {
+    Sign.looked.set()
+    launch(language: "en", more: ["TEST_SLOW_DISK": "1"])
+    app.buttons["Open your own shop"].tap()
+    fill("name", "Maria")
+    func wait(_ seconds: Double, _ until: () -> Bool) {
+      let began = Sign.now
+      while !until(), since(began) < seconds { Thread.sleep(forTimeInterval: 0.02) }
+    }
+    see("settings").tap()
+    XCTAssertTrue(app.buttons["Close"].firstMatch.comes(4))
+    Thread.sleep(forTimeInterval: 1)
+    let page = look()
+    XCTAssertTrue(same(look(), page), "the control")
+    server.late = 10
+    for slowDisk in [false, true, false, true, false] {
+      for sign in Sign.allCases where sign != .looked { sign.set(0) }
+      XCUIDevice.shared.press(.home)
+      wait(8) { Sign.away.time != 0 }
+      XCTAssertNotEqual(Sign.away.time, 0, "the app is still in front")
+      Thread.sleep(forTimeInterval: 2)
+      XCTAssertFalse(same(look(), page), "the control: this is not the app")
+      Sign.active.set(0)
+      Sign.uncovered.set(0)
+      if slowDisk { Sign.looked.set(0) }
+      app.activate()
+      wait(10) { Sign.uncovered.time != 0 }
+      let began = Sign.now
+      while !same(look(), page), since(began) < 5 { Thread.sleep(forTimeInterval: 0.02) }
+      let seen = Sign.now, held = Sign.held.time
+      let (active, uncovered) = (Sign.active.time, Sign.uncovered.time)
+      let clean = same(look(), page)
+      Sign.looked.set()
+      print("REALPHONE slow disk \(slowDisk): cover off \(since(active, uncovered)) s after iOS said active, seen without it at \(since(active, seen)) s, held \(held != 0)")
+      XCTAssertTrue(clean, "the cover still stands there")
+      XCTAssertTrue(active != 0 && uncovered >= active, "the app did not take the cover off")
+      XCTAssertLessThan(since(active, uncovered), 5)
+      if slowDisk { XCTAssertNotEqual(held, 0, "the control: the disk did not hold up the app") }
+      Thread.sleep(forTimeInterval: 1)
+    }
+    app.buttons["Close"].firstMatch.tap()
+    XCTAssertEqual(see("box-name").value as? String, "Maria")
+    // The last look at the app is the form with a name in it. The picture that iOS keeps of this moment is read from outside.
+    Sign.away.set(0)
+    XCUIDevice.shared.press(.home)
+    wait(8) { Sign.away.time != 0 }
+    XCTAssertNotEqual(Sign.away.time, 0, "the app is still in front")
+    Thread.sleep(forTimeInterval: 4)
+  }
+  private func since(_ a: UInt64, _ b: UInt64 = Sign.now) -> Double { (Double(b) - Double(a)) / 1e9 }
+  /// The screen without the clock of iOS, in small grey points.
+  private func look() -> [UInt8] { Array(points(XCUIScreen.main.screenshot().image.cgImage!).dropFirst(60 * 12)) }
+  /// 130 rows of 60 points.
+  private func points(_ picture: CGImage) -> [UInt8] {
+    let (wide, high) = (60, 130)
+    var points = [UInt8](repeating: 0, count: wide * high)
+    points.withUnsafeMutableBytes { room in
+      let paper = CGContext(data: room.baseAddress, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: wide, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+      paper.draw(picture, in: CGRect(x: 0, y: 0, width: wide, height: high))
+    }
+    return points
+  }
+  private func same(_ a: [UInt8], _ b: [UInt8]) -> Bool { zip(a, b).filter { abs(Int($0) - Int($1)) > 12 }.count * 100 < a.count }
 
   func test_without_an_address_it_says_so_and_keeps_the_entry() {
     launch(server: false, language: "en")
@@ -164,22 +330,21 @@ final class MainPath: ShopCase {
     app.terminate()
     launch(server: false, fresh: false, language: "en")
     app.buttons["More"].firstMatch.tap()
-    app.buttons["My last entries"].tap()
+    app.buttons["My last entries"].firstMatch.tap()
     XCTAssertTrue(app.staticTexts["1 waiting on this phone"].comes(8))
   }
 
-  func test_find_a_record_change_one_box_and_undo() {
+  func test_find_a_record_and_change_one_box() {
     server.records = [["formId": "customer", "key": "23", "rowVersion": 1, "hash": String(repeating: "a", count: 64), "copy": String(repeating: "b", count: 64), "rev": 8,
                        "values": ["name": "SAMPLE, MARIA", "city": "RECIFE", "phone": "00815550103"]]]
     launch(language: "en")
     app.buttons["Open your own shop"].tap()
     _ = see("old-screen")
     app.buttons["More"].firstMatch.tap()
-    app.buttons["Find a record"].tap()
+    app.buttons["Find a record"].firstMatch.tap()
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.comes(5))
-    field.tap()
-    field.typeText("maria")
+    write(field, "maria")
     let row = app.buttons.containing(NSPredicate(format: "label CONTAINS 'SAMPLE, MARIA'")).firstMatch
     XCTAssertTrue(row.comes(5))
     shot("find")
@@ -193,11 +358,89 @@ final class MainPath: ShopCase {
     XCTAssertEqual(job?["kind"] as? String, "edit")
     server.job("saved", version: 4)
     _ = see("answer-saved")
+    XCTAssertTrue(app.buttons["another"].firstMatch.comes(5))
+    XCTAssertFalse(app.buttons["Undo"].exists, "a change cannot be taken back")
+  }
+
+  func test_keep_mine_shows_both_first() {
+    func row(_ city: String, _ version: Int) -> [String: Any] {
+      ["formId": "customer", "key": "23", "rowVersion": version, "hash": String(repeating: "\(version)", count: 64), "copy": String(repeating: "b", count: 64), "rev": 8,
+       "values": ["name": "SAMPLE, MARIA", "city": city, "phone": "00815550103"]]
+    }
+    server.records = [row("RECIFE", 1)]
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    app.buttons["More"].firstMatch.tap()
+    app.buttons["Find a record"].firstMatch.tap()
+    let field = app.searchFields.firstMatch
+    XCTAssertTrue(field.comes(5))
+    write(field, "maria")
+    let found = app.buttons.containing(NSPredicate(format: "label CONTAINS 'SAMPLE, MARIA'")).firstMatch
+    XCTAssertTrue(found.comes(5))
+    found.tap()
+    fill("address", "Rua Nova 1")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    server.records = [row("NATAL", 2)]
+    server.job("conflict", version: 3)
+    let mine = app.buttons["Keep mine"].firstMatch
+    XCTAssertTrue(mine.comes(8))
+    mine.tap()
+    XCTAssertTrue(see("both-city").label.contains("NATAL"))
+    XCTAssertFalse(server.calls.contains { $0.path == "keep_mine" }, "the first tap sends nothing")
+    shot("both")
+    XCTAssertGreaterThanOrEqual(mine.frame.height, 44)
+    mine.tap()
+    _ = see("answer-waiting")
+    XCTAssertEqual(server.calls.last { $0.path == "keep_mine" }?.body["seen_hash"] as? String, String(repeating: "2", count: 64))
+  }
+
+  /// An entry that is saved, with its answer on the screen.
+  private func saved() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    customer("Sample Maria")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    server.job("saved", version: 4)
+    _ = see("answer-saved")
+  }
+  private var questions: Int { server.calls.count { $0.path == "preview_undo" } }
+  func test_an_entry_is_taken_back_after_a_moment() {
+    saved()
     app.buttons["Undo"].tap()
-    XCTAssertTrue(app.staticTexts["Undo this entry?"].comes(5))
+    XCTAssertTrue(app.staticTexts["This takes a moment."].comes(5))
+    XCTAssertTrue(app.staticTexts["Undo this entry?"].comes(10))
+    XCTAssertFalse(app.staticTexts["This takes a moment."].exists)
+    XCTAssertGreaterThanOrEqual(questions, 2)
     app.buttons["Undo"].tap()
     _ = see("answer-waiting")
     XCTAssertTrue(server.calls.contains { $0.path == "request_undo" })
+  }
+  func test_keep_it_while_the_phone_waits() {
+    server.slowUndo = true
+    saved()
+    app.buttons["Undo"].tap()
+    XCTAssertTrue(app.staticTexts["This takes a moment."].comes(5))
+    let keep = app.buttons["Keep it"].firstMatch
+    XCTAssertGreaterThanOrEqual(keep.frame.height, 44)
+    shot("undo-moment")
+    keep.tap()
+    XCTAssertTrue(app.buttons["Undo"].comes(5))
+    XCTAssertFalse(app.staticTexts["This takes a moment."].exists)
+    let before = questions
+    Thread.sleep(forTimeInterval: 5)
+    XCTAssertEqual(questions, before, "nobody waits any more")
+    XCTAssertFalse(server.calls.contains { $0.path == "request_undo" })
+    // A refusal is said, and the entry stays as it is.
+    server.noUndo = "changed_later"
+    app.buttons["Undo"].tap()
+    XCTAssertTrue(app.staticTexts["This entry cannot be undone."].comes(5))
+    XCTAssertTrue(app.buttons["Undo"].comes(5))
+    XCTAssertFalse(app.staticTexts["Undo this entry?"].exists)
+    shot("undo-refused")
   }
 
   /// Looks into every file that the system keeps for the app, before and after. The app's own memory is looked at by the Kit test of the same name.
@@ -231,14 +474,14 @@ final class MainPath: ShopCase {
     customer("Secondname")
     app.buttons["Save"].firstMatch.tap()
     noAnswer()
-    // It went out once, so the system first asks about its number. The file of that send is named after it.
+    // It went out once and nobody answered. Then the person leaves, and the system waits for the server.
+    let second = try XCTUnwrap((server.lost.last { $0.path == "add_job" }?.body["job"] as? [String: Any])?["id"] as? String, "nothing went out")
     XCUIDevice.shared.press(.home)
-    func sending() -> [String] { homes().flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.appending(path: "Library/Application Support/shop/sending").path)) ?? [] } }
-    for _ in 0..<Int(20 * Self.slow) where sending().isEmpty { Thread.sleep(forTimeInterval: 1) }
-    let second = try XCTUnwrap(sending().first, "nothing was handed to the system")
-    // The control: all of it is there, also the file of the background send.
+    Thread.sleep(forTimeInterval: 14)
+    // The control: all of it is there.
     for mark in ["SECRETNAME", "SECONDNAME", second, device, ContractServer.guest] { XCTAssertFalse(places(mark).isEmpty, mark) }
-    XCTAssertTrue(places(second).contains { $0.contains("/shop/sending/") }, "\(places(second))")
+    // But never the key of the shop. That one is only in the Keychain, also while the system waits to send.
+    XCTAssertEqual(places("guest-of-the-test"), [], "the key of the shop stands in a file")
     server.down = false
     app.activate()
     // The app is really back: the entry that could not go is in the line now.
@@ -275,7 +518,7 @@ final class MainPath: ShopCase {
     shot("delete")
     app.buttons.matching(identifier: "Delete everything").allElementsBoundByIndex.last!.tap()
     XCTAssertTrue(app.buttons["Open your own shop"].comes(8))
-    XCTAssertTrue(server.calls.contains { $0.path == "end_guest_session" })
+    XCTAssertTrue(server.calls.contains { $0.path == "end_guest_shop" })
   }
 
   /// A sticker with an invitation, scanned by somebody who only wanted to fill a box.
@@ -285,8 +528,7 @@ final class MainPath: ShopCase {
     _ = see("old-screen")
     app.buttons["Scan"].tap()
     let code = see("code")
-    code.tap()
-    code.typeText("https://1994.example/join#good-invitation-0123456789\n")
+    write(code, "https://1994.example/join#good-invitation-0123456789\n")
     XCTAssertTrue(app.staticTexts["This is an invitation, not a value for this box."].comes(5))
     shot("scan-invitation")
     app.buttons["close"].tap()
@@ -294,8 +536,7 @@ final class MainPath: ShopCase {
     app.buttons["Settings"].tap()
     app.buttons["Join a shop"].firstMatch.tap()
     let other = see("code")
-    other.tap()
-    other.typeText("https://other.example/join#good-invitation-0123456789\n")
+    write(other, "https://other.example/join#good-invitation-0123456789\n")
     XCTAssertTrue(app.staticTexts["This is not an invitation."].comes(5))
     XCTAssertFalse(app.buttons["join-yes"].exists)
     shot("join-other-site")
@@ -312,8 +553,7 @@ final class MainPath: ShopCase {
       app.buttons["Settings"].tap()
       app.buttons["Join a shop"].firstMatch.tap()
       let code = see("code")
-      code.tap()
-      code.typeText("good-invitation-0123456789\n")
+      write(code, "good-invitation-0123456789\n")
       XCTAssertTrue(app.staticTexts["This phone leaves your own shop."].comes(5))
       XCTAssertTrue(app.staticTexts["From now on, new entries go to the other shop."].exists)
       XCTAssertFalse(server.calls.contains { $0.path == "join_guest_shop" })
@@ -326,14 +566,31 @@ final class MainPath: ShopCase {
     shot("joined")
   }
 
+  /// The line goes and comes back while a person writes. The keyboard stays, and the next letters go into the same box.
+  func test_a_lost_line_does_not_take_the_keyboard_away() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    fill("name", "Mar")
+    let box = see("box-name"), doors = server.calls.filter { $0.path.hasSuffix("door") }.count
+    server.down = true
+    Thread.sleep(forTimeInterval: 3)
+    server.down = false
+    let back = XCTNSPredicateExpectation(predicate: NSPredicate { [server] _, _ in server!.calls.filter { $0.path.hasSuffix("door") }.count > doors }, object: nil)
+    XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 20 * Self.slow), .completed, "the line did not come back")
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertEqual(box.value(forKey: "hasKeyboardFocus") as? Bool, true, "the keyboard went away")
+    app.typeText("ia")
+    XCTAssertEqual(box.value as? String, "Maria")
+  }
+
   func test_a_code_that_fits_several_boxes_asks() {
     launch(language: "en")
     app.buttons["Open your own shop"].tap()
     _ = see("old-screen")
     app.buttons["Scan"].tap()
     let code = see("code")
-    code.tap()
-    code.typeText("7891000100103")
+    write(code, "7891000100103")
     app.buttons["Next field"].firstMatch.tap()
     XCTAssertTrue(app.staticTexts["Which box is it for?"].comes(5))
     shot("scan-asks")
@@ -344,7 +601,7 @@ final class MainPath: ShopCase {
   /// The line to the server broke. The entry went out, so it does not wait on this phone, and nobody knows yet whether it arrived.
   private func noAnswer() {
     _ = see("answer-unsure")
-    XCTAssertTrue(app.staticTexts["Sent, no answer yet"].exists)
+    XCTAssertTrue(app.staticTexts["Checking whether it arrived"].exists)
   }
 
   /// The person saves without a way to the server and leaves. The system sends it when the server is back, while the app sleeps.

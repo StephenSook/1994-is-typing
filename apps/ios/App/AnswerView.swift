@@ -6,33 +6,31 @@ struct AnswerView: View {
   let entry: Entry, station: Station, form: FormModel
   /// Lives in the sheet: this view is made anew when the letters grow, and an open receipt must stay open.
   @Binding var proof: Bool
-  @State private var preview: UndoPreview?
-  @State private var asking = false
 
   var body: some View {
-    let said = station.said(entry.id), saying = Words.say(said, form.program), tone = said.tone, job = station.job(entry.id)
+    let said = station.said(entry.id), saying = Words.say(said, form.program), tone = said.tone
     VStack(alignment: .leading, spacing: 14) {
       if said.status.name == .typing {
         VStack(alignment: .leading, spacing: 10) {
-          Bubble(text: saying.title).padding(.leading, 12)
+          Bubble(text: saying.title, news: station.boxNow?.key).padding(.leading, 12)
           if let more = saying.more { Text(more).font(.subheadline).foregroundStyle(Paint.muted) }
         }
-      } else { fact(said, saying, tone, job) }
+      } else { fact(said, saying, tone) }
       if let trouble = form.trouble { Trouble(trouble: trouble) }
-      if let preview { undo(preview) } else { steps(said, job) }
+      if let theirs = form.theirs { compare(theirs) } else if let preview = form.preview { undo(preview) } else if form.preparing || form.takingBack { moment } else { steps(said) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
     .background { Rectangle().fill(tone.sheet).ignoresSafeArea(edges: .bottom) }
     .overlay(alignment: .top) { if tone == .plain { Rectangle().fill(Paint.line).frame(height: 1) } }
     .accessibilityElement(children: .contain).accessibilityIdentifier("answer-" + said.status.name.rawValue)
-    .onChange(of: entry.id) { preview = nil }
+    .onChange(of: form.preparing) { if form.preparing { AccessibilityNotification.Announcement(Words.moment).post() } }
     .confirmationDialog(Words.twiceAsk, isPresented: Binding(get: { form.mayDouble }, set: { form.mayDouble = $0 }), titleVisibility: .visible) {
       Button(Words.buttonTwice, role: .destructive) { Task { await form.typeTwice(entry.id) } }.accessibilityIdentifier("twice")
     } message: { Text(Words.twiceHint) }
   }
 
-  @ViewBuilder private func fact(_ said: Said, _ saying: Saying, _ tone: Tone, _ job: JobInSnapshot?) -> some View {
+  @ViewBuilder private func fact(_ said: Said, _ saying: Saying, _ tone: Tone) -> some View {
     HStack(alignment: .center, spacing: 14) {
       switch said.status.name {
       case .waiting: if let place = said.status.position, place > 1 { Slips(ahead: place - 1) }
@@ -44,9 +42,15 @@ struct AnswerView: View {
       VStack(alignment: .leading, spacing: 3) {
         Text(saying.title).font(.title2.bold()).foregroundStyle(tone.ink)
         if let more = saying.more { Text(more).font(.subheadline).foregroundStyle(tone == .plain ? Paint.muted : Paint.text) }
-        // Nobody can be asked now. So this is what was known, with its time.
-        if let known = said.known {
-          Text("\(Words.title(known.state, form.program)), \(known.at.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(Paint.muted)
+        if said.status.name == .waiting_on_phone { BatteryLine() }
+        // Nobody can be asked now. So this is what was known, with its time. The line to the old computer speaks for itself.
+        if let known = said.known, [.saved, .undone].contains(said.status.name) {
+          Text(known.at.told()).font(.subheadline).foregroundStyle(Paint.text)
+          Text(station.phone.offline ? Words.offline : Words.why(station, stood: true) ?? Words.refreshing).font(.subheadline).foregroundStyle(Paint.muted).accessibilityIdentifier("line")
+        } else if station.phone.offline, [.saved, .undone].contains(said.status.name) {
+          Text(Words.offline).font(.subheadline).foregroundStyle(Paint.muted).accessibilityIdentifier("line")
+        } else if let known = said.known {
+          Text("\(Words.title(known, form.program)), \(known.at.told())").font(.subheadline).foregroundStyle(Paint.muted)
         }
       }
       .fixedSize(horizontal: false, vertical: true)
@@ -54,11 +58,11 @@ struct AnswerView: View {
     .accessibilityElement(children: .combine)
     if said.status.name == .checking { Reading() }
     // The old program's own words, as it said them. A code of ours is not for the person.
-    if said.status.name == .refused, let reason = job?.reason, reason.wholeMatch(of: /[a-z0-9_]+/) == nil {
+    if said.status.name == .refused, let reason = station.reason(entry.id), reason.wholeMatch(of: /[a-z0-9_]+/) == nil {
       PixelText(reason, Paint.oldWhite, size: reason.count > 22 ? 8 : 10).padding(.horizontal, 12).padding(.vertical, 9).background(Paint.oldBlack)
         .accessibilityElement(children: .combine)
     }
-    if said.status.name == .saved, job?.receipt != nil {
+    if said.status.name == .saved, let receipt = station.receipt(entry.id), ReceiptChecks(receipt, form.form).tells {
       Button { proof = true } label: { Text(Words.receipt) }.buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("checks").padding(.vertical, -8)
     }
     if entry.noted != nil, said.status.name == .unsure { Text(Words.noted).font(.subheadline).foregroundStyle(Paint.text) }
@@ -67,7 +71,9 @@ struct AnswerView: View {
     Image(systemName: symbol).font(.title.bold()).foregroundStyle(ink ?? tone.ink).accessibilityHidden(true)
   }
 
-  @ViewBuilder private func steps(_ said: Said, _ job: JobInSnapshot?) -> some View {
+  @ViewBuilder private func steps(_ said: Said) -> some View {
+    // The shop did not answer, and the person need not wait for the next time by itself.
+    if said.silent, said.asks, said.status.name != .unsure { main(Words.buttonRetry) { Task { await form.ask() } } }
     switch said.status.name {
     case .typing: EmptyView()
     case .refused: if entry.mayChange { main(Words.buttonChange) { form.changeIt() } } else { main(Words.buttonAnother) { form.another() } }
@@ -77,7 +83,7 @@ struct AnswerView: View {
       if entry.mayChange, entry.kind == .add || station.link != .ended { second(Words.buttonChange) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
     case .set_aside: if entry.mayChange { main(Words.buttonRetry) { Task { await form.tryAgain() } } } else { main(Words.buttonAnother) { form.another() } }
     case .conflict where entry.row == nil: main(Words.buttonAnother) { form.another() }
-    case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine() } }), mainLast: true)
+    case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.askMine() } }), mainLast: true)
     case .unsure where station.link == .ended:
       main(Words.openShop) { Task { await form.openShop() } }
       if entry.kind == .add { second(Words.buttonNewShop) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
@@ -89,36 +95,52 @@ struct AnswerView: View {
       else { main(Words.buttonAnother) { form.another() } }
     case .saved:
       main(Words.buttonAnother) { form.another() }
-      if entry.kind == .add || entry.kind == .edit {
-        Button(Words.buttonUndo) {
-          asking = true
-          Task {
-            await form.run { preview = try await station.previewUndo(entry.id) }
-            asking = false
-          }
-        }
-        .buttonStyle(QuietButton()).disabled(asking).padding(.vertical, -6)
-      }
+      if form.mayUndo { Button(Words.buttonUndo) { Task { await form.askUndo() } }.buttonStyle(QuietButton()).padding(.vertical, -6) }
     case .undone, .read_back: main(Words.buttonAnother) { form.another() }
     default: second(Words.buttonAnother) { form.another() }
     }
   }
   private func note(_ noted: Entry.Noted) { Task { await form.note(noted) } }
 
+  /// A machine finds out what would go. The person can say no at once, and no more after the yes went out.
+  @ViewBuilder private var moment: some View {
+    Text(Words.moment).font(.headline).foregroundStyle(Paint.text).accessibilityIdentifier("moment")
+    if form.preparing { second(Words.buttonKeep) { form.keepIt() } }
+  }
+
+  /// What the other person wrote beside what this one wrote. Only then can the person say that theirs counts.
+  @ViewBuilder private func compare(_ theirs: RecordRow) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      ForEach(form.compared(theirs)) { box in
+        VStack(alignment: .leading, spacing: 2) {
+          Text(Words.label(box.field)).font(.subheadline.weight(.semibold)).foregroundStyle(Paint.text)
+          side(Words.found, box.theirs)
+          if let mine = box.mine { side(Words.yours, mine) }
+        }
+        .accessibilityElement(children: .combine).accessibilityIdentifier("both-" + box.id)
+      }
+    }
+    pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine(over: theirs) } }), mainLast: true)
+  }
+  private func side(_ label: String, _ text: String) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Text(label).foregroundStyle(Paint.muted)
+      Spacer(minLength: 0)
+      Text(text.isEmpty ? "-" : text).foregroundStyle(Paint.text).multilineTextAlignment(.trailing)
+    }
+    .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+  }
+
   /// First what would go, from the shop's own answer. Then the question.
   @ViewBuilder private func undo(_ preview: UndoPreview) -> some View {
     VStack(alignment: .leading, spacing: 6) {
       Text(Words.undoAsk).font(.headline).foregroundStyle(Paint.text)
       ForEach(preview.gone.indices, id: \.self) { i in
-        let row = preview.gone[i]
-        Text((row.after ?? row.before ?? [:]).sorted { $0.key < $1.key }.map(\.value).filter { !$0.isEmpty }.prefix(2).joined(separator: ", ")).font(.subheadline).foregroundStyle(Paint.text)
+        Text(UndoPreview.words(preview.gone[i])).font(.subheadline).foregroundStyle(Paint.text)
       }
       if preview.laterJobs > 0 { Text(Words.undoLater(count: preview.laterJobs)).font(.subheadline).foregroundStyle(Paint.text) }
     }
-    pair((Words.buttonKeep, { self.preview = nil }), (Words.buttonUndo, {
-      self.preview = nil
-      Task { await form.undo(preview) }
-    }), mainLast: false)
+    pair((Words.buttonKeep, { form.keepIt() }), (Words.buttonUndo, { Task { await form.undo(preview) } }), mainLast: false)
   }
 
   private func main(_ label: String, _ run: @escaping () -> Void) -> some View { Button(label, action: run).buttonStyle(MainButton()).accessibilityIdentifier(label == Words.buttonAnother ? "another" : "") }
@@ -131,13 +153,29 @@ struct AnswerView: View {
   }
 }
 
+/// Shown only while the battery is low and nobody charges it. It follows the battery for as long as the answer is open.
+private struct BatteryLine: View {
+  @State private var low: Int?
+  var body: some View {
+    VStack { if let low { Text(Words.battery(count: low)).font(.subheadline.weight(.semibold)).foregroundStyle(Paint.warn) } }
+      .onAppear {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        read()
+      }
+      .onDisappear { UIDevice.current.isBatteryMonitoringEnabled = false }
+      .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in read() }
+      .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in read() }
+  }
+  private func read() { low = Start.shared.shop?.battery() }
+}
+
 /// What stands behind Saved: the checks that the receipt carries, and each box three times.
 struct ProofView: View {
-  let receipt: ReceiptView, form: FormModel
+  let receipt: ReceiptView, entry: Entry, form: FormModel
   @Environment(\.dismiss) private var dismiss
   @Environment(\.dynamicTypeSize) private var letters
   var body: some View {
-    let checks = ReceiptChecks(receipt, form.form)
+    let checks = ReceiptChecks(receipt, form.form), seen = form.seen(receipt), cards = ReceiptChecks(seen, form.form)
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
@@ -146,10 +184,15 @@ struct ProofView: View {
             check(checks.screenRight, Words.checkScreen(shown: checks.shown, total: checks.seen) + (checks.hidden > 0 ? ". " + Words.hidden(count: checks.hidden) : ""))
             check(checks.fileRight, Words.checkFile(found: checks.found, total: checks.total))
           }
-          if let right = checks.rowsRight { check(right, Words.checkRows) } else { Text(Words.uncounted).font(.subheadline).foregroundStyle(Paint.muted) }
-          if receipt.fields.isEmpty, !receipt.hidden.isEmpty || receipt.restricted == true { Text(Words.proofHidden).font(.subheadline).foregroundStyle(Paint.muted) }
-          else if receipt.kind == .add || receipt.kind == .edit { ForEach(receipt.fields, id: \.key) { card($0) } }
+          if let right = checks.rowsRight { check(right, Words.checkRows) } else if checks.typed { Text(Words.uncounted).font(.subheadline).foregroundStyle(Paint.muted) }
+          if checks.typed, cards.total > 0 {
+            Text(Words.boxesMatch(found: cards.right, total: cards.total)).font(.headline).foregroundStyle(Paint.text).padding(.top, 4)
+            ForEach(seen.fields, id: \.key) { card($0) }
+          }
+          if let page = form.site?.proof { Link(Words.howKnow, destination: page).buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("how-know") }
         }
+        // A receipt without boxes is narrow. The paper still goes from side to side.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
       }
       .background(Paint.sheet)
@@ -168,8 +211,9 @@ struct ProofView: View {
   private func card(_ box: ReceiptView.Line) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       Text(form.form.fields.first { $0.key == box.key }.map(Words.label) ?? box.key).font(.headline).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
-      line(Words.sent, box.asked, old: false)
-      line(Words.shown, box.shown, old: true)
+      if entry.sent(box.key) { line(Words.sent, box.asked, old: false) }
+      // What the old screen hides was not seen by anybody. So it says so, and shows no empty line.
+      if box.notSeenOnScreen == true { name(Words.hidden(count: 1)) } else { line(Words.shown, box.shown, old: true) }
       line(Words.found, box.found, old: true)
     }
     .frame(maxWidth: .infinity, alignment: .leading).padding(16)

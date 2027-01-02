@@ -32,6 +32,7 @@
     <string name="cameraOff">Приложението не може да ползва камерата.</string>
     <string name="capitals">%1$s превръща обикновените букви в главни.</string>
     <string name="century">Проверете всичките четири цифри на годината.</string>
+    <string name="checkArrived">Проверяваме дали е пристигнало</string>
     <string name="checkFile">Съвпадат във файла (%1$s/%2$s)</string>
     <string name="checkRows">Броят на редовете съвпада</string>
     <string name="checkScreen">Съвпадат на екрана (%1$s/%2$s)</string>
@@ -68,7 +69,9 @@
     <string name="fieldTax">Данъчен номер</string>
     <string name="find">Намиране на запис</string>
     <string name="findLabel">Име или номер</string>
+    <string name="findLarge">Този запис е твърде голям, за да се покаже тук.</string>
     <string name="findNone">Нищо не е намерено.</string>
+    <string name="findWide">Съвпадат твърде много записи. Напишете повече букви от името.</string>
     <string name="formCustomer">Нов клиент</string>
     <string name="found">Във файла</string>
     <string name="full">Всички компютри са заети.</string>
@@ -77,6 +80,7 @@
     <string name="goesRefused">Отказани от магазина: %1$s. Ще бъдат изтрити.</string>
     <string name="goesUnknown">Изпратени, но без отговор: %1$s. Този телефон ще ги забрави.</string>
     <string name="hidden">Скрити на екрана (%1$s)</string>
+    <string name="howKnow">Откъде знаете?</string>
     <string name="idle">Готово</string>
     <string name="ifLost">Ако телефонът се изгуби, губи се и това.</string>
     <string name="join">Влизане в друг магазин</string>
@@ -87,8 +91,6 @@
     <string name="joinNew">Новите записи отсега нататък отиват в другия магазин.</string>
     <string name="joinedShop">Магазин %1$s, с покана</string>
     <string name="keepDraft">Запази това, което пиша</string>
-    <string name="keyboardLost">Връзката прекъсна. Първо погледнете стария екран.</string>
-    <string name="keyboardNo">Този телефон не може да бъде клавиатура.</string>
     <string name="keyboard_taken">Клавиатурата е заета</string>
     <string name="language">Език</string>
     <string name="lastJobs">Моите последни записи</string>
@@ -105,7 +107,9 @@
     <string name="moment">Това отнема момент.</string>
     <string name="next">Идва вашият ред.</string>
     <string name="no">Не</string>
+    <string name="noAnswer">Старият компютър не отговаря.</string>
     <string name="noChange">Още нищо не е променено.</string>
+    <string name="noDetails">Подробностите вече не могат да се покажат тук.</string>
     <string name="notConnected">Старият компютър още не е свързан.</string>
     <string name="noted">Отбелязано.</string>
     <string name="nothing">Няма нищо за писане.</string>
@@ -128,12 +132,12 @@
     <string name="read_back">Прочетено от екрана</string>
     <string name="receipt">Разписка</string>
     <string name="refreshing">Повторна проверка</string>
-    <string name="refused">Старата програма отказа (⁨The old program said no⁩)</string>
+    <string name="refused">Старата програма отказа ⁨(The old program said no)⁩</string>
     <string name="required">Попълнете поле %1$s.</string>
     <string name="restore">Копието е възстановено.</string>
     <string name="reviewPaste">Проверете всяко поле.</string>
     <string name="safe">Вашият запис е в безопасност.</string>
-    <string name="saved">Записано (⁨Saved⁩)</string>
+    <string name="saved">Записано ⁨(Saved)⁩</string>
     <string name="scan">Сканиране на код</string>
     <string name="scanInvitation">Това е покана, а не стойност за това поле.</string>
     <string name="scanNoInvitation">Това не е покана.</string>
@@ -142,7 +146,6 @@
     <string name="scanWrong">Този номер на рама не излиза. Сканирайте го отново.</string>
     <string name="sendLater">Ще се изпрати при възстановяване на връзката.</string>
     <string name="sent">Телефонът изпрати</string>
-    <string name="sentNoAnswer">Изпратено, още няма отговор</string>
     <string name="setAsideHint">Спряхме да опитваме. Продължава следващият запис.</string>
     <string name="set_aside">Отложено</string>
     <string name="settings">Настройки</string>
@@ -159,13 +162,15 @@
     </plurals>
     <string name="undo">Записът е отменен.</string>
     <string name="undoAsk">Да се отмени ли този запис?</string>
+    <string name="undoCannot">Този запис не може да се отмени.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s по-нов запис се въвежда отново.</item>
         <item quantity="other">%1$s по-нови записа се въвеждат отново.</item>
     </plurals>
+    <string name="undoSlow">Още не е готово. Нищо не е променено.</string>
     <string name="undone">Записът е отменен</string>
     <string name="unsupported">Форматът не се поддържа.</string>
-    <string name="unsure">Няма потвърждение (⁨Could not tell⁩)</string>
+    <string name="unsure">Няма потвърждение ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Погледнете екрана. Там ли е?</string>
     <string name="unused">Неизползван текст</string>
     <string name="waiting">Изчакване</string>
@@ -176,4 +181,5 @@
     <string name="writeNow">Вече можете да пишете.</string>
     <string name="wrote">%1$s написа</string>
     <string name="yes">Да</string>
+    <string name="yours">Ваш</string>
 </resources>

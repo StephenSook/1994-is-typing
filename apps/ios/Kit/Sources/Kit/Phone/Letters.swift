@@ -6,8 +6,13 @@ private let twins: [String: String] = [
   "\u{153}": "oe", "\u{152}": "OE", "\u{131}": "i", "\u{2019}": "'", "\u{2018}": "'", "\u{2013}": "-", "\u{2014}": "-",
 ]
 
-/// A plain letter to offer in place of one that the old program does not have. The person still chooses.
-public func twin(of letter: String) -> String? {
+/// A plain letter to offer in place of one that this box cannot take. The person still chooses. Only one that the box takes: not every old
+/// program takes every plain letter.
+public func twin(of letter: String, in field: Field, _ text: TextRule) -> String? {
+  guard field.kind == .text, let twin = plainTwin(of: letter) else { return nil }
+  return check(field, text, twin).problems.contains { if case .letter = $0 { true } else { false } } ? nil : twin
+}
+private func plainTwin(of letter: String) -> String? {
   if let twin = twins[letter] { return twin }
   let plain = letter.withoutMarks
   return !same(plain, letter) && !plain.isEmpty && plain.utf8.allSatisfy { (0x20...0x7e).contains($0) } ? plain : nil
@@ -86,8 +91,14 @@ private func unmasked(_ shown: String, _ mask: String, fromRight: Bool) -> Strin
 /// The checks behind Saved, from the receipt and nothing else.
 public struct ReceiptChecks: Sendable, Equatable {
   public var shown: Int, seen: Int, hidden: Int, found: Int, total: Int
-  /// nil when the receipt has no count of the rows.
+  /// Boxes that are right in the file, and on the screen where the screen can show them.
+  public var right: Int
+  /// nil when the receipt has no count of the rows, and for everything that is no entry somebody typed: no rule says how many rows an undo takes out.
   public var rowsRight: Bool?
+  /// Somebody typed it. So the rows have a rule, and each box has something to show.
+  public var typed: Bool
+  /// Is there anything to show behind Saved?
+  public var tells: Bool
   public var screenRight: Bool { shown == seen && total > 0 }
   public var fileRight: Bool { found == total && total > 0 }
 
@@ -99,6 +110,9 @@ public struct ReceiptChecks: Sendable, Equatable {
     hidden = receipt.fields.count - visible.count
     found = receipt.fields.count { $0.foundRight(form) }
     total = receipt.fields.count
+    right = receipt.fields.count { $0.proves(form) }
+    typed = receipt.kind == .add || receipt.kind == .edit
+    tells = typed || total > 0
     if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : receipt.kind == .undo ? -1 : 0) }
   }
 }
@@ -129,7 +143,10 @@ extension ReceiptView.Line {
     return asked.map { kind == .edit && same($0, found) } ?? isNumber(found, form)
   }
   /// The whole evidence for one box.
-  func proves(_ form: Form?) -> Bool { foundRight(form) && (notSeenOnScreen == true || shownRight(form)) }
+  /// Where the screen cannot show the box, `shown` may be missing, but it may never say something else.
+  func proves(_ form: Form?) -> Bool { notSeenOnScreen == true ? foundRight(form) && shown == nil : allThree(form) }
+  /// All three values are there and agree. Nothing is excused.
+  func allThree(_ form: Form?) -> Bool { foundRight(form) && shownRight(form) }
 }
 
 extension Form {

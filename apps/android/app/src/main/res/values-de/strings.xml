@@ -32,6 +32,7 @@
     <string name="cameraOff">Diese App darf die Kamera nicht nutzen.</string>
     <string name="capitals">%1$s schreibt die Buchstaben a bis z groß.</string>
     <string name="century">Volle Jahreszahl prüfen.</string>
+    <string name="checkArrived">Wir prüfen, ob es angekommen ist</string>
     <string name="checkFile">In der Datei identisch (%1$s/%2$s)</string>
     <string name="checkRows">Zeilenzahl stimmt</string>
     <string name="checkScreen">Am Bildschirm identisch (%1$s/%2$s)</string>
@@ -68,7 +69,9 @@
     <string name="fieldTax">Steuernummer</string>
     <string name="find">Eintrag suchen</string>
     <string name="findLabel">Name oder Nummer</string>
+    <string name="findLarge">Dieser Datensatz ist zu groß, um ihn hier zu zeigen.</string>
     <string name="findNone">Nichts gefunden.</string>
+    <string name="findWide">Zu viele Datensätze passen. Schreiben Sie mehr vom Namen.</string>
     <string name="formCustomer">Neuer Kunde</string>
     <string name="found">In der Datei</string>
     <string name="full">Alle Rechner sind belegt.</string>
@@ -77,6 +80,7 @@
     <string name="goesRefused">Vom Laden abgelehnt: %1$s. Sie werden gelöscht.</string>
     <string name="goesUnknown">Gesendet, aber ohne Antwort: %1$s. Dieses Handy vergisst sie.</string>
     <string name="hidden">Am Bildschirm verborgen (%1$s)</string>
+    <string name="howKnow">Woher wissen Sie das?</string>
     <string name="idle">Bereit</string>
     <string name="ifLost">Geht das Handy verloren, ist auch das verloren.</string>
     <string name="join">Einem anderen Laden beitreten</string>
@@ -87,8 +91,6 @@
     <string name="joinNew">Neue Einträge gehen ab jetzt an den anderen Laden.</string>
     <string name="joinedShop">Laden %1$s, per Einladung</string>
     <string name="keepDraft">Behalten, was ich schreibe</string>
-    <string name="keyboardLost">Die Verbindung ist abgerissen. Sieh zuerst auf den alten Bildschirm.</string>
-    <string name="keyboardNo">Dieses Telefon kann keine Tastatur sein.</string>
     <string name="keyboard_taken">Tastatur belegt</string>
     <string name="language">Sprache</string>
     <string name="lastJobs">Meine letzten Einträge</string>
@@ -105,7 +107,9 @@
     <string name="moment">Das dauert einen Moment.</string>
     <string name="next">Sie sind als Nächstes dran.</string>
     <string name="no">Nein</string>
+    <string name="noAnswer">Der alte Rechner antwortet nicht.</string>
     <string name="noChange">Noch nichts geändert.</string>
+    <string name="noDetails">Die Einzelheiten können hier nicht mehr gezeigt werden.</string>
     <string name="notConnected">Der alte Rechner ist noch nicht verbunden.</string>
     <string name="noted">Notiert.</string>
     <string name="nothing">Nichts zu tippen.</string>
@@ -128,12 +132,12 @@
     <string name="read_back">Vom Bildschirm abgelesen</string>
     <string name="receipt">Beleg</string>
     <string name="refreshing">Erneute Prüfung</string>
-    <string name="refused">Das alte Programm hat abgelehnt (⁨The old program said no⁩)</string>
+    <string name="refused">Das alte Programm hat abgelehnt ⁨(The old program said no)⁩</string>
     <string name="required">Bitte %1$s ausfüllen.</string>
     <string name="restore">Kopie wiederhergestellt.</string>
     <string name="reviewPaste">Jedes Feld prüfen.</string>
     <string name="safe">Ihr Eintrag ist sicher.</string>
-    <string name="saved">Gespeichert (⁨Saved⁩)</string>
+    <string name="saved">Gespeichert ⁨(Saved)⁩</string>
     <string name="scan">Code scannen</string>
     <string name="scanInvitation">Das ist eine Einladung, kein Wert für dieses Feld.</string>
     <string name="scanNoInvitation">Das ist keine Einladung.</string>
@@ -142,7 +146,6 @@
     <string name="scanWrong">Diese Fahrgestellnummer geht nicht auf. Bitte noch einmal scannen.</string>
     <string name="sendLater">Versand bei erneuter Verbindung.</string>
     <string name="sent">Vom Handy gesendet</string>
-    <string name="sentNoAnswer">Gesendet, noch keine Antwort</string>
     <string name="setAsideHint">Wir haben aufgehört. Der nächste Eintrag ist dran.</string>
     <string name="set_aside">Zurückgestellt</string>
     <string name="settings">Einstellungen</string>
@@ -159,13 +162,15 @@
     </plurals>
     <string name="undo">Eintrag rückgängig gemacht.</string>
     <string name="undoAsk">Diesen Eintrag rückgängig machen?</string>
+    <string name="undoCannot">Dieser Eintrag kann nicht rückgängig gemacht werden.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s neuerer Eintrag wird erneut getippt.</item>
         <item quantity="other">%1$s neuere Einträge werden erneut getippt.</item>
     </plurals>
+    <string name="undoSlow">Noch nicht fertig. Es wurde nichts geändert.</string>
     <string name="undone">Eintrag rückgängig gemacht</string>
     <string name="unsupported">Format nicht unterstützt.</string>
-    <string name="unsure">Keine Bestätigung möglich (⁨Could not tell⁩)</string>
+    <string name="unsure">Keine Bestätigung möglich ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Bitte auf den Bildschirm schauen. Steht es dort?</string>
     <string name="unused">Übriger Text</string>
     <string name="waiting">Warten</string>
@@ -176,4 +181,5 @@
     <string name="writeNow">Sie können schon schreiben.</string>
     <string name="wrote">%1$s schrieb</string>
     <string name="yes">Ja</string>
+    <string name="yours">Ihrer</string>
 </resources>

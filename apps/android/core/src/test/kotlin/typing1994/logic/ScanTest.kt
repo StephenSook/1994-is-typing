@@ -84,6 +84,10 @@ class ScanTest {
         assertEquals(NoInvitation, box(invitation, null))
     }
 
+    @Test fun `the page about the checks is on our own site`() {
+        for ((address, page) in listOf("https://1994.example" to "https://1994.example/proof/", " https://1994.example:443/ " to "https://1994.example/proof/", "https://1994.example:8443" to "https://1994.example:8443/proof/")) assertEquals(page, Site.of(address)?.proof)
+    }
+
     @Test fun `typed by hand it is only the token`() {
         assertEquals(Join(token), typedInvitation(" $token\n"))
         for (bad in listOf("", "short", "$token x", token + "\u0301", invitation, "1994:join:$token", "a".repeat(201))) assertEquals(bad, NoInvitation, typedInvitation(bad))

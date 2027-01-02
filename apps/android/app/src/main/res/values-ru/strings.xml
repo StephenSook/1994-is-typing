@@ -34,6 +34,7 @@
     <string name="cameraOff">Приложению нельзя пользоваться камерой.</string>
     <string name="capitals">%1$s превращает обычные буквы в заглавные.</string>
     <string name="century">Проверьте все четыре цифры года.</string>
+    <string name="checkArrived">Проверяем, дошло ли</string>
     <string name="checkFile">Совпадает в файле (%1$s/%2$s)</string>
     <string name="checkRows">Число строк совпадает</string>
     <string name="checkScreen">Совпадает на экране (%1$s/%2$s)</string>
@@ -70,7 +71,9 @@
     <string name="fieldTax">Налоговый номер</string>
     <string name="find">Найти запись</string>
     <string name="findLabel">Имя или номер</string>
+    <string name="findLarge">Эта запись слишком большая, чтобы показать её здесь.</string>
     <string name="findNone">Ничего не найдено.</string>
+    <string name="findWide">Подходит слишком много записей. Введите больше букв имени.</string>
     <string name="formCustomer">Новый клиент</string>
     <string name="found">В файле</string>
     <string name="full">Все компьютеры заняты.</string>
@@ -79,6 +82,7 @@
     <string name="goesRefused">Отклонено магазином: %1$s. Они будут удалены.</string>
     <string name="goesUnknown">Отправлено, но нет ответа: %1$s. Этот телефон их забудет.</string>
     <string name="hidden">Скрыто на экране (%1$s)</string>
+    <string name="howKnow">Откуда вы знаете?</string>
     <string name="idle">Готово</string>
     <string name="ifLost">Если телефон потеряется, это тоже пропадёт.</string>
     <string name="join">Войти в другой магазин</string>
@@ -89,8 +93,6 @@
     <string name="joinNew">Новые записи теперь будут попадать в другой магазин.</string>
     <string name="joinedShop">Магазин %1$s, по приглашению</string>
     <string name="keepDraft">Оставить то, что я пишу</string>
-    <string name="keyboardLost">Связь прервалась. Сначала посмотрите на старый экран.</string>
-    <string name="keyboardNo">Этот телефон не может работать как клавиатура.</string>
     <string name="keyboard_taken">Клавиатура занята</string>
     <string name="language">Язык</string>
     <string name="lastJobs">Мои последние записи</string>
@@ -107,7 +109,9 @@
     <string name="moment">Это займёт минутку.</string>
     <string name="next">Ваша запись следующая в очереди.</string>
     <string name="no">Нет</string>
+    <string name="noAnswer">Старый компьютер не отвечает.</string>
     <string name="noChange">Пока ничего не изменено.</string>
+    <string name="noDetails">Подробности здесь больше нельзя показать.</string>
     <string name="notConnected">Старый компьютер ещё не подключён.</string>
     <string name="noted">Отмечено.</string>
     <string name="nothing">Нечего вводить.</string>
@@ -132,12 +136,12 @@
     <string name="read_back">Прочитано с экрана</string>
     <string name="receipt">Квитанция</string>
     <string name="refreshing">Проверяем ещё раз</string>
-    <string name="refused">Старая программа отказала (⁨The old program said no⁩)</string>
+    <string name="refused">Старая программа отказала ⁨(The old program said no)⁩</string>
     <string name="required">Заполните поле %1$s.</string>
     <string name="restore">Копия восстановлена.</string>
     <string name="reviewPaste">Проверьте каждое поле.</string>
     <string name="safe">Ваша запись в безопасности.</string>
-    <string name="saved">Сохранено (⁨Saved⁩)</string>
+    <string name="saved">Сохранено ⁨(Saved)⁩</string>
     <string name="scan">Сканировать код</string>
     <string name="scanInvitation">Это приглашение, а не значение для этого поля.</string>
     <string name="scanNoInvitation">Это не приглашение.</string>
@@ -146,7 +150,6 @@
     <string name="scanWrong">Этот номер кузова не сходится. Отсканируйте ещё раз.</string>
     <string name="sendLater">Отправим, когда появится связь.</string>
     <string name="sent">Телефон отправил</string>
-    <string name="sentNoAnswer">Отправлено, ответа пока нет</string>
     <string name="setAsideHint">Мы больше не пробуем. Идёт следующая запись.</string>
     <string name="set_aside">Отложено</string>
     <string name="settings">Настройки</string>
@@ -165,15 +168,17 @@
     </plurals>
     <string name="undo">Запись отменена.</string>
     <string name="undoAsk">Отменить эту запись?</string>
+    <string name="undoCannot">Эту запись нельзя отменить.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s более новая запись будет введена снова.</item>
         <item quantity="few">%1$s более новые записи будут введены снова.</item>
         <item quantity="many">%1$s более новых записей будет введено снова.</item>
         <item quantity="other">%1$s более новой записи будет введено снова.</item>
     </plurals>
+    <string name="undoSlow">Ещё не готово. Ничего не изменено.</string>
     <string name="undone">Запись отменена</string>
     <string name="unsupported">Формат не поддерживается.</string>
-    <string name="unsure">Не удалось подтвердить (⁨Could not tell⁩)</string>
+    <string name="unsure">Не удалось подтвердить ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Посмотрите на экран. Запись там?</string>
     <string name="unused">Остаток текста</string>
     <string name="waiting">В очереди</string>
@@ -184,4 +189,5 @@
     <string name="writeNow">Уже можно писать.</string>
     <string name="wrote">Программа %1$s ввела</string>
     <string name="yes">Да</string>
+    <string name="yours">Ваша</string>
 </resources>

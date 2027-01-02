@@ -9,21 +9,35 @@ public struct JobInSnapshot: Contracted, Equatable {
   public var reason: String?, receipt: ReceiptView?
   /// The receipt did not fit into the message. So nobody can tell what is in the file, and no part of the app says Saved or Undone over it.
   public var receiptTooLarge: Bool?
-  /// Nobody could read what the machine said of it last, and this names that one time. This app puts it there. It goes into no message and onto no disk.
-  public var unread: UUID?
-  /// The rights of this person when this was said (0 = nobody knows), and if two different things were said under one version. This app puts both there.
-  public var rights = 0, torn = false
-  private enum CodingKeys: CodingKey { case id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge }
+  /// The entry that an undo takes back, also where the receipt is not there.
+  public var targetJobId: String?
+  /// The rights of this person when this was said. 0 = nobody knows. This app puts it there.
+  public var rights = 0
+  /// The state that the shop named, when its receipt is too large or damaged and `state` says that nobody can tell. This app puts it there.
+  public var named: JobState?
+  /// The state that the shop gave this version, whatever became of its receipt.
+  public var claim: JobState { named ?? state }
+  private enum CodingKeys: CodingKey { case id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge, targetJobId }
   public func check() throws {
     try Rule.uuid(id, "id")
     try Rule.positive(stateVersion, "stateVersion")
     try Rule.count(queuePosition, "queuePosition")
     try receipt?.check()
     try need(receipt.map { $0.jobId == id && $0.kind == kind } ?? true, "the receipt of another job or kind")
-    try need(receiptTooLarge == nil || receiptTooLarge == true && receipt == nil && state != .waiting, "it has its receipt, or the receipt was too large")
-    try need(state != .saved || receipt != nil || receiptTooLarge == true, "saved needs its receipt")
-    try need(state != .waiting || queuePosition != nil, "waiting needs its place in line")
+    try Rule.reason(reason)
+    // The one list of what a job carries in each state, for a picture, an answer and a message. Only an answer proves, so only JobAnswer asks for
+    // the receipt of a saved job. docs/plan/CONTRACT.md, "What a state carries".
+    try need(!open || receipt == nil, "nothing is decided yet, so there is no receipt")
+    try need(receiptTooLarge == nil || receiptTooLarge == true && receipt == nil && !open, "it has its receipt, or the receipt was too large")
+    try need((state == .waiting) == (queuePosition != nil), "a waiting job, and no other one, has its place in line")
+    try need(state != .saved || reason == nil, "nothing went wrong, so there is no reason")
+    if let targetJobId {
+      try Rule.uuid(targetJobId, "targetJobId")
+      try need(kind == .undo && receipt.map { $0.targetJobId == targetJobId } ?? true, "only an undo has a target, and it has one")
+    }
   }
+  /// Nothing is decided yet.
+  fileprivate var open: Bool { [.waiting, .typing, .checking].contains(state) }
 }
 
 /// How every database function gives back a job: with its shop, and with the draft it was made from.
@@ -53,6 +67,7 @@ public struct JobAnswer: Contracted, Equatable {
     try Rule.positive(rightsVersion, "rightsVersion")
     if let draftId { try Rule.uuid(draftId, "draftId") }
     try job.check()
+    try need(job.state != .saved || job.receipt != nil || job.receiptTooLarge == true, "saved needs its receipt")
   }
 }
 
@@ -84,7 +99,9 @@ public struct LiveEvent: Contracted, Equatable {
   public struct Record: Codable, Sendable, Equatable {
     /// too_large: the record changed and does not fit into a message, so what a phone knew of it is old.
     public enum Op: String, Codable, Sendable { case upsert, delete, too_large }
-    public var op: Op, rev: Int, formId: String, key: String, rowVersion: Int, hash: String?, values: Vals?
+    public var op: Op, rev: Int, formId: String
+    /// Both are left out when not even the key fits into the message. Then every record of this form is old.
+    public var key: String?, rowVersion: Int?, hash: String?, values: Vals?
   }
   public struct Bytes: Codable, Sendable, Equatable { public var file: String, at: Int, hex: String }
   public struct Keyboard: Codable, Sendable, Equatable {
@@ -164,6 +181,8 @@ public struct LiveEvent: Contracted, Equatable {
       try Rule.count(v.eventNo, "eventNo")
       try Rule.positive(v.rightsVersion, "rightsVersion")
       try v.jobs.check()
+      let open = v.jobs.count(where: \.open)
+      try need(open <= 61 && v.jobs.count - open <= 50, "at most 61 open jobs and 50 settled ones")
       try need(v.jobs.allSatisfy { ($0.receipt?.rev ?? 0) <= v.headRev }, "a receipt from after the head")
     case .full(let v):
       try Rule.positive(v.frame, "frame")
@@ -185,14 +204,12 @@ public struct LiveEvent: Contracted, Equatable {
     case .job(let v):
       try Rule.count(v.headRev, "headRev")
       try v.job.check()
-      // Only a waiting job has a place in line, and it has nothing else.
-      try need(v.job.state == .waiting ? v.job.reason == nil && v.job.receipt == nil && v.job.receiptTooLarge == nil : v.job.queuePosition == nil, "a key that this state does not have")
-      try need(v.job.state != .saved || v.job.reason == nil, "a saved job has no reason")
       try need((v.job.receipt?.rev ?? 0) <= v.headRev, "a receipt from after the head")
     case .record(let v):
       try Rule.positive(v.rev, "rev")
       try Rule.id(v.formId, "formId")
-      try Rule.positive(v.rowVersion, "rowVersion")
+      try need((v.key == nil) == (v.rowVersion == nil) && (v.key != nil || v.op == .too_large), "which record, and which version of it")
+      if let version = v.rowVersion { try Rule.positive(version, "rowVersion") }
       try need((v.hash != nil) == (v.op == .upsert) && (v.values != nil) == (v.op == .upsert), "only a record that is there has values")
       if let hash = v.hash { try Rule.sha(hash, "hash") }
       if let values = v.values { try Rule.values(values, "values") }
@@ -206,7 +223,8 @@ public struct LiveEvent: Contracted, Equatable {
       if let until = v.until { try Rule.time(until, "until") }
       if let id = v.jobId { try Rule.uuid(id, "jobId") }
       if let lease = v.lease { try Rule.positive(lease, "lease") }
-    case .power, .line, .here: break
+    case .line(let v): try Rule.reason(v.reason)
+    case .power, .here: break
     }
   }
 
@@ -227,7 +245,7 @@ public enum ClientMessage: Contracted, Equatable {
   /// n counts the presses of this lease, so a repeated message types once.
   case press(jobId: String, lease: Int, n: Int, press: Key)
   case learn(programId: String)
-  /// Every 20 s while the app is on the screen. AWS cuts a silent socket after 60 s.
+  /// Every 10 s while the app is on the screen. AWS cuts a silent socket after 60 s.
   case here
 
   private enum Keys: CodingKey { case t, jobId, lease, n, press, programId }

@@ -14,6 +14,8 @@ extension Words {
   public static func typing(_ program: Program) -> String { program.provenYear.map { typingYear(year: String($0)) } ?? typing }
 
   /// One state alone, for a list or for the lock screen.
+  /// What was known about an entry, for a list. An undo that was saved has taken something back.
+  public static func title(_ known: Said.Known, _ program: Program) -> String { known.state == .saved && known.kind == .undo ? undone : known.state == .saved && known.kind == .restore ? restore : title(known.state, program) }
   public static func title(_ state: JobState, _ program: Program) -> String {
     switch state {
     case .waiting: waiting
@@ -30,18 +32,25 @@ extension Words {
   }
 
   public static func say(_ said: Said, _ program: Program) -> Saying {
+    var saying = what(said, program)
+    if said.silent { saying.more = noAnswer }
+    return saying
+  }
+  private static func what(_ said: Said, _ program: Program) -> Saying {
     let status = said.status
     switch status.name {
     // "Saved" over an entry that was just taken back reads as the opposite.
-    case .saved where status.line?.kind == .undo: return Saying(undone)
-    case .saved: return status.line.map { Saying(saved, savedLine($0)) } ?? Saying(refreshing)
+    case .saved where status.line?.kind == .undo || said.known?.kind == .undo: return Saying(undone)
+    case .saved where status.line?.kind == .restore || said.known?.kind == .restore: return Saying(restore)
+    case .saved: return Saying(saved, status.line.map(savedLine))
     case .waiting_on_phone: return Saying(waiting_on_phone(count: status.waiting), said.why.flatMap(why) ?? (status.offline ? sendLater : nil))
     case .waiting: return Saying(waiting, status.position == 1 ? next : status.position.map { queue(count: $0 - 1) })
     case .typing: return Saying(typing(program), putDown)
     case .checking: return Saying(checking)
     case .refused: return Saying(refused)
     case .undone: return Saying(undone)
-    case .unsure where said.sent: return Saying(sentNoAnswer, said.why == .ended ? droppedHint : status.offline ? offlineHint : nil)
+    // The phone writes down that it goes before it goes. So without an answer nobody knows that it went, and "Sent" would be a guess.
+    case .unsure where said.sent: return said.why == .ended ? Saying(unsure, droppedHint) : Saying(checkArrived, status.offline ? offlineHint : nil)
     case .unsure: return Saying(unsure, unsureHint)
     case .conflict: return Saying(conflict, conflictHint)
     case .set_aside: return Saying(set_aside, setAsideHint)
@@ -62,8 +71,11 @@ extension Words {
     }
   }
 
-  /// Why the line itself does not go on.
-  public static func why(_ link: Station.Link) -> String? {
+  /// Why the line itself does not go on. After a no of the shop the line is not lost, and nobody reads that it is.
+  @MainActor public static func why(_ station: Station, stood: Bool) -> String? { station.link == .lost ? hidden(station, stood: stood) : why(station.link) }
+  /// Why the shop's values do not stand there. After a no only somebody who saw an entry or a record there (`stood`) reads that it is gone.
+  @MainActor public static func hidden(_ station: Station, stood: Bool) -> String? { !station.saysNo || station.phone.offline ? lostLine : stood ? noDetails : nil }
+  static func why(_ link: Station.Link) -> String? {
     switch link {
     case .off: notConnected
     case .busy: full

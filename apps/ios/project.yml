@@ -57,7 +57,7 @@ targets:
   UITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [UITests]
+    sources: [UITests, App/Signs.swift]
     dependencies:
       - target: Typing1994
       - package: Kit

@@ -27,8 +27,10 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +52,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import typing1994.contract.JobKind
 import typing1994.logic.Found
@@ -79,16 +83,10 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalFocusManager.current
     var query by rememberSaveable { mutableStateOf("") }
-    var rows by remember { mutableStateOf<List<Found>?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    val search = remember { Search(parts.line, scope) }
     // The box that names a record: the first one that must be filled in.
     val name = (parts.phone.fields.find { it.box.required } ?: parts.phone.fields.first()).key
-    fun look() {
-        if (query.isBlank() || busy) return
-        keyboard.clearFocus()
-        busy = true
-        scope.launch { try { rows = parts.phone.find(query.trim()) } finally { busy = false } }
-    }
+    val rows = search.rows
     Screen(words.t(R.string.find), onBack) {
         // The records are in the shop. Without a way there the screen says so and asks for nothing.
         if (now.link == Link.Off) return@Screen Say(words.t(R.string.notConnected), modifier = Modifier.padding(20.dp), colour = LocalLook.current.muted)
@@ -96,14 +94,16 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(14.dp)) {
             Column {
                 Say(words.t(R.string.findLabel), Type.label, colour = LocalLook.current.muted)
-                TextBox(query, Modifier.focusRequester(focus), words.t(R.string.findLabel), action = ImeAction.Search, onDone = ::look, onChange = { query = it })
+                TextBox(query, Modifier.focusRequester(focus), words.t(R.string.findLabel), action = ImeAction.Search, onDone = { if (!search.busy) { keyboard.clearFocus(); search.look(query) } }, onChange = { query = it })
             }
-            if (busy) Reading()
-            if (rows?.isEmpty() == true) Say(words.t(R.string.findNone), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
-            if (parts.phone.trouble != null) Say(words.t(R.string.didNotWork), colour = LocalLook.current.stop)
+            if (search.busy) Reading()
+            val why = if ((search.stood || rows != null || search.trouble != null) && !now.mayShow) words.hidden(now, search.stood || rows?.isNotEmpty() == true) else null
+            if (why != null) Say(why, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
+            else if (rows?.isEmpty() == true) Say(words.t(R.string.findNone), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
+            else search.trouble?.let { Say(words.t(sayOf(it)), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.stop) }
         }
-        // The rights of this person went up, so the rows are asked for again.
-        LaunchedEffect(now.page?.rights) { if (rows.orEmpty().any { it.shopId == now.shopId && !now.shows(it) }) look() }
+        // The shop is over, or the rights of this person changed. What was found is not theirs to see any more.
+        LaunchedEffect(now.turn, now.mayShow) { search.again() }
         rows.orEmpty().filter(now::shows).take(20).forEach { found -> GoRow(found.row.values[name] ?: found.row.key, found.row.key) { parts.phone.open(found); onBack() } }
     }
 }
@@ -136,7 +136,9 @@ fun HistoryScreen(now: Now, onBack: () -> Unit) {
     val words = LocalWords.current
     Screen(words.t(R.string.lastJobs), onBack) {
         if (now.mine.isEmpty()) Say(words.t(R.string.nothing), modifier = Modifier.padding(20.dp), colour = LocalLook.current.muted)
-        for (m in now.mine) {
+        for (m in now.mine) key(m.id) {
+            // Whoever sees a row sees how it stands now, so the shop is asked about it.
+            DisposableEffect(m.id) { parts.line.shows(m.id, true); onDispose { parts.line.shows(m.id, false) } }
             val name = m.values.values.firstOrNull { it.isNotEmpty() } ?: words.t(if (m.kind == JobKind.Undo) R.string.buttonUndo else R.string.editing)
             GoRow(name, words.told(now, m.id, parts.program).let { it.was ?: it.title }) { parts.phone.show(m.id); onBack() }
         }

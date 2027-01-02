@@ -11,8 +11,8 @@ import kotlinx.serialization.json.contentOrNull
 import typing1994.contract.*
 
 sealed interface Heard
-/** An entry in it that nobody can read is there as a mark that nobody can tell: `unread`. */
-data class Event(val event: LiveEvent, val whole: Boolean) : Heard
+/** jobs = what it says about the entries. Of one that the contract refuses only the parts that can be read. */
+data class Event(val event: LiveEvent, val jobs: List<Hint>, val whole: Boolean) : Heard
 /** Nobody can tell what it said, so what is on the screen may be wrong. */
 data object Lost : Heard
 /** A word about another shop, or from a machine that is over. */
@@ -21,44 +21,27 @@ data object NotOurs : Heard
 private fun readEvent(value: JsonElement): LiveEvent? = try { Contract.liveEvent(value) } catch (_: NotTheContract) { null }
 private fun JsonObject.word(key: String) = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 private fun JsonObject.version(key: String) = get(key)?.whole?.takeIf { it >= 1 }
-/** The server says that the receipt did not fit, so nobody can tell. It counts like an entry that nobody could read. */
-private fun JobInSnapshot.noRoom() = receiptTooLarge == true
+internal fun JsonObject.state() = word("state")?.let { said -> JobState.entries.find { JobState.serializer().descriptor.getElementName(it.ordinal) == said } }
 
-/** What is left of an entry that nobody can read: its number, and that nobody can tell. It never goes back behind a version that was known. */
-private fun noWord(job: JsonObject, page: Page): JobInSnapshot? {
-    val id = job.word("id")?.takeIf(::isUuid) ?: return null
-    val old = page.jobs[id]
-    val kind = old?.kind ?: JobKind.entries.find { it.name.lowercase() == job.word("kind") } ?: JobKind.Add
-    return JobInSnapshot(id, kind, JobState.Unsure, maxOf(1, old?.stateVersion ?: 0, page.omitted[id] ?: 0, job.version("stateVersion") ?: 0), unread = true)
+/** Its number, and whatever else can be read beside it (rule 17). Null = not even the number. */
+private fun hintOf(job: JsonElement): Hint? {
+    val id = (job as? JsonObject)?.word("id")?.takeIf(::isUuid) ?: return null
+    return Hint(id, JobKind.entries.find { it.name.lowercase() == job.word("kind") }, job.state(), job.version("stateVersion"), job.word("reason"), job.version("queuePosition")?.takeIf { it <= Int.MAX_VALUE }?.toInt(), job.word("targetJobId")?.takeIf(::isUuid))
 }
 
 fun hear(text: String, page: Page): Heard {
-    val value = if (!fits(text)) null else try { Contract.json.parseToJsonElement(text) } catch (_: SerializationException) { null }
-    if (value == null) return Lost
-    val read = readEvent(value)
-    val noRoom = read is JobSaid && read.job.noRoom() || read is Snapshot && read.jobs.any { it.noRoom() }
-    if (read != null && (!noRoom || read.shopId != page.shopId)) return if (read.shopId == page.shopId) Event(read, whole = true) else NotOurs
+    val value = try { Contract.fromText(text) } catch (_: SerializationException) { null } ?: return Lost
+    readEvent(value)?.let { read ->
+        if (read.shopId != page.shopId) return NotOurs
+        return Event(read, when (read) { is JobSaid -> listOf(Hint(read.job)); is Snapshot -> read.jobs.map(::Hint); else -> emptyList() }, whole = true)
+    }
     val said = value as? JsonObject ?: return Lost
     if (said.word("shopId")?.let { isUuid(it) && it != page.shopId } == true || said.version("fence")?.let { it < page.fence } == true) return NotOurs
-    if (said.word("t") == "job") {
-        val mark = noWord(said, page) ?: return Lost
-        // The same message with nothing of the entry but the mark. What is around it has to be right.
-        val frame = JsonObject(said.filterKeys { it in setOf("shopId", "fence", "seq", "t", "headRev") } + mapOf(
-            "id" to JsonPrimitive(mark.id), "kind" to JsonPrimitive("add"), "state" to JsonPrimitive("unsure"), "stateVersion" to JsonPrimitive(mark.stateVersion),
-        ))
-        val job = readEvent(frame) as? JobSaid ?: return Lost
-        return Event(job.copy(kind = mark.kind, unread = true), whole = noRoom)
+    // The same message with nothing of the entries. What is around them has to be right.
+    val (found, frame) = when (said.word("t")) {
+        "job" -> listOf(said) to JsonObject(said.filterKeys { it in setOf("shopId", "fence", "seq", "t", "headRev") } + mapOf("id" to JsonPrimitive(page.shopId), "kind" to JsonPrimitive("add"), "state" to JsonPrimitive("typing"), "stateVersion" to JsonPrimitive(1)))
+        "snapshot" -> (said["jobs"] as? JsonArray ?: return Lost) to JsonObject(said + ("jobs" to JsonArray(emptyList())))
+        else -> return Lost
     }
-    val jobs = said["jobs"] as? JsonArray
-    if (said.word("t") != "snapshot" || jobs == null) return Lost
-    val frame = readEvent(JsonObject(said + ("jobs" to JsonArray(emptyList())))) as? Snapshot ?: return Lost
-    val marks = linkedMapOf<String, JobInSnapshot>()
-    val good = mutableListOf<JobInSnapshot>()
-    for (one in jobs) {
-        val alone = readEvent(JsonObject(said + ("jobs" to JsonArray(listOf(one))))) as? Snapshot
-        if (alone != null && alone.jobs.none { it.noRoom() }) { good += alone.jobs; continue }
-        val mark = (one as? JsonObject)?.let { noWord(it, page) } ?: return Lost
-        marks[mark.id] = mark
-    }
-    return Event(frame.copy(jobs = good.filter { it.id !in marks } + marks.values), whole = noRoom)
+    return Event(readEvent(frame) ?: return Lost, found.map { hintOf(it) ?: return Lost }, whole = false)
 }

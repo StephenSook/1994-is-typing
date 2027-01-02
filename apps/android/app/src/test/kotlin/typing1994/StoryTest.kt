@@ -28,10 +28,10 @@ import typing1994.contract.Vals
 import typing1994.logic.*
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-private const val STORIES = 54
-private val KEYS = setOf("name", "about", "words", "send", "steps", "say", "counts", "asks", "sends", "form", "leftOut", "notWithout")
-private val STEP_KEYS = setOf("do", "hears", "seq", "headRev", "eventNo", "rightsVersion", "jobs", "job", "shop", "words", "text")
-private val STEPS = setOf("save", "send", "read", "snapshot", "event", "noise", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again")
+private const val STORIES = 171 // 169 that every client reads, and two of the phones in apps/stories.json
+private val KEYS = setOf("name", "about", "words", "send", "steps", "say", "counts", "asks", "sends", "lines", "questions", "atOnce", "at", "values", "records", "tryAgain", "form", "leftOut", "notWithout")
+private val STEP_KEYS = setOf("do", "hears", "seq", "headRev", "eventNo", "rightsVersion", "jobs", "job", "shop", "words", "text", "hiddenFor", "question", "seconds", "line", "entry")
+private val STEPS = setOf("save", "list", "undo", "here", "find_starts", "find_ends", "wait", "breaks", "send", "send_starts", "send_ends", "read", "read_starts", "read_ends", "snapshot", "event", "noise", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again", "form")
 /** What a story can need that not every client has. This app asks before it leaves a shop, and then the entries of that shop go. */
 private val HAS_NOT = setOf("old_shops")
 /** The states of this phone in the words of the file. */
@@ -45,7 +45,7 @@ private val SAY = mapOf(
 class StoryTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val words = Words(context)
-    private val stories = Contract.json.parseToJsonElement(File(checkNotNull(System.getProperty("stories")), "stories.json").readText()).jsonArray.map { it.jsonObject }
+    private val stories = listOf("stories.json", "../../../apps/stories.json").flatMap { Contract.json.parseToJsonElement(File(checkNotNull(System.getProperty("stories")), it).readText()).jsonArray }.map { it.jsonObject }
     private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
     private fun JsonElement.vals(): Vals = jsonObject.mapValues { it.value.jsonPrimitive.content }
 
@@ -58,8 +58,8 @@ class StoryTest {
             for (step in story.getValue("steps").jsonArray) { assertEquals(name, emptySet<String>(), step.jsonObject.keys - STEP_KEYS); assertTrue(name, step.jsonObject.text("do") in STEPS) }
             // What is not asked has a reason, and each story asks something.
             if ("say" !in story || "counts" !in story) assertTrue(name, story.text("leftOut").isNotEmpty())
-            if ("say" in story) assertTrue(name, story.text("say") in SAY.values + "sent_no_answer")
-            assertTrue(name, listOf("say", "asks", "sends").any { it in story })
+            if ("say" in story) assertTrue(name, story.text("say") in SAY.values + setOf("sent_no_answer", "saved_at", "undone_at"))
+            assertTrue(name, listOf("say", "asks", "sends", "lines", "values").any { it in story })
             story["notWithout"]?.jsonObject?.let { assertTrue(name, it.text("has") in HAS_NOT && it.text("why").isNotEmpty()) }
         }
     }
@@ -73,12 +73,19 @@ class StoryTest {
     }
 
     private inner class Played(val own: StoryPhone, val story: JsonObject) {
-        private var id = ""
+        /** The entries of the story, the first one first. */
+        private val ids = mutableListOf<String>()
+        private val id get() = ids.firstOrNull().orEmpty()
+        /** The entry was on the screen when the app was closed. */
+        private var shownBefore = false
+        /** The shop has another form by now than this app. */
+        private var oldForm = false
         private val typed = story.getValue("words").vals()
         private val phone get() = own.phone
         private val entry get() = own.now.mine.first { it.id == id }
         /** The number of the entry in the place of its name. */
-        private fun real(value: JsonElement) = Contract.json.parseToJsonElement(value.toString().replace("id:J", id)).jsonObject
+        private fun real(value: JsonElement) = Contract.json.parseToJsonElement(ids.withIndex().reversed().fold(value.toString()) { text, (n, id) -> text.replace(if (n == 0) "id:J" else "id:J${n + 1}", id) }).jsonObject
+        private fun look() { phone.show(id); own.quiet() }
 
         fun run() {
             own.open()
@@ -101,28 +108,60 @@ class StoryTest {
         private fun save() { phone.save(words.reader); own.quiet() }
         private fun take() { if (phone.shown != id) phone.show(id); own.quiet(); phone.changeIt(entry); own.quiet(); assertEquals("its words are in the form", null, phone.shown) }
 
-        private fun play(step: JsonObject): Unit = when (val what = step.text("do")) {
+        private fun play(step: JsonObject) {
+            val what = step.text("do")
+            if (what in setOf("save", "look", "back", "take")) for (one in ids) own.line.shows(one, false)
+            val line = step["line"]?.jsonPrimitive?.int
+            plays(what, step, line)
+        }
+        private fun plays(what: String, step: JsonObject, line: Int?): Unit = when (what) {
             "save" -> {
+                step["entry"]?.jsonPrimitive?.int?.let { assertEquals("one entry after the other", ids.size + 1, it); phone.another(); own.quiet() }
                 type(typed); save()
-                id = checkNotNull(phone.shown) { "it was not taken, ${phone.ask} ${phone.trouble}" }
-                assertEquals("what has to go out", story.getValue("send").vals(), entry.send)
+                ids += checkNotNull(phone.shown) { "it was not taken, ${phone.ask} ${phone.trouble}" }
+                assertEquals("what has to go out", story.getValue("send").vals(), own.now.mine.first { it.id == ids.last() }.send)
+            }
+            // Every row of the list is on the screen, until the person goes on to another page.
+            "list" -> {
+                phone.another(); own.quiet()
+                assertTrue("all of them are in the list", own.now.mine.map { it.id }.containsAll(ids))
+                for (one in ids) own.line.shows(one, true)
+                own.quiet()
             }
             "send" -> own.send(real(step.getValue("hears")))
-            "read" -> if (!own.read(real(step.getValue("hears")))) println("STORY read not asked on this phone: ${story.text("name")}. The picture of the shop had told it the same.") else Unit
-            "snapshot" -> own.machine(mapOf("rightsVersion" to JsonPrimitive(1)) + (real(step) - "do") + mapOf("t" to JsonPrimitive("snapshot"), "power" to JsonPrimitive("on"), "paused" to JsonPrimitive(false)), other = false)
+            "send_starts" -> own.sendStarts()
+            "send_ends" -> own.sendEnds(real(step.getValue("hears")))
+            "read" -> own.read(real(step.getValue("hears")))
+            "read_starts" -> own.readStarts()
+            "read_ends" -> own.readEnds(real(step.getValue("hears")), step["question"]?.jsonPrimitive?.int ?: 1)
+            "snapshot" -> own.machine(mapOf("rightsVersion" to JsonPrimitive(1)) + (real(step) - "do" - "line") + mapOf("t" to JsonPrimitive("snapshot"), "power" to JsonPrimitive("on"), "paused" to JsonPrimitive(false)), other = false, line = line)
             "event" -> {
                 val shop = step["shop"]?.jsonPrimitive?.content
                 if (shop != null && shop != "other") unknown("A shop", shop)
-                own.machine(real(step.getValue("job")) + (step - setOf("do", "job", "shop")) + ("t" to JsonPrimitive("job")), other = shop != null)
+                own.machine(real(step.getValue("job")) + (step - setOf("do", "job", "shop", "line")) + ("t" to JsonPrimitive("job")), other = shop != null, line = line)
+            }
+            "here" -> own.machine(mapOf("t" to JsonPrimitive("here"), "seq" to step.getValue("seq")), other = false, line = line)
+            "wait" -> own.wait(step.getValue("seconds").jsonPrimitive.int)
+            "breaks" -> own.breaks()
+            "find_starts" -> own.findStarts()
+            "find_ends" -> own.answer("find_records", step.getValue("hears").jsonObject)
+            "undo" -> {
+                if (phone.shown != id) look()
+                assertTrue("there is such a button, ${own.now.said(id).status.say}", phone.mayUndo(entry))
+                phone.askUndo(entry); own.quiet()
+                own.answer("preview_undo", step.getValue("hears").jsonObject)
             }
             "noise" -> own.noise(step.text("text"))
             "shop_ends" -> own.end()
             "join" -> own.does { check(phone.join("s".repeat(24), false, phone.leaving()!!)) }
-            "close" -> { phone.hold(); own.close() }
-            "open" -> own.open()
+            "close" -> { shownBefore = phone.shown == id; phone.hold(); own.close() }
+            // The entry that was on the screen is looked at again. Nobody asks about one that nobody sees.
+            "open" -> { own.open(); if (shownBefore) look() else Unit }
             "offline" -> own.online(false)
             "online" -> own.online(true)
-            "look" -> { phone.show(id); own.quiet() }
+            // The form stands in the app, and nobody can send it another one. So this phone does not know that the box may be hidden.
+            "form" -> { oldForm = true; println("STORY with the form that stands in the app: ${story.text("name")}. It says unsure, and never saved.") }
+            "look" -> look()
             "back" -> { phone.another(); own.quiet() }
             "take" -> take()
             "clear" -> type(phone.draft.values.mapValues { "" })
@@ -135,17 +174,30 @@ class StoryTest {
         private fun judge() {
             own.quiet()
             val now = own.now
-            story["say"]?.jsonPrimitive?.content?.let { right ->
+            story["say"]?.jsonPrimitive?.content?.let { if (oldForm) "unsure" else it }?.let { right ->
                 assertTrue("the entry is in the list", now.mine.any { it.id == id })
                 val told = words.told(now, id, SCCV)
-                val say = if (told.title == words.t(R.string.sentNoAnswer)) "sent_no_answer" else SAY[told.say] ?: unknown("A state of this phone", told.say.name)
+                val said = now.said(id)
+                val say = when {
+                    said.before != null -> if (said.before == JobState.Saved) "saved_at" else "undone_at"
+                    told.title == words.t(R.string.checkArrived) -> "sent_no_answer"
+                    else -> SAY[told.say] ?: unknown("A state of this phone", told.say.name)
+                }
                 assertEquals("it says", right, say)
-                // The list and the lock screen know nothing of a saved entry when the form does not.
-                assertEquals("the list", right == "saved", now.job(id)?.state == JobState.Saved)
-                assertEquals("the lock screen", right == "saved", next(LockCard(id, JobState.Waiting, 0), now)?.state == JobState.Saved)
+                val (saved, undone) = right.startsWith("saved") to right.startsWith("undone")
+                // The list and the lock screen read the same words as the form.
+                assertEquals("the list", saved to undone, now.state(id).let { (it == JobState.Saved) to (it == JobState.Undone) })
+                assertEquals("the lock screen", saved to undone, next(LockCard(id, JobState.Waiting, 0), now)?.state.let { (it == JobState.Saved) to (it == JobState.Undone) })
             }
             story["counts"]?.jsonObject?.let { c -> assertEquals("it counts", Stake(c.getValue("never").jsonPrimitive.int, c.getValue("unknown").jsonPrimitive.int, c.getValue("refused").jsonPrimitive.int), now.stake) }
             story["sends"]?.let { assertEquals("it went out so often", it.jsonPrimitive.int, own.sent.size) }
+            story["at"]?.let { assertEquals("the time of its proof", own.questions.getOrNull(it.jsonPrimitive.int - 1) ?: -1L, now.said(id).at) }
+            story["values"]?.let { assertEquals("the shop's values", it.jsonPrimitive.boolean, now.mayShow) }
+            story["records"]?.let { assertEquals("the records of the search", it.jsonPrimitive.int, own.records) }
+            story["tryAgain"]?.let { assertEquals("the shop does not answer, try again", it.jsonPrimitive.boolean, now.said(id).asks) }
+            story["atOnce"]?.let { assertEquals("questions at one time", it.jsonPrimitive.int, own.atOnce) }
+            story["questions"]?.let { assertEquals("it asked about a number so often", it.jsonPrimitive.int, own.questions.size) }
+            story["lines"]?.let { assertEquals("it opened a live line so often", it.jsonPrimitive.int, own.lines) }
             story["form"]?.let { assertEquals("in the form", it.vals(), phone.draft.values.filterValues(String::isNotEmpty)) }
             for (values in own.sent) assertEquals("what went out", story.getValue("send").vals(), values)
             story["asks"]?.let { asks ->

@@ -62,16 +62,16 @@ class RaiseTest {
         open("EVE")
         assertTrue(phone.hold())
         assertEquals("the control", List(2) { secret }, here.now.mine.map { it.record?.values?.get("address") })
-        assertTrue("the control", here.onDisk(secret))
+        assertFalse("nothing of the book is ever on the disk", here.onDisk(secret))
         if (closed) {
             here.close(); here.open(); seq = 0
-            assertEquals("the control", secret, phone.draft.values["address"])
+            assertEquals("only the person's own words come back", mapOf("name" to "EVE"), phone.draft.values)
         }
 
         finds(null)
         picture(2)
         assertFalse(here.onDisk(secret))
-        assertEquals(listOf(null, null), here.now.mine.map { it.record })
+        assertEquals("only which record it was", List(2) { emptyMap<String, String>() }, here.now.mine.map { it.record?.values })
         assertEquals(mapOf("name" to "BOB"), here.now.mine.single { it.id == waits }.send)
         assertEquals(mapOf("name" to "EVE"), phone.draft.values)
         assertEquals(emptyMap<String, String>(), phone.draft.row!!.values)

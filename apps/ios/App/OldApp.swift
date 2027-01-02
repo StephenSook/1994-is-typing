@@ -4,18 +4,24 @@ import SwiftUI
 @main struct OldApp: App {
   @UIApplicationDelegateAdaptor private var system: SystemCalls
   @Environment(\.scenePhase) private var phase
-  private let shop = Shop.shared, cover = Cover()
+  private let start = Start.shared, cover = Cover()
 
   var body: some Scene {
     WindowGroup {
-      HomeView(station: shop.station, form: shop.form)
-        .task { await shop.begin() }
+      if let shop = start.shop {
+        HomeView(station: shop.station, form: shop.form)
+          .task { await shop.begin() }
+      } else { Color.clear.background(Paint.sheet) }
     }
     .onChange(of: phase) { _, now in
+      // First what is old goes, and then the cover.
+      if now == .active { start.shop?.station.wakes() }
       cover.show(now != .active)
       switch now {
-      case .active: Task { await shop.here() }
-      case .background: Task { await shop.away() }
+      case .active:
+        start.open(inFront: true)
+        Task { await start.shop?.here() }
+      case .background: Task { await start.shop?.away() }
       default: break
       }
     }
@@ -27,7 +33,17 @@ import SwiftUI
 @MainActor final class Cover {
   private var windows: [UIWindow] = []
   func show(_ now: Bool) {
-    guard now else { return windows = [] }
+    #if DEBUG
+      if !now { Sign.active.first() }
+      // The last thing of all, also after the drawing.
+      defer { if !now { Sign.uncovered.first() } }
+    #endif
+    // Drawn at once, and not at the end of this turn: what the app does next, with the disk for example, can take long.
+    defer { CATransaction.flush() }
+    guard now else {
+      for window in windows { window.isHidden = true }
+      return windows = []
+    }
     guard windows.isEmpty else { return }
     windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.map { scene in
       let window = UIWindow(windowScene: scene)
@@ -35,17 +51,19 @@ import SwiftUI
       window.rootViewController = UIHostingController(rootView: PixelText(Words.brand, Paint.text, size: 8).frame(maxWidth: .infinity, maxHeight: .infinity).background(Paint.sheet).ignoresSafeArea()
         .accessibilityElement().accessibilityIdentifier("cover"))
       window.isHidden = false
+      window.layoutIfNeeded()
       return window
     }
   }
 }
 
-/// The system starts the app again, without a screen, when a send in the background is done.
+/// The system starts the app again, without a screen, when the server answers.
 final class SystemCalls: NSObject, UIApplicationDelegate {
   func application(_: UIApplication, handleEventsForBackgroundURLSession _: String, completionHandler: @escaping () -> Void) {
     let done = UncheckedDone(completionHandler)
     Task { @MainActor in
-      await Shop.shared.wokenUp { done.call() }
+      await Start.shared.wokenUp()
+      done.call()
     }
   }
 }

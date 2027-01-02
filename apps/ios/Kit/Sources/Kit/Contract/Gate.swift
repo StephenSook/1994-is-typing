@@ -70,8 +70,7 @@ public enum DoorAnswer: Contracted, Equatable {
   public func check() throws {
     switch self {
     case .aws(let door):
-      let url = URL(string: door.url)
-      try need(url?.scheme == "wss" && url?.host()?.isEmpty == false, "the door is not encrypted")
+      try Rule.address(door.url, ["wss"], "the door")
       try Rule.text(door.token, "token")
       try need(door.port == 8080, "a door to another port")
       try Rule.time(door.endsAt, "endsAt")
@@ -136,7 +135,7 @@ public struct RowChange: Contracted, Equatable {
   public func check() throws {
     try Rule.positive(rowNumber, "rowNumber")
     for v in [before, after] { if let v { try Rule.named(v, "row") } }
-    for v in [beforeBytes, afterBytes] { if let v { try Rule.hexes(v, "bytes") } }
+    for v in [beforeBytes, afterBytes] { if let v { try Rule.hexes(v, "bytes", Rule.id) } }
   }
 }
 public struct Diff: Contracted, Equatable {
@@ -207,6 +206,8 @@ public struct AddJob: Contracted, Equatable {
   public var job: CloudJob, shop_id: String?
   public func check() throws {
     try job.check()
+    try Rule.shop(shop_id)
+    try need([.add, .edit].contains(job.job.kind), "every other kind has its own function")
     try need(shop_id.map { same($0, job.job.shopId) } ?? true, "the job of another shop")
   }
 }
@@ -267,7 +268,10 @@ public struct RestoreCopy: Contracted, Equatable {
 }
 public struct PauseLine: Contracted, Equatable {
   public var reason: String, shop_id: String?
-  public func check() throws { try Rule.shop(shop_id) }
+  public func check() throws {
+    try Rule.shop(shop_id)
+    try Rule.reason(reason)
+  }
 }
 public struct ResumeLine: Contracted, Equatable {
   public var shop_id: String?
@@ -287,7 +291,7 @@ public struct ScreenError: Contracted, Equatable {
     }
     try need(Set(numbers.keys) == wanted, "\(code.rawValue) has other numbers")
     for (name, v) in numbers { try Rule.count(v, name) }
-    if let byte { try Rule.byte(byte) }
+    for v in [row, col, byte] { try Rule.byte(v) }
   }
 }
 public struct FileError: Contracted, Equatable {

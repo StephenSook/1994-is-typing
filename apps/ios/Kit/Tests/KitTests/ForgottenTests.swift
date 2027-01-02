@@ -1,0 +1,298 @@
+// An entry that the shop had and then forgot (rule 18), waits over a time away (rule 10), and the app that comes and goes while something is
+// still on its way. The same cases as in apps/android: PersonTest and BookTest.
+import Foundation
+import Testing
+@testable import Kit
+
+@MainActor @Suite struct ForgottenTests {
+  private func settled() async { for _ in 0..<40 { try? await Task.sleep(for: .milliseconds(1)) } }
+  /// The numbers under which something went out.
+  private func numbers(_ world: World, _ path: String, _ name: String) -> [String] {
+    world.server.calls.filter { $0.path == path }.compactMap { call in
+      guard case .object(let body) = call.body else { return nil }
+      if case .text(let id)? = body[name] { return id }
+      if case .object(let job)? = body["job"], case .text(let id)? = job["id"] { return id }
+      return nil
+    }
+  }
+  /// An entry that the shop has, and then it does not know the number any more.
+  private func forgotten(_ state: JobState = .waiting) async throws -> (World, FormModel, String) {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy))
+    try await world.station.openGuestShop()
+    world.snapshot()
+    fillIn(form, "Maria")
+    await form.save()
+    await settled()
+    let id = try #require(form.shown)
+    if state != .waiting {
+      world.snapshot(2, [JobInSnapshot(id: id, kind: .add, state: state, stateVersion: 2, queuePosition: nil, reason: nil, receipt: nil)])
+      await settled()
+    }
+    #expect(world.station.state(id) == state, "the control")
+    world.jobs[id] = nil
+    world.snapshot(3)
+    await settled()
+    #expect(world.station.isForgotten(id) && world.station.said(id).status.name == .unsure && world.station.said(id).asks)
+    return (world, form, id)
+  }
+
+  @Test func a_forgotten_entry_goes_once_more_under_its_number() async throws {
+    let (world, form, id) = try await forgotten(), calls = world.server.calls.count
+    await form.ask()
+    await settled()
+    #expect(numbers(world, "add_job", "id") == [id, id] && world.server.paths[calls] == "add_job", "it is sent, and nobody asks first")
+    #expect(world.station.mine.map(\.id) == [id] && form.shown == id && form.trouble == nil && world.errors.isEmpty)
+    #expect(world.station.state(id) == .waiting && world.station.book.facts(id)?.version == 1, "its versions begin again")
+    // The machine goes on with it, and a second tap has nothing to do.
+    world.jobs[id] = world.saved(id)
+    world.jobs[id]!.stateVersion = 4
+    world.snapshot(4, [world.jobs[id]!])
+    await settled()
+    #expect(world.station.said(id).status.name == .saved)
+    #expect(numbers(world, "add_job", "id").count == 2)
+  }
+  /// The person says it without a network, and the app is closed before there is one.
+  @Test func it_goes_after_the_next_start_too() async throws {
+    let (world, form, id) = try await forgotten()
+    await world.station.setOffline(true)
+    await form.ask()
+    await settled()
+    #expect(numbers(world, "add_job", "id") == [id] && form.trouble == nil)
+    #expect(!world.station.isForgotten(id))
+    try world.restart()
+    await world.station.begin()
+    await settled()
+    #expect(numbers(world, "add_job", "id") == [id, id] && world.jobs[id]?.state == .waiting)
+  }
+  /// The machine had it in its hands. So its words can stand in the book already, and the person hears that before they go once more.
+  @Test func one_that_was_typed_asks_the_person_first() async throws {
+    let (world, form, id) = try await forgotten(.typing)
+    await form.ask()
+    await settled()
+    #expect(form.mayDouble && numbers(world, "add_job", "id") == [id], "nothing goes before the yes")
+    await form.typeTwice(id)
+    await settled()
+    #expect(!form.mayDouble && numbers(world, "add_job", "id") == [id, id] && world.station.mine.map(\.id) == [id], "the same number, and no second entry")
+  }
+  /// A question went out before the person said it. Its answer is about the time before.
+  @Test func an_answer_to_a_question_from_before_says_nothing_about_it() {
+    var book = Book(shopId: "a", rights: 1)
+    let day = Date(timeIntervalSince1970: 0)
+    book.lineOpens()
+    book.picture([Hint(id: "x", kind: .add, state: .waiting, version: 7)], rights: 1, 0, day)
+    _ = book.answer(book.ask("x", 1, day), nil, proves: false, 1)
+    #expect(book.facts("x")?.gone == true)
+    let old = book.ask("x", 2, day)
+    book.forgets("x")
+    book.hint(Hint(id: "x", kind: .add, state: .waiting, version: 1), 3, day)
+    #expect(book.answer(old, nil, proves: false, 4) == .nothing)
+    #expect(book.word("x") == .state(.waiting) && book.facts("x")?.version == 1)
+  }
+  /// Lets time go by on a line that is open and says nothing but that it is there. Nobody waits for what a timer started: it can hang.
+  private func quiet(_ world: World, _ seconds: Int, _ seq: inout Int) async {
+    let timers = world.timers
+    for second in 1...seconds {
+      let end = timers.now + 1
+      while let next = timers.all.filter({ !$0.cancelled && !$0.ran && $0.due <= end }).min(by: { $0.due < $1.due }) {
+        timers.now = max(timers.now, next.due)
+        next.ran = true
+        Task { await next.run() }
+        for _ in 0..<5 { try? await Task.sleep(for: .milliseconds(1)) }
+      }
+      timers.now = end
+      if second % 10 == 0 {
+        seq += 1
+        world.say(.here, seq)
+      }
+    }
+    await settled()
+  }
+  /// The first question is given up, the next one hears that there is no such job, and then the answer to the first one comes. It brings an old
+  /// state back, so the entry needs a question again (rule 9). Without one it would stand there as Waiting until the next picture.
+  @Test(arguments: [JobState.waiting, .typing]) func a_very_late_answer_about_a_forgotten_entry_is_asked_again(_ old: JobState) async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), gate = Gate(), usual = world.server.answer
+    try await world.station.openGuestShop()
+    world.snapshot()
+    fillIn(form, "Maria")
+    await form.save()
+    await settled()
+    let id = try #require(form.shown), before = numbers(world, "read_job", "job_id").count
+    let late = JobInSnapshot(id: id, kind: .add, state: old, stateVersion: old == .waiting ? 1 : 2, queuePosition: nil, reason: nil, receipt: nil)
+    var first = true
+    world.server.answer = { call in
+      guard call.path == "read_job", first else { return try await usual(call) }
+      first = false
+      await gate.wait()
+      return (json(late), 200)
+    }
+    world.jobs[id] = nil
+    var seq = 2
+    world.snapshot(seq)
+    await quiet(world, 27, &seq)
+    #expect(numbers(world, "read_job", "job_id").count == before + 2 && world.station.isForgotten(id), "the control: one hangs, and the next one heard null")
+    gate.release()
+    await quiet(world, 2, &seq)
+    #expect(numbers(world, "read_job", "job_id").count == before + 3, "it is asked again")
+    #expect(world.station.isForgotten(id) && world.station.said(id).status.name == .unsure && world.station.said(id).asks)
+    #expect(world.sockets.count == 1, "the control: the same line all the time")
+  }
+  /// On a quiet open line nobody asks the database (rule 13), also not about an entry that the shop does not have.
+  @Test func nobody_asks_about_a_forgotten_entry_on_a_quiet_line() async throws {
+    let (world, form, id) = try await forgotten(), before = numbers(world, "read_job", "job_id").count
+    world.station.shows(row: id, true)
+    var seq = 3
+    await quiet(world, 300, &seq)
+    #expect(form.shown == id && world.station.isForgotten(id) && world.sockets.count == 1, "the control: it is seen, and the line is the same")
+    #expect(before > 0 && numbers(world, "read_job", "job_id").count == before)
+  }
+  /// An undo goes once more too, with its number. But the person sees first what would go from the book of now.
+  @Test func a_forgotten_undo_goes_once_more_after_a_new_look() async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), before = world.server.answer
+    world.server.answer = { call in
+      guard case .object(let body) = call.body else { return try await before(call) }
+      if call.path == "preview_undo", case .text(let id)? = body["target_job_id"] { return (json(world.preview(id)), 200) }
+      if call.path == "request_undo", case .text(let id)? = body["request_id"] {
+        let made = JobInSnapshot(id: id, kind: .undo, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)
+        world.jobs[id] = made
+        return (json(made), 200)
+      }
+      return try await before(call)
+    }
+    try await world.station.openGuestShop()
+    world.snapshot()
+    fillIn(form, "Maria")
+    await form.save()
+    await settled()
+    let id = try #require(form.shown)
+    world.jobs[id] = world.saved(id)
+    world.jobs[id]!.stateVersion = 4
+    world.snapshot(2, [world.jobs[id]!])
+    await settled()
+    await form.askUndo()
+    await form.undo(try #require(form.preview))
+    await settled()
+    let wish = try #require(form.shown)
+    #expect(wish != id && world.station.state(wish) == .waiting, "the control")
+    world.jobs[wish] = nil
+    world.snapshot(3, [world.jobs[id]!])
+    await settled()
+    // The view says which entry is open.
+    world.station.shows(entry: wish)
+    await settled()
+    #expect(world.station.isForgotten(wish))
+    await form.ask()
+    await settled()
+    let preview = try #require(form.preview)
+    #expect(preview.targetJobId == id && numbers(world, "request_undo", "request_id") == [wish], "nothing goes before the yes")
+    await form.undo(preview)
+    await settled()
+    #expect(numbers(world, "request_undo", "request_id") == [wish, wish] && form.shown == wish && world.station.state(wish) == .waiting && form.trouble == nil)
+    #expect(world.station.mine.count { $0.kind == .undo } == 1)
+  }
+
+  // MARK: Waits
+
+  /// The third question in a row breaks, so the next one waits two seconds. Before the rest, during it, or after the return and before
+  /// anybody told the book: nobody waits longer than that after the person came back.
+  @Test(arguments: ["before", "while away", "after"]) func a_wait_is_as_long_as_it_is(_ order: String) {
+    var book = Book(shopId: "shop", rights: 1)
+    let day = Date(timeIntervalSince1970: 0)
+    func breaks(_ time: TimeInterval) { for _ in 0..<3 { _ = book.fails(book.ask("a", time, day), time) } }
+    book.lineOpens()
+    book.picture([Hint(id: "a", kind: .add, state: .saved, version: 2)], rights: 1, 100, day)
+    // A rest from before counts for nothing.
+    book.rests(true, 100)
+    book.rests(false, 900)
+    if order == "before" { breaks(999) }
+    book.rests(true, 1000)
+    if order == "while away" {
+      breaks(1500)
+      #expect(book.next([], must: ["a"], 1501.9).id == nil && book.next([], must: ["a"], 1502).id == "a", "the work in the background waits in real time")
+    }
+    if order == "after" { breaks(3400) }
+    book.rests(false, 3400)
+    // One second of it was over before the phone was put away.
+    let left: TimeInterval = order == "before" ? 1 : 2
+    #expect(book.next(["a"], must: [], 3400 + left - 0.1).id == nil, "the wait stands still, and it does not go away")
+    #expect(book.next(["a"], must: [], 3400 + left + 0.01).id == "a")
+  }
+
+  // MARK: The app comes and goes
+
+  /// The person leaves while the app still starts. Then nothing goes on for somebody who is not there.
+  @Test func who_left_while_the_app_began_is_not_here() async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), gate = Gate()
+    var stops = 0
+    let front = Front(world.station, form, begin: { await gate.wait() }, stop: { stops += 1 })
+    let comes = Task { await front.here() }
+    await settled()
+    #expect(world.station.mayAsk, "that somebody looks is known at once")
+    await front.away()
+    gate.release()
+    await comes.value
+    #expect(stops == 0 && !world.station.mayAsk && !front.active)
+  }
+  /// What the door is asked for waits for somebody who looks. They look, and leave again before it is done.
+  @Test func a_line_hears_nothing_from_somebody_who_left() async throws {
+    let world = try World(), before = world.server.answer, gate = Gate()
+    world.door = "practice"
+    try await world.station.openGuestShop()
+    await settled()
+    await world.station.look(false)
+    await world.timers.pass(25, from: 0) { await self.settled() }
+    world.door = "aws"
+    world.server.answer = { call in
+      if call.path == "door" { await gate.wait() }
+      return try await before(call)
+    }
+    let looks = Task { await world.station.look(true) }
+    await settled()
+    await world.station.look(false)
+    gate.release()
+    await looks.value
+    await settled()
+    if world.sockets.last?.closed == 0 {
+      world.snapshot()
+      await settled()
+      await world.timers.pass(12, from: 0) { await self.settled() }
+      #expect(!world.sockets.last!.sent.contains { $0.contains("here") }, "the app is away, and the line says that somebody is here")
+    }
+    #expect(!world.station.mayAsk)
+  }
+
+  /// The system woke the app to send, and the person is back before that began. What the phone says about its signal counts for them.
+  @Test(arguments: [false, true]) func who_is_back_hears_that_there_is_no_network(_ back: Bool) async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy))
+    try await world.station.openGuestShop()
+    world.snapshot()
+    await world.station.setOffline(true)
+    fillIn(form, "Maria")
+    await form.save()
+    await settled()
+    await world.station.look(back)
+    await world.station.sendWaiting()
+    await settled()
+    #expect(numbers(world, "add_job", "id").count == (back ? 0 : 1))
+  }
+
+  /// The last screen of a dead line is not what stands on the old computer now.
+  @Test func the_old_screen_goes_with_its_line() async throws {
+    let world = try World()
+    try await world.station.openGuestShop()
+    world.snapshot()
+    let full = Recorded.event("screen-full").body
+    world.say(full, 2)
+    await settled()
+    #expect(world.station.screen != nil && world.station.hasLine, "the control")
+    world.sockets.last!.onClose?()
+    await settled()
+    #expect(world.station.mayShow && world.station.screen == nil && !world.station.hasLine)
+    await world.timers.pass(1, from: 0) { await self.settled() }
+    world.snapshot()
+    await settled()
+    #expect(world.station.screen == nil && world.sockets.last!.sent.contains { $0.contains("need_full_screen") }, "the next line brings it whole")
+    world.say(full, 2)
+    await settled()
+    #expect(world.station.screen != nil)
+  }
+}

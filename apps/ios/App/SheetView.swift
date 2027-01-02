@@ -37,13 +37,14 @@ struct SheetView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: box) { _, key in if let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
-        .onChange(of: station.page?.boxNow?.key) { _, key in if entry != nil, !onePage, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
+        .onChange(of: station.boxNow?.key) { _, key in if entry != nil, !onePage, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil, box != nil { keys } else if entry == nil || !onePage { foot } }
     .onChange(of: form.asks) { reveal(form.ask) }
     .onChange(of: form.shown) { box = nil; more = false; proof = false }
-    .sheet(isPresented: $proof) { if let entry, let receipt = station.job(entry.id)?.receipt { ProofView(receipt: receipt, form: form) } }
+    .onChange(of: station.mayShow) { _, now in if !now { proof = false } }
+    .sheet(isPresented: $proof) { if let entry, let receipt = station.receipt(entry.id) { ProofView(receipt: receipt, entry: entry, form: form) } }
     .sensoryFeedback(trigger: feeling) { _, now in now }
     .sensoryFeedback(.selection, trigger: matched)
     .onChange(of: entry.map { Words.say(station.said($0.id), form.program).title }) { _, title in
@@ -54,8 +55,8 @@ struct SheetView: View {
   // MARK: The top
 
   @ViewBuilder private var strip: some View {
-    if let screen = station.page?.screen, station.sees, box == nil, height != .compact {
-      LiveStrip(screen: screen, target: station.page?.boxNow, form: form, open: openScreen)
+    if let screen = station.screen, station.sees, box == nil, height != .compact {
+      LiveStrip(screen: screen, target: station.boxNow, form: form, open: openScreen)
     }
   }
 
@@ -85,6 +86,7 @@ struct SheetView: View {
   /// Four boxes first. The others when the person wants them, or when something is in them or wrong with them.
   private var seen: [Field] {
     let first = form.fields.first
+    if form.bare { return form.fields.filter { form.values[$0.key] != nil } }
     return more || form.row != nil ? form.fields : form.fields.filter { f in first.contains { $0.key == f.key } || form.values[f.key]?.isEmpty == false || form.ask == f.key }
   }
   @ViewBuilder private var open: some View {
@@ -174,8 +176,8 @@ struct FootNote: View {
         Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(QuietButton())
       }
     }
-    else if let why = Words.why(station.link) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
-    else if station.link == .opening || station.page?.screen == nil && station.sees, let since = station.askedAt {
+    else if let why = Words.why(station, stood: form.row != nil) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
+    else if station.link == .opening || station.screen == nil && station.sees, let since = station.askedAt {
       TimelineView(.periodic(from: since, by: 1)) { time in
         let seconds = Int(time.date.timeIntervalSince(since))
         line(Words.machine_starting + ". " + (seconds < 4 ? Words.writeNow : Words.soFar(count: seconds)))

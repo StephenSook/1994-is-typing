@@ -108,6 +108,7 @@ public struct Job: Contracted, Equatable {
     case .add(let entry): try check(entry)
     case .edit(let entry, let row):
       try check(entry)
+      try need(!entry.values.isEmpty, "an edit holds at least one box")
       try Rule.text(row.key, "editsRow.key")
       try Rule.positive(row.rowVersion, "rowVersion")
       try Rule.sha(row.seenHash, "seenHash")

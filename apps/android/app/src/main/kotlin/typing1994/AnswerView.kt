@@ -1,6 +1,8 @@
 // The foot of the phone after Save. One fact, one next step.
 package typing1994
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
@@ -25,11 +27,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,18 +44,18 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import typing1994.contract.Field
 import typing1994.contract.Form
 import typing1994.contract.JobKind
 import typing1994.contract.Letters
 import typing1994.contract.ReceiptView
-import typing1994.contract.UndoPreview
+import typing1994.contract.RecordRow
 import typing1994.logic.Link
 import typing1994.logic.Mine
 import typing1994.logic.Now
@@ -61,6 +63,7 @@ import typing1994.logic.Say
 import typing1994.logic.checksOf
 import typing1994.logic.foundRight
 import typing1994.logic.shownRight
+import typing1994.logic.wordsOf
 
 private enum class Tone { Plain, Good, Warn, Stop }
 private fun toneOf(say: Say) = when (say) {
@@ -78,7 +81,6 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
     val words = LocalWords.current
     val phone = LocalParts.current.phone
     val say = told.say
-    val job = now.job(entry.id)
     val tone = toneOf(say)
     val (ground, ink) = when (tone) { Tone.Good -> look.okSoft to look.text; Tone.Warn -> look.warnSoft to look.warn; Tone.Stop -> look.stopSoft to look.stop; Tone.Plain -> look.paper to look.text }
     val feel = LocalHapticFeedback.current
@@ -90,7 +92,7 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
             // This stays while its words change, so a screen reader says each change once.
             Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 when (say) {
-                    Say.Waiting -> Slips(((told.status.position ?: 1) - 1).toInt())
+                    Say.Waiting -> Slips((told.status.position ?: 1) - 1)
                     Say.WaitingOnPhone, Say.Offline -> Mark(Marks.noSignal, 28.dp, ink)
                     Say.Refused, Say.Dropped -> Mark(Marks.cross, 26.dp, ink)
                     Say.Saved, Say.ReadBack -> Mark(Marks.tick, 40.dp, look.ok)
@@ -100,15 +102,16 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
                 else Column(Modifier.weight(1f)) {
                     Say(told.title, Type.answer, colour = ink)
                     told.more?.let { Say(it, Type.label, Modifier.padding(top = 2.dp), if (tone == Tone.Plain || tone == Tone.Good) look.muted else look.text) }
+                    told.line?.let { Say(it, Type.label, Modifier.padding(top = 2.dp).testTag("line"), look.muted) }
                 }
             }
             if (say == Say.Typing) told.more?.let { Say(it, Type.label, colour = look.muted) }
             if (say == Say.Checking || say == Say.Refreshing) Reading()
             if (say == Say.WaitingOnPhone) Battery()
-            if (say == Say.Refused) job?.reason?.takeIf { !CODE.matches(it) }?.let { reason ->
+            if (say == Say.Refused) now.reason(entry.id)?.takeIf { !CODE.matches(it) }?.let { reason ->
                 Box(Modifier.background(Color.Black).padding(horizontal = 12.dp, vertical = 9.dp)) { PixelText(reason, Color.White, cell = if (reason.length > 22) 8 else 12) }
             }
-            if (say == Say.Saved) job?.receipt?.let { Proof(it, entry) }
+            if (say == Say.Saved) now.receipt(entry.id)?.let { Proof(it, phone.seen(it), entry) }
             if (say == Say.Unsure && entry.noted != null) Say(words.t(R.string.noted), Type.label)
             phone.trouble?.let { Say(words.t(sayOf(it)), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop) }
             Next(now, entry, told, onGo)
@@ -122,10 +125,14 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
     val phone = LocalParts.current.phone
     val another = words.t(R.string.buttonAnother)
     if (entry.held) return Held(now, entry)
+    if (phone.preparing || phone.takingBack || phone.preview != null) return Undo()
+    phone.theirs?.let { return Compare(entry, it) }
+    // The shop did not answer three times in a row. The same number asks again.
+    if (told.silent && told.asks && told.say != Say.Unsure) MainButton(words.t(R.string.buttonRetry)) { phone.ask(entry) }
     when (told.say) {
         Say.Saved, Say.Undone, Say.ReadBack -> {
             MainButton(another, onClick = phone::another)
-            if (told.say == Say.Saved && (entry.kind == JobKind.Add || entry.kind == JobKind.Edit)) Undo(entry.id)
+            if (phone.mayUndo(entry)) QuietButton(words.t(R.string.buttonUndo)) { phone.askUndo(entry) }
         }
         Say.Typing -> Unit
         Say.Refused, Say.Dropped -> if (told.say == Say.Dropped && told.ended) {
@@ -136,16 +143,16 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
         Say.SetAside -> if (phone.mayDouble) Twice(entry) else if (entry.mayChange) MainButton(words.t(R.string.buttonRetry)) { phone.tryAgain(entry) } else MainButton(another, onClick = phone::another)
         Say.Conflict -> if (entry.row == null) MainButton(another, onClick = phone::another) else Pair { side ->
             SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
-            MainButton(words.t(R.string.buttonMine), side) { phone.keepMine(entry) }
+            MainButton(words.t(R.string.buttonMine), side) { phone.askMine(entry) }
         }
         Say.Unsure -> if (told.ended) {
             Again(now)
             if (entry.kind == JobKind.Add) SecondButton(words.t(R.string.buttonNewShop), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
-        } else if (told.asks) Pair { side ->
+        } else if (phone.mayDouble) Twice(entry) else if (told.asks) Pair { side ->
             SecondButton(another, side, onClick = phone::another)
             // The same number asks again. A new one could type the entry twice.
             MainButton(words.t(R.string.buttonRetry), side) { phone.ask(entry) }
-        } else if (phone.mayDouble) Twice(entry) else Pair { side ->
+        } else Pair { side ->
             if (entry.noted == null) {
                 SecondButton(words.t(R.string.buttonMissing), side) { phone.note(entry, "missing") }
                 SecondButton(words.t(R.string.buttonThere), side) { phone.note(entry, "there") }
@@ -157,7 +164,27 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
         // The old screen shows what the person can compare. Everything else only waits.
         else -> SecondButton(another, Modifier.fillMaxWidth(), onClick = phone::another)
     }
-    if (told.say == Say.Unsure && now.page?.screen != null && now.sees) QuietButton(words.t(R.string.windowProgram)) { onGo(Page.Glass) }
+    if (told.say == Say.Unsure && now.screen != null) QuietButton(words.t(R.string.windowProgram)) { onGo(Page.Glass) }
+}
+
+/** What the other person wrote beside what this one wrote. Only then can the person say that theirs counts. */
+@Composable
+private fun Compare(entry: Mine, theirs: RecordRow) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    val phone = LocalParts.current.phone
+    val names = remember(words) { words.inWords(phone.form).fields.associate { it.key to it.label } }
+    for (box in phone.compared(entry, theirs)) Column(Modifier.fillMaxWidth().testTag("both-${box.field.key}").semantics(mergeDescendants = true) { }, Arrangement.spacedBy(2.dp)) {
+        Say(names[box.field.key] ?: box.field.label, Type.button)
+        for ((label, text) in listOfNotNull(R.string.found to box.theirs, box.mine?.let { R.string.yours to it })) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+            Say(words.t(label), Type.label, Modifier.weight(1f), look.muted)
+            Say(if (text.isEmpty()) "-" else isolate(text), Type.label, Modifier.weight(2f))
+        }
+    }
+    Pair { side ->
+        SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
+        MainButton(words.t(R.string.buttonMine), side) { phone.keepMine(entry, theirs) }
+    }
 }
 
 /** The shop has the number of this entry, and nobody knows whether its words are in the book. So a second one is only made after this question. */
@@ -173,7 +200,7 @@ private fun Twice(entry: Mine) {
     }
 }
 
-private fun sayOf(trouble: Trouble) = when (trouble) { Trouble.Full -> R.string.phoneFull; Trouble.Failed -> R.string.didNotWork; Trouble.Elsewhere -> R.string.wordsElsewhere }
+internal fun sayOf(trouble: Trouble) = when (trouble) { Trouble.Full -> R.string.phoneFull; Trouble.Failed -> R.string.didNotWork; Trouble.Elsewhere -> R.string.wordsElsewhere; Trouble.UndoSlow -> R.string.undoSlow; Trouble.UndoCannot -> R.string.undoCannot; Trouble.TooWide -> R.string.findWide; Trouble.TooLarge -> R.string.findLarge }
 
 /** An entry that the person did not want to send to the shop of somebody else. It stays until they send it or throw it away. */
 @Composable
@@ -263,9 +290,9 @@ fun Reading() {
 
 /** Paper slips on a pile, one for each entry ahead, and the person's own on top. */
 @Composable
-private fun Slips(ahead: Int) {
+private fun Slips(ahead: Long) {
     val look = LocalLook.current
-    val under = ahead.coerceIn(0, 5)
+    val under = ahead.coerceIn(0, 5).toInt()
     Canvas(Modifier.size(56.dp, (14 + under * 7).dp)) {
         val u = 1.dp.toPx()
         for (i in 0 until under) {
@@ -282,13 +309,21 @@ private fun Slips(ahead: Int) {
 private fun Battery() {
     val context = LocalContext.current
     val words = LocalWords.current
-    val level = remember {
-        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { i ->
-            val (is_, of) = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) to i.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-            if (is_ < 0 || of <= 0 || i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) null else is_ * 100 / of
-        }
+    var level by remember { mutableStateOf<Int?>(null) }
+    // An entry can wait for hours with this answer open, so the phone is listened to for as long as it is.
+    DisposableEffect(context) {
+        val news = object : BroadcastReceiver() { override fun onReceive(context: Context, said: Intent) { level = unplugged(said) } }
+        // The last word of the phone comes back at once.
+        level = context.registerReceiver(news, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let(::unplugged)
+        onDispose { context.unregisterReceiver(news) }
     }
-    if (level != null && level <= 15) Say(words.t(R.string.battery, level), Type.label, colour = LocalLook.current.warn)
+    level?.takeIf { it <= 15 }?.let { Say(words.t(R.string.battery, it), Type.label, colour = LocalLook.current.warn) }
+}
+
+/** How full the phone is, or null while it is charging. */
+private fun unplugged(said: Intent): Int? {
+    val (level, of) = said.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) to said.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+    return if (level < 0 || of <= 0 || said.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) null else level * 100 / of
 }
 
 // ---------- the one line above Save ----------
@@ -323,7 +358,7 @@ fun NoteLine(now: Now, form: Form) {
         else -> when (now.link) {
             Link.Off -> words.t(R.string.notConnected)
             Link.Busy -> words.t(R.string.full)
-            Link.Lost -> words.t(R.string.lostLine)
+            Link.Lost -> words.hidden(now, stood = phone.draft.row != null)
             Link.Opening, Link.Resting -> words.t(R.string.writeNow)
             Link.Closed -> { act = words.t(R.string.buttonRetry) to parts.line::again; words.t(R.string.off) }
             Link.OldApp -> words.t(R.string.tooOld)
@@ -341,14 +376,11 @@ fun NoteLine(now: Now, form: Form) {
 
 // ---------- what stands behind Saved ----------
 
-/** The checks that the receipt carries, and each box three times: sent, on the old screen, in the file. Closed until somebody wants to know. */
+/** The checks that the receipt carries, its boxes, and the way to the page about the checks. Closed until somebody wants to know. */
 @Composable
-private fun Proof(r: ReceiptView, entry: Mine) {
+private fun Proof(r: ReceiptView, seen: ReceiptView, entry: Mine) {
     val look = LocalLook.current
     val words = LocalWords.current
-    val form = LocalParts.current.form
-    // Also the boxes that nobody was asked for.
-    val fields = remember(words) { words.inWords(form).fields }
     var open by rememberSaveable { mutableStateOf(false) }
     val c = remember(r) { checksOf(r) }
     val checks = buildList {
@@ -356,7 +388,7 @@ private fun Proof(r: ReceiptView, entry: Mine) {
             add(c.screenRight to words.t(R.string.checkScreen, c.shown, c.shownOf) + if (c.hidden > 0) ". " + words.t(R.string.hidden, c.hidden) else "")
             add(c.fileRight to words.t(R.string.checkFile, c.found, c.of))
         }
-        if (c.added != null) add(c.rowsRight to words.t(R.string.checkRows))
+        c.rowsRight?.let { add(it to words.t(R.string.checkRows)) }
     }
     if (checks.isEmpty()) return
     QuietButton(words.t(R.string.receipt), Modifier.padding(start = 0.dp), mark = if (open) Marks.up else Marks.down) { open = !open }
@@ -367,13 +399,29 @@ private fun Proof(r: ReceiptView, entry: Mine) {
             Say(text, Type.label)
         }
     }
-    if (r.fields.isEmpty() || r.kind != JobKind.Add && r.kind != JobKind.Edit) return
+    if (seen.fields.isNotEmpty() && (r.kind == JobKind.Add || r.kind == JobKind.Edit)) Boxes(seen, entry)
+    LocalParts.current.site?.let { site ->
+        val pages = LocalUriHandler.current
+        // A phone without a browser cannot open it, and then nothing happens.
+        QuietButton(words.t(R.string.howKnow)) { try { pages.openUri(site.proof) } catch (_: IllegalArgumentException) { } }
+    }
+}
+
+/** Each box three times: sent, on the old screen, in the file. */
+@Composable
+private fun Boxes(r: ReceiptView, entry: Mine) {
+    val look = LocalLook.current
+    val words = LocalWords.current
+    val form = LocalParts.current.form
+    val fields = remember(words) { words.inWords(form).fields }
     Say(words.t(R.string.boxesMatch, r.fields.count { (it.notSeenOnScreen == true || shownRight(it)) && foundRight(it) }, r.fields.size), Type.button)
     for (b in r.fields) Column(Modifier.fillMaxWidth().background(look.paper, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(14.dp), Arrangement.spacedBy(8.dp)) {
         Say(fields.find { it.key == b.key }?.label ?: b.key, Type.button)
         // The machine finds the customer number itself, so this phone never sent it.
         if (b.key in entry.send) Fact(words.t(R.string.sent), null) { Say(b.asked.orEmpty(), Type.value) }
-        Fact(words.t(R.string.shown), b.notSeenOnScreen == true || shownRight(b)) { Box(Modifier.background(Color.Black).padding(horizontal = 8.dp, vertical = 5.dp)) { PixelText(b.shown.orEmpty().ifEmpty { " " }, Color.White, cell = 8) } }
+        // What the old screen hides was not seen by anybody. So it is neither right nor wrong there.
+        if (b.notSeenOnScreen == true) Say(words.t(R.string.hidden, 1), Type.small, colour = look.muted)
+        else Fact(words.t(R.string.shown), shownRight(b)) { Box(Modifier.background(Color.Black).padding(horizontal = 8.dp, vertical = 5.dp)) { PixelText(b.shown.orEmpty().ifEmpty { " " }, Color.White, cell = 8) } }
         Fact(words.t(R.string.found), foundRight(b)) { Say(b.found.orEmpty(), Type.value) }
     }
 }
@@ -387,23 +435,23 @@ private fun Fact(label: String, right: Boolean?, value: @Composable () -> Unit) 
     }
 }
 
-/** Takes one entry back. First it shows what would go, from the shop's own answer. */
+/** Takes one entry back. First a machine finds out what would go, and the person can say no at once. Then it shows that, from the shop's own answer. */
 @Composable
-private fun Undo(id: String) {
+private fun Undo() {
     val words = LocalWords.current
     val phone = LocalParts.current.phone
-    val scope = rememberCoroutineScope()
-    var asked by remember(id) { mutableStateOf<UndoPreview?>(null) }
-    var soon by remember(id) { mutableStateOf(false) }
-    fun ask(work: suspend () -> Unit) { soon = true; scope.launch { try { work() } finally { soon = false } } }
-    val preview = asked
-    if (preview == null) return QuietButton(words.t(R.string.buttonUndo), enabled = !soon) { ask { asked = phone.previewUndo(id) } }
+    val preview = phone.preview
+    if (preview == null) {
+        Say(words.t(R.string.moment), Type.button, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        // After the yes nobody can keep it any more.
+        if (phone.preparing) SecondButton(words.t(R.string.buttonKeep), Modifier.fillMaxWidth(), onClick = phone::keepIt)
+        return
+    }
     Say(words.t(R.string.undoAsk), Type.button)
-    // What a person knows it by, in the order of the form. A row of another file has other boxes.
-    for (row in preview.gone) (row.after ?: row.before).orEmpty().let { all -> Say(phone.fields.mapNotNull { all[it.key] }.ifEmpty { all.values }.filter { it.isNotEmpty() }.take(2).joinToString(", ") { isolate(it) }, Type.value) }
+    for (row in preview.gone) Say(wordsOf(row, phone.fields.map { it.key }).joinToString(", ") { isolate(it) }, Type.value)
     if (preview.laterJobs > 0) Say(words.n(R.plurals.undoLater, preview.laterJobs.toLong()), Type.label)
     Pair { side ->
-        SecondButton(words.t(R.string.buttonKeep), side, !soon) { asked = null }
-        SecondButton(words.t(R.string.buttonUndo), side, !soon, LocalLook.current.stop) { ask { phone.undo(preview)?.let { phone.show(it); asked = null } } }
+        SecondButton(words.t(R.string.buttonKeep), side, onClick = phone::keepIt)
+        SecondButton(words.t(R.string.buttonUndo), side, colour = LocalLook.current.stop) { phone.undo(preview) }
     }
 }
