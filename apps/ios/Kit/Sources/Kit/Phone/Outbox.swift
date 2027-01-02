@@ -86,6 +86,9 @@ public enum Outcome: Sendable {
     guard !closed else { throw Misuse.closed }
     try await storage.sendAgain(job, life: life)
     if !closed { onChange(try await count(), nil) }
+    // The person said so a moment ago, so it does not sit out the wait after the last failure.
+    cancel?()
+    cancel = nil
     Task { await drain() }
   }
 

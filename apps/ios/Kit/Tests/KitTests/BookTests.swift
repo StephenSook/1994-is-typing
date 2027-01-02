@@ -136,7 +136,7 @@ import Testing
     desk.picture()
     desk.hint("a", 5, .typing)
     #expect(desk.asked("a", nil) == .unknown(knew: true))
-    #expect(desk.book.word("a") == .couldNotTell && desk.book.facts("a")?.mayBeTyped == true, "the machine had it in its hands")
+    #expect(desk.book.word("a") == .couldNotTell, "the machine had it in its hands")
     if closed { desk.restart("a") }
     desk.picture()
     desk.hint("a", 1, .waiting)

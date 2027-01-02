@@ -63,6 +63,19 @@ internal fun troubleOf(error: Exception) = when {
     error is Refusal && error.tooMuch == Refusal.TooMuch.Large -> Trouble.TooLarge
     else -> Trouble.Failed
 }
+/** What keeps Save from taking the words in the form. */
+sealed interface WhyNot {
+    /** The shop is over. */
+    data object Over : WhyNot
+    /** The words are of another shop. */
+    data object Elsewhere : WhyNot
+    /** The record has to be read again first. It could not be, or it is being read. */
+    data class Unread(val trouble: Trouble?) : WhyNot
+    /** The same words may be in already, and the person is asked. */
+    data object Doubt : WhyNot
+    /** Nothing is changed. */
+    data object Same : WhyNot
+}
 /** The box that needs the person after a tap on Save. n changes with each tap, so the keyboard goes there again. */
 data class Ask(val key: String? = null, val same: Boolean = false, val n: Int = 0)
 
@@ -101,6 +114,23 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** How many saved entries the person has looked at and left. */
     var finished by mutableStateOf(0); private set
     var trouble by mutableStateOf<Trouble?>(null)
+    /** Why the record that is open here could not be read again. It lives with that reading, and goes when the next one works. */
+    private var unread by mutableStateOf<Trouble?>(null)
+    /** What keeps Save from taking these words. It always stands first above Save, and an error of something else never hides it. */
+    fun whyNot(now: Now): WhyNot? {
+        val over = now.link == Link.Ended
+        return when {
+            over && draft.shopId != null -> WhyNot.Over
+            !draft.isEmpty && now.shopId != null && (draft.shopId != null || draft.row != null) && draft.shopId != now.shopId -> WhyNot.Elsewhere
+            draft.isBare -> WhyNot.Unread(unread)
+            doubt -> WhyNot.Doubt
+            ask.same -> WhyNot.Same
+            over -> WhyNot.Over
+            else -> null
+        }
+    }
+    /** The error that stands under that reason, or alone. Not when it says the same. */
+    fun also(why: WhyNot?): Trouble? = trouble.takeUnless { why is WhyNot.Unread && why.trouble == it || why == WhyNot.Elsewhere && it == Trouble.Elsewhere }
     /** What a pasted message had that fits no box. */
     var unused by mutableStateOf<List<String>?>(null); private set
     /** This would go away with the shop that is over. The person is asked, and lose goes on. */
@@ -144,12 +174,23 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     private fun readAgain(tapped: Boolean = false) {
         val row = draft.row ?: return
         readRefused = false
-        launch { l ->
-            val now = try { l.again(row.key) } catch (e: Exception) {
-                if (draft.row == row) { if (!tapped && e is Refusal && e.isNo) readRefused = true; readLater(e) }
-                throw e
+        if (tapped) unread = null
+        // An entry can stand on the screen meanwhile, and nothing of this is said under it.
+        if (shown == null) trouble = null
+        scope.launch {
+            val now = try { line.again(row.key) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                if (draft.row != row) return@launch
+                unread = troubleOf(e)
+                if (shown == null) trouble = unread
+                if (!tapped && e is Refusal && e.isNo) readRefused = true
+                return@launch readLater(e)
             }
-            if (draft.row == row) draft = draft.readAgain(now, form)
+            if (draft.row == row) {
+                unread = null
+                draft = draft.readAgain(now, form)
+                // The question was about the record of before, so Save asks anew.
+                doubt = false
+            }
         }
     }
     /**
@@ -264,6 +305,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         draft = next.copy(order = order)
         shown = null
         trouble = null
+        unread = null
         unused = null
         mayDouble = false
         doubt = false
@@ -311,7 +353,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     /**
      * "Try again" for an entry that says that nobody can tell. The shop is asked about its number. An entry that the shop had and then forgot
-     * goes once more instead, and keeps its number (rule 18): asking about that one would only bring the same answer again.
+     * goes once more instead, and keeps its number (rule 18): asking about that one would only bring the same answer again. The machine can have
+     * typed it before the shop forgot it, whatever this phone heard last. So the person is always asked whether it may stand in the book twice.
      */
     fun ask(entry: Mine) {
         val now = line.news.value
@@ -320,9 +363,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         // Nothing is taken back that the person did not see first.
         else if (entry.kind == JobKind.Undo && over != null) { if (shown == entry.id && !preparing && preview == null && !takingBack) prepare(over) }
         else if (!entry.mayChange) about { it.ask(entry.id) }
-        // The machine had it in its hands, or the same words went out under another number too. So they can stand in the book already.
-        else if (asKept(entry).mayBeTyped || now.mayBeIn(originOf(entry)).any { it != entry.id }) { if (shown == entry.id) mayDouble = true }
-        else sendAgain(entry)
+        else if (shown == entry.id) mayDouble = true
     }
     private fun sendAgain(entry: Mine) {
         if (retrying.add(entry.id)) about { it.sendAgain(entry.id); onSent(entry.id) }.invokeOnCompletion { retrying -= entry.id }
@@ -330,27 +371,28 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     fun sendHeld(entry: Mine) { trouble = if (line.sendHeld(entry.id)) null else Trouble.Failed; if (trouble == null) onSent(entry.id) }
     fun throwAway(entry: Mine) { val here = opened; about { it.throwAway(entry.id); if (here == opened) another() } }
 
-    /** The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice. */
+    /** The same words under a new number. The shop is asked first. When it knows or knew the number, the person has to say that they want it twice. */
     fun tryAgain(entry: Mine) {
         if (!entry.mayChange || !retrying.add(entry.id)) return
         val turn = line.news.value.turn
         about { l ->
-            // The shop may not know this number, while the same words went out under another one too. Or the machine had this one in
-            // its hands before, and then "no such number" is not the whole truth.
             if (!l.isThere(entry.id)) {
                 // The shop can have said something newer while this older answer was on its way.
-                val now = l.still(entry, turn) ?: return@about
-                if (!now.mayBeTyped && l.news.value.mayBeIn(originOf(now)).all { it == entry.id }) again(now) else if (shown == entry.id) mayDouble = true
+                val kept = l.still(entry, turn) ?: return@about
+                // It never said a word about this one, and its words went out under no other number. So they go without a question.
+                // One that it had and forgot can have been typed before.
+                if (!kept.known && l.news.value.mayBeIn(originOf(kept)).all { it == entry.id }) return@about again(kept)
             }
             // The answer can have settled it. Then there is nothing to try again.
-            else if (shown == entry.id && isOpen(entry.id)) mayDouble = true
+            if (shown == entry.id && isOpen(entry.id)) mayDouble = true
         }.invokeOnCompletion { retrying -= entry.id }
     }
     /** The person saw the warning. */
     fun typeTwice(entry: Mine) {
         if (!mayDouble || !entry.mayChange || !isOpen(entry.id) || entry.id in retrying) return
         mayDouble = false
-        if (line.news.value.isForgotten(entry.id)) sendAgain(entry) else again(entry)
+        // One from an older app without a box that 1994 needs never goes out as it is.
+        if (line.news.value.isForgotten(entry.id) && missing(asKept(entry), form) == null) sendAgain(entry) else again(entry)
     }
     private fun isOpen(id: String) = line.news.value.said(id).status.say.let { it == Say.Unsure || it == Say.SetAside }
     /** The entry as this phone keeps it now. The one that a screen or a question held since before can still have what had to go. */

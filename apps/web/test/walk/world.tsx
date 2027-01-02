@@ -29,8 +29,11 @@ type Answer = { data: unknown; error: { code?: string; details?: string } | null
 /** What reached the page, in its order. */
 export type Log =
   | { t: 'ask'; n: number; at: number; id: string } | { t: 'answer'; n: number; at: number; asked: number; id: string; job: Wild }
-  | { t: 'none'; n: number; at: number; asked: number; id: string } | { t: 'no'; at: number; status: number; name: string } | { t: 'msg'; at: number; line: number; born?: number; e: Wild; gap: boolean } | { t: 'end'; at: number; line: number }
+  | { t: 'none'; n: number; at: number; asked: number; id: string } | { t: 'no'; at: number; status: number; name: string } | { t: 'msg'; at: number; line: number; born?: number; /** The place in the log where a sending went out, for its answer. */ sent?: number; e: Wild; gap: boolean } | { t: 'end'; at: number; line: number }
   | { t: 'offline'; at: number } | { t: 'call'; at: number; name: string; status?: number } | { t: 'reload'; at: number };
+
+/** An entry that a shop took as a new one, and the place in the log where its sending left the page. */
+export interface Birth { id: string; sent: number; at: number }
 
 export function use() {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], now: Date.UTC(2027, 0, 1) });
@@ -47,6 +50,7 @@ export function unuse() {
 export function world() {
   const kept = new Map<string, string>();
   const shops = new Map<string, Shop>();
+  const births: Birth[] = [];
   const log: Log[] = [];
   const disk = { full: false };
   /** What happens to the next calls, by name: what the shop says in place of its answer, and how long it takes. lost: it does the work and the answer never comes. */
@@ -181,11 +185,11 @@ export function world() {
       const p = planFor(name);
       const ask = ++n;
       if (name === 'read_job') log.push({ t: 'ask', n: ask, at: Date.now(), id: args.job_id });
-      const asked = Date.now();
+      const [asked, sent] = [Date.now(), log.length];
       const give = (a: Answer, ms: number) => setTimeout(() => {
         if (own.dead) return;
         if (a.error && a.status) log.push({ t: 'no', at: Date.now(), status: a.status, name });
-        else if (!a.error && a.data && typeof a.data === 'object' && 'stateVersion' in a.data) log.push(name === 'read_job' ? { t: 'answer', n: ask, at: Date.now(), asked, id: args.job_id, job: a.data } : { t: 'msg', at: Date.now(), line: 0, e: { t: 'job', ...a.data }, gap: false });
+        else if (!a.error && a.data && typeof a.data === 'object' && 'stateVersion' in a.data) log.push(name === 'read_job' ? { t: 'answer', n: ask, at: Date.now(), asked, id: args.job_id, job: a.data } : { t: 'msg', at: Date.now(), line: 0, sent, e: { t: 'job', ...a.data }, gap: false });
         else if (name === 'read_job' && !a.error && a.data === null) log.push({ t: 'none', n: ask, at: Date.now(), asked, id: args.job_id });
         log.push({ t: 'call', at: Date.now(), name, status: a.status });
         done(a);
@@ -193,7 +197,7 @@ export function world() {
       const net: Answer = { data: null, error: { code: '' }, status: 0 };
       if (offline() || p?.net) return give(net, 20);
       if (p?.status) return give({ data: null, error: { code: p.code ?? '', details: p.details }, status: p.status }, p.ms ?? latency());
-      setTimeout(() => { const a = changed(name, serve(name, args)); if (!p?.lost) give(JSON.parse(JSON.stringify(a)), p?.ms ?? latency()); else give(net, p.ms ?? 1000); }, latency() / 2);
+      setTimeout(() => { const had = name !== 'add_job' || shops.get(args.shop_id)?.jobs.has(args.job.id); const a = serve(name, args); if (!had && a.data) births.push({ id: args.job.id, sent, at: asked }); const b = changed(name, a); if (!p?.lost) give(JSON.parse(JSON.stringify(b)), p?.ms ?? latency()); else give(net, p.ms ?? 1000); }, latency() / 2);
     });
     const request = (url: string, init: RequestInit) => new Promise<Response>((done, fail) => {
       const path = new URL(url).pathname.slice(1);
@@ -243,7 +247,7 @@ export function world() {
   async function pass(ms: number, each?: () => void, grain = 100) { for (let gone = 0; gone < ms; gone += grain) { await act(async () => { vi.advanceTimersByTime(grain); }); await quiet(4); each?.(); } }
   const api = {
     log, kept, shops, plan, disk, sockets, seen, open, quiet, does, pass, step, move, change, say,
-    get tab() { return tab; }, get lines() { return lines; },
+    births, get tab() { return tab; }, get lines() { return lines; },
     set latency(f: () => number) { latency = f; }, set sees(s: typeof doorSees) { doorSees = s; }, set answer(f: typeof changed) { changed = f; }, set door(d: object | undefined) { doorSays = d; },
     get shop() { return shops.get(tab.now.get().shopId!)!; },
     job: (id: string) => shops.get(tab.session.mine().find((m) => m.id === id)?.shopId ?? '')?.jobs.get(id),

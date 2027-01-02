@@ -31,7 +31,7 @@ Tests named in `code font` are the real test names. Task numbers match `PLAN.md`
 ### Task 1: Repo, skill, contract, CI
 **Files:** repo root, `packages/contract/`, `.github/workflows/ci.yml`, `docs/skill-proof.md`, `LICENSE`
 - [ ] Install the Agent Toolkit and the Amplify skill first. Save output, list and hash.
-- [ ] Contract as above. Tests (vitest) `saved_event_without_receipt_is_rejected`, `asked_not_equal_found_is_rejected`.
+- [ ] Contract as above. Tests (vitest) `asked_not_equal_found_is_rejected`, and "a saved answer without a receipt" in `packages/contract/recorded/odd.json`.
 - [ ] CI jobs: `web` (tsc, eslint, vitest), `rust` (fmt, clippy, cargo test), `wasm`, `sql` (pgTAP on Postgres 17), `spec`, `e2e` (Playwright), `guards`. Guards: AI co-author lines, claim phrases, secrets, changed program hash, missing licence file, leftover notes (`TODO`, `TBD`, `FILL`, "coming soon", placeholder) as whole words in published text, with a short list of allowed examples. Prove each red once.
 - [ ] **Before the first deploy:** a project role that cannot touch the other projects, the $15 alarm, the $25 cap, the guest limit and the guest switch, each shown to refuse once. Task 8a uses them; Task 8b tests them under load. The first commit already ignores private research, eligibility notes and local folders; check that before the first push. Save proof of the free Amplify plan in `docs/proof/plan/` with the date.
 - [ ] Deploy preview A and check its commit id on the page. Deploy preview B with a different visible id. Go back to A, check A, put B back, check B. Later, once with a database that fits both, and a real save after going back. Write the exact commands in `docs/rollback.md`.

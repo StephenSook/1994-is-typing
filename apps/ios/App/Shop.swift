@@ -170,6 +170,8 @@ import UIKit
         Sign.held.set(0)
       }
     }
+    if let need = test["TEST_READ"].flatMap(TimeInterval.init) { Question.need = need }
+    if let still = test["TEST_STILL"].flatMap(TimeInterval.init) { Question.still = still }
     // A simulator has no battery.
     if let level = test["TEST_BATTERY"].flatMap(Float.init) { settings.battery = { lowBattery(level / 100, unplugged: true) } }
     if let site = test["TEST_SITE"] { settings.site = Site(site) }

@@ -101,7 +101,7 @@ class BookTest : TwoShops() {
             desk.picture()
             desk.hint("a", 5, JobState.Typing)
             assertEquals(Book.Meaning.Unknown(knew = true), desk.asked("a", null))
-            assertEquals("the machine had it in its hands", Word.CouldNotTell to true, desk.book.word("a") to desk.book.facts("a")?.mayBeTyped)
+            assertEquals("the machine had it in its hands", Word.CouldNotTell, desk.book.word("a"))
             if (closed) desk.restart("a")
             desk.picture()
             desk.hint("a", 1, JobState.Waiting)
@@ -248,8 +248,8 @@ class BookTest : TwoShops() {
         said("full")
         assertEquals(Word.CouldNotTell, desk.book.word("a"))
     }
-    /** The person says that a forgotten entry goes once more. A question from before is about the time before. */
-    @Test fun `an answer to a question from before says nothing about it`() {
+    /** The person says that a forgotten entry goes once more. A "no such number" to a question from before that comes too late to count. */
+    @Test fun `no such number to a question from before the person said yes is late`() {
         val desk = Desk()
         desk.picture(hint("a", 7, JobState.Waiting))
         desk.asked("a", null)
@@ -257,8 +257,82 @@ class BookTest : TwoShops() {
         val old = desk.ask("a")
         desk.book.forgets("a")
         desk.hint("a", 1, JobState.Waiting)
-        assertEquals(Book.Meaning.Nothing, desk.answer(old, null))
+        assertEquals(Book.Meaning.Late, desk.answer(old, null))
         assertEquals(Word.Of(JobState.Waiting) to 1L, desk.book.word("a") to desk.book.facts("a")?.version)
+    }
+    /** Only "no such number" draws the line (rule 18). What was asked after it and before the yes can be true, so it counts as a late word. */
+    @Test fun `a true answer from between no such number and the yes is not lost`() {
+        val desk = Desk()
+        desk.picture(hint("a", 7, JobState.Waiting))
+        desk.asked("a", null)
+        val (one, two) = desk.ask("a") to desk.ask("a")
+        desk.book.forgets("a")
+        assertEquals(Book.Meaning.Nothing, desk.answer(one, null))
+        assertEquals("nobody waits for the old question", "a", desk.book.next(emptyList(), listOf("a"), desk.now).id)
+        desk.answer(two, job(4))
+        assertEquals(JobState.Saved to 4L, desk.book.facts("a")?.state to desk.book.facts("a")?.version)
+        assertNull("it proves nothing", desk.book.facts("a")?.proven)
+        assertEquals("a", desk.next("a").id)
+    }
+    /** The first send was slow, and the shop took it after it had said "no such number". So the old answer is a reason for one question. */
+    @Test fun `after an old answer the shop is asked once how it stands`() {
+        for (there in listOf(true, false)) {
+            val desk = Desk()
+            desk.picture()
+            desk.asked("a", null)
+            desk.book.had("a", desk.now, desk.now)
+            assertEquals(true to Word.CouldNotTell, desk.book.facts("a")?.gone to desk.book.word("a"))
+            assertEquals("a", desk.next("a").id)
+            desk.asked("a", if (there) job(1, JobState.Waiting) else null)
+            assertEquals(if (there) Word.Of(JobState.Waiting) else Word.CouldNotTell, desk.book.word("a"))
+            assertNull("one question", desk.next("a").id)
+            desk.book.had("a", desk.now, desk.now)
+            assertEquals("the shop has it again, so nothing changes", !there, desk.book.facts("a")?.gone)
+            assertEquals("one more for the next old answer", if (there) null else "a", desk.next("a").id)
+            if (!there) desk.asked("a", null)
+            assertNull(desk.next("a").id)
+        }
+    }
+    /** The question after an old answer gets no answer itself. Then it waits like every other one. */
+    @Test fun `the question after an old answer waits when nobody answers it`() {
+        val desk = Desk()
+        desk.picture()
+        desk.asked("a", null)
+        desk.book.had("a", desk.now, desk.now)
+        for (wait in listOf(500L, 1_000L, 2_000L)) {
+            desk.book.fails(desk.ask("a"), desk.now)
+            desk.now += wait - 1
+            assertNull("$wait, no loop", desk.next("a").id)
+            desk.now += 1
+            assertEquals("$wait", "a", desk.next("a").id)
+        }
+    }
+    /** The person says yes while that question is out. Its answer is an old one for the new send: a null counts for nothing, and a job proves nothing. */
+    @Test fun `the answer to that question after the yes is an old one`() {
+        for (there in listOf(true, false)) {
+            val desk = Desk()
+            desk.picture()
+            desk.asked("a", null)
+            desk.book.had("a", desk.now, desk.now)
+            val asked = desk.ask("a")
+            desk.book.forgets("a")
+            desk.hint("a", 1, JobState.Waiting)
+            assertEquals(Book.Meaning.Late, desk.answer(asked, if (there) job(4) else null))
+            if (there) assertEquals(Word.Checking(again = false) to null, desk.book.word("a") to desk.book.facts("a")?.proven)
+            else assertEquals(Word.Of(JobState.Waiting) to false, desk.book.word("a") to desk.book.facts("a")?.gone)
+            assertEquals("so the shop is asked again", "a", desk.next("a").id)
+        }
+    }
+    /** A message that was on its way on the line before "no such number". The line cannot tell, so it is a word, and the shop is asked again. */
+    @Test fun `an old message on the line never says Saved`() {
+        val desk = Desk()
+        desk.picture(hint("a", 7, JobState.Waiting))
+        desk.asked("a", null)
+        desk.hint("a", 8, JobState.Saved)
+        assertEquals(Word.Checking(again = false), desk.book.word("a"))
+        assertEquals("a", desk.next("a").id)
+        desk.asked("a", null)
+        assertEquals(true, desk.book.facts("a")?.gone)
     }
 
     // ---------- the disk ----------

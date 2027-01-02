@@ -165,3 +165,41 @@ it.each([10, 60])('a question fails after %i minutes away, just before the page 
   expect(calls(w, 'read_job', from)).toBeGreaterThan(0);
   expect(w.says(id).key).toBe('saved');
 });
+
+it('twenty entries that nobody typed yet, and a reload: each one is there and comes to its end', async () => {
+  const { w } = on;
+  await begin(w);
+  const ids: string[] = [];
+  for (let i = 0; i < 20; i++) { ids.push((await w.save(`ANN ${i}`))!); await w.pass(300); }
+  await w.pass(2000);
+  await w.reload();
+  await w.pass(3000);
+  const mine = new Set(w.tab.session.mine().map((m) => m.id));
+  expect(ids.filter((id) => !mine.has(id))).toEqual([]);
+  for (const id of ids) await w.run(id);
+  await w.does(() => w.tab.phone.another());
+  await w.does(() => w.tab.phone.showAll());
+  await w.pass(60000, undefined, 500);
+  expect(new Set(w.tab.now.get().mine.map((m) => w.says(m.id).key))).toEqual(new Set(['saved']));
+});
+
+it('an answer comes after its 25 seconds, and the shop had said "no such number" meanwhile: it is asked once more, so "Waiting" does not stand there without end', async () => {
+  const { w } = on;
+  await begin(w);
+  const id = (await w.save('ANN ONE'))!;
+  await w.pass(1000);
+  w.plan.push({ name: 'read_job', ms: 29000 });
+  await w.breaks();
+  await w.pass(100);
+  await w.does(() => { void w.tab.line.read(id).catch(() => undefined); });
+  await w.pass(200);
+  w.shop.jobs.delete(id);
+  await w.pass(28000, undefined, 250);
+  expect(w.says(id).key).toBe('unsure');
+  const from = w.log.length;
+  let back = 0;
+  await w.pass(10000, () => { if (w.says(id).key !== 'unsure') back += 250; }, 250);
+  expect(w.log.slice(from).some((l) => l.t === 'answer' && l.id === id), 'the late one came').toBe(true);
+  expect(back).toBeLessThanOrEqual(1000);
+  expect(w.says(id).key).toBe('unsure');
+});

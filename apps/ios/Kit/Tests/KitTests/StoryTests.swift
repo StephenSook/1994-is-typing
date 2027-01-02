@@ -106,6 +106,8 @@ struct Story: Sendable, CustomTestStringConvertible {
 
     func play(_ step: JSON) async throws {
       if ["save", "look", "back", "take"].contains(step["do"]?.text ?? "") { for id in ids { station.shows(row: id, false) } }
+      // The stories name no question of a client. This app asks whether it may be typed twice before a forgotten entry goes, and the person wants it.
+      if step["do"]!.text!.hasPrefix("send"), form.mayDouble, let id = form.shown { await own.does { [form] in await form.typeTwice(id) } }
       switch step["do"]!.text! {
       case "save":
         if let entry = step["entry"]?.number {

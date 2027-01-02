@@ -23,6 +23,19 @@ it('uses the installed SDK for a real RPC request with a test transport', async 
   expect(await api.openGuestShop()).toEqual(guest);
   expect(transport.mock.calls.some(([url]) => String(url).includes('/rest/rpc/open_guest_shop'))).toBe(true);
 });
+it('a 429 or a 503 with Retry-After: the library itself waits so long before it asks again, four times in all, and then the page waits its own time', async () => {
+  vi.useFakeTimers();
+  try {
+    const at: number[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => { at.push(Date.now()); return Response.json({ code: 'PT429' }, { status: at.length % 2 ? 429 : 503, headers: { 'Retry-After': '7' } }); });
+    const api = backend({ gate: '/gate', session, url: 'https://db.example.org', publishableKey: 'hpk_v1.local' });
+    const no = api.readJob(add.id).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(at.map((t) => t - at[0]!)).toEqual([0, 7000, 14000, 21000]);
+    // The last one is not handed on, so nobody here knows of it.
+    expect(await no).toMatchObject({ status: 503, code: 'PT429' });
+  } finally { vi.useRealTimers(); }
+});
 it.each([['a number with a point', (text: string) => text.replace('"stateVersion":4', '"stateVersion":4.0')], ['a forbidden name', (text: string) => text.replace('{', '{"__proto__":{},')]])('an answer of the database with %s is no answer', async (_, spoil) => {
   const text = JSON.stringify({ ...job, stateVersion: 4 });
   const transport = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(text, { headers: { 'Content-Type': 'application/json' } }));

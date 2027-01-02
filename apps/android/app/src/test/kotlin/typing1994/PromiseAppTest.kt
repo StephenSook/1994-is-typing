@@ -116,26 +116,27 @@ class PromiseAppTest {
         day.saving = day.wishes.getValue(id)
         return entry(id) to gates
     }
-    private fun took() { for (one in now.mine) if (one.id !in day.wishes) day.wishes[one.id] = day.saving!! }
 
-    @Test fun `two taps on try again are one new entry`() {
+    @Test fun `two taps on try again are one question and one more send`() {
         val (entry, gates) = setAside()
         phone.tryAgain(entry); phone.tryAgain(entry); day.rest()
         assertEquals("the first tap has taken the place before the shop is asked", 1, reads)
         gates.forEach { it.complete(Unit) }; day.rest()
-        took()
-        assertEquals("the first one and one more", 2, now.mine.size)
+        assertEquals("nothing goes before the yes", true to null, phone.mayDouble to day.here!!.work[entry.id])
+        phone.typeTwice(entry); phone.typeTwice(entry); day.rest()
+        assertEquals("the same number (rule 18)", listOf(entry.id), now.mine.map { it.id })
+        assertTrue("it is in the shop again", entry.id in day.here!!.work)
     }
     @Test fun `a second tap from before makes no new entry when the old one is opened again`() {
         val (entry, gates) = setAside()
         phone.tryAgain(entry); phone.tryAgain(entry); day.rest()
         gates[0].complete(Unit); day.rest()
-        took()
+        phone.typeTwice(entry); day.rest()
         day.slow = {}
         phone.show(entry.id); day.rest()
         gates[1].complete(Unit); day.rest()
-        took()
-        assertEquals(2, now.mine.size)
+        assertEquals(listOf(entry.id) to false, now.mine.map { it.id } to phone.mayDouble)
+        assertTrue("it is in the shop again", entry.id in day.here!!.work)
     }
 
     /** What the machine says about a job, as the shop has it too. */

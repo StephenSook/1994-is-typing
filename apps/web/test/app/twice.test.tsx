@@ -67,14 +67,16 @@ it.each([
 });
 
 it('the same words under a new number: what was known of the old number is not known of the new one', async () => {
-  const { line, session } = await openPage({ now: { shopId: A }, line: { read: vi.fn(async () => true) }, entries: [mine(maria, { shopId: A, tried: true, taken: true, gone: true, had: true, heard: { version: 4, state: 'saved' }, noted: 'missing' })] });
+  // The shop has it again, as an answer says it.
+  const read = vi.fn(async () => { session.mark(ID, { gone: undefined }); return true; });
+  const { line, session } = await openPage({ now: { shopId: A }, line: { read }, entries: [mine(maria, { shopId: A, tried: true, taken: true, gone: true, had: true, heard: { version: 4, state: 'saved' }, noted: 'missing' })] });
   await openOld();
   await user.click(await ripe('Try again'));
   await user.click(await ripe('Save it again'));
   const [next] = sent(line);
   expect(next!.id).not.toBe(ID);
   for (const word of ['tried', 'taken', 'gone', 'had', 'heard', 'noted'] as const) expect(next![word], word).toBeUndefined();
-  expect(session.mine().find((e) => e.id === ID)).toMatchObject({ gone: true, had: true });
+  expect(session.mine().find((e) => e.id === ID)).toMatchObject({ taken: true, had: true });
   expect(session.toGo(A)).toBe(1);
 });
 

@@ -58,7 +58,6 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
 
   /// The last state that the shop named.
   public var state: JobState? { facts?.state }
-  public var mayBeTyped: Bool { facts?.mayBeTyped ?? false }
 
   /// Can its words be changed or sent once more? What takes back another entry has no words of its own.
   public var mayChange: Bool { !formId.isEmpty && kind == .add || (kind == .edit && row != nil) }

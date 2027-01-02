@@ -57,8 +57,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const [trouble, setTrouble] = useState<'phoneFull' | 'practiceClosed' | 'didNotWork' | Refused['says'] | undefined>(() => (session.full ? 'phoneFull' : session.lasting ? undefined : 'practiceClosed'));
   /** The shop was asked about this entry just now and still cannot tell. Only then may the same words go in under a new number, after a question. */
   const [twice, setTwice] = useState<string>();
-  /** The words of an old entry are in the form, and they may be in the book already. The person is asked before they go again. */
-  const [doubt, setDoubt] = useState(false);
+  /** The words of an old entry are in the form, and they may be in the book already. The person is asked before they go again. The version of the record that it was asked about, and 0 without one. */
+  const [doubt, setDoubt] = useState<number | false>(false);
   const [example, setExample] = useState<'before' | 'shown' | 'gone'>('before');
   const [numbers] = useState(() => jobNumbers());
   const turn = useRef(0);
@@ -120,7 +120,9 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const { row, at } = draft;
   const rev = row && draft.shopId === now.shopId && now.valuesShown && !now.page?.needSnapshot ? now.page?.headRev : undefined;
   const key = row?.key;
-  const [missed, setMissed] = useState(0);
+  const [{ fails: missed, says }, setMissed] = useState<{ fails: number; says?: Refused['says'] }>({ fails: 0 });
+  // An error of this reading is so only until the next answer to it.
+  const missedFor = row && at !== now.page?.headRev ? says : undefined;
   const misses = useRef<Misses>({ fails: 0, until: 0 });
   const how = useMemo(() => ({ fields, reader, name: fields[0]!.key }), [fields, reader]);
   useEffect(() => {
@@ -130,8 +132,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     void laterParts().then(({ readOn, reread }) => {
       if (!left) stop = readOn({
         misses: misses.current, key: key!, shown: missed, find: () => line().then((l) => l.find(form.id, key!)),
-        came: (now) => { setMissed(0); setDraft((was) => reread(was, now, rev, how)); },
-        missed(fails, error) { setMissed(fails); const says = (error as Partial<Refused> | undefined)?.says; if (says) setTrouble(says); },
+        came: (now) => { setMissed({ fails: 0 }); setDraft((was) => reread(was, now, rev, how)); },
+        missed(fails, error) { setMissed((was) => ({ fails, says: error ? (error as Partial<Refused>).says : fails ? was.says : undefined })); },
       });
     }, console.warn);
     return () => stop();
@@ -231,7 +233,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       const ours = !practising(store.get()) || session.mine().some((e) => (e.kin ?? e.id) === kin);
       const rest = kin && ours ? twice!.mayBeIn(store.get(), session, { kin, heirs }).filter((id) => id !== next.entry.id) : undefined;
       if (!rest?.length || sure) return post({ ...next.entry, kin }, rest, draft);
-      setDoubt(true);
+      setDoubt(row?.rowVersion ?? 0);
     }
     setAsk((was) => ({ n: was.n + 1, ...('fix' in next ? { key: next.fix } : 'same' in next && { same: true }) }));
   };
@@ -251,7 +253,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     forgotten: forgetting.forgotten, unsent: forgetting.unsent,
     forget: () => forgetting.forget().catch(didNotWork),
     rows, more: kin.length - rows.length, showAll: () => setAllRows(true),
-    draft, checks, ask, trouble, entry, run, moves, elsewhere: elsewhere(), twice: !!entry && twice === entry.id,
+    draft, checks, ask, trouble: trouble ?? (entry ? undefined : missedFor), entry, run, moves, elsewhere: elsewhere(), twice: !!entry && twice === entry.id,
     sample: !!entry?.sample, practising: practising(now),
     status,
     /** What the practice copy asks, with one of the entries. */
@@ -264,13 +266,14 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     save: () => save(),
     /** The person read that there may be two of it then, and wants it. */
     saveTwice: () => save(true),
-    doubt: doubt && !entry,
+    /** A question about a record is over as soon as another version of it is here, whichever way that came: a yes to the old one would hide what somebody else wrote. */
+    doubt: doubt === (row?.rowVersion ?? 0) && !entry,
     /** The same words for the shop that is here now. A record of the other shop is not here, so they are a new entry. */
     moveHere: () => setDraft((was) => ({ ...asNew(inPlace(was)), practice: false, shopId: here() })),
     /** What the shop has in this record now, with the words of the person in it. */
     openAgain: () => { if (draft.newer) { const { newer, at } = draft; setDraft((was) => later.parts!.openAgain(was, newer, at!, how)); } },
     /** So often in a row the open record could not be read. It is asked for by itself, or at once after a tap. */
-    missed, readAgain: () => { misses.current.key = undefined; setMissed(0); },
+    missed, missedFor, readAgain: () => { misses.current.key = undefined; setMissed({ fails: 0 }); },
     useExample: () => void laterParts().then(({ exampleFor }) => setDraft((was) => (isEmpty(inPlace(was)) ? withOrders(EMPTY, { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [], practice: practising(store.get()) }, fields, reader, true) : was))).catch(didNotWork),
     another,
     /** Opens one entry of this phone again, with its answer. One that the shop had and does not have any more goes only after a yes. */
@@ -290,6 +293,7 @@ export type PhoneModel = ReturnType<typeof usePhone>;
 export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed): Omit<ReturnType<Said['status']>, 'key'> & {
   key: ReturnType<Said['status']>['key'] | 'unknown' | 'dropped'; /** When the question went out whose answer proved it. */ at?: number; /** The shop did not answer three times in a row. */ shopSilent?: boolean; /** Saved or undone, and its receipt can no longer be shown. */ marked?: boolean;
   /** What is wrong with the connection, next to a result that it changes nothing about. */ link?: string;
+  /** Why a person is asked the same once more. Only the practice copy says it. */ why?: string;
 } {
   const { t, status } = words;
   const job = jobOf(now, id);

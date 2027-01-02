@@ -5,7 +5,7 @@ import { test as base, type Page } from '@playwright/test';
 import type { Rules, World } from '../server/world.ts';
 
 interface Seen { asked: string[]; pressed: object[]; jobs: ReturnType<World['jobList']>; records: ReturnType<World['recordList']>; opened: number; invitation?: string }
-type Act = 'drop' | 'restore' | 'late' | 'change' | 'pause' | 'go' | 'invite';
+type Act = 'drop' | 'restore' | 'late' | 'lose' | 'change' | 'pause' | 'go' | 'invite';
 
 export class Shop {
   readonly #page: Page;
