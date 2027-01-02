@@ -107,6 +107,7 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 
 Limits, accepted:
 
+- The iPhone app is not offered on a Mac. There a lid could close without a word to the app, and nobody tried what it shows after that.
 - Only pictures carry an `eventNo`. So a new line whose first picture is as old as the last picture that the phone saw still confirms the right, also when a message about an entry came in between.
 - A line that opened and ended before its first picture makes an answer on its way late too. The entry then shows an older time of "Saved at" until the next answer, and that time is true.
 - A doubt ("could not tell") that a full phone could not write down is lost when the app is closed. "Saved at" stays true by its time.
