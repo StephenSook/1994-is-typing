@@ -23,3 +23,9 @@ body { margin: 0; color: #12263f; font: var(--weight-body) 1.0625rem/1.5rem var(
 .side-quiet { min-height: 48px; color: #12263f; font-weight: 580; text-decoration: underline; text-underline-offset: 0.2em; }
 .side a:focus-visible, .side button:focus-visible { outline: 3px solid #0b3fae; outline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .side-main:hover:not(:disabled) { background: var(--action-press); } }
+
+/* Instead of the whole page, when it broke. */
+.side-broke { display: grid; gap: 1rem; width: min(26rem, 100% - 2rem); margin: 30vh auto 0; padding: 1.25rem; border: 2px solid #12263f; background: #fdfdfa; text-align: center; }
+.side-broke p { margin: 0; }
+.side-broke button { min-height: 56px; padding: 0.5rem 1rem; border: 0; border-radius: 14px; background: var(--action); color: var(--action-ink); font: inherit; font-size: 1.125rem; font-weight: 620; cursor: pointer; }
+.side-broke button:focus-visible { outline: 3px solid #0b3fae; outline-offset: 3px; }

@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { OrBroke } from '../app/Broke';
 import { loadWords } from '../words';
+import '../words/rest';
 import './learn.css';
 import { Page } from './Page';
 import { howMany, Session } from './session';
@@ -23,5 +25,8 @@ void Promise.all([loadLearnWords(), loadWords()]).then(([words, site]) => {
   document.documentElement.lang = words.lang;
   document.documentElement.dir = words.dir;
   document.title = `${words.t('title')}. 1994 Is Typing`;
-  createRoot(document.getElementById('root')!).render(<StrictMode><Page session={session} words={words} draftWord={words.draft ? site.t('draft') : undefined} /></StrictMode>);
+  createRoot(document.getElementById('root')!).render(<StrictMode>
+    {/* Nobody would see what the old computers still do, so the run ends with the page. */}
+    <OrBroke look="broke" t={site.t} first={words.t('notLearned')} keep={() => { session.end(); return true; }}><Page session={session} words={words} draftWord={words.draft ? site.t('draft') : undefined} /></OrBroke>
+  </StrictMode>);
 });

@@ -8,6 +8,8 @@ import type { Examined } from './doctor';
 import { sizeOf, type Gone, type Picked, type Taken } from './folder';
 import type { Reader } from './reader';
 import type { Sample } from './samples';
+import { told } from '../app/tabStore';
+import { tellNow, toldBefore } from './kept';
 import type { Owner } from './upload';
 
 export type Problem = 'tooBig' | 'twoFolders' | 'noFiles' | 'noSample' | 'cannotRead' | 'noReader' | 'notText' | 'noScreen';
@@ -38,7 +40,9 @@ type Part = 'folder' | 'screen';
 export const WALK = 60_000;
 
 export function useShop(reader: Reader) {
-  const [shop, set] = useState<Shop>(empty);
+  const [shop, set] = useState<Shop>(() => ({ ...empty(), ...toldBefore() }));
+  useEffect(() => { tellNow(shop); });
+  useEffect(() => { told.drop(); }, []);
   /** Each choice gets the next number. What comes back for a number that is not the last one of its part is dropped. */
   const last = useRef(0);
   const at = useRef<Record<Part, { n: number; stop?: () => void; leave?: () => void }>>({ folder: { n: 0 }, screen: { n: 0 } });
