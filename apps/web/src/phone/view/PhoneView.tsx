@@ -1,5 +1,5 @@
 import '../../look/fonts/fonts.css';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { PhoneModel, StatusSaid } from '../../app/usePhone';
 import { firstBoxes } from '../../app/reader';
 import { orderOf, shownAs } from '../../app/dates';
@@ -11,7 +11,6 @@ import { InputRow } from './InputRow';
 import { Note, noteFor } from './Note';
 import { PlainAnswer, PlainList } from './Plain';
 import { Spoken } from './Spoken';
-import type { useLater } from './useLater';
 import './phone.css';
 
 // An entry has an outcome. Temporary messages about the line or machine are not outcomes.
@@ -147,16 +146,18 @@ export function PhoneView({ phone, onLanguage }: Props) {
             </div>
           ))}
         </div>
-      ) : <OpenForm phone={phone} onLanguage={onLanguage} ask={ask} later={later} failed={failed} />}
-      {!first && foot}
+      ) : <OpenForm phone={phone} onLanguage={onLanguage}>{foot}</OpenForm>}
+      {entry && !first && foot}
+      {!entry && (later ? <later.LastJobs phone={phone} /> : failed && <PlainList phone={phone} />)}
     </form>
   );
 }
 
-function OpenForm({ phone, onLanguage, ask, later, failed }: Props & { ask: PhoneModel['ask']; later: ReturnType<typeof useLater>['parts']; failed?: boolean }) {
+function OpenForm({ phone, onLanguage, children }: Props & { children: ReactNode }) {
   const { t, problem, number } = useWords();
-  const [open, setOpen] = useState(false);
-  const { fields, checks, draft } = phone;
+  // If the tools were missing when More opened, add them below the existing Save.
+  const [open, setOpen] = useState<'ready' | 'late'>();
+  const { fields, checks, draft, ask, later: { parts: later } } = phone;
   const first = firstBoxes(fields);
   // A box behind "More" that needs a fix is never hidden, and filled ones are counted on the button.
   const rest = fields.filter((f) => !first.includes(f));
@@ -182,14 +183,14 @@ function OpenForm({ phone, onLanguage, ask, later, failed }: Props & { ask: Phon
           );
         })}
       </div>
-      <button type="button" className="ph-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="ph-more" aria-expanded={!!open} onClick={() => setOpen(open ? undefined : later ? 'ready' : 'late')}>
         <span>{t('buttonMore')}{filled > 0 && <b>{number(filled)}</b>}</span>
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d={open ? 'M2.5 9 7 4.5 11.5 9' : 'M2.5 5 7 9.5 11.5 5'} /></svg>
       </button>
       {open && later && <later.Extras phone={phone} onLanguage={onLanguage} />}
-      {later ? <later.LastJobs phone={phone} /> : failed && <PlainList phone={phone} />}
+      {open !== 'late' && children}
     </>
   );
+      {open === 'late' && children}
 }
 
 /** Next on the phone's keyboard, and Enter, go to the next box. In the last one they save. */

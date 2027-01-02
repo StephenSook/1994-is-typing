@@ -70,6 +70,9 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 .ph-note { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.9375rem; line-height: 1.25rem; text-align: center; text-wrap: balance; color: var(--muted); }
 .ph-note svg { flex: none; }
 .ph-note:empty { display: none; }
+/* A question needs an answer before Save. Connection news can come and go below it. */
+.ph-foot:has(> button[type=submit]) { margin-top: 0; }
+.ph-note:not(:has(button)) { order: 1; }
 /* Two facts, two lines. */
 .ph-note p > span { display: block; }
 /* One box that two people changed: both values, side by side. */
@@ -163,6 +166,8 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 
 /* Everything that is not needed for the first entry stays behind one quiet button. */
 .ph .ph-more { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 20px; color: var(--muted); font-weight: 560; text-align: start; }
+.ph-more::after { content: ''; flex: none; width: 9px; height: 9px; margin: 0 3px 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ph-more[aria-expanded=true]::after { margin-block: 4px 0; transform: rotate(225deg); }
 .ph-more b { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; margin-inline-start: 10px; padding: 0 6px; border-radius: 6px; background: var(--ok-soft); color: var(--ok); font-size: 0.9375rem; font-weight: 600; }
 .extras { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
 .ph .tool { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 20px; border-bottom: 1px solid var(--line); text-align: start; font-weight: 500; }

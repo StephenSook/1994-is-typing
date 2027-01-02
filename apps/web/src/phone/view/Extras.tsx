@@ -36,7 +36,7 @@ export function Extras({ phone, onLanguage }: Props) {
 // Only scroll the inner form, and keep the button that opened it in sight.
 function showTools(tools: HTMLDivElement | null) {
   const form = tools?.closest('form');
-  const more = form?.querySelector<HTMLElement>('.ph-more:focus');
+  const more = form?.querySelector<HTMLElement>('.ph-more:focus:has(+ .extras)');
   if (form && more && form.scrollHeight - more.offsetTop <= form.clientHeight) {
     form.scrollTop = form.scrollHeight;
   }
