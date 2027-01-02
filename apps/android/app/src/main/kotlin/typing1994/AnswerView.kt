@@ -140,7 +140,7 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
             // A record of a shop that is over cannot be changed any more.
             if (entry.kind == JobKind.Add) SecondButton(words.t(R.string.buttonChange), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
         } else if (entry.mayChange) MainButton(words.t(R.string.buttonChange)) { phone.changeIt(entry) } else MainButton(another, onClick = phone::another)
-        Say.SetAside -> if (phone.mayDouble) Twice(entry) else if (entry.mayChange) MainButton(words.t(R.string.buttonRetry)) { phone.tryAgain(entry) } else MainButton(another, onClick = phone::another)
+        Say.SetAside -> if (phone.mayDouble) Twice(entry) else if (entry.mayChange) MainButton(words.t(R.string.buttonRetry), enabled = canRead("again ${entry.id}")) { phone.tryAgain(entry) } else MainButton(another, onClick = phone::another)
         Say.Conflict -> if (entry.row == null) MainButton(another, onClick = phone::another) else Pair { side ->
             SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
             MainButton(words.t(R.string.buttonMine), side) { phone.askMine(entry) }
@@ -158,7 +158,7 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
                 SecondButton(words.t(R.string.buttonThere), side) { phone.note(entry, "there") }
             } else {
                 SecondButton(another, side, onClick = phone::another)
-                if (entry.noted == "missing" && entry.mayChange) SecondButton(words.t(R.string.buttonRetry), side) { phone.tryAgain(entry) }
+                if (entry.noted == "missing" && entry.mayChange) SecondButton(words.t(R.string.buttonRetry), side, canRead("again ${entry.id}")) { phone.tryAgain(entry) }
             }
         }
         // The old screen shows what the person can compare. Everything else only waits.
@@ -183,7 +183,7 @@ private fun Compare(entry: Mine, theirs: RecordRow) {
     }
     Pair { side ->
         SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
-        MainButton(words.t(R.string.buttonMine), side) { phone.keepMine(entry, theirs) }
+        MainButton(words.t(R.string.buttonMine), side, canRead("mine ${entry.id} ${theirs.hash}")) { phone.keepMine(entry, theirs) }
     }
 }
 
@@ -196,7 +196,7 @@ private fun Twice(entry: Mine) {
     Say(words.t(R.string.twiceHint), Type.label)
     Pair { side ->
         SecondButton(words.t(R.string.buttonKeep), side) { phone.mayDouble = false }
-        SecondButton(words.t(R.string.buttonTwice), side, colour = LocalLook.current.stop) { phone.typeTwice(entry) }
+        SecondButton(words.t(R.string.buttonTwice), side, canRead("twice ${entry.id}"), colour = LocalLook.current.stop) { phone.typeTwice(entry) }
     }
 }
 
@@ -212,7 +212,7 @@ private fun Held(now: Now, entry: Mine) {
         Say(words.t(R.string.leaveUnsent, 1), Type.label)
         return Pair { side ->
             SecondButton(words.t(R.string.buttonKeep), side) { asked = false }
-            SecondButton(words.t(R.string.buttonDelete), side, colour = LocalLook.current.stop) { phone.throwAway(entry) }
+            SecondButton(words.t(R.string.buttonDelete), side, canRead("throw ${entry.id}"), LocalLook.current.stop) { phone.throwAway(entry) }
         }
     }
     MainButton(words.t(R.string.buttonAnother), onClick = phone::another)
@@ -234,11 +234,12 @@ fun Again(now: Now) {
     }
     Say(words.t(R.string.goesAsk), Type.button)
     // The words of a new entry can go into the next shop. A change of a record cannot, the record stays where it is.
+    val ripe = canRead(goes)
     for (line in words.goes(goes, draft = goes.writing == Writing.Change)) Say(line, Type.label)
-    if (goes.writing == Writing.Words) MainButton(words.t(R.string.keepDraft)) { phone.lose(goes, taking = true) }
+    if (goes.writing == Writing.Words) MainButton(words.t(R.string.keepDraft), enabled = ripe) { phone.lose(goes, taking = true) }
     Pair { side ->
         SecondButton(words.t(R.string.buttonKeep), side) { phone.wouldLose = null }
-        SecondButton(words.t(R.string.buttonDelete), side, colour = LocalLook.current.stop) { phone.lose(goes, taking = false) }
+        SecondButton(words.t(R.string.buttonDelete), side, ripe, LocalLook.current.stop) { phone.lose(goes, taking = false) }
     }
 }
 
@@ -328,48 +329,65 @@ private fun unplugged(said: Intent): Int? {
 
 // ---------- the one line above Save ----------
 
-/** Two facts are never mixed: this phone, and the old computer. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * What keeps Save from taking the words always stands first. An error of something else never hides it, and stands under it.
+ * Two facts are never mixed: this phone, and the old computer.
+ */
 @Composable
 fun NoteLine(now: Now, form: Form) {
-    val look = LocalLook.current
+    val phone = LocalParts.current.phone
+    val words = LocalWords.current
+    val why = phone.whyNot(now)
+    val also = phone.also(why)
+    when (why) {
+        WhyNot.Over -> { Say(words.t(R.string.droppedHint), Type.label, colour = LocalLook.current.warn); Again(now) }
+        WhyNot.Elsewhere -> Wrong(Trouble.Elsewhere)
+        WhyNot.Doubt -> Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            Say(words.t(R.string.twiceAsk), Type.button, colour = LocalLook.current.warn)
+            // A change that is written twice makes no second record.
+            if (phone.draft.row == null) Say(words.t(R.string.twiceHint), Type.label)
+            QuietButton(words.t(R.string.buttonTwice), enabled = canRead("save")) { phone.saveTwice(words.reader) }
+        }
+        WhyNot.Same -> OneLine(words.t(R.string.noChange))
+        is WhyNot.Unread -> if (now.phone.offline || why.trouble == null) LineNote(now, otherwise = words.t(R.string.moment)) else LineNote(now, otherwise = null) { Wrong(why.trouble) }
+        null -> if (also == null) News(now, form)
+    }
+    also?.let { Wrong(it) }
+}
+@Composable
+private fun Wrong(trouble: Trouble) = OneLine(LocalWords.current.t(sayOf(trouble)), LocalLook.current.stop)
+
+/** What came by itself: the entries that wait, this phone, the line, and how the old program writes. */
+@Composable
+private fun News(now: Now, form: Form) {
     val words = LocalWords.current
     val parts = LocalParts.current
-    val phone = parts.phone
-    val offline = now.phone.offline
-    val trouble = phone.trouble
-    if (phone.doubt && trouble == null) return Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-        Say(words.t(R.string.twiceAsk), Type.button, colour = look.warn)
-        // A change that is written twice makes no second record.
-        if (phone.draft.row == null) Say(words.t(R.string.twiceHint), Type.label)
-        QuietButton(words.t(R.string.buttonTwice)) { phone.saveTwice(words.reader) }
+    if (now.waiting > 0 && (now.phone.offline || now.link != Link.Open)) return OneLine(words.t(R.string.waiting_on_phone, now.waiting) + ". " + words.t(R.string.ifLost), LocalLook.current.warn, waits = true)
+    LineNote(now, if (parts.phone.draft.values.values.any { it.isNotEmpty() } && form.fields.all { it.box.letters == Letters.Capitals }) words.t(R.string.capitals, words.name(parts.program)) else null)
+}
+/** What this phone and its line say. When they say nothing, `otherwise`. */
+@Composable
+private fun LineNote(now: Now, otherwise: String?, or: @Composable () -> Unit = {}) {
+    val words = LocalWords.current
+    val parts = LocalParts.current
+    if (now.phone.offline) return OneLine(words.t(R.string.offline) + ". " + words.t(R.string.offlineHint), LocalLook.current.warn, waits = true)
+    val text = when (now.link) {
+        Link.Off -> words.t(R.string.notConnected)
+        Link.Busy -> words.t(R.string.full)
+        Link.Lost -> words.hidden(now, stood = parts.phone.draft.row != null)
+        Link.Opening, Link.Resting -> words.t(R.string.writeNow)
+        Link.Closed -> return OneLine(words.t(R.string.off), act = words.t(R.string.buttonRetry) to parts.line::again)
+        Link.OldApp -> words.t(R.string.tooOld)
+        else -> otherwise
     }
-    if (now.link == Link.Ended && trouble == null) {
-        Say(words.t(R.string.droppedHint), Type.label, colour = look.warn)
-        return Again(now)
-    }
-    var act: Pair<String, () -> Unit>? = null
-    var warn = false
-    val text: String? = when {
-        trouble != null -> words.t(sayOf(trouble)).also { warn = true }
-        phone.ask.same -> words.t(R.string.noChange)
-        now.waiting > 0 && (offline || now.link != Link.Open) -> words.t(R.string.waiting_on_phone, now.waiting) + ". " + words.t(R.string.ifLost)
-        offline -> words.t(R.string.offline) + ". " + words.t(R.string.offlineHint)
-        else -> when (now.link) {
-            Link.Off -> words.t(R.string.notConnected)
-            Link.Busy -> words.t(R.string.full)
-            Link.Lost -> words.hidden(now, stood = phone.draft.row != null)
-            Link.Opening, Link.Resting -> words.t(R.string.writeNow)
-            Link.Closed -> { act = words.t(R.string.buttonRetry) to parts.line::again; words.t(R.string.off) }
-            Link.OldApp -> words.t(R.string.tooOld)
-            else -> if (phone.draft.values.values.any { it.isNotEmpty() } && form.fields.all { it.box.letters == Letters.Capitals }) words.t(R.string.capitals, words.name(parts.program)) else null
-        }
-    }
-    if (text == null) return
-    val waits = trouble == null && (offline || now.waiting > 0 && now.link != Link.Open)
+    if (text != null) OneLine(text) else or()
+}
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OneLine(text: String, colour: Color = LocalLook.current.muted, waits: Boolean = false, act: Pair<String, () -> Unit>? = null) {
     FlowRow(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.Center, Alignment.CenterVertically) {
-        if (waits) Box(Modifier.padding(top = 1.dp)) { Mark(Marks.noSignal, 18.dp, look.warn) }
-        Say(text, Type.label, Modifier.weight(1f, fill = false), if (warn) look.stop else if (waits) look.warn else look.muted, centred = !waits)
+        if (waits) Box(Modifier.padding(top = 1.dp)) { Mark(Marks.noSignal, 18.dp, colour) }
+        Say(text, Type.label, Modifier.weight(1f, fill = false), colour, centred = !waits)
         act?.let { (label, run) -> QuietButton(label, onClick = run) }
     }
 }
@@ -452,6 +470,6 @@ private fun Undo() {
     if (preview.laterJobs > 0) Say(words.n(R.plurals.undoLater, preview.laterJobs.toLong()), Type.label)
     Pair { side ->
         SecondButton(words.t(R.string.buttonKeep), side, onClick = phone::keepIt)
-        SecondButton(words.t(R.string.buttonUndo), side, colour = LocalLook.current.stop) { phone.undo(preview) }
+        SecondButton(words.t(R.string.buttonUndo), side, canRead("undo ${preview.previewId}"), LocalLook.current.stop) { phone.undo(preview) }
     }
 }
