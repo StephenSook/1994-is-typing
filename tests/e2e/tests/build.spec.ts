@@ -8,7 +8,7 @@ const repo = join(import.meta.dirname, '../../..');
 const web = join(repo, 'apps/web');
 
 for (const dist of ['dist-e2e', 'dist-e2e-off']) {
-  const files = readdirSync(join(web, dist), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(js|css|html|map|json)$/.test(f));
+  const files = readdirSync(join(web, dist), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(js|css|html|map|json|txt)$/.test(f));
   const read = (name: string) => readFileSync(join(web, dist, name), 'utf8');
   const html = read('index.html');
   const first = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(js|css))"/g)].map((m) => m[1]!);
@@ -42,6 +42,17 @@ for (const dist of ['dist-e2e', 'dist-e2e-off']) {
       expect(later.some((f) => read(f).includes(mark)), mark).toBe(true);
       for (const file of scripts) expect(read(file).includes(mark), mark).toBe(false);
     }
+  });
+
+  test(`the licence of every package in the page is in notices.txt, and no first file has it: ${dist}`, () => {
+    const notices = read('notices.txt');
+    const names = new Set(files.filter((f) => f.endsWith('.map')).flatMap((f) => (JSON.parse(read(f)) as { sources: string[] }).sources).flatMap((s) => /.*\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(s)?.[1] ?? []));
+    expect(names.size).toBeGreaterThan(10);
+    for (const name of [...names, '@fontsource-variable/instrument-sans', '@fontsource/jersey-20']) expect(notices, name).toMatch(new RegExp(`^${name} \\d+\\.\\d+\\.\\d+$`, 'm'));
+    for (const words of ['Copyright (c) Meta Platforms, Inc. and affiliates.', 'DOSBox', 'SCCV', 'Spleen', 'Fluxo de Caixa', 'DH Cash Register', 'wasm-bindgen 0.', 'The Rust standard library', 'GNU GENERAL PUBLIC LICENSE', 'SIL OPEN FONT LICENSE']) expect(notices, words).toContain(words);
+    expect(notices).not.toContain(process.env.HOME!);
+    expect(read('proof/index.html')).toContain('href="/notices.txt"');
+    for (const f of first) expect(read(f)).not.toContain('Copyright (c) Meta Platforms');
   });
 
   test(`the maps of the code name no folder and no person of ours: ${dist}`, () => {
