@@ -206,6 +206,8 @@ export class World {
 
   join(page: Page) { this.pages.add(page); this.snapshot(page); }
   leave(page: Page) { this.pages.delete(page); }
+  /** The database forgets the newest entry. The line says nothing of it. */
+  lose() { this.jobs.delete([...this.jobs.keys()].at(-1)!); }
   dropPages() { for (const page of [...this.pages]) page.close(); }
 
   hear(page: Page, text: string) {
@@ -396,7 +398,7 @@ export class World {
     const id = randomUUID();
     const rev = this.head = ++this.rev;
     this.records = this.records.map((r) => (r.key === key ? { ...r, rev, rowVersion: r.rowVersion + 1, hash: hashOf({ ...r.values, address }), values: { ...r.values, address } } : r));
-    const receipt: ReceiptView = { jobId: id, place: 'cloud', kind: 'edit', rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: this.rows, rowsAfter: this.rows, ms: 4100, hidden: [], fields: [{ key: 'address', asked: address, shown: address, found: address }] };
+    const receipt: ReceiptView = { jobId: id, place: 'cloud', kind: 'edit', rev, changedRowKey: key, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: this.rows, rowsAfter: this.rows, ms: 4100, hidden: [], fields: [{ key: 'address', asked: address, shown: address, found: address }] };
     this.jobs.set(id, { id, kind: 'edit', state: 'saved', stateVersion: 4, receipt });
     this.keepBook();
   }
