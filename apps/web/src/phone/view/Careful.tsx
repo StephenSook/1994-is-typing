@@ -3,8 +3,8 @@ import { READ_FIRST, readFirst } from './readFirst';
 
 /** It keeps its place, its words and the focus. Not in a style sheet, because it stands on the phone, on the desk and on the dark glass. */
 const QUIET = { background: '#eceff0', boxShadow: 'none', color: '#565b53', cursor: 'default', transform: 'none' };
-/** A timer that is later than this, in milliseconds, tells that the page was busy. */
-const LATE = 100;
+/** The second is counted in pieces of this length, in milliseconds. A piece that ends later than this tells that the page was busy. */
+const TICK = 100;
 
 interface Props {
   /** The question that it answers. Another one, or the same one asked again, has another name. */
@@ -23,41 +23,44 @@ export function Careful({ what, className, busy, onAnswer, children }: Props) {
   const [given, give] = useState(0);
   const [first] = useState(() => readFirst());
   const question = `${given} ${what}`;
-  /** The question that stood long enough. Only the timer says so: the page can be drawn again for another reason right after it was busy, before the tap from that time. */
-  const [ready, setReady] = useState<string>();
+  /** The question that stood long enough, and since when it may be answered. Only the timer says so, whatever else draws the page. */
+  const [ready, setReady] = useState<{ question: string; at: number }>();
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
-    const wait = (ms: number, once = false) => {
-      const due = performance.now() + ms;
+    let frame = 0;
+    // Only time in which the page was awake counts. While it was busy nobody saw a change, and a tap from that time can still wait.
+    const wait = (left: number) => {
+      const due = performance.now() + TICK;
       timer = setTimeout(() => {
-        // It comes late, so the page was busy. A tap from that time can still wait, and it has to find the button quiet.
-        const late = !once && performance.now() - due > LATE;
-        if (late || !first.ripe(what)) wait(20, late || once); else setReady(question);
-      }, ms);
+        const now = performance.now();
+        const next = now - due > TICK ? left : left - TICK;
+        if (next > 0 || !first.ripe(what)) wait(next); else setReady({ question, at: now });
+      }, TICK);
     };
-    // Nobody reads a page that is not in front.
     const look = () => {
       clearTimeout(timer);
-      const seen = document.visibilityState === 'visible';
-      first.shows(seen ? what : undefined);
+      cancelAnimationFrame(frame);
+      first.shows();
       setReady(undefined);
-      if (seen) wait(READ_FIRST);
+      // Nobody reads a page that is not in front, or a question that is not painted yet. The timer after a frame runs when that frame is out.
+      if (document.visibilityState === 'visible') frame = requestAnimationFrame(() => { timer = setTimeout(() => { first.shows(what); wait(READ_FIRST); }); });
     };
     document.addEventListener('visibilitychange', look);
     look();
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look); };
+    return () => { clearTimeout(timer); cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', look); };
   }, [first, what, question]);
 
-  const quiet = busy || ready !== question || !first.ripe(what);
-  /** A busy page hears late of an early tap. Some browsers give it the time at which the page heard of it. But the button was not drawn ready then. */
-  const begins = (at: number, by: number | 'key') => { first.begins(what, quiet ? -Infinity : at, by); };
+  const quiet = busy || ready?.question !== question || !first.ripe(what);
+  /** To a quiet button every press is for no question. Its click is asked too, so that the next press does not pay for it.
+   *  A busy page hears late of an early tap. Some browsers give it the time at which the page heard of it. But the button was not drawn ready then. */
+  const begins = (at: number, by: number | 'key') => { first.begins(quiet || at < ready.at ? '' : what, at, by); };
   const down = ({ pointerId, timeStamp }: PointerEvent) => {
     begins(timeStamp, pointerId);
     // It can go up anywhere, also outside of this button.
     const up = (e: globalThis.PointerEvent) => {
       if (e.pointerId !== pointerId) return;
-      if (e.type === 'pointerup') first.ends(pointerId); else first.leaves(pointerId);
+      if (e.type === 'pointerup') first.ends(pointerId, e.timeStamp); else first.leaves(pointerId);
       window.removeEventListener('pointerup', up, true);
       window.removeEventListener('pointercancel', up, true);
     };
@@ -70,7 +73,7 @@ export function Careful({ what, className, busy, onAnswer, children }: Props) {
       type="button" className={className} aria-disabled={quiet} style={quiet ? QUIET : undefined} onPointerDown={down}
       onKeyDown={(e: KeyboardEvent) => { if (e.key !== 'Enter' && e.key !== ' ') return; if (e.repeat) first.repeats(); else begins(e.timeStamp, 'key'); }}
       onKeyUp={() => first.ends('key')} onBlur={() => first.leaves('key')}
-      onClick={(e) => { if (!quiet && first.answers(what, e.detail > 0)) { give((n) => n + 1); onAnswer(e); } }}
+      onClick={(e) => { if (first.answers(quiet ? '' : what, e.detail > 0)) { give((n) => n + 1); onAnswer(e); } }}
     >{children}</button>
   );
 }

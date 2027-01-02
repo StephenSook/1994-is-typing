@@ -88,3 +88,14 @@ it('an answer begins the second again', () => {
   after(READ_FIRST);
   expect(first.answers('one')).toBe(true);
 });
+it('a press that is over is forgotten when its click cannot come any more, and not before', () => {
+  const { first, after } = setUp();
+  const early = (at: number) => { first.begins('one', at, 1); first.ends(1, at + 30); first.begins('one', at + 600, 1); first.ends(1, at + 630); };
+  first.shows('one'); after(900);
+  early(200); // long apart for the person, and the page heard of both at once
+  after(200);
+  expect([first.answers('one', true), first.answers('one', true)]).toEqual([false, false]);
+  first.begins('one', undefined, 1); first.shows('two'); first.ends(1); after(READ_FIRST); // it slid away
+  first.begins('two', undefined, 1); first.ends(1);
+  expect(first.answers('two', true)).toBe(true);
+});
