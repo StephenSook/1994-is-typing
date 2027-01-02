@@ -590,12 +590,22 @@ public struct Found: Sendable, Equatable, Identifiable {
                       },
                       onChange: { [weak self] _, _ in Task { await self?.reread() } }, onError: { [weak self] in self?.onError($0) })
     outbox = next
-    // Entries that did not reach the line yet. The same number goes with them. Never one that was written for another shop.
-    for entry in try await storage.unsent() where mayGo(entry) { try await next.enqueue(body(entry, shop.shopId)) }
+    try await intoLine(next, shop.shopId)
     guard next === outbox else { return }
     await reread()
     // Looked up when it runs. The phone can go offline before that, or everything is being deleted.
     Task { await next.setOnline(mayGoOut) }
+  }
+
+  /// Entries that did not reach the line yet. The same number goes with them. Never one that was written for another shop.
+  private func intoLine(_ line: Outbox, _ shopId: String) async throws {
+    for entry in try await storage.unsent() where mayGo(entry) { try await line.enqueue(body(entry, shopId)) }
+  }
+  /// The disk can have failed when an entry was kept and had to go into the line. It goes as soon as somebody looks or the system wakes the app.
+  private func bringsRest() async {
+    guard let outbox, let shop, link != .ended, !deleting else { return }
+    do { try await intoLine(outbox, shop.shopId) } catch { onError(error) }
+    if outbox === self.outbox { await reread() }
   }
 
   /// An entry goes to the shop it was written for. One from before there was a shop goes by itself only into the visitor's own.
@@ -627,7 +637,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     await reread()
     guard life == self.life else { throw Misuse.closed }
     guard let outbox, let shop, link != .ended, mayGo(entry) else { return }
-    // It is kept. When it cannot go into the line now, the next start puts it there.
+    // It is kept. When it cannot go into the line now, it goes there as soon as somebody looks again.
     do { try await outbox.enqueue(body(entry, shop.shopId)) } catch { onError(error) }
     await reread()
   }
@@ -1173,6 +1183,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     guard !deleting, link != .ended else { return }
     let session = session
     woken = !seen // The person can be back by now. Then the phone itself knows its signal.
+    await bringsRest()
+    guard session == self.session else { return }
     await outbox?.setOnline(woken || mayGoOut)
     guard let backend, let left = try? await outbox?.count(), left > 0, session == self.session, link != .ended else { return }
     // Something is left. When the shop is over, no wake helps it, and only the door knows that for sure.
@@ -1182,6 +1194,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// The app is on the screen again, so the line goes on.
   public func sendAgain() async {
+    await bringsRest()
     await outbox?.setOnline(mayGoOut)
   }
   /// The system woke the app to send, so there is a way to the server.

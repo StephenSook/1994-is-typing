@@ -549,7 +549,9 @@ class Line(
         if (seen()) { woken = false; lookAtRight() }
         rest()
         val open = live
-        if (open != null) open.looked() else go()
+        open?.looked()
+        // What waits beside the line goes too, also when the work in the background or a search opened the line while nobody looked.
+        if (open == null || seen() && state.value.link != Link.Ended) go()
         if (seen()) owed?.let { run -> owed = null; scope.launch { quietly(run) } }
     }
 

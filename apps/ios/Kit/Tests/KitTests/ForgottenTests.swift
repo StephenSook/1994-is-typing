@@ -194,6 +194,32 @@ import Testing
     #expect((world.station.link == .ended) == (status == 410))
     if again, status != 410 { #expect(world.station.book.facts(id)?.version == 1, "the job in it is from before") }
   }
+  /// The entry was kept, and then the disk failed before it stood in the line. It goes when somebody looks again or the system
+  /// wakes the app, also when a line is open.
+  @Test(arguments: [false, true]) func what_waits_goes_out_with_the_next_look(_ woken: Bool) async throws {
+    var beside = 0
+    for statement in 0..<60 {
+      let world = try World(), station = world.station!, id = newNumber()
+      try await station.openGuestShop()
+      world.snapshot()
+      await settled()
+      await station.storage.stumble(at: statement)
+      let form = Form.sccvCustomer, send = allBoxes(["name": "MARIA", "postcode": "13010000", "state": "SP"])
+      let kept: ()? = try? await station.post(Entry(id: id, formId: form.id, formVersion: form.version, values: ["name": "Maria"], send: send, at: world.timers.now))
+      await station.storage.stumble(at: nil)
+      await settled()
+      guard kept != nil, numbers(world, "add_job", "id").isEmpty, try await station.storage.unsent().count == 1 else { continue }
+      beside += 1
+      let screen = Front(station, FormModel(station, reader: Reader(order: .dmy)), active: true)
+      await screen.away()
+      await settled()
+      #expect(numbers(world, "add_job", "id").isEmpty, "a hidden app begins nothing")
+      if woken { await station.sendWaiting() } else { await screen.here() }
+      await settled()
+      #expect(numbers(world, "add_job", "id") == [id] && world.sockets.count == 1, "statement \(statement)")
+    }
+    #expect(beside > 0, "the control: it waited beside the line")
+  }
   /// An undo goes once more too, with its number. But the person sees first what would go from the book of now.
   @Test func a_forgotten_undo_goes_once_more_after_a_new_look() async throws {
     let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), before = world.server.answer
