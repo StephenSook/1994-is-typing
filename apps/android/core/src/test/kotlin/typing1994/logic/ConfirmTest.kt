@@ -372,6 +372,45 @@ class ConfirmTest : TwoShops() {
         }
     }
 
+    /** An old answer is a reason for exactly one question. And when the shop loses the entry again after the yes, the person is asked again. */
+    @Test fun `an old answer asks the shop once and a second loss asks the person again`() = runTest {
+        val phone = phone(Servers())
+        phone.snapshot()
+        val one = entry(UUID.randomUUID().toString())
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        var hold: CompletableDeferred<Unit>? = first
+        var sends = 0
+        phone.at.instead["add_job"] = {
+            sends++
+            val gate = hold ?: throw OFFLINE
+            hold = null
+            gate.await()
+            said(JobInSnapshot(one.id, JobKind.Add, JobState.Typing, 2), rights = 1)
+        }
+        fun questions() = phone.at.asked.count { it == "read_job" }
+        phone.line.post(one)
+        var seq = quiet(phone, 60, 1)
+        var before = questions()
+        first.complete(Unit)
+        seq = quiet(phone, 120, seq)
+        assertEquals("one question", before + 1, questions())
+        assertTrue("and its null leaves it with the person", phone.now.isForgotten(one.id))
+
+        hold = second
+        phone.does { phone.line.sendAgain(one.id) }; settle(100)
+        assertNull("the control: it went out", hold)
+        before = sends
+        seq = quiet(phone, 60, seq)
+        assertTrue("the control: no such number after the yes, so it goes by itself", sends > before && !phone.now.isForgotten(one.id))
+        before = questions()
+        second.complete(Unit)
+        quiet(phone, 120, seq)
+        assertTrue("the shop had it after the yes too, so the person is asked again", phone.now.isForgotten(one.id))
+        assertEquals("one question", before + 1, questions())
+        phone.kill()
+    }
+
     /** On a quiet open line nobody asks the database (rule 13), also not about an entry that the shop does not have. */
     @Test fun `nobody asks about a forgotten entry on a quiet line`() = runTest {
         val phone = phone(Servers())
