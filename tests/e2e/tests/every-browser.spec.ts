@@ -132,15 +132,23 @@ test('a second tab leaves the practice book alone, and a tab whose book is gone 
 });
 
 test('somebody deletes the data of this site under an open page: nothing says Saved any more, and a new copy can begin', async ({ page, shop, context, browserName }) => {
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   await page.goto(NO_ADDRESS);
-  await shop.button(/^Start practice/).click();
-  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
-  await page.keyboard.press('Shift');
+  const begin = async () => {
+    await shop.button(/^Start practice/).click();
+    await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+    await page.keyboard.press('Shift');
+  };
+  await begin();
   if (browserName === 'chromium') {
-    // The button of the browser itself: it closes the database and asks nobody.
+    // What the button of the browser itself does: it closes the database and asks nobody.
     const tools = await context.newCDPSession(page);
-    await tools.send('Storage.clearDataForOrigin', { origin: new URL(page.url()).origin, storageTypes: 'all' });
+    const clear = (storageTypes: string) => tools.send('Storage.clearDataForOrigin', { origin: new URL(page.url()).origin, storageTypes });
+    // With everything gone the page begins like for a new visitor.
+    await clear('all');
+    await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+    await begin();
+    await clear('indexeddb');
   } else {
     await page.evaluate(() => new Promise<void>((done, fail) => {
       const ask = indexedDB.deleteDatabase('1994:practice');
@@ -148,7 +156,6 @@ test('somebody deletes the data of this site under an open page: nothing says Sa
       ask.onerror = ask.onblocked = () => { fail(Error('not deleted')); };
     }));
   }
-  await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
   await expect(page.locator('.offer')).toContainText('This browser does not let us keep anything.');
   await expect(page.getByText('Saved in this browser')).toHaveCount(0);
   await shop.button('Try again').click();
