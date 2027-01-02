@@ -144,3 +144,13 @@ it('entries of an older version, which have only a receipt: the second customer 
   expect([again.says(A), again.says(B), again.often('ANA')]).toEqual([['saved', undefined, '23'], ['undone', 'row_gone', undefined], 1]);
   again.practice.close();
 });
+
+it('the record of the second customer, which has the number of the deleted first one, is changed at the desk: only the second one was changed', async () => {
+  let at = 0;
+  const t = await tab(db(), { before(f) { at++; return at === 2 ? newestGone(f) : at === 4 ? edited(f, '23', { TELCLI: '(0019)555-0199' }) : f; } });
+  await t.practice.save(ANA, A); await t.ends(A, 'saved');
+  await t.practice.save(BEA, B); await t.found(); await t.ends(B, 'saved');
+  await t.practice.save(CY, C); await t.found(); await t.ends(C, 'saved');
+  expect([t.says(A), t.says(B), t.names()]).toEqual([['undone', 'row_gone', undefined], ['undone', 'row_changed', undefined], [['23', 'BEA'], ['24', 'CY']]]);
+  t.practice.close();
+});
