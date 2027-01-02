@@ -444,13 +444,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** It has no words of a person, so nothing of it stays. */
   function notThere(id: string) { session.drop(id); mine(); }
 
+  /** The shop heard it and will not do it. */
+  const clearNo = (error: unknown) => !(error instanceof UnclearAnswer) && !!permanentReason(error);
   /** A job without the form goes out, for the first time or once more. */
   async function wish(entry: Mine, run: () => Promise<JobAnswer>): Promise<JobAnswer> {
     if (!session.remember({ ...entry, ...NEW, tried: true }, (e) => mayLeave(now.get(), e))) throw noRoom();
     mine();
     try { return await sent(entry.id, run); } catch (error) {
       // After a clear no the next try is a new one.
-      if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(entry.id);
+      if (clearNo(error)) notThere(entry.id);
       throw error;
     }
   }
@@ -495,7 +497,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (!job) await wish({ formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind: q.kind as 'undo' | 'restore', of: q.kind === 'undo' ? q.jobId! : q.target, shopId: q.shopId }, () => run(id));
       tell(now, id, { said: 'accepted' });
     } catch (error) {
-      tell(now, id, { said: !(error instanceof UnclearAnswer) && permanentReason(error) ? 'refused' : 'unknown' });
+      tell(now, id, { said: clearNo(error) ? 'refused' : 'unknown' });
       throw error;
     }
   }
@@ -610,9 +612,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const { q, cutId, said } = one;
       inThisShop(q.shopId);
       if (q.kind !== 'cut') {
+        const entry = entryOf(id);
+        let no = false;
         // An undo that the shop forgot goes once more under its own number: docs/plan/CONTRACT.md, rule 18. A copy to put back never does.
-        if (entryOf(id)) await ask(id); else await questions.want(id, true);
-        tell(now, id, { said: jobOf(now.get(), id) ? 'accepted' : entryOf(id) ? 'unknown' : 'refused' });
+        if (!(await questions.want(id, true)) && q.kind === 'undo' && entry?.preview) no = await wish(entry, () => takeBack(id, entry)).then(() => false, (error: unknown) => { if (clearNo(error)) return true; throw error; });
+        // That the shop does not have it is no no: the first request can be slow, and come after this.
+        tell(now, id, { said: jobOf(now.get(), id) ? 'accepted' : no ? 'refused' : 'unknown' });
         return;
       }
       if (said === 'unknown' && cutId) { tell(now, id, { said: 'accepted' }); return followCut(id, cutId); }

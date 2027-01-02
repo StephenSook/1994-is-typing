@@ -141,6 +141,8 @@ export async function run(seed: number, show: Show, met = new Map<string, number
   const open: (() => void)[] = [];
   const gave: Yes[] = [];
   const came: string[] = [];
+  /** What a page called not done, and no shop has it. */
+  const denied = new Set<string>();
   /** Every request that reaches the shop is the one that a person said yes to. */
   const asked = (kind: Way, shop: string, target: string, id: string, head?: number) => {
     // A request that got lost never came here, so a new one belongs to the newest yes.
@@ -150,13 +152,16 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     if (kind === 'restore') { came.push(id); if (came.filter((x) => x === id).length > gave.filter(same).length) wrong.add(`request: a restore went again by itself (seed ${seed})`); }
     if (yes) yes.id = id; else wrong.add(`request: ${kind} came without a yes to exactly that (seed ${seed})`);
   };
+  /** The shop takes the request. */
+  const takes = (shop: Shop, job: Omit<Job, 'state' | 'v'>) => { if (denied.has(job.id)) wrong.add(`${job.kind}: called not done, and its request came after that (seed ${seed})`); return shop.answer(shop.add(job)); };
   let calm = false;
   /** The next answers come now, or none of them comes before it is let go. */
   let next: 'now' | 'held' | undefined;
-  /** An answer comes now, comes later, is lost on its way back, or the question never arrives. */
+  /** An answer comes now, comes later, is lost on its way back, or the question never arrives, or arrives late: also when nobody waits for it any more. */
   const answer = async <T,>(work: () => T): Promise<T> => {
     const how = calm || next === 'now' ? 9 : next === 'held' ? 2 : roll(10);
     if (how === 0) throw { status: 503 };
+    if (how === 5) await new Promise<void>((done) => { open.push(done); });
     const is = work();
     if (how === 1) throw { status: 503 };
     if (how < 5) await new Promise<void>((done) => { open.push(done); });
@@ -206,7 +211,7 @@ export async function run(seed: number, show: Show, met = new Map<string, number
       asked('undo', shop.id, entry, id, head);
       if (shop.find(id)) return shop.answer(shop.find(id)!);
       if (head !== shop.head) return refuse('book_moved');
-      return shop.answer(shop.add({ id, kind: 'undo', of: entry }));
+      return takes(shop, { id, kind: 'undo', of: entry });
     }),
     restore_copy: ({ request_id, rev, expected_head, shop_id }: Record<string, unknown>) => answer(() => {
       const shop = shopOf(String(shop_id));
@@ -214,7 +219,7 @@ export async function run(seed: number, show: Show, met = new Map<string, number
       asked('restore', shop.id, String(rev), id, Number(expected_head));
       if (shop.find(id)) return shop.answer(shop.find(id)!);
       if (expected_head !== shop.head) return refuse('book_moved');
-      return shop.answer(shop.add({ id, kind: 'restore', to: Number(rev), head: shop.head }));
+      return takes(shop, { id, kind: 'restore', to: Number(rev), head: shop.head });
     }),
     find_records: ({ shop_id, query }: Record<string, unknown>) => answer(() => { values(String(shop_id)); return [...shopOf(String(shop_id)).book].filter(([key]) => key === query).map(([key, row]) => ({ rev: row.rev, formId: 'customer', key, rowVersion: 1, hash: 'a'.repeat(64), values: { name: row.name }, copy: 'c'.repeat(64) })); }),
   });
@@ -266,8 +271,8 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     seen(kind: Way, at?: string): Seen {
       const { page, shopId, phone: { mode } } = this.now();
       const jobs = [...page?.jobs.values() ?? []];
-      const typed = jobs.filter((j) => j.kind === 'add');
-      const job = kind === 'cut' ? typed.find((j) => j.state === 'typing' || j.state === 'checking') ?? typed.filter((j) => j.state === 'waiting').sort((a, b) => a.queuePosition! - b.queuePosition!)[0] : jobs.find((j) => j.id === at);
+      const first = (all: typeof jobs) => all.find((j) => j.state === 'typing' || j.state === 'checking') ?? all.filter((j) => j.state === 'waiting').sort((a, b) => a.queuePosition! - b.queuePosition!)[0];
+      const job = kind === 'cut' ? first(jobs.filter((j) => j.kind === 'add')) ?? first(jobs) : jobs.find((j) => j.id === at);
       return { shop: shopId, mode, sees: this.now().sees, ...(page && { fence: page.fence, head: page.headRev, ...(!page.needSnapshot && { entry: job?.id, v: job?.stateVersion }) }) };
     }
     question?: { kind: Way; at: string };
@@ -338,6 +343,7 @@ export async function run(seed: number, show: Show, met = new Map<string, number
         if (JSON.stringify([...x]) !== JSON.stringify([...y])) say('restore: called done, and the newer entries are still there');
       }
       if (c.says === 'done' && !(now.page?.jobs.get(c.id!)?.receipt)) say(`${c.kind}: called done without its receipt in the store`);
+      if (c.says === 'no' && !job) denied.add(c.id!);
       if (c.says === 'no' && (job?.state === 'saved')) say(`${c.kind}: called not done, and it was done`);
     }
     // Every name belongs to one entry of one shop. It is on the screen only when the store holds it now.
