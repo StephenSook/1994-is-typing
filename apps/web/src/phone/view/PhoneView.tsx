@@ -1,10 +1,10 @@
 import '../../look/fonts/fonts.css';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { PhoneModel, StatusSaid } from '../../app/usePhone';
 import { firstBoxes } from '../../app/reader';
 import { orderOf, shownAs } from '../../app/dates';
 import { isEmpty } from '../../app/entry';
-import { phasesOf } from '../../app/phases';
+import { parts } from '../../app/parts';
 import type { Language } from '../../words';
 import { useWords } from '../../words/use';
 import { InputRow } from './InputRow';
@@ -28,18 +28,24 @@ export function PhoneView({ phone, onLanguage }: Props) {
   const id = entry?.id;
   const key = status?.key;
   const touched = useRef(false);
-  const own = useRef<number[]>([]);
+  const own = useRef([0, 0]);
+  const remember = useCallback((top: number) => { own.current[1] = top; }, []);
   const panes = () => [document.documentElement, page.current!];
-  const remember = () => { own.current = panes().map(el => el.scrollTop); };
+  const reveal = useCallback(() => {
+    const form = page.current!;
+    form.querySelector('.answer-say')?.scrollIntoView?.({ block: 'nearest' });
+    own.current = panes().map(el => el.scrollTop);
+  }, []);
   const shown = useRef(new Set<string>());
   useLayoutEffect(() => {
     if (!id) return;
     touched.current = false;
+    // A new entry starts at the top, including when the old form was very long.
+    own.current = panes().map(el => (el.scrollTop = 0));
     const stop = (event: Event) => {
-      // Shorter rows can force the browser back to the new end of either pane.
+      // A shorter message can clamp our offset to the new end of either pane.
       if (event.type !== 'scroll' || panes().some((el, i) =>
         el.scrollTop !== Math.min(own.current[i]!, el.scrollHeight - el.clientHeight))) touched.current = true;
-      else remember();
     };
     const inputs = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'input', 'scroll'];
     for (const event of inputs) window.addEventListener(event, stop, true);
@@ -48,19 +54,13 @@ export function PhoneView({ phone, onLanguage }: Props) {
 
   // Losing the connection can replace the answer, without changing the entry.
   useLayoutEffect(() => {
-    const form = page.current!;
     if (id && key && results.some(result => result === key)) {
-      const result = id + ':' + key;
-      if (!shown.current.has(result) && !touched.current) {
-        if (window.scrollY) window.scrollTo(0, 0);
-        form.querySelector('.answer-say')?.scrollIntoView?.({ block: 'nearest' });
-      }
+      // A dated confirmation after reconnect is still the same result.
+      const result = id + ':' + key.replace(/_at$/, '');
+      if (!shown.current.has(result) && !touched.current) reveal();
       shown.current.add(result);
     }
-  }, [id, key]);
-
-  // Even a single letter can shorten a wrapped row between status changes.
-  useLayoutEffect(() => { if (id && !touched.current) remember(); });
+  }, [id, key, reveal]);
 
   useEffect(() => {
     const form = page.current!;
@@ -104,12 +104,8 @@ export function PhoneView({ phone, onLanguage }: Props) {
   // When a change in text size moves Saved before the heading, the old
   // offset into the sent rows no longer describes this part of the form.
   useLayoutEffect(() => {
-    const form = page.current!;
-    if (compact && !touched.current && form.querySelector('.answer[data-key=saved]')) {
-      form.scrollTop = 0;
-      remember();
-    }
-  }, [compact]);
+    if (compact && !touched.current && page.current?.querySelector('.answer[data-key=saved]')) reveal();
+  }, [compact, reveal]);
   const asked = entry ? undefined : phone.fields.find((f) => f.key === ask.key);
   const wrong = asked && phone.checks[asked.key]?.problems[0];
 
@@ -127,7 +123,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
         {entry && phone.trouble && <p className="ph-note">{t(phone.trouble)}</p>}
       </footer>
   );
-  const phases = entry && !later && phasesOf(phone.now, entry.id);
+  const Rows = later?.SentRows ?? parts.SentRows;
   return (
     <form
       ref={page} className="ph" noValidate autoComplete="off" aria-label={t('phone')}
@@ -145,14 +141,9 @@ export function PhoneView({ phone, onLanguage }: Props) {
       </header>
       {entry ? (
         <div className="ph-rows" data-many={Object.values(entry.values).filter(Boolean).length > 5 || undefined}>
-          {later ? <later.SentRows phone={phone} page={page} touched={touched} /> : phone.fields.filter((f) => entry.values[f.key]).map((field) => (
+          {Rows ? <Rows phone={phone} page={page} touched={touched} remember={remember} /> : phone.fields.filter((f) => entry.values[f.key]).map((field) => (
             <div className="row" key={field.key}><span className="row-label">{field.label}</span>
               <span className="row-value row-still"><bdi>{shownAs(entry, field.key, phone.reader)}</bdi></span>
-              {status?.key !== 'saved_at' && phases && phases.get(field.key) === 'matched' && <i className="tick" />}
-              {status?.key !== 'saved_at' && phases && phases.get(field.key) === 'matched' && patternOf(phone, field.key) && (
-                <p className="row-more row-pattern"><span>{t('wrote', { program: phone.old })}</span>
-                  <bdi dir="ltr">{patternOf(phone, field.key)}</bdi></p>
-              )}
             </div>
           ))}
         </div>
@@ -223,10 +214,4 @@ function watchSize(form: HTMLElement, setCompact: (value: boolean) => void) {
   observer.observe(form);
   observer.observe(head);
   return () => observer.disconnect();
-}
-
-/** How the old program wrote a box, when it put marks of its own into it. From the receipt, or else not at all. */
-export function patternOf({ job, entry }: PhoneModel, key: string): string | undefined {
-  const shown = job?.receipt?.fields.find((f) => f.key === key)?.shown?.trim();
-  return shown && /[^\p{L}\p{N} ]/u.test(shown) && shown !== entry?.values[key]?.toUpperCase() ? shown : undefined;
 }

@@ -20,7 +20,7 @@ if (root) {
     const session = openSession(undefined, undefined, undefined, undefined, { over: false, may: tab.may });
     return { session, store: openNow(atRest(!!where, session.mine(), session.toGo())) };
   };
-  const connect: Connect | null = where && ((options) => import('./app/line').then(({ openLine }) => openLine({ ...options, addresses: where })));
+  const connect: Connect | null = where && ((options) => import('./app/connected').then(({ openLine }) => openLine({ ...options, addresses: where })));
   const practise: Practise = (options) => import('./app/practiceLine').then(({ openPracticeLine }) => openPracticeLine(options));
   // Without the words of this language the page opens in English, and asks for them again.
   let missed = false;
