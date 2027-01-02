@@ -9,11 +9,11 @@ The learner looks at one form of an old program and writes down how to fill it.
   --conf "keyboard_layout=po 860" --language pt --menu Enter --out ~/shop/learned/sccv
 ```
 
-It writes `form.json`, `map.json`, `report.json` and `page.md`. When it cannot learn the form, it writes no form. The report then says why. When an answer could help, it asks one question.
+It writes `form.json`, `map.json`, `report.json` and `page.md`. When it cannot learn the form, it writes no form. The report then says why. When an answer could help, it names one question.
 
 ## How well it works
 
-All of this was measured with earlier states of the learner, and [finder.json](results/finder.json) names the commit of each run. Since then the rules got stricter. No line of this list says that the learner of today passes. Its own runs stand [below the list](#the-learner-of-today).
+All of this was measured with earlier states of the learner. The results stand in [finder.json](results/finder.json). Since then the rules got stricter. No line of this list says that the learner of today passes. Its own runs stand [below the list](#the-learner-of-today).
 
 - It wrote a tested form for our four programs. Each saved 5 of 5 test records, then 5 of 5 new ones.
 - Its first try failed on every program. We repaired general faults while we looked at these same programs.
@@ -32,34 +32,54 @@ Every run of these rounds, with its reason, is in finder.json. Single runs after
 
 ### The learner of today
 
-Earlier code called more programs learned. This code asks for more proof, and two programs that were learned before, `camera3` and `dhpos`, are no longer learned. The old results stay in finder.json under their old commit.
+Commit `764695395030aff04a726a7a6d9959b91ad5f6f7`, one run for each program.
 
-These are single runs from the work on the learner, one for each program, and not the counted round. An AI agent of ours gave every key and every yes.
+Six programs that other people wrote:
 
-| Program | Earlier code | This code | Why |
-|---|---|---|---|
-| `sccv` | learned | learned, 5 of 5 and 5 of 5 | |
-| `alankar` | learned | learned, 5 of 5 and 5 of 5 | The cloud typist can use the map after one shop text is filled in. |
-| `own-club` | learned | learned, 5 of 5 and 5 of 5 | Our own small program. |
-| `own-boats` | learned | learned, 5 of 5 and 5 of 5 | Our own small program. |
-| `camera3` | learned | not learned | It counts its records itself, and no box holds that number. The empty form already shows the number that the next record gets. So the number on the screen does not prove that a record was saved. |
-| `dhpos` | learned | not learned | It writes the time of day into a file each time it starts. When a copy only looks, no file may change, and the learner cannot tell a clock in a file from a change that we made. |
-| `chessclub` | not learned | not learned | The record is in the file. But after a new start the program shows it in other places than the form. |
-| `signa` | not learned | not learned | Two boxes have no proven column: `societa` and `anno`. |
+| Program | Learned | Test records | New records | Cloud typist | Copies | Control visits | Seconds | Questions | Answered by a script |
+|---|---|---|---|---|---|---|---|---|---|
+| sccv | yes | 5 of 5 | 5 of 5 | yes | 121 | 0 | 943 | 10 | 9 |
+| alankar | yes | 5 of 5 | 5 of 5 | yes, after a text was given | 80 | 0 | 844 | 18 | 17 |
+| camera3 | no | not reached | not reached | - | 25 | 0 | 342 | 6 | 6 |
+| dhpos | no | not reached | not reached | - | 10 | 0 | 243 | 10 | 10 |
+| signa | no | not reached | not reached | - | 64 | 0 | 768 | 12 | 6 |
+| chessclub | no | not reached | not reached | - | 68 | 1 | 221 | 5 | 5 |
 
-The first five in the table ran on commit cf5071c2, and `dhpos`, `chessclub` and `signa` on 87eb81eb. Between the two, only what was left for lists of an older learner went out.
+Two small programs of our own:
 
-**The file rule and its price.** A copy that only looks at a record may leave each file as it was, or exactly as an empty visit leaves it. Some programs build an index again at each start. Then the learner makes one more empty visit, on the same files that the look starts from. In these runs that cost one extra copy out of 72 for `chessclub`, and none for the others.
+| Program | Learned | Test records | New records | Cloud typist | Copies | Control visits | Seconds | Questions | Answered by a script |
+|---|---|---|---|---|---|---|---|---|---|
+| own-club | yes | 5 of 5 | 5 of 5 | no | 60 | 0 | 496 | 4 | 4 |
+| own-boats | yes | 5 of 5 | 5 of 5 | no | 83 | 0 | 770 | 42 | 42 |
+
+These are single runs while we worked. They are not the [round that is planned](results/learner-round.md), and one run does not say how often the next one passes.
+
+- An AI agent of ours gave the keys and answered the questions. For a screen that it knew from an earlier run, a script outside the learner repeated its answer. The last column counts these.
+- The first run of `own-boats` broke. All ten records had passed, and then the learner could not read the layout file any more. Our test script had put that file into the folder for the results, and there the learner takes the rights of every folder away. The script puts it elsewhere now, and the table shows the one repeated run.
+- A control visit is one more copy. In these eight runs only `chessclub` needed one.
+
+Why four programs are not learned:
+
+- `camera3`: no box names one record alone, or the program counts its records in a column that no box fills.
+- `dhpos`: the program changes one of its files by itself while the copy only looks. Then the learner trusts that copy no more.
+- `signa`: no column is proven for the boxes `societa` and `anno`.
+- `chessclub`: the record is in the file, but after a new start no screen showed all its values in the places of the form.
+
+"Cloud typist" is the driver of commit 56cb0092 with the two records of `ready.py`:
+
+- `alankar` needs one word of the shop on the way to a record. An AI agent gave it. AA and ZZ stood in its first box for a free text, `Department`, and not in the name.
+- `own-club`: the driver refuses, because one key of the map would go in without a look at the screen.
+- `own-boats`: the driver stops at a help line that the map does not know.
 
 ## What a person gives
 
 - How the program starts, and its letter table.
 - The keys to the form.
-- Sometimes: the keys that show a saved record, an answer to a question of the program, new names for the boxes, or the layout of a file that is not dBase.
+- Sometimes: the keys that show a saved record, an answer to a question of the program, or the layout of a file that is not dBase.
 
-All of this stands in the report under `given`.
+The report says under `given` which keys and answers it got, and if it got a layout.
 
-The learner asks one question at a time. All but the last kind in this table take an answer on the command line with `--answer "<question>=<answer>"`, or at the terminal, where the learner then starts again.
+The report names one question at a time. Give the answer with the next run: `--answer "<question>=<answer>"`. Only the yes or no for a key is asked during the run, at the terminal.
 
 | Question | Answer |
 |---|---|
@@ -68,26 +88,31 @@ The learner asks one question at a time. All but the last kind in this table tak
 | Where does the program keep a box? | The name of the column, or `nowhere` |
 | Which letters does the shop use? | A table, like `860` |
 | Which keys show a saved record? | The same as `--show` |
-| Which of these keys may the learner press? | `python3 -B learn/allow.py <private folder>` shows the screen, and wants a yes or no for each key |
+| Which of these keys may the learner press? | A yes or no for each key, at the terminal, during the run |
 
-In the runs that we list, an AI agent of ours gave the keys to each form and answered these questions. No person did. The page /learn says "Given to it" for these. To answer them yourself, start the command at the top of this page in a terminal. It shows each screen there and asks for a yes or no for each key.
+In the runs that we list, an AI agent of ours gave the keys to each form and answered these questions. No person did. The page /learn says "Given to it" for these. To answer them yourself, start the command at the top of this page in a terminal.
 
-Some programs ask for a name before they show a record. Then `--show` names the box: `={last-name}` types what the saved record holds in the box `last-name`. When that value fills its place, the program goes on by itself, and an `Enter` after it stays out.
+Some programs ask for a name before they show a record. Then `--show` names the box: `@last-name` types what the saved record holds in the box `last-name`. When that value fills its place, the program goes on by itself, and an `Enter` after it stays out.
 
 ## The steps
 
 1. Two copies without any typing. What moves there moves by itself.
-2. One copy walks from box to box with invented values.
-3. One ending in each copy. An ending counts only when one new living row is in the file. Two rows mean that a key after the save made one too many, so fewer keys get a try in fresh copies.
+2. Copies walk from box to box with invented values. A list over the form is not learned.
+3. One ending in each copy. An ending counts only when one new living row is in the file.
 4. One key less in each copy, until the record does not land any more. Two copies must agree before a key goes.
-5. One box changes in each copy. This shows which column belongs to the box.
+5. Each copy tries to change one box. This shows which column belongs to the box. Sometimes only one column holds its value, and then that is the proof.
 6. Letters: only a letter that was typed, shown and stored may be typed for a person later. A letter that a box changes is left out, and the others get another try.
-7. A new start of the program. The record must stand on the screen again. When the way back names no record, two more records go in. One name begins with ZZ and the other with AA. So a program that opens on the first or the last name of its list does not pass as one that opens on the last record. A list in the order of a number is not tried here. 
+7. A new start of the program. The record must stand on the screen again. The way to it has to name the record, or a person gives the keys with `--show`.
 8. Five test records. Then five more records, made after the map is fixed.
 
-The record needs one column that names it, and a box of the form has to fill that column. When the program counts its records in a column that no box fills, there is no form. An empty form can show the next number before anything is saved, so that number on the screen proves nothing. And a name beside the number can come twice.
+The record needs one column that names it, and a box of the form has to fill that column. When the program counts its records in a column that no box fills, there is no form. An empty form can show the next number before anything is saved, so that number on the screen proves nothing.
 
-A form is published when three things are true. Every box is proven. Five records were saved, found in the files by the checker, and read back after a new start. Five more records that the learner had not used before came out the same way.
+A form is published when these things are true:
+
+- Every box that the form keeps is proven. The report lists the boxes that it leaves alone.
+- Five records were saved, found in the files by the checker, and read back after a new start.
+- Five more records that the learner had not used before came out the same way.
+- Over all these records, the program showed at least two different values by itself.
 
 ## Saved
 
@@ -95,7 +120,10 @@ A record is saved when these things are true:
 
 - The checker in `crates/check` finds one new living row. A row with the deleted mark is no record.
 - Each stored value is the typed one. Marks and capitals that the program adds are listed.
-- The screen shows the record after a new start. Each value must stand in its place. At least one box has to prove that the program read it from its file: the box that names the record does not count, no key went into that box in this run, its value was not typed anywhere in this run, and the empty form shows something else there. When no such box is left, the answer is "could not tell", and there is no form.
+- After a new start the screen shows the record, each value in its place. At least one value has to come from the program: right before the key that looks up the record it did not stand there, we typed it nowhere in this run, no key went into its box, and the empty form does not show it. The box that names the record does not count. When no such value is left, there is no way back, and there is no form.
+- After that new start the same check runs again, on the files as they are then. No file may be again as it was before the save.
+
+This does not show where the program took the value from. It shows that we did not give it.
 
 Only the checker says "saved". It has two more things to say. The report shows both, and so does the run on the page /learn. The cards of earlier runs there do not:
 
@@ -112,17 +140,17 @@ Only the real driver can tell, so we ask it. The learner holds no copy of its ru
 python3 -B learn/ready.py <program folder> --result <private folder> --typist <program> --driver <its commit>
 ```
 
-The driver gets the learned map and types two records into fresh copies. One has a name early in the alphabet, and one a late one. Where they stand in the order of the program is not looked at. Both have to be in the files, and both have to be found again after a new start. Then the map is usable with the driver of that commit. Otherwise `cloud.json` and `page.md` say "learned, not usable with the cloud typist yet", with the words of the driver. A form without a free text cannot have such names, so its map is never called usable.
+The learner picks one box for a free text first. Then the driver types two records into fresh copies: one begins with AA in this box, the other with ZZ. Both have to be in the files, and both have to be found again after a new start. Then the map is usable with the driver of that commit. A form without such a box is "not proven". Where the two records stand in the list of the program is not looked at.
 
-So there are two numbers: how many programs were learned, and how many of these maps the driver could use. The next round writes both into finder.json.
+Some maps leave a place open for a text of the shop. Then `ready.py` checks the learned map first, asks for the text in the same way, and uses it only in memory. The result names the open place, and it holds only with such a text.
 
 The learner helps the driver where it can:
 
-- A key can get words to wait for. They come from two more records, and from outside the boxes.
+- A key can get words to wait for. They come from outside the boxes.
 - When the program asks something on one row, the map names that row. It never does so for a window.
-- Sometimes one letter in a box opens another window after the save. When another letter is proven, the map offers only that one, and the report says so. The browser page does not do this.
+- Sometimes one letter in a box opens another window after the save. When other letters are proven, the map offers only those, and the report says so. The browser page does not do this.
 
-`learn/cloud.py` lets the driver of the cloud type one record into a fresh copy of the real program. [Every run of it](results/cloud-typing.md) is written down. Both run by hand and not in our checks, because that driver is not on this branch.
+Earlier trials of the driver are [written down](results/cloud-typing.md). `ready.py` runs by hand and not in our checks.
 
 ## Keys and questions
 
@@ -136,19 +164,15 @@ Every other key needs a yes for exactly this key on exactly this screen. That ho
 
 - One question can name several keys of one screen. Each gets its own yes or no. Nobody can say yes to all at once.
 - A yes holds for one key, on one screen, at one step, in one run. The steps are the way to the form, the form, the save, the leaving after it, and a look at a saved record. Another letter, another colour or another place of the cursor makes it another screen. That counts for the colour of the open box too.
-- An answer belongs to one question. Before each key of it, the learner looks if exactly this question still stands there. The keys that a person gave for the save count at the save and nowhere else.
+- An answer belongs to one question. It never stands among the keys to the form: each copy reads the question again, and looks before each key of the answer if exactly this question still stands there. The keys that a person gave for the save count at the save and nowhere else.
 - Two things do not count: what stands in a proven box, and the digits of a clock that the learner saw going on by itself on this very screen. So one yes for Enter holds in all boxes of a form. A clock without seconds can bring a new question each minute.
 - When a window lies over the form, our own letters beside it do not count either. Every cell of the window does.
 - The key Delete is never asked about while a box is emptied, because there is another way to do it.
 - Before the learner asks, it looks at the screen for a moment. When more than a clock moves there, nobody is asked and the key stays out.
 
-A list from an earlier run can be given at the start with `--allowed`. These answers hold only for the same screens, and the report counts them apart. A date on the screen belongs to the screen, so such a list ends with its day.
+**A free key can save too.** Some programs write a record when the cursor leaves the last box. So the walk and the saving step may change files, and that copy is thrown away after it. In every other step a changed file ends the copy, also when it changed before the first look. Some programs write files at each start. For such a program one more empty visit runs, on the same saved files, and the look may leave only exactly the bytes of that visit. A file that is gone never passes. When such a file is different in each run, the look ends.
 
-**A free key can save too.** Some programs write a record when the cursor leaves the last box. So the walk and the saving step may change files, and that copy is thrown away after it. In every other step a changed file ends the copy, also when it changed before the first look. Only one thing passes: exactly the bytes that an empty visit to the form showed at one of two moments, when the form stands or after leaving. All files that changed must fit the same moment. No name is free. A file that is gone never passes. Some programs build an index again at each start, from the records that are there. For a program that changed a file in the two visits at the beginning, the look for a saved record gets one more empty visit, on a copy of its own that starts from the same files. When such a file is different in each run, the look ends.
-
-The yes and the no stand in `allowed.json` in the private folder. `python3 -B learn/allow.py <private folder>` shows each open screen and asks. With `--wait <seconds>` the learner waits for that answer. Without an answer it does not press the key, and the report says which keys are open. Nobody can say yes to all at once.
-
-Some screens can show a text that a person typed on the way, like a password. A yes for such a screen holds for one run only, and for this screen with every cell as it was. The next run asks again. The same is true for a key that is such a text. When the learner starts again after an answer, that is a new run.
+The yes and the no stand in no file. The next run asks again. Without an answer the learner does not press the key, and the report says which keys are open.
 
 A key that is only a guess comes last. The learner first tries what the program itself showed, one way after the other, so a person is asked less.
 
@@ -168,14 +192,14 @@ Without proof nothing is sent, and the form ends there.
 
 ### One rule for each letter
 
-Each letter goes in only after the whole screen was compared with the one that the gate said yes to: every cell, every colour and the cursor, also where a clock runs. When anything differs, the gate is asked again. After each letter the box must show exactly what was typed so far, as typed or in capitals, or the text stops.
+Each letter goes in only after the whole screen was compared with the one that the gate said yes to: every cell, every colour and the cursor, also where a clock runs. When anything differs, the gate is asked again. After each letter the box must show exactly what was typed so far, as typed or in capitals, or the text stops. The last letter of a full box is the exception: the cursor can already be in the next place.
 
 - Fill, printed marks and the zeros of a number do not count. An old value may still stand behind the letters.
 - Beside the box only a number may change, like a sum that runs along. The digits and marks of a clock may change too. A letter never may.
 - Enter and the keys that empty a box follow the same rule.
-- A letter that does nothing gets one second try, because a key can be lost. Then the text stops. The last letter of a full box can move the cursor on, so the box is compared once more when the text is in.
+- A letter that does nothing gets one second try, because a key can be lost. Then the text stops.
 - When the program does not take a key at all, the key is taken back, counts for nothing, and the run stops. It is not sent again.
-- A box in `--show` that holds a value of the record needs the same proof. Only a text that a person wrote on the command line goes in on the way to the form.
+- A box in `--show` that holds a value of the record needs the same proof. Only a text that a person gave goes in on the way to the form.
 
 ### The small gap
 
@@ -199,11 +223,11 @@ Some honest forms stay closed, because a repair would make the gate weaker:
 
 ## Private first
 
-The result is private to the shop. It can hold words from the shop's book, and nobody takes them out. The folder is for one user only. No command of the learner makes anything in it public. What we publish about our own programs, with invented records, we copy by hand. The files are exactly what was tested: they have the same hash.
+The result is private to the shop. It can hold words from the shop's book, and nobody takes them out. The folder is for one user only. No command of the learner makes anything in it public. What we publish about our own programs, with invented records, we copy by hand. The map and the form are exactly what was tested: they have the same hash.
 
 The learner is made for a copy and for invented data. Its report holds the screens that it saw. We do not promise that no private text can get out, so give it only a password that you can throw away.
 
-A text that a person gave to type can be a password. The map holds a name for it, like `{start-1}`. The program that types must put the real text there. One letter stays in the map only when the menu shows that letter.
+A text that a person gave to type can be a password. The map holds a name for it, like `{start-1}`. The program that types must put the real text there. That holds for a single letter too.
 
 Two kinds of text are private: every text that a person gave, and every old value of the shop that the learner typed again. The learner looks for them in all that it writes and prints, and hides what it finds: the report, the logs, the list of keys and the errors. This is a help and no promise. All of that goes through one place, `learn/out.py`, and a test fails when another file writes or prints by itself. `form.json` and `map.json` may not be changed after the test. So when the same search finds a private text in one of them, or among the fixed words of the form, the learner writes neither.
 
@@ -211,17 +235,19 @@ How much is hidden depends on the length:
 
 - Three letters or more: every word that holds the text, also in capitals or cut off. Inside another word, four letters in a row are enough.
 - Two letters: only where they stand as a word of their own.
-- One letter: it is not looked for, because the gaps would tell which letter it is. Its place on the screen is hidden. As a key it has only its name.
+- One letter: it is not looked for, because the gaps would tell which letter it is. As a key it has only its name.
 
-It cannot hide a text that the program broke over two lines, or that it changed into something else in another place, for example with a blank between the letters. And a program that shows a word in curly brackets, like `{name}`, can make the map hold it as if it were the name of a text. Both faults are known and open. The copies of the program's own files hold what the program saved there. At the terminal the person sees the whole screen. So the folder stays private.
+It cannot hide a text that the program broke over two lines, or that it changed into something else in another place, for example with a blank between the letters. This fault is known and open. The copies of the program's own files hold what the program saved there. At the terminal the person sees the whole screen. So the folder stays private.
 
-For a real shop, never write such a text on the command line. Every program on the computer can read it there, and the shell keeps it. Write `ask` in its place:
+Never write such a text on the command line. Every program on the computer can read it there, and the shell keeps it. Write `ask` in its place:
 
 ```
 ./scripts/learn <program folder> --run "PROGRAM.EXE" --start ask Enter --menu Down Enter --out <private folder>
 ```
 
-The learner then asks at the terminal, and nothing shows while you type. Or give `--texts <file>`, with one line for each text, like `start-1=the text`. The number is the place in the row of keys. The file must belong to you alone (`chmod 600`), or it is refused.
+At a terminal the learner then asks for the text, and nothing shows while you type. Without a terminal it reads one line of its standard input for each `ask`, first those of `--start`, then `--menu`, then `--show`. One letter for a menu can stand there itself, like `=3`. A longer text like that is refused.
+
+This holds for the keys. An answer that you give with `--answer` stands on the command line, so it must not be private.
 
 ## What it does not do
 
@@ -229,8 +255,10 @@ The learner then asks at the terminal, and nothing shows while you type. Or give
 - It learns one page. When a form goes on to another page, it learns the first page only.
 - A box that shows other words than were typed is left alone. Nobody could see later what was typed there.
 - It does not check indexes, counters and other files of the program. It lists them.
+- It compares the places of a saved record with each other. When the program shows the whole record some lines higher or lower, that passes.
 - It wants all values of a record on one screen, in the places of the form. When a program shows them on two screens or in other places, the learner writes no form.
 - It does not make up the layout of a file that is not dBase.
+- The page /learn needs much memory in WebKit, the engine of Safari. In two whole runs on our computer the page grew to 3.3 and 3.6 GB, although the page ends the worker of each copy when it is done. We do not know why the memory stays. In our automatic tests a WebKit page closed by itself more than once. That can have this cause, and it is not proven.
 
 ## Two programs of our own
 

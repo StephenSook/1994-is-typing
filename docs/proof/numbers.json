@@ -182,7 +182,7 @@
           },
           "command": "./scripts/proof-run learn",
           "needs": "Docker and the image from emulator/",
-          "not": "We repaired it while we looked at these same programs, so this says little about the next one. A person gives the start line, the letter table and the keys to the form."
+          "not": "We repaired it while we looked at these same programs, so this says little about the next one. An AI agent of ours gave the start line, the letter table and the keys to the form. The learner ran at commit 5becf19, and the results were written down with commit 6568bda. The command runs only the car shop, with the learner of today. It does not repeat these four results."
         },
         {
           "id": "sealed",
@@ -262,7 +262,7 @@
           },
           "command": "./scripts/proof-run unseen <folder of SIGNA> <folder of the first script>",
           "needs": "Docker, and two things that are not in this repo: the program's folder and the first version of the script",
-          "not": "By the end the program was no longer unseen, so this is no proof for the next one. A person picked the menu item. A shop should plan for a person at the first form."
+          "not": "By the end the program was no longer unseen, so this is no proof for the next one. An AI agent of ours picked the menu item. A shop should plan for a person at the first form."
         }
       ]
     },
@@ -936,7 +936,7 @@
           }
         },
         {
-          "text": "A person had to give our learner the layout of its files. It understands 51 bytes of a record, and not the rest.",
+          "text": "An AI agent of ours had to give our learner the layout of its files. It understands 51 bytes of a record, and not the rest.",
           "source": {
             "file": "docs/results/finder.json",
             "line": 1238,

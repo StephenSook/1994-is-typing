@@ -4,10 +4,10 @@ The driver that types in our cloud typed one record into a fresh copy of a real 
 
 It does not cover the machine of the cloud, its jobs or its pictures. Each line is one run, on 1 January 2027. All names in the records are invented, and so are the older rows that the screens show.
 
-**Two numbers, for the three maps that the learner made itself:**
+**What the trials of three programs say.** Each number is about the maps of that time, and some programs were tried with more than one map:
 
-- Learned: 3 of 3. For Alankar, the cash register and the car shop the learner found the whole way to a saved record, and the record passed our proof. Our AI agent gave the way to each form and answered the questions about keys. No person did that in these runs.
-- Usable with the driver of the cloud: 1 of 3, the car shop. Usable means that the driver typed two records, and found both again after a new start. One has a name early in the alphabet and one a late one. In Alankar it found only the early one. With a search by name and one text of the shop filled in, it found both there too. In the cash register it stopped in the first box.
+- For Alankar, the cash register and the car shop the learner made a map, and it passed the proof of that time. Today's proof asks for more. Our AI agent gave the way to each form and answered the questions about keys. No person did that in these runs.
+- Usable means that the driver typed two records, and found both again after a new start. In the car shop it did that with a later map, [the last one on this page](#the-map-that-the-driver-could-use). In Alankar it found only one of two with the first map, and both with a map that searches by name, after one text of the shop was filled in. In the cash register it stopped in the first box.
 
 | Program | Map | SHA-256 of the map | Commit of the learner | Record | File | How it ended |
 |---|---|---|---|---|---|---|
@@ -24,7 +24,7 @@ It does not cover the machine of the cloud, its jobs or its pictures. Each line 
 
 Every run used the driver of commit `56cb00923147c5662a6c5b063dc8a19c8a34d952` of `crates/driver`. These are results of the learner at the commits in the table. Its rules got stricter after them, so they prove nothing about a later commit. That commit gives the container, the proof and the reading of the files. The container holds DOSBox Staging 0.83.1 for x86-64, and the laptop has macOS 27.0 on arm64.
 
-"Not looked at" means that the driver stopped and the harness of that commit did not read the files then, so we do not know what stands in them. In the car shop that was after the save key, in the two others before it. Later commits read the files at the end of each run that reached the program.
+"Not looked at" means that the driver stopped and the harness of that commit did not read the files then, so we do not know what stands in them. In the car shop that was after the save key, in the two others before it.
 
 The maps were made earlier on the same day and the same laptop, each by the state of the learner that we had at that hour. The map files here are the same bytes.
 
@@ -32,14 +32,14 @@ The maps were made earlier on the same day and the same laptop, each by the stat
 
 What these runs show:
 
-- A map that the learner made itself worked with the driver from end to end, on the laptop, in Alankar with the name AARON TEST SHOP. This name comes first in the alphabet.
-- With the name ZETA TEST SHOP the same map (`41eeb3274ebd`) saved the record too. But after the new start the program showed another address, because its list is sorted. The driver stopped and did not say "verified". Since then a script lets the driver itself type two records, one with an early name and one with a late one, and only both together make a map usable.
+- A map that the learner made itself worked with the driver from end to end, on the laptop, in Alankar with the name AARON TEST SHOP.
+- With the name ZETA TEST SHOP the same map (`41eeb3274ebd`) saved the record too. But after the new start the program showed another address. The driver stopped and did not say "verified". We think that its list is sorted, and we did not look at the list. Since then a script lets the driver itself type two records, one with AA and one with ZZ at the start of one box, and only both together make a map usable.
 - The map from the repo (`9a4e4391be1a`) finds ZETA TEST SHOP, because it asks the program for the name.
 - Camera 3 refused a record with a wrong tax number. The driver stopped with the program's own words: "CPF Digitado é Inválido !!!". It never came to the save key.
 - The driver could not type our stock number into the cash register. While the value goes in, that program draws bars in the free part of the box, and the driver reads them as the value. It never came to the save key. The learner knows this form, so it counts as learned and as not usable with the driver of commit `56cb0092`.
 - In the car shop the learned map (`2e1af3b5727b`) saved a customer and found it again, with N at the question about the consortium. This was the first learned map of that program that the driver could use.
 - With S the same program opens a second window after the save. The driver stopped there and said so, with the words of that window. The learner now offers only N for this box, and its report says why.
-- In Alankar the fault is in our map and not in the driver. The map says that the form opens on the last record (`openRow`, `by: last`), and the program opens it on the first name of the alphabet. The learner had typed no name late in the alphabet, so it did not see it. Now it types such names too. In one run after that change it refused this way, and without the keys for a search it made no map of Alankar. When the learner also gets the keys for a search by name (`--show`: F7, a client code, then the name), it makes a map with that search. With this map (`cbe1c545cfa1`) the driver found both AARON TEST SHOP and ZETA TEST SHOP. The search needs a client code of the shop. The learner never writes such a text into a map, it leaves the place `{show-8}`. Our AI agent filled in `MISC` there, as a shop would. Without that text `learn/ready.py` does not call the map usable.
+- In Alankar the fault is in our map and not in the driver. The map says that the form opens on the last record (`openRow`, `by: last`), and it showed another one. The learner does not look for such a way any more. When the learner also gets the keys for a search by name (`--show`: F7, a client code, then the name), it makes a map with that search. With this map (`cbe1c545cfa1`) the driver found both AARON TEST SHOP and ZETA TEST SHOP. The search needs a client code of the shop. The map leaves the place `{show-8}` open. Our AI agent filled in `MISC` there by hand for these two runs.
 - An AI agent of ours gave the keys and the answers in all of these runs. No person did.
 
 ## The map that the driver could use
@@ -48,8 +48,10 @@ Commit `4c0f6992` learned the car shop once more, and then `learn/ready.py` gave
 
 | Record | Saved | Found again after a new start |
 |---|---|---|
-| early name | yes | yes |
-| late name | yes | yes |
+| the first one | yes | yes |
+| the second one | yes | yes |
+
+The two names were not kept, so this page cannot show that one was early in the alphabet and one late.
 
 ## Alankar: AARON TEST SHOP
 

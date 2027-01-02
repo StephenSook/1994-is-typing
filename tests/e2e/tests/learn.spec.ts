@@ -148,7 +148,7 @@ test('the failed programs stand beside the others, in the same size', async ({ p
   const cards = page.locator('.others li');
   await expect(cards).toHaveCount(8);
   // The live run above can fail while the stored one passed, so each card says which run it speaks of.
-  await expect(cards.locator('.earlier')).toHaveText(Array<string>(8).fill('Earlier run on our computer'));
+  await expect(cards.locator('.earlier')).toHaveText(Array<string>(8).fill('Earlier run on our computer, with an older version'));
   await expect(cards.filter({ hasText: 'SIGNA' })).toContainText('Not learned');
   await expect(cards.filter({ hasText: 'ChessClubDB' })).toContainText('None of us knew this program before its first test, and it failed that test.');
   await expect(cards.filter({ hasText: 'A small practice program that we wrote ourselves.' })).toHaveCount(2);
