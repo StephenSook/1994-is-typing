@@ -2,29 +2,29 @@ import '../../look/fonts/fonts.css';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { PhoneModel, StatusSaid } from '../../app/usePhone';
 import { firstBoxes } from '../../app/reader';
+import { orderOf, shownAs } from '../../app/dates';
 import { isEmpty } from '../../app/entry';
+import { phasesOf } from '../../app/phases';
 import type { Language } from '../../words';
 import { useWords } from '../../words/use';
 import { InputRow } from './InputRow';
 import { Note, noteFor } from './Note';
+import { PlainAnswer, PlainList } from './Plain';
+import { Spoken } from './Spoken';
 import type { useLater } from './useLater';
 import './phone.css';
 
 // An entry has an outcome. Temporary messages about the line or machine are not outcomes.
-export const results = ['saved', 'saved_in_browser', 'read_back', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped', 'unknown'] as const satisfies readonly StatusSaid['key'][];
+export const results = ['saved', 'saved_at', 'undone_at', 'saved_in_browser', 'read_back', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped', 'unknown'] as const satisfies readonly StatusSaid['key'][];
 
 interface Props { phone: PhoneModel; onLanguage: (lang: Language) => void }
 
 /** The phone: a short form, and after Save the same rows with the answer under them. */
-export function PhoneView({ phone, onLanguage, later }: Props & { later?: ReturnType<typeof useLater> }) {
-  const { t, draftLabel } = useWords();
+export function PhoneView({ phone, onLanguage }: Props) {
+  const { t, draftLabel, problem } = useWords();
   const page = useRef<HTMLFormElement>(null);
-  const { entry, sample, status, phases, ask, draft } = phone;
-  // Nobody types while the power is off, so no row is lit then.
-  const now = status?.key === 'power_cut' ? undefined : [...phases].findLast(([, phase]) => phase === 'started')?.[0];
-
-  const phaseOf = (key: string) => (phases.get(key) === 'started' && key !== now ? undefined : phases.get(key));
-
+  const { entry, sample, status, ask, draft } = phone;
+  const { parts: later, failed } = phone.later;
   const id = entry?.id;
   const key = status?.key;
   const touched = useRef(false);
@@ -56,11 +56,8 @@ export function PhoneView({ phone, onLanguage, later }: Props & { later?: Return
         form.querySelector('.answer-say')?.scrollIntoView?.({ block: 'nearest' });
       }
       shown.current.add(result);
-    } else if (now && !touched.current) {
-      const row = form.querySelector<HTMLElement>('[data-phase="started"]');
-      if (row) later?.bringUp(form, row);
     }
-  }, [id, key, now, later]);
+  }, [id, key]);
 
   // Even a single letter can shorten a wrapped row between status changes.
   useLayoutEffect(() => { if (id && !touched.current) remember(); });
@@ -108,33 +105,31 @@ export function PhoneView({ phone, onLanguage, later }: Props & { later?: Return
       remember();
     }
   }, [compact]);
+  const asked = entry ? undefined : phone.fields.find((f) => f.key === ask.key);
+  const wrong = asked && phone.checks[asked.key]?.problems[0];
+
   const first = compact && status?.key === 'saved';
   const tag = sample && <span className="ph-tag">{t('example')}</span>;
   const foot = (
-    <footer key="foot" className="ph-foot" tabIndex={-1}>
-      {first && tag}
-      {entry && status ? (later ? <later.Answer phone={phone} compact={first} /> : (
-        <div className="answer" data-key={key} data-tone={key === 'saved' ? 'good' : undefined}>
-          <div className="answer-say">
-            {key === 'saved' && <span className="pending-tick" aria-hidden="true">&#10003;</span>}
-            <div><p className="answer-title" role="status">{status.title}</p>{!first && status.more && <p className="answer-line">{status.more}</p>}</div>
-          </div>
-        </div>
-      )) : (
-        <>
-          <Note note={noteFor(phone, t)} />
-          <button type="submit" className="ph-main">{t('buttonSave')}</button>
-        </>
-      )}
-      {entry && phone.trouble && <p className="ph-note" role="alert">{t(phone.trouble)}</p>}
-    </footer>
+    <footer key="foot" className="ph-foot" tabIndex={-1} role="group" aria-label={entry ? t('windowRecent') : undefined}>
+        {first && tag}
+        {entry && status ? (later ? <later.Answer compact={first} phone={phone} /> : <PlainAnswer compact={first} phone={phone} failed={failed} />) : (
+          <>
+            <Note note={noteFor(phone, t)} t={t} later={later} />
+            <button type="submit" className="ph-main">{t('buttonSave')}</button>
+          </>
+        )}
+        {entry && phone.trouble && <p className="ph-note">{t(phone.trouble)}</p>}
+      </footer>
   );
+  const phases = entry && !later && phasesOf(phone.now, entry.id);
   return (
     <form
       ref={page} className="ph" noValidate autoComplete="off" aria-label={t('phone')}
       onSubmit={(e: FormEvent) => { e.preventDefault(); if (!entry) phone.save(); }} onKeyDown={nextBox}
     >
       {first && foot}
+      <Spoken phone={phone} wrong={wrong && problem(wrong, asked, phone.program)} />
       <header className="ph-head">
         <div>
           <h2 tabIndex={-1}>{(entry ? entry.row : draft.row) ? t('editing') : phone.form.name}</h2>
@@ -145,26 +140,24 @@ export function PhoneView({ phone, onLanguage, later }: Props & { later?: Return
       </header>
       {entry ? (
         <div className="ph-rows" data-many={Object.values(entry.values).filter(Boolean).length > 5 || undefined}>
-          {phone.fields.filter((f) => entry.values[f.key]).map((field) => later ? (
-            <later.SentRow key={field.key} field={field} form={phone.form} value={entry.values[field.key]!} phase={phaseOf(field.key)} typed={now === field.key ? phone.now.typed : undefined} pattern={patternOf(phone, field.key)} old={phone.old} />
-          ) : (
+          {later ? <later.SentRows phone={phone} page={page} touched={touched} /> : phone.fields.filter((f) => entry.values[f.key]).map((field) => (
             <div className="row" key={field.key}><span className="row-label">{field.label}</span>
-              <span className="row-value row-still"><bdi>{entry.values[field.key]}</bdi></span>
-              {phaseOf(field.key) === 'matched' && <i className="tick" />}
-              {phaseOf(field.key) === 'matched' && patternOf(phone, field.key) && (
+              <span className="row-value row-still"><bdi>{shownAs(entry, field.key, phone.reader)}</bdi></span>
+              {status?.key !== 'saved_at' && phases && phases.get(field.key) === 'matched' && <i className="tick" />}
+              {status?.key !== 'saved_at' && phases && phases.get(field.key) === 'matched' && patternOf(phone, field.key) && (
                 <p className="row-more row-pattern"><span>{t('wrote', { program: phone.old })}</span>
                   <bdi dir="ltr">{patternOf(phone, field.key)}</bdi></p>
               )}
             </div>
           ))}
         </div>
-      ) : <OpenForm phone={phone} onLanguage={onLanguage} ask={ask} later={later} />}
+      ) : <OpenForm phone={phone} onLanguage={onLanguage} ask={ask} later={later} failed={failed} />}
       {!first && foot}
     </form>
   );
 }
 
-function OpenForm({ phone, onLanguage, ask, later }: Props & { ask: PhoneModel['ask']; later: ReturnType<typeof useLater> }) {
+function OpenForm({ phone, onLanguage, ask, later, failed }: Props & { ask: PhoneModel['ask']; later: ReturnType<typeof useLater>['parts']; failed?: boolean }) {
   const { t, problem, number } = useWords();
   const [open, setOpen] = useState(false);
   const { fields, checks, draft } = phone;
@@ -187,8 +180,8 @@ function OpenForm({ phone, onLanguage, ask, later }: Props & { ask: PhoneModel['
           const quiet = issue && ask.key !== field.key && !['letter', 'length'].includes(issue.code);
           return (
             <InputRow
-              key={field.key} preview={later?.PixelText} field={field} form={phone.form} value={draft.values[field.key] ?? ''} old={phone.old} order={phone.reader.order} last={i === seen.length - 1} unsure={draft.unsure.includes(field.key)}
-              checked={quiet ? undefined : checked} problem={issue && !quiet ? problem(issue, field, phone.program) : undefined} onChange={(value) => phone.change(field.key, value)}
+              key={field.key} field={field} form={phone.form} value={draft.values[field.key] ?? ''} old={phone.old} order={orderOf(draft, field, phone.reader)} last={i === seen.length - 1} later={later} unsure={draft.unsure.includes(field.key)}
+              checked={quiet ? undefined : checked} spoken={ask.key === field.key} problem={issue && !quiet ? problem(issue, field, phone.program) : undefined} onChange={(value) => phone.change(field.key, value)}
             />
           );
         })}
@@ -198,7 +191,7 @@ function OpenForm({ phone, onLanguage, ask, later }: Props & { ask: PhoneModel['
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d={open ? 'M2.5 9 7 4.5 11.5 9' : 'M2.5 5 7 9.5 11.5 5'} /></svg>
       </button>
       {open && later && <later.Extras phone={phone} onLanguage={onLanguage} />}
-      {later && <later.LastJobs phone={phone} />}
+      {later ? <later.LastJobs phone={phone} /> : failed && <PlainList phone={phone} />}
     </>
   );
 }
@@ -214,12 +207,6 @@ function nextBox(e: KeyboardEvent<HTMLFormElement>) {
   next.focus();
 }
 
-/** How the old program wrote a box, when it put marks of its own into it. From the receipt, or else not at all. */
-function patternOf({ job, entry }: PhoneModel, key: string): string | undefined {
-  const shown = job?.receipt?.fields.find((f) => f.key === key)?.shown?.trim();
-  return shown && /[^\p{L}\p{N} ]/u.test(shown) && shown !== entry?.values[key]?.toUpperCase() ? shown : undefined;
-}
-
 // Read the same container query that lays out the heading. A font change
 // can resize the heading without resizing the viewport or the form.
 function watchSize(form: HTMLElement, setCompact: (value: boolean) => void) {
@@ -231,4 +218,10 @@ function watchSize(form: HTMLElement, setCompact: (value: boolean) => void) {
   observer.observe(form);
   observer.observe(head);
   return () => observer.disconnect();
+}
+
+/** How the old program wrote a box, when it put marks of its own into it. From the receipt, or else not at all. */
+export function patternOf({ job, entry }: PhoneModel, key: string): string | undefined {
+  const shown = job?.receipt?.fields.find((f) => f.key === key)?.shown?.trim();
+  return shown && /[^\p{L}\p{N} ]/u.test(shown) && shown !== entry?.values[key]?.toUpperCase() ? shown : undefined;
 }

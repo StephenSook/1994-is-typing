@@ -132,23 +132,25 @@ extension JSON {
     case "wake": return (Data("{\"state\":\"starting\"}".utf8), 202)
     case "add_job":
       sent.append(body["job"]?["values"]?.vals ?? [:])
-      return try reply(try await wait(name))
+      return try reply(try await wait(name), body)
     case "read_job":
-      if let standing { answered += 1; return try reply(standing) }
-      return try reply(try await wait(name))
+      if let standing { answered += 1; return try reply(standing, body) }
+      return try reply(try await wait(name), body)
     default:
       unknown = "A call that this runner does not know: \(name)"
       return (Data(), 500)
     }
   }
   private func wait(_ name: String) async throws -> JSON { try await withCheckedThrowingContinuation { waits.append(Asked(name: name, answer: $0)) } }
-  private func reply(_ hears: JSON) throws -> (Data, Int) {
+  private func reply(_ hears: JSON, _ body: JSON) throws -> (Data, Int) {
     switch hears["answer"]?.text {
     case "none": throw URLError(.networkConnectionLost)
     case "unclear": return (Data("{}".utf8), 200)
     case "refused": return (Data("{\"code\":\"\(hears["code"]!.text!)\"}".utf8), hears["status"]!.number!)
     case "null": return (Data("null".utf8), 200)
-    case "job": return (try Contract.write(hears["job"]!), 200)
+    case "job":
+      guard case .object(let job)? = hears["job"], let shop = body["shop_id"] else { throw StoryError("a call without its shop, or a story without its job") }
+      return (try Contract.write(JSON.object(["shopId": shop, "rightsVersion": .number(1)].merging(job) { $1 })), 200)
     case let other:
       unknown = "An answer that this runner does not know: \(other ?? "none at all")"
       return (Data(), 500)
@@ -165,7 +167,7 @@ extension JSON {
   func read(_ hears: JSON) async throws -> Bool {
     let before = answered
     var known = false
-    if let job = hears["job"], let said = try? Contract.read(JobInSnapshot.self, from: job) { known = station.page?.needSnapshot == false && station.page?.jobs[said.id] == said }
+    if let job = hears["job"], let said = try? Contract.read(JobInSnapshot.self, from: job) { known = station.page?.needSnapshot == false && station.page?.jobs[said.id].map { ($0.state, $0.stateVersion) == (said.state, said.stateVersion) } == true }
     standing = hears
     do {
       try await until("the phone asks about the number", seconds: known ? 5 : 150) {
@@ -178,12 +180,13 @@ extension JSON {
     return true
   }
   func machine(_ event: [String: JSON], other: Bool) async throws {
+    try await noise(String(decoding: Contract.write(JSON.object(event.merging(["shopId": .text(other ? newNumber() : station.shop!.shopId), "fence": .number(2)]) { $1 })), as: UTF8.self))
+  }
+  /// Whatever the machine sends. The contract can refuse it, and the phone gets it all the same.
+  func noise(_ text: String) async throws {
     standing = nil
     try await until("the live line is open") { socket?.closed == 0 }
-    let message = JSON.object(event.merging(["shopId": .text(other ? newNumber() : station.shop!.shopId), "fence": .number(2)]) { $1 })
-    // A message that the contract does not allow would be dropped without a word, and the story would prove nothing.
-    _ = try Contract.read(LiveEvent.self, from: message)
-    socket!.onMessage?(String(decoding: try Contract.write(message), as: UTF8.self))
+    socket!.onMessage?(text)
     await quiet()
   }
   func end() async throws {

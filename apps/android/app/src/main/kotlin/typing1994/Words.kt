@@ -126,7 +126,7 @@ class Words(private val context: Context) {
                     else -> null
                 }
             }
-            Say.Waiting -> { title = t(R.string.waiting); more = s.position?.let { if (it == 1) t(R.string.next) else n(R.plurals.queue, it - 1L) } }
+            Say.Waiting -> { title = t(R.string.waiting); more = s.position?.let { if (it == 1L) t(R.string.next) else n(R.plurals.queue, it - 1) } }
             Say.Typing -> { title = typing(program); more = t(R.string.putDown) }
             Say.Checking -> title = t(R.string.checking)
             Say.Refused -> title = t(R.string.refused)

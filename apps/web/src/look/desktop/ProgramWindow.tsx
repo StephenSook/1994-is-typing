@@ -35,7 +35,8 @@ export function ProgramWindow({ state, zoom, onView }: { state: DeskState; zoom?
       {machine === 'none' || offered ? null : mine && act.press ? <OldKeys state={state} /> : (
         <div className="program-foot">
           <p role="status" className={rests ? 'sr-only' : undefined}>{whatNow(state, t)}</p>
-          {machine === 'on' && now.sees && (rests || !bytes) && <ByteStrip bytes={bytes} table={form.text.storage.table} />}
+          {/* Without bytes nobody looked into the file, and that is not the same as a file that did not change. So nothing is said of it. */}
+          {rests && <ByteStrip bytes={bytes} table={form.text.storage.table} />}
           {act.take && <button type="button" ref={take} className="win-button" onClick={act.take}>{t('buttonTake')}</button>}
         </div>
       )}

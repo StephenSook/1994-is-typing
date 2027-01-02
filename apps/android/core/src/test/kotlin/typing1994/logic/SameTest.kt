@@ -10,10 +10,13 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import typing1994.contract.*
@@ -45,7 +48,7 @@ class SameTest {
             { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, now, { java.util.UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler),
         )
     }
-    private fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else Contract.json.encodeToString(JobInSnapshot.serializer(), job))
+    private fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else answerOf(job, shop.shopId).toString())
     private fun server() {
         answers["open_guest_shop"] = { Reply(200, Contract.GUEST.write(shop).toString()) }
         answers["door"] = { Reply(200, Contract.DOOR.write(Contract.DOOR.read(Recorded.value("requests/door-answer-aws")).copy(endsAt = shop.endsAt)).toString()) }
@@ -53,16 +56,19 @@ class SameTest {
         answers["read_job"] = { say(null) }
         answers["add_job"] = { body -> Contract.JOB.read(Contract.json.parseToJsonElement(body).jsonObject.getValue("job")).let { say(JobInSnapshot(it.id, it.kind, JobState.Waiting, 1, queuePosition = 0)) } }
     }
-    private fun entry(name: String = "ANN", id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), mapOf("name" to name, "postcode" to "13010000", "state" to "SP", "group" to "N"))
-    private fun box(key: String, value: String) = ReceiptField(key, value, value, value)
-    private fun saved(entry: Mine = entry(), version: Long = 4) = JobInSnapshot(
-        entry.id, JobKind.Add, JobState.Saved, version,
-        receipt = ReceiptView(entry.id, Place.Cloud, JobKind.Add, 41, "aws", "CADCLI.DBF", 22, 23, 9000, entry.send.map { (k, v) -> box(k, v) } + box("code", "7"), false),
-    )
+    private fun entry(name: String = "ANN", id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), allBoxes("name" to name, "postcode" to "13010000", "state" to "SP"))
+    private fun saved(entry: Mine = entry(), version: Long = 4) = JobInSnapshot(entry.id, JobKind.Add, JobState.Saved, version, receipt = receiptFor(entry))
     private fun JobInSnapshot.with(change: ReceiptView.() -> ReceiptView) = copy(receipt = receipt!!.change())
     private val undone = JobInSnapshot(entry().id, JobKind.Add, JobState.Undone, 5)
     private fun picture(seq: Long, head: Long, vararg jobs: JobInSnapshot) = wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = head, eventNo = 100 + seq, jobs = jobs.toList()))
-    private fun news(seq: Long, job: JobInSnapshot) = wires.last().say(JobSaid(shop.shopId, Recorded.snapshot.fence, seq, "job", job.id, job.kind, job.state, job.stateVersion, headRev = 41, receipt = job.receipt))
+    private fun said(seq: Long, job: JobInSnapshot) = JobSaid(shop.shopId, Recorded.snapshot.fence, seq, "job", job.id, job.kind, job.state, job.stateVersion, headRev = 41, receipt = job.receipt)
+    private fun news(seq: Long, job: JobInSnapshot) = wires.last().say(said(seq, job))
+    /** A message with an entry that the contract refuses. */
+    private fun refused(seq: Long, job: JobInSnapshot) {
+        val text = Contract.json.encodeToString(JobSaid.serializer(), said(seq, job))
+        assertThrows(NotTheContract::class.java) { Contract.liveEvent(Contract.json.parseToJsonElement(text)) }
+        wires.last().ears.message(text)
+    }
     private fun Line.says(id: String = entry().id) = news.value.said(id).status.say
     private fun TestScope.settle(ms: Long = 1) { advanceTimeBy(ms); runCurrent() }
     private fun TestScope.ends(line: Line) { answers["door"] = { Reply(404, "") }; line.again(); settle(); assertEquals("the control", Link.Ended, line.news.value.link) }
@@ -112,15 +118,16 @@ class SameTest {
         val wrong = mapOf(
             "the name of another person beside this one" to saved().with { copy(fields = fields + box("name", "BOB")) },
             "the same box twice" to saved().with { copy(fields = fields + box("name", "ANN")) },
-            "a box that the machine fills, twice" to saved().with { copy(fields = fields + box("code", "7")) },
-            "a city that nobody wrote" to saved().with { copy(fields = fields + box("city", "SANTOS")) },
-            "a city that only the file has" to saved().with { copy(hidden = true, fields = fields + ReceiptField("city", found = "SANTOS")) },
+            "the key of the record, twice" to saved().with { copy(fields = fields + ReceiptField("code", shown = "7", found = "7")) },
+            "a city that nobody wrote" to saved().with { copy(fields = fields.filter { it.key != "city" } + box("city", "SANTOS")) },
+            "a city that only the file has" to saved().with { copy(fields = fields.filter { it.key != "city" } + ReceiptField("city", found = "SANTOS")) },
             "a box that this form does not have" to saved().with { copy(fields = fields + box("shoe", "42")) },
+            "nothing about a city that was sent empty" to saved().with { copy(fields = fields.filter { it.key != "city" }) },
         )
         for ((why, job) in wrong) assertEquals(why, JobState.Unsure, job.believed(entry()).state)
-        assertEquals("a box that stayed empty", JobState.Saved, saved().with { copy(fields = fields + box("city", "") + box("phone", "")) }.believed(entry()).state)
-        val edit = entry().copy(kind = JobKind.Edit, send = mapOf("city" to "SANTOS"))
+        val edit = entry().copy(kind = JobKind.Edit, send = mapOf("city" to "SANTOS"), row = EditsRow("7", 1, "a".repeat(64)))
         val said = saved().copy(kind = JobKind.Edit).with { copy(kind = JobKind.Edit, rowsAfter = 22, fields = listOf(box("city", "SANTOS"), box("name", "ANN"))) }
+        assertEquals("another record", JobState.Unsure, said.with { copy(changedRowKey = "8") }.believed(edit).state)
         assertEquals("a change says what the rest of the record holds", JobState.Saved, said.believed(edit).state)
     }
 
@@ -137,14 +144,20 @@ class SameTest {
             val line = line()
             line.post(entry()); settle()
             picture(1, 41)
-            // The contract lets no event with a receipt from after the head through, and the client no such answer about another entry.
+            // The contract lets no event with the receipt of another entry or from after the head through, and the client no such answer.
             // So what can come, comes over both ways.
-            if (why != "after the head") news(2, job)
+            when (why) { "another entry", "another kind", "another kind of both" -> refused(2, job); "after the head" -> Unit; else -> news(2, job) }
             answers["read_job"] = { say(job) }
             try { line.read(entry().id) } catch (_: Exception) { }
             settle()
-            // Only one of them speaks about these words. The others say nothing about them, so nobody is sent to look, and the shop is asked again.
-            val word = if (why == "another kind of both") JobState.Unsure to Say.Unsure else null to Say.Refreshing
+            // An entry with a receipt that the contract refuses, or of another kind, is an entry that nobody can tell of, and at once. The
+            // other two say nothing about it, and the shop is asked again.
+            // An undo that nobody can read can have changed other entries, so the whole book is asked about again.
+            val word = when (why) {
+                "another entry", "another kind" -> JobState.Unsure to Say.Unsure
+                "another kind of both" -> JobState.Unsure to Say.Refreshing
+                else -> null to Say.Refreshing
+            }
             assertEquals("the form: $why", word.second, line.says())
             assertEquals("the lock screen: $why", word.first, next(LockCard(entry().id, JobState.Waiting, 0), line.news.value)?.state)
             assertNotEquals("the list: $why", JobState.Saved, line.news.value.job(entry().id)?.state)
@@ -229,7 +242,7 @@ class SameTest {
             val fence = Recorded.snapshot.fence
             if (record) wires.last().say(RecordSaid(shop.shopId, fence, 3, "record", "delete", 43, form.id, "7", 2))
             else {
-                val undo = saved(entry(id = "0f0e0d0c-0b0a-4900-8807-060504030201")).with { copy(kind = JobKind.Undo, rev = 43) }
+                val undo = saved(entry(id = "0f0e0d0c-0b0a-4900-8807-060504030201")).copy(kind = JobKind.Undo).with { copy(kind = JobKind.Undo, rev = 43, changedRowKey = null, targetJobId = entry().id, goneRowKey = "7", laterJobsSame = true, rowsBefore = 23, rowsAfter = 22, fields = emptyList()) }
                 wires.last().say(JobSaid(shop.shopId, fence, 3, "job", undo.id, JobKind.Undo, JobState.Saved, 4, headRev = 43, receipt = undo.receipt))
             }
             assertNotEquals("nothing is said before the next picture", Say.Saved, line.says())
@@ -284,6 +297,99 @@ class SameTest {
         assertNotEquals(Say.Checking, line.says())
         settle()
         assertEquals(Say.Saved, line.says())
+    }
+
+    /**
+     * The rights of this person go up, and the new picture does not list the entry. What was read under the old rights is not shown until
+     * the shop answers again. Both ways are tried: the phone was told by the database, or by the picture before.
+     */
+    @Test fun `what was read under older rights is not shown when the new picture leaves the entry out`() {
+        for (listed in listOf(false, true)) runTest {
+            server()
+            val line = line()
+            line.post(entry()); settle()
+            fun picture(seq: Long, rights: Long, vararg jobs: JobInSnapshot) =
+                wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = 41, eventNo = 100 + seq, rightsVersion = rights, jobs = jobs.toList()))
+            if (listed) picture(1, 1, saved()) else picture(1, 1)
+            answers["read_job"] = { say(saved()) }
+            line.read(entry().id); settle()
+            assertEquals("the control", Say.Saved, line.says())
+            assertTrue("the control", line.news.value.job(entry().id)!!.receipt!!.fields.isNotEmpty())
+            val gate = CompletableDeferred<Unit>()
+            var reads = 0
+            val hidden = saved().with { copy(fields = emptyList(), hidden = fields.map { it.key }) }
+            answers["read_job"] = { reads += 1; gate.await(); Reply(200, JsonObject(answerOf(hidden, shop.shopId).jsonObject + ("rightsVersion" to JsonPrimitive(2))).toString()) }
+            picture(2, 2); settle()
+            assertEquals(1, reads)
+            assertEquals(null, line.news.value.answers[entry().id])
+            assertEquals(null, line.news.value.job(entry().id))
+            assertNotEquals(Say.Saved, line.says())
+            gate.complete(Unit); settle()
+            assertTrue(line.news.value.job(entry().id)!!.receipt!!.fields.isEmpty())
+            assertEquals(1, reads)
+            line.close()
+            keep.all.clear(); keep.lines.clear(); wires.clear(); asked.clear()
+        }
+    }
+
+    /**
+     * What was read under older rights does not stay on this phone either, also when the app was closed while they went up. The state and its
+     * time stay, and the next answer of the same version counts.
+     */
+    @Test fun `what was read under older rights leaves the disk`() {
+        for (closed in listOf(false, true)) runTest {
+            keep.all.clear(); keep.lines.clear(); wires.clear()
+            server()
+            var line = line()
+            line.post(entry()); settle()
+            fun picture(seq: Long, rights: Long, vararg jobs: JobInSnapshot) =
+                wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = 41, eventNo = 100 + seq, rightsVersion = rights, jobs = jobs.toList()))
+            val file = saved().receipt!!.file!!
+            fun onDisk() = keep.all.values.any { file in it }
+            picture(1, 1, saved()); settle()
+            assertTrue("the control", onDisk() && line.says() == Say.Saved)
+            if (closed) { line.close(); line = line(); line.look(); settle() }
+            answers["read_job"] = { throw OFFLINE }
+            picture(if (closed) 1 else 2, 2); settle()
+            assertFalse(onDisk())
+            fun last() = line.news.value.mine.single().last!!
+            assertEquals(Triple(JobState.Saved, 4L, null), Triple(last().state, last().stateVersion, last().receipt))
+            assertNotEquals(Say.Saved, line.says())
+            picture(if (closed) 2 else 3, 2, saved()); settle()
+            assertEquals(Say.Saved, line.says())
+            assertEquals(line.news.value.job(entry().id), last())
+            line.close()
+        }
+    }
+
+    /** There is no room on the phone while the rights go up. The copies go from memory at once, and from the disk at the next picture with room. */
+    @Test fun `a full phone wipes at the next picture that finds room`() = runTest {
+        server()
+        val line = line()
+        val secret = "HIDDEN STREET 9"
+        line.post(entry("BOB", "00000000-0000-4000-8000-00000000000b")); settle()
+        fun picture(seq: Long, rights: Long) =
+            wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = 41, eventNo = 100 + seq, rightsVersion = rights, jobs = emptyList()))
+        fun onDisk() = keep.all.values.any { secret in it }
+        answers["read_job"] = { throw OFFLINE }
+        var raises = 0
+        line.onRaise = { raises++ }
+        picture(1, 1); settle()
+        line.post(entry().copy(record = RecordRow(8, "customer", "23", 1, "0".repeat(64), mapOf("address" to secret), "0".repeat(64)))); settle()
+        fun record() = line.news.value.mine.single { it.id == entry().id }.record
+        assertTrue("the control", onDisk() && record() != null)
+        val before = raises
+        keep.full = true
+        picture(2, 2); settle()
+        assertTrue("the control", onDisk())
+        line.sendWaiting(); settle() // It reads the lists from the disk again.
+        assertEquals(null, record())
+        keep.full = false
+        picture(3, 2); settle()
+        assertFalse(onDisk())
+        assertEquals(null, record())
+        assertEquals("the open form is asked once", 1, raises - before)
+        line.close()
     }
 
     // ---------- while everything is deleted ----------

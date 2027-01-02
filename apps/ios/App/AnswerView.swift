@@ -142,12 +142,12 @@ struct ProofView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
           // Without its boxes the receipt cannot show these two.
-          if !receipt.hidden, checks.total > 0 {
+          if checks.total > 0 {
             check(checks.screenRight, Words.checkScreen(shown: checks.shown, total: checks.seen) + (checks.hidden > 0 ? ". " + Words.hidden(count: checks.hidden) : ""))
             check(checks.fileRight, Words.checkFile(found: checks.found, total: checks.total))
           }
           if let right = checks.rowsRight { check(right, Words.checkRows) } else { Text(Words.uncounted).font(.subheadline).foregroundStyle(Paint.muted) }
-          if receipt.hidden { Text(Words.proofHidden).font(.subheadline).foregroundStyle(Paint.muted) }
+          if receipt.fields.isEmpty, !receipt.hidden.isEmpty || receipt.restricted == true { Text(Words.proofHidden).font(.subheadline).foregroundStyle(Paint.muted) }
           else if receipt.kind == .add || receipt.kind == .edit { ForEach(receipt.fields, id: \.key) { card($0) } }
         }
         .padding(20)

@@ -1,4 +1,5 @@
-// These two lean on what a browser can do: 3D drawing, WebAssembly, workers and storage. So they run in Chromium, Firefox and WebKit.
+// These lean on what a browser can do: 3D drawing, WebAssembly, workers and storage. So they run in Chromium, Firefox and WebKit.
+import type { Page } from '@playwright/test';
 import { expect, NO_ADDRESS, test } from './shop.ts';
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -50,6 +51,25 @@ test('the real old program runs in this browser, and says so', async ({ page, sh
   await expect(await shop.window('Shop files')).toContainText('24');
 });
 
+/** Acts in the same moment in which the page says "is typing". On a slow computer a look from outside can miss the whole entry. */
+const whileTyping = (page: Page, act: 'cut' | 'reload') => page.evaluate((what) => new Promise<void>((done) => {
+  const press = (words: string) => {
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === words && !b.disabled && b.ariaDisabled !== 'true');
+    button?.click();
+    return !!button;
+  };
+  let asked = false;
+  const look = () => {
+    if (!asked && !document.querySelector('.answer-say')?.textContent.includes('is typing')) return;
+    if (what === 'reload') { seen.disconnect(); done(); location.reload(); return; }
+    asked ||= press('Power strip');
+    if (asked && press('Cut it')) { seen.disconnect(); done(); }
+  };
+  const seen = new MutationObserver(look);
+  seen.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  look();
+}), act);
+
 test('the power strip cuts the real program in this browser, and the entry is typed again from clean files', async ({ page, shop }) => {
   test.setTimeout(120000);
   const workers: string[] = [];
@@ -64,20 +84,21 @@ test('the power strip cuts the real program in this browser, and the entry is ty
   await shop.save.click();
   // Twice, because an entry that fails twice by itself is set aside. A person who pulls the plug takes no try away.
   for (const time of [1, 2]) {
-    await expect(shop.answer).toContainText('is typing', { timeout: 40000 });
     const before = workers.length;
-    await shop.button('Power strip').click();
-    await shop.button('Cut it').click();
+    await whileTyping(page, 'cut');
     await expect(shop.answer).toContainText('Power is off');
     await expect(shop.button('Power strip')).toBeDisabled();
     // The computer itself is gone, and another one comes. This is no picture of a cut.
     await expect.poll(() => workers.length, { message: `a new computer after cut ${time}`, timeout: 40000 }).toBe(before + 1);
   }
-  // Now the page itself goes away in the middle. Only this one counts as a try, so there is one more.
-  await expect(shop.answer).toContainText('is typing', { timeout: 40000 });
-  await page.reload();
+  // Now the page itself goes away in the middle. Nobody can look at that computer any more, so nothing is typed before the person taps.
+  // The reload can be faster than the answer of `whileTyping`. The load event is what shows that it came.
+  const gone = (error: Error) => { if (!error.message.includes('Execution context was destroyed')) throw error; };
+  await Promise.all([page.waitForEvent('load'), whileTyping(page, 'reload').catch(gone)]);
   await shop.button(/^Start practice/).click();
-  await expect(page.locator('.last')).toContainText('Saved in this browser', { timeout: 40000 });
+  await expect(shop.answer).toContainText('Could not tell', { timeout: 40000 });
+  await shop.button('Try again').click();
+  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
   await shop.sitDown();
   // 22 old rows and this one: typed four times, and in the file once.
   await expect(await shop.window('Shop files')).toContainText('23');
@@ -89,10 +110,13 @@ test('a second tab leaves the practice book alone, and a tab whose book is gone 
   await page.goto(NO_ADDRESS);
   await shop.button(/^Start practice/).click();
   await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  // The example leaves by itself after some seconds, and the second tab can take longer. A key keeps it on the page.
+  await page.keyboard.press('Shift');
   const other = await context.newPage();
   await other.goto(NO_ADDRESS);
-  await other.getByRole('button', { name: /^Start practice/ }).click();
-  await expect(other.locator('.offer')).toContainText('It is open in another tab.');
+  // It is quiet, and does not ask for the book.
+  await expect(other.getByRole('button', { name: 'Use it here' })).toBeVisible();
+  await expect(other.getByRole('button', { name: /^Start practice/ })).toHaveCount(0);
   await expect(shop.answer).toContainText('Saved in this browser');
   // A browser that cannot lock would let the other tab begin a new book. This is what the page writes then.
   await other.evaluate(() => new Promise<void>((done) => {
@@ -105,4 +129,95 @@ test('a second tab leaves the practice book alone, and a tab whose book is gone 
   }));
   await expect(page.locator('.offer')).toContainText('It is open in another tab.');
   await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+});
+
+test('an undo waits for its preview, and the keyboard alone is enough', async ({ page, shop }) => {
+  await shop.afterExample();
+  await shop.person();
+  await shop.save.click();
+  await expect(shop.answer).toContainText('Saved');
+  await shop.set({ preview: 'never' });
+  const undo = page.locator('.answer > .ph-quiet');
+  const rings = async () => (await shop.see()).asked.filter((a) => a === 'wake').length;
+  const before = await rings();
+  await undo.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.undo-say')).toHaveText('This takes a moment.');
+  await expect(shop.button('Keep it')).toBeFocused();
+  // The bell rang for the machine. Somebody who says no goes on where they were.
+  await expect.poll(rings).toBeGreaterThan(before);
+  await page.keyboard.press('Enter');
+  await expect(undo).toBeFocused();
+  await expect(page.locator('.undo-say')).toBeEmpty();
+  await shop.set({ preview: 'cannot' });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ph-foot > .ph-note')).toHaveText('This entry cannot be undone.');
+  await expect(undo).toBeFocused();
+  await shop.set({ preview: 'made' });
+  await page.keyboard.press('Enter');
+  const group = page.getByRole('group', { name: 'Undo this entry?' });
+  await expect(group).toContainText('SAMPLE, ANN');
+  await expect(group.getByRole('button', { name: 'Keep it' })).toBeFocused();
+  await expect(shop.answer).toContainText('Saved');
+  await group.getByRole('button', { name: 'Undo' }).focus();
+  // The question has to stand there long enough to be read.
+  await expect(group.getByRole('button', { name: 'Undo' })).toHaveAttribute('aria-disabled', 'false');
+  await page.keyboard.press('Enter');
+  await expect(shop.answer).toContainText('This entry was undone');
+});
+
+/** The files that do not come for now, until the signal is back. */
+async function without(page: Page, missing: (path: string, html: string) => boolean) {
+  const html = await (await page.context().request.get('/')).text();
+  const state = { down: true, refused: 0 };
+  await page.route('**/assets/*.js', async (route) => {
+    if (state.down && missing(new URL(route.request().url()).pathname, html)) { state.refused++; return route.abort(); }
+    return route.continue();
+  });
+  return state;
+}
+
+test('without any later file the form is filled, sent and answered, and "Try again" brings the rest', async ({ page, shop }) => {
+  const files = await without(page, (path, html) => !html.includes(path));
+  test.setTimeout(60000);
+  await page.goto('/');
+  const form = page.locator('.ph');
+  await form.locator('[name=name]').fill('Sample, Ann');
+  await form.locator('[name=postcode]').fill('50010000');
+  await form.locator('[name=state]').fill('PE');
+  await form.locator('.ph-main').click();
+  await expect(form.locator('.answer-title')).toHaveText(/\S/);
+  // Every next step is there: another one, and another try.
+  await expect(form.getByRole('button', { name: 'Add another' })).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Try again' })).toBeVisible();
+  // Without the file of the line it is still on this phone, and the page says so.
+  await expect(form.locator('.answer-title')).not.toHaveText('Saved');
+  expect((await shop.see()).jobs.filter((j) => j.values?.name === 'SAMPLE, ANN')).toEqual([]);
+  expect(files.refused).toBeGreaterThan(0);
+
+  files.down = false;
+  await form.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(async () => (await shop.see()).jobs.find((j) => j.values?.name === 'SAMPLE, ANN')?.state, { timeout: 20000 }).toBe('saved');
+  // Either the whole answer comes in its place, or the page is loaded anew and has the entry in its list. Only the later files know both.
+  await expect(form.locator('.answer, .last button').first()).toBeVisible({ timeout: 15000 });
+  await expect(form).toContainText('Saved', { timeout: 15000 });
+});
+
+test.describe('another language whose words do not come', () => {
+  test.use({ locale: 'pt-BR' });
+  test('the page is there in English, says so, and speaks the language when the words come', async ({ page }) => {
+    const files = await without(page, (path) => /\/pt-BR-/.test(path));
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+    await expect(page.locator('.ph').getByRole('button', { name: 'Try again' })).toBeVisible();
+    files.down = false;
+    await page.locator('.ph').getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR', { timeout: 15000 });
+    await expect(page.locator('.ph').getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
+  });
+  test('without the file that says who read a translation, the translation is there all the same', async ({ page }) => {
+    await without(page, (path) => /\/review-/.test(path));
+    await page.goto('/');
+    await expect(page.locator('.ph').getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
+  });
 });

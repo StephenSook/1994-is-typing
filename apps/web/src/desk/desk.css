@@ -31,8 +31,8 @@
 /* On a phone the page can be scrolled, so a question and a page of the desk stay with the window. */
 [data-layout='phone'] > .ask, [data-layout='phone'] .sheet { position: fixed; }
 html:has([data-layout='phone'] .sheet) { overflow: hidden; }
-.ask h2 { margin: 0 0 6px; font-size: 40px; line-height: 40px; font-weight: 400; text-wrap: balance; }
-.ask p { margin: 0 0 18px; }
+div.ask h2 { margin: 0 0 6px; font-size: 40px; line-height: 40px; font-weight: 400; text-wrap: balance; }
+div.ask p { margin: 0 0 18px; }
 .ask strong { display: block; margin-top: 8px; }
 .ask div { display: flex; flex-wrap: wrap; gap: 12px; }
 .ask button { flex: 1; min-height: 48px; padding: 0 10px; border: 0; background: var(--paper, #fdfdfa); color: inherit; font: inherit; cursor: pointer; box-shadow: 0 0 0 2px var(--ink, #12263f); }

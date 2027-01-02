@@ -1,0 +1,55 @@
+{
+  "from": "dhpos-name-20-1",
+  "did": [
+    "start the program, Enter three times, until its list of jobs stands",
+    "the computer is switched off"
+  ],
+  "saw": [
+    "║12-31-2026║ E SHOP MNO ║ 1. Purchase              ║  SAMPLE SHOP MNOPQRST   SA",
+    "║ THURSDAY ║ MPLE SHOP  ║                          ║ T   SAMPLE SHOP MNOPQRST"
+  ],
+  "name": "SAMPLE SHOP MNOPQRST",
+  "before": {
+    "POLE.DAT 0 to 39": "524547495354455220495320434c4f53454420202020504c454153452055534520414e4f54484552",
+    "KEYSHOP.POS 26 to 51": "53414d504c452053484f50204d4e4f5051525354202020202020"
+  },
+  "after": {
+    "POLE.DAT 0 to 39": "57454c434f4d4520544f2020202020202020202053414d504c452053484f50204d4e4f5051525354",
+    "KEYSHOP.POS 26 to 51": "53414d504c452053484f50204d4e4f5051525354202020202020"
+  },
+  "parent": "49bb87881d3ff6f9448c45be97f1a62f513fab303689b52a6617fa1c62cb0972",
+  "sha": "c930d0c4d55457601f4fd746b0b1b4158252e7dc12c3a55a86c8a33b621256b8",
+  "sizes": {},
+  "changes": {
+    "KEYSHOP.POS": [
+      [
+        0,
+        "02"
+      ],
+      [
+        627,
+        "02"
+      ]
+    ],
+    "POLE.DAT": [
+      [
+        0,
+        "57454c434f4d4520544f2020202020202020202053414d504c452053484f50204d4e4f5051525354"
+      ],
+      [
+        58,
+        "24"
+      ]
+    ],
+    "WLSDFKJN.DRY": [
+      [
+        85,
+        "32"
+      ],
+      [
+        117,
+        "353a3432"
+      ]
+    ]
+  }
+}

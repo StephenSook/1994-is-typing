@@ -2,7 +2,7 @@
 import { typedBytes } from '../look/crt/state';
 import { Sounds, type SoundName } from '../look/sound';
 import { machineOf } from '../desk/machine';
-import { provenBy, savedBy, type Now, type NowStore } from './now';
+import { type Now, type NowStore } from './now';
 
 type Player = Pick<Sounds, 'play' | 'typed' | 'machine'>;
 const NO: ReadonlySet<string> = new Set(['refused', 'conflict', 'unsure', 'set_aside']);
@@ -23,7 +23,12 @@ export function hear(before: Now, now: Now, to: Player) {
     const old = a.jobs.get(id);
     let name: SoundName | undefined;
     if (!old && job.state === 'waiting') name = 'slip';
-    else if (old && old.state !== job.state && now.mine.some((m) => m.id === id)) name = savedBy(now, job) ? 'saved' : NO.has(job.state) || (job.state === 'saved' && provenBy(now, job) === 'unsure') ? 'refused' : undefined;
+    else if (old && now.mine.some((m) => m.id === id)) {
+      const [known, on] = [a.proofs.get(id), b.proofs.get(id)];
+      // It sounds when the first answer proves it. An old entry that is only looked up again says nothing.
+      if (typeof on === 'object' && known === undefined) name = job.state === 'saved' ? 'saved' : undefined;
+      else if ((on === 'unfit' && known !== 'unfit') || (old.state !== job.state && NO.has(job.state))) name = 'refused';
+    }
     if (name) to.play(name);
   }
 }

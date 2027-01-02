@@ -1,6 +1,6 @@
 // What the room shows, from the one store and nothing else: no receipt, no paper. No machine, no light.
 import type { ReceiptView } from '@1994/contract';
-import { savedBy, type Now } from '../app/now';
+import { savedBy, settled, type Now } from '../app/now';
 import type { ProgramNamed } from '../app/programs';
 import { typedBytes } from '../look/crt/state';
 import type { Disk, RoomState } from '../look/room';
@@ -20,7 +20,7 @@ const IN_LINE = new Set(['waiting', 'typing', 'checking']);
 export const papersOf = ({ page }: Now) => Math.min(SPIKE, [...(page?.jobs.values() ?? [])].filter((job) => IN_LINE.has(job.state)).length);
 
 export const powerOf = (machine: MachineState): Pick<RoomState, 'power' | 'cut'> => ({
-  power: machine === 'on' || machine === 'starting' ? machine : 'stopped',
+  power: machine === 'checking' ? 'on' : machine === 'on' || machine === 'starting' ? machine : 'stopped',
   // No computer at all is not a power cut: the lamp stays on, and the glass says why it is dark.
   cut: machine === 'off',
 });
@@ -29,6 +29,8 @@ export const powerOf = (machine: MachineState): Pick<RoomState, 'power' | 'cut'>
 export const newReceipt = (now: Now, before: ReadonlySet<string>): ReceiptView | undefined =>
   receipts(now).filter((r) => !before.has(r.jobId)).sort((a, b) => b.rev - a.rev)[0];
 export const receiptIds = (now: Now): ReadonlySet<string> => new Set(receipts(now).map((r) => r.jobId));
+/** What was over before this page looked. Its receipt comes with a later answer, and it is not printed again. */
+export const doneIds = ({ page }: Now): ReadonlySet<string> => new Set([...(page?.jobs.values() ?? [])].filter((job) => settled(job)).map((job) => job.id));
 
 /** So many letters of a line can be seen. The paper is wider, but a window of 1280 or 1440 cuts it off at its right side. */
 const LINE = 15;

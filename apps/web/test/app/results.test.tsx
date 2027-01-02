@@ -13,7 +13,7 @@ const pending = {
 
 it('reveals each final answer once and no intermediate status', () => {
   const shown = vi.fn();
-  const phone = { entry: { id: 'first', values: {} }, fields: [], form: {}, phases: new Map(), moves: 0 };
+  const phone = { entry: { id: 'first', values: {} }, fields: [], form: {}, now: { mine: [] }, later: {}, moves: 0 };
   const view = (key: string) => <PhoneView phone={{ ...phone, status: { key, title: key } } as unknown as PhoneModel} onLanguage={() => {}} />;
   const { container, rerender } = render(view('idle'));
   container.querySelector('.answer-say')!.scrollIntoView = shown;

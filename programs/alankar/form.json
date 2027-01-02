@@ -32,6 +32,11 @@
     "keyboard": "us 437",
     "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥áíóúñÑªº¿½¼¡«»"
   },
+  "file": "ADDRESS.TRP",
+  "rowKey": {
+    "box": "name",
+    "picked": false
+  },
   "fields": [
     {
       "key": "client",
@@ -74,7 +79,7 @@
         "column": "DEPT",
         "required": false,
         "maxBytes": 15,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -95,7 +100,7 @@
         "column": "NAME",
         "required": true,
         "maxBytes": 40,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -179,7 +184,7 @@
         "column": "PLACE",
         "required": false,
         "maxBytes": 20,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -200,7 +205,7 @@
         "column": "CITY",
         "required": false,
         "maxBytes": 15,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []
@@ -291,7 +296,7 @@
         "column": "DESC",
         "required": false,
         "maxBytes": 10,
-        "letters": "as_typed",
+        "letters": "capitals",
         "readBack": "trimmed"
       },
       "hiddenFor": []

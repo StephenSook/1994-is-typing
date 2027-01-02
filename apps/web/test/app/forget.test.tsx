@@ -12,6 +12,7 @@ import { openSession, type Mine, type Session } from '../../src/session';
 import '../../src/phone/view/later';
 import { chooseLanguage, loadWords } from '../../src/words';
 import { plain } from '../look/see';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const SHOP = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
@@ -28,10 +29,9 @@ function cloud(hold: Promise<void>) {
     request: async (url) => (url.endsWith('/door') ? Response.json({ source: 'practice', reason: 'full' }, { status: 503 }) : Response.json({ state: 'starting' }, { status: 202 })),
     async rpc(name, args) {
       if (name === 'open_guest_shop') { opened++; return { data: { shopId: crypto.randomUUID(), guestCredential: 'x'.repeat(24), endsAt: '2099-01-01T00:00:00Z' }, error: null }; }
-      const { job } = args as { job: (typeof sent)[number] };
-      sent.push(job);
-      await hold;
-      return { data: { id: job.id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 0 }, error: null };
+      const { job, job_id, shop_id } = args as { job?: (typeof sent)[number]; job_id: string; shop_id: string };
+      if (job) { sent.push(job); await hold; }
+      return { data: { shopId: shop_id, rightsVersion: 1, id: job?.id ?? job_id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 0 }, error: null };
     },
   });
   return { connect, sent, opened: () => opened };
@@ -77,7 +77,8 @@ it('takes away every entry, id, setting and database, and the page goes on as so
   localStorage.setItem('1994-sound', '{"level":7,"muted":false}');
   const book = await openKeep();
   await book.put({ n: 1, tries: 1, job: { id: ids[0], name: 'Bob Ray' } as never, view: { id: ids[0] } as never });
-  const personal = ['Ann Lee', 'ANN LEE', 'Bob Ray', before.deviceId, before.practice().deviceId, SHOP, ...ids, 'ledger', 'phone.language', '1994-sound', '1994:practice'];
+  const { deviceId } = before;
+  const personal = ['Ann Lee', 'ANN LEE', 'Bob Ray', deviceId, before.practice().deviceId, SHOP, ...ids, 'ledger', 'phone.language', '1994-sound', '1994:practice'];
   const was = await everything();
   for (const word of personal) expect(was, 'the test can see it').toContain(word);
 
@@ -85,14 +86,14 @@ it('takes away every entry, id, setting and database, and the page goes on as so
   await user.click(button('Forget everything on this browser'));
   expect(page.getByRole('group', { name: 'Forget everything here?' })).toRead('Never sent: 1');
   expect(document.activeElement).toBe(button('Keep it'));
-  await user.click(button('Forget everything'));
+  await user.click(await ripe('Forget everything'));
 
   await waitFor(() => expect(visits).toHaveLength(2));
   const now = await everything();
   for (const word of personal.filter((w) => w !== '1994:practice')) expect(now).not.toContain(word);
   expect(await indexedDB.databases()).toEqual([]);
   expect(openSession().deviceId).toBe(visits[1]!.session.deviceId);
-  expect(visits[1]!.session.deviceId).not.toBe(before.deviceId);
+  expect(visits[1]!.session.deviceId).not.toBe(deviceId);
   expect(document.querySelector('.ph-foot')).toRead('This browser has forgotten everything.');
   expect(document.querySelector('.last')).toBeNull();
   book.close();
@@ -120,7 +121,7 @@ it('a send that was under way writes nothing back, and the next shop meets a new
   expect(await everything()).toContain(ids[0]);
 
   await user.click(button('Forget everything on this browser'));
-  await user.click(button('Forget everything'));
+  await user.click(await ripe('Forget everything'));
   await waitFor(() => expect(visits).toHaveLength(2));
   await act(async () => { answer(); await new Promise((done) => { setTimeout(done, 50); }); });
 
@@ -149,4 +150,24 @@ it('another tab that is open forgets too, and does not write its memory back', a
   visits[0]!.session.remember(entry(ids[0]));
   expect(visits[0]!.session.wait(entry(ids[0]))).toBe(false);
   expect(await everything()).not.toContain('Ann Lee');
+});
+
+it('a 401 takes what the shop told, and the customer that is half typed waits for the same person. Somebody else does not see it', async () => {
+  // A guest has no sign-in: the same person is this browser, and another one is who comes after "Forget everything".
+  let answer = (): void => undefined;
+  const { connect } = cloud(new Promise<void>((_, fail) => { answer = () => fail(Object.assign(Error('401'), { status: 401 })); }));
+  openSession().remember(entry(ids[0]));
+  openSession().wait(entry(ids[0]));
+  await visit(connect);
+  await user.type(page.getByRole('textbox', { name: 'Name' }), 'Half A Customer');
+  await act(async () => { answer(); await new Promise((done) => { setTimeout(done, 20); }); });
+  expect(visits[0]!.store.get()).toMatchObject({ link: 'ended', page: null, valuesShown: false });
+  expect(page.getByRole('textbox', { name: 'Name' })).toHold('Half A Customer');
+  expect(visits[0]!.session.mine().map((e) => e.id)).toEqual([ids[0]]);
+  await user.click(button('Forget everything on this browser'));
+  await user.click(await ripe('Forget everything'));
+  await waitFor(() => expect(visits).toHaveLength(2));
+  expect(page.getByRole('textbox', { name: 'Name' })).toHold('');
+  expect(visits[1]!.session.mine()).toEqual([]);
+  expect(await everything()).not.toContain('Half A Customer');
 });

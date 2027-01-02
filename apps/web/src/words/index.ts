@@ -2,7 +2,7 @@ import { languages, loadPack, type Language, type Pack } from './catalog';
 import { format } from './format';
 import { phoneWords } from './phone';
 
-export { languages, loadPack, reviewHashes, type Language, type Pack } from './catalog';
+export { languages, loadPack, type Language, type Pack } from './catalog';
 export { nameOf } from './phone';
 export { input, oldScreen, oldWords, isolate, direction } from './direction';
 export type { Key, Words } from './en';

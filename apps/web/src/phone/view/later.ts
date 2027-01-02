@@ -1,16 +1,22 @@
 // The parts of the phone that nobody needs before the first tap. They come right after the first screen.
-export { PixelText } from '../../desk/PixelText';
+import { parts } from '../../app/parts';
+import * as twice from '../../app/twice';
+import '../../words/rest';
+
+parts.twice = twice;
 export { Answer } from './Answer';
+export { askNote } from './askNote';
+export { Careful } from './Careful';
 export { Extras } from './Extras';
 export { LastJobs } from './LastJobs';
-export { SentRow } from './SentRow';
-export { Sample } from '../../app/useSample';
+export { SentRows } from './SentRows';
+export { OtherLetter, Picks } from './Picks';
+export { PixelText } from '../../desk/PixelText';
+export { afterEntry } from '../../app/afterEntry';
 export { exampleFor } from '../../app/example';
-
-/** Moves only the form. The browser's own scrollIntoView moves the whole page too, and then the old screen above is cut off. */
-export function bringUp(form: HTMLElement, row: HTMLElement) {
-  const all = form.getBoundingClientRect(), own = row.getBoundingClientRect();
-  const scale = all.height / form.offsetHeight || 1;
-  if (own.bottom > all.bottom) form.scrollTop += Math.ceil((own.bottom - all.bottom) / scale) + 8;
-  else if (own.top < all.top) form.scrollTop += Math.floor((own.top - all.top) / scale) - 8;
-}
+export { exampleLeaves } from '../../app/exampleLeaves';
+export { openAgain, readOn, reread } from '../../app/reread';
+export { takeSample } from '../../app/sample';
+export { forgetBrowser } from '../../app/forget';
+export { startPractice } from '../../app/startPractice';
+export { handOver } from '../../app/download';

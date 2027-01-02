@@ -32,6 +32,18 @@ describe.each(programs)('%s', (id) => {
     for (const s of map.sideChanges) expect(manifest.bookFiles).toContain(s.file);
   });
 
+  it('a_box_says_capitals_where_the_program_makes_them', () => {
+    const tried = Object.entries(JSON.parse(readFileSync(join(root, '../spikes/eac/boxes.json'), 'utf8'))[id] as Record<string, { letters: Record<string, string> }>);
+    expect(tried.length).toBeGreaterThan(0);
+    for (const file of ['form.json', 'map.json']) {
+      const boxes: { key: string; letters: string }[] = file === 'map.json' ? read(id, file).boxes : read(id, file).fields.map((f: { box: unknown }) => f.box);
+      for (const [key, { letters }] of tried) {
+        const becomes = [...'abcdefghijklmnopqrstuvwxyz'].map((c) => letters[c]).join('');
+        expect(boxes.find((b) => b.key === key)?.letters, `${file} ${key}`).toBe(becomes === 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' ? 'capitals' : 'as_typed');
+      }
+    }
+  });
+
   it('every_named_file_is_here', () => {
     const { fixedFiles, bookFiles } = read(id, 'manifest.json');
     for (const f of Object.keys(fixedFiles)) expect(existsSync(join(root, id, 'files', f)), f).toBe(true);
@@ -83,9 +95,12 @@ describe('the recorded save of S.C.C.V.', () => {
     expect(receipt.rowsAfter).toBe(receipt.rowsBefore + 1);
     const typed = events.filter((e) => e.t === 'bytes' && e.file === receipt.file).map((e) => Buffer.from(e.hex as string, 'hex').toString('latin1')).join('');
     const bare = typed.replace(/[-.()]/g, '');
+    // Nobody sends the number of a new customer. The screen and the file have to say the same one.
+    expect(receipt.fields.filter((f) => f.asked === undefined).map((f) => f.key)).toEqual(['code']);
     for (const f of receipt.fields) {
-      expect(f.found, f.key).toBe(f.asked);
-      if (f.key !== 'birthday') expect(bare, f.key).toContain(f.asked!.replace(/[-.()]/g, ''));
+      const word = f.asked ?? f.shown!;
+      expect(f.found, f.key).toBe(word);
+      if (f.key !== 'birthday') expect(bare, f.key).toContain(word.replace(/[-.()]/g, ''));
     }
     expect(typed).toContain('19620605');
   });

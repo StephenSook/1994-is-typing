@@ -1,10 +1,12 @@
-import { ClientMessage, DoorAnswer, LiveEvent, type Door, type Key } from '@1994/contract';
-import { MOST } from './limit';
-import { initial, receive, reconnect, signalAge, type Page } from './store';
+import { ClientMessage, DoorAnswer, type Door, type Key } from '@1994/contract';
+import { CLOCK_EVERY, HERE_EVERY, LOST_AFTER, PICTURE_IN } from './clocks';
+import { hear } from './hear';
+import { doubtful, emptied } from './page';
+import { initial, lost as shaken, receive, reconnect, signalAge, type Page } from './store';
+import { waitAfter } from './wait';
 
-/** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
-const HERE_EVERY = 20000;
-const LOST_AFTER = 45000;
+/** After a look away of this length the browser may have dropped messages, also when the socket still looks open. */
+const SHORT_LOOK = 5000;
 /** A browser takes a wait of more than about 25 days for no wait at all. */
 const LONGEST = 3600000;
 
@@ -17,7 +19,8 @@ interface Options {
   known?: Page;
   door: () => Promise<DoorAnswer>;
   Socket: SocketClass;
-  clock: { now: () => number; later: (ms: number, run: () => Promise<void>) => () => void };
+  /** `now` is the time of day. `steady` only goes forward, also when somebody sets the clock: with it the page measures how long nobody spoke. */
+  clock: { now: () => number; steady?: () => number; later: (ms: number, run: () => Promise<void>) => () => void };
   onPage?: (page: Page) => void;
   onDoor?: (answer: DoorAnswer) => void;
   onError?: (error: unknown) => void;
@@ -39,17 +42,9 @@ function open8080(Socket: SocketClass, { url, token, port }: Door) {
   return new Socket(url, ['lambda-microvms', `lambda-microvms.authentication.${token}`, `lambda-microvms.port.${port}`]);
 }
 
-function parse(data: unknown) {
-  if (typeof data !== 'string' || data.length > MOST) return;
-  try {
-    return LiveEvent.safeParse(JSON.parse(data)).data;
-  } catch {
-    return;
-  }
-}
-
 export function live(options: Options) {
   const { clock, Socket, sight = ownSight } = options;
+  const steady = clock.steady ?? clock.now;
   let page = options.known?.shopId === options.shopId ? options.known : initial(options.shopId);
   let socket: Socket | undefined;
   let closed = false;
@@ -59,11 +54,15 @@ export function live(options: Options) {
   let generation = 0;
   let cancelConnect: (() => void) | undefined;
   let cancelHere: (() => void) | undefined;
+  let cancelLook: (() => void) | undefined;
   let resting = false; // hidden with no socket: wait until somebody looks
+  let away: number | undefined; // since when nobody looks
   let askedFullScreen = false;
   let cancelAsk: (() => void) | undefined; // set while a new snapshot is on its way
+  let awaited: number | undefined; // since when a picture is on its way, by the clock: a timer sleeps with the device
   let lease = 0;
   let pressed = 0;
+  let trying = false;
 
   function update(next: Page) {
     page = next;
@@ -72,11 +71,13 @@ export function live(options: Options) {
 
   function disconnect() {
     generation++;
+    trying = false;
     cancel?.();
     cancelAsk?.();
     cancelConnect?.();
     cancelHere?.();
-    cancel = cancelAsk = cancelConnect = cancelHere = undefined;
+    cancelLook?.();
+    cancel = cancelAsk = cancelConnect = cancelHere = cancelLook = awaited = undefined;
     askedFullScreen = false;
     const old = socket;
     socket = undefined;
@@ -94,9 +95,22 @@ export function live(options: Options) {
   }
 
   function retry() {
+    const had = !!socket;
     disconnect();
-    update(reconnect(page));
-    if (!closed) schedule(Math.min(30000, 500 * 2 ** failures++));
+    update(reconnect(page, had));
+    if (!closed) schedule(waitAfter(failures++));
+  }
+
+  /** It said nothing for so long, or its picture takes so long, that nobody can say what became of it. */
+  const mute = () => (!!page.seq && (signalAge(page, steady()) ?? 0) >= LOST_AFTER) || (awaited !== undefined && steady() - awaited >= PICTURE_IN);
+
+  /** With a line there is always this clock. It is the one that gives a silent line up. */
+  function look() {
+    const id = generation;
+    cancelLook = clock.later(CLOCK_EVERY, async () => {
+      if (id !== generation || closed) return;
+      if (mute()) retry(); else look();
+    });
   }
 
   /** false = it did not go out. A dead line starts again by itself. */
@@ -116,32 +130,49 @@ export function live(options: Options) {
     const id = generation;
     cancelHere = clock.later(HERE_EVERY, async () => {
       if (id !== generation || closed) return;
-      if ((signalAge(page, clock.now()) ?? 0) > LOST_AFTER) return retry();
       if (!sight.seen() || send({ t: 'here' })) sayHere();
     });
   }
 
   const unwatch = sight.watch(() => {
-    if (closed || !sight.seen()) return;
+    if (closed) return;
+    if (!sight.seen()) { away ??= steady(); return; }
+    const slept = away !== undefined && steady() - away > SHORT_LOOK;
+    away = undefined;
     if (resting) {
       failures = 0;
       void open();
-    } else if (page.seq && send({ t: 'here' })) sayHere();
+    } else if (mute()) {
+      // Nobody can say what became of that line meanwhile. A new one brings its own picture.
+      failures = 0;
+      retry();
+    } else if (page.seq && send({ t: 'here' })) {
+      sayHere();
+      // Nothing old is shown as the present until the machine has told it all again.
+      if (slept) { update(doubtful(page)); askSnapshot(); }
+    }
   });
 
   function askSnapshot() {
     if (cancelAsk || !send({ t: 'need_snapshot' })) return;
     const id = generation;
-    cancelAsk = clock.later(5000, async () => { if (id === generation && !closed) retry(); });
+    awaited = steady();
+    cancelAsk = clock.later(PICTURE_IN, async () => { if (id === generation && !closed) retry(); });
   }
 
   function message(current: Socket, data: unknown) {
-    const event = parse(data);
-    if (!event || event.shopId !== options.shopId) {
-      badMessages++;
+    const { event, unread, lost } = { event: undefined, unread: undefined, lost: undefined, ...hear(data, page) };
+    if (!event || unread) badMessages++;
+    if (lost) {
+      // What it said can be anything, so nothing good is said any more until the machine has told it all again.
+      update(doubtful(shaken(page)));
+      if (socket === current) askSnapshot();
       return;
     }
-    const next = receive(page, event, clock.now());
+    if (!event) return;
+    // It was made for what this person could see before, so it says nothing, and its line is given up.
+    if (event.t === 'snapshot' && event.rightsVersion < page.rights) return retry();
+    const next = receive(page, event, steady(), unread);
     if (next === page) return;
     update(next);
     if (socket !== current) return;
@@ -152,7 +183,7 @@ export function live(options: Options) {
       failures = 0;
       cancelAsk?.();
       cancelConnect?.();
-      cancelAsk = cancelConnect = undefined;
+      cancelAsk = cancelConnect = awaited = undefined;
       sayHere();
     }
     if (!next.needFullScreen) askedFullScreen = false;
@@ -165,26 +196,31 @@ export function live(options: Options) {
     if (page.seq) update(reconnect(page));
     resting = !sight.seen();
     if (resting) return;
+    trying = true;
     try {
-      const answer = DoorAnswer.parse(await options.door());
+      const door = DoorAnswer.parse(await options.door());
       if (closed || id !== generation) return;
-      options.onDoor?.(answer);
-      if (closed || answer.source === 'practice' || answer.source === 'old_pc' || answer.source === 'old_app') return;
-      if (answer.source !== 'aws') return schedule(answer.retryAfterSeconds * 1000);
-      const endsAt = Date.parse(answer.endsAt);
+      // First this line lets go, and then the page is told.
+      if (door.source === 'aws' && door.sees !== page.sees) page = (page.sees ?? 'everything') === door.sees ? { ...page, sees: door.sees } : emptied(page, { sees: door.sees });
+      options.onDoor?.(door);
+      if (closed || door.source === 'practice' || door.source === 'old_pc' || door.source === 'old_app') return;
+      if (door.source !== 'aws') return schedule(door.retryAfterSeconds * 1000);
+      const endsAt = Date.parse(door.endsAt);
       const remaining = endsAt - clock.now();
       if (remaining <= 0) return retry();
-      const current = (options.connect ?? open8080)(Socket, answer);
+      const current = (options.connect ?? open8080)(Socket, door);
       socket = current;
+      awaited = steady();
       current.onmessage = e => {
         if (socket !== current) return;
         // A sleeping phone may receive buffered messages before the renewal timer runs.
-        if (clock.now() >= endsAt) return retry();
+        if (clock.now() >= endsAt || mute()) return retry();
         message(current, e.data);
       };
       current.onclose = current.onerror = () => { if (socket === current) retry(); };
       schedule(remaining - Math.min(30000, remaining / 2));
-      cancelConnect = clock.later(8000, async () => {
+      look();
+      cancelConnect = clock.later(PICTURE_IN, async () => {
         if (socket === current && cancelConnect) retry();
       });
     } catch (error) {
@@ -199,6 +235,23 @@ export function live(options: Options) {
     get page() { return page; },
     get badMessages() { return badMessages; },
     send,
+    /** What the shop gave goes, because nobody could confirm the right to see it. The next picture brings it back. */
+    letGo() { page = emptied(page); },
+    /** True from the question at the door until the first picture, or until the next wait. */
+    get opening() { return trying && !page.live; },
+    /** The network is back. What was said meanwhile is lost, also when the socket still looks open, so the machine tells it all again. */
+    back() { if (socket && page.needSnapshot) askSnapshot(); },
+    /** The database said something about a job. */
+    change(run: (page: Page) => Page) {
+      // A device that slept can hear the database before its clocks.
+      if (socket && mute()) retry();
+      const next = run(page);
+      if (next === page) return;
+      const more = page.rights && next.rights > page.rights;
+      update(next);
+      // What this line says is for what this person could see before. So one new line opens, and that one is left alone until its first picture.
+      if (more && socket) void open();
+    },
     /** One key for the old program. Only the person who holds the keyboard has a lease, and each press has its number. */
     press(press: Key) {
       const { keyboard } = page;
@@ -206,10 +259,13 @@ export function live(options: Options) {
       if (keyboard.lease !== lease) [lease, pressed] = [keyboard.lease, 0];
       return send({ t: 'press', jobId: keyboard.jobId, lease, n: ++pressed, press });
     },
+    /** True: a line was there, and it ends now. */
     close() {
+      const had = !!socket;
       closed = true;
       unwatch();
       disconnect();
+      return had;
     },
   };
 }

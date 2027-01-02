@@ -18,6 +18,10 @@ export interface State {
   settled: boolean;
   understood?: Understood;
   tests: { test: Tally; bad: Tally; unseen: Tally };
+  /** The program wrote a date by itself, and nobody can prove it, because we do not see its clock. */
+  undated?: boolean;
+  /** A save changed a file that nobody has read as a whole. */
+  unread?: boolean;
   verdict?: Verdict;
   question?: Question;
   /** the last copy that stopped answering, from 1 */
@@ -49,7 +53,7 @@ function mark(file: NonNullable<State['file']>, place: Place, bytes: number[], b
 export function next(s: State, e: Event): State {
   switch (e.t) {
     case 'start': return start(e.lanes);
-    case 'stage': return { ...s, now: s.now === 'paused' ? 'paused' : 'running', stage: e.stage, ...(e.stage === 'test' && { tests: none() }) };
+    case 'stage': return { ...s, now: s.now === 'paused' ? 'paused' : 'running', stage: e.stage, ...(e.stage === 'test' && { tests: none(), undated: undefined, unread: undefined }) };
     case 'begin': return { ...s, lanes: s.lanes.map((l, i) => (i === e.lane ? { work: e.work, lost: false } : l)) };
     case 'done': return { ...s, lanes: s.lanes.map((l, i) => (i === e.lane ? { lost: false } : l)) };
     case 'lost': return { ...s, lost: e.lane + 1, lanes: s.lanes.map((l, i) => (i === e.lane ? { lost: true } : l)) };
@@ -74,11 +78,11 @@ export function next(s: State, e: Event): State {
     }
     case 'try': {
       const old = s.tests[e.part];
-      return { ...s, tests: { ...s.tests, [e.part]: { ...old, good: old.good + Number(e.ok) } } };
+      return { ...s, undated: s.undated || e.undated, unread: s.unread || e.unread, tests: { ...s.tests, [e.part]: { ...old, good: old.good + Number(e.ok) } } };
     }
     case 'question': return { ...s, question: e.question };
     case 'end': return { ...s, now: 'ended', verdict: e.verdict, lanes: free(s.lanes.length), question: undefined };
-    case 'answered': return { ...s, now: 'running', verdict: undefined, question: undefined, lanes: free(e.lanes), tests: none() };
+    case 'answered': return { ...s, now: 'running', verdict: undefined, question: undefined, undated: undefined, unread: undefined, lanes: free(e.lanes), tests: none() };
     case 'pause': return s.now === 'running' && e.on ? { ...s, now: 'paused' } : s.now === 'paused' && !e.on ? { ...s, now: 'running' } : s;
     case 'broke': return { ...s, now: 'broke', why: e.why, lanes: free(s.lanes.length) };
   }

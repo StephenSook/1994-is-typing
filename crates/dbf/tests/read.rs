@@ -209,6 +209,30 @@ fn memo_names_ignore_case_and_dots_in_folders() {
     }
 }
 
+/// The heads of a FoxPro and of a dBASE IV text hold a 00, which is no letter. So each letter of each table may stand at
+/// the start of a typed text, also where the head of dBASE IV has its two ff: that is a hard blank in cp437.
+#[test]
+fn a_typed_memo_is_read_whatever_it_begins_with() {
+    for name in ["cp437", "cp850", "cp860"] {
+        let letters = text::Table::by_name(name).expect("letters");
+        for byte in 0x20..=0xff {
+            let Some(letter) = letters.letter(byte) else { continue };
+            for start in [vec![byte; 4], vec![0xff, 0xff, byte, byte], vec![b'1', byte], vec![byte]] {
+                let mut source = with_memo(b"         1");
+                source.storage_table = name.into();
+                let memo = source.files.get_mut("SAMPLE.DBT").expect("memo");
+                memo.truncate(512);
+                memo.extend([&start[..], b"\x1a"].concat());
+                let folder = Dbf::read(&source).unwrap_or_else(|e| panic!("{name} {letter:?} {start:x?}: {e}"));
+                assert_eq!(folder.tables[0].rows[0].bytes["NOTE"], text::raw_hex(&start));
+            }
+        }
+    }
+    let mut source = with_memo(b"         1");
+    source.files.get_mut("SAMPLE.DBT").expect("memo")[512] = 26;
+    assert_eq!(Dbf::read(&source).expect("empty").tables[0].rows[0].values["NOTE"], "");
+}
+
 #[test]
 fn zero_block_size_alone_selects_dbase() {
     let mut source = with_memo(b"         1");
@@ -261,4 +285,25 @@ fn one_memo_shared_by_many_rows_does_not_grow_without_end() {
     };
     assert_eq!(shared(100).expect("some rows may share one").tables[0].rows.len(), 100);
     assert_eq!(shared(1000).expect_err("too much text").code, FileProblem::BadHeader);
+}
+
+/// The first 512 bytes of a FoxPro memo file are its header. A pointer into it is damage, whatever stands there.
+#[test]
+fn a_foxpro_pointer_into_the_header_is_an_error() {
+    let mut source = sample(&[("NAME", b'C', 2), ("NOTE", b'M', 10)], &[b" ab         8"], false);
+    source.files.get_mut(FILE).expect("table")[0] = 0xf5;
+    let mut memo = vec![0; 512];
+    memo[6..8].copy_from_slice(&64u16.to_be_bytes());
+    let block = [&1u32.to_be_bytes()[..], &3u32.to_be_bytes(), b"ABC"].concat();
+    memo.extend(&block);
+    for at in (64..512).step_by(64) {
+        memo[at..at + block.len()].copy_from_slice(&block);
+    }
+    source.files.insert(FILE.replace(".DBF", ".FPT"), memo);
+    assert_eq!(Dbf::read(&source).expect("block 8 is the first one").tables[0].rows[0].values["NOTE"], "ABC");
+    for pointer in b'1'..=b'7' {
+        *source.files.get_mut(FILE).expect("table").last_mut().expect("pointer") = pointer;
+        let error = Dbf::read(&source).expect_err("inside the header");
+        assert_eq!((error.file.as_str(), error.code), (FILE, FileProblem::BadHeader), "{}", char::from(pointer));
+    }
 }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -33,10 +34,18 @@ data class Addresses(val url: String, val key: String, val gate: String) {
     }
 }
 
-/** No true answer is longer. Everything longer is thrown away unread, by whoever gets it first. */
+/** No true answer is longer, in bytes of UTF-8. Everything longer is thrown away unread, by whoever gets it first. */
 const val LONGEST_ANSWER = 1 shl 20
+internal fun fits(text: String): Boolean {
+    var bytes = 0
+    for (c in text) {
+        bytes += when { c < '\u0080' -> 1; c < '\u0800' || c.isSurrogate() -> 2; else -> 3 }
+        if (bytes > LONGEST_ANSWER) return false
+    }
+    return true
+}
 /** What it said about an entry is unknown then, so this is no failure of the entry. */
-private fun readable(reply: Reply) { if (reply.body.length > LONGEST_ANSWER) throw UnclearAnswer("The answer is too long") }
+private fun readable(reply: Reply) { if (!fits(reply.body)) throw UnclearAnswer("The answer is too long") }
 
 private val DOOR_STATUS = mapOf(DoorSource.Aws to 200, DoorSource.OldPc to 200, DoorSource.Starting to 202, DoorSource.Wait to 202, DoorSource.OldApp to 426, DoorSource.Practice to 503)
 
@@ -58,8 +67,10 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
     }
 
     private suspend fun call(name: String, args: JsonObject): JsonElement {
-        val guest = if (name == "open_guest_shop" || name == "join_guest_shop") null else current().guestCredential
-        val body = if (guest == null) args else JsonObject(args + ("guest_credential" to JsonPrimitive(guest)))
+        // These two are asked by somebody who has no shop yet. Every other question names its shop.
+        val shop = if (name == "open_guest_shop" || name == "join_guest_shop") null else current()
+        val who = listOfNotNull(shop?.let { "shop_id" to it.shopId }, shop?.guestCredential?.let { "guest_credential" to it })
+        val body = JsonObject(args + who.associate { (key, value) -> key to JsonPrimitive(value) })
         val headers = mapOf("apikey" to at.key, "Content-Type" to "application/json")
         val reply = http.call("POST", "${at.url}/rest/rpc/$name", headers, body.toString())
         readable(reply)
@@ -113,9 +124,10 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         return sent
     }
 
-    private suspend fun job(name: String, id: String, kind: JobKind?, args: JsonObject): JobInSnapshot {
+    private suspend fun job(name: String, id: String, kind: JobKind?, args: JsonObject, draftId: String? = null): JobInSnapshot {
         val generation = wakeGeneration
-        val answer = cloudAnswer(call(name, args), id, kind)
+        val shopId = current().shopId
+        val answer = cloudAnswer(call(name, args), id, shopId, kind, draftId)
         // A wake that fails must not put an accepted job back on the phone. A job whose first answer was lost
         // is only seen here by reading it back, and it needs the machine just as much.
         if (generation == wakeGeneration && answer.state == JobState.Waiting) sendWake(id, 1000).start()
@@ -149,7 +161,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
     suspend fun addJob(job: Job): JobInSnapshot {
         val body = Contract.JOB.write(job)
         check(job.shopId == current().shopId) { "Wrong shop" }
-        return job("add_job", job.id, job.kind, buildJsonObject { put("job", body) })
+        return job("add_job", job.id, job.kind, buildJsonObject { put("job", body) }, job.draft?.id)
     }
 
     suspend fun readJob(id: String, shopId: String = current().shopId): JobInSnapshot {
@@ -158,7 +170,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
     }
 
     suspend fun findRecords(formId: String, query: String): List<RecordRow> {
-        val rows = Contract.rows(call("find_records", buildJsonObject { put("shop_id", current().shopId); put("form_id", formId); put("query", query) }))
+        val rows = Contract.rows(call("find_records", buildJsonObject { put("form_id", formId); put("query", query) }))
         check(rows.all { it.formId == formId }) { "Wrong form" }
         return rows
     }
@@ -176,8 +188,12 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
 
     suspend fun requestUndo(id: String, previewId: String) = job("request_undo", id, JobKind.Undo, buildJsonObject { put("request_id", id); put("preview_id", previewId) })
 
-    suspend fun previewUndo(target: String, head: Long): UndoPreview {
-        val answer = Contract.PREVIEW.read(call("preview_undo", buildJsonObject { put("target_job_id", target); put("expected_head", head) }))
+    /** One question. Null = the shop has asked a machine for it, and there is none yet. */
+    suspend fun previewUndo(target: String, head: Long): UndoPreview? {
+        val said = call("preview_undo", buildJsonObject { put("target_job_id", target); put("expected_head", head) })
+        // Nobody has made it yet. The shop says that in two ways.
+        if (said is JsonNull || said == buildJsonObject { put("state", "pending") }) return null
+        val answer = Contract.PREVIEW.read(said)
         check(answer.expectedHead == head && answer.targetJobId == target) { "Wrong preview" }
         return answer
     }

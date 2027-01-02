@@ -1,13 +1,13 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import {
   CloudJob, CONTRACT_VERSION, CutAnswer, CutRequest, CutStatus, DoorAnswer, DoorRequest,
-  GuestShop, RecordRow, UndoPreview, WakeAnswer, WakeRequest, type JobKind,
+  GuestShop, PreviewAnswer, RecordRow, WakeAnswer, WakeRequest, type JobKind,
 } from '@1994/contract';
-import { cloudAnswer, UnclearAnswer } from './answer';
+import { cloudAnswer, draftOf, UnclearAnswer } from './answer';
 import { limited } from './limit';
 
 type Rpc = (name: string, args: Record<string, unknown>) =>
-  PromiseLike<{ data: unknown; error: { code?: string } | null; status?: number }>;
+  PromiseLike<{ data: unknown; error: { code?: string; details?: string } | null; status?: number }>;
 
 type Config = {
   gate: string;
@@ -16,6 +16,8 @@ type Config = {
   onWakeError?: (error: unknown) => void;
 } & ({ url: string; publishableKey: string; rpc?: never } | { rpc: Rpc });
 
+/** The shop never cuts a list. With more than these it asks for a longer word. */
+const MOST_ROWS = 50;
 const DOOR_STATUS = { aws: 200, old_pc: 200, starting: 202, wait: 202, old_app: 426, practice: 503 };
 
 function database(config: Config): Rpc {
@@ -53,15 +55,15 @@ export function backend(config: Config) {
   }
 
   async function call(name: string, args: Record<string, unknown>) {
-    // These two are asked by somebody who has no shop yet, or who leaves the one there is.
+    // These two are asked by somebody who has no shop yet, or who leaves the one there is. Every other question names its shop.
     if (name !== 'open_guest_shop' && name !== 'join_guest_shop') {
-      const guest = current().guestCredential;
-      if (guest) args = { ...args, guest_credential: guest };
+      const { shopId, guestCredential } = current();
+      args = { shop_id: shopId, ...args, ...(guestCredential && { guest_credential: guestCredential }) };
     }
     const { data, error, status } = await rpc(name, args);
     // A truncated success body reaches us as an SDK error with the original HTTP status.
     if (error && !error.code && status && status >= 200 && status < 300) throw new UnclearAnswer('Invalid database answer');
-    if (error) throw Object.assign(Error('Database request failed'), { code: error.code, status });
+    if (error) throw Object.assign(Error('Database request failed'), { code: error.code, status, details: error.details });
     return data;
   }
 
@@ -108,12 +110,13 @@ export function backend(config: Config) {
     return sent;
   }
 
-  async function job(name: string, args: Record<string, unknown>, id: string, kind?: JobKind) {
+  async function job(name: string, args: Record<string, unknown>, id: string, kind?: JobKind, draftId?: string) {
     const generation = wakeGeneration;
-    const answer = cloudAnswer(await call(name, args), id, kind);
+    const { shopId } = current();
+    const answer = cloudAnswer(await call(name, args), { id, kind, shopId, draftId });
     // A failed wake must not put an accepted job back on the phone. A job whose first answer
     // was lost is only seen here by reading it back, and it needs the machine just as much.
-    if (generation === wakeGeneration && answer.state === 'waiting') void sendWake(id).catch(() => undefined);
+    if (generation === wakeGeneration && answer.state === 'waiting') void sendWake(answer.id).catch(() => undefined);
     return answer;
   }
 
@@ -139,14 +142,14 @@ export function backend(config: Config) {
     async addJob(body: CloudJob) {
       const value = CloudJob.parse(body);
       if (value.shopId !== current().shopId) throw Error('Wrong shop');
-      return job('add_job', { job: value }, value.id, value.kind);
+      return job('add_job', { job: value }, value.id, value.kind, draftOf(value));
     },
     async readJob(id: string, shopId = current().shopId) {
       if (shopId !== current().shopId) throw Error('Wrong shop');
-      return job('read_job', { job_id: id }, id);
+      return job('read_job', { shop_id: shopId, job_id: id }, id);
     },
     async findRecords(formId: string, query: string) {
-      const rows = RecordRow.array().parse(await call('find_records', { shop_id: current().shopId, form_id: formId, query }));
+      const rows = RecordRow.array().max(MOST_ROWS).parse(await call('find_records', { form_id: formId, query }));
       if (rows.some(row => row.formId !== formId)) throw Error('Wrong form');
       return rows;
     },
@@ -170,21 +173,20 @@ export function backend(config: Config) {
       return result;
     },
     takeKeyboard(id: string) {
-      return job('take_keyboard', { request_id: id }, id, 'desk');
-    },
-    keepMine(id: string, previous: string, rowVersion: number, seenHash: string) {
-      return job('keep_mine', { request_id: id, job_id: previous, row_version: rowVersion, seen_hash: seenHash }, id, 'edit');
+      return job('take_keyboard', { shop_id: current().shopId, request_id: id }, id, 'desk');
     },
     requestUndo(id: string, previewId: string) {
-      return job('request_undo', { request_id: id, preview_id: previewId }, id, 'undo');
+      return job('request_undo', { shop_id: current().shopId, request_id: id, preview_id: previewId }, id, 'undo');
     },
+    /** One question. Null: a machine has to make the preview first. */
     async previewUndo(target: string, head: number) {
-      const answer = UndoPreview.parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
+      const answer = PreviewAnswer.parse(await call('preview_undo', { shop_id: current().shopId, target_job_id: target, expected_head: head }));
+      if (!answer || 'state' in answer) return null;
       if (answer.expectedHead !== head || answer.targetJobId !== target) throw Error('Wrong preview');
       return answer;
     },
     restoreCopy(id: string, rev: number, head: number) {
-      return job('restore_copy', { request_id: id, rev, expected_head: head }, id, 'restore');
+      return job('restore_copy', { shop_id: current().shopId, request_id: id, rev, expected_head: head }, id, 'restore');
     },
   };
 }

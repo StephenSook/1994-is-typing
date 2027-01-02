@@ -16,7 +16,8 @@ internal fun agrees(asked: String, other: String, field: Field?): Boolean {
         val box = field.box
         val mask = box.mask
         var s = if (box.readBack == "same") text else text.trimEnd(' ')
-        if (box.readBack == "masked" && !mask.isNullOrEmpty()) s = unmasked(s, mask, fromRight = field.kind == FieldKind.Number)
+        // An empty box shows its pattern with spaces in it, so the fill goes once more.
+        if (box.readBack == "masked" && !mask.isNullOrEmpty()) s = unmasked(s, mask, fromRight = field.kind == FieldKind.Number).trimEnd(' ')
         return if (field.kind == FieldKind.Number && box.number != null) s.trimStart(' ').replace(ZEROS, "$1") else s
     }
     return plain(asked) == plain(other)
@@ -39,17 +40,26 @@ private fun unmasked(shown: String, mask: String, fromRight: Boolean): String {
 internal fun formOf(entry: Mine) = CUSTOMER.takeIf { it.id == entry.formId && it.version == entry.formVersion }
 internal fun Form?.field(key: String) = this?.fields?.find { it.key == key }
 
-fun shownRight(b: ReceiptField, form: Form? = CUSTOMER) = b.asked != null && b.shown != null && agrees(b.asked, b.shown, form.field(b.key))
+internal fun Form?.isPicked(key: String) = this != null && rowKey.picked && rowKey.box == key
+private val PLAIN = Regex("[1-9][0-9]*")
+/** A number as the program counts its records: digits, no zero in front, and it fits the column. */
+private fun Form?.isNumberOf(text: String, key: String) = PLAIN.matches(text) && text.length <= (field(key)?.box?.maxBytes ?: 0)
+
+/** What has to stand in the box. Nobody asks for the number that the program picks, so there the file says which one it is. */
+private fun wanted(b: ReceiptField, form: Form?) = b.asked ?: b.found?.takeIf { form.isPicked(b.key) && form.isNumberOf(it, b.key) }
+
+fun shownRight(b: ReceiptField, form: Form? = CUSTOMER) = wanted(b, form)?.let { b.shown != null && if (form.isPicked(b.key)) b.shown == it else agrees(it, b.shown, form.field(b.key)) } ?: false
 /** The file holds the very same text. The marks and the zeros that the form allows are only there on the screen. */
-fun foundRight(b: ReceiptField) = b.asked != null && b.found == b.asked
-/** Two things that stand there and are not the same. What the screen says of a box that it cannot show is no evidence, for or against. */
-internal fun contradicts(b: ReceiptField, form: Form?): Boolean {
-    if (b.asked != null && b.found != null && !foundRight(b)) return true
-    val text = b.asked ?: b.found
-    return b.notSeenOnScreen != true && b.shown != null && text != null && !agrees(text, b.shown, form.field(b.key))
+fun foundRight(b: ReceiptField, form: Form? = CUSTOMER) = b.found != null && b.found == wanted(b, form)
+
+/** The box with the key names the record that changed, in the file and on the screen. Nothing may be hidden here. */
+internal fun namesItsRecord(b: ReceiptField, r: ReceiptView, form: Form): Boolean {
+    if (b.notSeenOnScreen == true || b.found == null || b.found != r.changedRowKey) return false
+    if (!form.rowKey.picked) return proves(b.copy(asked = b.asked ?: b.found), form)
+    return b.shown == b.found && if (b.asked == null) form.isNumberOf(b.found, b.key) else r.kind == JobKind.Edit && b.asked == b.found
 }
 /** The whole evidence for one box. */
-internal fun proves(b: ReceiptField, form: Form?) = foundRight(b) && (b.notSeenOnScreen == true || shownRight(b, form))
+internal fun proves(b: ReceiptField, form: Form?) = foundRight(b, form) && (b.notSeenOnScreen == true || shownRight(b, form))
 
 /** The checks, from the receipt and nothing else. added is null when the rows were not counted. */
 data class Checks(val shown: Int, val shownOf: Int, val hidden: Int, val found: Int, val of: Int, val added: Long?, val rowsRight: Boolean) {
@@ -60,5 +70,7 @@ fun checksOf(r: ReceiptView): Checks {
     val seen = r.fields.filter { it.notSeenOnScreen != true }
     val (before, after) = r.rowsBefore to r.rowsAfter
     val added = if (before == null || after == null) null else after - before
-    return Checks(seen.count { shownRight(it) }, seen.size, r.fields.size - seen.size, r.fields.count { foundRight(it) }, r.fields.size, added, added == if (r.kind == JobKind.Add) 1L else 0L)
+    // One more after an add, one less after an undo, and the same after a change.
+    val more = when (r.kind) { JobKind.Add -> 1L; JobKind.Undo -> -1L; else -> 0L }
+    return Checks(seen.count { shownRight(it) }, seen.size, r.fields.size - seen.size, r.fields.count { foundRight(it) }, r.fields.size, added, added == more)
 }

@@ -6,11 +6,11 @@ import { add, snapshot, recorded } from './recorded';
 
 const session = DoorRequest.parse(recorded('requests/door'));
 const guest = GuestShop.parse(recorded('requests/guest-shop'));
-const job = snapshot.jobs.find(j => j.id === add.id)!;
+const job = { ...snapshot.jobs.find(j => j.id === add.id)!, shopId: add.shopId, rightsVersion: 1 };
 const row = RecordRow.parse(recorded('shapes/record-row'));
 const cut = CutAnswer.parse(recorded('requests/cut-answer'));
 function setup() {
-  const rpc = vi.fn(async (_name: string, _args: object): Promise<{ data: unknown; error: null | { code: string } }> =>
+  const rpc = vi.fn(async (_name: string, _args: object): Promise<{ data: unknown; error: null | { code: string; details?: string }; status?: number }> =>
     ({ data: job, error: null }));
   const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json(recorded('requests/wake-answer')));
   const api = backend({ gate: '/gate', session, rpc, request });
@@ -23,13 +23,35 @@ it('uses the installed SDK for a real RPC request with a test transport', async 
   expect(await api.openGuestShop()).toEqual(guest);
   expect(transport.mock.calls.some(([url]) => String(url).includes('/rest/rpc/open_guest_shop'))).toBe(true);
 });
+it('a 429 or a 503 with Retry-After: the library itself waits so long before it asks again, four times in all, and then the page waits its own time', async () => {
+  vi.useFakeTimers();
+  try {
+    const at: number[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => { at.push(Date.now()); return Response.json({ code: 'PT429' }, { status: at.length % 2 ? 429 : 503, headers: { 'Retry-After': '7' } }); });
+    const api = backend({ gate: '/gate', session, url: 'https://db.example.org', publishableKey: 'hpk_v1.local' });
+    const no = api.readJob(add.id).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(at.map((t) => t - at[0]!)).toEqual([0, 7000, 14000, 21000]);
+    // The last one is not handed on, so nobody here knows of it.
+    expect(await no).toMatchObject({ status: 503, code: 'PT429' });
+  } finally { vi.useRealTimers(); }
+});
+it.each([['a number with a point', (text: string) => text.replace('"stateVersion":4', '"stateVersion":4.0')], ['a forbidden name', (text: string) => text.replace('{', '{"__proto__":{},')]])('an answer of the database with %s is no answer', async (_, spoil) => {
+  const text = JSON.stringify({ ...job, stateVersion: 4 });
+  const transport = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(text, { headers: { 'Content-Type': 'application/json' } }));
+  const api = backend({ gate: '/gate', session, url: 'https://db.example.org', publishableKey: 'hpk_v1.local' });
+  expect(await api.readJob(add.id)).toMatchObject({ id: add.id, stateVersion: 4 });
+  expect(spoil(text)).not.toBe(text);
+  transport.mockImplementation(async () => new Response(spoil(text), { headers: { 'Content-Type': 'application/json' } }));
+  await expect(api.readJob(add.id)).rejects.toThrow();
+});
 it('opens a guest shop once and uses the returned credential for later calls', async () => {
   const { api, rpc } = setup();
   rpc.mockResolvedValueOnce({ data: guest, error: null });
   expect(await api.openGuestShop()).toEqual(guest);
   expect(rpc).toHaveBeenCalledWith('open_guest_shop', {});
   expect(await api.addJob(add)).toEqual(job);
-  expect(rpc).toHaveBeenCalledWith('add_job', { job: add, guest_credential: guest.guestCredential });
+  expect(rpc).toHaveBeenCalledWith('add_job', { shop_id: guest.shopId, job: add, guest_credential: guest.guestCredential });
 });
 it('uses an invitation without a word about the shop that the phone is in', async () => {
   const { api, rpc } = setup();
@@ -63,8 +85,14 @@ it('maps each new request to its named function with the same id', async () => {
   expect(await api.previewUndo(preview.targetJobId, preview.expectedHead)).toEqual(preview);
   rpc.mockResolvedValueOnce({ data: preview, error: null });
   await expect(api.previewUndo(crypto.randomUUID(), preview.expectedHead)).rejects.toThrow();
-  const ask = { request_id: job.id, guest_credential: session.guestCredential };
-  for (const kind of ['undo', 'restore', 'desk', 'edit'] as const) {
+  // The machine is not ready with it. That is an answer, and one question stays one question.
+  rpc.mockClear().mockResolvedValueOnce({ data: null, error: null });
+  expect(await api.previewUndo(preview.targetJobId, preview.expectedHead)).toBeNull();
+  expect(rpc).toHaveBeenCalledTimes(1);
+  rpc.mockResolvedValueOnce({ data: null, error: { code: 'PT409', details: 'book_moved' }, status: 409 });
+  await expect(api.previewUndo(preview.targetJobId, preview.expectedHead)).rejects.toMatchObject({ code: 'PT409', status: 409, details: 'book_moved' });
+  const ask = { shop_id: session.shopId, request_id: job.id, guest_credential: session.guestCredential };
+  for (const kind of ['undo', 'restore', 'desk'] as const) {
     rpc.mockResolvedValueOnce({ data: { ...job, kind }, error: null });
     switch (kind) {
       case 'undo':
@@ -78,10 +106,6 @@ it('maps each new request to its named function with the same id', async () => {
       case 'desk':
         await api.takeKeyboard(job.id);
         expect(rpc).toHaveBeenCalledWith('take_keyboard', ask);
-        break;
-      case 'edit':
-        await api.keepMine(job.id, add.deviceId, row.rowVersion, row.hash);
-        expect(rpc).toHaveBeenCalledWith('keep_mine', { ...ask, job_id: add.deviceId, row_version: row.rowVersion, seen_hash: row.hash });
         break;
     }
   }
@@ -138,6 +162,20 @@ it('a missed wake retries without adding the job twice', async () => {
     vi.useRealTimers();
   }
 });
+it('an answer about another shop, or without a shop, says nothing about the entry', async () => {
+  const { api, rpc } = setup();
+  for (const shopId of [crypto.randomUUID(), undefined]) {
+    rpc.mockResolvedValue({ data: { ...job, shopId }, error: null });
+    await expect(api.addJob(add)).rejects.toThrow(/answer/i);
+    await expect(api.readJob(job.id)).rejects.toThrow(/answer/i);
+  }
+});
+it('every question names its shop, also the first one of somebody who has no credential', async () => {
+  const { rpc, request } = setup();
+  const api = backend({ gate: '/gate', rpc, request, session: { contract: session.contract, shopId: session.shopId } });
+  await api.readJob(job.id);
+  expect(rpc).toHaveBeenCalledWith('read_job', { shop_id: session.shopId, job_id: job.id });
+});
 it('rejects a row returned for a different form', async () => {
   const { api, rpc } = setup();
   rpc.mockResolvedValueOnce({ data: [row], error: null });
@@ -147,7 +185,7 @@ it.each(['practice', 'old_pc'] as const)('rejects %s receipts on both cloud path
   const { api, rpc } = setup();
   const saved = snapshot.jobs.find(j => j.state === 'saved')!;
   const receipt = { ...saved.receipt!, jobId: add.id, place };
-  rpc.mockResolvedValue({ data: { ...saved, id: add.id, receipt }, error: null });
+  rpc.mockResolvedValue({ data: { ...saved, shopId: add.shopId, rightsVersion: 1, id: add.id, receipt }, error: null });
   await expect(api.addJob(add)).rejects.toThrow(/receipt/i);
   await expect(api.readJob(add.id)).rejects.toThrow(/receipt/i);
 });

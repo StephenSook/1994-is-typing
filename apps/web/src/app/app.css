@@ -19,6 +19,9 @@ body { background: #fff; color: #1c1e1b; }
 @media (min-width: 768px) and (max-width: 1099.98px) and (min-height: 960px) { #room-first, .first { bottom: auto; height: clamp(620px, 54vh, 760px); } }
 .desk { position: relative; display: grid; height: 100dvh; overflow: hidden; }
 .phone-slot { min-height: 0; min-width: 0; }
+/* Another tab works. This one is a line and a button, over the still picture of the room. */
+.ph.other-tab { position: relative; display: grid; align-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; }
+.ph.other-tab .ph-main { width: auto; min-width: 12rem; }
 
 .bar { position: relative; z-index: 50; display: flex; align-items: stretch; height: 48px; box-sizing: border-box; padding: 0 8px; background: var(--paper); color: var(--ink); border-bottom: 2px solid var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
 .bar h1 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; padding-inline: 6px 14px; font: inherit; white-space: nowrap; }

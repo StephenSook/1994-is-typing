@@ -6,6 +6,7 @@ import { openOutbox } from '../../src/phone/outbox';
 import { add } from '../phone/recorded';
 import { ID, maria, mine, openPage } from './open-page';
 import { rows } from './real-line';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const [A, B, OTHER] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03'];
@@ -26,13 +27,13 @@ async function open(more: Partial<Parameters<typeof mine>[1]> = {}) {
 it.each([['it never left', {}, 'Not typed in'], ['nobody knows', { tried: true }, 'Could not tell']] as const)('one entry is thrown away on purpose: %s', async (_, more, title) => {
   const { session, store, line } = await open(more);
   await user.click(last().find((b) => /Maria/.test(b.textContent!))!);
-  expect(document.querySelector('.answer [role="status"]')).toRead(new RegExp(`^${title}`));
+  expect(document.querySelector('.answer-say')).toRead(new RegExp(`^${title}`));
   await user.click(button('Delete'));
   // One tap is a question. "Keep it" changes nothing.
   await user.click(button('Keep it'));
   expect(session.mine()).toHaveLength(2);
   await user.click(button('Delete'));
-  await user.click(button('Delete'));
+  await user.click(await ripe('Delete'));
   await waitFor(() => expect(last().map((b) => b.textContent)).toEqual([expect.stringContaining('Nobody, Ned')]));
   expect([session.mine(), session.waiting(), store.get().mine].map((all) => all.filter((e) => e.id === ID))).toEqual([[], [], []]);
   const left = await rows(A);
@@ -59,7 +60,7 @@ it('when the line of the old shop cannot be emptied, the entry stays in the list
   IDBCursor.prototype.delete = () => { throw new DOMException('no', 'UnknownError'); };
   try {
     await user.click(button('Delete'));
-    await user.click(button('Delete'));
+    await user.click(await ripe('Delete'));
     await waitFor(() => expect(page.getByText('That did not work. Please try again.')).toBeSeen());
   } finally { IDBCursor.prototype.delete = real; }
   expect(session.mine().map((e) => e.id)).toContain(ID);

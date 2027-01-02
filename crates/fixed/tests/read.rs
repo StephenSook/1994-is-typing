@@ -114,9 +114,15 @@ fn digits_are_right_aligned_and_have_an_implied_point() {
     assert_eq!(amount("digits", 0, b"1234567890123456789012345"), "1234567890123456789012345");
 }
 
+/// Nobody wrote a number there. It is not the number 0.
 #[test]
-fn digits_refuse_bad_fill_signs_and_empty_prices() {
-    for raw in [b"  1 ".as_slice(), b" 1 2", b"1.23", b"  -1", b"  +1", b"  01", b"    ", b"\t123", b"\x00123", b"\xff123"] {
+fn digits_of_only_spaces_are_empty() {
+    assert_eq!(amount("digits", 2, b"       "), "");
+}
+
+#[test]
+fn digits_refuse_bad_fill_and_signs() {
+    for raw in [b"  1 ".as_slice(), b" 1 2", b"1.23", b"  -1", b"  +1", b"  01", b"   \t", b"\t123", b"\x00123", b"\xff123"] {
         let e = read_book(&sample("digits", Some(2), raw)).expect_err("bad price");
         assert_eq!(e.at, Some(7), "{raw:?}");
     }
@@ -130,4 +136,48 @@ fn u8_is_one_unsigned_byte() {
     for source in [sample("u8", None, &[1, 2]), sample("u8", Some(1), &[1])] {
         assert_eq!(read_book(&source).expect_err("bad byte layout").code, FileProblem::NoLayout);
     }
+}
+
+/// One letter and one byte in each record: a small file with more rows than a computer should build.
+#[test]
+fn a_million_tiny_records_are_refused() {
+    let mut source = sample("u8", None, &[1]);
+    let layout = source.tables[0].layout.as_mut().expect("layout");
+    (layout.record_bytes, layout.columns[0].len, layout.columns[1].at) = (2, 1, 1);
+    for (rows, good) in [(400_000, true), (1_000_000, false)] {
+        source.files.insert("ITEM.DAT".into(), [&b"H"[..], &b"A1".repeat(rows)].concat());
+        match Fixed::read(&source) {
+            Ok(folder) => assert!(good && folder.tables[0].rows.len() == rows),
+            Err(why) => assert!(!good && why.code == FileProblem::BadHeader && why.detail.contains("too many rows"), "{why:?}"),
+        }
+    }
+}
+
+/// A whole number without decimal places says so by itself, and money of this kind always has four.
+#[test]
+fn decimal_places_that_nobody_named() {
+    let read = |kind: &str, raw: &[u8]| Fixed::read(&sample(kind, None, raw)).expect("sample").tables[0].rows[0].values["PRICE"].clone();
+    assert_eq!(read("digits", b" 1250"), "1250");
+    assert_eq!(read("currency-i64-le", &12_500i64.to_le_bytes()), "1.2500");
+    assert_eq!(read("i32-le", &1250i32.to_le_bytes()), "1250");
+}
+
+/// 1.005 stands in the file as a little less than that. Every shorter number would be another one, so nobody picks one.
+#[test]
+fn a_number_is_never_rounded() {
+    let read = |n: f64, places: u8| Fixed::read(&sample("f64-le", Some(places), &n.to_le_bytes())).map_err(|e| e.code);
+    for (n, places) in [(1.005, 2), (1.005, 3), (1.25, 1)] {
+        assert_eq!(read(n, places), Err(FileProblem::UnknownType), "{n} with {places} places");
+    }
+    assert_eq!(amount("f64-le", 2, &1.25f64.to_le_bytes()), "1.25");
+}
+
+/// Another program may call a column STOCK too. Its words are words, and the rules of the cash register are not for it.
+#[test]
+fn a_column_named_stock_is_not_the_cash_register() {
+    let mut source = sample("text", None, b"abc");
+    source.tables[0].key_column = "STOCK".into();
+    source.tables[0].layout.as_mut().expect("layout").columns[0].name = "STOCK".into();
+    let row = &Fixed::read(&source).expect("another program").tables[0].rows[0];
+    assert_eq!((row.key.as_str(), row.values["PRICE"].as_str()), ("sample", "abc"));
 }

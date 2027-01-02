@@ -1,4 +1,6 @@
 //! The second reader. It only knows bytes, and it is simple on purpose: it must not repeat a mistake of the first one.
+mod index;
+
 use check::Input;
 use contract::{BookSource, BookTable, Proof, Reader, SideKind};
 
@@ -69,17 +71,33 @@ fn filled(c: &Cell, stock: bool, text: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// The first column of this DBF line that holds what no number, no yes or no and no word can be.
+fn cannot_hold(data: &[u8], line: &[u8], letters: text::Table) -> Option<String> {
+    let mut at = 1;
+    for f in data[32..].chunks(32).take_while(|f| f[0] != 13) {
+        let cell = line[at..at + usize::from(f[16])].trim_ascii();
+        at += usize::from(f[16]);
+        let digits = cell.strip_prefix(b"-").or(cell.strip_prefix(b"+")).unwrap_or(cell);
+        let (whole, part) = digits.split_at(digits.iter().position(|b| *b == b'.').unwrap_or(digits.len()));
+        let part = part.strip_prefix(b".").unwrap_or(part);
+        let long = part.iter().rposition(|b| *b != b'0').map_or(0, |n| n + 1);
+        let number = whole.len() + part.len() > 0 && whole.iter().chain(part).all(u8::is_ascii_digit) && long <= usize::from(f[17]);
+        let fine = match f[11] {
+            b'N' | b'F' => cell.is_empty() || number,
+            b'C' => cell.iter().all(|b| letters.letter(*b).is_some()),
+            b'L' => cell.is_empty() || b"?TtFfYyNn".contains(&cell[0]),
+            _ => true,
+        };
+        if !fine {
+            return Some(f[..11].iter().take_while(|b| **b != 0).map(|&b| char::from(b)).collect());
+        }
+    }
+    None
+}
+
 /// A whole number without a zero or a sign in front, as every old program here writes one.
 fn plain(n: &[u8]) -> bool {
     n == b"0" || (!n.is_empty() && n[0] != b'0' && n.iter().all(u8::is_ascii_digit))
-}
-
-fn a_day(d: &[u8]) -> bool {
-    let n = |r: std::ops::Range<usize>| std::str::from_utf8(&d[r]).ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
-    d.iter().all(u8::is_ascii_digit) && n(0..4) > 0 && {
-        let last = [31, if n(0..4) % 4 == 0 { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-        last.get((n(4..6) as usize).wrapping_sub(1)).is_some_and(|last| (1..=*last).contains(&n(6..8)))
-    }
 }
 
 /// What a person takes for the same key.
@@ -107,6 +125,56 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
         if before != after && (!rule || after.len() < before.len()) {
             return Err(format!("{name} changed"));
         }
+        // The cash register: the places that change in 653 runs of it, and what stands there.
+        let places: &[(std::ops::Range<usize>, &str)] = match name.as_str() {
+            "KEYSHOP.POS" => &[(0..1, "one more"), (627..628, "one more")],
+            "POLE.DAT" => &[(0..40, "the sign"), (58..59, "")],
+            "WLSDFKJN.DRY" => &[(82..86, "digits"), (116..118, "digits"), (119..121, "digits")],
+            _ => &[],
+        };
+        if stock && name != "KEYSHOP.IDX" && (before != after || name == "KEYSHOP.POS") {
+            let (mut a, mut b) = (before.clone(), after.clone());
+            for (place, what) in places {
+                let (Some(x), Some(y)) = (a.get_mut(place.clone()), b.get_mut(place.clone())) else {
+                    return Err(format!("{name} is cut"));
+                };
+                let fine = match *what {
+                    "one more" => y[0] == x[0].wrapping_add(1) && y[0] > 0,
+                    "digits" => y.iter().all(u8::is_ascii_digit),
+                    "the sign" => {
+                        x == y
+                            || y.starts_with(b"WELCOME TO                   SAMPLE SHOP")
+                            || y.starts_with(b"REGISTER IS CLOSED    PLEASE USE ANOTHER")
+                    }
+                    _ => true,
+                };
+                if !fine {
+                    return Err(format!("{name}: {what}"));
+                }
+                x.fill(0);
+                y.fill(0);
+            }
+            if a != b {
+                return Err(format!("{name}: a byte that the program does not touch"));
+            }
+        }
+        if before != after && name.ends_with(".DBF") {
+            // The old lines of another table, the fields before them and the mark after them. Only whole lines are new.
+            let (start, width, rows) = (number(&before[8..10]), number(&before[10..12]), number(&before[4..8]));
+            let old_lines = start + rows * width;
+            let more = after.len() - before.len();
+            let same = before[0] == after[0] && before[8..old_lines] == after[8..old_lines] && before.last() == after.last();
+            if !same || !more.is_multiple_of(width) || number(&after[4..8]) != rows + more / width {
+                return Err(format!("{name}: an old line"));
+            }
+            let letters = text::Table::by_name(&new.storage_table).expect("letters");
+            if let Some(column) = after[old_lines..after.len() - 1].chunks(width).find_map(|line| cannot_hold(after, line, letters)) {
+                return Err(format!("{name}: no value for {column}"));
+            }
+            if before[1..4] != after[1..4] && ![[26, 12, 31], [126, 12, 31]].contains(&[after[1], after[2], after[3]]) {
+                return Err(format!("{name}: the day"));
+            }
+        }
     }
     let table = old.tables.iter().find(|t| t.file == map.file).expect("table");
     let (a, b) = (&old.files[&map.file], &new.files[&map.file]);
@@ -119,6 +187,9 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
     let more = usize::from(!edit && !stock);
     if b.len() != a.len() + more * width || dbf && (number(&b[4..8]) != rows + more || b.last() != a.last()) {
         return no("size");
+    }
+    if dbf && a[1..4] != b[1..4] && ![[26, 12, 31], [126, 12, 31]].contains(&[b[1], b[2], b[3]]) {
+        return no("the day of the header");
     }
     let row = |d: &[u8], n: usize| d[start + n * width..start + (n + 1) * width].to_vec();
     let differs: Vec<usize> = (0..rows).filter(|&n| row(a, n) != row(b, n)).collect();
@@ -163,14 +234,17 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
                     && (!stock || !is_key || text.iter().all(u8::is_ascii_digit))
                     && asked[&b.key].chars().all(|l| map.text.proven_letters.contains(l))
             }
-            (None, Some(SideKind::Date)) => a_day(cell) || *cell == was[c.at..c.at + c.len] || !edit && *cell == vec![b' '; c.len],
+            (None, Some(SideKind::Date)) => cell == b"20261231" || edit && *cell == was[c.at..c.at + c.len],
             (None, Some(_)) if edit => true,
             // The register stores these counters in binary. A printed '0' would mean 48.
             (None, Some(SideKind::Counter)) if stock => cell.iter().all(|&byte| byte == 0),
             (None, Some(_)) => {
                 let (nul, blank) =
                     (cell.iter().all(|&x| x == 0), cell.iter().all(|&x| x == b' ') && !c.kind.contains("-le") && c.kind != "u8");
-                blank || !dbf && nul || c.kind == "L" && cell == b"F" || c.kind != "L" && is(b"0")
+                blank && !["N", "F", "L"].contains(&c.kind.as_str())
+                    || !dbf && nul
+                    || c.kind == "L" && cell == b"F"
+                    || c.kind != "L" && is(b"0")
             }
             (None, None) if edit => *cell == was[c.at..c.at + c.len],
             (None, None) if is_key => {
@@ -201,6 +275,31 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
             if [&typed.changed_row_key, &typed.file_row_key, &typed.screen_row_key].iter().any(|k| k.as_bytes() != said) {
                 return no("the runner names another row");
             }
+        }
+    }
+    let all: Vec<_> = (0..rows + more)
+        .map(|n| {
+            let (row, columns) = (row(b, n), &columns);
+            move |name: &str| columns.iter().find(|c| c.name == name).map(|c| row[c.at..c.at + c.len].to_vec()).expect("column")
+        })
+        .collect();
+    for rule in map.side_changes.iter().filter(|s| s.kind == SideKind::Index) {
+        let (before, after) = (&old.files[&rule.file], &new.files[&rule.file]);
+        let good = match rule.file.as_str() {
+            // It has its own rule below.
+            "KEYSHOP.IDX" => true,
+            // The program's list of diskettes: the number is the first column.
+            "DISKNR.NTX" => {
+                let d = &new.files["DISKNRS.DBF"];
+                let (start, width) = (number(&d[8..10]), number(&d[10..12]));
+                let list: Vec<_> = (0..number(&d[4..8])).map(|n| move |_: &str| d[start + n * width + 1..][..5].to_vec()).collect();
+                let marked = (0..list.len()).all(|n| matches!(d[start + n * width], b' ' | b'*'));
+                marked && index::good(&rule.file, before, after, &list)
+            }
+            _ => index::good(&rule.file, before, after, &all) && (edit || before != after),
+        };
+        if !good {
+            return Err(format!("the index {}", rule.file));
         }
     }
     if stock {

@@ -167,7 +167,8 @@ import Testing
       if let about {
         if let job = about.job {
           // The receipt of another job is no answer to this question, and the phone says so.
-          if job.receipt.map({ $0.jobId == job.id }) ?? true { hear(job) }
+          // The same with one that has a box twice.
+          if job.receipt.map({ $0.jobId == job.id && Set($0.fields.map(\.key)).count == $0.fields.count }) ?? true { hear(job) }
           out[job.id] = true
           if call.path == "read_job", !pictured { saw("answer before the first picture") }
         } else { out[about.id] = false }
@@ -216,22 +217,23 @@ import Testing
       let job = try Contract.read(CloudJob.self, from: body["job"]!).job
       if how == .refused, shop.work[job.id] == nil { refused.insert(job.id); saw("refused"); return (no, 400, nil) }
       let made = shop.take(job)
-      return (json(made), 200, (job.id, made))
+      return (json(made, shop: shop.shop.shopId), 200, (job.id, made))
     case "read_job":
       let id = text("job_id")
       // Only one from before that the phone could know is asked for: about anything newer it cannot know better.
       if how == .old, let old = shop.before.last(where: { $0.jobs.contains { $0.id == id } })?.jobs.first(where: { $0.id == id }), old.stateVersion <= told[id] ?? 0 {
         saw("older answer")
         if old.stateVersion < shop.work[id]!.job.stateVersion { stale.insert(id) }
-        return (json(old), 200, (id, old))
+        return (json(old, shop: shop.shop.shopId), 200, (id, old))
       }
       guard let one = shop.work[id] else { return (Data("null".utf8), 200, (id, nil)) }
-      return (json(one.job), 200, (id, one.job))
+      return (json(one.job, shop: shop.shop.shopId), 200, (id, one.job))
     case "find_records":
       return (json(shop.rows.filter { $0.key == text("query") || ($0.words["name"] ?? "").contains(text("query")) }.map { RecordRow(rev: shop.headRev, formId: "customer", key: $0.key, rowVersion: $0.version, hash: String(repeating: "a", count: 64), values: $0.words, copy: String(repeating: "b", count: 64)) }), 200, nil)
     case "preview_undo":
       if text("target_job_id").isEmpty || shop.work[text("target_job_id")]?.job.state != .saved { return (no, 400, nil) }
-      let preview = UndoPreview(previewId: newNumber(), targetJobId: text("target_job_id"), expectedHead: shop.headRev, gone: [], laterJobs: 0, endsAt: shop.shop.endsAt)
+      let gone = shop.rows.first { $0.by == text("target_job_id") }.map { RowChange(file: Form.sccvCustomer.file, rowNumber: 1, key: $0.key, before: $0.words, after: nil, beforeBytes: nil, afterBytes: nil) }
+      let preview = UndoPreview(previewId: newNumber(), targetJobId: text("target_job_id"), expectedHead: shop.headRev, gone: gone.map { [$0] } ?? [], laterJobs: 0, endsAt: shop.shop.endsAt)
       previews[preview.previewId] = preview.targetJobId
       return (json(preview), 200, nil)
     case "request_undo":
@@ -241,7 +243,7 @@ import Testing
         return (no, 400, nil)
       }
       let made = shop.undo(text("request_id"), target)
-      return (json(made), 200, (made.id, made))
+      return (json(made, shop: shop.shop.shopId), 200, (made.id, made))
     default: return (Data(), 400, nil)
     }
   }
@@ -279,6 +281,12 @@ import Testing
     }
     for id in told.keys { out[id] = true }
     socket.say(LiveEvent(shopId: shop.shop.shopId, fence: fence, seq: seq, body: body))
+    // The receipt of another job is refused by the contract. What was said of this one before is over at once, also before the next message.
+    let heard = switch body { case .snapshot(let shot): shot.jobs; case .job(let event): [event.job]; default: [] as [JobInSnapshot] }
+    for job in heard where job.receipt.map({ $0.jobId != job.id }) ?? false && !fuse.dead {
+      saw("receipt of another job")
+      if station.mine.contains(where: { $0.id == job.id }), station.said(job.id).status.name == .saved { fail("A saved, and the last word about it could not be read") }
+    }
   }
   private func snapshot(_ shot: ModelShop.Shot) { line(.snapshot(.init(headRev: shot.headRev, eventNo: shot.eventNo, power: .on, paused: false, jobs: shot.jobs))) }
 

@@ -26,8 +26,8 @@ public enum JSON: Codable, Equatable, Sendable {
     }
   }
 
-  /// The web counts exactly only up to here, in both directions. Every number of the contract is a whole one.
-  static let largest = 9_007_199_254_740_991
+  /// Every side can hold this one. Every number of the contract is a whole one, and none is beyond it, in both directions.
+  static let largest = 2_147_483_647
   /// False when any number in this value is beyond that.
   var countable: Bool {
     switch self {
@@ -102,35 +102,52 @@ func need(_ rule: Bool, _ why: @autoclosure () -> String) throws {
 }
 
 enum Rule {
-  static func id(_ v: String, _ name: String) throws { try need((1...80).contains(v.utf16.count), "\(name): 1 to 80 letters") }
+  /// One letter is one Unicode code point, as the database counts them.
+  static func letters(_ v: String, _ range: ClosedRange<Int>, _ name: String) throws { try need(range.contains(v.unicodeScalars.count), "\(name): \(range.lowerBound) to \(range.upperBound) letters") }
+  static func id(_ v: String, _ name: String) throws { try letters(v, 1...80, name) }
+  /// The key of a field. Plain letters, so that every language finds the same two keys equal. A column of a file is no such key.
+  static func field(_ v: String, _ name: String) throws {
+    let letters = v.utf8
+    let good = (1...80).contains(letters.count) && (97...122).contains(letters.first!) && letters.allSatisfy { (97...122).contains($0) || (65...90).contains($0) || (48...57).contains($0) || $0 == UInt8(ascii: "_") }
+    try need(good, "\(name) is not a key of a field")
+  }
   static func text(_ v: String, _ name: String) throws { try need(!v.isEmpty, "\(name) is empty") }
   static func count(_ v: Int?, _ name: String) throws { if let v { try need((0...JSON.largest).contains(v), "\(name) is under 0 or too large") } }
   static func positive(_ v: Int, _ name: String) throws { try need((1...JSON.largest).contains(v), "\(name) is under 1 or too large") }
   static func byte(_ v: Int) throws { try need((0...255).contains(v), "not a byte") }
 
+  /// Lower case, with a version from 1 to 8 and the usual variant. The same pattern as on every other side.
+  static func shop(_ v: String?) throws { if let v { try uuid(v, "shop_id") } }
   static func uuid(_ v: String, _ name: String) throws {
-    let zero = v.allSatisfy { $0 == "0" || $0 == "-" }, full = v.lowercased().allSatisfy { $0 == "f" || $0 == "-" }
-    let parts = v.split(separator: "-", omittingEmptySubsequences: false)
-    let shaped = parts.map(\.count) == [8, 4, 4, 4, 12] && parts.joined().utf8.allSatisfy { isHex($0, capitals: true) }
-    let versioned = shaped && "12345678".contains(parts[2].first!) && "89abAB".contains(parts[3].first!)
-    try need(shaped && (versioned || zero || full), "\(name) is not a uuid")
+    let good = v.utf8.count == 36 && v.utf8.enumerated().allSatisfy { at, c in
+      switch at {
+      case 8, 13, 18, 23: c == UInt8(ascii: "-")
+      case 14: (UInt8(ascii: "1")...UInt8(ascii: "8")).contains(c)
+      case 19: "89ab".utf8.contains(c)
+      default: isHex(c)
+      }
+    }
+    try need(good, "\(name) is not a uuid")
   }
   static func sha(_ v: String, _ name: String) throws { try need(v.utf8.count == 64 && v.utf8.allSatisfy { isHex($0) }, "\(name) is not a sha-256 in lower-case hex") }
   static func hex(_ v: String, _ name: String) throws { try need(v.utf8.count % 2 == 0 && v.utf8.allSatisfy { isHex($0) }, "\(name) is not lower-case hex") }
   static func hexes(_ v: [String: String], _ name: String) throws { for (k, x) in v { try hex(x, "\(name).\(k)") } }
   static func values(_ v: Vals, _ name: String) throws {
-    try need(v.count <= 64, "\(name): too many fields")
+    for key in v.keys { try field(key, name) }
+    try named(v, name)
+  }
+  /// The same by the columns of a file, or by any other name.
+  static func named(_ v: Vals, _ name: String) throws {
+    try need(v.count <= 64, "\(name): too many of them")
     for (key, value) in v {
       try id(key, name)
-      try need(value.utf16.count <= 2000, "\(name).\(key) is too long")
+      try letters(value, 0...2000, "\(name).\(key)")
     }
   }
-  static func credential(_ v: String?) throws { if let v { try need((20...200).contains(v.utf16.count), "the credential has the wrong length") } }
+  static func credential(_ v: String?) throws { if let v { try letters(v, 20...200, "the credential") } }
   static func time(_ v: String, _ name: String) throws { try need(moment(v) != nil, "\(name) is not a time in UTC") }
 
-  private static func isHex(_ c: UInt8, capitals: Bool = false) -> Bool {
-    (48...57).contains(c) || (97...102).contains(c) || (capitals && (65...70).contains(c))
-  }
+  private static func isHex(_ c: UInt8) -> Bool { (48...57).contains(c) || (97...102).contains(c) }
 }
 
 /// "2027-01-08T20:15:00Z", with up to 9 decimals of a second. Always UTC, and only a day and a time that exist. The same on Android.

@@ -72,6 +72,10 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 .ph-note:empty { display: none; }
 /* Two facts, two lines. */
 .ph-note p > span { display: block; }
+/* One box that two people changed: both values, side by side. */
+.ph-note .both { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin-top: 6px; }
+.ph-note .both strong { grid-column: 1 / -1; font-weight: 620; }
+.ph-note .both bdi { display: block; font-weight: 520; color: var(--phone-text); overflow-wrap: anywhere; text-align: match-parent; }
 .ph-note[data-kind='offline'], .ph-note[data-kind='warn'] { color: var(--warn); text-align: start; }
 .ph .ph-note p + .ph-quiet { flex: none; margin: 0; }
 
@@ -87,6 +91,8 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 /* What the phone says after Save. */
 .answer { display: grid; gap: 14px; margin: 0 -20px calc(-1 * max(20px, env(safe-area-inset-bottom))); padding: 18px 20px max(20px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 /* A coloured answer begins at the edge of its place. Otherwise a white strip stands above it when the receipt fills the phone. */
+/* When the page says more under it, the colour ends above those words and not in the middle of them. */
+.answer:not(:last-child) { margin-bottom: 0; }
 .answer:first-child:is([data-tone='good'], [data-tone='warn'], [data-tone='stop']) { margin-top: -16px; }
 .answer-say { display: flex; align-items: center; gap: 14px; }
 .answer-say > svg { flex: none; }
@@ -117,6 +123,9 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 
 .old-words { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .old-words > span { max-width: calc(100% - 24px); padding: 10px 12px; box-sizing: content-box; background: #000; justify-self: start; }
+.answer-say:has(> .old-words) { flex-wrap: wrap; }
+.answer-say:has(> .old-words) > div { flex: 1; }
+.answer-say > .old-words { flex: 0 0 100%; }
 
 .reading { display: block; height: 6px; background: repeating-linear-gradient(90deg, var(--field-line) 0 6px, transparent 6px 12px); clip-path: inset(0); position: relative; }
 .reading::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 48px; background: repeating-linear-gradient(90deg, var(--old-blue) 0 6px, #fff 6px 12px); animation: reading 1.6s steps(22) infinite; }
@@ -183,6 +192,8 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 .forget-lost { color: var(--warn); font-weight: 580; }
 .undo { display: grid; gap: 8px; }
 .undo-ask { font-weight: 620; }
+/* It is there before it says something, because only then is it heard. */
+.undo-say:empty { position: absolute; }
 
 .answer-say { scroll-margin-block: 4px 4rem; }
 

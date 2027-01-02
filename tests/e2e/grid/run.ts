@@ -39,7 +39,7 @@ export const plans = [...initialPlans, ...languages.flatMap(lang => [
   states: ['box_started', 'box_matched', 'box_changed', 'box_failed', 'keyboard_mine',
     ...WakeAnswer.shape.state.options.map(state => 'wake_' + state)] }))];
 
-type Job = Extract<LiveEvent, { t: 'job'; state: 'saved' }>;
+type Job = Extract<LiveEvent, { t: 'job' }> & { state: 'saved' };
 type Wire = Window & { live: WebSocket; seq: number; saved: Job };
 export async function enter(page: Page) {
   // Keep the server's real checked receipt. Replay independent snapshots of the same
@@ -87,7 +87,7 @@ export async function snapshot(page: Page, state: string) {
   const power = ['stop_asked','stopped','starting'].includes(state) ? state : 'on';
   const job = state.startsWith('box_') ? 'typing' : JobState.safeParse(state).data ?? 'waiting';
   const events = [LiveEvent.parse({
-    t: 'snapshot', shopId, fence, headRev, seq: seq + 1, eventNo: version, power,
+    t: 'snapshot', shopId, fence, headRev, rightsVersion: 1, seq: seq + 1, eventNo: version, power,
     paused: state === 'line_paused', jobs: [{ id, kind, state: job, stateVersion: version,
       queuePosition: job === 'waiting' ? 1 : undefined, receipt: job === 'saved' ? receipt : undefined,
       reason: job === 'refused' ? 'CODIGO JA CADASTRADO' : undefined }],

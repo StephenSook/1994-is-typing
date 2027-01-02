@@ -1,4 +1,5 @@
-import { en } from '../../../apps/web/src/words/en.ts';
+const file = '../../../apps/web/src/words/en.ts';
+const source = import(file);
 import { en as learner } from '../../../apps/web/src/learn/words/en.ts';
 
 // Treat shared vocabulary as local only in the language where it occurs.
@@ -7,7 +8,7 @@ function tokens(value: unknown): string[] {
   if (typeof value === 'string') return value.replace(/\{\w+\}/g, '').toLowerCase().match(/\p{L}+/gu) ?? [];
   return value && typeof value === 'object' ? Object.values(value).flatMap(tokens) : [];
 }
-const english = new Set([...tokens([en, learner]), 'up', 'down', 'left', 'right', 'escape', 'enter', 'tab']);
+const english = source.then(({ en }) => new Set([...tokens([en, learner]), 'up', 'down', 'left', 'right', 'escape', 'enter', 'tab']));
 const lists = new Map<string, string[]>();
 export async function vocabulary(lang: string) {
   if (lang === 'en') return [];
@@ -15,7 +16,7 @@ export async function vocabulary(lang: string) {
     const shop = (await import('../../../apps/web/src/words/locales/' + lang + '.ts')).default.words;
     const learn = (await import('../../../apps/web/src/learn/words/' + lang + '.ts')).default;
     const local = new Set(tokens([shop, learn]));
-    lists.set(lang, [...english].filter(word => !local.has(word)));
+    lists.set(lang, [...await english].filter(word => !local.has(word)));
   }
   return lists.get(lang)!;
 }
@@ -23,6 +24,7 @@ export async function vocabulary(lang: string) {
 // Compare the actual title to the word file, independently of the rendered state.
 export async function labels(lang: string) {
   const pack = lang === 'en' ? undefined : (await import('../../../apps/web/src/words/locales/' + lang + '.ts')).default;
+  const { en } = await source;
   const words = pack?.words ?? en;
   const title = (state: 'saved' | 'refused' | 'unsure') => {
     const local = words[state] as string | undefined;

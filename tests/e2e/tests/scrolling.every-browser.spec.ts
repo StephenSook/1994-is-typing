@@ -39,8 +39,8 @@ for (const fail of [false, true]) test('1 short phone with Desk ' + (fail ? 'abo
   await page.setViewportSize({ width: 844, height: 390 });
   await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { value: 'hidden' }));
   let held = false;
-  const failed = fail && page.waitForEvent('requestfailed', r => /\/assets\/Desk-.*\.js$/.test(r.url()));
-  await page.route('**/assets/Desk-*.js', route => {
+  const failed = fail && page.waitForEvent('requestfailed', r => /\/assets\/WithDesk-.*\.js$/.test(r.url()));
+  await page.route('**/assets/WithDesk-*.js', route => {
     if (fail) return route.abort();
     held = true;
     return new Promise<void>(() => undefined);

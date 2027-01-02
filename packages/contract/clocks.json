@@ -1,0 +1,11 @@
+{
+  "hereEvery": 10,
+  "lostAfter": 25,
+  "askTheRightAfter": 15,
+  "hideValuesAfter": 30,
+  "questionLimit": 25,
+  "pictureLimit": 8,
+  "askOpenEntriesEvery": 25,
+  "firstWait": 0.5,
+  "longestWait": 30
+}

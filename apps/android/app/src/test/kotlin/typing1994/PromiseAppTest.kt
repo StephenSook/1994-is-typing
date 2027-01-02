@@ -56,7 +56,7 @@ class PromiseAppTest {
     }
 
     @Test fun `a record that was found in one shop does not open in another`() {
-        val found = Found(row(), now.shopId!!)
+        val found = Found(row(), now.shopId!!, 1)
         phone.open(found)
         assertEquals("the control", row(), phone.draft.row)
         phone.another()

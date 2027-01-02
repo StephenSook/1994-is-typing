@@ -26,6 +26,21 @@ pub fn compare(before: &Folder, after: &Folder, allowed: &SideChanges) -> Diff {
     diff
 }
 
+/// What must hold between the files of the cash register.
+pub fn whole_book(folder: &Folder) -> Option<Refused> {
+    register::is_stock_list(folder).then(|| register::wrong_index(folder)).flatten()
+}
+
+/// The index of the cash register. It has a form of its own, and `whole_book` compares every byte of it with the stock list.
+pub fn is_stock_index(folder: &Folder, file: &str) -> bool {
+    file == register::INDEX && register::is_stock_list(folder)
+}
+
+/// An old day that is wrong, or was never filled in, may stay. The one that a save writes is a day.
+fn day_is_kept_or_real(old: &[u8], new: &[u8]) -> bool {
+    old[1..4] == new[1..4] || new[1..4] != [0; 3] && crate::when::head_day_exists([new[1], new[2], new[3]])
+}
+
 struct Check<'a> {
     file: &'a str,
     allowed: &'a [SideChange],
@@ -81,6 +96,9 @@ impl Check<'_> {
         }
         if a.header[0] != b.header[0] || a.header[8..] != b.header[8..] {
             self.refuse("the DBF structure or reserved bytes changed");
+        }
+        if !day_is_kept_or_real(a.header, b.header) {
+            self.refuse("the header has a day of the last change that does not exist");
         }
         // The contract's header rule covers only date and count together.
         if a.header[1..8] != b.header[1..8] && self.allows(SideKind::Header, None) {

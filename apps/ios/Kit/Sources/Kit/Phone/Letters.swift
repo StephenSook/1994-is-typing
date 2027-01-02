@@ -57,14 +57,20 @@ func agrees(_ asked: String, _ other: String, _ field: Field?) -> Bool {
   if same(asked, other) { return true }
   guard let field else { return false }
   func plain(_ s: String) -> String {
-    var s = s
-    if field.box.readBack != .same { while s.hasSuffix(" ") { s.removeLast() } }
-    if field.box.readBack == .masked, let mask = field.box.mask { s = unmasked(s, mask, fromRight: field.kind == .number) }
+    var s = field.box.readBack == .same ? s : unfilled(s)
+    // An empty box shows its pattern with spaces in it, so the fill goes once more.
+    if field.box.readBack == .masked, let mask = field.box.mask, !mask.isEmpty { s = unfilled(unmasked(s, mask, fromRight: field.kind == .number)) }
     guard field.kind == .number, field.box.number != nil else { return s }
     s = String(s.drop { $0 == " " })
     return String(s.replacing(/^(-?)0+(?=[0-9])/) { $0.1 })
   }
   return same(plain(asked), plain(other))
+}
+/// A space with a loose accent on it is no space, so this goes by scalars.
+private func unfilled(_ s: String) -> String {
+  var letters = s.unicodeScalars
+  while letters.last == " " { letters.removeLast() }
+  return String(letters)
 }
 /// The letters without the signs that the pattern of the box puts between them. A sign anywhere else is one of the letters.
 private func unmasked(_ shown: String, _ mask: String, fromRight: Bool) -> String {
@@ -86,33 +92,49 @@ public struct ReceiptChecks: Sendable, Equatable {
   public var fileRight: Bool { found == total && total > 0 }
 
   public init(_ receipt: ReceiptView, _ form: Form? = .sccvCustomer) {
-    // The old screen hides some letters. Such a box is counted apart, never as right and never as wrong.
+    // One more row after an add, one less after an undo, and the same after a change. The old screen hides some letters. Such a box is counted apart, never as right and never as wrong.
     let visible = receipt.fields.filter { $0.notSeenOnScreen != true }
     shown = visible.count { $0.shownRight(form) }
     seen = visible.count
     hidden = receipt.fields.count - visible.count
-    found = receipt.fields.count(where: \.foundRight)
+    found = receipt.fields.count { $0.foundRight(form) }
     total = receipt.fields.count
-    if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : 0) }
+    if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : receipt.kind == .undo ? -1 : 0) }
   }
 }
 
 extension ReceiptView.Line {
   private func field(_ form: Form?) -> Field? { form?.fields.first { $0.key == key } }
-  func shownRight(_ form: Form?) -> Bool { if let asked, let shown { Kit.agrees(asked, shown, field(form)) } else { false } }
-  /// The file holds the very same text. The marks and the zeros that the form allows are only there on the screen.
-  var foundRight: Bool { if let asked, let found { same(asked, found) } else { false } }
-  /// The whole evidence for one box.
-  func proves(_ form: Form?) -> Bool { foundRight && (notSeenOnScreen == true || shownRight(form)) }
-  /// Two things that stand there and are not the same. What the screen says of a box that it cannot show is no evidence, for or against.
-  func contradicts(_ form: Form?) -> Bool {
-    if asked != nil, found != nil, !foundRight { return true }
-    guard notSeenOnScreen != true, let shown, let text = asked ?? found else { return false }
-    return !Kit.agrees(text, shown, field(form))
+  /// A number as the program counts its records: digits, no zero in front, and it fits the column.
+  private func isNumber(_ text: String, _ form: Form?) -> Bool {
+    text.utf8.allSatisfy { (48...57).contains($0) } && !text.isEmpty && !text.hasPrefix("0") && text.utf8.count <= field(form)?.box.maxBytes ?? 0
   }
+  /// What has to stand in the box. Nobody asks for the number that the program picks, so there the file says which one it is.
+  private func wanted(_ form: Form?) -> String? { asked ?? found.flatMap { form?.picks(key) == true && isNumber($0, form) ? $0 : nil } }
+  func shownRight(_ form: Form?) -> Bool {
+    guard let wanted = wanted(form), let shown else { return false }
+    return form?.picks(key) == true ? same(shown, wanted) : Kit.agrees(wanted, shown, field(form))
+  }
+  /// The file holds the very same text. The marks and the zeros that the form allows are only there on the screen.
+  func foundRight(_ form: Form?) -> Bool { if let wanted = wanted(form), let found { same(wanted, found) } else { false } }
+  /// The box with the key names the record that changed, in the file and on the screen. Nothing may be hidden here.
+  func names(_ record: String?, of kind: JobKind, _ form: Form) -> Bool {
+    guard notSeenOnScreen != true, let found, let record, same(found, record) else { return false }
+    guard form.rowKey.picked else {
+      var box = self
+      box.asked = asked ?? found
+      return box.proves(form)
+    }
+    guard let shown, same(shown, found) else { return false }
+    return asked.map { kind == .edit && same($0, found) } ?? isNumber(found, form)
+  }
+  /// The whole evidence for one box.
+  func proves(_ form: Form?) -> Bool { foundRight(form) && (notSeenOnScreen == true || shownRight(form)) }
 }
 
 extension Form {
+  /// The program picks the key of a new record, so nobody is asked for this box.
+  func picks(_ key: String) -> Bool { rowKey.picked && rowKey.box == key }
   /// The rules of the boxes that an entry was written for. Without them only the very same letters agree.
   static func of(_ entry: Entry) -> Form? { sccvCustomer.id == entry.formId && sccvCustomer.version == entry.formVersion ? sccvCustomer : nil }
 }

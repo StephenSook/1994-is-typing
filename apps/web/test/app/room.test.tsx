@@ -7,6 +7,7 @@ import { carry, framed, wayAt } from '../../src/desk/way';
 import { job, machine, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
 import { languages, loadWords } from '../../src/words';
 import { ID, maria, mine, openPage } from './open-page';
+import { ripe } from './ripe';
 
 const { t } = await loadWords('en');
 const other = (n: number) => `5fa9664a-42b8-4e89-b572-3596e1c9ce${n}0`;
@@ -50,7 +51,7 @@ describe('the room shows only what is true', () => {
 
   it('every number on the paper is a number of the receipt, and a check that failed is not printed', () => {
     const lines = printed(receipt(), sccv, t);
-    expect(lines).toEqual(['Receipt 2', 'Our check.', 'Not the', "program's bill.", '', 'S.C.C.V.', 'CVBCLIEN.DBF', 'Rows 22 > 23', '', 'Screen matches', '(7/7)', 'File matches', '(7/7)', 'Row count', 'matches', '', '']);
+    expect(lines).toEqual(['Receipt 2', 'Our check.', 'Not the', "program's bill.", '', 'S.C.C.V.', 'CVBCLIEN.DBF', 'Rows 22 > 23', '', 'Screen matches', '(11/11)', 'File matches', '(11/11)', 'Row count', 'matches', '', '']);
     expect(printed({ ...receipt(), rowsAfter: 22 }, sccv, t)).not.toContain('Row count');
     expect(printed(undefined, sccv, t)).toEqual([]);
   });
@@ -212,7 +213,7 @@ describe('the page with its room', () => {
     fireEvent.click(button('Power strip'));
     expect(page.getByRole('alertdialog')).toRead('Cut the power?');
     expect(line.cut).not.toHaveBeenCalled();
-    fireEvent.click(button('Cut it'));
+    fireEvent.click(await ripe('Cut it'));
     await vi.waitFor(() => expect(line.cut).toHaveBeenCalledTimes(1));
   });
 

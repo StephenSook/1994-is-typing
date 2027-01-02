@@ -57,7 +57,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
       let made = jobs[job.id] ?? JobInSnapshot(id: job.id, kind: job.kind, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)
       jobs[job.id] = made
       return (json(made), 200)
-    case "read_job": return (jobs[text("job_id")].map(json) ?? Data("null".utf8), 200)
+    case "read_job": return (jobs[text("job_id")].map { json($0) } ?? Data("null".utf8), 200)
     default: return (Data("{}".utf8), 200)
     }
   }
@@ -70,9 +70,10 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   func saved(_ id: String, rev: Int = 42) -> JobInSnapshot {
     var job = Recorded.event("job-saved").job.job
     (job.id, job.receipt!.jobId, job.receipt!.rev) = (id, id, rev)
-    // The machine typed exactly this entry, and filled one box by itself.
+    // The machine typed exactly this entry. The program picked the number of a new customer.
     if let entry = station.mine.first(where: { $0.id == id }) {
-      job.receipt!.fields = (Array(entry.send) + [("code", "7")]).map { .init(key: $0.0, asked: $0.1, shown: $0.1, found: $0.1, notSeenOnScreen: nil) }
+      job.receipt!.changedRowKey = entry.row?.key ?? "7"
+      job.receipt!.fields = entry.kind == .add ? added(entry.send, key: "7") : entry.send.map { line($0, $1) }
       (job.receipt!.rowsBefore, job.receipt!.rowsAfter) = (22, entry.kind == .add ? 23 : 22)
     }
     return job
@@ -560,11 +561,12 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     await form.save()
     #expect(form.ask == "city")
   }
-  @Test func empty_boxes_of_a_new_entry_are_not_sent() async throws {
+  @Test func every_box_of_a_new_entry_is_sent_also_an_empty_one() async throws {
     let (world, form) = try form()
     fillIn(form, "Jo\u{e3}o")
     await form.save()
-    #expect(world.station.mine[0].send == ["name": "JO\u{c3}O", "postcode": "13010000", "state": "SP", "group": "N"])
+    #expect(world.station.mine[0].send == allBoxes(["name": "JO\u{c3}O", "postcode": "13010000", "state": "SP"]))
+    #expect(Set(world.station.mine[0].send.keys) == Set(Form.sccvCustomer.fields.map(\.key)).subtracting(["code", "group"]))
     #expect(world.station.mine[0].values == ["name": "Jo\u{e3}o", "postcode": "13010-000", "state": "SP"])
   }
   @Test func two_quick_taps_are_one_entry() async throws {
@@ -579,7 +581,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     let (world, form) = try await shopForm()
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(Found(row: row, shopId: world.station.shop!.shopId))
+    form.open(Found(row: row, shopId: world.station.shop!.shopId, rights: 1))
     await form.save()
     #expect(form.nothingChanged && world.station.unanswered == 0)
     form.change(field(form, "city"), to: "")
@@ -587,13 +589,13 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     let entry = world.station.mine[0]
     #expect(entry.kind == .edit && entry.send == ["city": ""] && entry.row == .init(key: row.key, rowVersion: row.rowVersion, seenHash: row.hash))
   }
-  /// Nobody is asked for the savings group, and the old program needs an answer. A changed record sends only what changed.
-  @Test func what_nobody_is_asked_for_goes_only_into_a_new_record() async throws {
+  /// Nobody is asked for the savings group, and the old program needs an answer. The database puts it in, from the form.
+  @Test func what_nobody_is_asked_for_never_goes_out() async throws {
     let (world, form) = try form()
     fillIn(form, "Maria")
     await form.save()
-    #expect(world.station.mine.first?.send["group"] == "N" && world.station.mine.first?.values["group"] == nil)
-    #expect(world.station.mine.first?.send["code"] == nil)
+    let entry = try #require(world.station.mine.first)
+    for key in ["group", "code"] { #expect(entry.send[key] == nil && entry.values[key] == nil) }
   }
   @Test func trying_again_and_another_entry_get_new_numbers() async throws {
     let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy))
@@ -666,7 +668,11 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     guard case .object(let manifest) = try JSONDecoder().decode(JSON.self, from: Data(contentsOf: folder.appending(path: "manifest.json"))) else { Issue.record("no manifest"); return }
     #expect([manifest["id"], manifest["name"], manifest["yearProof"]] == [Program.sccv.id, Program.sccv.name, Program.sccv.yearProof].map { .text($0) })
     #expect(Program.sccv.year == 1994)
-    #expect(Program.sccv.fixed == ["group": "N"])
+    #expect(form.fields.compactMap { box in box.fixed.map { [box.key, $0] } } == [["group", "N"]])
+    // The box that the machine fills by itself is the key of the map.
+    struct Map: Decodable { struct Box: Decodable { var key: String, column: String }; var keyColumn: String, boxes: [Box] }
+    let map = try JSONDecoder().decode(Map.self, from: Data(contentsOf: folder.appending(path: "map.json")))
+    #expect(map.boxes.filter { $0.column == map.keyColumn }.map(\.key) == [form.rowKey.box] && form.rowKey.picked)
     try form.check()
   }
 }

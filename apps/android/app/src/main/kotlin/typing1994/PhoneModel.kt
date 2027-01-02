@@ -78,6 +78,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     private var stored = false
 
     init {
+        line.onRaise = ::letGo
         line.inForm = { draft.takeUnless { it.isEmpty }?.shopId }
         // What was being written when Android ended the app.
         line.held()?.let { held ->
@@ -85,6 +86,19 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
             stored = !draft.isEmpty
             shown = held.shown?.takeIf { id -> line.news.value.mine.any { it.id == id } }
         }
+    }
+
+    /** The rights of this person went up, so the record that is open here goes. What the person typed stays, and the record is read again. */
+    private fun letGo() {
+        if (draft.row == null || draft.isBare) return
+        draft = draft.letGo()
+        hold()
+        readAgain()
+    }
+    /** When nobody can be asked, the form says so and stays as it is. */
+    private fun readAgain() {
+        val row = draft.row ?: return
+        launch { l -> l.again(row.key).let { now -> if (draft.row == row) draft = draft.readAgain(now) } }
     }
 
     val writing get() = if (draft.row != null) Writing.Change else if (draft.isEmpty) Writing.Nothing else Writing.Words
@@ -115,7 +129,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     private fun begun() = if (draft.isEmpty) draft.copy(shopId = if (over) null else line.shopId) else draft
 
     fun change(key: String, value: String) {
-        draft = begun().let { it.copy(values = it.values + (key to value), unsure = it.unsure - key) }
+        draft = begun().let { it.copy(values = if (value.isEmpty() && it.isBare) it.values - key else it.values + (key to value), unsure = it.unsure - key) }
         if (ask.key == key || ask.same) ask = Ask(n = ask.n)
         doubt = false
     }
@@ -128,7 +142,9 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         doubt = false
         // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
         if (over && draft.shopId != null) { openShop(); return false }
-        return when (val next = ready(draft, form, fields, checkAll(draft, form, fields, reader), numbers.save(), program.fixed)) {
+        // The person sees the record before a change of it goes out.
+        if (draft.isBare) { readAgain(); return false }
+        return when (val next = ready(draft, form, fields, checkAll(draft, form, fields, reader), numbers.save())) {
             is Go -> {
                 val origin = draft.origin ?: return post(next.entry)
                 val rest = line.news.value.mayBeIn(origin).filter { it != next.entry.id }
@@ -142,7 +158,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     /** False when a box that the old program needs is empty, or when the entry could not be kept. Then the form stays as it is and says so. */
     private fun post(entry: Mine): Boolean {
-        missing(entry, form, program)?.let { ask = Ask(key = it, n = ask.n + 1); return false }
+        missing(entry, form)?.let { ask = Ask(key = it, n = ask.n + 1); return false }
         val kept = try { line.post(entry) } catch (_: IllegalStateException) { trouble = if (entry.shopId != null && entry.shopId != line.shopId) Trouble.Elsewhere else Trouble.Failed; return false }
         if (!kept) { trouble = Trouble.Full; return false }
         // The draft went away with the same write. The form keeps nothing of it, so other words can never go under its number.
@@ -171,7 +187,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (shown != null && !draft.isEmpty) { shown = null; trouble = null; mayDouble = false } else fresh()
     }
     /** Not into another shop than the one where it was found. */
-    fun open(found: Found) { if (found.shopId == line.shopId && !over) fresh(DraftEntry(found.row.values, found.row, shopId = found.shopId)) else trouble = if (over) Trouble.Failed else Trouble.Elsewhere }
+    fun open(found: Found) { if (found.shopId == line.shopId && line.news.value.shows(found) && !over) fresh(DraftEntry(found.row.values, found.row, shopId = found.shopId)) else trouble = if (over) Trouble.Failed else Trouble.Elsewhere }
 
     fun show(id: String) {
         shown = id
@@ -196,7 +212,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         val row: EditsRow = entry.row ?: return fresh(DraftEntry(entry.values, shopId = if (over) null else line.shopId, replaces = entry.id, origin = origin))
         fun open(record: RecordRow) = fresh(DraftEntry(record.values + entry.values, record, shopId = entry.shopId, replaces = entry.id, origin = origin))
         entry.record?.let { return open(it) }
-        launch { l -> open(checkNotNull(l.find(row.key).find { it.row.key == row.key }).row.copy(rowVersion = row.rowVersion, hash = row.seenHash)) }
+        launch { l -> open(l.again(row.key).copy(rowVersion = row.rowVersion, hash = row.seenHash)) }
     }
 
     /** Asks about an entry that nobody knows about, with the number that it always had. */
@@ -224,7 +240,12 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     private fun again(entry: Mine) {
         if (shown != entry.id) return
         // Written by an older app that did not ask for a box that 1994 needs. So the words go into the form, with that box asking.
-        missing(entry, form, program)?.let { key ->
+        missing(entry, form)?.let { key ->
+            val row = entry.row
+            if (row != null && entry.record == null) {
+                launch { l -> l.again(row.key).let { now -> if (shown == entry.id) { fresh(DraftEntry(now.values + entry.values, now.copy(rowVersion = row.rowVersion, hash = row.seenHash), shopId = entry.shopId, origin = originOf(entry))); ask = Ask(key = key, n = ask.n + 1) } } }
+                return
+            }
             fresh(DraftEntry(entry.record?.values.orEmpty() + entry.values, entry.record, shopId = entry.shopId, origin = originOf(entry)))
             ask = Ask(key = key, n = ask.n + 1)
             return
