@@ -426,10 +426,14 @@ class ReviewWalkTest {
             w.wires.forEach { it.silent = false }
             w.log("ALL IS WELL")
             w.line.setOnline(true); w.line.look(); w.line.inFront(true)
-            repeat(100) { advanceTimeBy(1_500); turn("the end") }
-            for (id in posted.keys) if (!w.over && w.now.isForgotten(id)) {
-                if (id !in w.earlier || id in w.rows) w.wrong("${id.take(4)} waits for a yes that nobody needs")
-                seen("sent by an earlier run, and goes with a yes"); w.scope.launch { w.line.sendAgain(id) }
+            // Entries of an earlier run are asked about one after another, so the last "no such number" can come late.
+            val agreed = mutableSetOf<String>()
+            repeat(3) {
+                repeat(100) { advanceTimeBy(1_500); turn("the end") }
+                for (id in posted.keys) if (!w.over && w.now.isForgotten(id) && agreed.add(id)) {
+                    if (id !in w.earlier || id in w.rows) w.wrong("${id.take(4)} waits for a yes that nobody needs")
+                    seen("sent by an earlier run, and goes with a yes"); w.scope.launch { w.line.sendAgain(id) }
+                }
             }
             repeat(100) { advanceTimeBy(1_500); turn("the end") }
             for ((id, at) in posted) {
