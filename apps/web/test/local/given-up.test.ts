@@ -216,6 +216,12 @@ const newestGone = (files: Files) => files.map(([name, old]): Files[number] => {
 const THREE = '33333333-3333-4333-8333-333333333333';
 const reason = (page: ReturnType<typeof initial>, id: string) => page.jobs.get(id)?.reason;
 
+/** Waits for the question, however slow this computer is, and goes on with the book as it was found. An answer and a tap have done their work when they come back. */
+const takeFound = async (practice: Awaited<ReturnType<typeof tab>>['practice']) => {
+  await vi.waitFor(() => expect(practice.question()).toBeDefined(), { timeout: 15000 });
+  await practice.choose('found', practice.question()!.number);
+};
+
 /** The first customer is saved. The second one is typed, in doubt, and then somebody at the desk takes it out of the book again. */
 async function secondGone(first: typeof ANA, desk: (files: Files) => Files = (files) => files) {
   let at = 0;
@@ -225,16 +231,16 @@ async function secondGone(first: typeof ANA, desk: (files: Files) => Files = (fi
   };
   const all = await tab(db(), { person });
   const { practice } = all;
-  await practice.save(first, ONE); await few(); await practice.save(ANA, TWO); await few();
-  await practice.choose('found', practice.question()!.number); await few();
-  await practice.save(BEA, THREE); await few();
-  await practice.choose('found', practice.question()!.number); await all.ends(THREE, 'saved');
+  await practice.save(first, ONE); await all.ends(ONE, 'saved'); await practice.save(ANA, TWO);
+  await takeFound(practice);
+  await practice.save(BEA, THREE);
+  await takeFound(practice); await all.ends(THREE, 'saved');
   return all;
 }
 it('a second customer with the same words is not in the book: the saved record of the first one does not stop it', async () => {
   const { practice, state, ends } = await secondGone(ANA);
   // The page sends it again by itself: nobody looked, so nothing is typed.
-  await practice.save(ANA, TWO); await few();
+  await practice.save(ANA, TWO);
   expect([state(ONE), state(TWO), often(practice.files(), 'SAMPLE, ANA')]).toEqual(['saved', 'unsure', 1]);
   await practice.save(ANA, TWO, true); await ends(TWO, 'saved');
   expect([state(ONE), often(practice.files(), 'SAMPLE, ANA')]).toEqual(['saved', 2]);
@@ -242,17 +248,17 @@ it('a second customer with the same words is not in the book: the saved record o
 });
 it('a saved record that was made into this customer at the desk is not the one that was saved: it counts', async () => {
   const { practice, state, page } = await secondGone({ ...ANA, name: 'Sample, Cy' }, (files) => edited(files, '23', { NOMCLI: 'SAMPLE, ANA' }));
-  await practice.save(ANA, TWO, true); await few(200);
+  await practice.save(ANA, TWO, true);
   expect([reason(page(), ONE), state(TWO), reason(page(), TWO), often(practice.files(), 'SAMPLE, ANA')]).toEqual(['row_changed', 'unsure', 'same_words', 1]);
   practice.close();
 });
 
 it('a second customer with the same words that is in the book: its own record still counts, and it is not typed twice', async () => {
   let at = 0;
-  const { practice, state, page } = await tab(db(), { person: { after: (files) => (++at === 2 ? phone(files) : files) } });
-  await practice.save(ANA, ONE); await few(); await practice.save(ANA, TWO); await few();
-  await practice.choose('found', practice.question()!.number); await few();
-  await practice.save(ANA, TWO, true); await few();
+  const { practice, state, page, ends } = await tab(db(), { person: { after: (files) => (++at === 2 ? phone(files) : files) } });
+  await practice.save(ANA, ONE); await ends(ONE, 'saved'); await practice.save(ANA, TWO);
+  await takeFound(practice);
+  await practice.save(ANA, TWO, true);
   expect([state(TWO), reason(page(), TWO), often(practice.files(), 'SAMPLE, ANA')]).toEqual(['unsure', 'same_words', 2]);
   practice.close();
 });
@@ -260,12 +266,12 @@ it('a second customer with the same words that is in the book: its own record st
 it('"the same words are in the book" goes when the book is replaced by one without them', async () => {
   let at = 0;
   const { practice, page, state, ends } = await tab(db(), { person: { after: (files) => (++at === 1 ? phone(files) : files), before: (files) => (at === 1 ? (at++, newestGone(files)) : files) } });
-  await practice.save(ANA, ONE); await few();
-  await practice.choose('found', practice.question()!.number); await few();
-  await practice.save(ANA, ONE, true); await few();
+  await practice.save(ANA, ONE);
+  await takeFound(practice);
+  await practice.save(ANA, ONE, true);
   expect(reason(page(), ONE)).toBe('same_words');
-  await practice.save(BEA, TWO); await few();
-  await practice.choose('found', practice.question()!.number); await few();
+  await practice.save(BEA, TWO);
+  await takeFound(practice);
   expect([often(practice.files(), 'SAMPLE, ANA'), reason(page(), ONE)]).toEqual([0, 'may_be_there']);
   await practice.save(ANA, ONE, true); await ends(ONE, 'saved');
   expect([state(ONE), often(practice.files(), 'SAMPLE, ANA')]).toEqual(['saved', 1]);
