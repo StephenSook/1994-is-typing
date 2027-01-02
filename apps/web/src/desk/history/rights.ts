@@ -18,3 +18,5 @@ export const ROLE: Role = 'guest';
 
 /** The boxes that this person may see, in the order of the form. */
 export const boxesFor = (form: Pick<Form, 'fields'>, role: Role = ROLE) => form.fields.filter((f) => !f.hiddenFor.includes(role));
+/** The boxes that a record can be called by. Its number names it only for the old program. */
+export const namesFor = (form: Pick<Form, 'fields'> & Partial<Pick<Form, 'rowKey'>>) => boxesFor(form).filter((f) => f.key !== form.rowKey?.box).map((f) => f.key);

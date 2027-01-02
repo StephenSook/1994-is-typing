@@ -28,7 +28,7 @@ export function FilesWindow({ state }: { state: DeskState }) {
   const { restore, download } = state.act;
   const one = copies.find((c) => c.rev === picked) ?? copies[0];
   const rev = one?.rev;
-  const { q, waits, over, ask, leave } = useQuestion(now);
+  const { q, waits, over, put, leave } = useQuestion(now);
   // Only from the newest book that this list shows.
   const back = !!one && now.page?.headRev === copies[0]!.rev && one !== copies[0];
   const asked = q && <Question title={t('restoreAsk')} line={<>{t('copy')} {number(Number(q.target))}, <bdi>{q.device}</bdi>. {t('restoreHint')}</>} no={t('buttonKeep')} yes={t('buttonRestore')} waits={waits || !restore} onNo={leave} onYes={() => { leave(); restore?.(q); }} />;
@@ -56,7 +56,7 @@ export function FilesWindow({ state }: { state: DeskState }) {
       </div>
       <div className="win-buttons">
         {/* With one copy there is nothing to go back to. A button that is only quiet keeps the keyboard, a disabled one loses it. */}
-        {restore && copies.length > 1 && <button type="button" aria-disabled={!back} onClick={() => { if (back) ask(question(now, 'restore', String(rev), one.jobId)); }}>{t('buttonRestore')}</button>}
+        {restore && copies.length > 1 && <button type="button" aria-disabled={!back} onClick={() => { if (back) put(question(now, 'restore', String(rev), one.jobId)); }}>{t('buttonRestore')}</button>}
         <Guard instead={null}><Suspense><OpenHistory onOpen={() => setOpen(true)} /></Suspense></Guard>
         <Download file={local ? copies[0]?.file : undefined} give={download} />
       </div>

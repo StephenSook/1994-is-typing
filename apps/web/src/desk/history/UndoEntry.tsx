@@ -12,7 +12,7 @@ import type { useSay } from './useSay';
 export function UndoEntry({ state, target, say }: { state: DeskState; target: string; say: ReturnType<typeof useSay> }) {
   const { now, form, act: { previewUndo, undo } } = state;
   const { t } = useWords();
-  const { q, waits, over, ask, leave } = useQuestion(now);
+  const { q, waits, over, put, leave } = useQuestion(now);
   /** What the shop answered to this one question: what would go, and the record that the receipt has to name. */
   const [answer, setAnswer] = useState<{ to: Question; preview: UndoPreview; key: string; file: string }>();
   const [none, setNone] = useState(false);
@@ -30,7 +30,7 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
   const keep = () => go(leave);
   const start = () => {
     const next = open(now, 'undo', '', target);
-    go(() => { setNone(false); ask(next); });
+    go(() => { setNone(false); put(next); });
     if (!next) return;
     const end = new AbortController();
     waiting.current = { q: next, end };

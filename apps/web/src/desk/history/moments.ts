@@ -3,7 +3,7 @@
 import type { Form, JobKind, Vals } from '@1994/contract';
 import type { Now } from '../../app/now';
 import { copiesOf } from '../../look/desktop/copies';
-import { boxesFor } from './rights';
+import { boxesFor, namesFor } from './rights';
 
 export interface Moment {
   rev: number;
@@ -84,7 +84,7 @@ function found(key: string, steps: readonly Step[]): Rec | null {
   return first.kind === 'add' ? null : { id: `row ${key}`, hidden: false };
 }
 
-export function compare(moments: readonly Moment[], one: number, other: number, form: Pick<Form, 'fields'>): Comparison {
+export function compare(moments: readonly Moment[], one: number, other: number, form: Parameters<typeof namesFor>[0]): Comparison {
   const [from, to] = [wayTo(Math.min(one, other), moments).reverse(), wayTo(Math.max(one, other), moments).reverse()];
   const both: Step[] = [];
   while (from.length && to.length) {
@@ -103,7 +103,8 @@ export function compare(moments: readonly Moment[], one: number, other: number, 
   const start = replay(new Map(), both);
   const [before, after] = [replay(start, from), replay(start, to)];
   const boxes = boxesFor(form).map((f) => f.key);
-  const titleOf = (...all: (Rec | null)[]) => all.flatMap((r) => boxes.map((k) => r?.values?.[k])).find(Boolean) ?? '';
+  const names = namesFor(form);
+  const titleOf = (...all: (Rec | null)[]) => all.flatMap((r) => names.map((k) => r?.values?.[k])).find(Boolean) ?? '';
   const whole = (what: 'new' | 'gone', r: Rec): Difference => ({
     id: `${what} ${r.id}`, what, title: titleOf(r), same: 0, hidden: r.hidden,
     boxes: boxes.flatMap((key) => { const text = r.values?.[key]; return text ? [{ key, before: what === 'gone' ? text : '', after: what === 'new' ? text : '' }] : []; }),

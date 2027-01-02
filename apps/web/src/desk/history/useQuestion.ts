@@ -14,7 +14,7 @@ export function useQuestion(now: Now) {
     waits: at === 'waits',
     /** The last question ended because something changed. */
     over: over || at === 'no',
-    ask(next: Question | undefined) { if (next) { setQ(next); setOver(false); } },
+    put(next: Question | undefined) { if (next) { setQ(next); setOver(false); } },
     leave() { setQ(undefined); setOver(false); },
   };
 }

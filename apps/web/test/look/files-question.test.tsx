@@ -29,7 +29,7 @@ it.each([['the browser goes to another shop', shop(B, [3, 4]), []], ['a newer co
   const view = render(files(shop(A, [1, 2, 3])));
   fireEvent.click(page.getAllByRole('radio')[1]!);
   fireEvent.click(page.getByRole('button', { name: words.t('buttonRestore') }));
-  view.rerender(files({ ...shop(next.shopId!, []), page: null }));
+  view.rerender(files({ ...next, page: { ...next.page!, needSnapshot: true } } as Now));
   view.rerender(files(next));
   const question = page.queryByRole('alertdialog');
   if (question) {

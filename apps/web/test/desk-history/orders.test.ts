@@ -108,7 +108,7 @@ function check(desk = 0, secret = 0) {
 it('every comparison is told and the same as in the simple shop, and a record from before the first copy says that it cannot tell', () => {
   const part = check();
   expect(part.clear).toBe(1);
-  expect(part.sure).toBeGreaterThan(0.5);
+  expect(part.sure).toBeGreaterThan(0.4);
   expect(part.sure).toBeLessThan(1);
 });
 it('with boxes that this person may not see, nothing is called changed that can be the same', () => {

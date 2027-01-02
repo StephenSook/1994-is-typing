@@ -34,7 +34,7 @@ const ANSWERS = new Set([...Object.entries(KINDS).filter(([, kind]) => kind === 
 const NEW_BOOK = new Set(['practise', 'intoPractice', 'onStart']);
 
 /** Not a button: here the page makes the calls that the components get, under one of the names above. */
-const WIRING = ['app/Visit.tsx {forget}', 'app/WithDesk.tsx phone.forget()', 'app/WithDesk.tsx l.cut(q)', 'app/WithDesk.tsx l.lookAgain(id)', 'app/WithDesk.tsx l.restore(q)'];
+const WIRING = ['app/Visit.tsx {forget}', 'app/WithDesk.tsx phone.forget()', 'app/WithDesk.tsx l.cut(q)', 'app/WithDesk.tsx l.lookAgain(id)', 'app/WithDesk.tsx l.restore(q)', 'app/WithDesk.tsx undo: phone.undo'];
 
 const root = join(import.meta.dirname, '../../src');
 const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx')).map((f) => join(root, f));

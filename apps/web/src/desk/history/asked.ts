@@ -3,7 +3,7 @@ import type { CutRequest, Form, JobInSnapshot, JobKind, Role } from '@1994/contr
 import { jobOf, provenBy, savedBy, type Now, type NowStore } from '../../app/now';
 import { seenNow, stands as stood, type Seen } from '../../app/seen';
 import { sure } from '../../phone/page';
-import { boxesFor, may, ROLE } from './rights';
+import { may, namesFor, ROLE } from './rights';
 
 /** What the person saw when the question opened. The yes is about this and nothing else. For a cut `jobId` is the entry in the computer, or the next in the line. */
 export interface Question extends Seen {
@@ -48,7 +48,8 @@ export function open(now: Now, kind: Question['kind'], target: string, about?: s
 }
 /** "waits" = nothing is known to be different, and the next picture of the shop has to say so first. Until then no yes goes out. */
 export function stands(q: Question, now: Now): 'yes' | 'waits' | 'no' {
-  const is = stood(q, now);
+  // The name of the shop can come after its first picture.
+  const is = stood({ ...q, shopId: now.shopId && q.shopId }, now);
   if (!now.page || is === 'no') return is;
   const [job, device] = [q.jobId === undefined ? undefined : jobOf(now, q.jobId), deviceOf(now, q.jobId)];
   if (now.page.fence !== q.fence || job?.stateVersion !== q.stateVersion || (q.kind === 'cut' && nextEntry(now)?.id !== q.jobId)) return 'no';
@@ -118,8 +119,8 @@ export function inFile(now: Now, form: Pick<Form, 'id'>, jobId: string, row?: As
 }
 
 /** What an entry is called, from its receipt or from what this person wrote. */
-export function nameOf(now: Now, form: Pick<Form, 'fields'>, jobId: string | undefined): string | undefined {
+export function nameOf(now: Now, form: Parameters<typeof namesFor>[0], jobId: string | undefined): string | undefined {
   const receipt = jobId === undefined ? undefined : jobOf(now, jobId)?.receipt;
   const own = now.mine.find((m) => m.id === jobId)?.send;
-  return boxesFor(form).map((f) => receipt?.fields.find((b) => b.key === f.key)?.found ?? own?.[f.key]).find(Boolean);
+  return namesFor(form).map((key) => receipt?.fields.find((b) => b.key === key)?.found ?? own?.[key]).find(Boolean);
 }

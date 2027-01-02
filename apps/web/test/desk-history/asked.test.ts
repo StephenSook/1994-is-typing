@@ -18,7 +18,7 @@ describe('a question', () => {
   it('waits for the next picture, and is over when that one is another', () => {
     const q = open(was, 'undo', '', id(2))!;
     expect(stands(q, at({ page: waits() }))).toBe('waits');
-    expect(stands(q, at({ page: null }))).toBe('waits');
+    expect(stands(q, at({ page: null })), 'the page let go of the shop').toBe('no');
     expect(stands(q, at({ page: null, shopId: id(9) }))).toBe('no');
     expect(stands(q, at({ page: waits({ headRev: 4 }) }))).toBe('no');
     expect(open(at({ page: waits() }), 'cut', 'now'), 'none opens while the page waits').toBeUndefined();

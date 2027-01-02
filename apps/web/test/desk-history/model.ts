@@ -115,7 +115,7 @@ interface Yes { kind: Way; shop: string; target: string; head: number; entry?: s
 interface Seen { shop?: string; mode?: string; sees?: boolean; fence?: number; head?: number; entry?: string; v?: number }
 
 /** Gives back what was wrong. `met` counts what the page said, so a page that says nothing is no good page. */
-export async function run(seed: number, show: Show, met = new Map<string, number>(), steps = 45): Promise<string[]> {
+export async function run(seed: number, show: Show, met = new Map<string, number>(), steps = 60): Promise<string[]> {
   const roll = dice(seed * 7919);
   const often = (percent: number) => roll(100) < percent;
   const one = <T,>(all: readonly T[]): T | undefined => all[roll(all.length)];
@@ -124,7 +124,15 @@ export async function run(seed: number, show: Show, met = new Map<string, number
   /** As in the browser: what is due starts, and nobody waits until it is done. */
   const clock = { ...time, later: (ms: number, run: () => Promise<void>) => time.later(ms, async () => { void run(); }) };
   const shops = new Map<string, Shop>();
-  const shopOf = (id: string) => { if (!shops.has(id)) shops.set(id, new Shop(id)); return shops.get(id)!; };
+  /** Somebody typed there before, so there is something to put back and to take back from the start. */
+  const shopOf = (id: string) => {
+    let shop = shops.get(id);
+    if (!shop) {
+      shops.set(id, shop = new Shop(id));
+      for (let i = roll(4); i > 0; i--) { shop.add({ id: uuid(), kind: 'add', name: `N${++number}X` }); for (let k = 0; k < 3; k++) shop.step(0); }
+    }
+    return shop;
+  };
   const sees = new Map<string, boolean>();
   /** These say no to every question about a value. */
   const closed = new Set<string>();
@@ -132,16 +140,20 @@ export async function run(seed: number, show: Show, met = new Map<string, number
   const cuts: Cut[] = [];
   const open: (() => void)[] = [];
   const gave: Yes[] = [];
+  const came: string[] = [];
   /** Every request that reaches the shop is the one that a person said yes to. */
   const asked = (kind: Way, shop: string, target: string, id: string, head?: number) => {
     // A request that got lost never came here, so a new one belongs to the newest yes.
     const same = (y: Yes) => y.kind === kind && y.shop === shop && y.target === target && (head === undefined || y.head === head);
     const yes = gave.find((y) => same(y) && y.id === id) ?? gave.findLast((y) => same(y) && !y.id);
+    // Only an undo goes once more without a person.
+    if (kind === 'restore') { came.push(id); if (came.filter((x) => x === id).length > gave.filter(same).length) wrong.add(`request: a restore went again by itself (seed ${seed})`); }
     if (yes) yes.id = id; else wrong.add(`request: ${kind} came without a yes to exactly that (seed ${seed})`);
   };
+  let calm = false;
   /** An answer comes now, comes later, is lost on its way back, or the question never arrives. */
   const answer = async <T,>(work: () => T): Promise<T> => {
-    const how = roll(10);
+    const how = calm ? 9 : roll(10);
     if (how === 0) throw { status: 503 };
     const is = work();
     if (how === 1) throw { status: 503 };
@@ -220,6 +232,8 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     heard = new Set<Shop>();
     now = () => this.store.get();
     shop() { const { shopId } = this.now(); return shopId ? shops.get(shopId) : undefined; }
+    /** A machine shows a page that just came its picture, but not always at once. */
+    greet() { if (!this.book && this.at.sockets.length !== this.socket && this.at.sockets.at(-1)?.onmessage && often(70)) this.picture(); }
     /** Hears the shop that it is in from now on. */
     listen() {
       const shop = this.now().shopId && (this.book ?? shopOf(this.now().shopId!));
@@ -326,7 +340,7 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     const held = JSON.stringify([[...now.page?.jobs.values() ?? []], now.mine.filter((m) => m.shopId === now.shopId)]);
     for (const name of tab.face.text().match(/[A-Z]+\d+X/g) ?? []) if (!held.includes(`"${name}"`)) { say('name: one is on the screen that the store does not hold'); break; }
   }
-  const check = async (at: string) => { await settle(); for (const tab of tabs) { tab.listen(); look(tab, at); } };
+  const check = async (at: string) => { await settle(); for (const tab of tabs) tab.greet(); await settle(); for (const tab of tabs) { tab.listen(); look(tab, at); } };
 
   for (const tab of tabs) await until(() => tab.at.sockets.length > 0);
   for (const tab of tabs) { tab.listen(); tab.picture(); }
@@ -345,7 +359,7 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     [16, 'yes', (tab) => tab.yes()],
     [3, 'no', (tab) => tab.no()],
     [6, 'takeover', (tab) => tab.shop()?.takeover(often(50))],
-    [12, 'answer', () => open.splice(roll(open.length), 1)[0]?.()],
+    [16, 'answer', () => { for (let i = 1 + roll(3); i > 0; i--) open.splice(roll(open.length), 1)[0]?.(); }],
     [5, 'time', () => clock.pass(often(70) ? 2000 : 9000)],
     [8, 'power', (tab) => {
       const cut = cuts.find((c) => !['ready', 'failed'].includes(c.state));
@@ -373,6 +387,8 @@ export async function run(seed: number, show: Show, met = new Map<string, number
       tab.line.again();
       await until(() => tab.now().shopId !== undefined && tab.now().shopId !== shopId);
     }],
+    // It goes on from a copy of its database that is a moment old. What it said of that one before can still be on its way.
+    [3, 'the shop forgets', (tab) => { const shop = tab.shop(); const at = shop?.jobs.findLastIndex((j) => j.state === 'waiting') ?? -1; if (!tab.book && at >= 0) shop!.jobs.splice(at, 1); }],
     [2, 'practice', (tab) => practise(tab)],
     [4, 'look again', (tab) => { const c = tab.face.claims().find((x) => x.says === 'unknown' && x.id); if (c) tab.face.again(c.id!); }],
   ];
@@ -386,13 +402,13 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     shops.set(shop.id, shop);
     tab.queue = [];
     tab.book = shop;
-    await new Promise<void>((ready) => startPractice({
-      now: tab.store, session: tab.at.session, newBook: false, leave: () => tab.line.close(), open: async (how, who) => { tab.line = await how({ session: who, now: tab.store, form, onError: () => undefined }); ready(); },
+    await new Promise<void>((ready, fail) => startPractice({
+      now: tab.store, session: tab.at.session, newBook: false, leave: () => tab.line.close(), open: async (how, who) => { try { tab.line = await how({ session: who, now: tab.store, form, onError: () => undefined }); ready(); } catch (error) { fail(error); } },
       practise: (options) => openPracticeLine({ ...options, open: (async ({ onEvent }: { onEvent: (e: LiveEvent) => void }) => {
         tab.tell = onEvent; tab.seq = 0;
         tab.picture();
         return {
-          shopId: shop.id, save: async () => ({}), stored: () => new Set(), check: async () => undefined, look: () => tab.picture(), close: () => undefined, files: () => [],
+          shopId: shop.id, save: async () => ({}), stored: () => new Set(), check: async () => undefined, look: () => tab.picture(), close: () => undefined, files: () => [], question: () => undefined, lost: () => new Map(),
           cut: () => { cuts.push({ id: uuid(), shop, state: 'ready', stopped: true }); asked('cut', shop.id, 'now', cuts.at(-1)!.id); tab.deliver(Infinity); shop.power = 'stopped'; shop.say({ t: 'power', state: 'stopped' }); tab.deliver(Infinity); return new Promise<void>((done) => { tab.back = done; }); },
         };
       }) as never }),
@@ -407,23 +423,26 @@ export async function run(seed: number, show: Show, met = new Map<string, number
     await check(`step ${i}, ${name}`);
   }
   // In the end everything that is on its way arrives, and the time goes on. Then each thing that was asked has its end.
+  calm = true;
   closed.clear();
   for (let i = 0; i < 3; i++) {
     for (const shop of shops.values()) { shop.power = 'on'; for (let k = 0; k < 60 && shop.next; k++) shop.step(0); }
     for (const cut of cuts) if (cut.state !== 'failed') { cut.state = 'ready'; cut.stopped = true; }
     for (let k = 0; k < 6; k++) { for (const done of open.splice(0)) done(); await settle(); }
     for (const tab of tabs) { tab.back?.(); tab.picture(); }
-    await clock.pass(i ? 8000 : 700000);
+    // Only now and then so long that the page gives up on a cut.
+    await clock.pass(i ? 8000 : seed % 10 ? 40000 : 700000);
     await check('the end');
   }
   // A page that is just finding its line again gets a few more pictures.
   const noEnd = (tab: Tab) => tab.gave.filter((y) => !tab.face.claims().some((c) => c.kind === y.kind && c.says !== 'open'));
-  for (let i = 0; i < 5 && tabs.some((tab) => noEnd(tab).length); i++) {
-    await clock.pass(2000);
+  for (let i = 0; i < 12 && tabs.some((tab) => noEnd(tab).length); i++) {
+    await clock.pass(8000);
     for (const done of open.splice(0)) done();
     await settle();
     for (const tab of tabs) tab.picture();
   }
+  await check('the last look');
   for (const tab of tabs) for (const y of noEnd(tab)) wrong.add(`end: ${y.kind} was asked, and the page names no end (seed ${seed})`);
   for (const tab of tabs) { tab.line.close(); if (tab.book) tab.at.line.close(); }
   return [...wrong];

@@ -10,7 +10,7 @@ import { whyEmpty } from '../whatNow';
 import { canUndo, open, stateOf } from './asked';
 import { Differences } from './Differences';
 import { compare, momentsOf, type Moment } from './moments';
-import { boxesFor, may, ROLE } from './rights';
+import { may, namesFor, ROLE } from './rights';
 import { wishSaid } from './said';
 import { UndoEntry } from './UndoEntry';
 import { useQuestion } from './useQuestion';
@@ -31,7 +31,7 @@ export default function History({ state, onClose }: { state: DeskState; onClose:
   const self = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<number>();
   const [against, setAgainst] = useState<number>();
-  const { q, waits, over, ask, leave } = useQuestion(now);
+  const { q, waits, over, put, leave } = useQuestion(now);
   // The button that opened it can be a new one by then. Its window is still there.
   useEffect(() => { const back = document.activeElement; self.current?.focus(); return () => { (back?.isConnected && back instanceof HTMLElement ? back : document.querySelector<HTMLElement>('#win-files, .sheet'))?.focus(); }; }, []);
   // A button that had the keyboard can go away with its entry. The keyboard stays in here.
@@ -40,7 +40,7 @@ export default function History({ state, onClose }: { state: DeskState; onClose:
   const moments = momentsOf(now, form);
   const local = practising(now);
   const copy = (n: number) => say('copy', { n });
-  const titleOf = (m: Moment) => boxesFor(form).map((f) => m.values[f.key]).find(Boolean);
+  const titleOf = (m: Moment) => namesFor(form).map((key) => m.values[key]).find(Boolean);
   const who = (m: Moment) => (local ? t('practice') : m.device);
 
   const one = moments.find((m) => m.rev === picked) ?? moments[0];
@@ -106,7 +106,7 @@ export default function History({ state, onClose }: { state: DeskState; onClose:
               {over && <p className="hist-job" role="status">{say('moved')}</p>}
               <div className="hist-acts">
                 {canUndo(now, one.jobId) && !undoing && <UndoEntry key={one.jobId} state={state} target={one.jobId} say={say} />}
-                {act.restore && may(ROLE, 'restore') && one !== moments[0] && <button type="button" aria-disabled={!back} onClick={() => { if (back) ask(open(now, 'restore', String(one.rev), one.jobId)); }}>{t('buttonRestore')}</button>}
+                {act.restore && may(ROLE, 'restore') && one !== moments[0] && <button type="button" aria-disabled={!back} onClick={() => { if (back) put(open(now, 'restore', String(one.rev), one.jobId)); }}>{t('buttonRestore')}</button>}
               </div>
             </section>
           </div>

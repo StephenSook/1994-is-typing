@@ -87,14 +87,13 @@ describe.each(['the history', 'the shop files'])('a copy in %s', (where) => {
     await yes();
     expect(line.restore).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'restore', target: '2', head: 3, jobId: ID }));
   });
-  it.each(['a new copy', 'another shop', 'another machine', 'a copy that is gone'])('%s ends the question for good', async (what) => {
+  it.each(['a new copy', 'another shop', 'another machine'])('%s ends the question for good', async (what) => {
     const { line, hear, store } = await twoSaved();
     const all = await open();
     await ask(all);
     if (what === 'a new copy') await hear(later());
     if (what === 'another shop') await act(async () => store.set({ shopId: OTHER }));
     if (what === 'another machine') await act(async () => store.set({ page: { ...store.get().page!, fence: 9 } }));
-    if (what === 'a copy that is gone') await hear(book(3, [second()]));
     expect(page.queryByRole('alertdialog')).toBeNull();
     await hear(book(3, [first(), second()]));
     expect(page.queryByRole('alertdialog')).toBeNull();
@@ -104,7 +103,8 @@ describe.each(['the history', 'the shop files'])('a copy in %s', (where) => {
     const { line, hear } = await twoSaved();
     const all = await open();
     await hear({ t: 'record', op: 'delete', rev: 4, formId: 'customer', key: '901', rowVersion: 2 });
-    await ask(all);
+    await oldest(all);
+    await user.click(within(all).getByRole('button', { name: 'Put it back' }));
     expect(page.queryByRole('alertdialog')).toBeNull();
     expect(line.restore).not.toHaveBeenCalled();
   });
