@@ -34,7 +34,7 @@ export function noteFor(model: PhoneModel, t: Said['t']): Noted | undefined {
   }
 }
 
-export function Note({ note, t, later }: { note?: Noted; t: Said['t']; later: ReturnType<typeof useLater>['parts'] }) {
+export function Note({ note, later }: { note?: Noted; later: ReturnType<typeof useLater>['parts'] }) {
   const { act } = note ?? {};
   return (
     <div className="ph-note" data-kind={note?.kind}>
@@ -43,9 +43,7 @@ export function Note({ note, t, later }: { note?: Noted; t: Said['t']; later: Re
         <p>
           {note.title}
           {note.more && <span>{note.more}</span>}
-          {note.both?.map(({ key, label, theirs, mine }) => (
-            <span key={key} className="both"><strong>{label}</strong><span>{t('found')}<bdi>{theirs || '-'}</bdi></span><span>{t('yours')}<bdi>{mine || '-'}</bdi></span></span>
-          ))}
+          {note.both && later && <later.Both rows={note.both} />}
         </p>
       )}
       {act && (act.what ? later && <later.Careful what={act.what} className="ph-quiet" onAnswer={act.run}>{act.label}</later.Careful> : <button type="button" className="ph-quiet" onClick={act.run}>{act.label}</button>)}

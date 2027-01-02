@@ -14,7 +14,6 @@ import { inWords } from './programs';
 import { customer, sccv } from './programs/sccv';
 import { useLine, type Connect, type Practise } from './useLine';
 import { usePhone } from './usePhone';
-import { useSample } from './useSample';
 import '../look/desktop/themes.css';
 import './app.css';
 
@@ -57,9 +56,6 @@ export function App({ session, store, connect, practise, tab, words, onWords, wo
   // The line goes first, so that nothing is on its way when the stores are emptied.
   const forget = () => { leave(); return onForget(); };
   const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten, forget, unsent: () => session.unsent(), wordsAgain });
-  // In the practice copy the person's own words go first: they asked for it, and one entry takes a while.
-  useSample({ now, store, session: own, line, form: learned, fields: phone.fields, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
-
   useEffect(() => words.apply(), [words]);
   const { didNotWork } = phone;
   const speak = useCallback((lang: Language) => void chooseLanguage(lang).then(onWords).catch(didNotWork), [onWords, didNotWork]);
@@ -70,6 +66,8 @@ export function App({ session, store, connect, practise, tab, words, onWords, wo
   if (!now.working) return <WordsContext value={words}><main className="ph other-tab"><p role="status">{t('otherTab')}</p><button type="button" className="ph-main" onClick={tab.take}>{t('useHere')}</button></main></WordsContext>;
   return (
     <WordsContext value={words}>
+      {phone.later.parts && <phone.later.parts.Sample now={now} store={store} session={own} line={line} form={learned}
+        fields={phone.fields} reader={phone.reader} busy={inBrowser && (!!phone.entry || !isEmpty(phone.draft))} />}
       <div className="desk" data-layout={layout} data-slab={layout === 'flat' ? slabOf(width, height) : undefined} data-from-room={sitting || undefined} data-night={night || undefined} data-colours={theme} ref={root}>
         <Guard instead={<Bones layout={layout} now={now} />}>
           <Suspense fallback={<Bones layout={layout} now={now} />}>

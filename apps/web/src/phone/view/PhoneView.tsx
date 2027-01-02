@@ -115,7 +115,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
         {first && tag}
         {entry && status ? (later ? <later.Answer compact={first} phone={phone} /> : <PlainAnswer compact={first} phone={phone} failed={failed} />) : (
           <>
-            <Note note={noteFor(phone, t)} t={t} later={later} />
+            <Note note={noteFor(phone, t)} later={later} />
             <button type="submit" className="ph-main">{t('buttonSave')}</button>
           </>
         )}

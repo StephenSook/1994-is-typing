@@ -25,7 +25,7 @@ export default withSetup(withLearn(withSidePages(withProof(defineConfig({
     },
   ],
   define: { __COMMIT__: JSON.stringify(commit) },
-  // Without the preload helper for very old browsers: they load the same files, only a little later.
-  build: { target: 'es2022', sourcemap: true, assetsInlineLimit: 0, modulePreload: { polyfill: false } },
+  // Preload every first script. Let native imports discover the dependencies of later scripts.
+  build: { target: 'es2022', sourcemap: true, assetsInlineLimit: 0, modulePreload: { polyfill: false, resolveDependencies: (_, files, context) => context.hostType === 'html' ? files : [] } },
   test: { environment: 'jsdom', setupFiles: ['./test/setup.ts'], restoreMocks: true },
 })))));

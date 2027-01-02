@@ -19,3 +19,9 @@ export function useSample({ now, store, session, line, form, fields, reader, bus
     return () => { left = true; };
   }, [ready, session, store, line, form, fields, reader]);
 }
+
+/** The sample already waits for the later parts. Leave the form first in a practice book. */
+export function Sample(options: Options) {
+  useSample(options);
+  return null;
+}

@@ -3,6 +3,7 @@ import type { Field, Form } from '@1994/contract';
 import type { AriaAttributes } from 'react';
 import { yesOrNo } from '../../app/yesOrNo';
 import { useWords } from '../../words/use';
+import type { Noted } from './Note';
 import { takes } from '../rules';
 import { replaceAt, twinOf } from './letters';
 
@@ -44,4 +45,11 @@ export function OtherLetter({ field, form, value, at, letter, onChange }: { fiel
       <button type="button" onClick={() => onChange(replaceAt(value, at, ''))}>{t('buttonOmit')}</button>
     </div>
   );
+}
+
+export function Both({ rows }: { rows: Noted['both'] }) {
+  const { t } = useWords();
+  return rows?.map(({ key, label, theirs, mine }) => (
+    <span key={key} className="both"><strong>{label}</strong><span>{t('found')}<bdi>{theirs || '-'}</bdi></span><span>{t('yours')}<bdi>{mine || '-'}</bdi></span></span>
+  ));
 }
