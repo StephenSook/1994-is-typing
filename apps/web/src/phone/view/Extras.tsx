@@ -1,7 +1,8 @@
-import type { RecordRow } from '@1994/contract';
 import { useId, useState } from 'react';
+import type { Found } from '../../app/afterEntry';
 import { latinDigits } from '../../app/reader';
 import type { PhoneModel } from '../../app/usePhone';
+import { isOld } from '../page';
 import { paste } from '../paste';
 import { input, languages, type Language } from '../../words';
 import { useWords } from '../../words/use';
@@ -20,7 +21,7 @@ export function Extras({ phone, onLanguage }: Props) {
       {tool('paste', t('buttonPaste'))}
       {open === 'paste' && <Paste phone={phone} />}
       {!phone.practising && tool('find', t('find'))}
-      {open === 'find' && <Find phone={phone} onDone={() => setOpen(undefined)} />}
+      {open === 'find' && <Find key={phone.now.gone} phone={phone} onDone={() => setOpen(undefined)} />}
       <label className="tool tool-language">
         <span>{t('language')}</span>
         <select value={lang} onChange={(e) => onLanguage(e.target.value as Language)}>
@@ -43,7 +44,8 @@ function Paste({ phone }: { phone: PhoneModel }) {
   const [left, setLeft] = useState<readonly string[]>();
   const fill = () => {
     const found = paste({ ...phone.form, fields: [...phone.fields] }, latinDigits(text), phone.reader);
-    phone.fill(found);
+    const filled = Object.entries(found.boxes).filter(([, box]) => box.value);
+    phone.fill(Object.fromEntries(filled.map(([key, box]) => [key, box.value])), filled.filter(([, box]) => box.confidence !== 'sure').map(([key]) => key));
     setLeft(found.unused);
   };
   return (
@@ -60,9 +62,8 @@ function Find({ phone, onDone }: { phone: PhoneModel; onDone: () => void }) {
   const { t } = useWords();
   const id = useId();
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<{ shopId: string; rows: readonly RecordRow[] }>();
-  // Records of a shop that this browser has left are gone from the page too.
-  const rows = found?.shopId === phone.now.shopId ? found?.rows : undefined;
+  const [found, setFound] = useState<Found>();
+  const rows = found?.rows.filter((row) => !isOld(phone.now.page, row.key, found.at));
   const [busy, setBusy] = useState(false);
   const look = () => {
     if (!query.trim() || busy) return;
@@ -78,11 +79,11 @@ function Find({ phone, onDone }: { phone: PhoneModel; onDone: () => void }) {
         <input id={id} type="search" autoFocus value={query} {...input} enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); look(); } }} />
         <button type="button" className="ph-second" disabled={busy} onClick={look} aria-label={t('find')}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M13.5 13.5 18 18M8.5 15a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Z" /></svg></button>
       </div>
-      <p role="status">{rows?.length === 0 && t('findNone')}</p>
+      <p role="status">{rows?.length === 0 && t(found!.rows.length ? 'findLarge' : 'findNone')}</p>
       {rows && rows.length > 0 && (
         <ul className="found">
           {rows.slice(0, 8).map((row) => (
-            <li key={row.key}><button type="button" onClick={() => { phone.open(row, found!.shopId); onDone(); }}><bdi>{row.values[name] ?? row.key}</bdi><small><bdi>{row.key}</bdi></small></button></li>
+            <li key={row.key}><button type="button" onClick={() => { phone.open(row, found!); onDone(); }}><bdi>{row.values[name] ?? row.key}</bdi><small><bdi>{row.key}</bdi></small></button></li>
           ))}
         </ul>
       )}

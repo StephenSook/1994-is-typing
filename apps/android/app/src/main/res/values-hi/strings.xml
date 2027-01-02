@@ -32,6 +32,7 @@
     <string name="cameraOff">इस ऐप को कैमरे की अनुमति नहीं है।</string>
     <string name="capitals">%1$s सामान्य अक्षरों को बड़े अक्षरों में बदल देता है।</string>
     <string name="century">पूरा साल जाँचें।</string>
+    <string name="checkArrived">जाँच रहे हैं कि पहुँचा या नहीं</string>
     <string name="checkFile">फ़ाइल में मेल (%1$s/%2$s)</string>
     <string name="checkRows">पंक्तियों की संख्या सही है</string>
     <string name="checkScreen">स्क्रीन पर मेल (%1$s/%2$s)</string>
@@ -68,7 +69,9 @@
     <string name="fieldTax">कर संख्या</string>
     <string name="find">रिकॉर्ड खोजें</string>
     <string name="findLabel">नाम या नंबर</string>
+    <string name="findLarge">यह रिकॉर्ड यहाँ दिखाने के लिए बहुत बड़ा है।</string>
     <string name="findNone">कुछ नहीं मिला।</string>
+    <string name="findWide">बहुत सारे रिकॉर्ड मिल रहे हैं। नाम के और अक्षर लिखें।</string>
     <string name="formCustomer">नया ग्राहक</string>
     <string name="found">फ़ाइल में</string>
     <string name="full">सभी कंप्यूटर व्यस्त हैं।</string>
@@ -77,6 +80,7 @@
     <string name="goesRefused">दुकान ने मना किया: %1$s. ये मिटा दिए जाएँगे।</string>
     <string name="goesUnknown">भेजे गए, पर जवाब नहीं: %1$s. यह फ़ोन इन्हें भूल जाएगा।</string>
     <string name="hidden">स्क्रीन पर छिपे (%1$s)</string>
+    <string name="howKnow">आपको कैसे पता?</string>
     <string name="idle">तैयार</string>
     <string name="ifLost">फ़ोन खो गया तो यह भी खो जाएगा।</string>
     <string name="join">दूसरी दुकान से जुड़ें</string>
@@ -87,8 +91,6 @@
     <string name="joinNew">अब से नई प्रविष्टियाँ दूसरी दुकान में जाएँगी।</string>
     <string name="joinedShop">दुकान %1$s, न्योते से</string>
     <string name="keepDraft">मेरा लिखा हुआ रखें</string>
-    <string name="keyboardLost">कनेक्शन टूट गया। पहले पुरानी स्क्रीन देखें।</string>
-    <string name="keyboardNo">यह फ़ोन कीबोर्ड का काम नहीं कर सकता।</string>
     <string name="keyboard_taken">कीबोर्ड कोई और इस्तेमाल कर रहा है</string>
     <string name="language">भाषा</string>
     <string name="lastJobs">मेरी पिछली एंट्रियाँ</string>
@@ -105,7 +107,9 @@
     <string name="moment">इसमें थोड़ा समय लगेगा।</string>
     <string name="next">अगली बारी आपकी है।</string>
     <string name="no">नहीं</string>
+    <string name="noAnswer">पुराना कंप्यूटर जवाब नहीं दे रहा।</string>
     <string name="noChange">अभी कुछ नहीं बदला है।</string>
+    <string name="noDetails">इसका विवरण अब यहाँ नहीं दिखाया जा सकता।</string>
     <string name="notConnected">पुराना कंप्यूटर अभी जुड़ा नहीं है।</string>
     <string name="noted">नोट किया।</string>
     <string name="nothing">टाइप करने को कुछ नहीं।</string>
@@ -128,12 +132,12 @@
     <string name="read_back">स्क्रीन से दोबारा पढ़ा गया</string>
     <string name="receipt">रसीद</string>
     <string name="refreshing">दोबारा जाँच हो रही है</string>
-    <string name="refused">पुराने प्रोग्राम ने मना कर दिया (⁨The old program said no⁩)</string>
+    <string name="refused">पुराने प्रोग्राम ने मना कर दिया ⁨(The old program said no)⁩</string>
     <string name="required">%1$s भरें।</string>
     <string name="restore">कॉपी बहाल हुई।</string>
     <string name="reviewPaste">हर खाना जाँचें।</string>
     <string name="safe">आपकी एंट्री सुरक्षित है।</string>
-    <string name="saved">सहेजा गया (⁨Saved⁩)</string>
+    <string name="saved">सहेजा गया ⁨(Saved)⁩</string>
     <string name="scan">कोड स्कैन करें</string>
     <string name="scanInvitation">यह एक न्योता है, इस खाने के लिए मान नहीं।</string>
     <string name="scanNoInvitation">यह न्योता नहीं है।</string>
@@ -142,7 +146,6 @@
     <string name="scanWrong">यह चेसिस नंबर सही नहीं बैठता। फिर से स्कैन करें।</string>
     <string name="sendLater">कनेक्शन आते ही भेज दिया जाएगा।</string>
     <string name="sent">फ़ोन ने भेजा</string>
-    <string name="sentNoAnswer">भेजा गया, अभी जवाब नहीं आया</string>
     <string name="setAsideHint">हमने कोशिश बंद कर दी है। अब अगली एंट्री की बारी है।</string>
     <string name="set_aside">अलग रखा गया</string>
     <string name="settings">सेटिंग</string>
@@ -159,13 +162,15 @@
     </plurals>
     <string name="undo">एंट्री वापस ली गई।</string>
     <string name="undoAsk">यह एंट्री वापस लें?</string>
+    <string name="undoCannot">यह एंट्री वापस नहीं ली जा सकती।</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">इसके बाद की %1$s एंट्री फिर टाइप होगी।</item>
         <item quantity="other">इसके बाद की %1$s एंट्रियाँ फिर टाइप होंगी।</item>
     </plurals>
+    <string name="undoSlow">अभी तैयार नहीं है। कुछ भी नहीं बदला।</string>
     <string name="undone">यह एंट्री वापस ली गई</string>
     <string name="unsupported">यह प्रारूप नहीं चलेगा।</string>
-    <string name="unsure">पुष्टि नहीं हो सकी (⁨Could not tell⁩)</string>
+    <string name="unsure">पुष्टि नहीं हो सकी ⁨(Could not tell)⁩</string>
     <string name="unsureHint">कृपया स्क्रीन देखें। क्या वह वहाँ है?</string>
     <string name="unused">बचा हुआ टेक्स्ट</string>
     <string name="waiting">कतार में</string>
@@ -176,4 +181,5 @@
     <string name="writeNow">आप अभी लिख सकते हैं।</string>
     <string name="wrote">%1$s ने लिखा</string>
     <string name="yes">हाँ</string>
+    <string name="yours">आपकी</string>
 </resources>

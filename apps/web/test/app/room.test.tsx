@@ -51,7 +51,7 @@ describe('the room shows only what is true', () => {
 
   it('every number on the paper is a number of the receipt, and a check that failed is not printed', () => {
     const lines = printed(receipt(), sccv, t);
-    expect(lines).toEqual(['Receipt 2', 'Our check.', 'Not the', "program's bill.", '', 'S.C.C.V.', 'CVBCLIEN.DBF', 'Rows 22 > 23', '', 'Screen matches', '(7/7)', 'File matches', '(7/7)', 'Row count', 'matches', '', '']);
+    expect(lines).toEqual(['Receipt 2', 'Our check.', 'Not the', "program's bill.", '', 'S.C.C.V.', 'CVBCLIEN.DBF', 'Rows 22 > 23', '', 'Screen matches', '(11/11)', 'File matches', '(11/11)', 'Row count', 'matches', '', '']);
     expect(printed({ ...receipt(), rowsAfter: 22 }, sccv, t)).not.toContain('Row count');
     expect(printed(undefined, sccv, t)).toEqual([]);
   });

@@ -27,8 +27,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "records" => web::records(&meta, &bytes),
             "compare" => web::compare(&meta, &bytes),
             _ => return Err("unknown operation".into()),
-        }?;
-        println!("{answer}");
+        };
+        // What the contract refuses never comes to the checker. Each place has to say that in the same words.
+        println!("{}", answer.unwrap_or_else(|why| serde_json::json!({ "Refused": why }).to_string()));
     }
     Ok(())
 }

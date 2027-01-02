@@ -31,7 +31,7 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
     await shop.save.click();
     await expect(shop.answer).toContainText('Saved');
     await expect(shop.answer).toContainText('1 new row');
-    expect(await inView(page, '.ph-foot [role=status]')).toBe(true);
+    expect(await inView(page, '.answer-say')).toBe(true);
     expect(await inView(page, '.ph-main')).toBe(true);
   });
 }
@@ -154,7 +154,15 @@ test('stale_phone_after_restore', async ({ page, shop }) => {
   await shop.save.click();
   await expect(shop.answer).toContainText('Someone changed this');
   expect((await shop.see()).records.find((r) => r.key === key)?.values.address).toBe('99 RUA OUTRA');
-  await shop.button('Keep mine').click();
+  // The page reads the record anew and shows both. Nothing goes out before the person has seen the other value and saves once more.
+  await shop.button('Change it').click();
+  const note = page.locator('.ph-note');
+  if (await shop.button('Load it again').isVisible()) await shop.button('Load it again').click();
+  await expect(note).toContainText('99 RUA OUTRA');
+  await expect(note).toContainText('9 Rua Nova');
+  await expect(shop.field('Address')).toHaveValue('9 Rua Nova');
+  expect((await shop.see()).records.find((r) => r.key === key)?.values.address).toBe('99 RUA OUTRA');
+  await shop.save.click();
   await expect(shop.answer).toContainText('Saved');
   expect((await shop.see()).records.find((r) => r.key === key)?.values.address).toBe('9 RUA NOVA');
 });
@@ -164,7 +172,9 @@ test('the words of a refusal stay as the old program wrote them', async ({ page,
   await shop.set({ end: 'refused' });
   await shop.person();
   await shop.save.click();
-  await expect(page.locator('.ph [lang=pt]').filter({ hasText: 'CODIGO JA CADASTRADO' })).toBeVisible();
+  await expect(page.locator('.old-words[lang=pt]').filter({ hasText: 'CODIGO JA CADASTRADO' })).toBeVisible();
+  // A screen reader speaks them too, in their own language.
+  await expect(page.locator('.ph > [role=status] [lang=pt]')).toHaveText('CODIGO JA CADASTRADO');
   await shop.set({ end: 'saved' });
   await shop.button('Change it').click();
   await expect(shop.field('Name')).toHaveValue('Sample, Ann');

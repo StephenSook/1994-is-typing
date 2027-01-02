@@ -18,7 +18,7 @@ for (const {files:next} of books) {
 for (const {c} of tests) calls.push(packet('records',sample,{next:c.next,map:c.map,list:c.list}));
 if (tests.length < 200 || calls.length !== 2*tests.length+256) throw Error('missing cases');
 const accepted = tests.filter(t=>!t.code).length;
-const codes = new Set(tests.map(t=>t.code).filter(Boolean));
+const codes = new Set(tests.map(t=>t.code).filter(code=>code && code!=='refused'));
 for (const file of readdirSync('crates/check/src').filter(f=>f.endsWith('.rs'))) {
   const source = readFileSync('crates/check/src/'+file,'utf8');
   for (const [,code] of source.matchAll(/reason\(\s*"([a-z_]+)"/g)) {
@@ -71,13 +71,21 @@ function verify(lines) {
       continue;
     }
     const {label,c,code} = tests[i];
+    if (code==='refused') {
+      if (!value.Refused?.startsWith('draft: ')) throw Error(label+' was not refused by the contract');
+      continue;
+    }
     const got = value.Err?.[0]?.code;
     if (code && (!value.Err?.[0]?.why || !value.Err[0].about)) throw Error(label+' has no explanation');
     if (code ? got!==code : !value.Ok || value.Ok.sha!==c.draft.sha || value.Ok.kind!==c.job.kind)
       throw Error(label+' expected '+(code||'pass')+' got '+(got||'pass'));
   }
 }
-const node = batch=>batch.map(({op,meta,bytes})=>api[op](meta,Uint8Array.from(bytes)));
+// What the contract refuses is thrown. Each place has to say it in the same words.
+const ask = (from,{op,meta,bytes})=>{
+  try { return from[op](meta,Uint8Array.from(bytes)); } catch (why) { return JSON.stringify({Refused:String(why)}); }
+};
+const node = batch=>batch.map(call=>ask(api,call));
 async function compare(batch, expected, places) {
   for (const {name,run} of places) {
     const lines = await timed(name,()=>run(batch));
@@ -92,7 +100,7 @@ verify(expected);
 await compare(calls,expected,[{name:'node',run:node}]);
 const web = await import('../../crates/web/pkg-web/web.js');
 await web.default({module_or_path:readFileSync('crates/web/pkg-web/web_bg.wasm')});
-const webNode = batch=>batch.map(({op,meta,bytes})=>web[op](meta,Uint8Array.from(bytes)));
+const webNode = batch=>batch.map(call=>ask(web,call));
 await compare(calls,expected,[{name:'web in node',run:webNode}]);
 console.log('matched',calls.length,'calls in Node',Object.fromEntries(totals),'ms');
 if (process.argv[2]==='--node-only') {
@@ -110,6 +118,7 @@ try {
       for (const book of oldBooks(process.env.OLD_BOOKS,api)) {
         const batch = [packet('read_book',book,{next:book.files})];
         const result = await timed('native',()=>native(batch));
+        if (JSON.parse(result[0]).Refused) throw Error('a packet that the contract refuses');
         await compare(batch,result,[{name:'node',run:node},{name:'web in node',run:webNode},...browsers]);
         count++;
         if (JSON.parse(result[0]).Ok) read++;

@@ -1,0 +1,7 @@
+{
+  "schema": "PreviewAnswer",
+  "value": {
+    "state": "ready"
+  },
+  "why": "pending is the only state"
+}

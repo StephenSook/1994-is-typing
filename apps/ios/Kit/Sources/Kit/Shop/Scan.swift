@@ -40,6 +40,8 @@ public struct Site: Sendable, Equatable {
           link.user == nil, link.password == nil, ["", "/"].contains(link.percentEncodedPath), link.query == nil, link.fragment == nil else { return nil }
     (self.host, port) = (host.lowercased(), link.port == 443 ? nil : link.port)
   }
+  /// The page that tells how the checks behind Saved work.
+  public var proof: URL? { URL(string: "https://" + host + (port.map { ":\($0)" } ?? "") + "/proof/") }
 }
 
 /// An invitation is a normal link, https://<our site>/join#<token>. A phone without the app opens it in its browser.

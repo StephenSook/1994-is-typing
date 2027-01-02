@@ -5,9 +5,8 @@ import { useWords } from '../../words/use';
 const SHOWN = 13;
 
 /** The bytes that changed in the shop's file, each under its own letter. */
-export function ByteStrip({ bytes, table }: { bytes?: FileBytes; table: string }) {
+export function ByteStrip({ bytes, table }: { bytes: FileBytes; table: string }) {
   const { t } = useWords();
-  if (!bytes) return <p className="bytes-none">{t('bytesNone')}</p>;
   const all = bytes.hex.match(/../g) ?? [];
   const pairs = all.slice(0, SHOWN);
   const letter = (pair: string) => letterOf(table, parseInt(pair, 16));

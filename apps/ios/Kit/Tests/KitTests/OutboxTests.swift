@@ -12,7 +12,7 @@ import Testing
     /// Answers to the next sends and reads. After them everything is accepted.
     var sends: [@MainActor (CloudJob) async throws -> JobInSnapshot] = [], reads: [@MainActor (String) async throws -> JobInSnapshot] = []
   }
-  var file: URL { folder.appending(path: "line.db") }
+  var file: URL { folder.appending(path: "line-3.db") }
 
   func job(_ id: String = newNumber()) -> CloudJob {
     var job = Recorded.add.job
@@ -30,13 +30,12 @@ import Testing
            send: { job in
              calls.sent.append(job)
              let said = calls.sends.isEmpty ? Self.yes(job.job.id) : try await calls.sends.removeFirst()(job)
-             return try cloudAnswer(json(said), id: job.job.id, kind: job.job.kind)
+             return try cloudAnswer(json(said, shop: shopId), id: job.job.id, shopId: shopId, kind: job.job.kind)
            },
-           read: { id, shop in
-             #expect(shop == shopId)
+           read: { id, kind in
              calls.read.append(id)
              let said = calls.reads.isEmpty ? Self.yes(id) : try await calls.reads.removeFirst()(id)
-             return try cloudAnswer(json(said), id: id)
+             return try cloudAnswer(json(said, shop: shopId), id: id, shopId: shopId, kind: kind)
            },
            onChange: { calls.changes.append(($0, $1)) }, onError: { calls.errors.append($0) })
   }
@@ -211,19 +210,22 @@ import Testing
     for one in jobs { try await line.enqueue(one) }
     await line.setOnline(true)
     #expect(calls.read == [jobs[0].job.id] && calls.sent == jobs && timers.all.isEmpty)
-    #expect(calls.changes.contains { $0.0 == 1 && $0.1 == Self.yes(jobs[0].job.id) })
+    var right = Self.yes(jobs[0].job.id)
+    right.rights = 1
+    let first = calls.changes.filter { $0.0 == 1 }.map(\.1)
+    #expect(first.contains(right))
     #expect(try await line.failed().isEmpty)
   }
   /// Unlike the web: an answer that nobody can use says nothing about the entry, so it stays an open question.
-  @Test func asks_again_if_even_the_read_returns_another_job() async throws {
+  @Test func an_entry_that_nobody_can_read_is_asked_about_again_and_holds_nobody_up() async throws {
     let jobs = [job(), job()], line = try open()
     calls.sends = [{ job in var a = Self.yes(job.job.id); a.kind = .undo; return a }]
     calls.reads = [{ _ in Self.yes(newNumber()) }]
     for one in jobs { try await line.enqueue(one) }
     await line.setOnline(true)
-    #expect(calls.read.count == 1 && calls.sent == [jobs[0]])
+    #expect(calls.read.count == 1 && calls.sent == jobs, "the unclear one holds nobody up")
     #expect(try await line.failed().isEmpty)
-    #expect(try await Storage(file).line(shop: shopId) == [jobs[0].job.id: .ask, jobs[1].job.id: .new])
+    #expect(try await Storage(file).line(shop: shopId) == [jobs[0].job.id: .ask])
     await timers.all.last!.run()
     #expect(calls.read.count == 2 && calls.sent == jobs)
     #expect(try await line.count() == 0)
@@ -253,33 +255,11 @@ import Testing
 
   // MARK: Only on the iPhone
 
-  /// A send in the background ends in the same place as one on the screen.
-  @Test func a_background_answer_is_settled_the_same_way() async throws {
-    let jobs = [job(), job()], line = try open()
-    for one in jobs { try await line.enqueue(one) }
-    let (waiting, first) = try #require(try await line.next())
-    #expect(first == jobs[0])
-    #expect(try await line.settle(waiting, Outcome(Unclear.answer("cut"), step: waiting.step)))
-    let (checking, _) = try #require(try await line.next())
-    #expect(waiting.step == .again && checking.step == .ask && checking.place == waiting.place)
-    #expect(try await line.settle(checking, Outcome(Unclear.noSuchJob, step: checking.step)) == false)
-    let (again, _) = try #require(try await line.next())
-    #expect(again.step == .again)
-    // Refused now. But the system repeats by itself, so it is asked about once more before that counts.
-    #expect(try await line.settle(again, Outcome(ServerError(status: 409, code: "23505"), step: again.step)))
-    let (last, _) = try #require(try await line.next())
-    #expect(last.step == .ask)
-    #expect(try await line.failed().isEmpty)
-    #expect(try await line.settle(last, Outcome(Unclear.noSuchJob, step: last.step)))
-    #expect(try await line.failed().map(\.reason) == ["23505"])
-    #expect(try await line.next()?.1 == jobs[1])
-    #expect(calls.sent.isEmpty)
-  }
-  /// Answered in the background and on the screen at once: nothing is lost and nothing comes twice.
+  /// An answer that is written down twice: nothing is lost and nothing comes twice.
   @Test func settling_the_same_place_twice_takes_nothing_else_away() async throws {
-    let jobs = [job(), job()], line = try open()
+    let jobs = [job(), job()], storage = try Storage(file), line = try open(storage: storage)
     for one in jobs { try await line.enqueue(one) }
-    let (waiting, _) = try #require(try await line.next())
+    let waiting = try #require(try await storage.first(shop: shopId))
     for _ in 0..<2 { try await line.settle(waiting, .answer(Self.yes(jobs[0].job.id))) }
     #expect(try await line.count() == 1)
   }
@@ -335,7 +315,7 @@ import Testing
     if everything { try await storage.forgetEverything(life: 1) } else { try await storage.forget(shop: shopId) }
     gate.release()
     await send.value
-    // The same answers from a send in the background, which does not go through the loop above.
+    // The same answers once more, past the loop above.
     for outcome in [Outcome.failed("23505"), .answer(Self.yes(one.job.id)), .pendingRead, .doubted("23505"), .sendAgain, .retry(ServerError(status: 0))] { try await line.settle(waiting, outcome) }
     #expect(try await line.failed().isEmpty)
     #expect(try await line.count() == 0)
@@ -349,23 +329,50 @@ import Testing
     await #expect(throws: Misuse.closed) { try await storage.keep(entry, life: 0) }
     await #expect(throws: Misuse.closed) { try await storage.remember(entry, life: 0) }
     await #expect(throws: Misuse.closed) { try await storage.enqueue(job(), life: 0) }
-    try await storage.hear(Self.yes(entry.id), at: Date())
+    try await storage.keep(entry.id, Facts(version: 1, state: .waiting, at: Date()))
     try await storage.note(.there, on: entry.id)
     #expect(onDisk("PRIVATE NAME").isEmpty)
     try await storage.keep(entry, life: 1)
     #expect(try await storage.mine() == [entry])
   }
+  private func done(_ state: JobState, _ doubt: Facts.Doubt? = nil) -> Facts {
+    var facts = Facts(version: 4, state: state)
+    (facts.proven, facts.doubt) = (Date(), doubt)
+    return facts
+  }
   @Test func only_the_last_entries_stay_but_never_lose_an_unsent_one() async throws {
     let storage = try Storage(nil)
     func entry(_ n: Int) -> Entry {
       var entry = Entry(id: "e\(n)", formId: "f", formVersion: 1, values: [:], send: [:], at: Date(timeIntervalSince1970: Double(n)))
-      if n > 0 { entry.last = Self.yes(entry.id) }
+      if n > 0 { entry.facts = done(n % 2 == 0 ? .saved : .undone) }
       return entry
     }
     try await storage.keep(entry(0), life: 0)
     for n in 1...60 { try await storage.remember(entry(n), life: 0) }
     let mine = try await storage.mine()
     #expect(mine.count == 41 && mine.first?.id == "e60" && mine.last?.id == "e0")
+  }
+  /// With these the person has something to do still, so newer entries do not push them out of the list.
+  @Test func only_what_is_surely_saved_or_undone_leaves_the_list() async throws {
+    let storage = try Storage(nil)
+    var n = 0
+    func put(_ name: String, _ facts: Facts?) async throws -> String {
+      n += 1
+      var entry = Entry(id: name, formId: "f", formVersion: 1, values: [:], send: [:], at: Date(timeIntervalSince1970: Double(n)))
+      entry.facts = facts
+      try await storage.remember(entry, life: 0)
+      return name
+    }
+    var open: [String] = []
+    for state in JobState.allCases where !state.needsProof { open.append(try await put("open \(state)", Facts(version: 2, state: state))) }
+    open.append(try await put("not proven", Facts(version: 4, state: .saved)))
+    open.append(try await put("torn", done(.saved, .torn)))
+    open.append(try await put("nobody knows", nil))
+    let settled = try await [put("saved", done(.saved)), put("undone", done(.undone))]
+    #expect(try await storage.mine().count == open.count + 2, "the control")
+    for m in 1...40 { _ = try await put("new \(m)", done(.saved)) }
+    let left = Set(try await storage.mine().map(\.id))
+    #expect(open.allSatisfy(left.contains) && !settled.contains(where: left.contains) && left.count == open.count + 40, "\(left)")
   }
   @Test func one_number_for_one_intent() {
     var n = 0
@@ -376,36 +383,24 @@ import Testing
   }
 }
 
-/// The send that the system does while the app is away asks in the same words and reads the answer in the same way.
-@MainActor @Suite struct AwayTests {
-  @Test func asks_the_same_as_the_app_itself() async throws {
-    let server = FakeServer(), session = DoorRequest(shopId: Recorded.add.job.shopId, guestCredential: Recorded.read(GuestShop.self, "requests/guest-shop").guestCredential)
-    server.answer = { _ in (json(JobInSnapshot(id: Recorded.add.job.id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), 200) }
-    let backend = Backend(BackendTests.there, session: session, send: server.send)
-    _ = try await backend.addJob(Recorded.add)
-    _ = try await backend.readJob(Recorded.add.job.id)
-    let asked = server.calls.filter { $0.path != "wake" }
-    for (call, step) in zip(asked, [Step.new, .ask]) {
-      let request = try Outbox.request(Waiting(place: 1, body: Data(), step: step), Recorded.add, backend)
-      #expect(request.url?.lastPathComponent == call.path && request.allHTTPHeaderFields == call.headers)
-      #expect(try JSONDecoder().decode(JSON.self, from: request.httpBody!) == call.body)
-    }
-    #expect(asked.count == 2)
-  }
+/// What each answer of the server means for one entry.
+@Suite struct AnswerTests {
   @Test func reads_every_kind_of_answer() {
     let id = Recorded.add.job.id
-    func outcome(_ text: String, _ status: Int, _ step: Step = .new, _ error: (any Error)? = nil) -> String {
-      switch Outbox.outcome(Data(text.utf8), status, error, id: id, kind: .add, step: step) {
-      case .answer: "answer"
-      case .failed(let why): why
-      case .pendingRead: "read"
-      case .sendAgain: "again"
-      case .doubted: "doubted"
-      case .retry: "retry"
+    func outcome(_ text: String, _ status: Int, _ step: Step = .new) -> String {
+      let outcome: Outcome
+      do { outcome = .answer(try cloudAnswer(try Backend.body(Data(text.utf8), status), id: id, shopId: Recorded.shopId, kind: step.maySend ? .add : nil)) } catch { outcome = Outcome(error, step: step) }
+      switch outcome {
+      case .answer: return "answer"
+      case .failed(let why): return why
+      case .pendingRead: return "read"
+      case .sendAgain: return "again"
+      case .doubted: return "doubted"
+      case .retry: return "retry"
       }
     }
-    let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), as: UTF8.self)
-    #expect(outcome(good, 200) == "answer" && outcome("", 0, .new, URLError(.timedOut)) == "retry" && outcome("<html>", 200) == "read")
-    #expect(outcome("null", 200, .ask) == "again" && outcome("", 404, .ask) == "retry" && outcome("", 404, .again) == "retry" && outcome("null", 200, .sent) == "again" && outcome(#"{"code":"23505"}"#, 400, .again) == "doubted" && outcome("", 404) == "404" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
+    let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil), shop: Recorded.shopId), as: UTF8.self)
+    #expect(outcome(good, 200) == "answer" && outcome("", 0) == "retry" && outcome("<html>", 200) == "read")
+    #expect(outcome("null", 200, .ask) == "again" && outcome("", 404, .ask) == "retry" && outcome("", 404, .again) == "retry" && outcome("null", 200, .sent) == "again" && outcome(#"{"code":"23505"}"#, 400, .again) == "doubted" && outcome("", 404) == "retry" && outcome("", 410) == "410" && outcome("", 403) == "403" && outcome("", 403, .again) == "doubted" && outcome("", 410, .again) == "retry" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
   }
 }

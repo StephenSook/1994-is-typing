@@ -6,7 +6,10 @@ import { customer as form } from '../../src/app/programs/sccv';
 import type { Computers } from '../../src/local/computer';
 import { KeepError, openKeep, type Keep } from '../../src/local/keep';
 import { runPractice, type Practice } from '../../src/local/practice';
+import { sccv } from '../../src/app/programs/sccv';
+import { statusOf } from '../../src/app/usePhone';
 import { openSession } from '../../src/session';
+import { loadWords } from '../../src/words';
 import { book, edited, oldComputers, program, realChecker, typed } from '../local/book';
 
 const few = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
@@ -18,7 +21,7 @@ async function start({ name = `opening ${n++}`, pcs, change = (k) => k, waiting 
   let practice!: Practice;
   const open = (async (options: object) => (practice = await runPractice({ keep: change(await openKeep(name)), checker, computers: pcs, program, book }, { dark: 0, ...options } as Parameters<typeof runPractice>[1]))) as never;
   const kept = new Map<string, string>();
-  const session = openSession(() => ({ lasting: true, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => void kept.delete(k) }), Date.now).practice();
+  const session = openSession(() => ({ lasting: true, get length() { return kept.size; }, key: (i: number) => [...kept.keys()][i] ?? null, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => void kept.delete(k) }), Date.now).practice();
   const ids = waiting.map((who) => {
     const values = { name: who, postcode: '13010000', state: 'SP', group: 'N' };
     const e = { id: crypto.randomUUID(), kind: 'add' as const, formId: 'customer', formVersion: 1, values, send: values };
@@ -90,6 +93,20 @@ it.each([['the storage is closed', true], ['the book takes it', false]])('"Try a
   await vi.waitFor(() => expect(now.get().failed.get(id!)).toBe('unknown'));
   await ask!(id!);
   expect(now.get().failed.has(id!)).toBe(shut);
+  close();
+});
+
+it.each([['full', 'set_aside'], ['closed', 'set_aside'], ['nobody knows', 'unknown']] as const)('the storage does not take an entry (%s): the page says so, and does not wait for an answer that never comes', async (why, key) => {
+  const words = await loadWords('en');
+  const { line, ids: [id], now, seen } = await start({
+    pcs: oldComputers(await realChecker()), waiting: ['SAMPLE, ANA'], onError: () => undefined,
+    change: (k) => ({ ...k, put: async () => { throw why === 'nobody knows' ? new Error(why) : new KeepError(why); } }),
+  });
+  const { close } = await line;
+  // The page heard that it waits, and then that it is not in the line.
+  await vi.waitFor(() => expect(seen.some((at) => at.page?.jobs.has(id!))).toBe(true));
+  await vi.waitFor(() => expect(statusOf(now.get(), id!, words, sccv).key).toBe(key));
+  expect(now.get().page!.jobs.has(id!)).toBe(false);
   close();
 });
 

@@ -93,8 +93,8 @@ Both apps keep the same seven, and both hold them in the same way.
 
 | | Promise | Where |
 |---|---|---|
-| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. The highest version stays beside the entry, over a new connection and a restart. While a new snapshot is needed, nothing says Saved. An answer from before the first picture is only for the time being, and it is asked again when the picture leaves the entry out. An answer about an entry on its way ends with the next picture. An undo or a record makes every picture of an older book too old, also when it is heard in a gap. A question that got no answer is asked again after 9 seconds, as long as nobody knows how the entry stands. | `Now.known`, `Now.said` |
-| B | Saved needs the receipt of this very entry: its number, its kind, its place, and a revision that the phone has seen. Every sent box stands there once with these exact words, and in a new record no other box is filled. In the file every letter counts. Only for what stood on the screen does a box with a pattern or a number rule allow for signs and leading zeros. One function decides it for the form, the list, the lock screen, the history and the disk. | `Proof.kt`, `Receipt.kt` |
+| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. Only an answer to `read_job` proves Saved or Undone. Everything else is a hint. See "One book" below. | `Now.said`, `Book.kt` |
+| B | Saved needs the receipt of this very entry: its number, its kind and its place. Every sent box stands there once with these exact words, and in a new record no other box is filled. In the file every letter counts. Only for what stood on the screen does a box with a pattern or a number rule allow for signs and leading zeros. One function decides it for the form, the list, the lock screen, the history and the disk. | `Proof.kt`, `Receipt.kt` |
 | C | What went out once is asked about before it goes again, under the same number. A new number for the same words needs a "not known" from the shop, or a yes to the question that there may be two. A try takes its place before that question, so two taps are one. A refusal after an earlier try counts only when the shop does not know the number. | `Outbox.kt`, `Line.isThere` |
 | D | Nothing is taken that cannot be kept. The form keeps the words and says that the phone is full. | `Session.keep`, `PhoneModel.hold` |
 | E | Draft, open record, search result, history and refused entry carry their shop. The change of shop and all that happens to them is one write. | `Session.enter` |
@@ -146,22 +146,68 @@ own in `PromiseTest`: a slow failure of the door opened a shop that was over, tw
 taps on undo made two jobs, "Keep mine" could be written twice, and an answer
 from book version 0 was still believed in a later book.
 
+### One book
+
+Everything that is heard about an entry goes through one class, `Book`, and everything about the right to see goes through `Right`. Both apps follow rules 1 to 19 of `docs/plan/CONTRACT.md`, with the times of `packages/contract/clocks.json`. In one line each:
+
+- Only an answer to `read_job` proves Saved. What disturbs the entry after the question went out makes that answer late, and then the phone asks again.
+- The first late answer about an entry is asked again at once. From the second in a row on the next question waits: half a second, then twice as long each time, at most 30 seconds. An answer in its time, or a tap on "Try again", begins from the start.
+- A wait stands still while the app is away, and it is never longer than it is: half a second after the first question that broke, 30 seconds at most. That holds for a question that broke before, while the app was away, and a moment after it came back.
+- An entry that the shop had and then forgot goes once more when the person taps "Try again", with the same number. When the machine had it in its hands, or the same words went out under another number too, the app asks first whether it may be typed twice. A forgotten undo goes once more too, after the person saw what would go now.
+- When the line breaks, its last old screen goes away. The next line brings the whole screen again.
+- A line owes a picture when it opens and when the phone asks for one. After 8 seconds without it the line is given up, and a picture that comes later does not count, also when the phone slept with its timers.
+- A no of the door counts also when it comes late. Only the word about the line of now does not change with it.
+- The list keeps the last 12 entries. An older one goes only when it is surely saved or surely undone. Every other one stays until the person has done something with it, or until the shop says how it ended.
+- Without a line, plain Saved becomes "Saved at 10:32", with the time of the question that proved it. It stays over a restart.
+- The shop's values stand on the screen only while the right to see them was confirmed in the last 30 seconds. They are records, previews, receipts, the old screen, and what the shop put into a box that nobody touched.
+- A no from the shop hides them at once. Only a question or a line that began after the no confirms the right again, and never one of the session before.
+- A search, and the reading of a record, never repeat because of their own no. The person asks again with a tap. A search that is too wide says so and hides nothing.
+- A 401 or a 410 ends the shop, also at the preview of an undo. The call that wakes the machine hears it too. Only the calls around an invitation are left out. A late one from the session before ends nothing.
+- When the network goes, or the line was silent for 25 seconds, plain Saved goes at once. Only the answer to a question from after that brings it back. This holds when the phone slept with its timers: the old line is given up before anything is drawn.
+- A record that is being changed is read again by itself when the right is back. No answer: again with the growing wait. A no: only with Save.
+- After a no the app does not say that the connection is lost. Where an entry, an open record or found records stood, it says that the details can no longer be shown. An empty form says nothing.
+- A record that is being changed loses its values with them. Its key, its version and the boxes that the person touched stay, and Save reads the record again first.
+- What was typed waits after a 401 for the same person. It goes when another person signs in. A guest is the session itself, so a guest who opens a new shop is another person, and the app asks before anything goes.
+- **No value of the shop is ever written to the disk.** The phone keeps the version, the state and the time of the proof. So a restart reads the receipt again, and a full disk leaves nothing behind.
+- The file of the app has a new name, `line-3.db`. Files of the older apps are deleted whole at the start. The app is in no store, so only test phones had one.
+
+Limits, accepted:
+
+- Only pictures carry an `eventNo`. So a new line whose first picture is as old as the last picture that the phone saw still confirms the right, also when a message about an entry came in between.
+- A line that opened and ended before its first picture makes an answer on its way late too. The entry then shows an older time of "Saved at" until the next answer, and that time is true.
+- A doubt ("could not tell") that a full phone could not write down is lost when the app is closed. "Saved at" stays true by its time.
+- Android keeps the state of a screen outside of the app. No box of the form is in it, because nobody could take the shop's words back from there. The app keeps what the person wrote itself.
+- The notice waits for the answer of the shop too, before it says Saved, and it says the time of the proof with it. Nobody writes the notice again when Android stops the app. There is no push from the server yet.
+
+`RightsTest` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTest` holds what may confirm the right, `PersonTest` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTest` holds the class alone. `ChangedTest` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
+
+### What a no of the shop does
+
+408, 429 and 5xx are no answer, and so is a 404, a lost network and an answer that nobody can read. They change nothing that is known. What the app asked by itself goes out again with the growing wait. After a tap on a search the person reads that it did not work.
+
+| Call | 401, 410 | 403 | 422 |
+|---|---|---|---|
+| `door` | Ends the shop | Hides the shop's values. The next try at the door waits longer each time | Like 403 |
+| `read_job` | Ends the shop | Hides the values and gives the line up. Asked again with the growing wait | Like 403 |
+| `find_records`: a search or a scan | Ends the shop | Hides the values and gives the line up. Asked again only with a tap | Too wide or too large: says so and hides nothing. Any other: like 403 |
+| `find_records`: the record being changed, by itself | Ends the shop | Like a search, and after that only Save reads it | Like a search |
+| `find_records`: the other change beside "Keep mine" | Ends the shop | Like a search | Like a search |
+| `preview_undo` | Ends the shop | Only this undo ends, and says why | Like 403 |
+| `request_undo`, `keep_mine` | Ends the shop | Only this wish is refused | Like 403 |
+| `add_job` | Ends the shop, and the entry waits for the person | This entry is refused with its code. When an earlier try may have arrived, the phone says that it does not know | Like 403 |
+| `wake` | Ends the shop | Nothing | Nothing |
+| `open_guest_shop`, `join_guest_shop` | No shop is ended. The person reads that it did not work | The same | The same |
+| `end_guest_shop`, `end_guest_session` | Counts as done | The person reads that it did not work, and nothing is deleted | Like 403 |
+
+A late answer to a question of the session before does none of this.
+
 ### One story, one answer
 
-`packages/contract/stories` holds 62 receipts and 38 stories that every client
-answers in the same way. `ReceiptTableTest` asks the form, the list, the lock
-screen and the disk about each receipt. `StoryTest` plays each story with the
-real file, line and form, on a clock that the test moves. Both count the cases,
-and a word that they do not know is an error.
+`packages/contract/stories` holds receipts, previews, odd messages, random days and stories that every client answers in the same way, and `apps/stories.json` two more of the phones. `StoryTest` plays all 171 with the real file, line and form, on a clock that the test moves. `ReceiptTableTest` asks about each receipt. Both count the cases, and a word or a step that they do not know is an error.
 
-- One story is not for the phones: they ask before they join another shop and
-  delete the entries of the shop before, so nobody can look at such an entry
-  later. The test proves the question and the deletion, and prints the reason.
-- One question in the story "refused for good, and then the first send arrives
-  after all" is not asked here. The picture just before it had told the phone the
-  same state. The test prints that too.
+One story is not for the phones: they ask before they join another shop and delete the entries of the shop before, so nobody can look at such an entry later. The test proves the question and the deletion, and prints the reason.
 
-These old faults were put back one at a time, and the random days failed for six
+On the first app of December 31, these old faults were put back one at a time, and the random days failed for six
 of them: an answer from before the first picture stays, the receipt of another
 job, a box twice, a box too many, "goes again" counts as never sent, "waiting"
 counts what went out. The seventh, no place taken for a try, never made two
@@ -196,7 +242,7 @@ side.
 | Shop unreachable, app killed, shop back, app opened | Pixel 10, test shop | Sent once, Saved |
 | Refused, and an undo | Pixel 10, test shop | The old program's own words; "This entry was undone" |
 | Lock screen card | Emulator, Pixel 10 | Android promotes it to a Live Update |
-| Register as a Bluetooth keyboard and leave again | Pixel 10 | Works, nothing was paired |
+| Register as a Bluetooth keyboard and leave again (taken out later) | Pixel 10 | Works, nothing was paired |
 
 Two of these failed at first. After a quick restart WorkManager did not wake,
 so the app has a receiver of its own. And a Pixel kept a lone retry back for
@@ -212,6 +258,8 @@ In the slowest case above the phone was awake and charging. Deep sleep was
 not tried.
 
 ## Bluetooth keyboard
+
+> Taken out on January 1, 2027: typing into a real old computer is not part of the product. No build of the app asks for Bluetooth. The rest is a record.
 
 It is switched off. No screen starts it, and the shipped app does not ask for
 the Bluetooth permission. Only the debug build does, for one test.
@@ -232,11 +280,11 @@ Never try this first on a computer with real records.
 
 ## The owner's steps
 
-1. Make the upload key and keep it. The build here is unsigned on purpose.
+1. Done: the upload key. The build here stays unsigned on purpose, and the owner signs outside of this repo.
 2. Finish the identity check of the Google developer account.
-3. Make the app record `app.typing1994.phone` in the Play Console.
-4. Make the Firebase project for pushes, and put `google-services.json` beside
-   `app/build.gradle.kts`. Git ignores it.
+3. Done: the app record `app.typing1994.phone` in the Play Console.
+4. Done: the Firebase project for pushes. Put its `google-services.json` beside
+   `app/build.gradle.kts`. Git ignores it. The app does not use it yet.
 5. Hold the phone over a car door label, a shelf code and an invitation.
 6. Ask speakers to read the words. All 19 translations are unreviewed, and the
    app says "draft" for them.

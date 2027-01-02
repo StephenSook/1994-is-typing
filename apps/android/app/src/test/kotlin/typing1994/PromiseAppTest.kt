@@ -56,7 +56,7 @@ class PromiseAppTest {
     }
 
     @Test fun `a record that was found in one shop does not open in another`() {
-        val found = Found(row(), now.shopId!!)
+        val found = Found(row(), now.shopId!!, now.turn, now.rights)
         phone.open(found)
         assertEquals("the control", row(), phone.draft.row)
         phone.another()
@@ -82,11 +82,32 @@ class PromiseAppTest {
         assertFalse(phone.mayDouble)
     }
 
+    @Test fun `a date in the form and in an entry stays the same day when the language changes`() {
+        phone.readAs(Reader("mdy"))
+        write(); phone.change("birthday", "03/04/1990")
+        phone.readAs(Reader("dmy"))
+        assertEquals("04/03/1990", phone.draft.values["birthday"])
+        assertTrue(phone.hold())
+        day.stop(); day.start(); day.snapshot(day.here!!.shot)
+        phone.readAs(Reader("ymd"))
+        assertEquals("1990/03/04", phone.draft.values["birthday"])
+        day.saving = Wish("ANN", now.shopId, JobKind.Add)
+        assertTrue(phone.save(Reader("ymd")))
+        val id = phone.shown!!
+        day.wishes[id] = day.saving!!
+        day.rest()
+        settle(id, ModelShop.End.Refused)
+        phone.readAs(Reader("dmy"))
+        assertEquals("04/03/1990", phone.words(entry(id))["birthday"])
+        phone.changeIt(entry(id))
+        assertEquals("04/03/1990", phone.draft.values["birthday"])
+    }
+
     private var reads = 0
     /** The shop does not know the number any more, and its answers come only when the test lets them go. */
     private fun setAside(): Pair<Mine, List<CompletableDeferred<Unit>>> {
         val id = save()
-        settle(id, ModelShop.End.Unsure)
+        settle(id, ModelShop.End.SetAside)
         day.here!!.work.clear()
         val gates = List(2) { CompletableDeferred<Unit>() }
         day.slow = { name -> if (name == "read_job") gates.getOrNull(reads++)?.await() }
@@ -209,6 +230,12 @@ class PromiseAppTest {
         assertFalse(phone.hold())
         assertEquals(Trouble.Full, phone.trouble)
         assertEquals("ANN", phone.draft.values["name"])
+    }
+
+    @Test fun `a full phone is said before the person types`() {
+        assertNull("the control", phone.trouble)
+        day.setFull(true); day.stop(); day.start()
+        assertEquals(Trouble.Full, phone.trouble)
     }
 
     @Test fun `after the end of a shop the person says what becomes of the words in the form`() {

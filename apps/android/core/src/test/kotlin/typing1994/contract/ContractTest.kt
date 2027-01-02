@@ -1,24 +1,34 @@
 package typing1994.contract
 
+import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import typing1994.logic.Times
+
+/** How many of the odd cases are about a schema that this app reads. */
+private const val ODD = 300
 
 class ContractTest {
     private val good = listOf("events", "requests", "shapes").flatMap(Recorded::folder)
     private val bad = Recorded.folder("bad")
 
     @Test fun `there are as many examples as there were on the day this was written`() {
-        assertTrue("good ${good.size}", good.size >= 92)
-        assertTrue("bad ${bad.size}", bad.size >= 33)
+        assertTrue("good ${good.size}", good.size >= 130)
+        assertTrue("bad ${bad.size}", bad.size >= 100)
     }
 
     @Test fun `every shape has an example`() = assertEquals(SCHEMAS.keys, good.map { it.schema }.toSet())
@@ -39,7 +49,8 @@ class ContractTest {
 
     @Test fun `a missing key is refused unless the contract says it may be missing`() {
         val event = Recorded.value("events/job-saved").jsonObject
-        for (key in event.keys) assertNotEquals(key, emptyList<Issue>(), problems("LiveEvent", JsonObject(event - key)))
+        // On the line a saved job is a hint, so it needs no receipt.
+        for (key in event.keys - "receipt") assertNotEquals(key, emptyList<Issue>(), problems("LiveEvent", JsonObject(event - key)))
     }
 
     /** What the app reads into its own types goes out again exactly as it came. */
@@ -61,7 +72,7 @@ class ContractTest {
         assertEquals(emptyList<Issue>(), problems("LiveEvent", event.with("seq", JsonPrimitive(4))))
     }
 
-    /** The same list stands in the iPhone app (RulesTests). */
+    /** The list of the iPhone app (RulesTests), and one rule more: a number is written with digits only (CONTRACT.md, "Units and starting points"). */
     @Test fun `a time is taken only when the app can read it`() {
         val shop = Recorded.value("requests/guest-shop")
         fun takes(time: String) = problems("GuestShop", shop.with("endsAt", JsonPrimitive(time))).isEmpty()
@@ -74,15 +85,55 @@ class ContractTest {
             assertTrue(time, !takes(time))
     }
 
-    /** The same list stands in the iPhone app (RulesTests). */
+    /** The list of the iPhone app (RulesTests), and one rule more: a number is written with digits only (CONTRACT.md, "Units and starting points"). */
     @Test fun `a number is taken only when every side can count to it`() {
         val typing = Recorded.value("events/box-started")
         fun takes(number: String) = problems("LiveEvent", typing.with("seq", Json.parseToJsonElement(number))).isEmpty()
-        for (number in listOf("1", "4.0", "4e2", "9007199254740991")) assertTrue(number, takes(number))
-        for (number in listOf("-1", "4.5", "9007199254740992", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999")) assertTrue(number, !takes(number))
+        for (number in listOf("1", "2147483647")) assertTrue(number, takes(number))
+        for (number in listOf("-1", "4.0", "4e2", "08", "4.5", "2147483648", "9007199254740991", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999")) assertTrue(number, !takes(number))
     }
 
-    @Test fun `a letter that json cannot hold is not a message`() = assertEquals(null, Contract.liveEventOrNull("{\"t\":"))
+    /** The same list runs in TypeScript, Rust and Swift. */
+    @Test fun `every odd case gets the answer that stands in the file`() {
+        val cases = Json.parseToJsonElement(java.io.File(System.getProperty("recorded"), "odd.json").readText()).jsonObject.getValue("cases").jsonArray.map { it.jsonObject }
+        var ran = 0
+        val wrong = cases.filter { it.getValue("schema").jsonPrimitive.content in SCHEMAS }.filter { case ->
+            ran++
+            var value = Recorded.value(case.getValue("from").jsonPrimitive.content.removeSuffix(".json"))
+            for (path in case["drop"]?.jsonArray.orEmpty()) value = change(value, path.jsonPrimitive.content.split("."), null)
+            for ((path, next) in case["set"]?.jsonObject.orEmpty()) value = change(value, path.split("."), written(next))
+            problems(case.getValue("schema").jsonPrimitive.content, value).isEmpty() != case.getValue("good").jsonPrimitive.boolean
+        }
+        assertEquals("", wrong.joinToString("\n") { it.getValue("name").jsonPrimitive.content })
+        assertTrue("${cases.size} cases, and $ran here", cases.size >= 436 && ran >= ODD)
+    }
+
+    /** The times that all clients share. A new one in the file has to come into this app too. */
+    @Test fun `the times are those of the file`() {
+        val file = Json.parseToJsonElement(File(System.getProperty("recorded")).resolveSibling("clocks.json").readText()).jsonObject
+        assertEquals(file.mapValues { (it.value.jsonPrimitive.double * 1000).toLong() }, mapOf(
+            "hereEvery" to Times.HERE_EVERY, "lostAfter" to Times.LOST_AFTER, "askTheRightAfter" to Times.ASK_THE_RIGHT_AFTER, "hideValuesAfter" to Times.HIDE_VALUES_AFTER,
+            "questionLimit" to Times.QUESTION_LIMIT, "pictureLimit" to Times.PICTURE_LIMIT, "askOpenEntriesEvery" to Times.ASK_OPEN_ENTRIES_EVERY,
+            "firstWait" to Times.FIRST_WAIT, "longestWait" to Times.LONGEST_WAIT,
+        ))
+        assertEquals(listOf<Long>(500, 1000, 2000, 4000, 8000, 16_000, 30_000, 30_000, 30_000), (1..9).map(Times::waitAfter))
+    }
+
+    private fun change(at: JsonElement, path: List<String>, next: JsonElement?): JsonElement {
+        val key = path.first()
+        fun inner(old: JsonElement?) = if (path.size == 1) next else change(checkNotNull(old) { path }, path.drop(1), next)
+        return if (at is JsonArray) JsonArray(at.toMutableList().apply { set(key.toInt(), checkNotNull(inner(get(key.toInt())))) })
+            else JsonObject(at.jsonObject.toMutableMap().apply { val made = inner(get(key)); if (made == null) remove(key) else put(key, made) })
+    }
+    private fun written(next: JsonElement): JsonElement = when {
+        next is JsonObject && next.keys == setOf("repeat", "times") -> next.getValue("times").jsonPrimitive.int.let { times ->
+            val one = next.getValue("repeat")
+            if (one is JsonPrimitive) JsonPrimitive(one.content.repeat(times)) else JsonArray(List(times) { one })
+        }
+        next is JsonObject -> JsonObject(next.mapValues { written(it.value) })
+        next is JsonArray -> JsonArray(next.map(::written))
+        else -> next
+    }
 
     private fun withOneMore(e: JsonElement): List<JsonElement> = when (e) {
         is JsonObject -> listOf(JsonObject(e + ("nobodyKnowsThis" to JsonPrimitive(1)))) +

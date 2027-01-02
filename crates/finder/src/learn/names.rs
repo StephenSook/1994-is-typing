@@ -36,9 +36,12 @@ fn tidy(old: &str) -> String {
     c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
 }
 
+/// A key as the contract wants it: small letters, digits and `_`, a letter first, at most 80. Nothing when the label has no letter of ours.
 fn key_of(label: &str) -> String {
-    let k: String = plain(label).chars().map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' }).collect();
-    k.split_whitespace().collect::<Vec<_>>().join("-")
+    let k: String = plain(label).chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { ' ' }).collect();
+    let key = k.split_whitespace().collect::<Vec<_>>().join("_");
+    let key = if key.starts_with(|c: char| c.is_ascii_digit()) { format!("box_{key}") } else { key };
+    key.chars().take(80).collect()
 }
 
 /// The label of a box, when it has one, and where the box stands.
@@ -62,7 +65,7 @@ pub fn name(boxes: &[Labelled], fixes: &[Fix]) -> Vec<Named> {
         let clean = tidy(&old_label.replace(" #", " "));
         // The key comes from the old label, so a new name never breaks a saved draft or a map.
         got.push(Named {
-            key: Some(key_of(&old_label)).filter(|k| !k.is_empty()).unwrap_or_else(|| format!("box-{}", got.len() + 1)),
+            key: Some(key_of(&old_label)).filter(|k| !k.is_empty()).unwrap_or_else(|| format!("box_{}", got.len() + 1)),
             label: fix.map_or(clean, |f| f.label.clone()),
             by_person: fix.is_some(),
             old_label,

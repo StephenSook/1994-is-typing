@@ -23,6 +23,9 @@ struct Save {
 /// All captures were made on this day, and the old computer had the same day.
 pub const DAY: &str = "20261231";
 
+/// The captures stand beside the tests of `check`. The tests of `web` replay them too, and those run in another folder.
+const HERE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../check/tests");
+
 /// `fluxo-3` is the third capture of the program `fluxo`. `marjan-1-plain` is the first one of Marjan without its accents: what
 /// that program makes of them nobody can say, and the checker does not either.
 pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
@@ -31,17 +34,18 @@ pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
     }
     let program = id.split_once('-').map_or(id, |(program, _)| program);
     // A program that we may not share has no folder in programs/. Only its book of invented records is here.
-    let dir =
-        Some(Path::new("tests/books").join(program)).filter(|d| d.is_dir()).unwrap_or_else(|| Path::new("../../programs").join(program));
+    let dir = Some(Path::new(HERE).join("books").join(program))
+        .filter(|d| d.is_dir())
+        .unwrap_or_else(|| Path::new("../../programs").join(program));
     let manifest: ProgramManifest = contract::read(&fs::read_to_string(dir.join("manifest.json")).expect("manifest")).expect("program");
     let map: contract::FormMap = contract::read(&fs::read_to_string(dir.join("map.json")).expect("map")).expect("form map");
     // The checker has the lists of our own programs inside, and takes no other one for them.
-    let files: Value = if dir.starts_with("tests") {
+    let files: Value = if dir.starts_with(HERE) {
         serde_json::from_str(&fs::read_to_string(dir.join("files.json")).expect("files")).expect("list")
     } else {
         json!([])
     };
-    let save: Save = serde_json::from_slice(&fs::read(format!("tests/saves/{id}.json")).expect("capture")).expect("save");
+    let save: Save = serde_json::from_slice(&fs::read(format!("{HERE}/saves/{id}.json")).expect("capture")).expect("save");
     let parent = BookSource {
         tables: manifest.tables,
         storage_table: map.text.storage.table.clone(),

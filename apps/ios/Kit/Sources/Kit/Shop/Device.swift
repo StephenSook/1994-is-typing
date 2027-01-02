@@ -10,7 +10,8 @@ import Foundation
   /// It throws when a new number cannot be kept: the same entry with another phone's number would be another body under one number.
   public func kept() throws -> String {
     if let known { return known }
-    if let old = try? String(contentsOf: file, encoding: .utf8), UUID(uuidString: old) != nil {
+    // A file that is there and cannot be read throws too.
+    if try !Opening.isNew(file), case let old = String(decoding: try Data(contentsOf: file), as: UTF8.self), UUID(uuidString: old) != nil {
       known = old
       return old
     }

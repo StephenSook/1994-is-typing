@@ -4,32 +4,37 @@ import Foundation
 
 public struct Program: Sendable, Equatable {
   public var id: String, name: String, year: Int?, yearProof: String
-  /// What goes into boxes of a new record that nobody is asked for.
-  public var fixed: Vals = [:]
   /// The old program goes by its year, but only when its own files prove that year.
   public var provenYear: Int? { yearProof.trimmed.isEmpty ? nil : year }
   public var called: String { provenYear.map(String.init) ?? name }
 
   /// From programs/sccv/manifest.json.
   public static let sccv = Program(id: "sccv", name: "S.C.C.V.", year: 1994,
-                                   yearProof: "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". 34 of its source files carry a date in 1994 at the top, such as 20/05/94 in CVMTCLI.PRG", fixed: ["group": "N"])
+                                   yearProof: "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". 34 of its source files carry a date in 1994 at the top, such as 20/05/94 in CVMTCLI.PRG")
 }
 
 extension Form {
   /// programs/sccv/form.json, read from the running program and proven there. A test holds the two files against each other.
   static let sccvFile = Bundle.module.url(forResource: "sccv", withExtension: "json")
-  /// Two boxes that nobody is asked for. The number of a new customer is the next free one, and only the machine that types can see it.
-  /// S for the savings group opens a second form that no map types yet, so N goes in.
-  private static let notAsked: Set<String> = ["code", "group"]
-
   public static let sccvCustomer: Form = {
-    guard let file = sccvFile, let data = try? Data(contentsOf: file), var form = try? Contract.read(Form.self, from: data) else { fatalError("the app has no form") }
-    for at in form.fields.indices where notAsked.contains(form.fields[at].key) { form.fields[at].hiddenFor = [.owner, .staff, .guest] }
+    guard let file = sccvFile, let data = try? Data(contentsOf: file), let form = try? Contract.read(Form.self, from: data) else { fatalError("the app has no form") }
     return form
   }()
 
-  /// What this person may see. A guest never gets a box that the owner hides.
-  public func fields(for role: Role) -> [Field] { fields.filter { !$0.hiddenFor.contains(role) } }
+  /// The boxes that this person fills. A guest never gets a box that the owner hides, and nobody is asked for a fixed value or for a key that
+  /// the program picks: of SCCV the number of a new customer, and the savings group, where S opens a second form that no map types yet.
+  public func fields(for role: Role) -> [Field] { fields.filter { !$0.hiddenFor.contains(role) && $0.fixed == nil && !picks($0.key) } }
+}
+
+extension RecordRow {
+  /// Is this still the record that the person opened, only later? Its version went on, and the first words by which the lists call it are the same.
+  /// A new record under an old number starts again at version 1, and can have been changed often since. So both are asked, and a no only
+  /// means that the person has to open the record again.
+  func goesOn(_ before: RecordRow, _ form: Form?) -> Bool {
+    guard same(key, before.key), formId == before.formId, rowVersion > before.rowVersion || rowVersion == before.rowVersion && hash == before.hash else { return false }
+    guard let called = form?.fields(for: .guest).first(where: { before.values[$0.key]?.trimmed.isEmpty == false }) else { return false }
+    return same(values[called.key] ?? "", before.values[called.key] ?? "")
+  }
 }
 
 extension [Field] {
@@ -91,6 +96,28 @@ public func dateTyped(before: String, now: String, order: DateRule.Order) -> Str
   let full = !parts.isEmpty && parts.count < 3 && parts.last!.count == sizes[parts.count - 1]
   // A digit too many stays where the person put it. The rule for the box says what is wrong.
   return parts.joined(separator: "/") + digits + (full ? "/" : "")
+}
+
+/// The same day in the order of another language. What is not a whole date yet stays as it is, and the check of the box speaks about it.
+public func dateTurned(_ text: String, from old: DateRule.Order?, to new: DateRule.Order?) -> String {
+  guard let old, let new, old != new else { return text }
+  let parts = text.trimmed.split(separator: /[^0-9]+/, omittingEmptySubsequences: false)
+  guard parts.count == 3, !parts.contains(where: \.isEmpty) else { return text }
+  let of = Dictionary(uniqueKeysWithValues: zip(old.rawValue, parts))
+  return new.rawValue.map { String(of[$0]!) }.joined(separator: "/")
+}
+
+/// The boxes of a record as this person reads them: every date in the order of their language, and not in the one of the old program.
+func asRead(_ record: RecordRow, _ form: Form, for order: DateRule.Order?) -> Vals {
+  var words = record.values
+  for field in form.fields where field.kind == .date { words[field.key] = words[field.key].map { dateTurned($0, from: field.box.date?.order, to: order) } }
+  return words
+}
+/// Is this another word than the one in the record? Two dates are the same when they are the same day, however they are written.
+func differs(_ typed: String, _ field: Field, of record: RecordRow, _ form: Form, _ reader: Reader) -> Bool {
+  if same(typed, asRead(record, form, for: reader.order)[field.key] ?? "") { return false }
+  guard field.kind == .date, let now = check(field, form.text, typed, reader).send, !now.isEmpty else { return true }
+  return check(field, form.text, record.values[field.key] ?? "", Reader(order: field.box.date?.order, locale: reader.locale)).send != now
 }
 
 /// Digits of any script as 0 to 9. A Persian or an Arabic keyboard has its own, and the old program does not know them.

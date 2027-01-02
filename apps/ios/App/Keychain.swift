@@ -6,11 +6,14 @@ import Security
 struct Keychain: ShopKeeping {
   private let what: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "app.oldtyping.shop", kSecAttrAccount: "shop", kSecUseDataProtectionKeychain: true]
 
-  func read() -> [KeptShop] {
+  func read() throws -> [KeptShop] {
     var found: CFTypeRef?
-    guard SecItemCopyMatching(what.merging([kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]) { $1 } as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return [] }
+    let status = SecItemCopyMatching(what.merging([kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]) { $1 } as CFDictionary, &found)
+    // Only this one says that there is nothing. Before the first unlock the phone says that it may not ask.
+    if status == errSecItemNotFound { return [] }
+    guard status == errSecSuccess, let data = found as? Data else { throw NotKept(status: status) }
     // An app from before wrote one shop alone.
-    return (try? JSONDecoder().decode([KeptShop].self, from: data)) ?? (try? JSONDecoder().decode(KeptShop.self, from: data)).map { [$0] } ?? []
+    return try (try? JSONDecoder().decode([KeptShop].self, from: data)) ?? [JSONDecoder().decode(KeptShop.self, from: data)]
   }
   func write(_ shops: [KeptShop]) throws {
     if shops.isEmpty {

@@ -7,6 +7,7 @@ import { LiveEvent, type ReceiptView } from '@1994/contract';
 import type { Now } from '../../src/app/now';
 import { openPracticeLine } from '../../src/app/practiceLine';
 import { customer } from '../../src/app/programs/sccv';
+import { fieldsFor } from '../../src/app/reader';
 import type { Practise } from '../../src/app/useLine';
 import { offersPractice } from '../../src/desk/whatNow';
 import { screen, snapshot } from '../../src/draft-assets/recorded';
@@ -53,8 +54,9 @@ function standIn() {
     } as unknown as Practice;
   });
   const receipt = (id: string, values: Record<string, string>): ReceiptView => ({
-    jobId: id, place: 'practice', kind: 'add', rev: 2, device: 'This browser', file: 'CVBCLIEN.DBF', rowsBefore: 22, rowsAfter: 23, ms: 1, hidden: false,
-    fields: Object.entries(values).map(([key, asked]) => ({ key, asked, shown: asked, found: asked })),
+    jobId: id, place: 'practice', kind: 'add', rev: 2, device: 'This browser', file: 'CVBCLIEN.DBF', changedRowKey: '23', rowsBefore: 22, rowsAfter: 23, ms: 1, hidden: [],
+    // The program picks the number, and the copy puts the group in.
+    fields: [{ key: 'code', shown: '23', found: '23' }, ...Object.entries({ ...values, group: 'N' }).map(([key, asked]) => ({ key, asked, shown: asked, found: asked }))],
   });
   return {
     open, saved, kept, calls, book,
@@ -152,7 +154,7 @@ describe('the page while the copy runs', () => {
     await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
-    expect(engine.saved[0]!.values).toEqual({ name: 'ANN', postcode: '13010000', state: 'SP', group: 'N' });
+    expect(engine.saved[0]!.values).toEqual({ name: 'ANN', address: '', city: '', postcode: '13010000', state: 'SP', phone: '', rg: '', cic: '', birthday: '' });
     expect(foot()).toRead('Waiting');
     await engine.say('typing');
     expect(foot()).toRead('1994 is typing');
@@ -443,7 +445,7 @@ describe('the shop and the practice copy never mix', () => {
     expect(session.practice().waiting()).toEqual([]);
   });
 
-  it('an open change of a record of the shop is no change in the practice book: all its words become a new entry there', async () => {
+  it('an open change of a record of the shop is no change in the practice book: the words of the person become a new entry there, and nothing of the record', async () => {
     const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', city: 'RECIFE', postcode: '50010-000', state: 'PE' } };
     const engine = standIn();
     // The offer stands on the page when the shop cannot be reached for a while.
@@ -457,10 +459,38 @@ describe('the shop and the practice copy never mix', () => {
     await user.click(button(START));
     await started();
     expect(page.queryByRole('heading', { name: 'Change a record' })).toBeNull();
+    expect([field('Name'), field('Address')].map((box) => (box as HTMLInputElement).value)).toEqual(['', '2 Way']);
+    await user.type(field('Name'), 'Bea');
+    await user.type(field('Postcode'), '13010-000');
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
-    expect(engine.saved[0]!.values).toMatchObject({ name: 'SAMPLE, ANN', city: 'RECIFE', address: '2 WAY' });
+    expect(engine.saved[0]!.values).toMatchObject({ name: 'BEA', address: '2 WAY' });
+    expect(JSON.stringify(engine.saved[0]!.values)).not.toMatch(/SAMPLE|RECIFE/);
     expect(session.practice().mine()[0]).toMatchObject({ kind: 'add' });
+  });
+
+  it('a copy that does not start gives the open record back: Save changes that customer and makes no second one', async () => {
+    const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', city: 'RECIFE', postcode: '50010-000', state: 'PE' } };
+    const engine = standIn();
+    engine.open.mockRejectedValueOnce(Error('This browser cannot run it'));
+    const { store, line, hear } = await openOff(engine, { connected: true, now: { link: 'open', shopId: SHOP }, line: { find: vi.fn(async () => [row]) } });
+    await user.click(button('More'));
+    await user.click(button('Find a record'));
+    await user.keyboard('ann{Enter}');
+    await user.click(await page.findByRole('button', { name: /SAMPLE, ANN/ }));
+    await user.type(field('Address'), '2 Way');
+    await act(async () => store.set({ link: 'busy' }));
+    vi.spyOn(console, 'warn').mockImplementationOnce(() => undefined);
+    await user.click(button(START));
+    await waitFor(() => expect(store.get().practice).toBe('broken'));
+    await act(async () => store.set({ link: 'open', shopId: SHOP }));
+    await hear(snapshot());
+    await waitFor(() => expect(field('Name')).toHold('SAMPLE, ANN'));
+    expect(field('Address')).toHold('2 Way');
+    expect(page.getByRole('heading', { name: 'Change a record' })).toBeSeen();
+    await user.click(button('Save'));
+    expect(line.send.mock.calls.at(-1)![0]).toMatchObject({ kind: 'edit', shopId: SHOP, send: { address: '2 WAY' }, row: { key: '923', rowVersion: 1, seenHash: row.hash } });
   });
 
   it('a late answer of the cloud does not write into the copy', async () => {
@@ -506,6 +536,6 @@ describe('the form of the copy', () => {
     const state = used.fields.find((f) => f.key === 'state')!;
     expect(check(state, used.text, 'sp').send).toBe('SP');
     expect(check(state, used.text, 'AL').problems).toEqual([{ code: 'choice' }]);
-    for (const key of ['code', 'group']) expect(used.fields.find((f) => f.key === key)!.hiddenFor).toContain('guest');
+    expect(used.fields.map((f) => f.key).filter((key) => !fieldsFor(used, 'guest').some((f) => f.key === key))).toEqual(['code', 'group']);
   });
 });

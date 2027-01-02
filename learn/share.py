@@ -55,7 +55,8 @@ class Program:
 def plain(text):
     """The key that the learner makes from a label."""
     text = "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
-    return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    key = re.sub(r"[^a-z0-9]+", "_", text).strip("_")
+    return ("box_" + key if key[:1].isdigit() else key)[:80]
 
 
 def texts(data, path="", name=""):
@@ -74,8 +75,8 @@ def unproven(built, program, confirmed):
         return [("/map/text/storage/table", table)]
     says = lambda t: t in confirmed or program.says(t, table)
     # A box is named after its old label, so its key is as good as that label.
-    keys = {f["key"] for f in built["form"]["fields"] if says(f["oldLabel"]) and re.sub(r"-\d+$", "", f["key"]) == re.sub(r"-\d+$", "", plain(f["oldLabel"]))}
-    keys |= {f["key"] for f in built["form"]["fields"] if re.fullmatch(r"box-\d+", f["key"])}
+    keys = {f["key"] for f in built["form"]["fields"] if says(f["oldLabel"]) and re.sub(r"_\d+$", "", f["key"]) == re.sub(r"_\d+$", "", plain(f["oldLabel"]))}
+    keys |= {f["key"] for f in built["form"]["fields"] if re.fullmatch(r"box_\d+", f["key"])}
 
     def proven(path, name, t):
         if t in WORDS.get(name, ()) or name in SHAPES and re.fullmatch(SHAPES[name], t):
@@ -86,7 +87,7 @@ def unproven(built, program, confirmed):
             return t in (f"{program.id}-new-record", f"learner-{program.id}-new-record") or t in confirmed
         if name == "provenLetters":
             return list(t) == sorted(set(t))  # each letter once and in order: that is no text
-        if name == "key" and "/press/" not in path:
+        if name == "key" and "/press/" not in path or path == "/form/rowKey/box":
             return t in keys
         if name in ("file",):
             return t in program.files or says(t) or says(t.rsplit(".", 1)[0])

@@ -1,6 +1,7 @@
 import type { BoxRule, Form, Key, LiveEvent } from '@1994/contract';
 import type { Now } from '../app/now';
 import type { ProgramNamed } from '../app/programs';
+import type { Seen } from '../app/seen';
 import type { ScreenState } from '../look/crt/state';
 
 type EventOf<T> = Extract<LiveEvent, { t: T }>;
@@ -20,7 +21,8 @@ export type BoxPhase = EventOf<'box'>['phase'];
 export type FileBytes = Pick<EventOf<'bytes'>, 'file' | 'at' | 'hex'>;
 
 /** What the old computer is doing, from what is known and nothing else. "none" = there is no computer to show. */
-export type MachineState = 'on' | 'off' | 'starting' | 'none';
+/** checking = it was there, and a new picture of it is on its way. */
+export type MachineState = 'on' | 'off' | 'starting' | 'checking' | 'none';
 
 /** Everything the desk and its windows show. All of it comes from the one store. */
 export interface DeskState {
@@ -39,11 +41,13 @@ export interface DeskState {
 
 /** Things a person can ask of the old computer here. One that is missing cannot be done now. */
 export interface DeskActs {
+  /** Which entries a place draws. With none it draws nothing any more. */
+  see?: (place: string, ids?: readonly string[]) => void;
   cut?: () => void;
   take?: () => void;
   give?: () => void;
   press?: (key: Key) => void;
-  restore?: (rev: number) => void;
+  restore?: (asked: Seen & { rev: number }) => void;
   /** Starts the copy of the program in this browser. */
   practise?: (newBook?: boolean) => void;
   /** Takes away all that this page keeps in this browser. `unsent` says which entries no shop said yes to. */

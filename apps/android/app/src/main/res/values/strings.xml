@@ -33,6 +33,7 @@
     <string name="cameraOff">This app may not use the camera.</string>
     <string name="capitals">%1$s turns plain letters into capitals.</string>
     <string name="century">Check the full year.</string>
+    <string name="checkArrived">Checking whether it arrived</string>
     <string name="checkFile">File matches (%1$s/%2$s)</string>
     <string name="checkRows">Row count matches</string>
     <string name="checkScreen">Screen matches (%1$s/%2$s)</string>
@@ -69,7 +70,9 @@
     <string name="fieldTax">Tax number</string>
     <string name="find">Find a record</string>
     <string name="findLabel">Name or number</string>
+    <string name="findLarge">This record is too large to show here.</string>
     <string name="findNone">Nothing found.</string>
+    <string name="findWide">Too many records match. Type more of the name.</string>
     <string name="formCustomer">New customer</string>
     <string name="found">File holds</string>
     <string name="full">All computers are busy.</string>
@@ -78,6 +81,7 @@
     <string name="goesRefused">Refused by the shop: %1$s. They will be deleted.</string>
     <string name="goesUnknown">Sent, but no answer: %1$s. This phone will forget them.</string>
     <string name="hidden">Hidden on screen (%1$s)</string>
+    <string name="howKnow">How do you know?</string>
     <string name="idle">Ready</string>
     <string name="ifLost">If the phone is lost, this is lost too.</string>
     <string name="join">Join another shop</string>
@@ -88,8 +92,6 @@
     <string name="joinNew">New entries go to the other shop from now on.</string>
     <string name="joinedShop">Joined shop %1$s</string>
     <string name="keepDraft">Keep what I am writing</string>
-    <string name="keyboardLost">The connection broke. Look at the old screen first.</string>
-    <string name="keyboardNo">This phone cannot act as a keyboard.</string>
     <string name="keyboard_taken">Someone has the keyboard</string>
     <string name="language">Language</string>
     <string name="lastJobs">My last entries</string>
@@ -106,7 +108,9 @@
     <string name="moment">This takes a moment.</string>
     <string name="next">You are next.</string>
     <string name="no">No</string>
+    <string name="noAnswer">The old computer does not answer.</string>
     <string name="noChange">Nothing is changed yet.</string>
+    <string name="noDetails">Its details can no longer be shown here.</string>
     <string name="notConnected">The old computer is not connected yet.</string>
     <string name="noted">Noted.</string>
     <string name="nothing">Nothing to type.</string>
@@ -143,7 +147,6 @@
     <string name="scanWrong">This car number does not add up. Please scan it again.</string>
     <string name="sendLater">Will send when back online.</string>
     <string name="sent">Phone sent</string>
-    <string name="sentNoAnswer">Sent, no answer yet</string>
     <string name="setAsideHint">We stopped trying. The next entry goes on.</string>
     <string name="set_aside">Set aside</string>
     <string name="settings">Settings</string>
@@ -160,10 +163,12 @@
     </plurals>
     <string name="undo">Entry undone.</string>
     <string name="undoAsk">Undo this entry?</string>
+    <string name="undoCannot">This entry cannot be undone.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s newer entry is typed again.</item>
         <item quantity="other">%1$s newer entries are typed again.</item>
     </plurals>
+    <string name="undoSlow">Not ready yet. Nothing was changed.</string>
     <string name="undone">This entry was undone</string>
     <string name="unsupported">This format is not supported.</string>
     <string name="unsure">Could not tell</string>
@@ -177,4 +182,5 @@
     <string name="writeNow">You can write now.</string>
     <string name="wrote">%1$s wrote</string>
     <string name="yes">Yes</string>
+    <string name="yours">Yours</string>
 </resources>
