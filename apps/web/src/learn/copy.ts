@@ -329,16 +329,18 @@ export class Copy {
     return [...this.idle];
   }
 
-  /** Waits for words. It gives up when nothing at all moved for a while, in the time of the old computer too. */
+  /** Waits for words. It gives up when nothing at all moved for a while, in the time of the old computer too, and after half a minute also
+   *  when something always moves. */
   private async shows(words: string) {
     let since = this.pc.now();
     let rests = this.pc.rests;
     let was = this.f;
+    const end = since + 30000;
     while (!this.look().lines.some((l) => l.includes(words))) {
       await this.pc.sleep(20);
       await this.still();
       if (!this.quietly(this.f, was)) { was = this.f; since = this.pc.now(); rests = this.pc.rests; }
-      if (this.pc.now() - since > 2000 && this.pc.rests - rests > 1500) throw new Stuck(`waited for "${words}"`);
+      if (this.pc.now() > end || (this.pc.now() - since > 2000 && this.pc.rests - rests > 1500)) throw new Stuck(`waited for "${words}"`);
     }
   }
   /** The same way in, for a copy that knows the words to wait for. */

@@ -12,7 +12,13 @@ const truth = map.boxes.map((b) => `${b.at.join()} ${b.column}`).sort();
 test.setTimeout(240000);
 
 const main = (page: Page) => page.locator('main');
-const ended = (page: Page) => expect(main(page)).toHaveAttribute('data-now', 'ended', { timeout: 200000 });
+/** A run that did not end says where it stood. */
+const ended = async (page: Page) => {
+  try { await expect(main(page)).toHaveAttribute('data-now', 'ended', { timeout: 200000 }); } catch (error) {
+    const at = await main(page).evaluate((m) => [m.dataset.stage, ...[...m.querySelectorAll('.now, .copy p, .tests dd')].map((e) => e.textContent.trim())].join(' | '));
+    throw new Error(`The run stood here: ${at}`, { cause: error });
+  }
+};
 const found = (page: Page) => page.locator('.phone button[data-column]').evaluateAll((all) => all.map((b) => `${(b as HTMLElement).dataset.at} ${(b as HTMLElement).dataset.column}`).sort());
 const noFaults = async (page: Page) => { expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.html.slice(0, 80)} ${n.failureSummary}`).join()}`)).toEqual([]); };
 
@@ -166,7 +172,7 @@ test.describe('on a phone', () => {
   test('nothing starts, and the page says plainly that it needs a computer', async ({ browser, browserName, baseURL }) => {
     // Playwright plays a phone in two engines. In Firefox the page gets the answer of a phone to its question.
     const page = await (await browser.newContext({ baseURL: baseURL!, viewport: { width: 390, height: 844 }, hasTouch: true, ...(browserName !== 'firefox' && { isMobile: true }) })).newPage();
-    if (browserName === 'firefox') await page.addInitScript(() => { const ask = matchMedia; window.matchMedia = (q) => ask.call(window, q === '(pointer: coarse)' ? 'all' : q); });
+    if (browserName === 'firefox') await page.addInitScript(() => { const ask = matchMedia; window.matchMedia = (q) => ask.call(window, q === '(any-pointer: coarse)' ? 'all' : q === '(any-pointer: fine)' ? 'not all' : q); });
     await watched(page);
     const files: string[] = [];
     page.on('request', (r) => { if (r.url().includes('.pack')) files.push(r.url()); });

@@ -62,9 +62,12 @@ async function run(job: Job, setup: Setup, files: Files): Promise<Outcome<Job['o
   const film = camera(e);
   const c = new Copy(e, rules, setup, files, (note) => { film(true); tell({ t: 'note', note }); });
   let heard = 0;
+  let rests = 0;
   e.onRest = () => {
     film();
-    if (performance.now() - heard > 500) { heard = performance.now(); tell({ t: 'alive' }); }
+    // Our own timers come here too. They go on when the old computer stands still, and then nobody may say that it is alive: some waits of
+    // the hands count its rests, so they would go on for ever.
+    if (e.rests !== rests && performance.now() - heard > 500) { ({ rests } = e); heard = performance.now(); tell({ t: 'alive' }); }
   };
   // What the files hold and what the screens showed is evidence also when the copy stopped.
   const left = () => ({ ...((job.op === 'record' || job.op === 'reopen') && { run: c.run }), entered: c.entered, files: e.files() });

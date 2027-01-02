@@ -216,7 +216,31 @@ it('one more record goes in behind the first test record before that one is look
     prove: (_map: unknown, _after: string, asked: Record<string, string>, _made: unknown, _again: unknown, later: unknown) => { seen.find((s) => s[0] === asked.name)![2] = later; return Promise.resolve({ state: 'saved', openedAgain: true, lookedUp: true, older: !!later, readBack: {} }); },
   });
   await (me as unknown as { test(b: object): Promise<unknown> }).test({ map: { boxes: [] }, form: {} });
-  expect(seen.find(([name]) => name === '11')).toEqual(['11', '+11+16', '+11+16']);
+  expect(seen.find(([name]) => name === '11')).toEqual(['11', '+11+16', ['+11+16', { name: '16' }]]);
   expect(seen.filter(([, , later]) => later !== undefined)).toHaveLength(1);
   expect([made.length, seen.length]).toEqual([11, 10]);
+});
+
+/** Red before: a key that a person gave for the menu went into a question that came in its place. */
+it.each([['Proceed (Y/N)?', 0], ['1. Customers', 1]] as const)('a given key answers no open question: %s', async (words, goes) => {
+  const p = program({});
+  const { screen } = p.pc;
+  const s = (): Screen => { const f = screen(); f.colours.fill(7); for (let i = 0; i < words.length; i++) f.cells[10 * 80 + 5 + i] = words.charCodeAt(i); f.cursor = [10, 21]; return f; };
+  const c = new Copy(Object.assign(p.pc, { find: () => true, screen: s }), real, { given, idle: [], seed: 1, home: 'book', visits: [] }, [], () => {});
+  await c.open({ ...plan, menu: [{ press: { text: 'Y' } }], given: 1 }).catch((error: unknown) => { if (!(error instanceof Stuck)) throw error; });
+  expect(p.pressed.length).toBe(goes);
+});
+
+/** Red before: each change gave the wait its whole time again, so a screen that always moves kept the copy for ever. */
+it('a wait for words ends also when the screen never stands still', async () => {
+  const p = program({});
+  const { screen } = p.pc;
+  const s = (): Screen => {
+    if (p.pc.now() > 200000) throw new Error('it still waits');
+    const f = screen();
+    f.cells[20 * 80] = 65 + Math.floor(p.pc.now() / 1000) % 20;
+    return f;
+  };
+  const c = new Copy(Object.assign(p.pc, { find: () => true, screen: s }), rules, { given, idle: [], seed: 1, home: 'book', visits: [] }, [], () => {});
+  await expect(c.open({ ...plan, menu: [{ press: { key: 'Enter' }, waitFor: 'Orders' }], given: 1 })).rejects.toThrow('waited for "Orders"');
 });
