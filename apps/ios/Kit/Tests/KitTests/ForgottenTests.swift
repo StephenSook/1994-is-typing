@@ -194,6 +194,38 @@ import Testing
     #expect((world.station.link == .ended) == (status == 410))
     if again, status != 410 { #expect(world.station.book.facts(id)?.version == 1, "the job in it is from before") }
   }
+  /// The first answer to add_job comes after the shop forgot the number and the person sent it again. It is about the life before (rule 18).
+  @Test func a_send_from_before_the_shop_forgot_the_number_says_nothing_about_the_new_one() async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), gate = Gate(), usual = world.server.answer
+    try await world.station.openGuestShop()
+    world.snapshot()
+    var first = true
+    world.server.answer = { call in
+      let said = try await usual(call)
+      guard call.path == "add_job", first, let id = form.shown ?? world.jobs.keys.first else { return said }
+      first = false
+      await gate.wait()
+      return (json(JobInSnapshot(id: id, kind: .add, state: .typing, stateVersion: 2, queuePosition: nil, reason: nil, receipt: nil)), 200)
+    }
+    fillIn(form, "Maria")
+    Task { await form.save() }
+    await settled()
+    var seq = 1
+    await quiet(world, 30, &seq)
+    let id = try #require(form.shown)
+    #expect(!first && world.station.book.facts(id)?.version == 1, "the control: the shop had it")
+    world.jobs[id] = nil
+    seq += 1
+    world.snapshot(seq)
+    await settled()
+    #expect(world.station.isForgotten(id))
+    try await world.station.sendAgain(id)
+    await settled()
+    #expect(numbers(world, "add_job", "id") == [id, id] && world.station.book.facts(id)?.version == 1, "the control: it begins again")
+    gate.release()
+    await settled()
+    #expect(world.station.state(id) == .waiting && world.station.book.facts(id)?.version == 1)
+  }
   /// The entry was kept, and then the disk failed before it stood in the line. It goes when somebody looks again or the system
   /// wakes the app, also when a line is open.
   @Test(arguments: [false, true]) func what_waits_goes_out_with_the_next_look(_ woken: Bool) async throws {

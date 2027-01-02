@@ -377,4 +377,15 @@ class ConfirmTest : TwoShops() {
         assertEquals("the job in it is from before", 1L, phone.now.entries.facts(one.id)?.version)
         phone.kill()
     }
+
+    /** The first answer to add_job comes after the shop forgot the number and the person sent it again. It is about the life before (rule 18). */
+    @Test fun `a send from before the shop forgot the number says nothing about the new one`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val (phone, one) = forgotten(slow = gate)
+        phone.does { phone.line.sendAgain(one.id) }; settle(100)
+        assertEquals("the control: it went twice, and begins again", 2 to 1L, phone.at.given.size to phone.now.entries.facts(one.id)?.version)
+        gate.complete(Unit); settle(100)
+        assertEquals(Say.Waiting to 1L, phone.says(one.id) to phone.now.entries.facts(one.id)?.version)
+        phone.kill()
+    }
 }

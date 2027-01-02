@@ -900,7 +900,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   static let noAnswer = Unclear.answer("No answer in time")
   /// Sends something for an entry, and gives it up after 25 seconds. What the shop says is a hint, and it counts whenever it comes.
   private func send(_ run: @escaping @MainActor () async throws -> JobInSnapshot) async throws -> JobInSnapshot {
-    let session = session
+    let session = session, lives = lives
     return try await withCheckedThrowingContinuation { answer in
       var waits: CheckedContinuation<JobInSnapshot, any Error>? = answer
       func done(_ result: Result<JobInSnapshot, any Error>) {
@@ -921,7 +921,7 @@ public struct Found: Sendable, Equatable, Identifiable {
         }
         stop()
         if session == self.session, link != .ended {
-          if let said { hinted(said) } else if case .failure(let error) = result, let status = (error as? ServerError)?.status, Outcome.shopOver.contains(status) { end(status) }
+          if let said { hinted(said, lives) } else if case .failure(let error) = result, let status = (error as? ServerError)?.status, Outcome.shopOver.contains(status) { end(status) }
         }
         done(result)
       }
@@ -931,8 +931,10 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func heard(rights: Int) {
     if book.rights > 0, rights > book.rights { otherRights(rights, line: false) } else if rights > book.rights { book.newRights(rights) }
   }
-  private func hinted(_ job: JobInSnapshot) {
+  /// `before` = the lives when it was sent. The shop forgot the number since then, and it went again: that answer is about the life before.
+  private func hinted(_ job: JobInSnapshot, _ before: [String: Int]) {
     heard(rights: job.rights)
+    guard lives[job.id] == before[job.id] else { return settle() }
     book.hint(Hint(job), clock.steady(), clock.now())
     // It says which number to follow, and that number is asked about.
     book.follow(job.id, clock.steady())
@@ -968,8 +970,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     }
     await reread()
   }
+  /// How often a number went again after the shop forgot it.
+  @ObservationIgnored private var lives: [String: Int] = [:]
   /// Nothing that was heard of this number counts any more.
   private func begins(_ id: String) {
+    lives[id, default: 0] += 1
     book.forgets(id)
     unwritten.remove(id)
     told[id] = nil

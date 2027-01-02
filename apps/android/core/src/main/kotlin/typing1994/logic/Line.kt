@@ -335,9 +335,13 @@ class Line(
     }
     /** Somebody named the rights of this person. Lower ones say nothing. */
     private fun heardRights(now: Long) { if (book.rights in 1 until now) otherRights(now, line = false) else if (now > book.rights) book.newRights(now) }
-    /** What the answer to something that makes a job says. Its rights count, and the rest is a word like one of the line. */
-    private fun hinted(job: JobInSnapshot) {
+    /**
+     * What the answer to something that makes a job says. Its rights count, and the rest is a word like one of the line.
+     * before = the lives when it was sent. When the shop forgot the number since then and it went again, the answer is about the life before.
+     */
+    private fun hinted(job: JobInSnapshot, before: Map<String, Int>) {
         heardRights(job.rights)
+        if (lives[job.id] != before[job.id]) return settle()
         book.hint(Hint(job), steady(), now())
         // It says which number to follow, and that number is asked about.
         book.follow(job.id, steady())
@@ -509,16 +513,17 @@ class Line(
     /** Sends something for an entry, and gives it up after 25 seconds. What the shop says is a hint, and it counts whenever it comes. */
     private suspend fun send(run: suspend () -> JobInSnapshot): JobInSnapshot {
         val here = visit
+        val before = lives.toMap()
         val answer = CompletableDeferred<JobInSnapshot>()
         val stop = scope.launch { delay(Times.QUESTION_LIMIT); answer.completeExceptionally(NoAnswer()) }
         scope.launch {
             fun isNow() = here == visit && state.value.link != Link.Ended
             try {
                 val said = run()
-                if (isNow()) hinted(said)
+                if (isNow()) hinted(said, before)
                 answer.complete(said)
             } catch (e: Exception) {
-                if (e is DamagedAnswer && isNow()) hinted(e.job)
+                if (e is DamagedAnswer && isNow()) hinted(e.job, before)
                 if (e is Refusal && e.status in SHOP_OVER && isNow()) over(e.status!!)
                 answer.completeExceptionally(e)
                 if (e is CancellationException) throw e
@@ -833,8 +838,11 @@ class Line(
         try { session.sendAgain(entry, at.shopId) } finally { refresh() }
         checkNotNull(outbox) { "The shop is over" }.setOnline(mayGoOut)
     }
+    /** How often a number went again after the shop forgot it. */
+    private val lives = mutableMapOf<String, Int>()
     /** Nothing that was heard of this number counts any more. */
     private fun begins(id: String) {
+        lives[id] = (lives[id] ?: 0) + 1
         book.forgets(id)
         unwritten -= id
         state.update { now -> now.copy(entries = book.all, mine = now.mine.map { if (it.id == id) it.copy(facts = null) else it }) }
