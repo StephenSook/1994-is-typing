@@ -29,6 +29,8 @@ for (const dist of ['dist-e2e', 'dist-e2e-off']) {
     const scripts = first.filter((f) => f.endsWith('.js'));
     expect(first.length).toBeGreaterThan(1);
     expect(size(scripts)).toBeLessThan(90 * 1024);
+    // The React in them is the smaller one: apps/web/less-react.ts.
+    expect(scripts.some((f) => read(f).includes('This part of React is not in our build'))).toBe(true);
     expect(size(first.filter((f) => f.endsWith('.css')))).toBeLessThan(15 * 1024);
     // Each of these is somewhere in the build, but in no first file.
     const later = files.filter((f) => f.endsWith('.js') && !first.includes(f));

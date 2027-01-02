@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { firstRoom } from './first-room.ts';
+import { withLessReact } from './less-react.ts';
 import { withLearn } from './src/learn/build.ts';
 import { servers, withPolicy } from './policy.ts';
 import { withProof } from './src/proof/build.ts';
@@ -15,6 +16,7 @@ export default withSetup(withLearn(withSidePages(withProof(defineConfig({
   plugins: [
     react(),
     splitWords(),
+    withLessReact(),
     { name: 'commit', transformIndexHtml: (html) => html.replace('%COMMIT%', commit).replace('%ROOM%', firstRoom()) },
     // The development server runs code of its own in the page, so only the built page has the policy.
     {
