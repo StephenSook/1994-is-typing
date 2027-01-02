@@ -35,9 +35,6 @@ public struct Facts: Codable, Sendable, Equatable {
   /// The shop had it once and says now that it has no such number (rule 18).
   public var gone = false
   public init(version: Int = 0, state: JobState? = nil, at: Date? = nil) { (self.version, self.state, self.at) = (version, state, at) }
-
-  /// The machine had it in its hands. So it can stand in the book, whatever the shop says about its number now.
-  public var mayBeTyped: Bool { doubt != nil || [.typing, .checking, .saved, .unsure].contains(state) }
 }
 
 public struct Book: Sendable, Equatable {

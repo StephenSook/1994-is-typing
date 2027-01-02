@@ -322,24 +322,22 @@ import Observation
     guard found.shopId == station.shop?.shopId, station.link != .ended, station.shows(found) else { trouble = .elsewhere; return }
     fresh(asRead(found.row, form, for: reader.order), row: found.row, of: found.shopId)
   }
-  /// The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice.
+  /// The same words under a new number. The shop is asked first. When it knows or knew the number, the person has to say that they
+  /// want it twice.
   public func tryAgain() async {
     guard let entry, entry.mayChange, retrying.insert(entry.id).inserted else { return }
     defer { retrying.remove(entry.id) }
     let turn = station.turn
     await about {
-      if try await self.station.isThere(entry.id) {
-        // The answer can have settled it. Then there is nothing to try again.
-        if self.shown == entry.id, [.unsure, .set_aside].contains(self.station.said(entry.id).status.name) { self.mayDouble = true }
-        return
+      if try await !self.station.isThere(entry.id) {
+        // The shop can have said something newer while this older answer was on its way.
+        guard let kept = try self.station.still(entry, since: turn) else { return }
+        // It never said a word about this one, and its words went out under no other number. So they go without a question. One that it had and
+        // forgot can have been typed before.
+        if kept.facts == nil, self.station.mayBeIn(kept.origin).allSatisfy({ $0 == kept.id }) { return await self.again(kept) }
       }
-      // The shop can have said something newer while this older answer was on its way.
-      guard let entry = try self.station.still(entry, since: turn) else { return }
-      if !entry.mayBeTyped, self.others(entry).isEmpty { await self.again(entry) } else if self.shown == entry.id {
-        // The shop does not know this number. But the same words went out under another one too, or the machine had this one in its
-        // hands before, and then "no such number" is not the whole truth.
-        self.mayDouble = true
-      }
+      // The answer can have settled it. Then there is nothing to try again.
+      if self.shown == entry.id, [.unsure, .set_aside].contains(self.station.said(entry.id).status.name) { self.mayDouble = true }
     }
   }
   /// "Try again" for an entry that says that nobody can tell. The shop is asked about its number. An entry that the shop had and then forgot
@@ -369,8 +367,6 @@ import Observation
     mayDouble = false
     await again(entry)
   }
-  /// The other numbers under which the words of this entry may be in.
-  private func others(_ entry: Entry) -> [String] { station.mayBeIn(entry.origin).filter { $0 != entry.id } }
   private func again(_ entry: Entry) async {
     guard shown == entry.id else { return }
     var entry = entry

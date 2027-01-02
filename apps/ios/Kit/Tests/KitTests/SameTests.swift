@@ -227,7 +227,7 @@ import Testing
 
   // MARK: Try again
 
-  @Test func two_taps_on_try_again_are_one_new_entry() async throws {
+  @Test func two_taps_on_try_again_are_one_question_and_one_more_send() async throws {
     let two = try Two(), (form, id) = try await two.open()
     await two.taken(id)
     var open = two.good(id)
@@ -244,9 +244,13 @@ import Testing
     await taps.0.value
     await taps.1.value
     two.instead = [:]
+    #expect(form.mayDouble && two.sent().count == 1, "nothing goes before the yes")
+    let yes = (Task { await form.typeTwice(id) }, Task { await form.typeTwice(id) })
+    await yes.0.value
+    await yes.1.value
     await until { two.sent().count >= 2 }
     try await Task.sleep(for: .milliseconds(20))
-    #expect(two.station.mine.count == 2, "the first one and one more")
+    #expect(two.station.mine.map(\.id) == [id], "the same number (rule 18)")
     #expect(two.sent().count == 2)
   }
   /// The person opens the old one again before the second answer comes.
@@ -276,7 +280,10 @@ import Testing
     await first.value
     await again.value
     await second.value
-    #expect(two.station.mine.count == 2)
+    await form.typeTwice(id)
+    await until { two.sent().count >= 2 }
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(two.station.mine.map(\.id) == [id] && two.sent().count == 2 && !form.mayDouble)
   }
 
   // MARK: What an older word may not bring back

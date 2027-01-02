@@ -101,7 +101,7 @@ class BookTest : TwoShops() {
             desk.picture()
             desk.hint("a", 5, JobState.Typing)
             assertEquals(Book.Meaning.Unknown(knew = true), desk.asked("a", null))
-            assertEquals("the machine had it in its hands", Word.CouldNotTell to true, desk.book.word("a") to desk.book.facts("a")?.mayBeTyped)
+            assertEquals("the machine had it in its hands", Word.CouldNotTell, desk.book.word("a"))
             if (closed) desk.restart("a")
             desk.picture()
             desk.hint("a", 1, JobState.Waiting)

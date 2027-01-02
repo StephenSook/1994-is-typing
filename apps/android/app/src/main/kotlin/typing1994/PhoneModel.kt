@@ -329,27 +329,28 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     fun sendHeld(entry: Mine) { trouble = if (line.sendHeld(entry.id)) null else Trouble.Failed; if (trouble == null) onSent(entry.id) }
     fun throwAway(entry: Mine) { val here = opened; about { it.throwAway(entry.id); if (here == opened) another() } }
 
-    /** The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice. */
+    /** The same words under a new number. The shop is asked first. When it knows or knew the number, the person has to say that they want it twice. */
     fun tryAgain(entry: Mine) {
         if (!entry.mayChange || !retrying.add(entry.id)) return
         val turn = line.news.value.turn
         about { l ->
-            // The shop may not know this number, while the same words went out under another one too. Or the machine had this one in
-            // its hands before, and then "no such number" is not the whole truth.
             if (!l.isThere(entry.id)) {
                 // The shop can have said something newer while this older answer was on its way.
-                val now = l.still(entry, turn) ?: return@about
-                if (!now.mayBeTyped && l.news.value.mayBeIn(originOf(now)).all { it == entry.id }) again(now) else if (shown == entry.id) mayDouble = true
+                val kept = l.still(entry, turn) ?: return@about
+                // It never said a word about this one, and its words went out under no other number. So they go without a question.
+                // One that it had and forgot can have been typed before.
+                if (!kept.known && l.news.value.mayBeIn(originOf(kept)).all { it == entry.id }) return@about again(kept)
             }
             // The answer can have settled it. Then there is nothing to try again.
-            else if (shown == entry.id && isOpen(entry.id)) mayDouble = true
+            if (shown == entry.id && isOpen(entry.id)) mayDouble = true
         }.invokeOnCompletion { retrying -= entry.id }
     }
     /** The person saw the warning. */
     fun typeTwice(entry: Mine) {
         if (!mayDouble || !entry.mayChange || !isOpen(entry.id) || entry.id in retrying) return
         mayDouble = false
-        if (line.news.value.isForgotten(entry.id)) sendAgain(entry) else again(entry)
+        // One from an older app without a box that 1994 needs never goes out as it is.
+        if (line.news.value.isForgotten(entry.id) && missing(asKept(entry), form) == null) sendAgain(entry) else again(entry)
     }
     private fun isOpen(id: String) = line.news.value.said(id).status.say.let { it == Say.Unsure || it == Say.SetAside }
     /** The entry as this phone keeps it now. The one that a screen or a question held since before can still have what had to go. */

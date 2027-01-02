@@ -29,8 +29,6 @@ data class Hint(val id: String, val kind: JobKind?, val state: JobState?, val ve
 ) {
     /** Two different things under one version, or an answer whose receipt does not prove the entry (rule 11). */
     enum class Doubt { Torn, Receipt }
-    /** The machine had it in its hands. So it can stand in the book, whatever the shop says about its number now. */
-    val mayBeTyped get() = doubt != null || state in setOf(JobState.Typing, JobState.Checking, JobState.Saved, JobState.Unsure)
 }
 
 /** The one thing to say about an entry, before the state of the phone and of the machine is looked at. */
