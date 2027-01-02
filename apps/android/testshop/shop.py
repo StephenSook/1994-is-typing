@@ -13,17 +13,24 @@ HOST = sys.argv[2] if len(sys.argv) > 2 else "10.0.2.2"
 SCREENS = json.loads((pathlib.Path(__file__).parent / "screens.json").read_text())
 FORM = json.loads((pathlib.Path(__file__).parents[3] / "programs/sccv/form.json").read_text())  # the boxes of the real program, in its order
 FIELDS = {f["key"]: (*f["box"]["at"], f["box"].get("mask"), f["kind"] == "number") for f in FORM["fields"]}
-NEEDED = [f["key"] for f in FORM["fields"] if f["box"]["required"] and f["key"] != "code"]
+PICKED, FIXED = FORM["rowKey"]["box"], {f["key"]: f["fixed"] for f in FORM["fields"] if "fixed" in f}  # the program picks the number, the database fills these in
+NEEDED = [f["key"] for f in FORM["fields"] if f["box"]["required"] and f["key"] != PICKED and "fixed" not in f]
 CODES = {"refused": "CODIGO JA CADASTRADO", "conflict": "row_changed", "unsure": "strange_screen", "set_aside": "failed_twice"}
 START = {
     "mode": "saved",     # how a job ends: saved refused conflict unsure set_aside dropped, or where it stays: waiting typing checking power
     "speed": 0.03,       # seconds for one letter
     "ahead": 2,          # how many are before a job that stays waiting
-    "door": "aws",       # aws practice off old_app starting ended
+    "sees": "everything",  # everything no_screen: what this person may see
+    "rights": 1,         # the number of this person's rights, in every answer and every picture
+    "door": "aws",       # aws practice off old_app starting refused ended
     "net": "good",       # good down refuse (no job is taken, and it says so) unclear (it is done, but the answer is lost) garbled (done, but nobody can read the answer) slow
     "slow": 2.0,         # seconds that every answer takes when net is slow
     "stop_at": None,     # the box where a job in mode typing or power stands still
     "stop_after": 6,     # after so many letters
+    "undo": "soon",      # soon: null until the bell was rung after the first question, as the real one. never: always null. Or the word of a refusal
+    "find": "good",      # or the word of a refusal: search_too_wide answer_too_large
+    "hide": None,        # the box that the old screen does not show
+    "wish": "good",      # the yes to an undo. held: the shop thinks about it. lost: it is taken, and the answer is lost. refuse: it is not taken
 }
 control = dict(START)
 shops, asked, lines = {}, [], {}
@@ -38,6 +45,7 @@ class Shop:
         self.id, self.key, self.jobs, self.rows = str(uuid.uuid4()), "guest-" + uuid.uuid4().hex, {}, {}
         self.sockets = set()
         self.head, self.seq, self.ears, self.previews, self.row, self.frame = 0, 0, set(), {}, 22, 0
+        self.made = {}  # the previews that were asked for: True = the machine has made it
         self.power, self.cells, self.colours, self.cursor = "on", None, None, None
         self.show("main-menu")
 
@@ -60,8 +68,12 @@ class Shop:
     def view(self, j):
         return {k: v for k, v in j.items() if k in ("id", "kind", "state", "stateVersion", "queuePosition", "reason", "receipt")}
 
+    def answer(self, j):
+        """Every function gives a job back with its shop."""
+        return {**self.view(j), "shopId": self.id, "rightsVersion": control["rights"]}
+
     def snapshot(self):
-        return dict(t="snapshot", headRev=self.head, eventNo=self.seq, power=self.power, paused=False, jobs=[self.view(j) for j in self.jobs.values()])
+        return dict(t="snapshot", headRev=self.head, eventNo=self.seq, rightsVersion=control["rights"], power=self.power, paused=False, jobs=[self.view(j) for j in self.jobs.values()])
 
     def state(self, j, state, **more):
         for k in ("queuePosition", "reason", "receipt"): j.pop(k, None)
@@ -129,11 +141,12 @@ async def work(shop, j):
     await asyncio.sleep(c["speed"] * 10)
     before = len(shop.rows) + 22
     shop.head += 1
-    receipt = dict(jobId=j["id"], place="cloud", kind=j["kind"], rev=shop.head, device="yard", file="CVBCLIEN.DBF", ms=7420, hidden=False, fields=[])
+    receipt = dict(jobId=j["id"], place="cloud", kind=j["kind"], rev=shop.head, device="yard", file=FORM["file"], ms=7420, hidden=[], fields=[])
     if j["kind"] == "undo":
         gone = shop.jobs[j["targetJobId"]]
         shop.rows.pop(gone.get("row"), None)
         shop.tell(t="record", op="delete", rev=shop.head, formId="customer", key=gone.get("row"), rowVersion=2)
+        receipt.update(targetJobId=gone["id"], goneRowKey=gone.get("row"), laterJobsSame=True)
         shop.state(gone, "undone")
     else:
         if j["kind"] == "add":
@@ -141,7 +154,13 @@ async def work(shop, j):
             j["row"], values = j["code"], {"code": j["code"], **j["values"]}
         else: j["row"], values = j["editsRow"]["key"], {**shop.rows[j["editsRow"]["key"]]["values"], **j["values"]}
         put(shop, j["row"], values)
-        receipt["fields"] = [dict(key=k, asked=v, shown=masked(v, *FIELDS[k][3:]).strip(), found=v) for k, v in (values if j["kind"] == "add" else j["values"]).items() if v]
+        receipt["changedRowKey"] = j["row"]
+        receipt["fields"] = [dict(key=k, asked=v, shown=masked(v, *FIELDS[k][3:]).strip(), found=v) for k, v in j["values"].items()]
+        if j["kind"] == "add": receipt["fields"].insert(0, dict(key=PICKED, shown=j["row"], found=j["row"]))
+    for f in receipt["fields"]:
+        if f["key"] == c["hide"]:
+            f.pop("shown")
+            f["notSeenOnScreen"] = True
     receipt.update(rowsBefore=before, rowsAfter=len(shop.rows) + 22)
     shop.state(j, "saved", receipt=receipt)
 
@@ -159,7 +178,7 @@ def take(shop, job):
         shop.tell(t="job", headRev=shop.head, **shop.view(j))
         task = asyncio.get_running_loop().create_task(work(shop, j))
         tasks.add(task); task.add_done_callback(tasks.discard)
-    return shop.view(shop.jobs[job["id"]])
+    return shop.answer(shop.jobs[job["id"]])
 
 
 tasks = set()
@@ -172,24 +191,33 @@ def rpc(name, a):
         return 200, {"shopId": s.id, "guestCredential": s.key, "endsAt": now_iso(7200)}
     s = shops.get(a.get("guest_credential"))
     if s is None: return 401, {"code": "42501"}
-    if name == "end_guest_session": shops.pop(s.key); return 200, True
+    if a.get("shop_id") != s.id: return 400, {"code": "22000", "message": "every client names its shop"}
+    if name in ("end_guest_session", "end_guest_shop"): shops.pop(s.key); return 200, True
     if name == "add_job":
         v = a["job"]["values"]
-        if a["job"]["kind"] == "add" and (not all(v.get(k, "").strip() for k in NEEDED) or "code" in v): return 400, {"code": "22000"}
+        adds = a["job"]["kind"] == "add"
+        if adds and (v.keys() != FIELDS.keys() - {PICKED} - FIXED.keys() or not all(v[k].strip() for k in NEEDED)): return 400, {"code": "22000"}
         s.devices.append(a["job"]["deviceId"])
-        return 200, take(s, a["job"])
-    if name == "read_job": return (200, s.view(s.jobs[a["job_id"]])) if a["job_id"] in s.jobs else (200, None)
+        return 200, take(s, {**a["job"], "values": {**v, **FIXED}} if adds else a["job"])
+    if name == "read_job": return (200, s.answer(s.jobs[a["job_id"]])) if a["job_id"] in s.jobs else (200, None)
+    if name == "find_records" and control["find"] != "good": return 422, {"code": "PT422", "details": control["find"], "message": "no"}
     if name == "find_records": return 200, [r for r in s.rows.values() if r["key"] == a["query"] or a["query"].upper() in " ".join(r["values"].values())]
     if name == "keep_mine":
         old = s.jobs[a["job_id"]]
         return 200, take(s, {"id": a["request_id"], "kind": "edit", "values": old["values"], "editsRow": {"key": old["editsRow"]["key"], "rowVersion": a["row_version"], "seenHash": a["seen_hash"]}})
     if name == "preview_undo":
         j = s.jobs[a["target_job_id"]]
+        no = "only_an_add" if j["kind"] != "add" else "not_saved" if j["state"] != "saved" else "book_moved" if a["expected_head"] != s.head else control["undo"] if control["undo"] not in ("soon", "never") else None
+        if no: return 409, {"code": "PT409", "details": no, "message": "no"}
+        if control["undo"] == "never" or not s.made.get(j["id"]):
+            s.made.setdefault(j["id"], False)
+            return 200, None
         values = j["values"]
         p = dict(previewId=str(uuid.uuid4()), targetJobId=j["id"], expectedHead=s.head, laterJobs=0, endsAt=now_iso(300), gone=[dict(
-            file="CVBCLIEN.DBF", rowNumber=int(j["row"]), key=j["row"], before=None, after=values, beforeBytes=None, afterBytes={k: v.encode("cp860", "replace").hex() for k, v in values.items()})])
+            file="CVBCLIEN.DBF", rowNumber=int(j["row"]), key=j["row"], before={**values, "code": j["row"]}, after=None, beforeBytes=None, afterBytes=None)])
         s.previews[p["previewId"]] = j["id"]
         return 200, p
+    if name == "request_undo" and control["wish"] == "refuse": return 409, {"code": "P0001"}
     if name == "request_undo": return 200, take(s, {"id": a["request_id"], "kind": "undo", "targetJobId": s.previews[a["preview_id"]]})
     return 404, {"code": "PGRST202"}
 
@@ -197,12 +225,13 @@ def rpc(name, a):
 def door(s):
     kind = control["door"]
     if s is None or kind == "ended": return 401, {}
+    if kind == "refused": return 403, {}
     if kind == "old_app": return 426, {"source": "old_app"}
     if kind in ("practice", "off"): return 503, {"source": "practice", "reason": "full" if kind == "practice" else "off"}
     if kind == "starting": return 202, {"source": "starting", "retryAfterSeconds": 2, "waitingFor": "machine"}
     lines[s.id] = s
     # The contract allows only an encrypted address. The debug build of the app opens this one without encryption, and only to this computer.
-    return 200, {"source": "aws", "url": f"wss://{HOST}:{PORT}/live/{s.id}", "token": "test", "port": 8080, "endsAt": now_iso(3600), "sees": "everything"}
+    return 200, {"source": "aws", "url": f"wss://{HOST}:{PORT}/live/{s.id}", "token": "test", "port": 8080, "endsAt": now_iso(3600), "sees": control["sees"]}
 
 
 async def live(reader, writer, shop, headers):
@@ -248,6 +277,10 @@ async def client(reader, writer):
             if path == "/test":
                 if method == "POST": control.update({**(START if data.get("reset") else {}), **{k: v for k, v in data.items() if k in START}})
                 if data.get("reset"): asked.clear()
+                if data.get("head"):  # somebody else's entry gets into the book
+                    for s in shops.values():
+                        s.head += 1
+                        s.tell(t="record", op="delete", rev=s.head, formId="customer", key="1", rowVersion=2)
                 if data.get("cut"):  # every open line breaks
                     for s in shops.values():
                         for w in s.sockets: w.close()
@@ -257,11 +290,17 @@ async def client(reader, writer):
                 asked.append(path)
                 if control["net"] == "down": return
                 if path == "/door": status, answer = door(next((s for s in shops.values() if s.id == data["shopId"] and s.key == data.get("guestCredential")), None))
-                elif path == "/wake": status, answer = 200, {"state": "on"}
+                elif path == "/wake":
+                    status, answer = 200, {"state": "on"}
+                    for s in shops.values():
+                        if s.id == data["shopId"]: s.made = {k: True for k in s.made}
                 elif control["net"] == "refuse" and path.endswith("_job") and "job" in data: status, answer = 400, {"code": "23514"}
-                elif path.startswith("/rest/rpc/"): status, answer = rpc(path[10:], data)
+                elif path.startswith("/rest/rpc/"):
+                    while control["wish"] == "held" and path.endswith("/request_undo"): await asyncio.sleep(0.05)
+                    status, answer = rpc(path[10:], data)
                 else: status, answer = 404, {}
                 if control["net"] == "slow": await asyncio.sleep(control["slow"])
+                if control["wish"] == "lost" and path.endswith("/request_undo"): return
                 if control["net"] == "unclear" and path.endswith("/add_job"): return
             text = json.dumps(answer).encode()
             if control["net"] == "garbled" and path.endswith("/add_job"): text = text[:20]

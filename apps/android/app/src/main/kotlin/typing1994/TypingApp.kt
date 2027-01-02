@@ -9,11 +9,13 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.LocaleList
+import android.os.SystemClock
 import android.util.Log
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import typing1994.logic.Addresses
 import typing1994.logic.CUSTOMER
@@ -34,12 +36,12 @@ class TypingApp : Application() {
 }
 val Context.parts: Parts get() = (applicationContext as TypingApp).let { it.instead ?: it.parts }
 
-class Parts(private val context: Context, addresses: Addresses?, dbName: String = "line.db", safe: Safe = KeystoreSafe(), val site: Site? = null, net: ((CoroutineScope) -> Pair<Http, Wires>)? = null) {
+class Parts(private val context: Context, addresses: Addresses?, dbName: String = Db.FILE, safe: Safe = KeystoreSafe(), val site: Site? = null, net: ((CoroutineScope) -> Pair<Http, Wires>)? = null) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val connected = addresses != null
     val program = SCCV
     val form = CUSTOMER
-    val db = Db(context, dbName)
+    val db = Db(context.also(Db::forgetOlder), dbName)
     val letters by lazy { OldLetters(context.assets.open("letters.json").bufferedReader().readText()) }
     /** The pictures of the old letters in three sizes, 8, 12 and 16 dots wide. */
     val dots by lazy { listOf(8, 12, 16).map { Dots.read(context, "spleen-${it}x${2 * it}.png", it, 2 * it, letters.across) } }
@@ -54,10 +56,12 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
 
     private val road = net?.invoke(scope) ?: Net(scope).let { it to it }
     val line = Line(
-        addresses, Session(db, safe, System::currentTimeMillis, db::store, ::newId), form, program, scope, road.first, road.second, System::currentTimeMillis, ::newId,
+        addresses, Session(db, safe, System::currentTimeMillis, db::store, ::newId, form), form, program, scope, road.first, road.second, System::currentTimeMillis, ::newId,
         seen = { open || following }, letters = letters,
         // The name of the mistake is enough. Its message could hold words of the shop.
         onError = { Log.w("typing1994", it.javaClass.simpleName) },
+        // Nobody can turn this clock, and it counts on while the phone sleeps.
+        steady = SystemClock::elapsedRealtime,
     )
     val phone = PhoneModel(line, form, program, scope, onSent = ::sent)
 
@@ -77,6 +81,10 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
             override fun onAvailable(at: Network) { scope.launch { line.setOnline(true) } }
             override fun onLost(at: Network) { scope.launch { line.setOnline(false) } }
         })
+    }
+
+    init {
+        scope.launch { line.news.distinctUntilChanged { a, b -> a.mine == b.mine && a.entries == b.entries && a.mayShow == b.mayShow && a.link == b.link }.collect { LiveUpdate.renew(context, this@Parts, it) } }
     }
 
     /** Called after a tap on Save. */

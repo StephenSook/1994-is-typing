@@ -1,7 +1,6 @@
 package typing1994
 
 import android.app.Application
-import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -12,11 +11,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import typing1994.logic.Added
-import typing1994.logic.Failed
-import typing1994.logic.Kept
-import typing1994.logic.NoRoom
-import typing1994.logic.Step
+import typing1994.contract.*
+import typing1994.logic.*
+
+private const val ONE = "11111111-2222-4333-8444-555555555555"
 
 /** The real SQLite file, on the oldest and on a new Android. The rules are the ones that LineTest and OutboxTest ask of a store. */
 @RunWith(RobolectricTestRunner::class)
@@ -39,6 +37,20 @@ class DbTest {
         a.done(1)
         assertEquals(Kept(2, "two", Step.New), a.first())
         assertEquals(1, a.count())
+    }
+
+    @Test fun `a phone that cannot write still shows what it kept`() {
+        a.add("1", "d1", "one"); db.set("mine", "two")
+        db.close()
+        val file = context.getDatabasePath("t.db")
+        assertTrue(file.setWritable(false) && file.parentFile!!.setWritable(false))
+        try {
+            db = Db(context, "t.db")
+            assertEquals("one", a.first()!!.body)
+            assertEquals("two", db.get("mine"))
+            assertFalse("the control: nothing new is kept", db.set("mine", "three"))
+            assertEquals("two", db.get("mine"))
+        } finally { file.parentFile!!.setWritable(true); file.setWritable(true) }
     }
 
     @Test fun `a number keeps its words for ever`() {
@@ -124,21 +136,49 @@ class DbTest {
         assertEquals(null to "2", a.first()?.body to db.get("x"))
     }
 
-    @Test fun `the file of the first app is taken over with everything in it`() {
-        db.close()
-        context.deleteDatabase("t.db")
-        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("t.db").also { it.parentFile!!.mkdirs() }, null).use { old ->
-            old.execSQL("CREATE TABLE kept (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
-            old.execSQL("CREATE TABLE line (n INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, checking INTEGER NOT NULL DEFAULT 0)")
-            old.execSQL("CREATE TABLE used (shop TEXT NOT NULL, id TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (shop, id))")
-            old.execSQL("CREATE TABLE failed (n INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, body TEXT NOT NULL, reason TEXT NOT NULL)")
-            old.execSQL("INSERT INTO line (shop, id, body, checking) VALUES ('shop-a', '1', 'one', 2)")
-            old.execSQL("INSERT INTO failed (shop, body, reason) VALUES ('shop-a', '{\"id\":\"2\"}', '23514'), ('shop-a', 'broken', 'Invalid job')")
-            old.version = 1
+    /** Nobody has an app with the older files. So they go whole, by their own names, and nothing else goes with them. */
+    @Test fun `a file of another version goes whole before anything is read`() {
+        db.set("x", "1")
+        val older = listOf("line.db", "line.db-journal", "line.db-wal", "line.db-shm", "line.db.shows", "line-2.db", "line-2.db-journal", "line-2.db.shows").map(context::getDatabasePath)
+        val others = listOf("line.db.txt", "another.db").map(context::getDatabasePath)
+        for (file in older + others) file.writeText("OLD WORDS")
+        Db.forgetOlder(context)
+        assertEquals(emptyList<File>(), older.filter { it.exists() })
+        assertEquals(others, others.filter { it.exists() })
+        for (file in others) file.delete()
+        assertFalse(onDisk("OLD WORDS"))
+        assertEquals("1", db.get("x"))
+    }
+
+    /** The disk fails at any write of a step, and the steps after it go on. Nothing that came out of a book is ever written, so nothing of it can stay. */
+    @Test fun `no way to the disk takes anything of a book along`() {
+        val key = object : Safe { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed; override fun forget() = Unit }
+        val record = RecordRow(8, "customer", "23", 1, "0".repeat(64), mapOf("address" to "HIDDEN STREET"), "0".repeat(64))
+        var failed = 0
+        for (way in listOf("keep", "remember", "hold", "facts")) for (n in 0 until 12) {
+            db.close(); context.deleteDatabase("t.db")
+            db = Db(context, "t.db")
+            fun session() = Session(db, key, { 1_000L }, db::store, { ONE }, CUSTOMER)
+            session().enter(GuestShop("5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "only-for-this-test", java.time.Instant.ofEpochMilli(90_000_000).toString()))
+            val entry = Mine(ONE, JobKind.Edit, CUSTOMER.id, CUSTOMER.version, mapOf("name" to "ANN"), mapOf("name" to "ANN"), shopId = session().last()!!.shopId, record = record)
+            fun step() = when (way) {
+                "keep" -> session().keep(entry)
+                "remember" -> session().remember(entry)
+                "hold" -> check(session().hold(Held(DraftEntry(mapOf("name" to "ANN", "address" to "HIDDEN STREET"), record, shopId = entry.shopId)))) { "no room" }
+                else -> { session().remember(entry); session().keep(ONE, Facts(3, JobState.Refused, 1_000L)) }
+            }
+            var left = n
+            db.fails = { left-- == 0 }
+            if (runCatching(::step).isFailure) failed++
+            db.fails = { false }
+            val again = runCatching(::step).isSuccess
+            restart()
+            assertTrue("the next step goes on, $way $n", again)
+            if (way == "hold") assertEquals("the person's own words, $n", mapOf("name" to "ANN"), session().held()?.draft?.values)
+            else assertEquals("the person's own words, $way $n", listOf(mapOf("name" to "ANN")), session().mine().map { it.values })
+            assertFalse("$way $n", onDisk("HIDDEN"))
         }
-        db = Db(context, "t.db")
-        assertEquals(mapOf("1" to Step.Sent), a.steps())
-        assertEquals(listOf("2", null), a.failed().map { it.id })
+        assertTrue("the control: $failed", failed >= 4)
     }
 
     @Test fun `small things are written over and taken away`() {

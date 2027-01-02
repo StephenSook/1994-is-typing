@@ -20,18 +20,24 @@ interface Props extends Pick<OldScreenProps, 'glass' | 'zoom' | 'follow'> {
 export function OldComputer({ state, tiny, onView, ...look }: Props) {
   const { t } = useWords();
   const { now, machine, form, silentFor, act } = state;
+  const why = whyNone(state, t);
   const seconds = useClock(machine === 'starting' ? now.askedAt : undefined);
   const offer = useOffer(state);
   const offered = !tiny && offer;
   const silent = machine === 'on' ? silentFor : undefined;
   return (
     <OldGlass
-      {...look} label={t(practising(now) ? 'practiceCopy' : 'windowProgram')} lang={form.oldLanguage} picture={now.page?.screen} box={machine === 'on' ? state.box : undefined} dark={machine === 'off'} canCopy onView={onView}
+      {...look} label={t(practising(now) ? 'practiceCopy' : 'windowProgram')} lang={form.oldLanguage} picture={now.sees ? now.page?.screen : undefined} box={machine === 'on' ? state.box : undefined} dark={machine === 'off'} canCopy onView={onView}
+      // The phone says what becomes of an entry. The old screen speaks only to the person who has its keyboard.
+      quiet={!(now.page?.keyboard?.holder === 'person' && now.page.keyboard.mine)}
       silentFor={silent} silentWords={silent === undefined ? undefined : t('silent', { count: Math.floor(silent / 1000) })}
     >
-      {offered ? <PracticeOffer why={whyNone(state, t)} problem={now.practice === 'starting' || now.practice === 'open' ? undefined : now.practice} onStart={act.practise!} />
+      {offered ? <PracticeOffer why={why} problem={now.practice === 'starting' || now.practice === 'open' ? undefined : now.practice} onStart={act.practise!} />
         : machine === 'starting' ? <WakeCard now={now} seconds={seconds} />
-          : machine === 'none' ? <p className="old-none" role="status">{whyNone(state, t)}</p> : undefined}
+          // It works, and this person may not see its screen.
+          : machine === 'on' && !now.sees ? <p className="old-none" role="status">{t('stepMachine')}</p>
+          : machine === 'checking' ? <p className="old-none" role="status">{t('refreshing')}</p>
+          : machine === 'none' && why ? <p className="old-none" role="status">{why}</p> : undefined}
     </OldGlass>
   );
 }

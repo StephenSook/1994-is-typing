@@ -8,7 +8,7 @@ import './offer.css';
 
 export interface PracticeOfferProps {
   /** Why there is no computer in the cloud. */
-  why: string;
+  why?: string;
   /** Why the copy did not start, after a tap. */
   problem?: NotStarted;
   /** `newBook` throws the damaged one away. */
@@ -25,7 +25,7 @@ export function PracticeOffer({ why, problem, onStart }: PracticeOfferProps) {
   const newBook = problem === 'damaged' || problem === 'full';
   return (
     <div className="offer">
-      <h2>{why}</h2>
+      {why && <h2>{why}</h2>}
       <p role="status">{problem ? [t(WORDS[problem]), newBook ? t('newBookHint') : ''].filter(Boolean).join(' ') : t('practiceOffer')}</p>
       {newBook
         ? <Careful what={problem} className="offer-start" onAnswer={(e) => { e.stopPropagation(); onStart(true); }}>{t('buttonNewBook')}</Careful>

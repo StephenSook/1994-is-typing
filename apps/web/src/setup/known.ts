@@ -2,9 +2,10 @@
 
 /** `files`: the name of each file that a shop has, in capitals, and its hash. `start`: the one that starts the program. */
 export interface Known { name: string; start: string; files: ReadonlyMap<string, string> }
+/** `lacks`: files of ours that are not here. `changed`: those that are, and are not the same. Only a folder that was read whole can tell. */
 export interface Compared { name: string; lacks: string[]; changed: string[] }
 
-interface Near { path: string; bytes: Uint8Array }
+export interface Near { path: string; bytes: Uint8Array }
 /** Only the file that starts a program tells which one it is. A data file can be empty, and every empty file has the same hash. */
 export async function which(bytes: Uint8Array, known: readonly Known[]): Promise<Known | undefined> {
   const mine = await sha(bytes);

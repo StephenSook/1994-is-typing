@@ -13,7 +13,7 @@ try {
   page.on('pageerror', (error) => wrong.push(error.message));
   page.on('console', (line) => { if (line.type() === 'error') wrong.push(line.text()); });
 
-  const answer = page.locator('.ph-foot').getByRole('status');
+  const answer = page.locator('.answer-say');
   const first = await page.goto(address + '/');
   expect(first?.status(), 'the first page').toBe(200);
   const start = Date.now();

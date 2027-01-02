@@ -10,8 +10,10 @@ final class ContractServer: @unchecked Sendable {
 
   private let queue = DispatchQueue(label: "contract"), listener: NWListener
   private var live: [ObjectIdentifier: NWConnection] = [:], seq = 0, frame = 0
-  private var _jobs: [Object] = [], _calls: [(path: String, body: Object)] = []
+  private var _jobs: [Object] = [], _calls: [(path: String, body: Object)] = [], _lost: [(path: String, body: Object)] = [], _extra: Object?, _hides = false
   private var _door = "aws", _down = false, _records: [Object] = []
+  /// The preview of an undo: it was asked for, a machine made it, no machine makes it, or the shop says this word.
+  private var _asked = false, _made = false, _slow = false, _undo: String?, _late: TimeInterval = 0
   private var cells = [UInt8](repeating: 32, count: 2000), colours = [UInt8](repeating: 0x07, count: 2000), cursor = [9, 22]
   private(set) var port: UInt16 = 0
   var url: String { "http://127.0.0.1:\(port)" }
@@ -40,8 +42,20 @@ final class ContractServer: @unchecked Sendable {
   var door: String { get { queue.sync { _door } } set { queue.sync { _door = newValue } } }
   /// Answers nothing, as when there is no way to the server.
   var down: Bool { get { queue.sync { _down } } set { queue.sync { _down = newValue; if newValue { for one in live.values { one.cancel() }; live = [:] } } } }
+  /// Every answer of the database and the door comes so many seconds late.
+  var late: TimeInterval { get { queue.sync { _late } } set { queue.sync { _late = newValue } } }
   var calls: [(path: String, body: Object)] { queue.sync { _calls } }
+  /// What came while the server was down. Nobody answered it.
+  var lost: [(path: String, body: Object)] { queue.sync { _lost } }
+  /// A box that stands in every receipt as it is here: one that the machine filled by itself, or another answer about one that was sent.
+  var extra: Object? { get { queue.sync { _extra } } set { queue.sync { _extra = newValue } } }
+  /// The receipt says that it leaves out a box that this role may not see.
+  var hides: Bool { get { queue.sync { _hides } } set { queue.sync { _hides = newValue } } }
   var jobs: [Object] { queue.sync { _jobs } }
+  /// No machine makes the preview of an undo.
+  var slowUndo: Bool { get { queue.sync { _slow } } set { queue.sync { _slow = newValue } } }
+  /// The word with which the shop says no to an undo.
+  var noUndo: String? { get { queue.sync { _undo } } set { queue.sync { _undo = newValue } } }
   var records: [Object] { get { queue.sync { _records } } set { queue.sync { _records = newValue } } }
 
   func job(_ state: String, at i: Int = -1, version: Int, position: Int? = nil, reason: String? = nil) {
@@ -114,18 +128,37 @@ final class ContractServer: @unchecked Sendable {
 
   private var head: Int { _jobs.contains { $0["state"] as? String == "saved" } ? 42 : 41 }
   private static func shown(_ job: Object) -> Object { job.filter { ["id", "kind", "state", "stateVersion", "queuePosition", "reason", "receipt"].contains($0.key) } }
+  /// How every function gives back a job: with the shop that it belongs to.
+  private func told(_ job: Object) -> Object { Self.shown(job).merging(["shopId": shop, "rightsVersion": 1]) { $1 } }
+  private var shop: String { _calls.contains { $0.path == "join_guest_shop" } ? Self.other : Self.guest }
+  /// The record that an entry wrote. The program picks the number of a new customer, and it stands on the old screen.
+  private static func key(_ job: Object) -> String { (job["editsRow"] as? Object)?["key"] as? String ?? picked }
+  private static let picked = "901"
   private func receipt(_ job: Object) -> Object {
-    let values = job["values"] as? [String: String] ?? [:], adds = job["kind"] as? String == "add"
-    let fields = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } } + (values["group"].map { [["key": "group", "asked": $0, "shown": $0, "found": $0]] } ?? [])
-    return ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "rowsBefore": 22, "rowsAfter": adds ? 23 : 22, "ms": 7420, "fields": fields, "hidden": false, "place": "cloud"]
+    let values = job["values"] as? [String: String] ?? [:], kind = job["kind"] as? String, key = Self.key(job)
+    var out: Object = ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "ms": 7420, "hidden": [String](), "place": "cloud"]
+    if kind == "undo" {
+      let target = _jobs.first { $0["id"] as? String == job["targetJobId"] as? String } ?? [:]
+      return out.merging(["targetJobId": job["targetJobId"]!, "goneRowKey": Self.key(target), "laterJobsSame": true, "rowsBefore": 23, "rowsAfter": 22, "fields": [Object]()]) { $1 }
+    }
+    // Every box of the request, also an empty one. And the number that the program picked, which nobody asked for.
+    var fields: [Object] = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } }
+    if let group = values["group"] { fields.append(["key": "group", "asked": group, "shown": group, "found": group]) }
+    if kind == "add" { fields.insert(["key": "code", "shown": key, "found": key], at: 0) }
+    if let extra = _extra { fields = fields.filter { $0["key"] as? String != extra["key"] as? String } + [extra] }
+    if _hides {
+      out["hidden"] = ["address"]
+      fields.removeAll { $0["key"] as? String == "address" }
+    }
+    (out["changedRowKey"], out["rowsBefore"], out["rowsAfter"], out["fields"]) = (key, 22, kind == "add" ? 23 : 22, fields)
+    return out
   }
   private func snapshot() {
-    send(["t": "snapshot", "headRev": head, "eventNo": 100 + seq, "power": "on", "paused": false, "jobs": _jobs.map(Self.shown)])
+    send(["t": "snapshot", "headRev": head, "eventNo": 100 + seq, "rightsVersion": 1, "power": "on", "paused": false, "jobs": _jobs.map(Self.shown)])
     screen()
   }
   private func send(_ event: Object) {
     seq += 1
-    let shop = _calls.contains { $0.path == "join_guest_shop" } ? Self.other : Self.guest
     guard let text = try? JSONSerialization.data(withJSONObject: event.merging(["shopId": shop, "fence": 7, "seq": seq]) { $1 }) else { return }
     var data = Data([0x81])
     if text.count < 126 { data.append(UInt8(text.count)) } else { data.append(contentsOf: [126, UInt8(text.count >> 8), UInt8(text.count & 255)]) }
@@ -164,7 +197,7 @@ final class ContractServer: @unchecked Sendable {
       var headers: [String: String] = [:]
       for line in lines.dropFirst() { let p = line.split(separator: ":", maxSplits: 1); headers[p[0].lowercased()] = p.last!.trimmingCharacters(in: .whitespaces) }
       let body = all[end.upperBound...]
-      if self._down { return connection.cancel() }
+      if self._down, headers["upgrade"] != nil { return connection.cancel() }
       if headers["upgrade"]?.lowercased() == "websocket" {
         let key = headers["sec-websocket-key"]! + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         let accept = Data(Insecure.SHA1.hash(data: Data(key.utf8))).base64EncodedString()
@@ -176,10 +209,16 @@ final class ContractServer: @unchecked Sendable {
       guard body.count >= Int(headers["content-length"] ?? "0") ?? 0 else { return self.read(connection, all) }
       let path = String(lines[0].split(separator: " ")[1].split(separator: "/").last ?? "")
       let said = (try? JSONSerialization.jsonObject(with: Data(body))) as? Object ?? [:]
+      if self._down {
+        self._lost.append((path, said))
+        return connection.cancel()
+      }
       self._calls.append((path, said))
       let (status, answer) = self.answer(path, said)
       let out = (try? JSONSerialization.data(withJSONObject: answer, options: .fragmentsAllowed)) ?? Data()
-      connection.send(content: Data("HTTP/1.1 \(status) X\r\nContent-Type: application/json\r\nContent-Length: \(out.count)\r\nConnection: close\r\n\r\n".utf8) + out, completion: .contentProcessed { _ in connection.cancel() })
+      self.queue.asyncAfter(deadline: .now() + self._late) {
+        connection.send(content: Data("HTTP/1.1 \(status) X\r\nContent-Type: application/json\r\nContent-Length: \(out.count)\r\nConnection: close\r\n\r\n".utf8) + out, completion: .contentProcessed { _ in connection.cancel() })
+      }
     }
   }
   private func answer(_ path: String, _ said: Object) -> (Int, Any) {
@@ -191,24 +230,36 @@ final class ContractServer: @unchecked Sendable {
       if _door == "starting" { return (202, ["source": "starting", "waitingFor": "machine", "retryAfterSeconds": 1]) }
       if _door == "busy" { return (503, ["source": "practice", "reason": "full"]) }
       return (200, ["source": "aws", "url": "wss://machine.example.com/live", "token": "test", "port": 8080, "endsAt": later, "sees": "everything"])
-    case "wake": return (200, ["state": "starting"])
+    case "wake":
+      if _asked, !_slow { _made = true }
+      return (200, ["state": "starting"])
     case "add_job":
       guard let job = said["job"] as? Object, let id = job["id"] as? String else { return (400, ["code": "BAD"]) }
-      if let known = _jobs.first(where: { $0["id"] as? String == id }) { return (200, Self.shown(known)) }
-      _jobs.append(["id": id, "kind": job["kind"]!, "state": "waiting", "stateVersion": 1, "queuePosition": _jobs.count { $0["state"] as? String == "waiting" }, "values": job["values"]!])
-      return (200, Self.shown(_jobs.last!))
-    case "read_job": return (200, _jobs.first { $0["id"] as? String == said["job_id"] as? String }.map(Self.shown) ?? NSNull())
+      if let known = _jobs.first(where: { $0["id"] as? String == id }) { return (200, told(known)) }
+      // The database fills in the box that stays the same in every new record. A phone that sends it, or the picked number, is refused.
+      var values = job["values"] as? [String: String] ?? [:]
+      if job["kind"] as? String == "add" {
+        guard values["group"] == nil, values["code"] == nil else { return (400, ["code": "22000"]) }
+        values["group"] = "N"
+      }
+      _jobs.append(["id": id, "kind": job["kind"]!, "state": "waiting", "stateVersion": 1, "queuePosition": _jobs.count { $0["state"] as? String == "waiting" }, "values": values, "editsRow": job["editsRow"] ?? NSNull()])
+      return (200, told(_jobs.last!))
+    case "read_job": return (200, _jobs.first { $0["id"] as? String == said["job_id"] as? String }.map(told) ?? NSNull())
     case "find_records":
       let query = (said["query"] as? String ?? "").lowercased()
       return (200, _records.filter { row in ((row["values"] as? [String: String])?.values.contains { $0.lowercased().contains(query) } ?? false) || row["key"] as? String == query })
     case "preview_undo":
-      let values = _jobs.first { $0["id"] as? String == said["target_job_id"] as? String }?["values"] as? [String: String] ?? [:]
+      // As the real one: the first answer is always null, and the machine makes the preview after the bell was rung.
+      if let word = _undo { return (409, ["code": "PT409", "details": word]) }
+      if !_made { _asked = true; return (200, NSNull()) }
+      let target = _jobs.first { $0["id"] as? String == said["target_job_id"] as? String } ?? [:], values = target["values"] as? [String: String] ?? [:]
       return (200, ["previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11", "targetJobId": said["target_job_id"]!, "expectedHead": said["expected_head"]!, "laterJobs": 0, "endsAt": later,
-                    "gone": [["file": "CVBCLIEN.DBF", "rowNumber": 23, "key": "23", "before": NSNull(), "after": values, "beforeBytes": NSNull(), "afterBytes": values.mapValues { $0.utf8.map { String(format: "%02x", $0) }.joined() }]]])
-    case "request_undo":
-      _jobs.append(["id": said["request_id"]!, "kind": "undo", "state": "waiting", "stateVersion": 1, "queuePosition": 0])
-      return (200, Self.shown(_jobs.last!))
-    case "end_guest_session": return (200, NSNull())
+                    "gone": [["file": "CVBCLIEN.DBF", "rowNumber": 23, "key": Self.key(target), "before": values.merging(["code": Self.key(target)]) { $1 }, "after": NSNull(), "beforeBytes": NSNull(), "afterBytes": NSNull()]]])
+    case "request_undo", "keep_mine":
+      let target = _calls.last { $0.path == "preview_undo" }?.body["target_job_id"]
+      _jobs.append(["id": said["request_id"]!, "kind": path == "keep_mine" ? "edit" : "undo", "targetJobId": target ?? NSNull(), "state": "waiting", "stateVersion": 1, "queuePosition": 0])
+      return (200, told(_jobs.last!))
+    case "end_guest_shop", "end_guest_session": return (200, NSNull())
     default: return (404, ["code": "NO_FUNCTION"])
     }
   }

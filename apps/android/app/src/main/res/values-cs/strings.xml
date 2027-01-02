@@ -34,6 +34,7 @@
     <string name="cameraOff">Tato aplikace nesmí používat fotoaparát.</string>
     <string name="capitals">Program %1$s mění malá písmena bez diakritiky na velká.</string>
     <string name="century">Ověřte celý rok.</string>
+    <string name="checkArrived">Ověřujeme, zda to dorazilo</string>
     <string name="checkFile">Shoda v souboru (%1$s/%2$s)</string>
     <string name="checkRows">Počet řádků souhlasí</string>
     <string name="checkScreen">Shoda na obrazovce (%1$s/%2$s)</string>
@@ -70,7 +71,9 @@
     <string name="fieldTax">Daňové číslo</string>
     <string name="find">Najít záznam</string>
     <string name="findLabel">Jméno nebo číslo</string>
+    <string name="findLarge">Tento záznam je příliš velký, nelze ho tu zobrazit.</string>
     <string name="findNone">Nic nenalezeno.</string>
+    <string name="findWide">Odpovídá příliš mnoho záznamů. Napište více písmen jména.</string>
     <string name="formCustomer">Nový zákazník</string>
     <string name="found">V souboru</string>
     <string name="full">Všechny počítače jsou obsazené.</string>
@@ -79,6 +82,7 @@
     <string name="goesRefused">Odmítnuto obchodem: %1$s. Budou smazány.</string>
     <string name="goesUnknown">Odesláno, ale bez odpovědi: %1$s. Tento telefon je zapomene.</string>
     <string name="hidden">Na obrazovce skryto (%1$s)</string>
+    <string name="howKnow">Jak to víte?</string>
     <string name="idle">Připraveno</string>
     <string name="ifLost">Když se telefon ztratí, ztratí se i toto.</string>
     <string name="join">Připojit se k jinému obchodu</string>
@@ -89,8 +93,6 @@
     <string name="joinNew">Nové záznamy půjdou odteď do druhého obchodu.</string>
     <string name="joinedShop">Obchod %1$s, na pozvánku</string>
     <string name="keepDraft">Ponechat, co píšu</string>
-    <string name="keyboardLost">Spojení se přerušilo. Nejdřív se podívejte na starou obrazovku.</string>
-    <string name="keyboardNo">Tento telefon nemůže sloužit jako klávesnice.</string>
     <string name="keyboard_taken">Klávesnice obsazena</string>
     <string name="language">Jazyk</string>
     <string name="lastJobs">Moje poslední záznamy</string>
@@ -107,7 +109,9 @@
     <string name="moment">Chvilku to potrvá.</string>
     <string name="next">Jste další na řadě.</string>
     <string name="no">Ne</string>
+    <string name="noAnswer">Starý počítač neodpovídá.</string>
     <string name="noChange">Zatím nic nezměněno.</string>
+    <string name="noDetails">Podrobnosti už tady nelze zobrazit.</string>
     <string name="notConnected">Starý počítač ještě není připojen.</string>
     <string name="noted">Bereme na vědomí.</string>
     <string name="nothing">Není co psát.</string>
@@ -132,12 +136,12 @@
     <string name="read_back">Přečteno z obrazovky</string>
     <string name="receipt">Potvrzení</string>
     <string name="refreshing">Opětovná kontrola</string>
-    <string name="refused">Starý program záznam odmítl (⁨The old program said no⁩)</string>
+    <string name="refused">Starý program záznam odmítl ⁨(The old program said no)⁩</string>
     <string name="required">Vyplňte pole %1$s.</string>
     <string name="restore">Kopie obnovena.</string>
     <string name="reviewPaste">Ověřte každé pole.</string>
     <string name="safe">Váš záznam je v bezpečí.</string>
-    <string name="saved">Uloženo (⁨Saved⁩)</string>
+    <string name="saved">Uloženo ⁨(Saved)⁩</string>
     <string name="scan">Načíst kód</string>
     <string name="scanInvitation">Tohle je pozvánka, ne hodnota pro toto pole.</string>
     <string name="scanNoInvitation">Tohle není pozvánka.</string>
@@ -146,7 +150,6 @@
     <string name="scanWrong">Toto číslo karoserie nesedí. Načtěte ho znovu.</string>
     <string name="sendLater">Po připojení se odešle automaticky.</string>
     <string name="sent">Telefon odeslal</string>
-    <string name="sentNoAnswer">Odesláno, zatím bez odpovědi</string>
     <string name="setAsideHint">Přestali jsme to zkoušet. Pokračuje další záznam.</string>
     <string name="set_aside">Odloženo</string>
     <string name="settings">Nastavení</string>
@@ -165,15 +168,17 @@
     </plurals>
     <string name="undo">Zápis vrácen zpět.</string>
     <string name="undoAsk">Vrátit tento záznam zpět?</string>
+    <string name="undoCannot">Tento záznam nelze vrátit zpět.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s novější záznam se napíše znovu.</item>
         <item quantity="few">%1$s novější záznamy se napíšou znovu.</item>
         <item quantity="many">%1$s novějšího záznamu se napíše znovu.</item>
         <item quantity="other">%1$s novějších záznamů se napíše znovu.</item>
     </plurals>
+    <string name="undoSlow">Ještě není připraveno. Nic se nezměnilo.</string>
     <string name="undone">Záznam vrácen zpět</string>
     <string name="unsupported">Nepodporovaný formát.</string>
-    <string name="unsure">Nelze potvrdit (⁨Could not tell⁩)</string>
+    <string name="unsure">Nelze potvrdit ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Podívejte se na obrazovku. Je to tam?</string>
     <string name="unused">Nepoužitý text</string>
     <string name="waiting">Ve frontě</string>
@@ -184,4 +189,5 @@
     <string name="writeNow">Už můžete psát.</string>
     <string name="wrote">Program %1$s napsal</string>
     <string name="yes">Ano</string>
+    <string name="yours">Váš</string>
 </resources>

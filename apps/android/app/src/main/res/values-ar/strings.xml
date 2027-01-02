@@ -36,6 +36,7 @@
     <string name="cameraOff">لا يمكن لهذا التطبيق استخدام الكاميرا.</string>
     <string name="capitals">يحوّل %1$s الحروف العادية إلى حروف كبيرة.</string>
     <string name="century">راجع السنة كاملة.</string>
+    <string name="checkArrived">نتحقق مما إذا كان قد وصل</string>
     <string name="checkFile">تطابق في الملف (%1$s/%2$s)</string>
     <string name="checkRows">عدد الصفوف مطابق</string>
     <string name="checkScreen">تطابق على الشاشة (%1$s/%2$s)</string>
@@ -72,7 +73,9 @@
     <string name="fieldTax">الرقم الضريبي</string>
     <string name="find">ابحث عن سجل</string>
     <string name="findLabel">الاسم أو الرقم</string>
+    <string name="findLarge">هذا السجل أكبر من أن يُعرض هنا.</string>
     <string name="findNone">لم يُعثر على شيء.</string>
+    <string name="findWide">سجلات كثيرة جدًا مطابقة. اكتب مزيدًا من أحرف الاسم.</string>
     <string name="formCustomer">عميل جديد</string>
     <string name="found">يحتوي الملف</string>
     <string name="full">كل الحواسيب مشغولة.</string>
@@ -81,6 +84,7 @@
     <string name="goesRefused">رفضها المتجر: %1$s. ستُحذف.</string>
     <string name="goesUnknown">أُرسلت لكن بلا رد: %1$s. سينساها هذا الهاتف.</string>
     <string name="hidden">مخفي على الشاشة (%1$s)</string>
+    <string name="howKnow">كيف تعرفون ذلك؟</string>
     <string name="idle">جاهز</string>
     <string name="ifLost">إذا ضاع الهاتف ضاع هذا أيضًا.</string>
     <string name="join">الانضمام إلى متجر آخر</string>
@@ -91,8 +95,6 @@
     <string name="joinNew">من الآن تذهب الإدخالات الجديدة إلى المتجر الآخر.</string>
     <string name="joinedShop">المتجر %1$s، بدعوة</string>
     <string name="keepDraft">احتفظ بما أكتبه</string>
-    <string name="keyboardLost">انقطع الاتصال. انظر إلى الشاشة القديمة أولًا.</string>
-    <string name="keyboardNo">لا يمكن لهذا الهاتف أن يعمل كلوحة مفاتيح.</string>
     <string name="keyboard_taken">لوحة المفاتيح مشغولة</string>
     <string name="language">اللغة</string>
     <string name="lastJobs">آخر إدخالاتي</string>
@@ -109,7 +111,9 @@
     <string name="moment">يستغرق هذا لحظة.</string>
     <string name="next">أنت التالي.</string>
     <string name="no">لا</string>
+    <string name="noAnswer">الحاسوب القديم لا يجيب.</string>
     <string name="noChange">لم يتغير شيء بعد.</string>
+    <string name="noDetails">لم يعد بالإمكان عرض تفاصيله هنا.</string>
     <string name="notConnected">الحاسوب القديم غير متصل بعد.</string>
     <string name="noted">تم التدوين.</string>
     <string name="nothing">لا شيء للكتابة.</string>
@@ -136,12 +140,12 @@
     <string name="read_back">تمت القراءة من الشاشة</string>
     <string name="receipt">إيصال</string>
     <string name="refreshing">فحص من جديد</string>
-    <string name="refused">رفض البرنامج القديم الإدخال (⁨The old program said no⁩)</string>
+    <string name="refused">رفض البرنامج القديم الإدخال ⁨(The old program said no)⁩</string>
     <string name="required">يرجى ملء %1$s.</string>
     <string name="restore">تمت استعادة النسخة.</string>
     <string name="reviewPaste">راجع كل خانة.</string>
     <string name="safe">إدخالك في أمان.</string>
-    <string name="saved">تم الحفظ (⁨Saved⁩)</string>
+    <string name="saved">تم الحفظ ⁨(Saved)⁩</string>
     <string name="scan">مسح رمز</string>
     <string name="scanInvitation">هذه دعوة، وليست قيمة لهذه الخانة.</string>
     <string name="scanNoInvitation">هذه ليست دعوة.</string>
@@ -150,7 +154,6 @@
     <string name="scanWrong">رقم الهيكل هذا غير صحيح. امسحه مرة أخرى.</string>
     <string name="sendLater">سيُرسل عند عودة الاتصال.</string>
     <string name="sent">أرسل الهاتف</string>
-    <string name="sentNoAnswer">أُرسل، ولا رد بعد</string>
     <string name="setAsideHint">توقفنا عن المحاولة. الآن دور الإدخال التالي.</string>
     <string name="set_aside">وُضع جانبًا</string>
     <string name="settings">الإعدادات</string>
@@ -171,6 +174,7 @@
     </plurals>
     <string name="undo">تم التراجع عن الإدخال.</string>
     <string name="undoAsk">هل تريد التراجع عن هذا الإدخال؟</string>
+    <string name="undoCannot">لا يمكن التراجع عن هذا الإدخال.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="zero">لا إدخالات أحدث (%1$s).</item>
         <item quantity="one">إدخال أحدث واحد (%1$s) يُكتب من جديد.</item>
@@ -179,9 +183,10 @@
         <item quantity="many">%1$s إدخالًا أحدث يُكتب من جديد.</item>
         <item quantity="other">%1$s إدخال أحدث يُكتب من جديد.</item>
     </plurals>
+    <string name="undoSlow">ليس جاهزًا بعد. لم يتغير شيء.</string>
     <string name="undone">تم التراجع عن الإدخال</string>
     <string name="unsupported">هذه الصيغة غير مدعومة.</string>
-    <string name="unsure">تعذر التأكد (⁨Could not tell⁩)</string>
+    <string name="unsure">تعذر التأكد ⁨(Could not tell)⁩</string>
     <string name="unsureHint">انظر إلى الشاشة من فضلك. هل هو هناك؟</string>
     <string name="unused">نص غير مستخدم</string>
     <string name="waiting">في الانتظار</string>
@@ -192,4 +197,5 @@
     <string name="writeNow">يمكنك الكتابة الآن.</string>
     <string name="wrote">كتب %1$s</string>
     <string name="yes">نعم</string>
+    <string name="yours">لك</string>
 </resources>

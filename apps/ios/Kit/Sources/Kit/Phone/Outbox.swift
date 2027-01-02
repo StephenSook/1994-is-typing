@@ -16,7 +16,11 @@ public enum Outcome: Sendable {
   ]
 
   /// The shop does not know this phone any more. That tells nothing about an entry which went out before.
-  static let shopOver: Set<Int> = [401, 403, 404, 410]
+  static let shopOver: Set<Int> = [401, 410]
+  /// The shop says that this person may not ask for this now. A 404 comes from something in between, and the others say that nobody had time.
+  static func isNo(_ status: Int) -> Bool { !isNoAnswer(status) && !shopOver.contains(status) }
+  /// Nobody had time, or something in between answered.
+  static func isNoAnswer(_ status: Int) -> Bool { !(400..<500).contains(status) || [404, 408, 429].contains(status) }
 
   /// The meaning of an error for one job. `step` = how far the job was before this try.
   public init(_ error: any Error, step: Step) {
@@ -34,8 +38,8 @@ public enum Outcome: Sendable {
 
   private static func permanentReason(_ error: any Error) -> String? {
     guard let error = error as? ServerError else { return nil }
-    // 401: the sign-in ran out. The jobs wait on the phone until the person signs in again.
-    if error.status >= 500 || [0, 401, 408, 429].contains(error.status) { return nil }
+    // 401: the sign-in ran out. The jobs wait on the phone until the person signs in again. The shop has no 404, so that one is from something in between.
+    if error.status >= 500 || [0, 401, 404, 408, 429].contains(error.status) { return nil }
     if let code = error.code, !code.isEmpty { return temporary.contains(code) || code.hasPrefix("08") ? nil : code }
     return error.status >= 400 ? String(error.status) : nil
   }
@@ -43,21 +47,23 @@ public enum Outcome: Sendable {
 
 @MainActor public final class Outbox {
   public typealias Send = @MainActor (CloudJob) async throws -> JobInSnapshot
-  public typealias Read = @MainActor (_ id: String, _ shopId: String) async throws -> JobInSnapshot
+  public typealias Read = @MainActor (_ id: String, _ kind: JobKind) async throws -> JobInSnapshot
 
   public let shopId: String
   private let storage: Storage, send: Send, read: Read, later: Later
-  private let onChange: (Int, JobInSnapshot?) -> Void, onLate: (JobInSnapshot) -> Void, onError: (any Error) -> Void
+  private let onChange: (Int, JobInSnapshot?) -> Void, onError: (any Error) -> Void
   private let life: Int, now: () -> Date
   private var online: Bool, closed = false, more = false
   private var failures = 0
   private var cancel: Cancel?
+  /// Entries whose answer nobody could read, each with the pause before it is asked about again. They hold nobody else up.
+  private var aside: [Int64: Cancel] = [:], unclear: [Int64: Int] = [:]
   private var running: Task<Void, Never>?
 
   public init(_ storage: Storage, shopId: String, life: Int = 0, online: Bool = true, now: @escaping () -> Date = Date.init, later: @escaping Later = Clock.real.later, send: @escaping Send, read: @escaping Read,
-              onChange: @escaping (Int, JobInSnapshot?) -> Void = { _, _ in }, onLate: @escaping (JobInSnapshot) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
+              onChange: @escaping (Int, JobInSnapshot?) -> Void = { _, _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
     (self.life, self.now) = (life, now)
-    (self.storage, self.shopId, self.online, self.later, self.send, self.read, self.onChange, self.onLate, self.onError) = (storage, shopId, online, later, send, read, onChange, onLate, onError)
+    (self.storage, self.shopId, self.online, self.later, self.send, self.read, self.onChange, self.onError) = (storage, shopId, online, later, send, read, onChange, onError)
     if online { Task { await drain() } }
   }
 
@@ -74,6 +80,15 @@ public enum Outcome: Sendable {
     Task { await drain() }
   }
 
+  /// See Storage.sendAgain.
+  func sendAgain(_ job: CloudJob) async throws {
+    try job.check()
+    guard !closed else { throw Misuse.closed }
+    try await storage.sendAgain(job, life: life)
+    if !closed { onChange(try await count(), nil) }
+    Task { await drain() }
+  }
+
   public func setOnline(_ value: Bool) async {
     online = value
     cancel?()
@@ -84,6 +99,8 @@ public enum Outcome: Sendable {
   public func close() {
     closed = true
     cancel?()
+    for stop in aside.values { stop() }
+    aside = [:]
   }
 
   /// Sends what waits. A second call while one runs only makes the first one look again.
@@ -114,11 +131,8 @@ public enum Outcome: Sendable {
       more = false
       guard let first = try await toSend() else { return }
       let outcome = await attempt(first)
-      if closed {
-        // The line was opened again meanwhile. The version still counts, when the entry is still here.
-        if case .answer(let answer) = outcome { onLate(answer) }
-        return
-      }
+      // The line was opened again meanwhile, and that one asks about the entry itself.
+      if closed { return }
       let goOn = try await settle(first, outcome)
       if !goOn {
         retryLater()
@@ -137,7 +151,7 @@ public enum Outcome: Sendable {
 
   /// The first in line. When it may go out, the disk says "sent" before it does: from then on nobody can know whether the shop has it.
   private func toSend() async throws -> Waiting? {
-    guard let first = try await storage.first(shop: shopId), online, !closed else { return nil }
+    guard let first = try await storage.first(shop: shopId, besides: Set(aside.keys)), online, !closed else { return nil }
     guard first.step.maySend else { return first }
     try await storage.mark(first.place, .sent)
     if online, !closed {
@@ -152,8 +166,17 @@ public enum Outcome: Sendable {
     return nil
   }
 
-  /// The wait after the last failure. It grows to a minute.
-  public var pause: TimeInterval { min(60, pow(2, Double(max(0, failures - 1)))) }
+  /// The wait after the last failure.
+  public var pause: TimeInterval { Times.wait(after: failures) }
+
+  /// The shop answered, and nobody can read what it says about this one. It stays an open question, and it never goes out again because of that.
+  private func putAside(_ place: Int64) {
+    unclear[place, default: 0] += 1
+    aside[place] = later(Times.wait(after: unclear[place]!)) { [weak self] in
+      self?.aside[place] = nil
+      await self?.drain()
+    }
+  }
 
   private func attempt(_ waiting: Waiting) async -> Outcome {
     let job: CloudJob
@@ -161,7 +184,7 @@ public enum Outcome: Sendable {
     case .success(let it): job = it
     case .failure(let why): return .failed(why.reason)
     }
-    do { return .answer(try await waiting.step.maySend ? send(job) : read(job.job.id, shopId)) } catch { return Outcome(error, step: waiting.step) }
+    do { return .answer(try await waiting.step.maySend ? send(job) : read(job.job.id, job.job.kind)) } catch { return Outcome(error, step: waiting.step) }
   }
 
   struct Damaged: Error { let reason: String }
@@ -170,17 +193,20 @@ public enum Outcome: Sendable {
     return job.job.shopId == shopId ? .success(job) : .failure(Damaged(reason: "Wrong shop"))
   }
 
-  /// Writes down what a try meant. True = the next job may go. Every way to send ends here, also the one in the background.
-  /// `id` is needed when the body is not at hand.
-  @discardableResult public func settle(_ waiting: Waiting, _ outcome: Outcome, id: String? = nil) async throws -> Bool {
+  /// Writes down what a try meant. True = the next job may go.
+  @discardableResult func settle(_ waiting: Waiting, _ outcome: Outcome) async throws -> Bool {
     switch outcome {
+    case .retry(let error) where waiting.step == .ask && (error is Unclear || error is ContractError || error is DecodingError):
+      if !closed { putAside(waiting.place) }
+      onError(error)
+      return true
     case .retry(let error):
       failures += 1
       onError(error)
       return false
     case .sendAgain:
       // The shop does not know the number. Refused before and still unknown: now the refusal counts.
-      if let reason = try await storage.refusal(waiting.place) { return try await settle(waiting, .failed(reason), id: id) }
+      if let reason = try await storage.refusal(waiting.place) { return try await settle(waiting, .failed(reason)) }
       failures += 1
       try await storage.mark(waiting.place, .again)
       if !closed { onChange(try await count(), nil) }
@@ -194,7 +220,7 @@ public enum Outcome: Sendable {
       if !closed { onChange(try await count(), nil) }
       return true
     case .failed(let reason):
-      let id = id ?? (try? Contract.read(CloudJob.self, from: waiting.body))?.job.id
+      let id = (try? Contract.read(CloudJob.self, from: waiting.body))?.job.id
       try await storage.fail(waiting.place, id: id, reason: reason)
       failures = 0
       if !closed { onChange(try await count(), nil) }
@@ -204,32 +230,6 @@ public enum Outcome: Sendable {
       if !closed { onChange(try await count(), answer) }
     }
     return true
-  }
-
-  /// The request for one try, and its answer. For a send that the system does while the app is away. Both ways ask and read the same.
-  public static func request(_ waiting: Waiting, _ job: CloudJob, _ backend: Backend) throws -> URLRequest {
-    waiting.step.maySend ? try backend.request("add_job", Backend.addArguments(job)) : try backend.request("read_job", ["job_id": .text(job.job.id)])
-  }
-  public nonisolated static func outcome(_ data: Data, _ status: Int, _ failure: (any Error)?, id: String, kind: JobKind, step: Step) -> Outcome {
-    if failure != nil { return Outcome(ServerError(status: 0), step: step) }
-    do { return .answer(try cloudAnswer(try Backend.body(data, status), id: id, kind: step.maySend ? kind : nil)) } catch { return Outcome(error, step: step) }
-  }
-
-  /// The next job for a send while the app is not on the screen. A damaged one is put aside first.
-  /// The system can repeat such a send by itself, so a refusal of it is never the last word.
-  public func next() async throws -> (Waiting, CloudJob)? {
-    while !closed, let first = try await storage.first(shop: shopId) {
-      switch good(first) {
-      case .success(let job):
-        if first.step.maySend {
-          try await storage.mark(first.place, .sent)
-          if !closed { onChange(try await count(), nil) }
-        }
-        return closed ? nil : (Waiting(place: first.place, body: first.body, step: first.step.maySend ? .again : .ask), job)
-      case .failure(let why): try await settle(first, .failed(why.reason))
-      }
-    }
-    return nil
   }
 }
 

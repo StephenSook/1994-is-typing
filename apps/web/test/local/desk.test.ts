@@ -32,7 +32,7 @@ async function tab(name: string, { person, typing, change = (keep) => keep, pcs 
   const events: LiveEvent[] = [];
   let page = initial('');
   const practice = await runPractice({ keep: change(await openKeep(name)), checker, computers: pcs(oldComputers(checker, typing, person)), program, book }, {
-    dark: 0, onEvent(event) { events.push(event); if (!page.shopId) page = initial(event.shopId); page = receive(page, event, 0); },
+    dark: 0, onEvent(event) { events.push(event); if (!page.shopId) page = { ...initial(event.shopId), local: () => true }; page = receive(page, event, 0); },
   });
   const job = (id: string): JobInSnapshot | undefined => page.jobs.get(id);
   return {
@@ -114,12 +114,17 @@ describe('the desk worked before our first letter: nothing is typed, and a perso
 
   it('the desk goes on and on: each time a person is asked, and nothing is typed by itself', async () => {
     let left = 3;
-    const { practice, ends, typings } = await tab(database(), { person: { before: (files) => (left > 0 ? edited(files, String(4 + left--), { TELCLI: PHONE }) : files) } });
+    let wrote: () => void = () => undefined;
+    const asks = () => new Promise<void>((done) => { wrote = done; });
+    const change = (keep: Keep): Keep => ({ ...keep, ask: async (...all) => { await keep.ask(...all); wrote(); } });
+    const { practice, ends, typings } = await tab(database(), { change, person: { before: (files) => (left > 0 ? edited(files, String(4 + left--), { TELCLI: PHONE }) : files) } });
+    let question = asks();
     await practice.save(ANA, ONE);
     for (let asked = 1; asked <= 3; asked++) {
-      await vi.waitFor(() => expect([typings(ONE), practice.question()?.usable]).toEqual([asked, true]));
+      await question;
+      question = asks();
       await few();
-      expect(typings(ONE)).toBe(asked);
+      expect([typings(ONE), practice.question()?.usable]).toEqual([asked, true]);
       await practice.choose('found', practice.question()?.number ?? '');
     }
     await ends(ONE, 'saved');
@@ -192,11 +197,19 @@ describe('the desk worked while we typed', () => {
 });
 
 describe('the plug is pulled', () => {
-  const held = () => { let open!: () => void; const shut = new Promise<void>((done) => { open = done; }); let times = 0; return { open, typing: () => (times++ ? Promise.resolve() : shut) }; };
+  /** The first typing never ends by itself. `begun` is the moment when the old program is in the middle of it. */
+  const held = () => {
+    let here!: () => void;
+    const begun = new Promise<void>((done) => { here = done; });
+    let times = 0;
+    return { begun, typing: () => { here(); return times++ ? Promise.resolve() : new Promise<void>(() => undefined); } };
+  };
   it('while we typed, and the disk can be read and holds nothing else: it is typed again by itself', async () => {
-    const { practice, ends, typings } = await tab(database(), { typing: held().typing });
+    const { begun, typing } = held();
+    const { practice, ends, typings } = await tab(database(), { typing });
     await practice.save(ANA, ONE);
-    await vi.waitFor(() => expect(typings(ONE)).toBe(1));
+    await begun;
+    expect(typings(ONE)).toBe(1);
     await practice.cut();
     await ends(ONE, 'saved');
     expect([typings(ONE), names(practice.files())]).toEqual([2, ['SAMPLE, ANA']]);
@@ -205,9 +218,11 @@ describe('the plug is pulled', () => {
 
   it('while we typed, and the disk cannot be read: a person taps first', async () => {
     const pcs = (own: Computers): Computers => ({ ...own, cut: async () => { await own.cut(); return undefined; } });
-    const { practice, ends, job, typings } = await tab(database(), { typing: held().typing, pcs });
+    const { begun, typing } = held();
+    const { practice, ends, job, typings } = await tab(database(), { typing, pcs });
     await practice.save(ANA, ONE);
-    await vi.waitFor(() => expect(typings(ONE)).toBe(1));
+    await begun;
+    expect(typings(ONE)).toBe(1);
     await practice.cut();
     await few();
     expect([job(ONE), typings(ONE)]).toMatchObject([{ state: 'unsure', reason: 'computer_lost' }, 1]);

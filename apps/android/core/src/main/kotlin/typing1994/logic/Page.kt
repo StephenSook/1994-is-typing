@@ -1,5 +1,4 @@
-// What this phone knows about the old computer. The same rules as apps/web/src/phone/store.ts:
-// an old state never replaces a newer one, and a gap asks for a new snapshot.
+// What this phone knows about the old computer. The same steps as apps/web/src/phone/store.ts.
 package typing1994.logic
 
 import java.util.Base64
@@ -7,32 +6,49 @@ import typing1994.contract.*
 
 class OldScreen(val rows: Int, val cols: Int, val frame: Long, val cells: ByteArray, val colours: ByteArray, val cursorRow: Int, val cursorCol: Int, val table: String)
 
+/** What the live line said, apart from what the entries are: those are in Book. */
 data class Page(
     val shopId: String,
+    /** The highest number of this person's rights that was ever named. */
+    val rights: Long = 0,
     val fence: Long = 0,
     val seq: Long = 0,
     val headRev: Long = 0,
     val eventNo: Long = 0,
-    val jobs: Map<String, JobInSnapshot> = emptyMap(),
-    /** Versions of jobs that fell out of the snapshot, so that a late message cannot bring an old state back. */
-    val omitted: Map<String, Long> = emptyMap(),
-    /** What the machine said about jobs while a new snapshot was on its way. It is never shown, but its versions count. */
-    val early: Map<String, JobInSnapshot> = emptyMap(),
     val boxes: Map<String, Map<String, BoxPhase>> = emptyMap(),
     val keyboard: KeyboardSaid? = null,
     val power: Power? = null,
     val paused: Boolean = false,
     val lineReason: String? = null,
-    val lastSignal: Long? = null,
-    val screen: OldScreen? = null,
+    /** Not for the screens of the app: they ask Now.screen, which knows if this person may see it now. */
+    internal val screen: OldScreen? = null,
     val needSnapshot: Boolean = true,
     val needFullScreen: Boolean = false,
 )
 
-/** Numbers of messages start again on every connection. The versions of the jobs do not. */
-fun reconnect(page: Page) = page.copy(seq = 0, needSnapshot = true, keyboard = null, needFullScreen = page.needFullScreen || page.screen != null)
+/** What one event means for the entries. */
+sealed interface Told {
+    /** A word before this one never came. */
+    data object Lost : Told
+    data class Picture(val rights: Long) : Told
+    /** A picture that was made for lower rights than the known ones. Its line is given up. */
+    data object OldRights : Told
+    data object Job : Told
+}
 
-fun signalAge(page: Page, now: Long): Long? = page.lastSignal?.let { maxOf(0, now - it) }
+/** Numbers of messages start again on every connection. */
+fun reconnect(page: Page) = page.hidden().copy(seq = 0, needSnapshot = true, keyboard = null)
+
+/** This person's rights are others now, so nothing that was shown stays. What was read before anybody knew the rights is from this connection. */
+fun Page.raised(to: Long): Page {
+    if (to <= rights) return this
+    val page = copy(rights = to, needSnapshot = true)
+    return if (rights == 0L) page else page.copy(boxes = emptyMap(), screen = null, needFullScreen = false)
+}
+/** The shop's values go. What is known about the entries stays. */
+fun Page.hidden() = copy(needFullScreen = needFullScreen || screen != null, screen = null)
+/** The session is over, and the machine types for this phone no more. */
+fun Page.quiet() = copy(boxes = emptyMap(), keyboard = null, needSnapshot = true)
 
 private fun bytes(text: String) = Base64.getDecoder().decode(text)
 
@@ -51,65 +67,34 @@ private fun screenUpdate(page: Page, e: ScreenSaid): Page {
     return page.copy(screen = OldScreen(prior.rows, prior.cols, e.frame, cells, colours, row, col, prior.table))
 }
 
-/** The newer of two answers about one job. */
-internal fun latest(old: JobInSnapshot?, next: JobInSnapshot) = when {
-    old == null || old.stateVersion < next.stateVersion -> next
-    // Other jobs that move can change a place in the line without a new state of this job.
-    old.stateVersion == next.stateVersion && old.state == JobState.Waiting && next.state == JobState.Waiting -> next
-    else -> old
-}
+fun receive(page: Page, e: LiveEvent): Page = page.hear(e).first
 
-fun receive(page: Page, e: LiveEvent, now: Long): Page {
-    if (e.shopId != page.shopId || e.fence < page.fence) return page
-    if (e.fence == page.fence && e.seq <= page.seq) return page
-    val base = if (e.fence > page.fence) reconnect(page) else page
+/** The page after one more event, and what it says about the entries. An event from before, from another shop or from an old machine changes nothing. */
+internal fun Page.hear(e: LiveEvent): Pair<Page, List<Told>> {
+    if (e.shopId != shopId || e.fence < fence || e.fence == fence && e.seq <= seq) return this to emptyList()
+    val base = if (e.fence > fence) reconnect(this) else this
     val gap = e.seq != base.seq + 1
-    val next = base.copy(fence = e.fence, seq = e.seq, lastSignal = now, needFullScreen = base.needFullScreen || gap && base.screen != null)
-    if (e is Snapshot) return snapshot(page, next, e)
-    if (base.needSnapshot || gap) return next.copy(needSnapshot = true, needFullScreen = next.needFullScreen || base.screen != null || e is ScreenSaid).let { late ->
-        // Nothing is said from it before the snapshot. But its version is known now, so an older snapshot cannot bring back what was before it.
-        // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
-        val rev = when (e) { is RecordSaid -> e.rev; is JobSaid -> if (changesOthers(e)) e.headRev else 0; else -> 0 }
-        val known = late.copy(headRev = maxOf(page.headRev, rev))
-        if (e !is JobSaid) known else known.copy(early = page.early + (e.id to latest(page.early[e.id], e.job)), omitted = page.omitted + (e.id to maxOf(page.omitted[e.id] ?: 0, e.stateVersion)))
+    // The first word of a new connection can come before its picture. That is no loss.
+    val lost = if (gap && base.seq > 0) listOf(Told.Lost) else emptyList()
+    var next = base.copy(fence = e.fence, seq = e.seq, needFullScreen = base.needFullScreen || gap && base.screen != null)
+    if (e is Snapshot) {
+        if (e.rightsVersion < rights) return next to lost + Told.OldRights
+        // It was made before something that was heard already. So it says nothing, and a new one is asked for.
+        if (e.eventNo < eventNo || e.headRev < headRev) return next.copy(needSnapshot = true) to if (base.needSnapshot) lost else listOf(Told.Lost)
+        return next.raised(e.rightsVersion).copy(headRev = e.headRev, eventNo = e.eventNo, power = e.power, paused = e.paused, lineReason = null, boxes = emptyMap(), needSnapshot = false) to lost + Told.Picture(e.rightsVersion)
     }
+    val told = if (e is JobSaid) lost + Told.Job else lost
+    // In a gap only what changes other entries makes every older picture too old.
+    if (e is JobSaid && (!(base.needSnapshot || gap) || e.kind == JobKind.Undo || e.kind == JobKind.Restore)) next = next.copy(headRev = maxOf(headRev, e.headRev))
+    if (e is RecordSaid) next = next.copy(headRev = maxOf(headRev, e.rev))
+    if (base.needSnapshot || gap) return next.copy(needSnapshot = true, needFullScreen = next.needFullScreen || base.screen != null || e is ScreenSaid) to told
     return when (e) {
-        is Snapshot -> next
         is ScreenSaid -> screenUpdate(next, e)
         // The box that spoke last goes to the end, so that the last "started" is the one being typed.
-        is BoxSaid -> next.copy(boxes = page.boxes + (e.jobId to (page.boxes[e.jobId].orEmpty() + (e.key to e.phase))))
-        is JobSaid -> {
-            val old = page.jobs[e.id]
-            val job = latest(old, e.job)
-            when {
-                job === old || e.stateVersion <= (page.omitted[e.id] ?: 0) -> next
-                e.state == JobState.Saved && e.headRev < page.headRev -> next.copy(needSnapshot = true, omitted = page.omitted + (e.id to e.stateVersion))
-                else -> next.copy(
-                    jobs = page.jobs + (e.id to job), headRev = maxOf(page.headRev, e.headRev),
-                    // A restore or an undo can also change jobs that nobody spoke about yet.
-                    needSnapshot = changesOthers(e),
-                )
-            }
-        }
+        is BoxSaid -> next.copy(boxes = boxes + (e.jobId to (boxes[e.jobId].orEmpty().let { it - e.key + (e.key to e.phase) })))
         is PowerSaid -> next.copy(power = e.state, needSnapshot = e.state != Power.On)
         is KeyboardSaid -> next.copy(keyboard = e)
         is LineSaid -> next.copy(paused = e.paused, lineReason = e.reason)
-        is RecordSaid -> next.copy(headRev = maxOf(page.headRev, e.rev))
-        is BytesSaid, is HereSaid -> next
-    }
-}
-
-private fun changesOthers(e: JobSaid) = e.state == JobState.Saved && (e.kind == JobKind.Restore || e.kind == JobKind.Undo)
-
-private fun snapshot(page: Page, next: Page, e: Snapshot): Page {
-    if (e.eventNo < page.eventNo || e.headRev < page.headRev) return next.copy(needSnapshot = true)
-    val omitted = page.omitted.toMutableMap()
-    for (job in page.jobs.values) omitted[job.id] = maxOf(omitted[job.id] ?: 0, job.stateVersion)
-    val jobs = linkedMapOf<String, JobInSnapshot>()
-    for (job in e.jobs) {
-        if ((page.omitted[job.id] ?: 0) > job.stateVersion) continue
-        jobs[job.id] = latest(jobs[job.id] ?: page.jobs[job.id], job)
-        omitted.remove(job.id)
-    }
-    return next.copy(headRev = e.headRev, eventNo = e.eventNo, power = e.power, paused = e.paused, lineReason = null, boxes = emptyMap(), jobs = jobs, omitted = omitted, early = emptyMap(), needSnapshot = false)
+        is Snapshot, is JobSaid, is RecordSaid, is BytesSaid, is HereSaid -> next
+    } to told
 }

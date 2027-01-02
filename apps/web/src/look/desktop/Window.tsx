@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Spot, WindowId } from './windows';
 import { useWords } from '../../words/use';
 
@@ -11,6 +11,8 @@ interface Props {
   /** Height that is free under the title bar, down to the end of the desk. */
   room: number;
   front: boolean;
+  /** What the shop told is away for a moment. The window keeps its height, so nothing jumps when it comes back. */
+  keeps?: boolean;
   /** Changes each time a person opens this window. */
   asked?: object;
   onFront: (id: WindowId) => void;
@@ -23,9 +25,17 @@ interface Props {
 
 const STEPS: Record<string, readonly [number, number]> = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] };
 
-export function Window({ id, title, spot, width, order, room, front, asked, onFront, onMove, onClose, sitter, children }: Props) {
+export function Window({ id, title, spot, width, order, room, front, keeps, asked, onFront, onMove, onClose, sitter, children }: Props) {
   const { t } = useWords();
   const self = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const height = useRef(0);
+  useLayoutEffect(() => {
+    const { style } = body.current!;
+    if (keeps) { if (height.current) style.minHeight = `${height.current}px`; return; }
+    style.minHeight = '';
+    height.current = body.current!.offsetHeight;
+  });
   const grip = useRef<{ x: number; y: number }>(undefined);
 
   // A window that a person asked for takes the keyboard. The first windows of the page do not.
@@ -58,7 +68,7 @@ export function Window({ id, title, spot, width, order, room, front, asked, onFr
           <button type="button" className="win-close" aria-label={t('closeWindow', { title })} onClick={() => onClose(id)} />
           <button type="button" className="win-title" aria-label={t('moveWindow', { title })} onKeyDown={keys}><h2>{title}</h2></button>
         </header>
-        <div className="win-body">{children}</div>
+        <div ref={body} className="win-body">{children}</div>
       </div>
     </section>
   );

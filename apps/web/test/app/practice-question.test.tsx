@@ -15,6 +15,8 @@ import { book, edited, oldComputers, program, realChecker, type Person } from '.
 import { plain } from '../look/see';
 import { ID, mine, openPage } from './open-page';
 import { ripe } from './ripe';
+import { loadWords } from '../../src/words';
+import { deskWord, twoWords } from '../desk-word';
 
 const user = userEvent.setup();
 const button = (name: string) => page.getByRole('button', { name: (x) => plain(x) === name });
@@ -161,7 +163,7 @@ it('P5 (Grok 1) the words of a saved entry after the person kept a book without 
   const { customers, shape } = await import('../local/book');
   let left = 1;
   const before = (files: Files): Files => { const old = customers(files); const s = shape(old); if (s.count !== 23 || left-- < 1) return files; const now = old.slice(); now[s.start + 22 * s.size] = 0x2a; return files.map(([f, b]) => [f, b === old ? now : b]); };
-  const { practice } = await start({ before });
+  const { practice, store } = await start({ before });
   await user.click(button('Save'));
   await waitFor(() => expect(said()).toContain('Saved in this browser'), { timeout: 4000 });
   await user.click(button('Add another'));
@@ -177,4 +179,9 @@ it('P5 (Grok 1) the words of a saved entry after the person kept a book without 
   if (ann) { await user.click(ann); await few(); }
   expect(practice().records().some((r) => r.values.name === 'ANN')).toBe(false);
   expect(said()).not.toContain('Saved in this browser');
+  // The window of the line on the desk says the same about it.
+  const words = await loadWords('en');
+  const gone = store.get().mine.find((m) => /ann/i.test(m.values.name ?? ''))!;
+  expect(said()).toContain(plain(deskWord(store.get(), gone.id, words)!));
+  expect(twoWords(store.get(), words)).toEqual([]);
 }, 30000);

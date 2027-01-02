@@ -44,7 +44,7 @@ Owner: Deem (lane 2). Before any SQL, write the six small tables named in Task 5
 
 **A new shop** starts at revision 0 with a checked starting book that never changes. The machine gets the program number, manifest version, head revision and a key that can read only that shop's head and write only new copies. A missing or damaged starting copy stops the start with a visible error.
 
-**Other rules.** One active job per shop, by a unique index on `shop_id` where `state` is `typing` or `checking`. Functions are `security definer` with a fixed search path. No direct table writes from visitors. A request for another shop gets the same answer as one for a shop that does not exist: 410. Before an answer leaves for a visitor, fields that role may not read are taken out; a cut-down receipt is never used as proof.
+**Other rules.** One active job per shop, by a unique index on `shop_id` where `state` is `typing` or `checking`. Functions are `security definer` with a fixed search path. No direct table writes from visitors. A request for another shop gets the same answer as one for a shop that does not exist: 410. Before an answer leaves for a visitor, fields that role may not read are taken out. `publish` needs the whole receipt, and there a cut-down one is never a proof. What a visitor gets is the view for the role (`ReceiptView`). A client may say Saved over that view when it fits the rules of `CONTRACT.md`, which also say how it names the boxes that are missing.
 
 ## Settled after a review of the contract (Dec 30)
 
@@ -138,7 +138,7 @@ From the security review of the phone apps:
 54. A shop's own file can be hostile. The reader refuses lengths that lie and memos that many rows share beyond 16 MB. The runner still needs its own limit on memory and time.
 55. The page may only print a check that the receipt carries. `reopenedSame` stands in the full receipt, where `publish` checks it, and not in `ReceiptView`. No client shows a line for it.
 56. An entry whose answer got lost is asked about again with the same number, and sent again only when `read_job` says that the number does not exist. So `add_job` must stay safe to repeat: when `read_job` came a moment too early and said `null`, the second `add_job` waits for the lock of the shop and finds the job.
-57. A receipt must carry every value of the stored request, also `group`, and the key that the machine picked. The view names the record in `changedRowKey`. Phones and page say "Could not tell" when one is missing that this person may see.
+57. The whole receipt, the one that `publish` takes, must carry every value of the stored request, also `group`, and the key that the machine picked. The view for a role leaves out the boxes that this role may not see, and says so in `hidden` and `restricted`. The view names the record in `changedRowKey`. Phones and page say "Could not tell" when one is missing that this person may see.
 58. `keep_mine` and `request_undo` must be safe to repeat with the same `request_id`, as `add_job` is.
 59. `read_job` gives two different answers: `null` when this shop has no such number, so the phone may send it again, and a 410 when the caller has no shop (any more), so the phone keeps the job.
 60. A step with `waitFor` or an answer with `whenShown` can have an optional `line` with the row, column, width and full question. The server driver should compare the same whole line with repeated spaces reduced to one before it sends a key.

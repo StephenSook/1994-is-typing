@@ -1,6 +1,7 @@
 // The answer on one sheet of paper. This is all that gets printed.
 import { brand } from '../../words/brand';
 import { Own } from '../../setup/Own';
+import { nameOf, type Sample } from '../../setup/samples';
 import type { Key, Words } from '../../setup/words';
 import { LETTERS, type Mark, type Point } from './rules';
 import type { Answers, Row, Sheet as Weighed } from './verdict';
@@ -36,29 +37,41 @@ function Rows({ rows, answers, words: { t, language } }: { rows: Row[]; answers:
 
 export interface Fact { name: string; value: string; own?: true }
 
-/** `note`: a file is still being read, or why the folder could not be read. `onAgain`: empties the whole page. */
-export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts, note, onAgain }: { sheet: Weighed; answers: Answers; words: Words; facts: Fact[]; note?: string; onAgain?: () => void }) {
+/** `sample`: these are files of ours. The sheet says so, also on paper. `waits`: the folder is
+    still being read, or why it could not be read. That stands in place of an answer, and above
+    it when what the person said, or a screen, is enough to stop the program. `note`: a screen is still being read. `onAgain`: empties the whole page. */
+export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts, sample, waits, note, onAgain }: { sheet: Weighed; answers: Answers; words: Words; facts: Fact[]; sample?: Sample; waits?: string; note?: string; onAgain?: () => void }) {
   const { t, list } = words;
+  // Nobody could open the program itself. That is the first thing to say under the answer.
+  const closed = rows.open.flatMap(({ lines }) => lines).find(({ rule }) => rule.point === 'system' && rule.when === 'unread');
+  // Only this one line goes up. What else there is to say about the program stays in its row.
+  const shown = { ...rows, open: rows.open.map((row) => ({ ...row, lines: row.lines.filter((line) => line !== closed) })).filter(({ lines }) => lines.length) };
+  const silent = waits !== undefined && verdict !== 'stops';
   return (
-    <section className="sheet" aria-labelledby="answer" data-verdict={verdict}>
+    <section className="sheet" aria-labelledby="answer" data-verdict={silent ? undefined : verdict}>
       <header>
-        <h2 id="answer">{t('answer')}</h2>
+        <h2 id="answer" tabIndex={-1}>{t('answer')}</h2>
         <p className="day">{words.day(new Date())}</p>
       </header>
-      {/* One piece for a screen reader, so the answer is never heard without what we did not check. */}
+      {/* One piece for a screen reader, so the answer is never heard without whose program it is and what we did not check. */}
       <div role="status">
-        <p className="verdict">{t(verdict)}</p>
-        {verdict === 'onlyTry' ? <p>{t('next')}</p> : <ul className="grid" data-mark="stops"><Rows rows={rows.stops} answers={answers} words={words} /></ul>}
-        <h3>{t('notChecked')}</h3>
-        <ul className="never">{NEVER.map((key) => <li key={key}>{t(key)}</li>)}</ul>
+        {sample && <p className="sample"><strong><Own text={t('sample', { name: nameOf(sample) })} /></strong> <bdi dir="ltr">{sample.maker}</bdi>. <a href={`${HOME}programs/${sample.id}/LICENSE`}>{t('pOwn')}{sample.licence && <> <bdi dir="ltr">{sample.licence}</bdi></>}</a> {[sample.source, sample.download].map((url) => url && <a key={url} href={url} dir="ltr">{url.replace(/^https?:\/\/|\/tree\/.*$/g, '')}</a>)}</p>}
+        {waits && <p className="note">{waits}</p>}
+        {!silent && <>
+          <p className="verdict">{t(verdict)}</p>
+          {closed && <p className="closed" data-point="system"><Own text={t(closed.rule.why, closed.values)} /></p>}
+          {verdict === 'onlyTry' ? <p>{t('next')}</p> : <ul className="grid" data-mark="stops"><Rows rows={rows.stops} answers={answers} words={words} /></ul>}
+          <h3>{t('notChecked')}</h3>
+          <ul className="never">{NEVER.map((key) => <li key={key}>{t(key)}</li>)}</ul>
+        </>}
       </div>
       {note && <p className="note">{note}</p>}
       {facts.length > 0 && <dl>{facts.map(({ name, value, own }) => <div key={name}><dt>{name}</dt><dd><bdi className={own && 'own'}>{value}</bdi></dd></div>)}</dl>}
-      {PARTS.map(([mark, title]) => (rows[mark].length > 0 || (mark === 'open' && missing.length > 0)) && (
+      {PARTS.map(([mark, title]) => (shown[mark].length > 0 || (mark === 'open' && missing.length > 0)) && (
         <section key={mark} data-mark={mark}>
           <h3>{t(title)}</h3>
           {mark === 'open' && missing.length > 0 && <p className="missing">{t('missing', { list: list(missing.map((p) => t(p === 'folder' ? 'folder' : POINT[p]))) })}</p>}
-          {rows[mark].length > 0 && <ul className="grid"><Rows rows={rows[mark]} answers={answers} words={words} /></ul>}
+          {shown[mark].length > 0 && <ul className="grid"><Rows rows={shown[mark]} answers={answers} words={words} /></ul>}
         </section>
       ))}
       <footer><bdi dir="ltr">{brand}</bdi></footer>

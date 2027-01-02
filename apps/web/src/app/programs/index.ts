@@ -1,12 +1,9 @@
 // The programs this page can show before the server sends a learned form of its own.
-import type { Form, ProgramManifest, Vals } from '@1994/contract';
+import type { Form, ProgramManifest } from '@1994/contract';
 import type { Key } from '../../words';
 import type { Translate } from '../../words/format';
 
-export type ProgramNamed = Pick<ProgramManifest, 'id' | 'name' | 'country' | 'year' | 'yearProof'> & {
-  /** What goes into boxes of a new record that nobody is asked for. */
-  fixed?: Vals;
-};
+export type ProgramNamed = Pick<ProgramManifest, 'id' | 'name' | 'country' | 'year' | 'yearProof'>;
 
 /** Common boxes have a word in every language. A box that is not in this list keeps the label that was learned with it. */
 const FIELDS: Readonly<Record<string, Key>> = {

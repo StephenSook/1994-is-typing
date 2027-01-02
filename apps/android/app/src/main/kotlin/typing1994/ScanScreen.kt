@@ -107,7 +107,7 @@ fun ScanScreen(now: Now, joins: Boolean, onBack: () -> Unit) {
                 busy = true
                 scope.launch {
                     val row = try { parts.phone.find(next.key)?.find { it.row.key == next.key && it.row.formId == next.formId } } finally { busy = false }
-                    if (row != null) { parts.phone.open(row); onBack() } else { trouble = words.t(if (parts.phone.trouble != null) R.string.didNotWork else R.string.findNone); parts.phone.trouble = null; found = null }
+                    if (row != null) { parts.phone.open(row); onBack() } else { trouble = words.t(parts.phone.trouble?.let(::sayOf) ?: R.string.findNone); parts.phone.trouble = null; found = null }
                 }
             }
             else -> Unit

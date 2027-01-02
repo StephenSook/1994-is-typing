@@ -1,11 +1,12 @@
 // Recorded messages of the old program, for the workshop page and the tests. The product never imports this file.
-import { LiveEvent, ReceiptView } from '@1994/contract';
+import { LiveEvent, ReceiptView, type Form, type JobInSnapshot } from '@1994/contract';
 import jobSaved from '@1994/contract/recorded/events/job-saved.json';
 import { withPage } from '../app/withPage';
-import type { NowStore } from '../app/now';
+import { told, type NowStore } from '../app/now';
 import { customer } from '../app/programs/sccv';
 import { typedSoFar } from '../desk/oldText';
-import { initial, receive } from '../phone/store';
+import { fits } from '../phone/match';
+import { initial, receive, type Page } from '../phone/store';
 import run from './sample-run.json';
 
 const SHOP = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
@@ -17,11 +18,12 @@ export const screenNames = [...frames.keys()];
 /** Speaks to a page as the machine does: each message gets the next number and goes through the contract and the store. */
 export function machine(store: NowStore) {
   let seq = 0;
-  let page = initial(SHOP);
+  // Nobody can be asked here, so what was recorded proves, as in the practice copy.
+  let page: Page = { ...initial(SHOP), local: (job: JobInSnapshot) => fits(job, told(store.get())) };
   return (...events: Bare[]) => {
     for (const event of events) {
       page = receive(page, LiveEvent.parse({ ...event, shopId: SHOP, fence: 2, seq: ++seq }), Date.now());
-      store.set(withPage(store.get(), page, customer));
+      store.set({ ...withPage(store.get(), page, customer), valuesShown: true });
     }
   };
 }
@@ -42,17 +44,20 @@ export function screen(name: string): Bare {
 
 type Job = Extract<LiveEvent, { t: 'job' }>;
 let version = 0;
-export const snapshot = (jobs: Extract<LiveEvent, { t: 'snapshot' }>['jobs'] = []): Bare => ({ t: 'snapshot', headRev: 1, eventNo: 1, power: 'on', paused: false, jobs });
+export const snapshot = (jobs: Extract<LiveEvent, { t: 'snapshot' }>['jobs'] = []): Bare => ({ t: 'snapshot', headRev: 1, eventNo: 1, rightsVersion: 1, power: 'on', paused: false, jobs });
 export const job = (id: string, state: Job['state'], more: Partial<Job> = {}): Bare => ({ t: 'job', headRev: state === 'saved' ? 2 : 1, id, kind: 'add', state, stateVersion: ++version, ...(state === 'waiting' && { queuePosition: 0 }), ...more } as Bare);
 export const box = (jobId: string, key: string, phase: 'started' | 'matched' | 'changed' | 'failed'): Bare => ({ t: 'box', jobId, key, phase });
 
 /** The recorded receipt for this entry. "shown" comes from the recorded screen, letter by letter. */
 export function receiptFor(jobId: string, sent: Record<string, string>): ReceiptView {
   const last = [snapshot(), screen('question-correct')].reduce((page, event, i) => receive(page, LiveEvent.parse({ ...event, shopId: SHOP, fence: 2, seq: i + 1 }), 0), initial(SHOP)).screen!;
-  return ReceiptView.parse({
-    ...jobSaved.value.receipt, jobId, rev: 2,
-    fields: customer.fields.filter((f) => sent[f.key]).map((f) => ({ key: f.key, asked: sent[f.key], shown: typedSoFar(last, f.box.at), found: sent[f.key] })),
-  });
+  const on = (f: Form['fields'][number]) => typedSoFar(last, f.box.at);
+  const { rowKey, fields } = customer;
+  // The program picked this number, so it stands there without being asked for.
+  const key = fields.find((f) => f.key === rowKey.box)!;
+  const number = on(key).trim();
+  const boxes = fields.flatMap((f) => { const word = sent[f.key] ?? f.fixed ?? ''; return f === key ? [] : [{ key: f.key, asked: word, shown: word && on(f), found: word }]; });
+  return ReceiptView.parse({ ...jobSaved.value.receipt, jobId, rev: 2, changedRowKey: number, fields: [{ key: key.key, shown: number, found: number }, ...boxes] });
 }
 
 /** One whole recorded entry with the pauses of the real run. [wait in ms, message] */

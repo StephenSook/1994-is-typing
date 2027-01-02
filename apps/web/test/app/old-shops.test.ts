@@ -1,6 +1,7 @@
 // A shared computer: what belonged to a shop that is over does not stay for the next person, unless that shop never took it.
 import { expect, it, vi } from 'vitest';
 import { openSession } from '../../src/session';
+import { storeOn } from '../map-store';
 import { ID, mine } from './open-page';
 import { openOutbox } from '../../src/phone/outbox';
 import { add } from '../phone/recorded';
@@ -97,7 +98,7 @@ it('"Forget everything" knows the line of every shop, also in a browser that can
 
 it('the shop of now loses nothing', () => {
   const kept = new Map<string, string>();
-  const session = openSession(() => ({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => void kept.set(n, v), removeItem: (n) => void kept.delete(n) }));
+  const session = openSession(() => storeOn(kept));
   session.keepShop({ shopId: 'a', guestCredential: 'x', endsAt: LATER });
   for (const [id, more] of [['1', { taken: true }], ['2', { tried: true }], ['3', {}]] as const) session.remember(mine(undefined, { id, shopId: 'a', ...more }));
   session.leaveOldShops('a');

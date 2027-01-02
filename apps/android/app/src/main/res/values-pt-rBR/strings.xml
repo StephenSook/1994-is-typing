@@ -33,6 +33,7 @@
     <string name="cameraOff">Este app não pode usar a câmera.</string>
     <string name="capitals">%1$s converte as letras sem acento em maiúsculas.</string>
     <string name="century">Confira o ano completo.</string>
+    <string name="checkArrived">Conferindo se chegou</string>
     <string name="checkFile">Confere no arquivo (%1$s/%2$s)</string>
     <string name="checkRows">Total de linhas correto</string>
     <string name="checkScreen">Confere na tela (%1$s/%2$s)</string>
@@ -69,7 +70,9 @@
     <string name="fieldTax">CPF</string>
     <string name="find">Buscar um registro</string>
     <string name="findLabel">Nome ou número</string>
+    <string name="findLarge">Este registro é grande demais para ser mostrado aqui.</string>
     <string name="findNone">Nada encontrado.</string>
+    <string name="findWide">Muitos registros combinam. Digite mais letras do nome.</string>
     <string name="formCustomer">Novo cliente</string>
     <string name="found">O arquivo contém</string>
     <string name="full">Todos os computadores estão ocupados.</string>
@@ -78,6 +81,7 @@
     <string name="goesRefused">Recusados pela loja: %1$s. Serão apagados.</string>
     <string name="goesUnknown">Enviados, mas sem resposta: %1$s. Este telefone vai esquecê-los.</string>
     <string name="hidden">Oculto na tela (%1$s)</string>
+    <string name="howKnow">Como saber?</string>
     <string name="idle">Pronto</string>
     <string name="ifLost">Se o celular se perder, isto também se perde.</string>
     <string name="join">Entrar em outra loja</string>
@@ -88,8 +92,6 @@
     <string name="joinNew">A partir de agora, os novos registros vão para a outra loja.</string>
     <string name="joinedShop">Na loja %1$s, por convite</string>
     <string name="keepDraft">Manter o que estou escrevendo</string>
-    <string name="keyboardLost">A conexão caiu. Olhe primeiro a tela antiga.</string>
-    <string name="keyboardNo">Este telefone não pode servir de teclado.</string>
     <string name="keyboard_taken">Teclado em uso</string>
     <string name="language">Idioma</string>
     <string name="lastJobs">Meus últimos registros</string>
@@ -106,7 +108,9 @@
     <string name="moment">Isso leva um momento.</string>
     <string name="next">Sua vez é a próxima.</string>
     <string name="no">Não</string>
+    <string name="noAnswer">O computador antigo não responde.</string>
     <string name="noChange">Nada mudou ainda.</string>
+    <string name="noDetails">Os detalhes não podem mais ser mostrados aqui.</string>
     <string name="notConnected">O computador antigo ainda não está conectado.</string>
     <string name="noted">Anotado.</string>
     <string name="nothing">Nada para digitar.</string>
@@ -130,12 +134,12 @@
     <string name="read_back">Lido de volta na tela</string>
     <string name="receipt">Comprovante</string>
     <string name="refreshing">Conferindo de novo</string>
-    <string name="refused">O programa antigo recusou (⁨The old program said no⁩)</string>
+    <string name="refused">O programa antigo recusou ⁨(The old program said no)⁩</string>
     <string name="required">Preencha %1$s.</string>
     <string name="restore">Cópia restaurada.</string>
     <string name="reviewPaste">Confira cada campo.</string>
     <string name="safe">Seu registro está seguro.</string>
-    <string name="saved">Salvo (⁨Saved⁩)</string>
+    <string name="saved">Salvo ⁨(Saved)⁩</string>
     <string name="scan">Ler um código</string>
     <string name="scanInvitation">Isto é um convite, não um valor para este campo.</string>
     <string name="scanNoInvitation">Isto não é um convite.</string>
@@ -144,7 +148,6 @@
     <string name="scanWrong">Este número de chassi não confere. Leia de novo.</string>
     <string name="sendLater">O envio é automático quando a conexão voltar.</string>
     <string name="sent">O celular enviou</string>
-    <string name="sentNoAnswer">Enviado, ainda sem resposta</string>
     <string name="setAsideHint">Paramos de tentar. O próximo registro continua.</string>
     <string name="set_aside">De lado por enquanto</string>
     <string name="settings">Configurações</string>
@@ -162,14 +165,16 @@
     </plurals>
     <string name="undo">Registro desfeito.</string>
     <string name="undoAsk">Desfazer este registro?</string>
+    <string name="undoCannot">Este registro não pode ser desfeito.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s registro mais novo é digitado de novo.</item>
         <item quantity="many">%1$s registros mais novos são digitados de novo.</item>
         <item quantity="other">%1$s registros mais novos são digitados de novo.</item>
     </plurals>
+    <string name="undoSlow">Ainda não está pronto. Nada foi alterado.</string>
     <string name="undone">Registro desfeito</string>
     <string name="unsupported">Formato incompatível.</string>
-    <string name="unsure">Não deu para confirmar (⁨Could not tell⁩)</string>
+    <string name="unsure">Não deu para confirmar ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Olhe para a tela. Está lá?</string>
     <string name="unused">Texto não usado</string>
     <string name="waiting">Aguardando</string>
@@ -180,4 +185,5 @@
     <string name="writeNow">Você já pode escrever.</string>
     <string name="wrote">%1$s escreveu</string>
     <string name="yes">Sim</string>
+    <string name="yours">Seu</string>
 </resources>

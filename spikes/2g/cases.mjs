@@ -166,7 +166,9 @@ export function cases(sample) {
   test('bad mask','rule',c=>Object.assign(c.map.boxes[0],{mask:'(9)-A',readBack:'masked'}));
   test('past end of screen','map',c=>c.map.boxes[0].at=[1,79,5]);
   test('wrong map','map',c=>c.map.version++);
-  test('wrong count','draft',c=>c.draft.rowsBefore=4294967295);
+  test('wrong count','draft',c=>c.draft.rowsBefore=9);
+  // Every side can hold 2147483647, and the contract refuses what is larger before the checker sees it.
+  test('a count that no side can hold','refused',c=>c.draft.rowsBefore=4294967295);
   test('missing restore target','restore',c=>delete c.target,'restore');
   test('old restore head','restore',c=>c.job.expectedHead++,'restore');
   test('wrong import version','upload',c=>c.draft.newPlaceVersion++,'import');
@@ -226,13 +228,12 @@ export function cases(sample) {
   test('extra decimal','rule',c=>formatted(c,'N','9,50','9.505'));
   test('lost cent','found',c=>formatted(c,'N','9,51','9.50'));
   test('unproven letter','rule',c=>c.map.text.provenLetters='A');
-  test('hidden on screen',null,c=>{
-    c.draft.notSeenOnScreen=['name'];
-    c.draft.screenReadback.name='**';
-  });
+  // A box that the screen could not show has no value: docs/plan/CONTRACT.md, "What was asked, shown and found".
+  const unseen = (c) => { c.draft.notSeenOnScreen=['name']; delete c.draft.screenReadback.name; };
+  test('hidden on screen',null,unseen);
+  test('hidden on screen, and a value for it','screen',c=>{ c.draft.notSeenOnScreen=['name']; c.draft.screenReadback.name='**'; });
   test('hidden still needs bytes','bytes',c=>{
-    c.draft.notSeenOnScreen=['name'];
-    c.draft.screenReadback.name='**';
+    unseen(c);
     c.draft.askedBytes.name='ff';
   });
   test('undo of a changed record','conflict',c=>c.undoes.rowVersion++,'undo');
