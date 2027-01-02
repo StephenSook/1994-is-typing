@@ -1,6 +1,6 @@
 // What a no of the shop does: it is not asked about without end, nothing stays stuck behind it, and it counts wherever it comes from.
-import { expect, it } from 'vitest';
-import { begin, calls, changes, each, picture, saved } from './ours';
+import { expect, it, vi } from 'vitest';
+import { begin, calls, changes, each, picture, saved, type World } from './ours';
 import { noteOf } from './note';
 import type { Wild } from './world';
 
@@ -181,4 +181,61 @@ it.each(['no_preview', 'book_moved'])('a yes to a preview that is over takes not
   expect(next.previewId).not.toBe(first.previewId);
   expect(await yes(next)).toBe(true);
   expect([...w.shop.jobs.values()].filter((j) => j.kind === 'undo')).toHaveLength(1);
+});
+
+/** Every question about an entry is refused, until the longest wait for the next line has just begun. */
+async function refusedLong(w: World) {
+  w.plan.push({ name: 'read_job', status: 403, always: true });
+  await w.breaks();
+  await w.pass(150000, undefined, 500);
+  const before = calls(w, 'door');
+  for (let i = 0; i < 400 && calls(w, 'door') === before; i++) await w.pass(100);
+  await w.pass(500);
+  w.plan.length = 0;
+}
+
+it.each<[string, (w: World) => unknown]>([
+  ['nothing', () => undefined],
+  ['the network goes and comes', async (w) => { await w.online(false); await w.pass(5000); await w.online(true); }],
+  ['nobody looks for a minute', async (w) => { await w.looks(false); await w.pass(60000, undefined, 500); await w.looks(true); }],
+  ['the computer sleeps for an hour', () => vi.setSystemTime(Date.now() + 3600000)],
+  ['"Try again"', (w) => w.does(() => w.tab.phone.again())],
+  ['a reload', (w) => w.reload()],
+])('in the longest wait after many a no all is well again: the line opens, and Saved comes back (%s)', async (_, happens) => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  await refusedLong(w);
+  await happens(w);
+  let [t, open] = [0, 0];
+  await w.pass(40000, () => { t += 250; const now = w.tab.now.get(); if (!open && now.link === 'open' && now.valuesShown) open = t; }, 250);
+  expect(open).toBeGreaterThan(0);
+  expect(open).toBeLessThanOrEqual(33000);
+  expect(w.says(id).key).toBe('saved');
+});
+
+it('an entry that is written in the longest wait goes to the shop all the same', async () => {
+  const { w } = on;
+  await begin(w);
+  await saved(w);
+  await refusedLong(w);
+  const two = (await w.save('ANN TWO'))!;
+  await w.pass(2000);
+  expect(w.job(two)?.state).toBe('waiting');
+  await w.pass(35000, undefined, 250);
+  await w.run(two);
+  expect(w.says(two).key).toBe('saved');
+});
+
+it('the shop ends in the longest wait: the page says so, and asks for nothing more', async () => {
+  const { w } = on;
+  await begin(w);
+  await saved(w);
+  await refusedLong(w);
+  for (const name of ['read_job', 'door', 'wake']) w.plan.push({ name, status: 410, always: true });
+  await w.pass(35000, undefined, 250);
+  expect(w.tab.now.get().link).toBe('ended');
+  const from = w.log.length;
+  await w.pass(60000, undefined, 500);
+  expect([w.tab.now.get().link, calls(w, 'door', from), calls(w, 'read_job', from)]).toEqual(['ended', 0, 0]);
 });
