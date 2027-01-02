@@ -288,6 +288,27 @@ test('a side that is over is written down at once, also when it was stopped and 
   await expect(page.locator('.vs-card')).toContainText('Card 2 of 20');
   expect((await savedRuns(page))[0]).toMatchObject({ left: [], form: { keys: 3, stopped: true }, hand: { stopped: true } });
 });
+test('a browser without room for the series begins no side, and one that fills up later still has the end in the file', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name: string, value: string) { if (Object.hasOwn(window, 'full') && name.startsWith('1994:by-hand')) throw new DOMException('full', 'QuotaExceededError'); set.call(this, name, value); };
+  });
+  const full = (is: boolean) => page.evaluate((f) => { if (f) Object.assign(window, { full: f }); else delete (window as { full?: boolean }).full; }, is);
+  await page.goto('/by-hand/?series');
+  await page.getByRole('radio', { name: 'No' }).check();
+  await full(true);
+  await button(page, 'Start').click();
+  await expect(page.getByRole('alert')).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('.vs-side')).toHaveCount(0);
+  await full(false);
+  await button(page, 'Start').click();
+  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused({ timeout: 60000 });
+  await full(true);
+  await button(page, 'Stop').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Now by hand', { timeout: 60000 });
+  expect((await savedRuns(page))[0]).toMatchObject({ left: [], form: { stopped: true } });
+});
 test('a series is open in one tab, from before its first card, and the other tab says so', async ({ page, context }) => {
   await page.goto('/by-hand/?series');
   await expect(button(page, 'Start')).toBeVisible();

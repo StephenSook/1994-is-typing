@@ -68,7 +68,10 @@ export function Page({ words, runs }: Props) {
       const to: Run = before ?? { id: crypto.randomUUID(), day: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, card: turn!.card, first: turn!.first, touch: matchMedia('(pointer: coarse)').matches, left: [], ...(runs && { knew }) };
       const way = openSide(to)!;
       // It is written down before the first key, so a side that somebody leaves in the middle stands in the list too, and nobody gets it again.
-      keep({ ...to, left: [...to.left, way] });
+      const started = { ...to, left: [...to.left, way] };
+      // Where there is no room to write it down, a side of a series does not begin: after a reload it would come again.
+      try { runs?.put(started); } catch (error) { console.warn(error); setTrouble('practiceNoRoom'); setStage({ at: before ? 'between' : 'card' }); return; }
+      setRun(started);
       setStage({ at: way });
     } catch (error) { console.warn(error); setTrouble('practiceBroken'); setStage({ at: before ? 'between' : 'card' }); }
   }
@@ -107,7 +110,8 @@ export function Page({ words, runs }: Props) {
     if (runs) setNext(nextTurn(runs.all()));
   }
   const kept = runs?.all() ?? [];
-  const all = run && !kept.some((r) => r.id === run.id) ? [...kept, run] : kept;
+  // This run as it is here, because the browser may have had no room for its end.
+  const all = run ? [...kept.filter((r) => r.id !== run.id), run] : kept;
   const save = () => handOver(nameOf(all), fileOf(all));
 
   const { at } = stage;
