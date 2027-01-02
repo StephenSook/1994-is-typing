@@ -108,8 +108,7 @@ test('a copy goes back after one question', async ({ page, shop }) => {
 });
 
 test('the visitor picks the moment of the power cut, and that moment goes to the gate', async ({ page, shop }) => {
-  // So slow that the entry is still being typed when the question is answered, also on a busy computer.
-  await shop.set({ letter: 400 });
+  await shop.set({ stand: true });
   const asked: unknown[] = [];
   // The stand-in shop cuts at once, whatever moment is asked for. So the gate itself is played here: it takes the request and waits.
   const cutId = '7d7d7d7d-42b8-4e89-b572-3596e1c9cede';
@@ -134,12 +133,12 @@ test('without an entry only "Now" can be picked', async ({ page, shop }) => {
 });
 
 test('after a power cut the card tells how far the one entry of the question is', async ({ page, shop }) => {
-  await shop.set({ letter: 400 });
+  await shop.set({ stand: true });
   await page.goto('/');
   await page.locator('.ph [data-phase="matched"]').first().waitFor();
   await shop.button('Power').click();
   await shop.button('Cut it').click();
-  await shop.set({ letter: 40 });
+  await shop.set({ letter: 40, stand: false });
   const card = page.getByRole('region', { name: 'Power' });
   await expect(card).toContainText('SAMPLE');
   await expect(card).not.toContainText('It is in the file.');
@@ -168,7 +167,7 @@ for (const [lang, width, height] of [['en', 1440, 900], ['ar', 1440, 900], ['de'
   test(`what is said about the power covers neither the form nor anything that can be pressed: ${lang} ${width}`, async ({ page, shop }) => {
     await page.setViewportSize({ width, height });
     await page.addInitScript((l) => localStorage.setItem('phone.language', l), lang);
-    await shop.set({ letter: 400 });
+    await shop.set({ stand: true });
     await page.goto('/');
     await page.locator('.ph [data-phase="matched"]').first().waitFor();
     await page.locator('[data-tape=power]').click();
@@ -240,7 +239,7 @@ for (const [lang, width, height] of [['en', 390, 844], ['hu', 320, 640], ['ar', 
   test(`on a phone the line about the power comes where the strip was pulled, and moves nothing: ${lang} ${width}`, async ({ page, shop }) => {
     await page.setViewportSize({ width, height });
     await page.addInitScript((l) => localStorage.setItem('phone.language', l), lang);
-    await shop.set({ letter: 400 });
+    await shop.set({ stand: true });
     await page.goto('/');
     await page.locator('.ph [data-phase="matched"]').first().waitFor();
     const strip = page.locator('.under-room [data-tape=power]');
@@ -270,17 +269,19 @@ for (const [lang, width, height] of [['en', 390, 844], ['hu', 320, 640], ['ar', 
 for (const [width, height] of [[320, 640], [390, 844], [820, 1180], [1440, 900]] as const) {
   test(`when the question about the power ends under the finger, the tap goes to nothing: ${width}`, async ({ page, shop }) => {
     await page.setViewportSize({ width, height });
-    await shop.set({ letter: 250 });
+    await shop.set({ stand: true });
     await page.goto('/');
     await page.locator('.ph [data-phase="matched"]').first().waitFor();
     await page.locator('[data-tape=power]').click();
     const ask = page.getByRole('alertdialog');
     await ask.locator('.cut-when').waitFor();
     const yes = (await ask.getByRole('button', { name: 'Cut it' }).boundingBox())!;
-    await shop.set({ letter: 1 });
+    await shop.set({ stand: false });
     await expect(ask).toContainText('Something changed since then.', { timeout: 15000 });
     await page.mouse.click(yes.x + yes.width / 2, yes.y + yes.height / 2);
     await expect(ask).toContainText('Something changed since then.');
+    // Too late for the cut, and the page says what became of the entry.
+    await expect(ask).toContainText('It is in the file.', { timeout: 15000 });
     await expect(page.locator('.desk')).toHaveAttribute('data-layout', width < 600 ? 'phone' : width < 900 ? 'stack' : 'room');
     await ask.getByRole('button', { name: 'Close' }).click();
     await expect(ask).toHaveCount(0);
