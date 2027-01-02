@@ -95,9 +95,8 @@ export function wrong(log: readonly Log[], id: string, said: Said): string | und
 export function unasked(log: readonly Log[], born: Birth, yeses: readonly number[]): boolean {
   const { heard } = history(log, born.id);
   const yes = yeses.filter((y) => y <= born.sent).at(-1) ?? -1;
-  const knew = heard.some((h) => h.i < yes);
-  // What left before the word came is not to be stopped any more. What was asked before the yes tells that person nothing new.
-  return heard.some((h) => h.i < born.sent && log[h.i]!.at < born.at - 250 && h.i >= yes && !(knew && h.from < yes));
+  // What left before the word came is not to be stopped any more. A word after the yes asks anew, whatever it is about.
+  return heard.some((h) => h.i < born.sent && log[h.i]!.at < born.at - 250 && h.i >= yes);
 }
 /** More than one job for the same words, or a receipt or a reason of another entry. */
 export function doubles(shop: Shop, names: readonly string[]): string[] {

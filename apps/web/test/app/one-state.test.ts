@@ -52,7 +52,8 @@ it('a new try does not bring the old receipt back', async () => {
   let answer: (job: unknown) => void = () => undefined;
   let asked = 0;
   database.read_job = () => new Promise((done) => { asked++; answer = done; });
-  void page.line.ask(ID);
+  // The tap on "Save it again".
+  void page.line.ask(ID, true);
   await vi.waitFor(() => expect(key(page)).toBe('refreshing'));
   // The machine only says again what it said before the question.
   await page.hear(table([job], 8, 9));
