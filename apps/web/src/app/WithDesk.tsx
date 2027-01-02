@@ -9,6 +9,7 @@ import { unsentWords } from '../phone/left';
 import { laterParts } from '../phone/view/useLater';
 import { useWords } from '../words/use';
 import { isEmpty } from './entry';
+import type { Refused } from './preview';
 import { boxNow, practising, settled, type NowStore } from './now';
 import { sccv } from './programs/sccv';
 import type { PhoneModel } from './usePhone';
@@ -29,13 +30,19 @@ export default function WithDesk({ store, phone, ...rest }: Props) {
   const ready = !practising(now) && runs;
   // As the phone says it: another entry only when nothing of the last one is open. After a refusal the words are still needed.
   const done = phone.job && (phone.sample ? settled(phone.job) : ['saved', 'saved_at', 'undone', 'undone_at'].includes(phone.status!.key));
+  /** When the shop says why there is none, that stands where the person asked, and not on the phone. */
+  const previewUndo: DeskActs['previewUndo'] = (id, signal, shopId) => run((l) => l.previewUndo(id, signal, shopId).catch((error: Partial<Refused>) => {
+    if (signal?.aborted) return undefined;
+    if (error.says === 'undoSlow' || error.says === 'undoCannot') return error.says;
+    throw error;
+  }));
   const act: DeskActs = {
     see: store.see,
     practise: phone.practise,
     forget: { run: () => void phone.forget(), unsent: unsentWords(phone.entries(), t) },
-    ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) (await laterParts()).handOver(...found); }) }),
-    ...((ready || (runs && now.practice === 'open')) && { cut: () => void run((l) => l.cut()) }),
-    ...(ready && { restore: (asked) => void run((l) => l.restore(asked)) }),
+    ...(now.practice === 'open' && { hold: (on: boolean) => void run(async (l) => l.hold?.(on)), download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) (await laterParts()).handOver(...found); }) }),
+    ...((ready || (runs && now.practice === 'open')) && { cut: (q) => void run((l) => l.cut(q)), lookAgain: (id) => void run((l) => l.lookAgain(id)) }),
+    ...(ready && { restore: (q) => void run((l) => l.restore(q)), previewUndo, undo: phone.undo }),
     ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),
     ...(mine && { give: () => void run(async (l) => l.giveKeyboard()), press: (key) => void run(async (l) => l.press(key)) }),
   };

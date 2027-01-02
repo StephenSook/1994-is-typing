@@ -29,6 +29,8 @@ export interface Computers {
   make(seen: Seen): Computer;
   /** Pulls the plug, and gives back what was on the disk in that moment. Nothing when it could not be read any more. */
   cut(): Promise<Files | undefined>;
+  /** Time stands still for all of them, or goes on. */
+  hold(on: boolean): void;
   end(): void;
 }
 
@@ -37,13 +39,14 @@ const LIMIT = 180000;
 /** How long a computer whose plug is pulled has to say what is on its disk. */
 const LAST = 3000;
 
-type Waits = { done: (result: unknown) => void; fail: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
+type Waits = { done: (result: unknown) => void; fail: (error: Error) => void; timer?: ReturnType<typeof setTimeout> };
 
 /** All computers share one worker, so the engine is fetched once and the page may lose the network after that. */
 export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
   let worker: Worker | undefined;
   let waits: Waits | undefined;
   let on: Seen | undefined;
+  let held = false;
   const settle = () => { const w = waits; waits = undefined; clearTimeout(w?.timer); return w; };
   /** Only for a computer that is stuck or must stop in the middle. The next one gets a new worker. */
   const pull = (why: Error) => { worker?.terminate(); worker = undefined; on = undefined; settle()?.fail(why); };
@@ -58,11 +61,13 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
       else if (answer.t === 'stop') settle()?.fail(answer.how === 'broken' ? new Error(answer.reason) : new Stop(answer.how, answer.reason));
     };
     made.onerror = (e) => { pull(new Error(e.message || 'the old computer broke')); };
+    if (held) made.postMessage({ op: 'hold' } satisfies Ask);
     return made;
   }
+  /** Nobody waits in vain for a computer that is held. */
+  const patience = () => (held ? undefined : setTimeout(() => { pull(new Stop('stopped', 'the old computer does not answer')); }, LIMIT));
   const ask = <T>(message: Ask) => new Promise<T>((done, fail) => {
-    const timer = setTimeout(() => { pull(new Stop('stopped', 'the old computer does not answer')); }, LIMIT);
-    waits = { done: done as Waits['done'], fail, timer };
+    waits = { done: done as Waits['done'], fail, timer: patience() };
     (worker ??= plug()).postMessage(message);
   });
   const two = (n: number) => String(n).padStart(2, '0');
@@ -110,5 +115,11 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
       old.postMessage({ op: 'cut' } satisfies Ask);
     });
   }
-  return { make, cut, end: () => pull(new Stop('stopped', 'the practice copy was closed')) };
+  function hold(now: boolean) {
+    if (now === held) return;
+    held = now;
+    if (waits) { clearTimeout(waits.timer); waits.timer = patience(); }
+    worker?.postMessage({ op: now ? 'hold' : 'go' } satisfies Ask);
+  }
+  return { make, cut, hold, end: () => pull(new Stop('stopped', 'the practice copy was closed')) };
 }

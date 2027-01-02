@@ -85,7 +85,10 @@ export function says(page: Page, id: string, phone: Phone = {}): Status {
     }
   }
   // The copy in the browser has a plug too. What it kept stays kept.
-  if (mode === 'practice' && (job?.state === 'waiting' || job?.state === 'typing' || job?.state === 'checking') && page.power && page.power !== 'on') return status(page.power === 'starting' ? 'machine_starting' : 'power_cut');
+  if (mode === 'practice' && (job?.state === 'waiting' || job?.state === 'typing' || job?.state === 'checking')) {
+    if (page.power && page.power !== 'on') return status(page.power === 'starting' ? 'machine_starting' : 'power_cut');
+    if (page.paused) return status('line_paused');
+  }
   if (!result) return status(mode === 'practice' ? 'practice' : 'idle');
   return job?.state === 'waiting' ? { ...status('waiting'), ...(job.queuePosition !== undefined && { position: job.queuePosition + 1 }) } : status(result);
 }

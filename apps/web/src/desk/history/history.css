@@ -1,0 +1,107 @@
+/* The history of the shop, the question about the power, and what became of a cut. The same paper and ink as the windows. */
+.hist-over { position: absolute; inset: 0; z-index: 75; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; background: color-mix(in srgb, var(--ink) 40%, transparent); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
+.hist { position: relative; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); overflow-wrap: break-word; box-sizing: border-box; width: min(860px, calc(100% - 48px)); height: min(640px, calc(100% - 48px)); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 8px 8px 0 2px var(--ink); outline: 0; }
+.hist :is(h2, h3, h4, p, fieldset), :is(.cut-card, .cut-line) :is(h2, p) { margin: 0; padding: 0; border: 0; font: inherit; min-width: 0; }
+.hist-head { display: flex; align-items: center; gap: 12px; min-height: 56px; padding-inline: 18px 6px; border-bottom: 2px solid var(--ink); }
+.hist-head h2 { font-size: 30px; line-height: 32px; }
+.hist-head span { color: var(--soft); }
+.hist button, .hist select, .cut-card button, .cut-line button { min-height: 48px; box-sizing: border-box; padding: 0 14px; border: 2px solid var(--ink); background: var(--paper); color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; max-width: 100%; }
+.hist-head button { flex: none; margin-inline-start: auto; border: 0; }
+.hist :is(button, select, input):focus-visible, .cut-card button:focus-visible, .cut-line button:focus-visible, .cut-when input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.hist-head button:focus-visible, .cut-card button:focus-visible, .cut-line button:focus-visible { outline-offset: -4px; }
+.hist button[aria-disabled='true'] { border-style: dashed; color: var(--soft); cursor: default; }
+@media (hover: hover) and (pointer: fine) { .hist button:hover:not([aria-disabled='true']), .cut-card button:hover, .cut-line button:hover { background: var(--head); } }
+
+.hist-in, .hist-none { grid-row: 3; }
+.hist .hist-none { padding: 24px 18px; }
+.hist-jobs { max-height: 156px; overflow-y: auto; border-bottom: 2px solid var(--ink); background: var(--head); }
+.hist .hist-jobs p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 48px; padding: 2px 18px; }
+.hist-jobs b { font-weight: 400; }
+.hist-jobs button { margin-inline-start: auto; }
+
+.hist-in { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 0; }
+.hist .hist-list { overflow-y: auto; border-inline-end: 2px solid var(--ink); }
+.hist-list label { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; min-height: 48px; padding: 10px 16px; cursor: pointer; border-bottom: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
+.hist-list label[data-picked] { background: var(--head); }
+.hist-list b, .hist h3 { font-weight: 400; }
+.hist-list label > span { color: var(--soft); }
+.hist-list label > .hist-what { grid-column: 2 / -1; color: inherit; overflow-wrap: anywhere; }
+.hist-list label > .hist-who { grid-column: 2 / -1; }
+.hist input[type='radio'], .cut-when input { appearance: none; flex: none; width: 16px; height: 16px; margin: 0; border: 2px solid currentcolor; background: var(--paper, #fdfdfa); }
+.hist input:checked, .cut-when input:checked { box-shadow: inset 0 0 0 2px var(--paper, #fdfdfa), inset 0 0 0 8px currentcolor; }
+
+.hist-one { overflow-y: auto; padding: 14px 18px 18px; }
+.hist .hist-one > h3 { font-size: 30px; line-height: 34px; }
+.hist-one > p { color: var(--soft); }
+.hist-with { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 14px; }
+.hist select { flex: 1 1 160px; min-width: 0; }
+.hist-diff { margin-top: 14px !important; }
+.hist-diff section + section { margin-top: 18px; }
+.hist-diff h4 { padding: 6px 8px !important; background: var(--head); overflow-wrap: anywhere; }
+.hist-diff h4 > span { display: inline-block; width: 18px; }
+.hist-diff table, .hist-gone { width: 100%; border-collapse: collapse; }
+.hist-diff :is(th, td), .hist-gone :is(th, td) { padding: 4px 8px; font-weight: 400; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.hist-diff th, .hist-gone th { width: 34%; color: var(--soft); }
+.hist-diff thead tr { border-bottom: 2px solid var(--ink); }
+.hist-diff section > p { padding: 4px 8px !important; color: var(--soft); }
+.hist .hist-job { margin-top: 14px; padding: 8px; background: var(--head); color: inherit; }
+.hist-acts { display: grid; gap: 10px; margin-top: 18px; }
+.hist-acts > button, .hist-undo > button { width: 100%; }
+.hist-undo > p:empty { display: none; }
+.hist-undo > p { padding: 4px 0 8px; }
+.hist-undo[role='group'] { padding: 12px; border: 2px solid var(--ink); }
+/* While the question is open it says what goes. The same boxes above it would only say it twice, and push the way out of sight. */
+.hist-one:has(.hist-undo:is([role='group'], [data-asking])) > :is(.hist-with, .hist-diff), .hist-acts:has(.hist-undo:is([role='group'], [data-asking])) > button { display: none; }
+.hist-pair { display: flex; flex-wrap: wrap; gap: 10px; }
+.hist-pair button { flex: 1; }
+
+[data-layout='phone'] .hist-over { position: fixed; }
+html:has([data-layout='phone'] .hist-over) { overflow: hidden; }
+@media (max-width: 720px) {
+  .hist { width: 100%; height: 100%; box-shadow: none; }
+  /* The way out stays beside the title in every language, and goes under it only when the letters are large. The label of a draft goes under both. */
+  .hist-head { flex-wrap: wrap; row-gap: 0; }
+  .hist-head h2 { flex: 1 1 0; min-width: min(100%, 5em); }
+  .hist-head span { order: 1; flex: 1 0 100%; padding-bottom: 6px; }
+  .hist-in { display: block; overflow-y: auto; }
+  .hist .hist-list { max-height: 34vh; border-inline-end: 0; border-bottom: 2px solid var(--ink); }
+  .hist-one { overflow: visible; }
+}
+
+/* When the power goes off */
+.ask .cut-when { display: grid; gap: 0; margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+.cut-when label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.cut-when label[data-off] { color: var(--soft, #4a5a6d); cursor: default; }
+.cut-when input:disabled { border-style: dashed; }
+.cut-when small { font: inherit; color: var(--soft, #4a5a6d); }
+.ask .cut-gone { flex: 1; }
+
+/* What became of it */
+.cut-card, .cut-line, .cut-line.on-picture { position: absolute; z-index: 55; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; box-sizing: border-box; background: var(--paper); color: var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
+.cut-card { inset-block-end: 14px; inset-inline-start: 20px; width: min(420px, calc(100% - 40px)); box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px var(--ink); }
+.cut-card h2 { flex: 1 0 100%; box-sizing: border-box; padding-block: 12px; padding-inline: 16px 48px; border-bottom: 2px solid var(--ink); }
+.cut-card p { flex: 1 1 200px; box-sizing: border-box; padding: 12px 16px; overflow-wrap: anywhere; }
+.cut-card .cut-close { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
+.cut-close { width: 48px; padding: 0; }
+.cut-card button, .cut-line button { border: 0; background: none; }
+.cut-card button:not(.cut-close), .cut-line button:not(.cut-close) { text-decoration: underline; text-underline-offset: 4px; }
+.cut-close::before { content: '\00d7'; font-size: 30px; }
+/* On a phone it lies over the name of the form, between the old screen and the first box. */
+.cut-line { z-index: 40; inset: 267px 0 auto; height: 50px; flex-wrap: nowrap; border-bottom: 2px solid var(--ink); background: var(--head); }
+.cut-line h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.cut-line p { flex: 1; padding-inline-start: 14px; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cut-line button { flex: none; }
+/* In the room under the form of a phone it is the last thing. That room is outside of the desk, so the colours have no names there. */
+.under-room > .cut-line { position: relative; inset: auto; z-index: auto; height: auto; min-height: 50px; margin: 0 16px 24px; border: 0; background: #fdfdfa; color: #15181a; }
+.under-room > .cut-line p { display: block; padding-block: 12px; }
+.under-room > .cut-line button:focus-visible { outline-color: #1f5fd1; }
+/* The room is one picture and never turns around. The power strip lies on the left and the phone stands on the right, so this lies between them. */
+[data-layout='room'] > :is(.cut-card, .cut-line) { left: max(20px, calc(var(--p) * 180 - var(--left))); right: auto; }
+/* In a low room the line lies under the buttons of the glass. Above the form it lies over them, on the edge of the glass. */
+[data-layout='room'] > .cut-line { top: auto; bottom: 14px; z-index: 55; max-width: 520px; border: 0; box-shadow: 0 0 0 2px var(--ink); }
+[data-layout='stack'] > .cut-line {
+  --p: clamp(0.945px, min(calc(var(--room) / 772), calc(100vw / 1120)), 1px);
+  --top: min(var(--p) * 387 - var(--room) / 2, var(--p) * 10);
+  inset: calc(var(--p) * 604 - var(--top)) auto auto calc(var(--p) * 180 - var(--left)); translate: 0 -100%; z-index: 55; max-width: 520px; border: 0; box-shadow: 0 0 0 2px var(--ink);
+}
+@media (min-width: 656px) { [data-layout='phone'] > .cut-line { top: 483px; } }

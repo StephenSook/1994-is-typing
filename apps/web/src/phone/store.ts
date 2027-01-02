@@ -178,6 +178,8 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
     const seen: Page = {
       ...now, jobs, asks: new Set([...now.book.keys()].filter((id) => !there.has(id) && !now.local)), live: true, headRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
       lineReason: undefined, boxes: new Map(), needSnapshot: false,
+      // While nobody listened a record can have changed or gone.
+      records: gap || base.needSnapshot ? undefined : base.records,
     };
     // The list has the order of the newest picture.
     return e.jobs.reduce((all, job) => {
@@ -201,7 +203,11 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
     case 'power': { const to = { ...next, power: e.state }; return e.state === 'on' ? to : doubtful(to); }
     case 'keyboard': return { ...next, keyboard: e };
     case 'line': return { ...next, paused: e.paused, lineReason: e.reason };
-    case 'record': return { ...next, headRev: Math.max(page.headRev, e.rev) };
+    case 'record': {
+      const records = 'key' in e ? new Map(page.records) : undefined;
+      if (records && 'key' in e) { if (e.op === 'delete') records.delete(`${e.formId} ${e.key}`); else records.set(`${e.formId} ${e.key}`, e.rev); }
+      return { ...next, headRev: Math.max(page.headRev, e.rev), records };
+    }
     case 'bytes': return { ...next, bytes: { file: e.file, at: e.at, hex: e.hex } };
     case 'here': return next;
   }

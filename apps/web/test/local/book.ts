@@ -126,6 +126,7 @@ export function oldComputers(checker: Checker, typing: (say: (key: string) => vo
       } satisfies Computer;
     },
     cut: async () => pull(),
+    hold: () => undefined,
     end: () => { pull(); },
   };
 }
