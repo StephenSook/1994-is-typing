@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { jobOf, practising, type Now } from '../../app/now';
 import { Careful } from '../../phone/view/Careful';
 import { useWords } from '../../words/use';
@@ -10,6 +10,10 @@ import './history.css';
 
 const MOMENTS = Object.keys(WHENS) as When[];
 
+/** What had the keyboard last, also when it is not on the page any more. The plain question stood here while this file was loading, and a person can be on its second answer. */
+let last: Element | null = document.activeElement;
+document.addEventListener('focusin', (e) => { last = e.target as Element; });
+
 /** Asks before the power is cut, and when. A moment in the life of an entry can only be chosen while it is still ahead of that entry. */
 export default function CutQuestion({ q, now, waits, onNo, onYes }: { /** None: something changed, and nothing can be said yes to. */ q?: Asked; now: Now; waits: boolean; onNo: () => void; onYes: (q: Asked) => void }) {
   const { t } = useWords();
@@ -17,7 +21,9 @@ export default function CutQuestion({ q, now, waits, onNo, onYes }: { /** None: 
   const self = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
   const [when, setWhen] = useState<When>('now');
-  useEffect(() => { const back = document.activeElement; first.current?.focus(); return () => { if (back instanceof HTMLElement) back.focus(); }; }, []);
+  const onYesBefore = useRef(false);
+  useLayoutEffect(() => { if (last && !last.isConnected && last.matches('.ask button:last-child')) onYesBefore.current = true; return () => { last = null; }; }, []);
+  useEffect(() => { const back = document.activeElement; (onYesBefore.current ? [...self.current?.querySelectorAll('button') ?? []].at(-1) : first.current)?.focus(); return () => { if (back instanceof HTMLElement) back.focus(); }; }, []);
   if (!q) return <Question title={t('confirmCut')} line={say('moved')} no={t('buttonClose')} onNo={onNo} />;
   const job = q.jobId === undefined ? undefined : jobOf(now, q.jobId);
   const free = (m: When) => m === 'now' || (!!job && (m === 'before_copy' || job.state !== 'checking'));

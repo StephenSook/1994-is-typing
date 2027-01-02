@@ -1,11 +1,16 @@
-import { act, fireEvent, screen as page, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen as page, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { lazy, Suspense } from 'react';
 import type { UndoPreview } from '@1994/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { box, job, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
 import { hidden, letGo } from '../../src/app/now';
 import { Refused } from '../../src/app/preview';
+import CutQuestion from '../../src/desk/history/CutQuestion';
+import { PowerQuestion } from '../../src/desk/Question';
 import type { Ask, Question } from '../../src/desk/history/asked';
+import { loadWords } from '../../src/words';
+import { WordsContext } from '../../src/words/use';
 import { ID, maria, mine, openPage } from '../app/open-page';
 import { boxesOf, form } from './facts';
 
@@ -254,4 +259,22 @@ describe('the power', () => {
     await act(async () => store.set(letGo(store.get())));
     expect(page.queryByRole('region', { name: 'Power' })).toBeNull();
   });
+});
+
+// The question with the moments is a file of its own, and a plain one stands there until it has come. A person can be on its second answer by then.
+it.each(['Cut it', 'Leave it on'])('the keyboard stays on "%s" when the question with the moments takes the place of the plain one', async (name) => {
+  const { store } = await openPage();
+  let come = (_: { default: typeof CutQuestion }): void => undefined;
+  const Late = lazy(() => new Promise<{ default: typeof CutQuestion }>((done) => { come = done; }));
+  const shared = { waits: false, onNo: vi.fn(), onYes: vi.fn() };
+  const words = await loadWords('en');
+  render(<WordsContext value={words}><Suspense fallback={<PowerQuestion {...shared} />}><Late {...shared} q={{ kind: 'cut', target: 'now' } as Question} now={store.get()} /></Suspense></WordsContext>);
+  const on = () => document.activeElement?.textContent;
+  expect(on()).toBe('Leave it on');
+  if (name === 'Cut it') await user.tab();
+  expect(on()).toBe(name);
+  await act(async () => come({ default: CutQuestion }));
+  await waitFor(() => expect(document.querySelector('.cut-when')).not.toBeNull());
+  expect(on()).toBe(name);
+  expect(document.activeElement!.isConnected).toBe(true);
 });
