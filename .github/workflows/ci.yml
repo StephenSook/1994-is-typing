@@ -94,13 +94,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: PostgreSQL 17 and pgTAP
-        run: |
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsS --retry 3 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -yqq postgresql-17 postgresql-17-pgtap
+        run: ./.github/postgres.sh
       - run: ./tests/sql/run.sh --all-names
+  # A guest's entry from the form to Saved: the real tables, the real Gatekeeper and the real checker. Only AWS and the old program are stand-ins.
+  real:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: PostgreSQL 17
+        run: ./.github/postgres.sh
+      - name: The checker, built for Node
+        run: |
+          rustup run stable cargo install wasm-pack --version 0.15.2 --locked
+          make wasm-packages
+      - run: pnpm --filter checker test:real
+      - run: pnpm --filter gatekeeper test:real
   wasm:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
