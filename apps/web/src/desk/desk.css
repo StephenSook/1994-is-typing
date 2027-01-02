@@ -87,9 +87,8 @@ div.ask p { margin: 0 0 18px; }
 .sheet .proof td::before { content: attr(data-head); color: var(--soft); }
 
 /* A card of words can take more lines than the glass of the emulator. */
-.strip-glass:has(.old-card) { height: auto; min-height: 200px; }
 .strip .old:has(.old-card) .crt { position: absolute; }
-.strip .old-card { position: relative; width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+.strip .old-card { overflow: auto; align-content: safe center; overflow-wrap: anywhere; }
 .old.steps { width: 100%; height: 100%; background: #050607; }
 .steps .old-card { padding-inline: 8%; }
 .strip .steps ul { margin: 0; padding-inline: 16px; }
