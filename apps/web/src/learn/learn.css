@@ -36,6 +36,8 @@ h1 { font: 400 clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem)/0.92 var(--font-desk); let
 .intro { display: grid; gap: var(--s-3); }
 .intro p { max-width: 52rem; font-size: 1.0625rem; }
 
+/* In the place of the run, on a phone. */
+.computer { max-width: 52rem; padding: var(--s-4); border: 2px solid var(--line); background: var(--paper); font-weight: var(--weight-strong); }
 /* What is true now, and the one button. */
 /* With large letters the button goes below the word, so nothing is pushed out of the screen. */
 .state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
@@ -160,7 +162,7 @@ h1 { font: 400 clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem)/0.92 var(--font-desk); let
 }
 @media (min-width: 70rem) {
   main { grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: auto auto auto auto 1fr; column-gap: var(--s-5); }
-  .intro, .state, .given, .others { grid-column: 1 / -1; }
+  .intro, .state, .computer, .given, .others { grid-column: 1 / -1; }
   .desk, .file { grid-column: 1; }
   .phone { grid-column: 2; grid-row: 3 / 6; }
   .phone ul { grid-template-columns: 1fr; min-height: calc(11 * 3.25rem + 10 * var(--s-2)); }

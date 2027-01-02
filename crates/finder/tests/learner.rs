@@ -116,6 +116,8 @@ fn tries() -> Vec<Try> {
         map: "m".into(),
         state: State::Saved,
         opened_again: true,
+        looked_up: true,
+        older: n == 0,
         read_back: [("town".to_owned(), format!("Town {}", n % 2))].into(),
     };
     let mut all: Vec<Try> = (0..5).map(|n| one(Part::Test, n)).collect();
@@ -134,6 +136,10 @@ fn published_only_after_all_tests() {
     };
     no(&|t| t[2].state = State::NotSaved, "a test record is missing");
     no(&|t| t[2].opened_again = false, "it was not seen again");
+    no(&|t| t[8].looked_up = false, "red before: it came without being looked up");
+    no(&|t| t.iter_mut().for_each(|t| t.older = false), "red before: each one was the newest record");
+    let same = |t: &mut Vec<Try>| t[5..].iter_mut().for_each(|t| t.read_back = [("town".to_owned(), "N".to_owned())].into());
+    no(&same, "red before: the five new ones showed the same");
     no(&|t| t[2].read_back.clear(), "no value came from the program itself");
     no(
         &|t| t.iter_mut().for_each(|t| t.read_back = [("town".to_owned(), "N".to_owned())].into()),

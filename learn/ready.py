@@ -1,4 +1,4 @@
-"""Can the typist of the cloud use a map that the learner made? Only its real driver can tell. So it types two records with this map, each
+"""Can the typist of the cloud use a map that the learner drafted? Only its real driver can tell. So it types two records with this map, each
 into a fresh copy. One box for a free text is picked before that: in one record it begins with AA, in the other with ZZ. Both records have to
 be in the files, and both have to be found again after a restart. Where they stand in the program's own order is not looked at.
 
@@ -12,7 +12,7 @@ import json, pathlib, re, sys, tempfile
 
 import ask, cloud
 from out import PLAIN
-from learn import PRIVATE, Stuck, Words, digest, page
+from learn import PRIVATE, Stuck, Words, digest, ours, page
 
 
 def free_text(boxes, column=None):
@@ -36,14 +36,23 @@ def reason(got):
 
 
 def given(k, map):
-    """The map with the texts of a person in the places that it leaves open, and the names of these places."""
-    text = json.dumps(map)
-    names = sorted(set(re.findall(r"\{((?:start|menu|show)-\d+)\}", text)))
-    for name in names:
-        said = ask.secret(name)
-        k.private.hold(said)
-        text = text.replace(f"{{{name}}}", json.dumps(said)[1:-1])
-    return json.loads(text), names
+    """The map with the texts of a person in the places that it leaves open, and the names of these places. They are asked for in the order
+    in which the learner asked: start, menu, show, and there by their number."""
+    text, place = json.dumps(map), r"\{((?:start|menu|show)-\d+)\}"
+    names = sorted(set(re.findall(place, text)), key=lambda n: (("start", "menu", "show").index(n.split("-")[0]), int(n.split("-")[1])))
+    said = {name: ask.secret(name) for name in names}
+    for one in said.values():
+        k.private.hold(one)
+    return json.loads(re.sub(place, lambda m: json.dumps(said[m[1]])[1:-1], text)), names
+
+
+def verdict(box, lines):
+    """Why the map is not ready, or nothing. It takes two good records and no others, one with AA and one with ZZ."""
+    if not box:
+        return "not proven: this form has no box for a free text"
+    if sorted(x["begins"] for x in lines) != ["AA", "ZZ"]:
+        return "not tried with one record with AA and one with ZZ"
+    return "; ".join(f"the record with {x['begins']}: {x['why'] or 'not found'}" for x in lines if not x["found"])
 
 
 def main():
@@ -57,7 +66,7 @@ def main():
     read = lambda name: json.loads((a.result / name).read_text("utf8"))
     report, learned, form, records = read("report.json"), read("map.json"), read("form.json"), read("records.json")
     if not report["published"] or len({digest(learned), report["shas"]["map"], records["map"]}) > 1:
-        PLAIN.stop("there is no published map in this folder")
+        PLAIN.stop("there is no map in this folder that passed its tests")
     a.run, a.letters, a.conf = (report["given"][x] for x in ("run", "letters", "conf"))
     work, tries, names = pathlib.Path(tempfile.mkdtemp(prefix="ready-")).resolve(), [], []
     k, box = cloud.learner(a, learned, work), free_text(report["boxes"], learned.get("keyColumn"))
@@ -74,9 +83,9 @@ def main():
                 got = dict(end=str(e), file=None)
             tries.append((name, cloud.prove(k, map, got)))
     lines = [dict(begins=name, saved=bool(got["file"]), found=cloud.good(got), why=None if cloud.good(got) else reason(got)) for name, got in tries]
-    why = "; ".join(f"the record with {x['begins']}: {x['why']}" for x in lines if not x["found"]) if box else "not proven: this form has no box for a free text"
+    why = verdict(box, lines)
     k.private.say(f"two records, the box {box} once with AA and once with ZZ: {why or 'both saved and found again'}")
-    said = k.private.clean(dict(private=PRIVATE, usable=not why, why=why, box=box, given=names, records=lines, driver=a.driver, learner=cloud.ours(), map=digest(learned)))
+    said = k.private.clean(dict(private=PRIVATE, usable=not why, why=why, box=box, given=names, records=lines, driver=a.driver, learner=ours(), map=digest(learned)))
     k.private.write(a.result / "cloud.json", said)
     k.private.write(a.result / "page.md", page(report, form, said))
     sys.exit(0 if not why else 3)

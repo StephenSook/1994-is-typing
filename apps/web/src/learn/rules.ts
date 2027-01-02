@@ -50,8 +50,8 @@ export interface Named { key: string; oldLabel: string; label: string; at: At }
  * `savedDateNotProven`: the record is in the file, and the program wrote a date by itself. We do not see its clock, so nobody can prove the date. */
 export type State = 'saved' | 'savedDateNotProven' | 'notSaved';
 /** `notRead`: files that the save changed and that nobody has read as a whole. */
-export interface Proof { state: State; undated?: string[]; notRead?: string[]; why: string | null; openedAgain: boolean; /** the values that the new start showed by itself */ readBack: Vals }
-export interface Try { part: 'test' | 'unseen'; values: Vals; map: string; state: State; openedAgain: boolean; readBack: Vals }
+export interface Proof { state: State; undated?: string[]; notRead?: string[]; why: string | null; openedAgain: boolean; /** a value that names it went in first */ lookedUp: boolean; /** another record was saved after it */ older: boolean; /** the values that the new start showed by itself */ readBack: Vals }
+export interface Try { part: 'test' | 'unseen'; values: Vals; map: string; state: State; openedAgain: boolean; lookedUp: boolean; older: boolean; readBack: Vals }
 export interface Verdict { published: boolean; why: string[]; test: [number, number]; unseen: [number, number] }
 export interface Understood { bytes: number; of: number; unknown: Place[] }
 export interface Seen {
@@ -92,7 +92,7 @@ export interface Questions {
   title: [{ frame: Frame; table: string; first: At; covered: At[] }, Seen['title'] | null];
   build: [{ seen: Seen; before: string; afters: string[] }, { map: FormMap; form: Form; problems: string[] }];
   read_box: [{ frame: Frame; table: string; rule: BoxRule }, string | null];
-  proof: [{ map: FormMap; before: string; after: string; asked: Vals; run: Run; again: [run: Run, empty: Frame, folder: string] | null }, Proof];
+  proof: [{ map: FormMap; before: string; after: string; asked: Vals; run: Run; again: [run: Run, empty: Frame, folder: string] | null; /** the folder after one more record, when the new start began on it */ later?: string }, Proof];
   strayed: [{ first: Hashes; now: Hashes; visits: Hashes[] }, string[]];
   understood: [{ folder: string; file: string; known: string[] }, Understood];
   publish: [{ tries: Try[]; earlier: Vals[] }, Verdict];

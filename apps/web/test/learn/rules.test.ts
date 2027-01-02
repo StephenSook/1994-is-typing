@@ -66,11 +66,14 @@ describe('the rules in the browser', () => {
   });
 
   it('publish only when every kind of test ran and passed', () => {
-    const row = (part: Try['part'], n: number): Try[] => Array.from({ length: n }, (_, i) => ({ part, values: { name: `${part} ${i}` }, map: 'm', state: 'saved', openedAgain: true, readBack: { name: `${part} ${i}` } }));
+    const row = (part: Try['part'], n: number): Try[] => Array.from({ length: n }, (_, i) => ({ part, values: { name: `${part} ${i}` }, map: 'm', state: 'saved', openedAgain: true, lookedUp: true, older: i === 0, readBack: { name: `${part} ${i}` } }));
     const tries = [...row('test', 5), ...row('unseen', 5)];
     const out = (all: Try[], earlier: Record<string, string>[] = [{ name: 'the walk' }]) => rules.ask('publish', { tries: all, earlier }).published;
     expect(out(tries)).toBe(true);
     expect(out(tries.map((t, i) => ({ ...t, openedAgain: i !== 3 && t.openedAgain })))).toBe(false);
+    expect(out(tries.map((t) => ({ ...t, lookedUp: false }))), 'red before: ten records that came without being looked up').toBe(false);
+    expect(out(tries.map((t) => ({ ...t, older: false }))), 'red before: each one was the newest record').toBe(false);
+    expect(out(tries.map((t) => (t.part === 'unseen' ? { ...t, readBack: { name: 'N' } } : t))), 'red before: the new ones all showed the same').toBe(false);
     expect(out(tries.map((t) => ({ ...t, readBack: {} }))), 'no value came back from a record').toBe(false);
     expect(out(tries, [{ name: 'unseen 2' }]), 'a record that any copy typed before').toBe(false);
     expect(out(tries, []), 'nobody said what was typed before').toBe(false);
@@ -102,7 +105,7 @@ describe('a record that the program shows again', () => {
     const run = { steps: [...steps, { on: form('Marlin', stood, [3, 12]), press: { key: 'Enter' } }], last: form('Marlin', '40519') };
     return rules.ask('proof', { map, before: 'before', after: 'after', asked: values, run: { steps: [], last: null }, again: [run, form('', ''), now] });
   };
-  it('counts when a value came that did not stand there', () => expect(proof('11', 'after')).toMatchObject({ openedAgain: true, readBack: { code: '40519' } }));
+  it('counts when a value came that did not stand there', () => expect(proof('11', 'after')).toMatchObject({ openedAgain: true, lookedUp: true, older: false, readBack: { code: '40519' } }));
   it('does not count when the value stood there before the search', () => expect(proof('40519', 'after')).toMatchObject({ openedAgain: false, readBack: {} }));
   it('does not count when the new start undid the save', () => expect(proof('11', 'before')).toMatchObject({ state: 'notSaved', openedAgain: false, readBack: {} }));
 });

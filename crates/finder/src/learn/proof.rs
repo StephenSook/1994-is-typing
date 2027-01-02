@@ -37,6 +37,8 @@ pub struct Raw<'a> {
     pub run: &'a Run,
     /// The run after a new start, the form as it stands without a record, and the files as they were when this run was over.
     pub again: Option<(&'a Run, &'a Frame, &'a Files)>,
+    /// The files after one more record was saved behind this one, when the new start began on those.
+    pub later: Option<&'a Files>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -45,6 +47,10 @@ pub struct Proof {
     #[serde(flatten)]
     pub said: Said,
     pub opened_again: bool,
+    /// A value that names the record went in, letter by letter, before the program showed it.
+    pub looked_up: bool,
+    /// Another record was saved after this one, and the program still showed this one.
+    pub older: bool,
     /// The values that only the program itself can have shown again, by their boxes.
     pub read_back: Vals,
 }
@@ -57,18 +63,55 @@ pub fn prove(raw: &Raw) -> Proof {
     };
     let mut said = check(raw.after);
     if let Some((_, _, now)) = raw.again.filter(|_| said.state != State::NotSaved) {
-        said = check(now);
+        // With one more record behind it, the checker saw our row before that save. Here the same row still has to stand in both files.
+        match raw.later {
+            None => said = check(now),
+            Some(later) if [later, now].into_iter().all(|files| saved::one_more(raw.map, raw.after, files)) => {}
+            Some(_) => {
+                said = Said {
+                    state: State::NotSaved,
+                    why: Some("one more record was saved, and the file shows something else".into()),
+                    ..said
+                }
+            }
+        }
         let was = |name: &&String| raw.before.get(*name) == now.get(*name) && raw.before.get(*name) != raw.after.get(*name);
         if let Some(name) = raw.before.keys().chain(raw.after.keys()).find(was) {
             said = Said { state: State::NotSaved, why: Some(format!("after the new start {name} was again as before the save")), ..said };
         }
     }
     let good = said.state != State::NotSaved;
-    Proof { opened_again: good, said, read_back: seen.and_then(Result::ok).filter(|_| good).map(|s| s.1).unwrap_or_default() }
+    let looked_up = good && raw.again.is_some_and(|(run, _, _)| looked_up(raw.map, raw.asked, run));
+    Proof {
+        opened_again: good,
+        looked_up,
+        older: good && raw.later.is_some(),
+        said,
+        read_back: seen.and_then(Result::ok).filter(|_| good).map(|s| s.1).unwrap_or_default(),
+    }
 }
 
 fn bare(text: &str) -> String {
     text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_uppercase).collect()
+}
+
+/// Did the whole value of a box that names the record go in? That is the box of the key, or one that the way to a record asks for.
+fn looked_up(map: &FormMap, asked: &Vals, run: &Run) -> bool {
+    let way = &map.open_row;
+    let named = |b: &&BoxRule| {
+        let place = format!("{{{}}}", b.key);
+        let asks = way.keys.iter().any(|s| matches!(&s.press, contract::Key::Text(text) if *text == place));
+        b.column == map.key_column || way.column.as_ref() == Some(&b.column) || asks
+    };
+    let typed = |b: &BoxRule| bare(&run.steps.iter().filter(|s| s.from.as_deref() == Some(&b.key)).filter_map(letter).collect::<String>());
+    map.boxes.iter().filter(named).any(|b| !bare(&asked[&b.key]).is_empty() && typed(b).contains(&bare(&asked[&b.key])))
+}
+
+fn letter(s: &Step) -> Option<char> {
+    match s.press {
+        Press::Typed(c) | Press::Command(c) => Some(c),
+        Press::Key(_) => None,
+    }
 }
 
 /// Did the old program itself show the record? All values stand in the places of the form, and one of them, beside the one that names the
@@ -94,10 +137,6 @@ fn opened(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<((Vals
         run.steps.iter().any(|s| here(s.on.cursor))
     };
     // Every letter that went in, one behind the other. A search can ask for a value in another place than its box.
-    let letter = |s: &Step| match s.press {
-        Press::Typed(c) | Press::Command(c) => Some(c),
-        Press::Key(_) => None,
-    };
     let typed = bare(&run.steps.iter().filter_map(letter).collect::<String>());
     let given = |b: &BoxRule| run.steps.iter().any(|s| s.from.as_deref() == Some(&b.key)) || typed.contains(&bare(&asked[&b.key]));
     let own = |b: &&BoxRule| !bare(&asked[&b.key]).is_empty() && b.column != map.key_column && !given(b) && !touched(b) && absent(b);

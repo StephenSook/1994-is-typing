@@ -11,7 +11,7 @@ import type { Session } from './session';
 import type { State } from './state';
 import type { Key, Words } from './words';
 
-interface Props { session: Session; words: Words; draftWord?: string }
+interface Props { session: Session; words: Words; draftWord?: string; /** a phone or a tablet: nothing runs here */ small: boolean }
 
 /** In these parts of the work a copy without a changed box repeats what another copy did. */
 const SAME = new Set(['same', 'pair', 'more', 'again']);
@@ -24,7 +24,7 @@ function sentence(s: State, { t }: Words): string {
   return t((s.stage ?? 'loading') as Key);
 }
 
-export function Page({ session, words, draftWord }: Props) {
+export function Page({ session, words, draftWord, small }: Props) {
   const { t } = words;
   const s = useSyncExternalStore(session.subscribe, session.read);
   const [picked, pick] = useState<string>();
@@ -45,7 +45,7 @@ export function Page({ session, words, draftWord }: Props) {
   }, [s.found, session]);
 
   const [good, note] = [s.now === 'ended' && s.verdict?.published, s.lost !== undefined && live ? t('lost', { n: s.lost }) : ''];
-  // Every test passed, and still nobody can say that the date or a file is right. So the page does not say that every check passed.
+  // Every test passed, and still nobody can say that the date or a file is right. So the page says that something is open.
   const unproven = s.undated || s.unread;
   return (
     <>
@@ -59,13 +59,14 @@ export function Page({ session, words, draftWord }: Props) {
           <p>{t('lead')}</p>
         </div>
 
+        {small ? <p className="computer">{t('computer')}</p> : <>
         <div className="state">
           <p className="badge" data-good={(good && !unproven) || undefined}>{t(good ? (unproven ? 'unproven' : 'learned') : live ? 'rough' : 'notLearned')}</p>
           <button type="button" aria-disabled={s.now === 'loading' || undefined}
             onClick={() => { if (live) session.pause(s.now !== 'paused'); else { pick(undefined); shown.current = 0; session.start(); } }}>
             {t(!live ? 'rerun' : s.now === 'paused' ? 'goOn' : 'pause')}
           </button>
-          <p className="now" role="status">{!good && sentence(s, words)} {s.undated && t('undated')} {s.unread && t('unread')} {note}</p>
+          <p className="now" role="status">{!good && sentence(s, words)} {s.now === 'ended' && s.undated && t('undated')} {s.unread && t('unread')} {note}</p>
         </div>
 
         <section className="desk" aria-label={t('practice')}>
@@ -77,6 +78,7 @@ export function Page({ session, words, draftWord }: Props) {
 
         <FileView s={s} words={words} open={open} />
         <PhoneForm s={s} words={words} open={open} onPick={(key) => pick(picked === key ? undefined : key)} />
+        </>}
         <section className="given">
           <h2>{t('person')}</h2>
           <dl>

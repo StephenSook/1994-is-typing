@@ -27,6 +27,10 @@ pub struct Try {
     pub state: State,
     /// The old program showed it after a new start.
     pub opened_again: bool,
+    /// A value that names it was typed to find it.
+    pub looked_up: bool,
+    /// One more record was saved before it was looked up.
+    pub older: bool,
     /// What only the program can have shown then, as `proof` says it.
     pub read_back: Vals,
 }
@@ -58,7 +62,7 @@ pub type Hashes = BTreeMap<String, String>;
 /// `earlier`: the values of every try before the last five, of any kind, by the boxes of the map.
 pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
     let part = |p: Part| tries.iter().filter(move |t| t.part == p);
-    let good = |t: &&Try| t.state != State::NotSaved && t.opened_again && !t.read_back.is_empty() && !t.values.is_empty();
+    let good = |t: &&Try| t.state != State::NotSaved && t.opened_again && t.looked_up && !t.read_back.is_empty() && !t.values.is_empty();
     let count = |p: Part| {
         let different: BTreeSet<&Vals> = part(p).filter(good).map(|t| &t.values).collect();
         (different.len(), part(p).count())
@@ -78,10 +82,11 @@ pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
         unseen.0 >= RECORDS && unseen.0 == unseen.1,
         format!("{} of {} new records it never saw were found and seen again", unseen.0, unseen.1.max(RECORDS)),
     );
-    // A program that shows the same words every time shows no record.
-    let back: BTreeSet<(&String, &String)> = tries.iter().filter(good).flat_map(|t| &t.read_back).collect();
+    need(tries.iter().any(|t| good(&t) && t.older), "no record was found again after another one was saved behind it".into());
+    // A program that shows the same words every time shows no record. The records before may differ: only these five count.
+    let back: BTreeSet<(&String, &String)> = part(Part::Unseen).filter(good).flat_map(|t| &t.read_back).collect();
     let two = back.iter().zip(back.iter().skip(1)).any(|(a, b)| a.0 == b.0);
-    need(two, "no value that the program showed again by itself was different in two records".into());
+    need(two, "no value that the program showed again by itself was different in two of the new records".into());
     let same = |u: &Vals, e: &Vals| u.iter().all(|(k, v)| e.get(k).map_or("", String::as_str) == v);
     let tested = || part(Part::Test).map(|t| &t.values);
     let repeated = part(Part::Unseen).any(|u| earlier.iter().chain(tested()).any(|e| same(&u.values, e)));

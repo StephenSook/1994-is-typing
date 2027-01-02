@@ -18,7 +18,8 @@ export interface State {
   settled: boolean;
   understood?: Understood;
   tests: { test: Tally; unseen: Tally };
-  /** The program wrote a date by itself, and nobody can prove it, because we do not see its clock. */
+  /** The program wrote a date by itself, and nobody can prove it, because we do not see its clock. Its sentence also says that the records
+   *  came back, so after a run without a map it is not shown. */
   undated?: boolean;
   /** A save changed a file that nobody has read as a whole. */
   unread?: boolean;
@@ -77,7 +78,7 @@ export function next(s: State, e: Event): State {
       const old = s.tests[e.part];
       return { ...s, undated: s.undated || e.undated, unread: s.unread || e.unread, tests: { ...s.tests, [e.part]: { ...old, good: old.good + Number(e.ok) } } };
     }
-    case 'end': return { ...s, now: 'ended', verdict: e.verdict, lanes: free(s.lanes.length) };
+    case 'end': return { ...s, now: 'ended', undated: e.verdict?.published && s.undated, verdict: e.verdict, lanes: free(s.lanes.length) };
     case 'pause': return s.now === 'running' && e.on ? { ...s, now: 'paused' } : s.now === 'paused' && !e.on ? { ...s, now: 'running' } : s;
     case 'broke': return { ...s, now: 'broke', why: e.why, lanes: free(s.lanes.length) };
   }

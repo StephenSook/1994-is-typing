@@ -16,15 +16,15 @@ const ended = (page: Page) => expect(main(page)).toHaveAttribute('data-now', 'en
 const found = (page: Page) => page.locator('.phone button[data-column]').evaluateAll((all) => all.map((b) => `${(b as HTMLElement).dataset.at} ${(b as HTMLElement).dataset.column}`).sort());
 const noFaults = async (page: Page) => { expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.html.slice(0, 80)} ${n.failureSummary}`).join()}`)).toEqual([]); };
 
-test('it learns the program in this browser, and finds the same places as the map made by hand', async ({ page }) => {
+test('it drafts a map of the program in this browser, and finds the same places as the map made by hand', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/learn/');
-  // Until the checks passed it never says learned, and no box has a place before a copy changed it.
-  await expect(page.locator('.badge')).toHaveText('Rough, still learning');
+  // Until the checks passed it does not speak of a draft, and no box has a place before a copy changed it.
+  await expect(page.locator('.badge')).toHaveText('Rough, still working');
   expect(await page.locator('.phone [data-column]').count()).toBe(0);
   await expect(page.locator('.phone [data-found]').first()).toBeVisible({ timeout: 60000 });
-  await expect(page.locator('.badge')).toHaveText('Rough, still learning');
+  await expect(page.locator('.badge')).toHaveText('Rough, still working');
   // It holds still while it is looked at: a word on its way leaves the page in the middle of the check.
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.locator('.chip')).toHaveCount(0);
@@ -33,7 +33,7 @@ test('it learns the program in this browser, and finds the same places as the ma
   await ended(page);
   expect(truth).toHaveLength(11);
   expect(await found(page)).toEqual(truth);
-  await expect(page.locator('.badge')).toHaveText('Learned. Something is not proven.');
+  await expect(page.locator('.badge')).toHaveText('A draft, and something is not proven. A person has to check the map.');
   // S.C.C.V. writes the day by itself, and this page does not see the clock that it writes it from.
   await expect(page.locator('.now')).toContainText('so the date is not proven.');
   await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '5 of 5']);
@@ -127,7 +127,7 @@ test('a copy that dies in the middle is said, and a new one does its work', asyn
   await expect(page.locator('.now')).toContainText('Copy 2 stopped. A new one does its work.', { timeout: 40000 });
   await ended(page);
   expect(await found(page)).toEqual(truth);
-  await expect(page.locator('.badge')).toHaveText('Learned. Something is not proven.');
+  await expect(page.locator('.badge')).toHaveText('A draft, and something is not proven. A person has to check the map.');
 });
 
 test('it stops when the reader says so, and goes on from there', async ({ page }) => {
@@ -149,7 +149,7 @@ test('the failed programs stand beside the others, in the same size', async ({ p
   await expect(cards).toHaveCount(8);
   // The live run above can fail while the stored one passed, so each card says which run it speaks of.
   await expect(cards.locator('.earlier')).toHaveText(Array<string>(8).fill('Earlier run on our computer, with an older version'));
-  await expect(cards.filter({ hasText: 'SIGNA' })).toContainText('Not learned');
+  await expect(cards.filter({ hasText: 'SIGNA' })).toContainText('No map');
   await expect(cards.filter({ hasText: 'ChessClubDB' })).toContainText('None of us knew this program before its first test, and it failed that test.');
   await expect(cards.filter({ hasText: 'A small practice program that we wrote ourselves.' })).toHaveCount(2);
   const sizes = await cards.evaluateAll((all) => all.map((c) => [Math.round(c.getBoundingClientRect().width), getComputedStyle(c.querySelector('.verdict')!).fontSize].join()));
@@ -159,6 +159,27 @@ test('the failed programs stand beside the others, in the same size', async ({ p
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBeLessThanOrEqual(0);
   }
+});
+
+// In Safari's engine one page with several copies took more than 3 GB. On a phone that can end every open page.
+test.describe('on a phone', () => {
+  test('nothing starts, and the page says plainly that it needs a computer', async ({ browser, browserName, baseURL }) => {
+    // Playwright plays a phone in two engines. In Firefox the page gets the answer of a phone to its question.
+    const page = await (await browser.newContext({ baseURL: baseURL!, viewport: { width: 390, height: 844 }, hasTouch: true, ...(browserName !== 'firefox' && { isMobile: true }) })).newPage();
+    if (browserName === 'firefox') await page.addInitScript(() => { const ask = matchMedia; window.matchMedia = (q) => ask.call(window, q === '(pointer: coarse)' ? 'all' : q); });
+    await watched(page);
+    const files: string[] = [];
+    page.on('request', (r) => { if (r.url().includes('.pack')) files.push(r.url()); });
+    await page.goto('/learn/');
+    await expect(page.locator('.computer')).toContainText('This part needs a computer, so it does not start here.');
+    await expect(page.locator('.state, .desk, .phone')).toHaveCount(0);
+    await expect(page.locator('.others li')).toHaveCount(8);
+    await noFaults(page);
+    await page.waitForTimeout(3000);
+    expect(await workers(page)).toEqual([]);
+    expect(files).toEqual([]);
+    await page.context().close();
+  });
 });
 
 test('letters twice as large stay on the page', async ({ page }) => {

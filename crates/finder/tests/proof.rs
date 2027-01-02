@@ -109,7 +109,15 @@ fn check(new: Vec<u8>, screen: [&str; 4]) -> Proof {
     let (before, after, values) = (files(&old()), with(new), asked(GOOD));
     let found = landed(&tables(&before, "cp437"), &tables(&after, "cp437"), Some("B.DAT"), &values).remove(0).found;
     assert!(found.contains_key("name"), "the learner finds the column of a text");
-    prove(&Raw { map: &map(), before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&again, &empty(), &after)) })
+    prove(&Raw {
+        map: &map(),
+        before: &before,
+        after: &after,
+        asked: &values,
+        run: &no_run(),
+        again: Some((&again, &empty(), &after)),
+        later: None,
+    })
 }
 
 fn good() -> Vec<u8> {
@@ -190,6 +198,7 @@ fn only_the_program_itself_can_show_the_record_again() {
             asked: &values,
             run: &no_run(),
             again: Some((&run, &empty(), &after)),
+            later: None,
         });
         // The name finds the record, so it proves nothing by itself. Only a box into which no key went counts. And when somebody types into
         // the record after it came, its values stood there before the last key, so nobody can tell.
@@ -224,7 +233,7 @@ fn a_value_that_was_given_anywhere_proves_nothing() {
         let run = Run { steps, last: Some(shown(GOOD)) };
         let form = empty();
         let again = Some((&run, &form, &after));
-        let got = prove(&Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again });
+        let got = prove(&Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again, later: None });
         assert_eq!(got.opened_again, got.said.state == State::Saved);
         got.opened_again
     };
@@ -248,7 +257,15 @@ fn when_no_box_is_left_nobody_can_tell() {
             s
         });
         let run = Run { steps: steps.chain([press(&empty(), "Enter")]).collect(), last: Some(shown(GOOD)) };
-        let raw = Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&run, form, &after)) };
+        let raw = Raw {
+            map: &map,
+            before: &before,
+            after: &after,
+            asked: &values,
+            run: &no_run(),
+            again: Some((&run, form, &after)),
+            later: None,
+        };
         let got = prove(&raw);
         assert_eq!(got.opened_again, got.said.state == State::Saved);
         if !got.opened_again {
@@ -277,7 +294,7 @@ fn a_record_without_its_key_in_a_box_is_not_proven() {
         ("CODE", "no box of the form shows what names the record"),
     ] {
         map.key_column = key.into();
-        let raw = Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again };
+        let raw = Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again, later: None };
         let said = prove(&raw).said.why.unwrap_or_default();
         assert!(said.ends_with(why), "{key}: {said}");
     }
@@ -293,7 +310,7 @@ fn what_nobody_can_read_says_nothing() {
     let short = Frame { rows: 2, cells: vec![32; 160], colours: vec![7; 160], cursor: (0, 0) };
     for (form, opened) in [(empty(), true), (short, false)] {
         let again = Some((&again, &form, &after));
-        let got = prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again });
+        let got = prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again, later: None });
         assert_eq!(got.opened_again, opened);
     }
 }
@@ -309,7 +326,15 @@ fn a_value_that_stood_there_before_the_search_proves_nothing() {
         steps.extend(type_into(0, &mut shows, GOOD[0], Some("name")));
         steps.push(press(&shown(std::array::from_fn(|i| shows[i].as_str())), "Enter"));
         let run = Run { steps, last: Some(shown(GOOD)) };
-        prove(&Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&run, &empty(), &after)) })
+        prove(&Raw {
+            map: &map,
+            before: &before,
+            after: &after,
+            asked: &values,
+            run: &no_run(),
+            again: Some((&run, &empty(), &after)),
+            later: None,
+        })
     };
     let only_repeats = search(["", "312", "7", "40519"]);
     assert!(!only_repeats.opened_again && only_repeats.read_back.is_empty());
@@ -329,8 +354,16 @@ fn a_new_start_that_undoes_the_save_is_no_record() {
     let (map, before, after, values) = (map(), files(&old()), with(good()), asked(GOOD));
     let run = Run { steps: vec![press(&empty(), "End")], last: Some(shown(GOOD)) };
     let again = |now: &Files| {
-        prove(&Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&run, &empty(), now)) })
-            .opened_again
+        prove(&Raw {
+            map: &map,
+            before: &before,
+            after: &after,
+            asked: &values,
+            run: &no_run(),
+            again: Some((&run, &empty(), now)),
+            later: None,
+        })
+        .opened_again
     };
     let change = |file: &str, bytes: Option<&[u8]>| {
         let mut now = after.clone();
@@ -349,10 +382,41 @@ fn a_new_start_that_undoes_the_save_is_no_record() {
     saved.insert("DAY.LOG".into(), b"marlin".to_vec());
     let map = map_of(&first, &saved);
     let said = |now: &Files| {
-        prove(&Raw { map: &map, before: &first, after: &saved, asked: &values, run: &no_run(), again: Some((&run, &empty(), now)) }).said
+        prove(&Raw {
+            map: &map,
+            before: &first,
+            after: &saved,
+            asked: &values,
+            run: &no_run(),
+            again: Some((&run, &empty(), now)),
+            later: None,
+        })
+        .said
     };
     assert!(said(&saved).state == State::Saved, "{:?}", said(&saved).why);
     let mut back = after.clone();
     back.insert("DAY.LOG".into(), b"pike".to_vec());
     assert_eq!(said(&back).why.as_deref(), Some("after the new start DAY.LOG was again as before the save"));
+}
+
+/// Red before: a program that opens its newest record for every Enter passed all ten tests, and nobody had typed what names the record.
+#[test]
+fn a_record_counts_as_looked_up_only_by_its_own_value_and_as_older_only_with_one_behind_it() {
+    let (map, before, after, values) = (map(), files(&old()), with(good()), asked(GOOD));
+    let newer = files(&[old(), vec![good(), row("Carp", 9, 1, b"30303")]].concat());
+    let prove = |from: Option<&str>, text: &str, later: Option<&Files>, now: &Files| {
+        let mut shows = [""; 4].map(str::to_owned);
+        let mut steps = type_into(0, &mut shows, text, from);
+        steps.push(press(&shown(std::array::from_fn(|i| shows[i].as_str())), "Enter"));
+        let run = Run { steps, last: Some(shown(GOOD)) };
+        prove(&Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&run, &empty(), now)), later })
+    };
+    let said = |got: Proof| (got.opened_again, got.looked_up, got.older);
+    assert_eq!(said(prove(Some("name"), GOOD[0], None, &after)), (true, true, false));
+    assert_eq!(said(prove(Some("name"), "Mar", None, &after)), (true, false, false), "only a part of the value");
+    assert_eq!(said(prove(None, "x", None, &after)), (true, false, false), "the program showed it without being asked");
+    assert_eq!(said(prove(Some("name"), GOOD[0], Some(&newer), &newer)), (true, true, true));
+    for (later, now) in [(&after, &after), (&newer, &after), (&newer, &files(&[old(), vec![row("Carp", 9, 1, b"30303")]].concat()))] {
+        assert_eq!(said(prove(Some("name"), GOOD[0], Some(later), now)), (false, false, false), "the files do not hold both records");
+    }
 }

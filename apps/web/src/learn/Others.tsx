@@ -2,7 +2,7 @@ import type { Tried } from './build';
 import type { Words } from './words';
 
 /** What the learner did with every program it was tried on, in earlier runs on our computer. The live run on this page can end in another way.
- *  So each card says it, also the one of the program that is learned above. The one it could not learn has the same place as the others. */
+ *  So each card says it, also the one of the program above. Those without a map have the same place as the others. */
 export function Others({ tried, words: { t, lang } }: { tried: Tried[]; words: Words }) {
   const country = new Intl.DisplayNames(lang, { type: 'region' });
   const CODES: Record<string, string> = { Brazil: 'BR', India: 'IN', USA: 'US' };

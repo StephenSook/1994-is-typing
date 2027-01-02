@@ -153,7 +153,7 @@ class Walk:
                     return trail, "the next row of a list"  # each row of this form is a record of its own
                 if any(b[0] == at[0] and b[1] < at[1] + at[2] and at[1] < b[1] + b[2] for b in self.seen):
                     # A box stands where another box stood, so the form went on to another page. One map is one page.
-                    return trail, "the form goes on to another page, and only the first page is learned"
+                    return trail, "the form goes on to another page, and a map has only the first page"
                 c.begin(at)
                 try:
                     c.prove(at)

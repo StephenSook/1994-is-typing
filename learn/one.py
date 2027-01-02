@@ -226,10 +226,9 @@ class Copy:
     # ---- press ----
     def _gate(self, press, name, text=None, given=False, also=()):
         """The one gate. Says what else it wants to see before it can tell, or None. Everything else that is not yes stops here. `also`: keys
-        that will be tried on this same screen, so a person can settle them in the same look. `given` can be a question to the screen of this
-        moment: an answer of a person belongs to one question, and another one can stand there by now."""
+        that will be tried on this same screen, so a person can settle them in the same look. `given`: a person gave this key for the way."""
         form = dict(way=list(self.way), opened=list(self.opened), had=[list(b) for b in self.had[:-1]], wrote=self.wrote)
-        may = lambda: self.brain("may", frame=self.f, table=self.s.table, press=press, around=around(), form=form, text=text, given=given() if callable(given) else given)
+        may = lambda: self.brain("may", frame=self.f, table=self.s.table, press=press, around=around(), form=form, text=text, given=given)
         boxes = [] if "typed" in press else [dict(at=list(at), start=a, done=b, typed=t) for at, (a, b, t) in self.filled_with.items()]
         around = lambda: dict(self.around(), boxes=boxes)
         no = may()
@@ -292,7 +291,7 @@ class Copy:
 
     def press(self, name, quiet=0.1, at=None, given=False, also=()):
         """One key. With `at` it is Enter for a box, also an empty one: the box is proven again on every screen that the key could meet,
-        because Enter alone can take a line of a menu. `given`: a person gave this key for the way, or as an answer."""
+        because Enter alone can take a line of a menu. `given`: a person gave this key for the way."""
 
         def may():
             # Just behind a full box the place can already belong to something else. There the key is asked about like everywhere.
@@ -410,6 +409,14 @@ class Copy:
         here, (row, col) = self.look()["here"], self.f["cursor"]
         return here == list(at) or here is None and row == at[0] and at[1] <= col <= at[1] + at[2]
 
+    def edges(self, text):
+        """The place under the cursor, with the edges that the screen shows. Without them only one letter may go in: the others could run on
+        into the next place."""
+        at = self.look()["here"]
+        if not at and len(text) > 1:
+            raise Stuck("a text stays out: the edges of this place were not seen")
+        return at or [*self.f["cursor"], 1]
+
     def go(self, steps):
         """Keys that a person gave: a name, or =text. The real text of a placeholder is known only here."""
         for step in steps:
@@ -424,7 +431,7 @@ class Copy:
                 self.press(step, quiet=self.s.quiet, given=True)
             elif step[2:-1] in self.values:
                 # A value of the record is no text of a person: the place has to prove that it is a box, like every box of a form.
-                at = self.look()["here"] or [*self.f["cursor"], 79 - self.f["cursor"][1]]
+                at = self.edges(text)
                 self.opened = [self.f]
                 try:
                     self.type(at, text, ours=step[2:-1] not in self.s.secret, source=step[2:-1])
@@ -435,8 +442,7 @@ class Copy:
             elif len(text) == 1:
                 self.command(text, quiet=self.s.quiet, name=step[1:], given=True)
             else:
-                here = self.look()["here"]
-                at = here or [*self.f["cursor"], 79 - self.f["cursor"][1]]
+                at = self.edges(text)
                 for _ in range(4):  # a program that still draws its first screen loses the first keys
                     if 0 not in self.type(at, text, ours=False, given=True)["silent"]:
                         break
@@ -560,20 +566,16 @@ class Copy:
         """What a person said to exactly this question, all its lines."""
         return next((t["answer"] for t in self.s.told if t["question"] == asks["text"]), None)
 
-    def still_told(self, want):
-        """Does exactly this question stand there now, and did a person answer it with this? Asked again right before each key."""
-        asks = self.look()["asks"]
-        return bool(asks) and asks["judged"] == "unknown" and self.told(asks) == want
-
     def answer(self, asks):
-        """One letter for a question. The gate decides again when the key is pressed. Unknown stops the copy: No can be as wrong as Yes."""
+        """One letter for a question. Unknown stops the copy: No can be as wrong as Yes. What a person said names only the letter. The yes to
+        press it belongs to the whole screen and the step, and the gate looks for it again right before the key."""
         letter = self.told(asks) if asks["judged"] == "unknown" else asks["yes"] if asks["judged"] == "harmless" and not asks["more"] else asks["no"]
         if letter is None:
             raise Asked(asks["text"], [asks["yes"], asks["no"]])
         if len(letter) != 1:
             raise Stuck("this question wants one letter, and the answer that a person gave is longer")
         before = self.f
-        self.command(letter, given=lambda: self.still_told(letter))
+        self.command(letter)
         if moved(before, self.f, self.idle)[0] < 3:
             self.press("Enter")
         return letter
@@ -590,8 +592,7 @@ class Copy:
                 asks = self.look()["asks"]
                 if asks and asks["judged"] == "unknown" and self.told(asks) != want:
                     raise Asked(asks["text"], [a["word"].strip() for a in answers])
-                here = lambda: [a["word"].strip() for a in self.look()["answers"] if a["here"]] == [want]
-                self.press("Enter", given=lambda: self.still_told(want) and here())
+                self.press("Enter")
                 return want
             self.press("Right" if goal > now else "Left")
             answers = self.look()["answers"]

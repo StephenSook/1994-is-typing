@@ -145,6 +145,19 @@ class Nobody(Allowed):
         return False
 
 
+class Reads(Allowed):
+    """Somebody who reads the whole screen and says yes only while these words stand there."""
+
+    def __init__(self, words):
+        super().__init__()
+        self.words = words
+
+    def ask(self, want, keys, whole):
+        yes = self.words in "\n".join(whole[0])
+        self.all.setdefault(want["screen"], dict(clocks=want["clocks"], keys={}))["keys"][keys[0]] = yes
+        return yes
+
+
 class Anybody(Nobody):
     """Somebody who says yes to every key. For the tests that are about something else."""
 
@@ -417,16 +430,17 @@ class Letters(Case):
         self.assertEqual(len(p.got), 6)
 
     def test_an_answer_goes_to_no_other_question(self):
-        """Red before: the yes to the first question went in when another one had come in its place."""
-        first, other = "Print it (Y/N)?", "Erase it (Y/N)?"
+        """Red before: the yes to the first question went in when another one had come in its place. Red again later: two rows above the
+        question the screen changed from Print to Erase, and the answer did not know it."""
         press = [dict(text="Y")]
-        for how in ("learner", "map"):
+        for how, row, first, other, asks in ((how, *rest) for how in ("learner", "map") for rest in (
+                (9, "Print it (Y/N)?", "Erase it (Y/N)?", "Print it (Y/N)?"), (7, "Print all records", "Erase all records", "Proceed (Y/N)?"))):
             sent = 0
-            for look in range(1, 20):
-                p = Program([(9, 5, first)], (), (9, 21), lambda p, key: None)
-                more = (dict(self.MAP, afterSaveAnswers=[dict(whenShown=first, press=press)]),)
-                c = self.copy(p, kind=follow.Typist, more=more, allowed=Nobody(), told=[dict(question=first, answer="Y")])
-                p.looks, p.later = 0, (look, lambda p: p.put_words(9, 5, other))
+            for look in (1, 30, 60, *range(70, 92, 3)):  # the key goes in at about the 75th look
+                p = Program([(row, 5, first), (9, 5, asks)], (), (9, 21), lambda p, key: None)
+                more = (dict(self.MAP, afterSaveAnswers=[dict(whenShown=asks, press=press)]),)
+                c = self.copy(p, kind=follow.Typist, more=more, allowed=Reads(first), told=[dict(question=asks, answer="Y")])
+                p.looks, p.later = 0, (look, lambda p, row=row, other=other: p.put_words(row, 5, other))
                 with contextlib.suppress(one.Stuck, one.Danger, follow.Stop):
                     c.answer(c.look()["asks"]) if how == "learner" else c.ask_nothing()
                 self.assertEqual(p.came_on(other), [], f"{how}, look {look}")
@@ -652,7 +666,7 @@ class Keys(Case):
 
     def hides(self, given, start, secret, react, lines, parts):
         """Types the text on the way, and then asks for a key on the screen that came. No part of the text may stand in any file."""
-        p = Program(lines, (), (3, 15), react)
+        p = Program(lines, [[3, 15, 12]], (3, 15), react)
         c = self.copy(p, opened=False, allowed=given, start=start, texts={"start-1": secret})
         with self.assertRaises(one.Danger):
             c.go(start)
@@ -684,6 +698,15 @@ class Keys(Case):
             _, asked = self.hides(given, ["={start-1}", "Enter"], "hunter2x", react, [(3, 5, "Password:")], parts)
             self.assertEqual(asked[-1]["keys"], dict(F2=None))
             self.assertEqual(asked[-1]["labels"], ["Delete"])
+
+    def test_a_text_needs_a_place_with_edges(self):
+        """Red before: without edges the whole rest of the line counted as the place, and a text ran on into the next one."""
+        for text, lit, sent in (("hunter2x", (), ""), ("hunter2x", [[3, 15, 12]], "hunter2x"), ("hunter2x", [[3, 15, 4]], "hunt")):
+            p = Program([(3, 5, "Password:")], lit, (3, 15))
+            c = self.copy(p, opened=False, texts={"start-1": text})
+            with contextlib.suppress(one.Stuck, one.Danger):
+                c.go(["={start-1}"])
+            self.assertEqual(p.letters(), sent, lit)
 
     def test_a_letter_of_a_person_has_only_its_name(self):
         """One letter as a command. The person gave it, so it goes in without a question, and no file has more than its name."""
@@ -929,7 +952,7 @@ class Run(Case):
                 InProcess.__init__(hands, folder, out, *private)
                 with contextlib.suppress(OSError):
                     outside.Hands(folder, out / "real", *private)
-                hands.p = Program([(1, 5, LONG), (3, 5, "Password:")], (), (3, 15), react())
+                hands.p = Program([(1, 5, LONG), (3, 5, "Password:")], [[3, 15, 12]], (3, 15), react())
                 self.programs.append(hands.p)
 
         one.Hands = Each
@@ -939,7 +962,7 @@ class Run(Case):
         given = io.StringIO("".join(f"{text}\n" for text in self.GIVEN))
         with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said), unittest.mock.patch.object(sys, "stdin", given), unittest.mock.patch.object(subprocess, "Popen", Seen):
             report = learn.once(a, top)
-        self.assertEqual({pathlib.Path(words[0]).name for words in started}, {"docker", "learn"}, "the processes were really seen")
+        self.assertEqual({pathlib.Path(words[0]).name for words in started}, {"docker", "learn", "git"}, "the processes were really seen")
         files = {str(p.relative_to(top)): p.read_bytes().decode("utf8") for p in top.rglob("*") if p.is_file()}
         names = {pathlib.Path(n).name for n in files}
         self.assertLessEqual({"report.json", "page.md", "learn.log", "trail.jsonl"}, names)
@@ -963,7 +986,7 @@ class Run(Case):
                 typed.append("")
                 n, said = len(typed) - 1, " and ".join(typed[:-1])
                 lines = [(5, 5, f"Welcome {said.upper()}"), (7, 5, f"({typed[-2][3:]}) {typed[-2][:6]}")]
-                return p.draw([(3, 5, ask[n]), *lines] if n < 3 else [(1, 5, "The form"), *lines, (20, 5, "Delete this")], (), (3, 16) if n < 3 else (20, 4))
+                return p.draw([(3, 5, ask[n]), *lines] if n < 3 else [(1, 5, "The form"), *lines, (20, 5, "Delete this")], [[3, 16, 12]] if n < 3 else (), (3, 16) if n < 3 else (20, 4))
             if len(key) == 1:
                 typed[-1] += key
                 if stops and len(typed) == 3 and len(typed[-1]) == stops:

@@ -46,7 +46,7 @@ class Typist(Copy):
                     raise Stop(f"the question {q['whenShown']!r} does not go away")
                 self.asked_on.append((q["whenShown"], self.f))
                 for press in q["press"]:
-                    self.do(press, lambda press=press: self.still_told(press.get("text") or press["key"]))
+                    self.do(press)
                 self.answered.append(q["whenShown"])
                 self.still(0.2)
                 return True
@@ -284,6 +284,6 @@ def open_again(setup, map, values, out, form):
                 return dict(run=None, stop=str(e))
             run = dict(steps=c.run, last=c.f)
             c.keep()
-            return dict(run=run, files=out / "after", stop=None, typed=bool(done or named), before=c.before)
+            return dict(run=run, files=out / "after", stop=None, before=c.before)
     except (Gone, RuntimeError) as e:
         return dict(run=None, stop=f"the emulator: {e}")

@@ -44,6 +44,12 @@ describe('what the page knows', () => {
     expect(next(read, { t: 'stage', stage: 'test' }).unread).toBeUndefined();
   });
 
+  it('does not say that the records came back when the run gave no map', () => {
+    const tries = go([{ t: 'try', part: 'test', ok: true, undated: true }, { t: 'try', part: 'test', ok: false }]);
+    expect(next(tries, { t: 'end', verdict: { published: false, why: [] } } as unknown as Event).undated).toBeFalsy();
+    expect(next(tries, { t: 'end', verdict: { published: true, why: [] } } as unknown as Event).undated).toBe(true);
+  });
+
   it('stays paused when a stage changes, and says which copy was lost', () => {
     const s = go([{ t: 'stage', stage: 'same' }, { t: 'pause', on: true }, { t: 'stage', stage: 'walk' }, { t: 'lost', lane: 1 }]);
     expect([s.now, s.stage, s.lost, s.lanes[1]!.lost]).toEqual(['paused', 'walk', 2, true]);
@@ -51,6 +57,6 @@ describe('what the page knows', () => {
   });
 });
 
-it('a phone runs two copies, a small computer two, a big one with room six', () => {
+it('a narrow window runs two copies, a small computer two, a big one with room six', () => {
   expect([howMany(8, 390), howMany(4, 1440), howMany(6, 1440), howMany(12, 834), howMany(12, 1440)]).toEqual([2, 2, 4, 4, 6]);
 });

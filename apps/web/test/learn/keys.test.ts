@@ -128,7 +128,7 @@ async function looks(visits: Hashes[], ...holds: number[]) {
   const p = program({});
   const now = (): Files => [['A.DBF', new Uint8Array([holds.length > 1 ? holds.shift()! : holds[0]!])]];
   const c = new Copy(Object.assign(p.pc, { find: () => true, files: now, disk: () => String(holds[0]) }), rules, { given, idle: [], seed: 1, home: 'book', visits }, [['A.DBF', new Uint8Array([0])]], () => {});
-  return c.reopen(plan, undefined, undefined);
+  return c.reopen(plan, undefined, {});
 }
 it('a copy that only looks ends at every change that an empty visit does not make, byte for byte', async () => {
   const visit = await hashes([['A.DBF', new Uint8Array([7])]]);
@@ -147,7 +147,7 @@ it('an index that each start builds again is compared on the same files', async 
       expect(files).toBe('after the save');
       return job.op === 'visit' ? { got: { files: [await left(8), await left(6)] } } : looks(visits, leaves);
     };
-    const me = Object.assign(Object.create(Learner.prototype) as object, { setup: { visits: [await left(7)] }, rewrites: true, run, mapPlan: () => plan, keyOf: () => '' });
+    const me = Object.assign(Object.create(Learner.prototype) as object, { setup: { visits: [await left(7)] }, rewrites: true, run, mapPlan: () => plan });
     const map = { openRow: { by: 'key', keys: [] }, boxes: [], keyColumn: 'A' };
     const got = await (me as unknown as { reopen(...a: unknown[]): Promise<unknown> }).reopen(map, {}, 'after the save', {});
     expect(ran).toEqual(['visit', 'reopen']);
@@ -158,23 +158,65 @@ it('an index that each start builds again is compared on the same files', async 
   await expect(after(9), 'the look changed something else').rejects.toThrow('a file changed');
 });
 
-it('an answer of a person goes to no other question', async () => {
-  const [first, other] = ['Print it (Y/N)?', 'Erase it (Y/N)?'];
-  const answers = [{ whenShown: first, press: [{ text: 'Y' }] }];
+it.each([[20, 'Print it (Y/N)?', 'Erase it (Y/N)?', 'Print it (Y/N)?'], [18, 'Print all records', 'Erase all records', 'Proceed (Y/N)?']] as const)('an answer of a person goes to no other screen: row %i, %s', async (row, first, other, asks) => {
+  const answers = [{ whenShown: asks, press: [{ text: 'Y' }] }];
+  /** A person who reads the whole screen and says yes only while the first words stand there. */
+  const reads: Rules = { ...real, ask: (op, q) => { const got = real.ask(op, q); return (op === 'may' && (got as No | null)?.kind === 'allow' && Buffer.from((q as { frame: Frame }).frame.cells, 'hex').includes(first) ? null : got) as typeof got; } };
   const sent = async (after: number) => {
     const p = program({});
     let seen = 0;
     let words = '';
     const { screen } = p.pc;
-    const s = (): Screen => { const f = screen(); if (words) { const text = seen++ < after ? first : other; for (let i = 0; i < text.length; i++) f.cells[20 * 80 + 5 + i] = text.charCodeAt(i); f.cursor = [20, 5 + text.length + 1]; } return f; };
+    const s = (): Screen => { const f = screen(); if (words) { const text = seen++ < after ? first : other; for (const [r, line] of [[20, asks], [row, text]] as const) for (let i = 0; i < line.length; i++) f.cells[r * 80 + 5 + i] = line.charCodeAt(i); f.cursor = [20, 5 + asks.length + 1]; } return f; };
     const on: string[] = [];
     const press = (letter: number) => { on.push(`${String.fromCharCode(letter)} ${seen <= after ? first : other}`); words = ''; };
-    const c = new Copy(Object.assign(p.pc, { find: () => true, screen: s, press }), real, { given: { ...given, answers: [{ question: first, answer: 'Y' }] }, idle: [], seed: 1, home: 'book', visits: [] }, [], () => {});
+    const c = new Copy(Object.assign(p.pc, { find: () => true, screen: s, press }), reads, { given: { ...given, answers: [{ question: asks, answer: 'Y' }] }, idle: [], seed: 1, home: 'book', visits: [] }, [], () => {});
     await c.open(plan);
-    words = first;
+    words = asks;
     await c.save({ ...plan, endKeys: [], answers }, false).catch((error: unknown) => { if (!(error instanceof Stuck)) throw error; });
     return on;
   };
   expect(await sent(1000)).toContain(`Y ${first}`);
   for (let after = 1; after < 40; after++) expect((await sent(after)).filter((k) => k.endsWith(other)), `look ${after}`).toEqual([]);
+});
+
+/** Red before: Enter went in also when the program showed the whole record with its last letter. That Enter can open another record. */
+it.each([['40519', 0], ['7', 1]] as const)('no Enter goes in behind a record that stands there already: %s', async (shows, enters) => {
+  const p = program({});
+  const { screen } = p.pc;
+  const seen = (): Screen => { const f = screen(); if (String.fromCharCode(...f.cells.subarray(252, 258)) === 'Marlin') for (let i = 0; i < shows.length; i++) f.cells[5 * 80 + 12 + i] = shows.charCodeAt(i); return f; };
+  const c = new Copy(Object.assign(p.pc, { find: () => true, screen: seen, files: () => [], disk: () => '' }), rules, { given, idle: [], seed: 1, home: 'book', visits: [] }, [], () => {});
+  await c.reopen({ ...plan, opened: (await copy(program({}).pc)).form! }, 'name', { name: 'Marlin', code: '40519' });
+  expect(p.pressed.filter(([l]) => l === 13).length).toBe(enters);
+});
+
+/** Red before: a copy that a window stopped in the middle gave its boxes as the whole form. */
+it('a copy that stopped in the middle is no walk through the form', async () => {
+  real.keep('book', 'cp437', [['A.DBF', table(OLD)]]);
+  const c = await copy(program({ deaf: true }).pc);
+  const got = await c.walk({ known: [], broke: [] });
+  expect([got.broken, got.trail.length]).toEqual([true, 1]);
+  const box = (row: number) => ({ kind: 'box', at: [row, 12, 5], keys: [], words: null });
+  let runs = 0;
+  const run = () => { runs++; return Promise.resolve({ got: { known: [], broke: [], end: 'a window came over the form, and this page does not read one', broken: true, form: null, trail: [box(3), box(5), { ...box(6), kind: 'question' }] } }); };
+  const me = Object.assign(Object.create(Learner.prototype) as object, { tell() {}, given, menu: [], run });
+  await expect((me as unknown as { walk(): Promise<void> }).walk()).rejects.toThrow('a window came over the form');
+  expect(runs).toBe(8);
+});
+
+/** Red before: each of the ten was looked up as the newest record, so a program that always opens its last one passed. */
+it('one more record goes in behind the first test record before that one is looked up', async () => {
+  const seen: [look: string, files: unknown, later: unknown][] = [];
+  const made: string[] = [];
+  const me = Object.assign(Object.create(Learner.prototype) as object, {
+    stage() {}, tell() {}, typed: [], boxes: [], mapPlan: () => plan, keep: (f: unknown) => f, judge: { ask: () => Promise.resolve(null), forget() {} },
+    record: (n: number) => Promise.resolve({ name: n > 999 ? 'unseen' : String(n) }),
+    run: ({ values }: { values: Record<string, string> }, _work: unknown, files?: string) => { made.push(values.name!); return Promise.resolve({ files: `${files ?? ''}+${values.name}` }); },
+    reopen: (_map: unknown, values: Record<string, string>, files: unknown) => { seen.push([values.name!, files, undefined]); return Promise.resolve({}); },
+    prove: (_map: unknown, _after: string, asked: Record<string, string>, _made: unknown, _again: unknown, later: unknown) => { seen.find((s) => s[0] === asked.name)![2] = later; return Promise.resolve({ state: 'saved', openedAgain: true, lookedUp: true, older: !!later, readBack: {} }); },
+  });
+  await (me as unknown as { test(b: object): Promise<unknown> }).test({ map: { boxes: [] }, form: {} });
+  expect(seen.find(([name]) => name === '11')).toEqual(['11', '+11+16', '+11+16']);
+  expect(seen.filter(([, , later]) => later !== undefined)).toHaveLength(1);
+  expect([made.length, seen.length]).toEqual([11, 10]);
 });

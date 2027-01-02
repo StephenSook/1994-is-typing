@@ -260,6 +260,17 @@ pub(super) fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, 
     said
 }
 
+/// Does every living row still stand there with the same bytes, and exactly one more beside them?
+pub(super) fn one_more(map: &FormMap, before: &Files, after: &Files) -> bool {
+    let rows = |files: &Files| {
+        let all = tables(files, &map.text.storage.table);
+        let mine = all.iter().find(|t| t.file == map.file)?;
+        Some(mine.live().map(|r| (r.number, r.bytes.clone())).collect::<std::collections::BTreeMap<_, _>>())
+    };
+    let (Some(old), Some(new)) = (rows(before), rows(after)) else { return false };
+    new.len() == old.len() + 1 && old.iter().all(|(n, r)| new.get(n) == Some(r))
+}
+
 /// Stored bytes without the spaces that fill the column.
 fn trimmed(hex: &str) -> &str {
     let mut h = hex;

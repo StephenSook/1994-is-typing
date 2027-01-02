@@ -8,7 +8,7 @@ It does not run in CI, because the crate is not on this branch. It does not cove
 import argparse, json, os, pathlib, subprocess, time
 
 import one
-from learn import Brain, Learner, Out, Stuck
+from learn import Brain, Learner, Out, Stuck, found
 
 IDS = dict(id="0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", deviceId="2e8c3fa0-5179-4ebd-8c83-4d9f70613c24", shopId="5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01")
 LIMIT = 300  # seconds for one record
@@ -45,31 +45,35 @@ class Machine:
         self.f = f
         return f
 
-    def send(self, do, press, **more):
+    def send(self, do, press, whose=None, **more):
         """One key, and only on the screen that the driver saw. Says no when another screen stood there by then, and nothing went in. A key
         that the program did not take ends the run: nobody knows if it was lost, so it is not sent again."""
         got = self.hands(do, seen=self.f["whole"], **more)
         if not got.get("taken") and not got.get("moved"):
             raise Stuck("the program did not take the key")
         if got.get("taken"):
-            self.run.append({"on": self.f, "press": press, "from": None})
+            self.run.append({"on": self.f, "press": press, "from": whose})
         return bool(got.get("taken"))
 
-    def key(self, key, map):
+    def key(self, key, map, values):
         """Says whether all of it went in. The driver gives a whole text at once and sees no screen in between. So before every later letter
-        the place of the first one must still be open, show what went in so far, and nothing else may have changed. Nobody knows where a
-        place ends whose edges were not seen, so only one letter goes in there."""
+        the place of the first one must still be open, show what went in so far, and nothing else may have changed. A place ends where this
+        screen shows that it ends. Nobody knows that when its edges were not seen, so only one letter goes in there. When the map says
+        another end, nothing goes in."""
         if "key" in key:
             return self.send("key", {"key": key["key"]}, name=key["key"])
         start, text, (row, col) = self.f, key["text"], self.f["cursor"]
         own = next((b["at"] for b in map["boxes"] if b["at"][0] == row and b["at"][1] <= col < b["at"][1] + b["at"][2]), None)
-        at = own or self.k.brain("look", frame=start, table=self.k.s.table)["here"]
+        at = self.k.brain("look", frame=start, table=self.k.s.table)["here"]
+        if own and at and own != at:
+            raise Stuck("a text stays out: the map and the screen do not agree where this box ends")
         if not at and len(text) > 1:
             raise Stuck("a text stays out: the edges of this place were not seen")
+        whose = next((key for key, v in values.items() if v == text), None)
         for n, ch in enumerate(text):
             if n:
                 self.open_still(at, start, text[:n], ch, hidden=not own)
-            if not self.send("letter", {"typed": ch}, byte=self.k.s.byte(ch)):
+            if not self.send("letter", {"typed": ch}, whose, byte=self.k.s.byte(ch)):
                 if n:
                     raise Stuck("the screen changed between the letters of one text")
                 return False
@@ -85,6 +89,13 @@ class Machine:
                     return
                 if time.monotonic() > end:
                     raise Stuck(f"the rest of a text stays out: {no['why']}")
+
+
+def action(do):
+    """What the driver does, for the lines at the terminal. A text has no words here: it can be a letter that only the shop knows."""
+    if isinstance(do, str):
+        return do
+    return do["key"].get("key", "a text") if "key" in do else next(iter(do))
 
 
 def find(k, map, values, m, name):
@@ -121,9 +132,9 @@ def record(k, map, typist, values, out):
             do = got["do"]
             if do == "Wait":
                 continue
-            k.private.say(f"{ms:6d} ms  {json.dumps(do, ensure_ascii=False)}")
+            k.private.say(f"{ms:6d} ms  {action(do)}")
             if "key" in do:
-                if not m.key(do["key"], map):
+                if not m.key(do["key"], map, values):
                     t.ask("missed")  # another screen stood there by then, so it did not go in
             elif do == "CheckFiles":
                 file = find(k, map, values, m, "after")
@@ -152,12 +163,12 @@ def prove(k, map, got):
     raw = got.pop("raw", None)
     if raw:
         got["proof"] = k.brain("proof", map=map, before=k.s.home, **raw)
-        k.private.say("the proof of the learner: " + json.dumps({n: got["proof"].get(n) for n in ("state", "openedAgain", "undated", "notRead", "why")}, ensure_ascii=False))
+        k.private.say("the proof of the learner: " + json.dumps({n: got["proof"].get(n) for n in ("state", "openedAgain", "lookedUp", "undated", "notRead", "why")}, ensure_ascii=False))
     return got
 
 
 def good(got):
-    return isinstance(got["end"], dict) and "verified" in got["end"] and got["proof"]["state"] != "notSaved" and got["proof"]["openedAgain"]
+    return isinstance(got["end"], dict) and "verified" in got["end"] and found(got["proof"])
 
 
 def learner(a, map, work):
@@ -166,9 +177,3 @@ def learner(a, map, work):
         os.environ["LEARN_LAYOUTS"] = str(a.layout.resolve())
     given = dict(folder=a.folder.resolve(), out=work, work=work, id=map["programId"], answer=[], start=[], menu=[], show=[], quiet=0.6)
     return Learner(argparse.Namespace(**vars(a) | given), Out(Brain))
-
-
-def ours():
-    """Our own commit, and whether the code was changed since."""
-    git = lambda *a: subprocess.run(["git", *a], cwd=pathlib.Path(__file__).parent, capture_output=True, text=True).stdout.strip()
-    return dict(commit=git("rev-parse", "HEAD"), changed=bool(git("status", "--porcelain", "--", ".", "../crates")))

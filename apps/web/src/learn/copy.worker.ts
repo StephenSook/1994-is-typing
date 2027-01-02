@@ -10,7 +10,7 @@ export type Job =
   | { op: 'visit' }
   | { op: 'walk'; plan: Plan; learned: Learned }
   | { op: 'record'; plan: Plan; values: Vals; explore: boolean }
-  | { op: 'reopen'; plan: Plan; keyBox?: string; key?: string };
+  | { op: 'reopen'; plan: Plan; keyBox?: string; values: Vals };
 export interface Visited { steps: KeyStep[]; first: Frame; opened: Frame; idle: number[]; /** all files when the form stands, and after leaving */ files: Hashes[]; /** does the program write other bytes by itself? */ rewrites: boolean }
 export interface Results { visit: Visited; walk: Walked; record: Typed; reopen: { typed: boolean } }
 /** Why a copy stopped before its end. */
@@ -87,7 +87,7 @@ async function run(job: Job, setup: Setup, files: Files): Promise<Outcome<Job['o
           const typed = await c.fill(job.plan, job.values);
           return { ...typed, extra: await c.save(job.plan, job.explore) };
         }
-        case 'reopen': return c.reopen(job.plan, job.keyBox, job.key);
+        case 'reopen': return c.reopen(job.plan, job.keyBox, job.values);
       }
     })();
     film(true);

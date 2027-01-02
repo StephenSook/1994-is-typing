@@ -123,6 +123,9 @@ pub enum Ask {
         asked: Vals,
         run: proof::Run,
         again: Option<(proof::Run, Frame, String)>,
+        /// The folder with the files after one more record, when the new start began on those.
+        #[serde(default)]
+        later: Option<String>,
     },
     Understood {
         folder: String,
@@ -226,14 +229,23 @@ impl Ask {
                 whole(&frame)?;
                 json!(saved::read_box(&frame, &letters(&table)?, &rule, 0))
             }
-            Self::Proof { map, before, after, asked, run, again } => {
+            Self::Proof { map, before, after, asked, run, again, later } => {
                 let runs = [Some(&run), again.as_ref().map(|a| &a.0)].into_iter().flatten();
                 let screens = runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last));
                 screens.chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
                 let (before, after) = (from.files(&before)?, from.files(&after)?);
                 let now = again.as_ref().map(|a| from.files(&a.2)).transpose()?;
+                let later = later.map(|f| from.files(&f)).transpose()?;
                 let again = again.as_ref().zip(now.as_deref()).map(|((run, form, _), now)| (run, form, now));
-                out(proof::prove(&proof::Raw { map: &map, before: &before, after: &after, asked: &asked, run: &run, again }))?
+                out(proof::prove(&proof::Raw {
+                    map: &map,
+                    before: &before,
+                    after: &after,
+                    asked: &asked,
+                    run: &run,
+                    again,
+                    later: later.as_deref(),
+                }))?
             }
             Self::Understood { folder, table, file, known } => out(evidence::understood(&one(&folder, &table, &file)?.columns, 1, &known))?,
             Self::Strayed { first, now, visits } => json!(gate::strayed(&first, &now, &visits)),
