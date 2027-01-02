@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,10 +48,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import typing1994.logic.Now
 import typing1994.logic.OldScreen
 
+/** The old screen beside the name of the form. Null = there is no picture now. Then its place stands there dark, so that nothing beside it moves when one comes. */
 @Composable
-fun SmallGlass(screen: OldScreen, onOpen: () -> Unit) {
+fun SmallGlass(screen: OldScreen?, onOpen: () -> Unit) {
+    if (screen == null) return Box(Modifier.size(80.dp, 56.dp), Alignment.Center) { Box(Modifier.size(78.dp, 50.dp).clip(RoundedCornerShape(3.dp)).background(Color.Black)) }
     val parts = LocalParts.current
     val image = remember(screen) { picture(screen, parts.letters, parts.dots[0]) }
     val label = LocalWords.current.t(R.string.windowProgram)
@@ -91,14 +95,18 @@ fun GlassStrip(screen: OldScreen, box: List<Int>?, rows: Int, onOpen: () -> Unit
 
 /** The whole old screen. Two fingers or a double tap make it larger. */
 @Composable
-fun GlassPage(screen: OldScreen?, onBack: () -> Unit) {
+fun GlassPage(now: Now, onBack: () -> Unit) {
+    val screen = now.screen
     val parts = LocalParts.current
     val words = LocalWords.current
     var zoom by remember { mutableFloatStateOf(1f) }
     var shift by remember { mutableStateOf(Offset.Zero) }
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         TopLine(words.t(R.string.windowProgram), onBack, Color.White)
-        if (screen == null) return@Column
+        if (screen == null) {
+            if (!now.mayShow || !now.hasLine) words.hidden(now, stood = false)?.let { Say(it, Type.body, Modifier.padding(16.dp), Color.White) }
+            return@Column
+        }
         val image = remember(screen) { picture(screen, parts.letters, parts.dots[2]) }
         // What the old computer shows, line by line, for everybody who hears the screen.
         val spoken = remember(screen) { (0 until screen.rows).map { parts.letters.text(screen, it, 0, screen.cols).trim() }.filter { l -> l.any(Char::isLetterOrDigit) }.joinToString("\n") }

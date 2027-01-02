@@ -14,6 +14,14 @@ struct SheetView: View {
   /// With very large letters there is no room for three parts at once. Then the old screen, the answer and the boxes are one long page.
   @Environment(\.dynamicTypeSize) private var letters
   private var onePage: Bool { letters.isAccessibilitySize }
+  /// The place of the old screen comes and goes only with something that the person did. So no picture pushes what a finger is on the way to.
+  @State private var place: Bool
+  /// The height that the line over Save had. Its place stays when the line goes by itself, so that the last boxes do not slip.
+  @State private var kept: CGFloat = 0
+  init(station: Station, form: FormModel, openScreen: @escaping () -> Void) {
+    (self.station, self.form, self.openScreen) = (station, form, openScreen)
+    _place = State(initialValue: station.awaitsScreen)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -37,13 +45,18 @@ struct SheetView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: box) { _, key in if let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
-        .onChange(of: station.page?.boxNow?.key) { _, key in if entry != nil, !onePage, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
+        .onChange(of: station.boxNow?.key) { _, key in if entry != nil, !onePage, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil, box != nil { keys } else if entry == nil || !onePage { foot } }
     .onChange(of: form.asks) { reveal(form.ask) }
-    .onChange(of: form.shown) { box = nil; more = false; proof = false }
-    .sheet(isPresented: $proof) { if let entry, let receipt = station.job(entry.id)?.receipt { ProofView(receipt: receipt, form: form) } }
+    .onChange(of: form.shown) { box = nil; more = false; proof = false; kept = 0; place = station.awaitsScreen }
+    .onChange(of: box) { place = station.awaitsScreen }
+    .onChange(of: station.shop?.shopId) { place = station.awaitsScreen }
+    // A shop that was over goes on only because the person opened it again.
+    .onChange(of: station.link == .ended) { _, over in if !over { place = station.awaitsScreen } }
+    .onChange(of: station.mayShow) { _, now in if !now { proof = false } }
+    .sheet(isPresented: $proof) { if let entry, let receipt = station.receipt(entry.id) { ProofView(receipt: receipt, entry: entry, form: form) } }
     .sensoryFeedback(trigger: feeling) { _, now in now }
     .sensoryFeedback(.selection, trigger: matched)
     .onChange(of: entry.map { Words.say(station.said($0.id), form.program).title }) { _, title in
@@ -54,8 +67,8 @@ struct SheetView: View {
   // MARK: The top
 
   @ViewBuilder private var strip: some View {
-    if let screen = station.page?.screen, station.sees, box == nil, height != .compact {
-      LiveStrip(screen: screen, target: station.page?.boxNow, form: form, open: openScreen)
+    if place, box == nil, height != .compact {
+      LiveStrip(screen: station.sees ? station.screen : nil, target: station.boxNow, form: form, open: openScreen)
     }
   }
 
@@ -82,14 +95,10 @@ struct SheetView: View {
 
   // MARK: The boxes
 
-  /// Four boxes first. The others when the person wants them, or when something is in them or wrong with them.
-  private var seen: [Field] {
-    let first = form.fields.first
-    return more || form.row != nil ? form.fields : form.fields.filter { f in first.contains { $0.key == f.key } || form.values[f.key]?.isEmpty == false || form.ask == f.key }
-  }
+  private var seen: [Field] { form.seen(more) }
   @ViewBuilder private var open: some View {
     ForEach(seen, id: \.key) { InputRow(field: $0, form: form, box: $box, last: $0.key == seen.last?.key) { next(1) }.id($0.key) }
-    if seen.count < form.fields.count { Button(Words.buttonMore) { withAnimation { more = true } }.buttonStyle(QuietButton()).padding(.top, 6) }
+    if seen.count < form.fields.count { Button(Words.buttonMore) { withAnimation { more = true } }.buttonStyle(QuietButton()).padding(.top, 6).accessibilityIdentifier("more-boxes") }
   }
   @ViewBuilder private func sent(_ entry: Entry) -> some View {
     ForEach(form.fields.filter { entry.send[$0.key] != nil }, id: \.key) { SentRow(field: $0, entry: entry, station: station, form: form).id($0.key) }
@@ -129,14 +138,21 @@ struct SheetView: View {
 
   @ViewBuilder private var foot: some View {
     if let entry { AnswerView(entry: entry, station: station, form: form, proof: $proof) } else {
-      VStack(spacing: 12) {
-        FootNote(station: station, form: form)
+      VStack(spacing: 0) {
+        ZStack(alignment: .bottom) {
+          Color.clear.frame(height: kept)
+          FootNote(station: station, form: form).padding(.bottom, 12)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if noteIsNews { kept = max(kept, $0) } }
+        }
         Button(Words.buttonSave) { save() }.buttonStyle(MainButton()).accessibilityIdentifier("save")
       }
       .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 12).background(Paint.sheet)
       .overlay(alignment: .top) { Rectangle().fill(Paint.sheet).frame(height: 24).mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)).offset(y: -24).allowsHitTesting(false) }
     }
   }
+
+  /// Did the line over Save come by itself? The other ones answer something that the person did.
+  private var noteIsNews: Bool { form.trouble == nil && !form.doubt && !form.nothingChanged && form.whyNot != .over }
 
   // MARK: What the hand feels
 
@@ -153,34 +169,62 @@ struct SheetView: View {
   private var matched: Int { entry.flatMap { station.page?.boxes[$0.id]?.values.count { $0 == .matched } } ?? 0 }
 }
 
-/// One line above Save, only when there is something to know.
+/// The line above Save, only when there is something to know. What keeps Save back stands first, and an error of something else under it.
 struct FootNote: View {
   let station: Station, form: FormModel
+  @State private var question = Question()
   var body: some View {
-    if let trouble = form.trouble { Trouble(trouble: trouble) }
-    else if form.doubt {
-      VStack(spacing: 2) {
-        line(Words.twiceAsk, nil, Paint.warn)
-        // A change that is written twice makes no second record.
-        if form.row == nil { line(Words.twiceHint) }
-        Button(Words.buttonTwice) { Task { await form.saveTwice() } }.buttonStyle(QuietButton()).accessibilityIdentifier("save-twice")
+    let notes = form.notes
+    if notes.isEmpty { news } else {
+      VStack(spacing: 4) {
+        ForEach(notes.indices, id: \.self) { i in
+          switch notes[i] {
+          case .why(let why): reason(why)
+          case .trouble(let trouble): Trouble(trouble: trouble)
+          }
+        }
       }
     }
-    else if form.nothingChanged { line(Words.noChange) }
-    else if station.phone.offline { line(Words.offline + ". " + Words.sendLater, "wifi.slash", Paint.warn) }
-    else if station.link == .ended {
+  }
+  @ViewBuilder private func reason(_ why: FormModel.WhyNot) -> some View {
+    switch why {
+    case .over:
       VStack(spacing: 2) {
         line(Words.droppedHint, nil, Paint.warn)
         Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(QuietButton())
       }
+    case .elsewhere: Trouble(trouble: .elsewhere)
+    case .unread(let trouble):
+      if station.phone.offline { offline }
+      else if let why = Words.why(station, stood: true) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
+      else if let trouble { Trouble(trouble: trouble) }
+      else if station.link == .open { line(Words.moment) } else { starting }
+    case .doubt:
+      VStack(spacing: 2) {
+        line(Words.twiceAsk, nil, Paint.warn)
+        // A change that is written twice makes no second record.
+        if form.row == nil { line(Words.twiceHint) }
+        Button(Words.buttonTwice) { Task { await form.saveTwice() } }.buttonStyle(QuietButton()).disabled(!question.ripe("save")).accessibilityIdentifier("save-twice")
+      }
+      .asks(question, "save")
+    case .same: line(Words.noChange)
     }
-    else if let why = Words.why(station.link) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
-    else if station.link == .opening || station.page?.screen == nil && station.sees, let since = station.askedAt {
+  }
+  private var offline: some View { line(Words.offline + ". " + Words.sendLater, "wifi.slash", Paint.warn) }
+  /// The line to the old computer is not there yet.
+  @ViewBuilder private var starting: some View {
+    if let since = station.askedAt {
       TimelineView(.periodic(from: since, by: 1)) { time in
         let seconds = Int(time.date.timeIntervalSince(since))
         line(Words.machine_starting + ". " + (seconds < 4 ? Words.writeNow : Words.soFar(count: seconds)))
       }
-    }
+    } else { line(Words.machine_starting + ". " + Words.writeNow) }
+  }
+  /// What came by itself, about this phone and its line.
+  @ViewBuilder private var news: some View {
+    if station.phone.offline { offline }
+    else if let why = Words.why(station, stood: form.row != nil) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
+    else if station.link == .opening || station.screen == nil && station.sees, station.askedAt != nil { starting }
     else if form.values.values.contains(where: { $0 != $0.uppercased() }) { line(Words.capitals(program: form.program.called)) }
   }
   private func line(_ text: String, _ symbol: String? = nil, _ tint: Tint = Paint.muted) -> some View {

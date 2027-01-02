@@ -32,8 +32,16 @@ import Testing
   /// Nobody checked these languages yet. So the word that matters most also stands there in English.
   @Test func a_draft_never_says_saved_alone() {
     for name in ["saved", "refused", "unsure"] {
-      for (lang, unit) in Self.catalog[name]! where lang != "en" { #expect(Self.texts(unit)[0].contains("(\u{2068}"), "\(lang) \(name)") }
+      for (lang, unit) in Self.catalog[name]! where lang != "en" { #expect(Self.texts(unit)[0].contains(" \u{2068}("), "\(lang) \(name)") }
     }
+  }
+  @Test func a_battery_is_low_from_15_percent_down_while_nobody_charges_it() {
+    #expect(lowBattery(0.16, unplugged: true) == nil && lowBattery(0.15, unplugged: true) == 15 && lowBattery(0.09, unplugged: true) == 9 && lowBattery(0, unplugged: true) == 0)
+    #expect(lowBattery(0.09, unplugged: false) == nil && lowBattery(-1, unplugged: true) == nil)
+  }
+  @Test func the_page_about_the_checks_is_on_our_own_site() {
+    #expect(Site("https://1994.example")?.proof?.absoluteString == "https://1994.example/proof/" && Site("https://1994.example:8443/")?.proof?.absoluteString == "https://1994.example:8443/proof/")
+    #expect(Site("")?.proof == nil && Site("http://1994.example")?.proof == nil)
   }
   @Test func numbers_and_plurals() {
     #expect(Words.added(count: 1) == "1 new row." && Words.added(count: 2) == "2 new rows.")
@@ -53,5 +61,12 @@ import Testing
     // The entry is on its way. Nothing is wrong with this phone.
     #expect(more(offline: false, nil) == nil && more(offline: false, .open) == nil)
     #expect(more(offline: false, .off) == Words.notConnected)
+  }
+  /// The phone writes down that it goes before it goes. Without an answer nobody knows that it went, so nothing says "Sent".
+  @Test func without_an_answer_it_is_being_checked_and_in_an_ended_shop_nobody_checks_any_more() {
+    func say(_ why: Station.Link?, offline: Bool = false) -> Saying { Words.say(Said(status: Status(name: .unsure, offline: offline, waiting: 0), why: why, sent: true), .sccv) }
+    #expect(say(nil) == Saying(Words.checkArrived, nil))
+    #expect(say(nil, offline: true) == Saying(Words.checkArrived, Words.offlineHint))
+    #expect(say(.ended) == Saying(Words.unsure, Words.droppedHint))
   }
 }

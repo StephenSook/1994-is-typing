@@ -61,13 +61,13 @@ public struct BoxRule: Contracted, Equatable {
   public func check() throws {
     try Rule.field(key, "box.key")
     try span(at)
-    try Rule.positive(maxBytes, "maxBytes")
+    try need((1...65_535).contains(maxBytes), "maxBytes")
     try date?.check()
     try number?.check()
     try need(choices?.isEmpty != true, "choices is empty")
   }
 }
-func span(_ at: [Int]) throws { try need(at.count == 3 && at[0] >= 0 && at[1] >= 0 && at[2] >= 1, "a place is row, column, length") }
+func span(_ at: [Int]) throws { try need(at.count == 3 && (0...255).contains(at[0]) && (0...255).contains(at[1]) && (1...255).contains(at[2]), "a place is row, column, length") }
 
 public struct Field: Contracted, Equatable, Identifiable {
   public enum Kind: String, Codable, Sendable { case text, number, date, choice }
@@ -106,6 +106,7 @@ public struct Form: Contracted, Equatable, Identifiable {
     if let box = rowKey.box { try Rule.field(box, "rowKey.box") }
     let key = rowKey.box.map { box in fields.contains { same($0.key, box) && $0.fixed == nil } } ?? rowKey.picked
     try need(key, "the key has a box that somebody fills, or the program picks it")
+    try need(!fields.contains { field in rowKey.box.map { same(field.key, $0) } == true && !field.hiddenFor.isEmpty }, "the box of the key is hidden from nobody")
   }
 }
 
@@ -171,8 +172,8 @@ public struct FormMap: Contracted, Equatable {
       try a.press.check()
       try a.line?.check(cue: a.whenShown)
     }
-    try Rule.count(expectTitle.row, "row")
-    try Rule.count(expectTitle.col, "col")
+    try Rule.byte(expectTitle.row)
+    try Rule.byte(expectTitle.col)
     try Rule.text(expectTitle.text, "expectTitle.text")
     try Rule.sha(screenPrint, "screenPrint")
     for cells in maskedCells { try span(cells) }
@@ -198,7 +199,7 @@ public struct FixedLayout: Contracted, Equatable {
       try Rule.text(c.type, "column.type")
       try Rule.count(c.at, "column.at")
       try Rule.positive(c.len, "column.len")
-      try Rule.count(c.places, "column.places")
+      try Rule.byte(c.places)
       let (end, over) = c.at.addingReportingOverflow(c.len)
       try need(!over && end <= recordBytes, "a column runs past the end of its record")
     }
@@ -231,9 +232,13 @@ public struct ProgramManifest: Contracted, Equatable {
     for (v, n) in [(name, "name"), (maker, "maker"), (licence, "licence"), (start.command, "command")] { try Rule.text(v, n) }
     if let year { try need((1975...2015).contains(year), "year") }
     try need(country.unicodeScalars.count == 2 && language.unicodeScalars.count >= 2, "country or language")
-    try need(URL(string: source)?.scheme != nil, "source is not an address")
+    try Rule.address(source, ["http", "https"], "source")
+    try need((0...65_535).contains(start.dosCountry), "dosCountry")
     try Rule.named(start.conf, "conf")
-    for (name, sha) in fixedFiles { try Rule.sha(sha, name) }
+    for (name, sha) in fixedFiles {
+      try Rule.id(name, "fixedFiles")
+      try Rule.sha(sha, name)
+    }
     try need(!bookFiles.isEmpty && !tables.isEmpty, "a book has files and tables")
     try tables.check()
     try Rule.sha(originalSha, "originalSha")

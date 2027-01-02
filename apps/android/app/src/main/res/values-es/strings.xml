@@ -33,6 +33,7 @@
     <string name="cameraOff">Esta app no puede usar la cámara.</string>
     <string name="capitals">%1$s convierte las letras sin acento en mayúsculas.</string>
     <string name="century">Revisa el año completo.</string>
+    <string name="checkArrived">Comprobando si llegó</string>
     <string name="checkFile">Coinciden en el archivo (%1$s/%2$s)</string>
     <string name="checkRows">Coincide el total de filas</string>
     <string name="checkScreen">Coinciden en pantalla (%1$s/%2$s)</string>
@@ -69,7 +70,9 @@
     <string name="fieldTax">Número fiscal</string>
     <string name="find">Buscar un registro</string>
     <string name="findLabel">Nombre o número</string>
+    <string name="findLarge">Este registro es demasiado grande para mostrarlo aquí.</string>
     <string name="findNone">No se encontró nada.</string>
+    <string name="findWide">Coinciden demasiados registros. Escriba más letras del nombre.</string>
     <string name="formCustomer">Cliente nuevo</string>
     <string name="found">El archivo contiene</string>
     <string name="full">Todos los ordenadores están ocupados.</string>
@@ -78,6 +81,7 @@
     <string name="goesRefused">Rechazados por la tienda: %1$s. Se eliminarán.</string>
     <string name="goesUnknown">Enviados, pero sin respuesta: %1$s. Este teléfono los olvidará.</string>
     <string name="hidden">Ocultos en pantalla (%1$s)</string>
+    <string name="howKnow">¿Cómo se sabe?</string>
     <string name="idle">Listo</string>
     <string name="ifLost">Si se pierde el teléfono, esto también se pierde.</string>
     <string name="join">Entrar en otra tienda</string>
@@ -88,8 +92,6 @@
     <string name="joinNew">Desde ahora, las entradas nuevas van a la otra tienda.</string>
     <string name="joinedShop">En la tienda %1$s, por invitación</string>
     <string name="keepDraft">Conservar lo que escribo</string>
-    <string name="keyboardLost">Se cortó la conexión. Mira primero la pantalla antigua.</string>
-    <string name="keyboardNo">Este teléfono no puede hacer de teclado.</string>
     <string name="keyboard_taken">Teclado en uso</string>
     <string name="language">Idioma</string>
     <string name="lastJobs">Mis últimos registros</string>
@@ -106,7 +108,9 @@
     <string name="moment">Esto tarda un momento.</string>
     <string name="next">Tu turno es el siguiente.</string>
     <string name="no">No</string>
+    <string name="noAnswer">El ordenador antiguo no responde.</string>
     <string name="noChange">Aún no hay cambios.</string>
+    <string name="noDetails">Sus detalles ya no se pueden mostrar aquí.</string>
     <string name="notConnected">El ordenador antiguo aún no está conectado.</string>
     <string name="noted">Anotado.</string>
     <string name="nothing">Nada que escribir.</string>
@@ -130,12 +134,12 @@
     <string name="read_back">Leído de nuevo en pantalla</string>
     <string name="receipt">Comprobante</string>
     <string name="refreshing">Comprobando de nuevo</string>
-    <string name="refused">El programa antiguo lo rechazó (⁨The old program said no⁩)</string>
+    <string name="refused">El programa antiguo lo rechazó ⁨(The old program said no)⁩</string>
     <string name="required">Completa %1$s.</string>
     <string name="restore">Copia restaurada.</string>
     <string name="reviewPaste">Revisa cada campo.</string>
     <string name="safe">Tu registro está a salvo.</string>
-    <string name="saved">Guardado (⁨Saved⁩)</string>
+    <string name="saved">Guardado ⁨(Saved)⁩</string>
     <string name="scan">Escanear un código</string>
     <string name="scanInvitation">Esto es una invitación, no un valor para esta casilla.</string>
     <string name="scanNoInvitation">Esto no es una invitación.</string>
@@ -144,7 +148,6 @@
     <string name="scanWrong">Este número de bastidor no cuadra. Escanéalo otra vez.</string>
     <string name="sendLater">Se enviará al volver la conexión.</string>
     <string name="sent">El teléfono envió</string>
-    <string name="sentNoAnswer">Enviado, aún sin respuesta</string>
     <string name="setAsideHint">Dejamos de intentarlo. Sigue el próximo registro.</string>
     <string name="set_aside">Apartado</string>
     <string name="settings">Ajustes</string>
@@ -162,14 +165,16 @@
     </plurals>
     <string name="undo">Registro deshecho.</string>
     <string name="undoAsk">¿Deshacer este registro?</string>
+    <string name="undoCannot">Este registro no se puede deshacer.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s registro más nuevo se escribe otra vez.</item>
         <item quantity="many">%1$s registros más nuevos se escriben otra vez.</item>
         <item quantity="other">%1$s registros más nuevos se escriben otra vez.</item>
     </plurals>
+    <string name="undoSlow">Aún no está listo. No se ha cambiado nada.</string>
     <string name="undone">Se deshizo este registro</string>
     <string name="unsupported">Formato incompatible.</string>
-    <string name="unsure">No se pudo confirmar (⁨Could not tell⁩)</string>
+    <string name="unsure">No se pudo confirmar ⁨(Could not tell)⁩</string>
     <string name="unsureHint">Mira la pantalla. ¿Está ahí?</string>
     <string name="unused">Texto sin usar</string>
     <string name="waiting">En espera</string>
@@ -180,4 +185,5 @@
     <string name="writeNow">Ya puedes escribir.</string>
     <string name="wrote">%1$s escribió</string>
     <string name="yes">Sí</string>
+    <string name="yours">Tuyo</string>
 </resources>

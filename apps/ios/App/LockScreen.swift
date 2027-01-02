@@ -8,10 +8,13 @@ import Kit
   private var state: TypingState?
   private var last: Task<Void, Never>?
 
+  /// The entry that stands there. Somebody sees it, so it is asked about like the others that are seen.
+  var id: String? { state?.id }
   /// Every newer state of an entry of this phone. An older one changes nothing.
-  func news(_ job: JobInSnapshot) {
-    let next = TypingState.next(state, TypingState(job))
+  func news(_ news: TypingState) {
+    let next = TypingState.next(state, news)
     guard next != state else { return }
+    takeBack(next)
     // An entry that is over before anybody saw it typed needs no lock screen.
     if state == nil || state?.id != next.id, next.isOver { return }
     state = next
@@ -30,7 +33,17 @@ import Kit
       for activity in Activity<Typing>.activities {
         if next.isOver { await activity.end(content, dismissalPolicy: .after(Date(timeIntervalSinceNow: 120))) } else { await activity.update(content) }
       }
-      if next.isOver, state == next { state = nil }
+    }
+  }
+
+  /// The last word about an entry stays for two minutes. When a newer one says something else, it goes at once.
+  private func takeBack(_ next: TypingState) {
+    let before = last
+    last = Task {
+      await before?.value
+      for activity in Activity<Typing>.activities where activity.activityState == .ended && activity.content.state.id == next.id && activity.content.state.shown != next.shown {
+        await activity.end(nil, dismissalPolicy: .immediate)
+      }
     }
   }
 

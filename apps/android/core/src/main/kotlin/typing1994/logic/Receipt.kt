@@ -58,19 +58,20 @@ internal fun namesItsRecord(b: ReceiptField, r: ReceiptView, form: Form): Boolea
     if (!form.rowKey.picked) return proves(b.copy(asked = b.asked ?: b.found), form)
     return b.shown == b.found && if (b.asked == null) form.isNumberOf(b.found, b.key) else r.kind == JobKind.Edit && b.asked == b.found
 }
-/** The whole evidence for one box. */
-internal fun proves(b: ReceiptField, form: Form?) = foundRight(b, form) && (b.notSeenOnScreen == true || shownRight(b, form))
+/** All three values are there and agree. Nothing is excused. */
+internal fun allThree(b: ReceiptField, form: Form?) = foundRight(b, form) && shownRight(b, form)
+/** The whole evidence for one box. Where the screen cannot show it, `shown` is missing. A box with both contradicts itself. */
+internal fun proves(b: ReceiptField, form: Form?) = if (b.notSeenOnScreen == true) foundRight(b, form) && b.shown == null else allThree(b, form)
 
-/** The checks, from the receipt and nothing else. added is null when the rows were not counted. */
-data class Checks(val shown: Int, val shownOf: Int, val hidden: Int, val found: Int, val of: Int, val added: Long?, val rowsRight: Boolean) {
+/** The checks, from the receipt and nothing else. rowsRight is null when the rows were not counted, and for a job that no rule counts rows for. */
+data class Checks(val shown: Int, val shownOf: Int, val hidden: Int, val found: Int, val of: Int, val rowsRight: Boolean?) {
     val screenRight get() = shown == shownOf && of > 0
     val fileRight get() = found == of && of > 0
 }
 fun checksOf(r: ReceiptView): Checks {
     val seen = r.fields.filter { it.notSeenOnScreen != true }
     val (before, after) = r.rowsBefore to r.rowsAfter
-    val added = if (before == null || after == null) null else after - before
     // One more after an add, one less after an undo, and the same after a change.
-    val more = when (r.kind) { JobKind.Add -> 1L; JobKind.Undo -> -1L; else -> 0L }
-    return Checks(seen.count { shownRight(it) }, seen.size, r.fields.size - seen.size, r.fields.count { foundRight(it) }, r.fields.size, added, added == more)
+    val more = when (r.kind) { JobKind.Add -> 1L; JobKind.Undo -> -1L; JobKind.Edit -> 0L; else -> null }
+    return Checks(seen.count { shownRight(it) }, seen.size, r.fields.size - seen.size, r.fields.count { foundRight(it) }, r.fields.size, if (before == null || after == null || more == null) null else after - before == more)
 }

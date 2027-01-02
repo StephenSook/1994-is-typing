@@ -9,6 +9,7 @@ import { runPractice } from '../../src/local/practice';
 import { map } from '../../src/local/sccv';
 import { initial, receive } from '../../src/phone/store';
 import { book, customers, edited, shape, oldComputers, program, realChecker, type Person } from './book';
+import { waits } from './waits';
 
 let checker: Checker;
 beforeAll(async () => { checker = await realChecker(); });
@@ -25,11 +26,12 @@ const few = (ms = 80) => new Promise((done) => { setTimeout(done, ms); });
 let n = 0;
 async function tab(name: string, { person, change = (k: Keep) => k, pcs = (own: Computers) => own }: { person?: Person; change?: (k: Keep) => Keep; pcs?: (own: Computers) => Computers } = {}) {
   let page = initial('');
-  const practice = await runPractice({ keep: change(await openKeep(name)), checker, computers: pcs(oldComputers(checker, undefined, person)), program, book }, {
-    dark: 0, onEvent(e: LiveEvent) { if (!page.shopId) page = initial(e.shopId); page = receive(page, e, 0); },
-  });
   const state = (id: string) => page.jobs.get(id)?.state;
-  return { practice, state, job: (id: string) => page.jobs.get(id), page: () => page, ends: (id: string, s: string) => vi.waitFor(() => expect(state(id)).toBe(s), { timeout: 4000 }) };
+  const { until, heard } = waits(state);
+  const practice = await runPractice({ keep: change(await openKeep(name)), checker, computers: pcs(oldComputers(checker, undefined, person)), program, book }, {
+    dark: 0, onEvent(e: LiveEvent) { if (!page.shopId) page = initial(e.shopId); page = receive(page, e, 0); heard(); },
+  });
+  return { practice, state, until, job: (id: string) => page.jobs.get(id), page: () => page, ends: (id: string, s: string) => vi.waitFor(() => expect(state(id)).toBe(s), { timeout: 4000 }) };
 }
 const kept = async (name: string) => { const k = await openKeep(name); await k.shop({ shopId: 'x', deviceId: 'x' }); const all = await k.load(); k.close(); return all; };
 const phoneOf = (files: Files, key: string) => checker.rows(files).find((r) => r.key === key)!.values.TELCLI;
@@ -119,9 +121,10 @@ it.each([[0, 'last'], [0, 'found'], [60, 'last']] as const)('H3 two taps, %i ms 
 
 it.each(['last', 'found'] as const)('two taps at once on one question: %s', async (answer) => {
   const name = db();
-  const { practice, state } = await tab(name, { person: { before: once(phone) } });
+  const { practice, state, until } = await tab(name, { person: { before: once(phone) } });
   await practice.save(ANA, ONE);
-  await vi.waitFor(() => expect(practice.question()?.usable).toBe(true));
+  await until(ONE, 'a question', () => !!practice.question());
+  expect(practice.question()!.usable).toBe(true);
   await Promise.allSettled([practice.choose(answer, practice.question()?.number ?? ''), practice.choose(answer, practice.question()?.number ?? '')]);
   await vi.waitFor(() => expect(state(ONE)).toBe('saved'), { timeout: 4000 });
   await few();

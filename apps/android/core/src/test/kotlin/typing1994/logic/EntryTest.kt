@@ -70,6 +70,7 @@ class EntryTest {
     }
 
     @Test fun `offers a plain letter only when there is one`() {
+        fun twinOf(letter: String) = twinOf(letter, form.fields.first { it.key == "name" }, form.text)
         assertEquals("l", twinOf("\u0142")); assertEquals("o", twinOf("\u0151")); assertEquals("ss", twinOf("\u00df"))
         assertNull(twinOf("\u05d0")); assertNull(twinOf("a")); assertNull(twinOf("\ud83e\udd8a"))
         assertEquals("a\u00e9b", replaceAt("a\ud83e\udd8ab", 1, "\u00e9"))
@@ -84,12 +85,21 @@ class EntryTest {
 
     @Test fun `the four checks come from the receipt and say when one is wrong`() {
         val r = Contract.RECEIPT.read(Recorded.value("shapes/receipt-view"))
-        checksOf(r).let { assertTrue(it.screenRight && it.fileRight && it.rowsRight); assertEquals(1L, it.added) }
+        checksOf(r).let { assertTrue(it.screenRight && it.fileRight && it.rowsRight == true) }
         assertFalse(checksOf(r.copy(fields = r.fields.map { it.copy(found = "x") })).fileRight)
         assertFalse(checksOf(r.copy(fields = r.fields.map { it.copy(shown = "x") })).screenRight)
         assertFalse(checksOf(r.copy(fields = emptyList())).screenRight)
-        checksOf(r.copy(rowsAfter = null)).let { assertNull(it.added); assertFalse(it.rowsRight) }
+        checksOf(r.copy(rowsAfter = null)).let { assertNull(it.rowsRight) }
         checksOf(r.copy(fields = r.fields.map { it.copy(shown = null, notSeenOnScreen = true) })).let { assertEquals("and the number that the program picked", r.fields.size, it.hidden); assertEquals(0, it.shownOf) }
+    }
+
+    /** An undo takes one row out. For a job that makes a file as it was before, no rule says what the count has to be, so nobody says that it matches. */
+    @Test fun `the rows are checked by the kind of the entry`() {
+        val r = Contract.RECEIPT.read(Recorded.value("shapes/receipt-view"))
+        fun rows(kind: JobKind, before: Long, after: Long) = checksOf(r.copy(kind = kind, rowsBefore = before, rowsAfter = after)).rowsRight
+        assertEquals(listOf(true, false, true, false), listOf(rows(JobKind.Add, 5, 6), rows(JobKind.Add, 5, 5), rows(JobKind.Edit, 5, 5), rows(JobKind.Edit, 5, 6)))
+        assertEquals(listOf(true, false), listOf(rows(JobKind.Undo, 5, 4), rows(JobKind.Undo, 5, 5)))
+        for (kind in JobKind.entries - JobKind.Add - JobKind.Edit - JobKind.Undo) for (after in listOf(4L, 5L)) assertNull("$kind $after", rows(kind, 5, after))
     }
 
     @Test fun `every old letter has a picture and an unproven table never guesses`() {
@@ -99,7 +109,7 @@ class EntryTest {
         assertNull(letters.table("nobody knows")[0x84])
         assertEquals(0, letters.picture(null))
         assertTrue(letters.picture("A") > 0)
-        val screen = receive(receive(Page(Recorded.add.shopId), Recorded.snapshot, 0), Recorded.event("screen-full"), 1).screen!!
+        val screen = receive(receive(Page(Recorded.add.shopId), Recorded.snapshot), Recorded.event("screen-full")).screen!!
         assertEquals(80, letters.text(screen, 0, 0, 80).length)
     }
 }
@@ -143,6 +153,25 @@ class ProgramsTest {
         assertEquals(mapOf("name" to "ANA"), (ready(draft, CUSTOMER, guest, checkAll(draft, CUSTOMER, guest, Reader()), "id") as Go).entry.send)
     }
 
+    @Test fun `a date stays the same day in the order of another language`() {
+        for ((to, same) in listOf("dmy" to "04/03/1990", "mdy" to "03/04/1990", "ymd" to "1990/03/04")) assertEquals(same, dateTurned("03/04/1990", "mdy", to))
+        for (half in listOf("", "03/", "03/04/", "3/4", "word")) assertEquals(half, dateTurned(half, "mdy", "dmy"))
+        assertEquals("nobody knows its order", "03/04/1990", dateTurned("03/04/1990", null, "dmy"))
+        val row = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(values = mapOf("name" to "MARIA", "birthday" to "03/04/1990"))
+        val draft = DraftEntry(asRead(row, CUSTOMER, "mdy") + ("name" to "03/04/1990"), row, order = "mdy").inOrder(CUSTOMER, "dmy")
+        assertEquals("a name stays", row.values + ("name" to "03/04/1990"), draft.values)
+    }
+
+    /** A record has its dates in the order of the old program. The person reads and writes them in their own, and the same letters can be another day. */
+    @Test fun `a date of a record is another one when the day is another one`() {
+        val row = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(values = mapOf("name" to "MARIA", "birthday" to "04/03/1990"))
+        val words = asRead(row, CUSTOMER, "mdy")
+        assertEquals("03/04/1990", words["birthday"])
+        fun sent(birthday: String) = DraftEntry(words + ("birthday" to birthday), row, order = "mdy").let { ready(it, CUSTOMER, guest, checkAll(it, CUSTOMER, guest, Reader("mdy")), "id") }
+        for (sameDay in listOf("03/04/1990", "3/4/1990")) assertEquals(sameDay, Same, sent(sameDay))
+        assertEquals("the third of April", mapOf("birthday" to "03/04/90"), (sent("04/03/1990") as Go).entry.send)
+    }
+
     @Test fun `each box that the program needs asks for itself`() {
         val whole = arrayOf("name" to "Maria", "postcode" to "13010000", "state" to "SP")
         for ((key, _) in whole) assertEquals(Fix(key), save(*whole.filter { it.first != key }.toTypedArray()))
@@ -164,11 +193,30 @@ class ProgramsTest {
         val receipt = events.filterIsInstance<JobSaid>().last().job.receipt!!
         // Nobody sent the number of the customer. The machine found it, and the receipt shows it.
         assertEquals(listOf(Triple("code", "23", "23")), receipt.fields.filter { it.asked == null }.map { Triple(it.key, it.shown, it.found) })
-        checksOf(receipt).let { assertTrue(it.screenRight && it.fileRight && it.rowsRight) }
+        checksOf(receipt).let { assertTrue(it.screenRight == true && it.fileRight == true && it.rowsRight == true) }
         val asked = receipt.fields.associate { it.key to it.asked.orEmpty() }
         assertEquals(CUSTOMER.fields.map { it.key }.toSet(), asked.keys)
         assertEquals(asked - "code" - "group", (save(*guest.map { it.key to asked.getValue(it.key) }.toTypedArray()) as Go).entry.send)
         for (f in guest.filter { it.kind != FieldKind.Date }) assertEquals(f.key, receipt.fields.first { it.key == f.key }.shown?.trim(), check(f, CUSTOMER.text, asked.getValue(f.key)).shown)
         assertEquals(events.filterIsInstance<BoxSaid>().map { it.key }.distinct(), CUSTOMER.fields.map { it.key })
+    }
+
+    /** The button may not offer what the next check then refuses. */
+    @Test fun `every letter that is offered is taken by that box, in all five programs`() {
+        val programs = java.io.File(checkNotNull(System.getProperty("stories")), "../../../programs")
+        for (name in listOf("sccv", "alankar", "dhpos", "fluxo", "camera3")) {
+            val one = Contract.json.decodeFromString(Form.serializer(), java.io.File(programs, "$name/form.json").readText())
+            var offered = 0
+            for (field in one.fields) for (code in 0x80..0x2fff) {
+                val letter = String(Character.toChars(code))
+                val twin = twinOf(letter, field, one.text) ?: continue
+                offered++
+                assertTrue("$name ${field.key} $letter $twin", check(field, one.text, replaceAt("A${letter}B", 1, twin)).problems.none { it.code == Wrong.Letter })
+            }
+            assertTrue(name, offered > 100)
+            // The plain apostrophe is not in the table of every program.
+            val box = one.fields.first { it.kind == FieldKind.Text }
+            assertEquals(name, "'".takeIf { it in one.text.provenLetters }, twinOf("\u2019", box, one.text))
+        }
     }
 }

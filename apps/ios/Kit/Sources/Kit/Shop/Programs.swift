@@ -26,6 +26,17 @@ extension Form {
   public func fields(for role: Role) -> [Field] { fields.filter { !$0.hiddenFor.contains(role) && $0.fixed == nil && !picks($0.key) } }
 }
 
+extension RecordRow {
+  /// Is this still the record that the person opened, only later? Its version went on, and the first words by which the lists call it are the same.
+  /// A new record under an old number starts again at version 1, and can have been changed often since. So both are asked, and a no only
+  /// means that the person has to open the record again.
+  func goesOn(_ before: RecordRow, _ form: Form?) -> Bool {
+    guard same(key, before.key), formId == before.formId, rowVersion > before.rowVersion || rowVersion == before.rowVersion && hash == before.hash else { return false }
+    guard let called = form?.fields(for: .guest).first(where: { before.values[$0.key]?.trimmed.isEmpty == false }) else { return false }
+    return same(values[called.key] ?? "", before.values[called.key] ?? "")
+  }
+}
+
 extension [Field] {
   /// The boxes that are seen first: four, and every box that must be filled in. The others wait behind "More".
   public var first: [Field] {
@@ -85,6 +96,28 @@ public func dateTyped(before: String, now: String, order: DateRule.Order) -> Str
   let full = !parts.isEmpty && parts.count < 3 && parts.last!.count == sizes[parts.count - 1]
   // A digit too many stays where the person put it. The rule for the box says what is wrong.
   return parts.joined(separator: "/") + digits + (full ? "/" : "")
+}
+
+/// The same day in the order of another language. What is not a whole date yet stays as it is, and the check of the box speaks about it.
+public func dateTurned(_ text: String, from old: DateRule.Order?, to new: DateRule.Order?) -> String {
+  guard let old, let new, old != new else { return text }
+  let parts = text.trimmed.split(separator: /[^0-9]+/, omittingEmptySubsequences: false)
+  guard parts.count == 3, !parts.contains(where: \.isEmpty) else { return text }
+  let of = Dictionary(uniqueKeysWithValues: zip(old.rawValue, parts))
+  return new.rawValue.map { String(of[$0]!) }.joined(separator: "/")
+}
+
+/// The boxes of a record as this person reads them: every date in the order of their language, and not in the one of the old program.
+func asRead(_ record: RecordRow, _ form: Form, for order: DateRule.Order?) -> Vals {
+  var words = record.values
+  for field in form.fields where field.kind == .date { words[field.key] = words[field.key].map { dateTurned($0, from: field.box.date?.order, to: order) } }
+  return words
+}
+/// Is this another word than the one in the record? Two dates are the same when they are the same day, however they are written.
+func differs(_ typed: String, _ field: Field, of record: RecordRow, _ form: Form, _ reader: Reader) -> Bool {
+  if same(typed, asRead(record, form, for: reader.order)[field.key] ?? "") { return false }
+  guard field.kind == .date, let now = check(field, form.text, typed, reader).send, !now.isEmpty else { return true }
+  return check(field, form.text, record.values[field.key] ?? "", Reader(order: field.box.date?.order, locale: reader.locale)).send != now
 }
 
 /// Digits of any script as 0 to 9. A Persian or an Arabic keyboard has its own, and the old program does not know them.

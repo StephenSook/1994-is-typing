@@ -115,9 +115,9 @@ class OutboxTest {
         line.enqueue(job)
         line.setOnline(true)
         assertEquals(1 to 0, sent.size to read.size)
-        advanceTimeBy(1001); runCurrent()
+        advanceTimeBy(501); runCurrent()
         assertEquals("the answer got lost, so it is asked for", 1 to 1, sent.size to read.size)
-        advanceTimeBy(1500); runCurrent()
+        advanceTimeBy(900); runCurrent()
         assertEquals("the second pause is longer", 1, read.size)
         line.setOnline(false)
         advanceTimeBy(60_000); runCurrent()
@@ -197,16 +197,16 @@ class OutboxTest {
         }
     }
 
-    @Test fun `asks again if even the read returns another job, and sends nothing after it meanwhile`() = runTest {
+    @Test fun `asks again if even the read returns another job, and holds nothing up meanwhile`() = runTest {
         replies += { answer.copy(kind = JobKind.Undo) }
         reads += { answer.copy(id = next.id) }
         val line = line()
         line.enqueue(job); line.enqueue(next)
         line.setOnline(true)
         assertEquals(1, read.size)
-        assertEquals(listOf(job), sent)
+        assertEquals("the next one does not wait for it", listOf(job, next), sent)
         assertTrue("nobody knows, so it is no failure", line.failed().isEmpty())
-        assertEquals(mapOf(job.id to Step.Ask, next.id to Step.New), store.steps())
+        assertEquals(mapOf(job.id to Step.Ask), store.steps())
         advanceTimeBy(1001); runCurrent()
         assertEquals(listOf(job.id, job.id), read)
         assertEquals(listOf(job, next), sent)

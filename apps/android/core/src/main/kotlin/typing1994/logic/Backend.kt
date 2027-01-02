@@ -20,7 +20,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import typing1994.contract.*
 
-class Reply(val status: Int, val body: String)
+class Reply(val status: Int, val body: String, /** What the header Retry-After says, when it is a number of seconds. */ val retryAfter: Long? = null)
 /** One request over the network. It throws an IOException when there was no reply. */
 fun interface Http { suspend fun call(method: String, url: String, headers: Map<String, String>, body: String?): Reply }
 
@@ -34,16 +34,6 @@ data class Addresses(val url: String, val key: String, val gate: String) {
     }
 }
 
-/** No true answer is longer, in bytes of UTF-8. Everything longer is thrown away unread, by whoever gets it first. */
-const val LONGEST_ANSWER = 1 shl 20
-internal fun fits(text: String): Boolean {
-    var bytes = 0
-    for (c in text) {
-        bytes += when { c < '\u0080' -> 1; c < '\u0800' || c.isSurrogate() -> 2; else -> 3 }
-        if (bytes > LONGEST_ANSWER) return false
-    }
-    return true
-}
 /** What it said about an entry is unknown then, so this is no failure of the entry. */
 private fun readable(reply: Reply) { if (!fits(reply.body)) throw UnclearAnswer("The answer is too long") }
 
@@ -74,9 +64,14 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         val headers = mapOf("apikey" to at.key, "Content-Type" to "application/json")
         val reply = http.call("POST", "${at.url}/rest/rpc/$name", headers, body.toString())
         readable(reply)
-        val data = try { Contract.json.parseToJsonElement(reply.body) } catch (_: SerializationException) { null }
+        val data = try { Contract.fromText(reply.body) } catch (_: SerializationException) { null }
         if (reply.status in 200..299) return data ?: throw UnclearAnswer("Invalid database answer")
-        throw Refusal(((data as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull, reply.status)
+        fun said(key: String) = ((data as? JsonObject)?.get(key) as? JsonPrimitive)?.contentOrNull
+        val word = said("details")
+        throw Refusal(
+            said("code"), reply.status, Refusal.Word.entries.find { reply.status == 409 && it.text == word }, if (name == "read_job") (reply.retryAfter ?: 0) * 1000 else 0,
+            Refusal.TooMuch.entries.find { reply.status == 422 && it.text == word },
+        )
     }
 
     private suspend fun gate(path: String, body: JsonElement? = null): Reply {
@@ -89,7 +84,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         return reply
     }
 
-    private fun parse(reply: Reply) = Contract.json.parseToJsonElement(reply.body)
+    private fun parse(reply: Reply) = Contract.fromText(reply.body)
 
     /** Asks for the machine. A job wakes it once, and a wake that got lost is tried again by itself. */
     suspend fun wake(jobId: String? = null): WakeAnswer = sendWake(jobId, 1000).await()
@@ -143,10 +138,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         return guest
     }
 
-    /**
-     * Joins the shop of another phone with the one-use invitation of its QR code.
-     * NOT IN THE CONTRACT YET: CONTRACT.md promises the invitation but names no function. See docs/spikes/android.md.
-     */
+    /** Joins the shop of another phone with the one-use invitation of its QR code. */
     suspend fun joinShop(invitation: String): GuestShop {
         val attempt = ++opening
         val guest = Contract.GUEST.read(call("join_guest_shop", buildJsonObject { put("invitation", invitation) }))
@@ -156,7 +148,10 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         return guest
     }
 
+    /** This phone leaves the shop, and the shop goes on. */
     suspend fun endGuestSession() { call("end_guest_session", JsonObject(emptyMap())) }
+    /** The phone that opened the shop closes it, with every phone and invitation in it. Nobody else may. */
+    suspend fun endGuestShop() { call("end_guest_shop", JsonObject(emptyMap())) }
 
     suspend fun addJob(job: Job): JobInSnapshot {
         val body = Contract.JOB.write(job)
@@ -164,11 +159,12 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         return job("add_job", job.id, job.kind, buildJsonObject { put("job", body) }, job.draft?.id)
     }
 
-    suspend fun readJob(id: String, shopId: String = current().shopId): JobInSnapshot {
+    suspend fun readJob(id: String, shopId: String = current().shopId, kind: JobKind? = null): JobInSnapshot {
         check(shopId == current().shopId) { "Wrong shop" }
-        return job("read_job", id, null, buildJsonObject { put("job_id", id) })
+        return job("read_job", id, kind, buildJsonObject { put("job_id", id) })
     }
 
+    // Somebody can have a right in two shops, so every question names the one it is about.
     suspend fun findRecords(formId: String, query: String): List<RecordRow> {
         val rows = Contract.rows(call("find_records", buildJsonObject { put("form_id", formId); put("query", query) }))
         check(rows.all { it.formId == formId }) { "Wrong form" }

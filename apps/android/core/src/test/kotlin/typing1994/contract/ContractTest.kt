@@ -1,5 +1,6 @@
 package typing1994.contract
 
+import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -7,6 +8,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -15,17 +17,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import typing1994.logic.Times
 
 /** How many of the odd cases are about a schema that this app reads. */
-private const val ODD = 294
+private const val ODD = 300
 
 class ContractTest {
     private val good = listOf("events", "requests", "shapes").flatMap(Recorded::folder)
     private val bad = Recorded.folder("bad")
 
     @Test fun `there are as many examples as there were on the day this was written`() {
-        assertTrue("good ${good.size}", good.size >= 92)
-        assertTrue("bad ${bad.size}", bad.size >= 33)
+        assertTrue("good ${good.size}", good.size >= 130)
+        assertTrue("bad ${bad.size}", bad.size >= 100)
     }
 
     @Test fun `every shape has an example`() = assertEquals(SCHEMAS.keys, good.map { it.schema }.toSet())
@@ -46,7 +49,8 @@ class ContractTest {
 
     @Test fun `a missing key is refused unless the contract says it may be missing`() {
         val event = Recorded.value("events/job-saved").jsonObject
-        for (key in event.keys) assertNotEquals(key, emptyList<Issue>(), problems("LiveEvent", JsonObject(event - key)))
+        // On the line a saved job is a hint, so it needs no receipt.
+        for (key in event.keys - "receipt") assertNotEquals(key, emptyList<Issue>(), problems("LiveEvent", JsonObject(event - key)))
     }
 
     /** What the app reads into its own types goes out again exactly as it came. */
@@ -101,8 +105,20 @@ class ContractTest {
             problems(case.getValue("schema").jsonPrimitive.content, value).isEmpty() != case.getValue("good").jsonPrimitive.boolean
         }
         assertEquals("", wrong.joinToString("\n") { it.getValue("name").jsonPrimitive.content })
-        assertTrue("${cases.size} cases, and $ran here", cases.size >= 294 && ran >= ODD)
+        assertTrue("${cases.size} cases, and $ran here", cases.size >= 436 && ran >= ODD)
     }
+
+    /** The times that all clients share. A new one in the file has to come into this app too. */
+    @Test fun `the times are those of the file`() {
+        val file = Json.parseToJsonElement(File(System.getProperty("recorded")).resolveSibling("clocks.json").readText()).jsonObject
+        assertEquals(file.mapValues { (it.value.jsonPrimitive.double * 1000).toLong() }, mapOf(
+            "hereEvery" to Times.HERE_EVERY, "lostAfter" to Times.LOST_AFTER, "askTheRightAfter" to Times.ASK_THE_RIGHT_AFTER, "hideValuesAfter" to Times.HIDE_VALUES_AFTER,
+            "questionLimit" to Times.QUESTION_LIMIT, "pictureLimit" to Times.PICTURE_LIMIT, "askOpenEntriesEvery" to Times.ASK_OPEN_ENTRIES_EVERY,
+            "firstWait" to Times.FIRST_WAIT, "longestWait" to Times.LONGEST_WAIT,
+        ))
+        assertEquals(listOf<Long>(500, 1000, 2000, 4000, 8000, 16_000, 30_000, 30_000, 30_000), (1..9).map(Times::waitAfter))
+    }
+
     private fun change(at: JsonElement, path: List<String>, next: JsonElement?): JsonElement {
         val key = path.first()
         fun inner(old: JsonElement?) = if (path.size == 1) next else change(checkNotNull(old) { path }, path.drop(1), next)

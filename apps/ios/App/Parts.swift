@@ -13,20 +13,45 @@ struct MainButton: ButtonStyle {
 }
 /// The other choice beside the main one, with a line around it.
 struct SecondButton: ButtonStyle {
+  @Environment(\.isEnabled) private var on
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.body.weight(.semibold)).multilineTextAlignment(.center).foregroundStyle(Paint.text)
       .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 56)
       .background(Paint.sheet, in: .rect(cornerRadius: 14, style: .continuous))
       .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Paint.fieldLine) }
-      .opacity(configuration.isPressed ? 0.7 : 1)
+      .opacity(!on ? 0.45 : configuration.isPressed ? 0.7 : 1)
   }
 }
 /// Words that can be tapped. As high as a finger needs.
 struct QuietButton: ButtonStyle {
+  @Environment(\.isEnabled) private var on
   var wide = true
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.body.weight(.medium)).foregroundStyle(Paint.action).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: wide ? .infinity : nil, minHeight: 44).contentShape(.rect).opacity(configuration.isPressed ? 0.6 : 1)
+      .frame(maxWidth: wide ? .infinity : nil, minHeight: 44).contentShape(.rect).opacity(!on ? 0.45 : configuration.isPressed ? 0.6 : 1)
+  }
+}
+
+/// What blinks or steps. `Ticks` in the Kit says when it stands still: with Reduce Motion always, else after a while, so that no picture
+/// that only waits keeps the phone busy.
+struct Ticker<Picture: View>: View {
+  let every: TimeInterval
+  var moving = true
+  /// Something that changes when there is news, so that it goes on.
+  var news: String?
+  /// nil = it stands still.
+  @ViewBuilder let picture: (Int?) -> Picture
+  @Environment(\.accessibilityReduceMotion) private var still
+  var body: some View {
+    if moving, !still { Running(every: every, picture: picture).id(news) } else { picture(nil) }
+  }
+  private struct Running: View {
+    let every: TimeInterval, picture: (Int?) -> Picture
+    @State private var since = Date.now
+    var body: some View {
+      let ticks = Ticks(since: since, every: every)
+      TimelineView(ticks) { picture(ticks.step(at: $0.date)) }
+    }
   }
 }
 
@@ -34,17 +59,16 @@ struct QuietButton: ButtonStyle {
 struct Bubble: View {
   let text: String
   var size: CGFloat = 11, moving = true
-  @Environment(\.accessibilityReduceMotion) private var still
+  var news: String?
   @ScaledMetric private var dot: CGFloat = 5
 
   var body: some View {
     HStack(alignment: .center, spacing: 12) {
       PixelText(text, Paint.oldWhite, size: size)
-      TimelineView(.periodic(from: .now, by: 0.25)) { time in
-        let step = Int(time.date.timeIntervalSinceReferenceDate * 4) % 6
+      Ticker(every: 0.25, moving: moving, news: news) { step in
         HStack(spacing: dot) {
           ForEach(0..<3, id: \.self) { i in
-            Rectangle().fill(.white).frame(width: dot, height: dot).offset(y: moving && !still && step == i ? -dot : 0)
+            Rectangle().fill(.white).frame(width: dot, height: dot).offset(y: step.map { $0 % 6 == i } == true ? -dot : 0)
           }
         }
       }
@@ -57,13 +81,12 @@ struct Bubble: View {
 
 /// The program reads its file again. A row of dots with a light that goes through it.
 struct Reading: View {
-  @Environment(\.accessibilityReduceMotion) private var still
   var body: some View {
-    TimelineView(.periodic(from: .now, by: 0.08)) { time in
+    Ticker(every: 0.08) { step in
       Canvas { context, size in
-        let count = max(1, Int(size.width / 8)), step = Int(time.date.timeIntervalSinceReferenceDate / 0.08) % (count + 6)
+        let count = max(1, Int(size.width / 8)), head = step.map { $0 % (count + 6) }
         for i in 0..<count {
-          let on = !still && (step - 5...step).contains(i)
+          let on = head.map { ($0 - 5...$0).contains(i) } ?? false
           context.fill(Path(CGRect(x: CGFloat(i) * 8, y: 0, width: 4, height: 4)), with: .style(on ? Paint.action : Paint.fieldLine))
         }
       }

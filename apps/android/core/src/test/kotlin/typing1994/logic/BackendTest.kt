@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import typing1994.contract.*
@@ -84,6 +85,17 @@ class BackendTest {
         assertFalse(e.message!!.contains("private"))
     }
 
+    @Test fun `a refusal of an undo keeps its word and no other`() = runTest {
+        val api = api()
+        suspend fun refused(status: Int, body: String): Refusal { reply(status, body); return fails<Refusal> { api.previewUndo(job.id, 1) } }
+        for (word in Refusal.Word.entries) assertEquals(word, refused(409, """{"code":"PT409","details":"${word.text}","message":"private"}""").also { assertFalse(it.message!!.contains("private")) }.word)
+        val final = setOf("only_an_add", "not_saved", "changed_later", "cannot_rebuild", "index", "preview_too_large")
+        assertEquals(final to setOf("book_moved", "no_preview"), Refusal.Word.entries.partition { it.isFinal }.let { (a, b) -> a.map { it.text }.toSet() to b.map { it.text }.toSet() })
+        assertNull(refused(409, """{"code":"PT409","details":"something private"}""").word)
+        assertNull(refused(409, """{"code":"PT409","details":{"a":1}}""").word)
+        assertNull("only a 409 says it", refused(500, """{"code":"X","details":"not_saved"}""").word)
+    }
+
     @Test fun `an answer about another shop says nothing about the entry`() = runTest {
         val api = api()
         repeat(2) { reply(200, json(job, UUID.randomUUID().toString())) }
@@ -99,6 +111,11 @@ class BackendTest {
         repeat(2) { reply(200, Recorded.value("shapes/undo-preview")) }
         assertEquals(preview, api.previewUndo(preview.targetJobId, preview.expectedHead))
         fails<IllegalStateException> { api.previewUndo(UUID.randomUUID().toString(), preview.expectedHead) }
+        // Not ready yet is no error, and it is one question.
+        val before = calls("/preview_undo").size
+        reply(200, "null")
+        assertNull(api.previewUndo(preview.targetJobId, 4))
+        assertEquals(before + 1, calls("/preview_undo").size)
         reply(200, json(job.copy(kind = JobKind.Undo)))
         api.requestUndo(job.id, preview.previewId)
         assertEquals(setOf("shop_id", "request_id", "preview_id", "guest_credential"), calls("/request_undo")[0].body!!.jsonObject.keys)

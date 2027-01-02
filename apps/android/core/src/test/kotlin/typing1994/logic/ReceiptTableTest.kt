@@ -15,7 +15,7 @@ import org.junit.Test
 import typing1994.contract.*
 
 /** A file with fewer cases than it had is not a file that we agree with. */
-private const val CASES = 149
+private const val CASES = 174
 
 /** The shared table of receipts: may this device say Saved? See packages/contract/stories/README.md. */
 class ReceiptTableTest {
@@ -26,7 +26,7 @@ class ReceiptTableTest {
         assertTrue("${cases.size} cases", cases.size >= CASES)
         assertEquals(cases.size, cases.distinctBy { it.text("name") }.size)
         for (case in cases) {
-            assertEquals(case.text("name"), setOf("name", "sent", "job", "headRev", "saved", "why"), case.keys - "hiddenFor")
+            assertEquals(case.text("name"), setOf("name", "sent", "job", "headRev", "saved", "why"), case.keys - setOf("hiddenFor", "formWithout", "contract"))
             assertTrue(case.text("name"), setOf("kind", "values", "row", "undo", "restore").containsAll((case["sent"] as? JsonObject)?.keys.orEmpty()))
         }
         for (saved in listOf(true, false)) assertTrue(cases.count { it.getValue("saved").jsonPrimitive.boolean == saved } > 15)
@@ -51,10 +51,8 @@ class ReceiptTableTest {
     @Test fun `the form, the list, the lock screen and what is kept say the same about every receipt`() {
         val wrong = cases.flatMap { case ->
             val job = Contract.json.decodeFromJsonElement<JobInSnapshot>(case.getValue("job"))
-            // The contract refuses the receipt of another job or kind, and a box that is there twice, so no message brings them here. The rule does not take
-            // them for evidence either.
-            val foreign = job.receipt?.let { r -> r.jobId != job.id || r.kind != job.kind || r.fields.distinctBy { it.key }.size != r.fields.size } ?: false
-            assertEquals(case.text("name"), foreign, Contract.jobAnswer(case.getValue("job").with("shopId", JsonPrimitive(Recorded.add.shopId)).with("rightsVersion", JsonPrimitive(1))) == null)
+            // What the contract refuses comes here in no message. The rule does not take it for evidence either.
+            assertEquals(case.text("name"), case["contract"]?.jsonPrimitive?.content == "refuses", Contract.jobAnswer(case.getValue("job").with("shopId", JsonPrimitive(Recorded.add.shopId)).with("rightsVersion", JsonPrimitive(1))) == null)
             val saved = case.getValue("saved").jsonPrimitive.boolean
             val head = case.getValue("headRev").jsonPrimitive.long
             fun List<Pair<String, Boolean>>.wrong() = filter { !it.second }.map { "${case.text("name")}: ${it.first} is not $saved. ${case.text("why")}" }
@@ -63,20 +61,22 @@ class ReceiptTableTest {
             val values = sent?.getValue("values")?.jsonObject?.mapValues { it.value.jsonPrimitive.content }.orEmpty()
             val entry = if (sent == null) null else Mine(job.id, Contract.json.decodeFromJsonElement(sent.getValue("kind")), CUSTOMER.id, CUSTOMER.version, values, values, sent["row"]?.let { Contract.json.decodeFromJsonElement<EditsRow>(it) }, shopId = "s",
                 over = sent["undo"]?.jsonObject?.text("targetJobId") ?: sent["restore"]?.jsonPrimitive?.content, goneRow = sent["undo"]?.jsonObject?.text("goneRowKey"))
-            // The app has its form built in, and that one hides nothing. So a form that hides something is asked where the rule is.
-            case["hiddenFor"]?.jsonObject?.let { hides ->
-                val form = CUSTOMER.copy(fields = CUSTOMER.fields.map { f -> f.copy(hiddenFor = hides[f.key]?.let { Contract.json.decodeFromJsonElement<List<Role>>(it) } ?: f.hiddenFor) })
-                return@flatMap listOf("the rule" to (job.state == JobState.Saved && job.proof(entry, head, form = form) == Proof.Good == saved)).wrong()
+            // The app has its form built in, and that one hides nothing. So another form is asked where the rule is.
+            val hides = case["hiddenFor"]?.jsonObject
+            val without = case["formWithout"]?.jsonArray?.map { it.jsonPrimitive.content }
+            if (hides != null || without != null) {
+                val form = CUSTOMER.copy(fields = CUSTOMER.fields.filter { it.key !in without.orEmpty() }.map { f -> f.copy(hiddenFor = hides?.get(f.key)?.let { Contract.json.decodeFromJsonElement<List<Role>>(it) } ?: f.hiddenFor) })
+                return@flatMap listOf("the rule" to (job.state == JobState.Saved && job.proof(entry, form = form) == Proof.Good == saved)).wrong()
             }
-            val now = Now(Link.Open, page = Page("s", headRev = head, jobs = mapOf(job.id to job), power = Power.On, needSnapshot = false), mine = listOfNotNull(entry))
+            // The shop was asked and answers this.
+            val book = Book("s", 1).apply { lineOpens(); picture(emptyList(), 1, 1, 1); answer(ask(job.id, 1, 1), job.copy(rights = 1), job.proves(entry), 1) }
+            val now = Now(Link.Open, shopId = "s", page = Page("s", headRev = head, power = Power.On, needSnapshot = false), entries = book.all, mayShow = true, mine = listOfNotNull(entry?.copy(facts = book.facts(job.id))))
             if (entry == null) return@flatMap listOf("the list" to (now.job(job.id)?.state == JobState.Saved == saved)).wrong()
-            // What is kept is shown with its time, so there a book that this phone has not seen yet is no reason.
-            val kept = saved || job.state == JobState.Saved && job.receipt!!.rev > now.page!!.headRev
             listOf(
                 "the form" to (now.said(job.id).status.say == Say.Saved == saved),
                 "the list" to (now.job(job.id)?.state == JobState.Saved == saved),
                 "the lock screen" to (next(LockCard(job.id, JobState.Waiting, 0), now)?.state == JobState.Saved == saved),
-                "what is kept" to (entry.heard(job, 1).last?.state == JobState.Saved == kept),
+                "what is kept" to (now.mine.single().last?.state == JobState.Saved == saved),
             ).wrong()
         }
         assertEquals("", wrong.joinToString("\n"))

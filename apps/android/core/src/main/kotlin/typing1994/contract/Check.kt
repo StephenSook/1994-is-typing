@@ -21,10 +21,51 @@ private fun rule(message: String, fits: (JsonElement) -> Boolean) = Rule { v, pa
 
 private val JsonElement.text: String? get() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 /** The one way that this app reads a number: a whole one, written with digits only, that every side can hold. */
-private val DIGITS = Regex("-?(0|[1-9][0-9]*)")
+private val DIGITS = Regex("0|-?[1-9][0-9]*")
 internal val JsonElement.whole: Long?
     get() = (this as? JsonPrimitive)?.takeIf { !it.isString && DIGITS.matches(it.content) }?.content?.toLongOrNull()?.takeIf { it in -MOST..MOST }
 internal const val MOST = 2147483647L // every side can hold this one. A number beyond it is refused, also as a counter, a version or a revision
+
+/** No true answer is longer, in bytes of UTF-8. Everything longer is thrown away unread, by whoever gets it first. */
+const val LONGEST_ANSWER = 1 shl 20
+internal fun fits(text: String): Boolean {
+    var bytes = 0
+    for (c in text) {
+        bytes += when { c < '\u0080' -> 1; c < '\u0800' || c.isSurrogate() -> 2; else -> 3 }
+        if (bytes > LONGEST_ANSWER) return false
+    }
+    return true
+}
+/** One half of a letter outside the first 65,536 stands for nothing, and the machine cannot hold it. `__proto__` is a name that the website refuses everywhere. */
+private fun half(text: String): Boolean {
+    var i = 0
+    while (i < text.length) {
+        val pair = text[i].isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate()
+        if (text[i].isSurrogate() && !pair) return true
+        i += if (pair) 2 else 1
+    }
+    return false
+}
+internal fun hasHalfLetter(v: JsonElement): Boolean = when (v) {
+    is JsonObject -> v.any { (key, one) -> key == "__proto__" || half(key) || hasHalfLetter(one) }
+    is JsonArray -> v.any(::hasHalfLetter)
+    is JsonPrimitive -> v.isString && half(v.content)
+}
+/** Good JSON has a point or an exponent after a digit, or a minus before a zero, only in a number like 8.0, 8e0 or -0. The same signs in a text are letters. */
+internal fun hasOddNumber(text: String): Boolean {
+    var inText = false
+    var before = ' '
+    var i = 0
+    while (i < text.length) {
+        val c = text[i]
+        if (inText) { if (c == '\\') i++ else if (c == '"') inText = false }
+        else if (c == '"') inText = true
+        else if (before in '0'..'9' && c in ".eE" || before == '-' && c == '0') return true
+        before = c
+        i++
+    }
+    return false
+}
 
 /** One letter is one Unicode code point, as the database counts them. */
 internal fun text(min: Int = 0, max: Int = Int.MAX_VALUE) = rule("text of $min to $max letters") { v -> v.text?.let { it.codePointCount(0, it.length) in min..max } == true }
@@ -53,8 +94,10 @@ private val TIME = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-
 internal val moment = rule("a moment in world time") { v ->
     v.text?.let { TIME.matches(it) && runCatching { Instant.parse(it) }.isSuccess } == true
 }
-internal fun address(vararg schemes: String) = rule("an address") { v ->
-    v.text?.let { runCatching { java.net.URI(it) }.getOrNull() }?.let { it.scheme != null && !it.host.isNullOrEmpty() && (schemes.isEmpty() || it.scheme in schemes) } == true
+/** Plain signs without a space after the scheme, and nothing else is looked at. So every side reads the same addresses. */
+internal fun address(scheme: String): Rule {
+    val plain = Regex("$scheme://[A-Za-z0-9][!-~]*")
+    return rule("an address") { v -> v.text?.let(plain::matches) == true }
 }
 
 internal fun maybe(rule: Rule) = Maybe(rule)
@@ -92,7 +135,12 @@ internal fun record(key: Rule, value: Rule, most: Int = Int.MAX_VALUE) = Rule { 
     if (v !is JsonObject) wrong += Issue(path, "an object")
     else {
         if (v.size > most) wrong += Issue(path, "too many fields")
-        for ((k, e) in v) { key.look(JsonPrimitive(k), "$path.$k", wrong); value.look(e, "$path.$k", wrong) }
+        for ((k, e) in v) {
+            // JavaScript loses such a key and says nothing.
+            if (k == "__proto__") wrong += Issue("$path.$k", "no name for anything")
+            key.look(JsonPrimitive(k), "$path.$k", wrong)
+            value.look(e, "$path.$k", wrong)
+        }
     }
 }
 

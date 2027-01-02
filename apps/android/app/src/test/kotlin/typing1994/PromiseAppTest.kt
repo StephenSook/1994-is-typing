@@ -56,7 +56,7 @@ class PromiseAppTest {
     }
 
     @Test fun `a record that was found in one shop does not open in another`() {
-        val found = Found(row(), now.shopId!!, 1)
+        val found = Found(row(), now.shopId!!, now.turn, now.rights)
         phone.open(found)
         assertEquals("the control", row(), phone.draft.row)
         phone.another()
@@ -82,11 +82,32 @@ class PromiseAppTest {
         assertFalse(phone.mayDouble)
     }
 
+    @Test fun `a date in the form and in an entry stays the same day when the language changes`() {
+        phone.readAs(Reader("mdy"))
+        write(); phone.change("birthday", "03/04/1990")
+        phone.readAs(Reader("dmy"))
+        assertEquals("04/03/1990", phone.draft.values["birthday"])
+        assertTrue(phone.hold())
+        day.stop(); day.start(); day.snapshot(day.here!!.shot)
+        phone.readAs(Reader("ymd"))
+        assertEquals("1990/03/04", phone.draft.values["birthday"])
+        day.saving = Wish("ANN", now.shopId, JobKind.Add)
+        assertTrue(phone.save(Reader("ymd")))
+        val id = phone.shown!!
+        day.wishes[id] = day.saving!!
+        day.rest()
+        settle(id, ModelShop.End.Refused)
+        phone.readAs(Reader("dmy"))
+        assertEquals("04/03/1990", phone.words(entry(id))["birthday"])
+        phone.changeIt(entry(id))
+        assertEquals("04/03/1990", phone.draft.values["birthday"])
+    }
+
     private var reads = 0
     /** The shop does not know the number any more, and its answers come only when the test lets them go. */
     private fun setAside(): Pair<Mine, List<CompletableDeferred<Unit>>> {
         val id = save()
-        settle(id, ModelShop.End.Unsure)
+        settle(id, ModelShop.End.SetAside)
         day.here!!.work.clear()
         val gates = List(2) { CompletableDeferred<Unit>() }
         day.slow = { name -> if (name == "read_job") gates.getOrNull(reads++)?.await() }
@@ -95,26 +116,27 @@ class PromiseAppTest {
         day.saving = day.wishes.getValue(id)
         return entry(id) to gates
     }
-    private fun took() { for (one in now.mine) if (one.id !in day.wishes) day.wishes[one.id] = day.saving!! }
 
-    @Test fun `two taps on try again are one new entry`() {
+    @Test fun `two taps on try again are one question and one more send`() {
         val (entry, gates) = setAside()
         phone.tryAgain(entry); phone.tryAgain(entry); day.rest()
         assertEquals("the first tap has taken the place before the shop is asked", 1, reads)
         gates.forEach { it.complete(Unit) }; day.rest()
-        took()
-        assertEquals("the first one and one more", 2, now.mine.size)
+        assertEquals("nothing goes before the yes", true to null, phone.mayDouble to day.here!!.work[entry.id])
+        phone.typeTwice(entry); phone.typeTwice(entry); day.rest()
+        assertEquals("the same number (rule 18)", listOf(entry.id), now.mine.map { it.id })
+        assertTrue("it is in the shop again", entry.id in day.here!!.work)
     }
     @Test fun `a second tap from before makes no new entry when the old one is opened again`() {
         val (entry, gates) = setAside()
         phone.tryAgain(entry); phone.tryAgain(entry); day.rest()
         gates[0].complete(Unit); day.rest()
-        took()
+        phone.typeTwice(entry); day.rest()
         day.slow = {}
         phone.show(entry.id); day.rest()
         gates[1].complete(Unit); day.rest()
-        took()
-        assertEquals(2, now.mine.size)
+        assertEquals(listOf(entry.id) to false, now.mine.map { it.id } to phone.mayDouble)
+        assertTrue("it is in the shop again", entry.id in day.here!!.work)
     }
 
     /** What the machine says about a job, as the shop has it too. */
@@ -209,6 +231,12 @@ class PromiseAppTest {
         assertFalse(phone.hold())
         assertEquals(Trouble.Full, phone.trouble)
         assertEquals("ANN", phone.draft.values["name"])
+    }
+
+    @Test fun `a full phone is said before the person types`() {
+        assertNull("the control", phone.trouble)
+        day.setFull(true); day.stop(); day.start()
+        assertEquals(Trouble.Full, phone.trouble)
     }
 
     @Test fun `after the end of a shop the person says what becomes of the words in the form`() {

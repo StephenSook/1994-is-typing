@@ -12,6 +12,8 @@ public enum Words {
   public static var alphabet: String { String(localized: "alphabet", table: "Words", bundle: .module) }
   /// Another entry
   public static var another: String { String(localized: "another", table: "Words", bundle: .module) }
+  /// Battery {count}%.
+  public static func battery(count: Int) -> String { String(localized: "battery \(count)", table: "Words", bundle: .module) }
   /// Counter bell
   public static var bell: String { String(localized: "bell", table: "Words", bundle: .module) }
   /// {found} of {total} boxes match
