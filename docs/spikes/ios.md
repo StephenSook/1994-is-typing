@@ -171,6 +171,12 @@ Each has a test in `SameTests` that failed on the code before. After a person cl
 
 The warning came from the bar that the system puts over the keyboard (`ToolbarItemGroup(placement: .keyboard)`): one warning with it, none without it, at the moment when the keyboard opens on the name box. No size of ours was wrong. The buttons are now a row of our own above the keyboard. The number of rows of the old screen can also no longer be below 0.
 
+## A question is read first
+
+A question after which something is typed again, put back or deleted takes no answer before it was read for one second. Only pictures that were really drawn count, and a gap between two counts for at most 50 ms, so the second does not go by while the app stands still. The button is switched off until then: a tap that comes early, or a finger that went down early and stays, does nothing. Before this, such a tap answered at once. It is the same for both apps (`ReadFirst`).
+
+The system keeps a button that is switched off only in an alert. A confirmation dialog throws it away and puts an "OK" there. So these questions are alerts. Two screen tests stop the app for 7 seconds when the question comes and then tap once, twice and for 7 seconds.
+
 ## The cover
 
 Hiding is why it exists. iOS keeps two pictures of the app, for light and for dark, and shows them among the last apps. A screen test opens these very files: only the name of the app may stand in them. It turns red without the cover, and also when the cover comes one second late.

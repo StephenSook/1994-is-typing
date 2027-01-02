@@ -172,6 +172,7 @@ struct SheetView: View {
 /// One line above Save, only when there is something to know.
 struct FootNote: View {
   let station: Station, form: FormModel
+  @State private var question = Question()
   var body: some View {
     if let trouble = form.trouble { Trouble(trouble: trouble) }
     else if form.doubt {
@@ -179,8 +180,9 @@ struct FootNote: View {
         line(Words.twiceAsk, nil, Paint.warn)
         // A change that is written twice makes no second record.
         if form.row == nil { line(Words.twiceHint) }
-        Button(Words.buttonTwice) { Task { await form.saveTwice() } }.buttonStyle(QuietButton()).accessibilityIdentifier("save-twice")
+        Button(Words.buttonTwice) { Task { await form.saveTwice() } }.buttonStyle(QuietButton()).disabled(!question.ripe("save")).accessibilityIdentifier("save-twice")
       }
+      .asks(question, "save")
     }
     else if form.nothingChanged { line(Words.noChange) }
     else if station.phone.offline { line(Words.offline + ". " + Words.sendLater, "wifi.slash", Paint.warn) }

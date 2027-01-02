@@ -7,6 +7,8 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,8 +27,14 @@ import androidx.compose.material.ripple.createRippleModifierNode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +47,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -56,6 +67,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import typing1994.logic.ReadFirst
 
 @Immutable class Look(
     val paper: Color, val text: Color, val muted: Color, val line: Color, val fieldLine: Color,
@@ -134,7 +146,7 @@ private val ROUND = RoundedCornerShape(14.dp)
 fun MainButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val look = LocalLook.current
     Box(
-        modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).clip(ROUND).background(if (enabled) look.main else look.line).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).clip(ROUND).background(if (enabled) look.main else look.line).startsWhen(enabled).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         Alignment.Center,
     ) { Say(label, Type.button, colour = if (enabled) look.onMain else look.muted, centred = true) }
 }
@@ -143,9 +155,39 @@ fun MainButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = 
 fun SecondButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, colour: Color = LocalLook.current.text, onClick: () -> Unit) {
     val look = LocalLook.current
     Box(
-        modifier.defaultMinSize(minHeight = 56.dp).clip(ROUND).background(look.paper).border(BorderStroke(1.dp, look.fieldLine), ROUND).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.defaultMinSize(minHeight = 56.dp).clip(ROUND).background(look.paper).border(BorderStroke(1.dp, look.fieldLine), ROUND).startsWhen(enabled).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         Alignment.Center,
     ) { Say(label, Type.button, colour = if (enabled) colour else look.muted, centred = true) }
+}
+
+/** A finger that went down while the button was off does not tap it, also when the button goes on before the finger is up. Scrolling stays as it is. */
+@Composable
+private fun Modifier.startsWhen(enabled: Boolean): Modifier {
+    val on by rememberUpdatedState(enabled)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (on) return@awaitEachGesture
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { if (it.changedToUp()) it.consume() }
+            } while (event.changes.any { it.pressed })
+        }
+    }
+}
+/**
+ * Could the person read this question? Every button that types something again, puts it back or deletes it waits for this. Until then it is
+ * switched off, so a touch that began too early does nothing, also when the finger stays down. Another `what` is another question.
+ */
+@Composable
+fun canRead(what: Any): Boolean {
+    var ripe by remember(what) { mutableStateOf(false) }
+    LaunchedEffect(what) {
+        val first = ReadFirst()
+        while (!first.ripe) withFrameNanos(first::drawn)
+        ripe = true
+    }
+    return ripe
 }
 
 /** Two answers beside each other. With large letters they stand under each other. */
@@ -160,7 +202,7 @@ fun QuietButton(label: String, modifier: Modifier = Modifier, enabled: Boolean =
     val look = LocalLook.current
     Row(
         // The words stand on the edge of the screen's text, and only the touch goes further.
-        modifier.offset(x = (-10).dp).defaultMinSize(minHeight = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier.offset(x = (-10).dp).defaultMinSize(minHeight = 48.dp).clip(RoundedCornerShape(8.dp)).startsWhen(enabled).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {
         Say(label, style(16, 22, 560), colour = if (enabled) look.action else look.muted)

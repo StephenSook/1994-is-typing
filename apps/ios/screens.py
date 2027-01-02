@@ -14,8 +14,9 @@ a look of 2 seconds took 23 on a quiet Mac, and tests on GitHub failed while one
 import json, os, pathlib, re, subprocess, sys, threading, time
 
 PARTS = {
-    "save": ["MainPath/test_a_customer_is_typed_and_only_then_saved", "MainPath/test_an_entry_goes_out_while_the_app_is_away", "MainPath/test_without_an_address_it_says_so_and_keeps_the_entry"],
-    "delete": ["MainPath/test_delete_reaches_everything", "MainPath/test_delete_everything_ends_the_shop_and_starts_again", "Truths/test_an_entry_without_a_signal_waits_here_until_the_server_answers"],
+    "save": ["MainPath/test_a_customer_is_typed_and_only_then_saved", "MainPath/test_an_entry_goes_out_while_the_app_is_away", "MainPath/test_without_an_address_it_says_so_and_keeps_the_entry",
+             "MainPath/test_an_early_tap_does_not_take_an_entry_back"],
+    "delete": ["MainPath/test_delete_reaches_everything", "MainPath/test_delete_everything_ends_the_shop_and_starts_again", "MainPath/test_an_early_tap_does_not_delete_everything", "Truths/test_an_entry_without_a_signal_waits_here_until_the_server_answers"],
     "scan": ["MainPath/test_a_code_that_fits_several_boxes_asks", "MainPath/test_an_invitation_in_front_of_a_box_does_not_move_the_phone", "MainPath/test_joining_waits_for_a_yes_and_then_the_shop_stays_in_sight", "MainPath/test_keep_it_while_the_phone_waits", "MainPath/test_the_boxes_stay_where_they_are_when_the_first_picture_comes",
              "Truths/test_the_receipt_counts_the_boxes_that_match", "Truths/test_the_receipt_shows_only_the_boxes_that_the_person_is_asked_for"],
     "receipt": ["Truths/test_an_empty_battery_is_said_while_an_entry_waits", "Truths/test_a_box_that_the_old_screen_hides_says_so", "Truths/test_a_receipt_that_hides_a_box_is_never_saved_and_says_nothing_about_the_owner",

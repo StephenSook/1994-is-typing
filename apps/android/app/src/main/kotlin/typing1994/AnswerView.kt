@@ -140,7 +140,7 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
             // A record of a shop that is over cannot be changed any more.
             if (entry.kind == JobKind.Add) SecondButton(words.t(R.string.buttonChange), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
         } else if (entry.mayChange) MainButton(words.t(R.string.buttonChange)) { phone.changeIt(entry) } else MainButton(another, onClick = phone::another)
-        Say.SetAside -> if (phone.mayDouble) Twice(entry) else if (entry.mayChange) MainButton(words.t(R.string.buttonRetry)) { phone.tryAgain(entry) } else MainButton(another, onClick = phone::another)
+        Say.SetAside -> if (phone.mayDouble) Twice(entry) else if (entry.mayChange) MainButton(words.t(R.string.buttonRetry), enabled = canRead("again ${entry.id}")) { phone.tryAgain(entry) } else MainButton(another, onClick = phone::another)
         Say.Conflict -> if (entry.row == null) MainButton(another, onClick = phone::another) else Pair { side ->
             SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
             MainButton(words.t(R.string.buttonMine), side) { phone.askMine(entry) }
@@ -158,7 +158,7 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
                 SecondButton(words.t(R.string.buttonThere), side) { phone.note(entry, "there") }
             } else {
                 SecondButton(another, side, onClick = phone::another)
-                if (entry.noted == "missing" && entry.mayChange) SecondButton(words.t(R.string.buttonRetry), side) { phone.tryAgain(entry) }
+                if (entry.noted == "missing" && entry.mayChange) SecondButton(words.t(R.string.buttonRetry), side, canRead("again ${entry.id}")) { phone.tryAgain(entry) }
             }
         }
         // The old screen shows what the person can compare. Everything else only waits.
@@ -183,7 +183,7 @@ private fun Compare(entry: Mine, theirs: RecordRow) {
     }
     Pair { side ->
         SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
-        MainButton(words.t(R.string.buttonMine), side) { phone.keepMine(entry, theirs) }
+        MainButton(words.t(R.string.buttonMine), side, canRead("mine ${entry.id} ${theirs.hash}")) { phone.keepMine(entry, theirs) }
     }
 }
 
@@ -196,7 +196,7 @@ private fun Twice(entry: Mine) {
     Say(words.t(R.string.twiceHint), Type.label)
     Pair { side ->
         SecondButton(words.t(R.string.buttonKeep), side) { phone.mayDouble = false }
-        SecondButton(words.t(R.string.buttonTwice), side, colour = LocalLook.current.stop) { phone.typeTwice(entry) }
+        SecondButton(words.t(R.string.buttonTwice), side, canRead("twice ${entry.id}"), colour = LocalLook.current.stop) { phone.typeTwice(entry) }
     }
 }
 
@@ -212,7 +212,7 @@ private fun Held(now: Now, entry: Mine) {
         Say(words.t(R.string.leaveUnsent, 1), Type.label)
         return Pair { side ->
             SecondButton(words.t(R.string.buttonKeep), side) { asked = false }
-            SecondButton(words.t(R.string.buttonDelete), side, colour = LocalLook.current.stop) { phone.throwAway(entry) }
+            SecondButton(words.t(R.string.buttonDelete), side, canRead("throw ${entry.id}"), LocalLook.current.stop) { phone.throwAway(entry) }
         }
     }
     MainButton(words.t(R.string.buttonAnother), onClick = phone::another)
@@ -234,11 +234,12 @@ fun Again(now: Now) {
     }
     Say(words.t(R.string.goesAsk), Type.button)
     // The words of a new entry can go into the next shop. A change of a record cannot, the record stays where it is.
+    val ripe = canRead(goes)
     for (line in words.goes(goes, draft = goes.writing == Writing.Change)) Say(line, Type.label)
-    if (goes.writing == Writing.Words) MainButton(words.t(R.string.keepDraft)) { phone.lose(goes, taking = true) }
+    if (goes.writing == Writing.Words) MainButton(words.t(R.string.keepDraft), enabled = ripe) { phone.lose(goes, taking = true) }
     Pair { side ->
         SecondButton(words.t(R.string.buttonKeep), side) { phone.wouldLose = null }
-        SecondButton(words.t(R.string.buttonDelete), side, colour = LocalLook.current.stop) { phone.lose(goes, taking = false) }
+        SecondButton(words.t(R.string.buttonDelete), side, ripe, LocalLook.current.stop) { phone.lose(goes, taking = false) }
     }
 }
 
@@ -342,7 +343,7 @@ fun NoteLine(now: Now, form: Form) {
         Say(words.t(R.string.twiceAsk), Type.button, colour = look.warn)
         // A change that is written twice makes no second record.
         if (phone.draft.row == null) Say(words.t(R.string.twiceHint), Type.label)
-        QuietButton(words.t(R.string.buttonTwice)) { phone.saveTwice(words.reader) }
+        QuietButton(words.t(R.string.buttonTwice), enabled = canRead("save")) { phone.saveTwice(words.reader) }
     }
     if (now.link == Link.Ended && trouble == null) {
         Say(words.t(R.string.droppedHint), Type.label, colour = look.warn)
@@ -452,6 +453,6 @@ private fun Undo() {
     if (preview.laterJobs > 0) Say(words.n(R.plurals.undoLater, preview.laterJobs.toLong()), Type.label)
     Pair { side ->
         SecondButton(words.t(R.string.buttonKeep), side, onClick = phone::keepIt)
-        SecondButton(words.t(R.string.buttonUndo), side, colour = LocalLook.current.stop) { phone.undo(preview) }
+        SecondButton(words.t(R.string.buttonUndo), side, canRead("undo ${preview.previewId}"), LocalLook.current.stop) { phone.undo(preview) }
     }
 }
