@@ -140,8 +140,8 @@
         },
         {
           "id": "learn",
-          "asked": "Does it work out a form that nobody mapped for it?",
-          "result": "Yes for our 4 programs, after repairs. In each one, 5 of 5 test records and 5 of 5 new ones were in the file. The first try failed in all 4.",
+          "asked": "Can it draft a map of a form that nobody mapped for it?",
+          "result": "It did for our 4 programs, after repairs. In each one, 5 of 5 test records and 5 of 5 new ones were in the file. The first try failed in all 4.",
           "tries": "One full run of each program on one commit, 1 of 1 passed",
           "ran": "An emulator on one Mac",
           "when": {
@@ -182,11 +182,11 @@
           },
           "command": "./scripts/proof-run learn",
           "needs": "Docker and the image from emulator/",
-          "not": "We repaired it while we looked at these same programs, so this says little about the next one. An AI agent of ours gave the start line, the letter table and the keys to the form. The learner ran at commit 5becf19, and the results were written down with commit 6568bda. The command runs only the car shop, with the learner of today. It does not repeat these four results."
+          "not": "A person has to check such a map before a shop uses it. We repaired it while we looked at these same programs, so this says little about the next one. An AI agent of ours gave the start line, the letter table and the keys to the form. The learner ran at commit 5becf19, and the results were written down with commit 6568bda. The command runs only the car shop, with the learner of today. It does not repeat these four results."
         },
         {
           "id": "sealed",
-          "asked": "Does it work out a program that none of us had seen?",
+          "asked": "Can it draft a map of a program that none of us had seen?",
           "result": "No. It failed 2 of 2 runs and wrote no form. It found all 6 boxes and saved the record, then took a menu line for one more box and did not see its own save. It did not say saved in either run.",
           "tries": "2 runs on one sealed program, with the learner frozen and the rules public before it was opened",
           "ran": "An emulator on one Mac",

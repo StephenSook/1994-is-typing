@@ -1,13 +1,15 @@
 # The typist of the cloud and real old programs
 
+This page is history, in the words of that time. "Learned" on it means that the learner had made a map that did what the rules of that hour asked. Today we call such a map a draft, and a person has to check it before a shop uses it.
+
 The driver that types in our cloud typed one record into a fresh copy of a real program. **This ran on a laptop, a MacBook Pro with an Apple M5 Pro, in the closed container of the learner. It did not run on AWS.** Every key came from the driver. When the driver said that it had saved, the file was read, the program was started again on that file, and the driver looked for the record on the screen. Some runs stopped before that, and the table says so.
 
 It does not cover the machine of the cloud, its jobs or its pictures. Each line is one run, on 1 January 2027. All names in the records are invented, and so are the older rows that the screens show.
 
-**What the trials of three programs say.** Each number is about the maps of that time, and some programs were tried with more than one map:
+**What the trials of three programs say.** Each number is about the maps of that time, and some programs were tried with more than one map. Two maps came from the repo and not from the learner, the table names them:
 
 - For Alankar, the cash register and the car shop the learner made a map, and it passed the proof of that time. Today's proof asks for more. Our AI agent gave the way to each form and answered the questions about keys. No person did that in these runs.
-- Usable means that the driver typed two records, and found both again after a new start. In the car shop it did that with a later map, [the last one on this page](#the-map-that-the-driver-could-use). In Alankar it found only one of two with the first map, and both with a map that searches by name, after one text of the shop was filled in. In the cash register it stopped in the first box.
+- Usable means that the driver typed two records, and found both again after a new start. In the car shop it did that with a later map, [the last one on this page](#the-map-that-passed-with-two-records). In Alankar it found only one of two with the first map, and both with a map that searches by name, after one text of the shop was filled in. In the cash register it stopped in the first box.
 
 | Program | Map | SHA-256 of the map | Commit of the learner | Record | File | How it ended |
 |---|---|---|---|---|---|---|
@@ -33,25 +35,25 @@ The maps were made earlier on the same day and the same laptop, each by the stat
 What these runs show:
 
 - A map that the learner made itself worked with the driver from end to end, on the laptop, in Alankar with the name AARON TEST SHOP.
-- With the name ZETA TEST SHOP the same map (`41eeb3274ebd`) saved the record too. But after the new start the program showed another address. The driver stopped and did not say "verified". We think that its list is sorted, and we did not look at the list. Since then a script lets the driver itself type two records, one with AA and one with ZZ at the start of one box, and only both together make a map usable.
+- With the name ZETA TEST SHOP the same map (`41eeb3274ebd`) wrote the record into the file too. It did not pass: after the new start the program showed another address, so the record was not read back. The driver stopped and did not say "verified". We think that its list is sorted, and we did not look at the list. Since then a script lets the driver itself type two records, one with AA and one with ZZ at the start of one box, and only both together make a map usable.
 - The map from the repo (`9a4e4391be1a`) finds ZETA TEST SHOP, because it asks the program for the name.
 - Camera 3 refused a record with a wrong tax number. The driver stopped with the program's own words: "CPF Digitado é Inválido !!!". It never came to the save key.
-- The driver could not type our stock number into the cash register. While the value goes in, that program draws bars in the free part of the box, and the driver reads them as the value. It never came to the save key. The learner knows this form, so it counts as learned and as not usable with the driver of commit `56cb0092`.
-- In the car shop the learned map (`2e1af3b5727b`) saved a customer and found it again, with N at the question about the consortium. This was the first learned map of that program that the driver could use.
+- On January 1, 2027, with the learner of commit `e51610d6`, the driver could not type our stock number into the cash register. While the value goes in, that program draws bars in the free part of the box, and the driver reads them as the value. It never came to the save key. The learner had made a map of this form on that commit, and that map was not usable with the driver of commit `56cb0092`. With the later commit `76469539` the learner made no map of this program any more ([why](../learner.md#the-state-before)).
+- In the car shop the learned map (`2e1af3b5727b`) saved a customer and found it again, with N at the question about the consortium. That is one record in one run. It does not say that the map is usable.
 - With S the same program opens a second window after the save. The driver stopped there and said so, with the words of that window. The learner now offers only N for this box, and its report says why.
 - In Alankar the fault is in our map and not in the driver. The map says that the form opens on the last record (`openRow`, `by: last`), and it showed another one. The learner does not look for such a way any more. When the learner also gets the keys for a search by name (`--show`: F7, a client code, then the name), it makes a map with that search. With this map (`cbe1c545cfa1`) the driver found both AARON TEST SHOP and ZETA TEST SHOP. The search needs a client code of the shop. The map leaves the place `{show-8}` open. Our AI agent filled in `MISC` there by hand for these two runs.
 - An AI agent of ours gave the keys and the answers in all of these runs. No person did.
 
-## The map that the driver could use
+## The map that passed with two records
 
-Commit `4c0f6992` learned the car shop once more, and then `learn/ready.py` gave [that map](cloud-typing/sccv-learned-n.json) to the driver. SHA-256 of the file: `75eedccc314fd7da1318806ae9488474167a2f7522aa07616e30916b6bdd819f`
+The learner of commit `4c0f6992` made one more map of the car shop, and then `learn/ready.py` gave [that map](cloud-typing/sccv-learned-n.json) to the driver. SHA-256 of the file: `75eedccc314fd7da1318806ae9488474167a2f7522aa07616e30916b6bdd819f`
 
 | Record | Saved | Found again after a new start |
 |---|---|---|
 | the first one | yes | yes |
 | the second one | yes | yes |
 
-The two names were not kept, so this page cannot show that one was early in the alphabet and one late.
+The two names were not kept, so this page cannot show that one was early in the alphabet and one late. These are two records in one run. They do not say how often the next ones pass, and a shop still needs a person who checks the map.
 
 ## Alankar: AARON TEST SHOP
 

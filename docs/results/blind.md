@@ -87,7 +87,7 @@ The second program is still sealed, and nobody who works on the learner has seen
 
 **The new records.** Five numbers in a row decide their values. At each start of the learner the computer draws the first one, between 1000 and 66,535. Nobody picks it, and the switch `--unseen` stays unused. The learner makes the records only after the map is fixed. The files of every copy stay in the private folder of the run. The tester looks for all ten records there in a second way, without the code of the learner, and keeps the folders of both runs.
 
-**The typist of the cloud is a second result.** It gets two records, one with an early name and one with a late name. Its result does not change the first one.
+**The typist of the cloud is a second result.** It gets two records. One begins with AA and one with ZZ, in the box that names the record, or else in the first box for a free text. That box need not be a name. Its result does not change the first one. (Corrected on January 1, 2027, before the envelope was opened: this line spoke of an early and a late name.)
 
 **What is frozen.** The commit, the image of the emulator and the built learner, each with its hash, are written here before the envelope is opened.
 
