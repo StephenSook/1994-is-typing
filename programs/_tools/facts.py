@@ -45,7 +45,7 @@ FACTS = {
     },
 }
 
-# The folders that a program makes by itself, one level deep. The machine carries these and refuses every other one.
+# The folders that a program makes by itself, one level deep. The machine is to carry these and refuse every other one.
 # The cash register makes FORKED with its first sale (docs/spikes/eac.md). None of our recorded runs of the other four has one.
 BOOK_FOLDERS = {"sccv": [], "alankar": [], "camera3": [], "dhpos": ["FORKED"], "fluxo": []}
 

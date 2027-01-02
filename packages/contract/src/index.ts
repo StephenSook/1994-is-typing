@@ -24,8 +24,8 @@ const Uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][
 /** A moment in UTC that exists, with its seconds and at most 9 decimals of them. */
 const Moment = z.iso.datetime().refine((s) => /T\d\d:\d\d:\d\d(\.\d{1,9})?Z$/.test(s), 'seconds, and at most 9 decimals');
 const Sha = z.string().regex(/^[0-9a-f]{64}$/, 'a sha-256 in lower-case hex');
-/** The name of a file or of a folder as DOS writes it, in capitals. One name only, never a path. The machine takes the same signs. */
-const DosName = z.string().regex(/^[A-Z0-9_$~!#%&@^{}()'-]{1,8}(\.[A-Z0-9_$~!#%&@^{}()'-]{1,3})?$/, 'a DOS name in capitals');
+/** The name of a file or of a folder as DOS writes it, in capitals. One name only, never a path, and no device of DOS, also not with an ending. */
+const DosName = z.string().regex(/^(?!(CON|PRN|AUX|NUL|CLOCK\$|(COM|LPT)[1-9])(\.|$))[A-Z0-9_$~!#%&@^{}()'-]{1,8}(\.[A-Z0-9_$~!#%&@^{}()'-]{1,3})?$/, 'a DOS name in capitals');
 const Hex = z.string().regex(/^([0-9a-f]{2})*$/, 'bytes as lower-case hex');
 const Base64 = z.base64();
 // z.record leaves __proto__ out and says nothing, so that name is refused before, in every map.
@@ -260,7 +260,9 @@ export const ProgramManifest = z.strictObject({
 }).superRefine((m, ctx) => {
   const wrong = (message: string) => ctx.addIssue({ code: 'custom', message, path: ['bookFolders'] });
   if (new Set(m.bookFolders).size !== m.bookFolders.length) wrong('the same folder twice');
-  if (m.bookFolders.some((f) => m.bookFiles.includes(f) || Object.hasOwn(m.fixedFiles, f))) wrong('a folder has the name of a file');
+  // For DOS a and A are one letter in a name.
+  const files = [...m.bookFiles, ...Object.keys(m.fixedFiles)].map((f) => f.replace(/[a-z]/g, (c) => c.toUpperCase()));
+  if (m.bookFolders.some((f) => files.includes(f))) wrong('a folder has the name of a file');
 });
 export type ProgramManifest = z.infer<typeof ProgramManifest>;
 

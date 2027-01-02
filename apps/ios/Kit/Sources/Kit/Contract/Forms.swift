@@ -242,8 +242,8 @@ public struct ProgramManifest: Contracted, Equatable {
     try need(!bookFiles.isEmpty && !tables.isEmpty, "a book has files and tables")
     for name in bookFolders { try Rule.dosName(name, "bookFolders") }
     try need(Set(bookFolders).count == bookFolders.count, "the same folder twice")
-    // By their bytes: Swift finds a K and a Kelvin sign equal, and no other side does.
-    let files = Set((bookFiles + fixedFiles.keys).map { Array($0.utf8) })
+    // For DOS a and A are one letter in a name. By their bytes: Swift finds a K and a Kelvin sign equal, and no other side does.
+    let files = Set((bookFiles + fixedFiles.keys).map { $0.utf8.map { (97...122).contains($0) ? $0 - 32 : $0 } })
     try need(!bookFolders.contains { files.contains(Array($0.utf8)) }, "a folder has the name of a file")
     try tables.check()
     try Rule.sha(originalSha, "originalSha")

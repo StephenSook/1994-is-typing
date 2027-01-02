@@ -665,7 +665,8 @@ impl Checked for ProgramManifest {
             .need(self.book_folders.iter().all(|f| is_dos_name(f)), "a folder has a DOS name in capitals")
             .need(self.book_folders.iter().collect::<BTreeSet<_>>().len() == self.book_folders.len(), "the same folder twice")
             .need(
-                !self.book_folders.iter().any(|f| self.book_files.contains(f) || self.fixed_files.contains_key(f)),
+                // For DOS a and A are one letter in a name.
+                !self.book_files.iter().chain(self.fixed_files.keys()).any(|f| self.book_folders.contains(&f.to_ascii_uppercase())),
                 "a folder has the name of a file",
             )
             .sha(&self.original_sha)

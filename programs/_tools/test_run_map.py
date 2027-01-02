@@ -177,7 +177,7 @@ class LastBox(unittest.TestCase):
             self.assertEqual(s.sent, [])
 
     def test_a_lookup_takes_every_box_key_of_the_contract_and_no_other(self):
-        for key, good in [("a", True), ("lastName2", True), ("last_name", True), ("start_1", True), ("a" * 80, True), ("a" * 81, False),
+        for key, good in [("a", True), ("lastName2", True), ("last_name", True), ("start_1", True), ("a" * 78, True), ("a" * 79, False),
                           ("last-name", False), ("show-1", False), ("2name", False), ("_name", False), ("Name", False), ("n\u00e3o", False), ("name\n", False), ("", False)]:
             with self.subTest(key=key):
                 s = Screen()

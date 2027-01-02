@@ -121,7 +121,9 @@ private val programManifestRule = shape(
 ).and { m, wrong ->
     val folders = m.all("bookFolders").map { it.jsonPrimitive.content }
     if (folders.toSet().size != folders.size) wrong("bookFolders", "the same folder twice")
-    if (folders.any { f -> f in m.obj("fixedFiles") || m.all("bookFiles").any { it.jsonPrimitive.content == f } }) wrong("bookFolders", "a folder has the name of a file")
+    // For DOS a and A are one letter in a name.
+    val files = (m.obj("fixedFiles").keys + m.all("bookFiles").map { it.jsonPrimitive.content }).map { f -> f.map { if (it in 'a'..'z') it - 32 else it }.joinToString("") }
+    if (folders.any { it in files }) wrong("bookFolders", "a folder has the name of a file")
 }
 
 // ---------- jobs ----------
