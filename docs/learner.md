@@ -32,30 +32,31 @@ Every run of these rounds, with its reason, is in finder.json. Single runs after
 
 ### The drafts of today
 
-For 4 of 8 old programs the drafted map typed 10 records and found them again. One run each. An AI agent answered the questions. Two of these four programs are small ones of our own. A person has to check each map before a shop uses it, and nobody has done that yet.
+For 3 of 8 old programs the drafted map typed 10 records and found them again. One run each. An AI agent answered the questions. Two of these three programs are small ones of our own, so only one of them was written by other people. A person has to check each map before a shop uses it, and nobody has done that yet.
 
-The four ran again on January 1, 2027, with commit `a255e9ddfc615c6ad2f7e89fe816dca855aa3dca`. In each run one of the ten records was found again after another one was saved behind it. After these runs the names of the boxes changed: `last-name` is `last_name` now. With these names `own-club` ran two more times. On commit `67874503` it got no map, because the learner did not take a name with `_` for a box. With the repair, commit `95c27686`, it got one: 10 of 10 records, 61 copies, 518 seconds. The other three did not run again with the new names.
+Four of the eight ran again on January 2, 2027, on the code of today, commit `4b2e633733e6e2d83b26ada0cb6a57ff51a80de7`. In each run that wrote a map, one of the ten records was found again after another one was saved behind it. Later commits on this page change only words.
 
 Programs that other people wrote:
 
 | Program | Map drafted | Test records | New records | Cloud typist | Copies | Control visits | Seconds | Questions | Answered by a script |
 |---|---|---|---|---|---|---|---|---|---|
-| sccv | yes | 5 of 5 | 5 of 5 | yes | 122 | 0 | 904 | 11 | 10 |
-| alankar | yes | 5 of 5 | 5 of 5 | yes, after a text was given | 81 | 0 | 929 | 20 | 19 |
+| sccv | yes | 5 of 5 | 5 of 5 | yes | 122 | 0 | 823 | 11 | 11 |
+| alankar | no | not reached | not reached | - | 58 | 0 | 653 | 17 | 15 |
 
 Small programs of our own:
 
 | Program | Map drafted | Test records | New records | Cloud typist | Copies | Control visits | Seconds | Questions | Answered by a script |
 |---|---|---|---|---|---|---|---|---|---|
-| own-club | yes | 5 of 5 | 5 of 5 | no | 61 | 0 | 492 | 4 | 4 |
-| own-boats | yes | 5 of 5 | 5 of 5 | no | 84 | 0 | 768 | 42 | 42 |
+| own-club | yes | 5 of 5 | 5 of 5 | no | 61 | 0 | 484 | 4 | 4 |
+| own-boats | yes | 5 of 5 | 5 of 5 | no | 84 | 0 | 763 | 44 | 44 |
 
-"Questions" are screens with keys that need a yes. An AI agent of ours answered them. For a screen that it knew from an earlier run, a script outside the learner repeated its answer, and the last column counts these. "Cloud typist" is the driver of commit 56cb0092 with the two records of `ready.py`:
+**`alankar` gets no map any more.** With commit `a255e9dd`, one day earlier, it got one. Since then a rule got stricter: only what was typed before the whole record stood on the screen for the first time counts as a lookup. The address book of this program opens with a record on the screen, and after the new start that was our record. Nobody had asked for it yet. Then the keys of the person emptied the form, the name went in, and the record came back. That second look does not count, so the helper writes no map. We did not make the rule weaker for it.
+
+"Questions" are screens with keys that need a yes. An AI agent of ours answered them. For a screen that it knew from an earlier run, a script outside the learner repeated its answer, and the last column counts these. "Cloud typist" is the driver of the same commit with the two records of `ready.py`:
 
 - `sccv`: both records were saved and found again.
-- `alankar` needs one word of the shop on the way to a record. An AI agent gave it, and then both were saved and found again.
 - `own-club`: the driver refuses, because one key of the map would go in without a look at the screen.
-- `own-boats`: the driver stops at a help line that the map does not know.
+- `own-boats`: an AI agent gave the two menu letters that the map leaves open. Then the driver stops at a help line that the map does not know.
 
 The other four, `camera3`, `dhpos`, `signa` and `chessclub`, got no map in [the state before](#the-state-before). We did not run them again, because no change touches the reason. The rules got stricter since then, so they can also stop earlier now. In `camera3` that is likely: it asks for a word at the start, and such a word now needs a place whose ends the screen shows.
 
@@ -303,9 +304,13 @@ We know these ways and do not close them. A person who checks the map has to loo
 - A question that shows no answers and no question mark is not seen as a question. Then a key that was given for the way goes in.
 - The gate takes a place for a box by its colours and its cursor. When the program splits a box with a line in the same colour, that is not seen.
 - A lookup counts from the first screen that shows the whole record. A part of the record that stood there earlier is not noticed.
-- A program that shows its newest record first and the looked-up one after it counts as not looked up, and gets no form.
 - Only one of the ten records is looked up behind a newer one, and only one newer record lies behind it. In a longer list the program can behave in another way.
 - On the page /learn the keys go into a queue. The program can draw something new before it takes the key.
+
+And two ways in which it says no too often:
+
+- When the record already stands on the first screen, before anybody asked for it, a later lookup of it does not count, and there is no map. That happened in `alankar`.
+- A menu with a word like `QUIT` on it can count as an open question. Then a key that was given for the way needs a yes there too.
 
 ## The memory of the page
 
