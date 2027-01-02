@@ -385,7 +385,7 @@ it.each(['add_job', 'read_job'].flatMap((name) => (['saved', 'waiting', 'undone'
   expect(w.says(id).key).toBe('saved');
 });
 
-it('the old answer comes after a person said yes, and the new sending failed so far: the yes still counts, and it is not asked for twice', async () => {
+it('the old answer comes after a person said yes, and the new sending is slow: the yes still counts, and it is not asked for twice', async () => {
   const { w } = on;
   await begin(w);
   const id = await saved(w);
@@ -427,4 +427,28 @@ it.each(['add_job', 'read_job'].flatMap((name) => [true, false].map((has) => [na
   await w.pass(180000);
   expect(w.log.slice(since).filter((l) => l.t === 'ask' && l.id === id)).toHaveLength(1);
   expect([calls(w, 'add_job', later), w.job(id)?.v, w.says(id).key]).toEqual([0, has ? 1 : undefined, has ? 'waiting' : 'unsure']);
+});
+
+it('a person said yes, the shop took the entry and forgot it once more, and the slow answer to that sending comes: it is new, so the person is asked once more', async () => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  w.shop.jobs.delete(id);
+  await w.does(() => { void w.tab.line.read(id).catch(() => undefined); });
+  await w.pass(1000);
+  expect(w.says(id).key).toBe('unsure');
+  w.tab.socket!.mute = true;
+  const from = w.log.length;
+  await again(w, () => w.plan.push({ name: 'add_job', ms: 60000 }, { name: 'add_job', status: 503, always: true }));
+  for (let i = 0; i < 20 && !w.job(id); i++) await w.pass(250);
+  expect(w.job(id)?.v, 'the shop took it').toBe(1);
+  w.shop.jobs.delete(id);
+  const named = () => w.log.slice(from).some((l) => (l.t === 'answer' ? l.job : l.t === 'msg' ? l.e : {}).id === id);
+  for (let i = 0; i < 300 && !named(); i++) await w.pass(250);
+  expect([named(), calls(w, 'add_job', from) > 1], 'the old answer came, and before it the entry went again by the first yes').toEqual([true, true]);
+  await w.pass(5000);
+  w.plan.length = 0;
+  const since = w.log.length;
+  expect(await keys(w, id, 120000)).toEqual(['unsure']);
+  expect([calls(w, 'add_job', since), w.job(id)]).toEqual([0, undefined]);
 });
