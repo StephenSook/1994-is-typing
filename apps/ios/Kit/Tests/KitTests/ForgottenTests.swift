@@ -98,8 +98,8 @@ import Testing
     await form.save()
     #expect(form.doubt && numbers(world, "add_job", "id") == [id])
   }
-  /// A question went out before the person said it. Its answer is about the time before.
-  @Test func an_answer_to_a_question_from_before_says_nothing_about_it() {
+  /// A question went out before the person said it, and its "no such number" comes too late to count.
+  @Test func no_such_number_to_a_question_from_before_the_person_said_yes_is_late() {
     var book = Book(shopId: "a", rights: 1)
     let day = Date(timeIntervalSince1970: 0)
     book.lineOpens()
@@ -109,8 +109,80 @@ import Testing
     let old = book.ask("x", 2, day)
     book.forgets("x")
     book.hint(Hint(id: "x", kind: .add, state: .waiting, version: 1), 3, day)
-    #expect(book.answer(old, nil, proves: false, 4) == .nothing)
+    #expect(book.answer(old, nil, proves: false, 4) == .late)
     #expect(book.word("x") == .state(.waiting) && book.facts("x")?.version == 1)
+  }
+  /// A book that heard of this entry, and then that there is no such number.
+  private func lost() -> Book {
+    var book = Book(shopId: "a", rights: 1)
+    book.lineOpens()
+    book.picture([Hint(id: "x", kind: .add, state: .waiting, version: 7)], rights: 1, 0, .distantPast)
+    _ = book.answer(book.ask("x", 1, .distantPast), nil, proves: false, 1)
+    return book
+  }
+  /// Only "no such number" draws the line (rule 18). What was asked after it and before the yes can be true, so it counts as a late word.
+  @Test func a_true_answer_from_between_no_such_number_and_the_yes_is_not_lost() {
+    var book = lost()
+    let one = book.ask("x", 2, .distantPast), two = book.ask("x", 2, .distantPast)
+    book.forgets("x")
+    #expect(book.answer(one, nil, proves: false, 3) == .nothing)
+    #expect(book.next([], must: ["x"], 3).id == "x", "nobody waits for the old question")
+    _ = book.answer(two, JobInSnapshot(id: "x", kind: .add, state: .saved, stateVersion: 4, queuePosition: nil, reason: nil, receipt: nil), proves: true, 4)
+    #expect(book.facts("x")?.state == .saved && book.facts("x")?.version == 4 && book.facts("x")?.proven == nil, "a word, and no proof")
+    #expect(book.next(["x"], must: [], 4).id == "x")
+  }
+  /// The first send was slow, and the shop took it after it had said "no such number". So the old answer is a reason for one question.
+  @Test(arguments: [true, false]) func after_an_old_answer_the_shop_is_asked_once_how_it_stands(_ there: Bool) {
+    var book = once()
+    #expect(book.facts("x")?.gone == true && book.word("x") == .couldNotTell)
+    #expect(book.next(["x"], must: [], 1).id == "x")
+    var now = there ? JobInSnapshot(id: "x", kind: .add, state: .waiting, stateVersion: 1, queuePosition: nil, reason: nil, receipt: nil) : nil
+    now?.rights = 1
+    _ = book.answer(book.ask("x", 2, .distantPast), now, proves: false, 2)
+    #expect(book.word("x") == (there ? .state(.waiting) : .couldNotTell))
+    #expect(book.next(["x"], must: [], 2).id == nil, "one question")
+    book.had("x", 2, .distantPast)
+    #expect(book.facts("x")?.gone == !there, "the shop has it again, so nothing changes")
+    #expect(book.next(["x"], must: [], 2).id == nil)
+  }
+  /// A book in which an old answer came after "no such number".
+  private func once() -> Book {
+    var book = Book(shopId: "a", rights: 1)
+    book.lineOpens()
+    book.picture([], rights: 1, 0, .distantPast)
+    _ = book.answer(book.ask("x", 1, .distantPast), nil, proves: false, 1)
+    book.had("x", 1, .distantPast)
+    return book
+  }
+  /// The question after an old answer gets no answer itself. Then it waits like every other one.
+  @Test func the_question_after_an_old_answer_waits_when_nobody_answers_it() {
+    var book = once(), now = 1.0
+    for wait in [0.5, 1, 2] {
+      _ = book.fails(book.ask("x", now, .distantPast), now)
+      #expect(book.next(["x"], must: [], now + wait - 0.01).id == nil, "no loop")
+      now += wait
+      #expect(book.next(["x"], must: [], now).id == "x")
+    }
+  }
+  /// The person says yes while that question is out. Its answer is an old one for the new send: a null counts for nothing, and a job proves nothing.
+  @Test(arguments: [true, false]) func the_answer_to_that_question_after_the_yes_is_an_old_one(_ there: Bool) {
+    var book = once()
+    let asked = book.ask("x", 1, .distantPast)
+    book.forgets("x")
+    book.hint(Hint(id: "x", kind: .add, state: .waiting, version: 1), 2, .distantPast)
+    var now = there ? JobInSnapshot(id: "x", kind: .add, state: .saved, stateVersion: 4, queuePosition: nil, reason: nil, receipt: nil) : nil
+    now?.rights = 1
+    #expect(book.answer(asked, now, proves: true, 2) == .late)
+    #expect(book.word("x") == (there ? .checking(again: false) : .state(.waiting)) && book.facts("x")?.proven == nil && book.facts("x")?.gone == false)
+    #expect(book.next(["x"], must: [], 2).id == "x", "so the shop is asked again")
+  }
+  /// A message that was on its way on the line before "no such number". The line cannot tell, so it is a word, and the shop is asked again.
+  @Test func an_old_message_on_the_line_never_says_saved() {
+    var book = lost()
+    book.hint(Hint(id: "x", kind: .add, state: .saved, version: 8), 2, .distantPast)
+    #expect(book.word("x") == .checking(again: false) && book.next(["x"], must: [], 2).id == "x")
+    _ = book.answer(book.ask("x", 2, .distantPast), nil, proves: false, 3)
+    #expect(book.facts("x")?.gone == true)
   }
   /// Lets time go by on a line that is open and says nothing but that it is there. Nobody waits for what a timer started: it can hang.
   private func quiet(_ world: World, _ seconds: Int, _ seq: inout Int) async {
@@ -178,17 +250,104 @@ import Testing
     }
     fillIn(form, "Maria")
     Task { await form.save() }
+    // The first two calls have to be on their way before time goes by. On a busy computer that takes a while.
+    await until { numbers(world, "add_job", "id").count == 1 }
     await settled()
     var seq = 1
-    await quiet(world, 60, &seq)
+    for _ in 0..<9 where numbers(world, "add_job", "id").count < 2 || world.station.state(world.station.mine[0].id) != .waiting { await quiet(world, 10, &seq) }
     let id = try #require(world.station.mine.first?.id)
     #expect(first.isEmpty && numbers(world, "add_job", "id") == [id, id], "the control: it went again by itself")
     #expect(world.station.state(id) == .waiting && world.station.book.facts(id)?.version == 1 && world.station.book.rights == 1, "the control")
     gate.release()
+    await until { world.station.book.rights == 2 }
     await settled()
     #expect(world.station.state(id) == .waiting && world.station.book.facts(id)?.version == 1)
     #expect(world.station.book.rights == 2, "its rights count")
     never.release()
+  }
+  /// The same, but what the phone sends by itself never arrives. The old answer says nothing about the state, and still the shop once had the
+  /// entry, so it can be in the book. From then on the person is asked before it goes again (rule 18).
+  @Test(arguments: ["read_job", "add_job"], [JobState.waiting, .saved, .undone]) func after_an_answer_from_before_no_such_number_the_person_is_asked(_ call: String, _ old: JobState) async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), gate = Gate(), never = Gate(), usual = world.server.answer
+    try await world.station.openGuestShop()
+    world.snapshot()
+    var first: Set = ["read_job", "add_job"]
+    world.server.answer = { asked in
+      guard first.remove(asked.path) != nil else {
+        if asked.path == "add_job" { throw URLError(.timedOut) }
+        return try await usual(asked)
+      }
+      let id = try #require(world.station.mine.first?.id)
+      await (asked.path == call ? gate : never).wait()
+      var said = world.saved(id)
+      if old != .saved { (said.state, said.receipt) = (old, nil) }
+      said.stateVersion = 3
+      return (json(said, rights: 2), 200)
+    }
+    fillIn(form, "Maria")
+    Task { await form.save() }
+    await until { numbers(world, "add_job", "id").count == 1 }
+    await settled()
+    var seq = 1
+    for _ in 0..<9 where numbers(world, "add_job", "id").count < 2 { await quiet(world, 10, &seq) }
+    let id = try #require(world.station.mine.first?.id)
+    #expect(first.isEmpty && numbers(world, "add_job", "id").count > 1, "the control: it goes again by itself")
+    #expect(world.station.book.facts(id)?.version ?? 0 == 0 && !world.station.isForgotten(id), "the control: nobody heard of it")
+    gate.release()
+    await until { world.station.book.rights == 2 }
+    await settled()
+    let before = numbers(world, "add_job", "id").count, facts = world.station.book.facts(id)
+    #expect(world.station.isForgotten(id), "the shop once had it")
+    #expect(facts?.version == 0 && facts?.state == nil && facts?.proven == nil, "no state and no proof")
+    seq += 1
+    world.snapshot(seq)
+    await quiet(world, 120, &seq)
+    #expect(numbers(world, "add_job", "id").count == before, "it never goes by itself")
+    #expect(world.station.said(id).status.name == .unsure)
+    await form.show(id)
+    await form.ask()
+    #expect(form.mayDouble, "the person is asked")
+    world.server.answer = usual
+    await form.typeTwice(id)
+    await until { world.station.book.facts(id)?.version == 1 }
+    #expect(world.station.book.facts(id)?.version == 1, "the person said yes")
+    never.release()
+  }
+  /// Two old answers, and the person says yes after the first one. The second one brings nothing new, so nobody is asked a second time.
+  @Test(arguments: ["read_job", "add_job"]) func an_old_answer_from_before_the_yes_asks_nobody_again(_ one: String) async throws {
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), gates = ["read_job": Gate(), "add_job": Gate()], usual = world.server.answer
+    try await world.station.openGuestShop()
+    world.snapshot()
+    var first: Set = ["read_job", "add_job"], back = 0
+    world.server.answer = { asked in
+      guard first.remove(asked.path) != nil else {
+        if asked.path == "add_job" { throw URLError(.timedOut) }
+        return try await usual(asked)
+      }
+      let id = try #require(world.station.mine.first?.id)
+      await gates[asked.path]?.wait()
+      back += 1
+      return (json(JobInSnapshot(id: id, kind: .add, state: .typing, stateVersion: 2, queuePosition: nil, reason: nil, receipt: nil)), 200)
+    }
+    fillIn(form, "Maria")
+    Task { await form.save() }
+    await until { numbers(world, "add_job", "id").count == 1 }
+    await settled()
+    var seq = 1
+    for _ in 0..<9 where numbers(world, "add_job", "id").count < 2 { await quiet(world, 10, &seq) }
+    let id = try #require(world.station.mine.first?.id)
+    gates[one]?.release()
+    await until { world.station.isForgotten(id) }
+    #expect(world.station.isForgotten(id) && back == 1, "the control")
+    try await world.station.sendAgain(id)
+    await settled()
+    let before = numbers(world, "add_job", "id").count
+    for gate in gates.values { gate.release() }
+    await until { back == 2 }
+    await settled()
+    #expect(!world.station.isForgotten(id), "the person was asked already")
+    await quiet(world, 60, &seq)
+    #expect(numbers(world, "add_job", "id").count > before, "so it goes on by itself")
   }
   /// On a quiet open line nobody asks the database (rule 13), also not about an entry that the shop does not have.
   @Test func nobody_asks_about_a_forgotten_entry_on_a_quiet_line() async throws {
@@ -225,8 +384,8 @@ import Testing
     #expect(asked() == 2 && world.sockets.count == 1)
     #expect(numbers(world, "add_job", "id") == [id], "it was sent once, by the person")
   }
-  /// A question about a forgotten entry is on its way, the person sends the entry again, and then the shop answers that question. Its job says
-  /// nothing. But a no is about the person or the shop, and so are higher rights (rules 14 and 15). again = false is the control.
+  /// A question about a forgotten entry is on its way, the person sends the entry again, and then the shop answers that question. The
+  /// question is from after "no such number", so its job is a true word, only a late one (rule 18). And a no is about the person or the shop, and so are higher rights (rules 14 and 15). again = false is the control.
   @Test(arguments: [403, 410, 200], [false, true]) func a_no_counts_also_when_the_entry_went_again(_ status: Int, _ again: Bool) async throws {
     let (world, form, id) = try await forgotten(), gate = Gate(), usual = world.server.answer
     let old = JobInSnapshot(id: id, kind: .add, state: .typing, stateVersion: 9, queuePosition: nil, reason: nil, receipt: nil)
@@ -246,7 +405,7 @@ import Testing
     await settled()
     #expect(!world.station.mayShow, "the values went")
     #expect((world.station.link == .ended) == (status == 410))
-    if again, status != 410 { #expect(world.station.book.facts(id)?.version == 1, "the job in it is from before") }
+    if again, status != 410 { #expect(world.station.book.facts(id)?.version == (status == 200 ? 9 : 1), "its job counts as a word") }
   }
   /// The first answer to add_job comes after the shop forgot the number and the person sent it again. It is about the life before (rule 18).
   @Test func a_send_from_before_the_shop_forgot_the_number_says_nothing_about_the_new_one() async throws {
@@ -277,6 +436,7 @@ import Testing
     await settled()
     #expect(numbers(world, "add_job", "id") == [id, id] && world.station.book.facts(id)?.version == 1, "the control: it begins again")
     gate.release()
+    await until { world.station.book.rights == 2 }
     await settled()
     #expect(world.station.state(id) == .waiting && world.station.book.facts(id)?.version == 1)
   }

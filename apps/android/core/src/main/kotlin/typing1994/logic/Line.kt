@@ -343,7 +343,10 @@ class Line(
      */
     private fun hinted(job: JobInSnapshot, before: Map<String, Int>) {
         heardRights(job.rights)
-        if (lives[job.id] != before[job.id]) return settle()
+        if (lives[job.id] != before[job.id]) {
+            had(job.id, before[job.id] ?: 0)
+            return settle()
+        }
         book.hint(Hint(job), steady(), now())
         // It says which number to follow, and that number is asked about.
         book.follow(job.id, steady())
@@ -468,6 +471,7 @@ class Line(
         val number = book.ask(id, steady(), now())
         val kind = state.value.mine.find { it.id == id }?.kind
         val here = visit
+        val life = lives[id] ?: 0
         fun isNow() = here == visit && state.value.link != Link.Ended
         scope.launch {
             val said = try { client.readJob(id, kind = kind) } catch (e: CancellationException) { throw e } catch (_: NoSuchJob) { null } catch (e: DamagedAnswer) { e.job } catch (e: Exception) {
@@ -478,14 +482,14 @@ class Line(
                 heardNo(e)
                 return@launch settle()
             }
-            answered(number, id, said, isNow())
+            answered(number, id, said, isNow(), life)
         }
     }
-    private fun answered(number: Int, id: String, said: JobInSnapshot?, isNow: Boolean) {
+    private fun answered(number: Int, id: String, said: JobInSnapshot?, isNow: Boolean, life: Int) {
         when (book.answer(number, said, proves = said?.proves(state.value.mine.find { it.id == id }) == true, steady())) {
             // The shop said since then that it has no such number, so the job in it is from before (rule 18). But the rights that it names are of the
-            // person who is here.
-            Book.Meaning.Nothing -> if (said != null && isNow) heardRights(said.rights) else return
+            // person who is here, and the shop once had the entry.
+            Book.Meaning.Nothing -> if (said != null && isNow) { heardRights(said.rights); had(id, life) } else return
             Book.Meaning.Late -> Unit
             Book.Meaning.OtherRights -> otherRights(line = false)
             Book.Meaning.Good -> answer(id) { it.complete(checkNotNull(said)) }
@@ -625,8 +629,10 @@ class Line(
         shop = at
         val here = visit
         fun isNow() = check(here == visit) { "Another shop, or none" }
+        // A forgotten one goes only when the person says so. The disk may still be busy with taking it out of this line.
+        fun mayGoAgain(id: String) = check(!state.value.isForgotten(id)) { "The person is asked first" }
         val line = Outbox(
-            Delivery(at.shopId, { job -> isNow(); send { client.addJob(job) } }, { id, _ -> isNow(); question(id) }), stores(at.shopId), scope, mayGoOut, disk,
+            Delivery(at.shopId, { job -> isNow(); mayGoAgain(job.id); send { client.addJob(job) } }, { id, _ -> isNow(); question(id) }), stores(at.shopId), scope, mayGoOut, disk,
             onChange = { _, _ -> refresh() }, onError = onError, onTaken = { n, id, answer -> session.finish(at.shopId, n, id, answer.id) },
         )
         outbox = line
@@ -844,11 +850,21 @@ class Line(
         try { session.sendAgain(entry, at.shopId) } finally { refresh() }
         checkNotNull(outbox) { "The shop is over" }.setOnline(mayGoOut)
     }
-    /** Goes up when the shop says that it has no such number, and when the person sends that one again. What was sent before says nothing then (rule 18). */
+    /** Goes up when the shop says that it has no such number. What was sent before says nothing about its state then (rule 18). */
     private val lives = mutableMapOf<String, Int>()
+    /** The life in which the person said yes to a forgotten entry. */
+    private val yeses = mutableMapOf<String, Int>()
+    /**
+     * An answer to something from before the shop said that it has no such number. What is from before the yes of the person brings nothing new,
+     * and an undo takes nothing back twice.
+     */
+    private fun had(id: String, life: Int) {
+        val entry = state.value.mine.find { it.id == id } ?: return
+        if (entry.kind != JobKind.Undo && life >= (yeses[id] ?: 0)) book.had(id, steady(), now())
+    }
     /** Nothing that was heard of this number counts any more. */
     private fun begins(id: String) {
-        lives[id] = (lives[id] ?: 0) + 1
+        yeses[id] = lives[id] ?: 0
         book.forgets(id)
         unwritten -= id
         state.update { now -> now.copy(entries = book.all, mine = now.mine.map { if (it.id == id) it.copy(facts = null) else it }) }

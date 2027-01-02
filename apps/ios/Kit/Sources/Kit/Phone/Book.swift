@@ -299,6 +299,11 @@ public struct Book: Sendable, Equatable {
   public mutating func answer(_ number: Int, _ job: JobInSnapshot?, proves: Bool, _ time: TimeInterval) -> Meaning {
     guard let call = calls.removeValue(forKey: number) else { return .nothing }
     let id = call.id
+    if all[id] == nil {
+      // The person sent it again meanwhile, and nobody heard of it since then.
+      guard job != nil else { return .nothing }
+      all[id] = One(asked: time)
+    }
     guard let job else {
       if call.late || call.over || isOver(call, time) {
         cameLate(id, time)
@@ -382,10 +387,19 @@ public struct Book: Sendable, Equatable {
     (all[id]!.tried, all[id]!.wait, all[id]!.fails, all[id]!.lates) = (true, nil, 0, 0)
   }
   /// The person says that an entry which the shop forgot goes once more, under its number. Its versions begin at 1 again, so nothing that was
-  /// heard before counts, and no answer to a question from before (rule 18).
+  /// heard before counts. What was asked since the shop said that it has no such number can be true, so its answer counts as a late one (rule 18).
   public mutating func forgets(_ id: String) {
-    dropCalls(id)
+    for n in calls.keys where calls[n]!.id == id { calls[n]!.over = true }
     all[id] = nil
+  }
+  /// The answer to something from before the shop said that it has no such number. It says nothing about the state and proves nothing. But the
+  /// shop once had the entry, so as long as it has not taken it again, the entry is a forgotten one and the person is asked (rule 18).
+  /// The shop can have taken that one after it said so. So it is asked once more how it stands.
+  public mutating func had(_ id: String, _ time: TimeInterval, _ date: Date) {
+    guard all[id, default: One(asked: time)].facts.version == 0, all[id]?.facts.gone != true else { return }
+    all[id, default: One(asked: time)].facts.gone = true
+    all[id]!.facts.at = date
+    all[id]!.unnamed = true
   }
   private mutating func dropCalls(_ id: String) { for n in calls.keys where calls[n]!.id == id { calls[n] = nil } }
   /// Gives up every question whose time is over, and names their entries.

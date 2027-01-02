@@ -30,6 +30,10 @@ import Testing
   }
   // MARK: What reached the phone
   struct Proof { var state: JobState, date: Date }
+  /// Forgotten entries that the person sends once more.
+  private var yes: Set<String> = []
+  /// The "no such number" after which the person said yes. An answer to something from before that one brings nothing new.
+  private var yesLife: [String: Int] = [:]
   struct Known { var version = 0, states: Set<JobState> = [], strong = 0, weak = 0, proof: Proof?, ever: [Proof] = [], plain = false, forgotten = false, loose = false, reasons: Set<String> = [], life = 0 }
 
   private(set) var seen: [String: Int] = [:]
@@ -121,7 +125,10 @@ import Testing
     enters()
     notices()
     n += 1
-    if let id = box["job"]?["id"]?.text, known[id]?.forgotten == true { known[id] = Known(strong: n, ever: known[id]!.ever, life: n) }
+    if let id = box["job"]?["id"]?.text, known[id]?.forgotten == true {
+      if path == "add_job", yes.remove(id) == nil { fail("18 a forgotten entry goes again and nobody asked the person") }
+      known[id] = Known(strong: n, ever: known[id]!.ever, life: known[id]!.life)
+    }
     let asked = n, date = timers.now, person = text("guest_credential").isEmpty ? who : text("guest_credential")
     if path == "open_guest_shop" || path == "join_guest_shop" {
       let id = UUID().uuidString.lowercased()
@@ -319,15 +326,19 @@ import Testing
     known[job.id] = one
     if job.kind == .undo, job.state == .saved, job.stateVersion > ops[job.id] ?? 0 { ops[job.id] = job.stateVersion; if let target = job.targetJobId { strong([target]) } }
   }
+  /// An answer from the life before. The shop once had the entry, so as long as it has not taken it again the person is asked first (rule 18).
+  private func had(_ id: String, _ asked: Int, _ kind: JobKind) {
+    saw("an answer from the life before")
+    if kind != .undo, asked >= yesLife[id] ?? 0, known[id]?.version == 0, known[id]?.forgotten == false { known[id]!.forgotten = true; saw("the shop once had it") }
+  }
   private func heardHint(_ answer: JobAnswer, _ asked: Int) {
     raise(answer.rightsVersion)
-    if asked >= known[answer.job.id]?.life ?? 0 { hint(answer.job, answer.job.reason) } else { saw("an answer from the life before") }
+    if asked >= known[answer.job.id]?.life ?? 0 { hint(answer.job, answer.job.reason) } else { had(answer.job.id, asked, answer.job.kind) }
   }
   private func heardAnswer(_ id: String, _ answer: JobAnswer?, _ asked: Int, _ date: Date, _ isNull: Bool) {
     let one = known[id] ?? Known(), inTime = timers.now.timeIntervalSince(date) < 25
-    // The shop said since then that it has no such number, or the person sent it once more. What was asked before is about the life before
-    // (rule 18), and only its rights count.
-    if asked < one.life { saw("an answer from the life before"); if let answer { raise(answer.rightsVersion) }; return }
+    // The shop said since then that it has no such number. What was asked before is about the life before (rule 18), and only its rights count.
+    if asked < one.life { if let answer { raise(answer.rightsVersion); had(id, asked, answer.job.kind) }; return }
     var late = !inTime || asked < one.strong || asked < one.weak
     guard let answer else {
       if isNull, !late { let ever = one.ever; known[id] = Known(strong: n, ever: ever, forgotten: one.version > 0 || one.forgotten, life: n); saw("null counts") }
@@ -535,11 +546,13 @@ import Testing
       if dice.chance(50) { picture(shop) }
     case 42, 43, 44, 45, 46:
       guard front, let entry = station.mine.first(where: { station.isForgotten($0.id) }) else { return }
+      yes.insert(entry.id)
+      yesLife[entry.id] = known[entry.id]?.life
       saw("forgotten \(entry.kind) goes again"); say("forgotten \(entry.id.prefix(4)) again")
       await does { await form.show(entry.id) }
       n += 1
       let tap = n
-      defer { if known[entry.id]?.forgotten == true, !station.isForgotten(entry.id) { known[entry.id] = Known(strong: tap, ever: known[entry.id]!.ever, life: tap) } }
+      defer { if known[entry.id]?.forgotten == true, !station.isForgotten(entry.id) { known[entry.id] = Known(strong: tap, ever: known[entry.id]!.ever, life: known[entry.id]!.life) } }
       Task { await form.ask() }
       await rest()
       if dice.chance(30) { Task { await form.ask() }; await rest() }

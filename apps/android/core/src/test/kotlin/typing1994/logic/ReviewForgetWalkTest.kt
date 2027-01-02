@@ -103,6 +103,10 @@ class ReviewForgetWalkTest {
         /** An entry went out, and since then nobody heard that the shop does not know it. */
         val out = mutableSetOf<String>()
         val heardUnknown = mutableSetOf<String>()
+        /** The shop once had these, and it has not taken them again. So the person is asked first (rule 18). */
+        private val asksFirst = mutableSetOf<String>()
+        /** The "no such number" after which the person said yes. An answer to something from before that one brings nothing new. */
+        private val yesAt = mutableMapOf<String, Int>()
         private val againAt = mutableMapOf<String, Int>()
         /** The shop comes back from an older copy, so its line breaks too. */
         fun forget() {
@@ -114,7 +118,7 @@ class ReviewForgetWalkTest {
         fun sendsAgain(id: String) {
             if (over || now.link == Link.Ended || !now.isForgotten(id)) return
             log("PERSON sends ${id.take(4)} again"); seen("sent again")
-            againAt[id] = ++idx
+            asksFirst -= id; yesAt[id] = againAt[id] ?: 0
             version -= id; states -= id; torn -= id; off(id)
             scope.launch { try { line.sendAgain(id) } catch (e: NoRoom) { } }
         }
@@ -179,6 +183,7 @@ class ReviewForgetWalkTest {
         private fun raise(to: Long) { if (to > known) { if (known > 0) { softAll(); turns++; confirmed = null }; known = to } }
         private fun word(id: String, kind: JobKind, v: Long, s: JobState, target: String?, answer: Boolean) {
             val was = version[id] ?: 0
+            asksFirst -= id
             if (v > was) { version[id] = v; states[id] = mutableSetOf(s); torn -= id; if (!answer) off(id) else { proofs -= id; plain -= id } }
             else if (v == was) { states.getOrPut(id) { mutableSetOf() } += s; if (states[id]!!.size > 1) { torn += id; off(id) } }
             if (s == JobState.Saved && (kind == JobKind.Undo || kind == JobKind.Restore) && v > (ops[id] ?: 0)) {
@@ -241,6 +246,7 @@ class ReviewForgetWalkTest {
                 val sent = Contract.JOB.read(Contract.json.parseToJsonElement(body).jsonObject.getValue("job")).id
                 if (!out.add(sent) && !heardUnknown.remove(sent)) wrong("${sent.take(4)} goes out again, and nobody asked first")
                 heardUnknown -= sent
+                if (sent in asksFirst) wrong("${sent.take(4)} goes out again, and the person was not asked")
             }
             fun lost(): Nothing { log("the answer of $name ${id.take(4)} is lost"); throw IOException("lost") }
             delay(rnd.nextLong(5, 300))
@@ -295,6 +301,7 @@ class ReviewForgetWalkTest {
         private fun nullOf(a: Ask) {
             // A question and the end of the line at the same moment: the phone may take the null as late.
             if (a.at >= (againAt[a.id] ?: 0) && a.steady != lineEndedAt && steady - a.steady < 25_000 && a.all == strongAll && undisturbed(a) && a.offline == offs && a.rows[a.id] == strong[a.id]) {
+                if ((version[a.id] ?: 0) > 0) asksFirst += a.id
                 version -= a.id; states -= a.id; proofs -= a.id; plain -= a.id
                 // What was asked or sent before this says nothing about the entry any more (rule 18).
                 againAt[a.id] = ++idx
@@ -306,7 +313,9 @@ class ReviewForgetWalkTest {
             raise(j.rightsVersion)
             val proving = name == "read_job"
             val inTime = steady - a.steady < 25_000
-            if (a.at < (againAt[j.id] ?: 0)) { if (proving && inTime && j.rightsVersion == known && a.at > lastNo) confirmed = maxOf(confirmed ?: a.steady, a.steady); return }
+            if (a.at < (againAt[j.id] ?: 0)) {
+                if ((version[j.id] ?: 0) == 0L && j.kind == JobKind.Add && a.at >= (yesAt[j.id] ?: 0)) { asksFirst += j.id; seen("the shop once had it") }
+                if (proving && inTime && j.rightsVersion == known && a.at > lastNo) confirmed = maxOf(confirmed ?: a.steady, a.steady); return }
             val good = proving && inTime && !raises && !lower && a.all == strongAll && undisturbed(a) && a.offline == offs && a.rows[j.id] == strong[j.id] && j.stateVersion >= (version[j.id] ?: 0)
             word(j.id, j.kind, j.stateVersion, j.state, j.targetJobId ?: j.receipt?.targetJobId, good)
             if (proving && inTime && j.rightsVersion == known && a.at > lastNo) confirmed = maxOf(confirmed ?: a.steady, a.steady)

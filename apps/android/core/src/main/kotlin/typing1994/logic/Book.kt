@@ -282,6 +282,11 @@ class Book(
         val call = calls[number] ?: return Meaning.Nothing
         calls = calls - number
         val id = call.id
+        if (id !in all) {
+            // The person sent it again meanwhile, and nobody heard of it since then.
+            if (job == null) return Meaning.Nothing
+            all = all + (id to One(time))
+        }
         if (job == null) {
             if (call.late || call.over || call.isOver(time)) { cameLate(id, time); return Meaning.Late }
             val knew = all.getValue(id).facts.let { it.version > 0 || it.gone }
@@ -354,9 +359,18 @@ class Book(
     fun follow(id: String, time: Long) { all = all + (id to (all[id] ?: One(time)).copy(late = true)) }
     /**
      * The person says that an entry which the shop forgot goes once more, under its number. Its versions begin at 1 again, so nothing that was
-     * heard before counts, and no answer to a question from before (rule 18).
+     * heard before counts. What was asked since the shop said that it has no such number can be true, so its answer counts as a late one (rule 18).
      */
-    fun forgets(id: String) { dropCalls(id); all = all - id }
+    fun forgets(id: String) { calls { if (it.id == id) it.copy(over = true) else it }; all = all - id }
+    /**
+     * The answer to something from before the shop said that it has no such number. It says nothing about the state and proves nothing. But the
+     * shop once had the entry, so as long as it has not taken it again, the entry is a forgotten one and the person is asked (rule 18).
+     * The shop can have taken that one after it said so. So it is asked once more how it stands.
+     */
+    fun had(id: String, time: Long, date: Long) {
+        val one = all[id] ?: One(time)
+        if (one.facts.version == 0L && !one.facts.gone) all = all + (id to one.copy(facts = one.facts.copy(gone = true, at = date), unnamed = true))
+    }
     private fun dropCalls(id: String) { calls = calls.filterValues { it.id != id } }
     /** The person tapped "Try again", so nothing waits any more. */
     fun tryAgain(id: String, time: Long) { if (id !in all) follow(id, time) else change(id) { it.copy(tried = true, wait = null, fails = 0, lates = 0) } }

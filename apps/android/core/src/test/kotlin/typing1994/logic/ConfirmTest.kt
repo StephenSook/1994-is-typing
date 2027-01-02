@@ -313,6 +313,65 @@ class ConfirmTest : TwoShops() {
         }
     }
 
+    /**
+     * The same, but what the phone sends by itself never arrives. The old answer says nothing about the state, and still the shop once had the
+     * entry, so it can be in the book. From then on the person is asked before it goes again (rule 18).
+     */
+    @Test fun `after an answer from before no such number the person is asked`() = runTest {
+        for (call in listOf("read_job", "add_job")) for (old in listOf(JobState.Waiting, JobState.Saved, JobState.Undone)) {
+            val phone = phone(Servers())
+            phone.snapshot()
+            val one = entry(UUID.randomUUID().toString())
+            val gate = CompletableDeferred<Unit>()
+            val old3 = if (old == JobState.Saved) saved(one).copy(stateVersion = 3) else JobInSnapshot(one.id, JobKind.Add, old, 3)
+            var sends = 0
+            phone.at.instead["read_job"] = { phone.at.instead -= "read_job"; if (call == "read_job") gate.await() else awaitCancellation(); said(old3, rights = 2) }
+            phone.at.instead["add_job"] = { if (++sends > 1) throw OFFLINE; if (call == "add_job") gate.await() else awaitCancellation(); said(old3, rights = 2) }
+            phone.line.post(one)
+            val seq = quiet(phone, 60, 1)
+            assertTrue("$call $old, the control: it goes again by itself", sends > 1)
+            assertEquals("$call $old, the control: nobody heard of it", 0L, phone.now.entries.facts(one.id)?.version ?: 0)
+            assertFalse("$call $old, the control", phone.now.isForgotten(one.id))
+            gate.complete(Unit); settle(100)
+            val before = sends
+            assertTrue("$call $old, the shop once had it", phone.now.isForgotten(one.id))
+            assertEquals("$call $old, no state and no proof", Triple(0L, null, null), phone.now.entries.facts(one.id).let { Triple(it?.version, it?.state, it?.proven) })
+            assertEquals("$call $old, its rights count", 2L, phone.now.rights)
+            phone.snapshot(seq + 1)
+            quiet(phone, 300, seq + 1)
+            assertEquals("$call $old, it never goes by itself", before to Say.Unsure, sends to phone.says(one.id))
+            phone.at.instead -= "add_job"
+            phone.does { phone.line.sendAgain(one.id) }; settle(1_000)
+            assertEquals("$call $old, the person said yes", 1L, phone.now.entries.facts(one.id)?.version)
+            phone.kill()
+        }
+    }
+
+    /** Two old answers, and the person says yes after the first one. The second one brings nothing new, so nobody is asked a second time. */
+    @Test fun `an old answer from before the yes asks nobody again`() = runTest {
+        for (first in listOf("read_job", "add_job")) {
+            val phone = phone(Servers())
+            phone.snapshot()
+            val one = entry(UUID.randomUUID().toString())
+            val gates = listOf("read_job", "add_job").associateWith { CompletableDeferred<Unit>() }
+            var sends = 0
+            val old = { said(JobInSnapshot(one.id, JobKind.Add, JobState.Typing, 2), rights = 1) }
+            phone.at.instead["read_job"] = { phone.at.instead -= "read_job"; gates.getValue("read_job").await(); old() }
+            phone.at.instead["add_job"] = { if (++sends > 1) throw OFFLINE; gates.getValue("add_job").await(); old() }
+            phone.line.post(one)
+            val seq = quiet(phone, 60, 1)
+            gates.getValue(first).complete(Unit); settle(100)
+            assertTrue("$first, the control", phone.now.isForgotten(one.id))
+            phone.does { phone.line.sendAgain(one.id) }; settle(100)
+            val before = sends
+            gates.values.forEach { it.complete(Unit) }; settle(100)
+            assertFalse("$first, the person was asked already", phone.now.isForgotten(one.id))
+            quiet(phone, 60, seq)
+            assertTrue("$first, so it goes on by itself", sends > before)
+            phone.kill()
+        }
+    }
+
     /** On a quiet open line nobody asks the database (rule 13), also not about an entry that the shop does not have. */
     @Test fun `nobody asks about a forgotten entry on a quiet line`() = runTest {
         val phone = phone(Servers())
@@ -387,7 +446,7 @@ class ConfirmTest : TwoShops() {
         return phone to one
     }
 
-    /** The question is from the time before the entry went again, so its job says nothing. But the rights that it names are of the person. */
+    /** The question went out after the shop forgot the entry and before it went again. So its job is a true word, only a late one (rule 18). And the rights that it names are of the person. */
     @Test fun `higher rights count also from a question that nobody waits for`() = runTest {
         val (phone, one) = forgotten()
         val gate = CompletableDeferred<Unit>()
@@ -399,7 +458,7 @@ class ConfirmTest : TwoShops() {
         val lines = phone.wires.size
         gate.complete(Unit); runCurrent()
         assertEquals("the values go, and the line of the old rights too", false to 1, phone.now.mayShow to phone.wires[lines - 1].closed)
-        assertEquals("the job in it is from before", 1L, phone.now.entries.facts(one.id)?.version)
+        assertEquals("its job counts as a word", 9L, phone.now.entries.facts(one.id)?.version)
         phone.kill()
     }
 

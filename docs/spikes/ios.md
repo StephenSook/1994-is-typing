@@ -87,7 +87,7 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - The first late answer about an entry is asked again at once. From the second in a row on the next question waits: half a second, then twice as long each time, at most 30 seconds. An answer in its time, or a tap on "Try again", begins from the start.
 - A wait stands still while the app is away, and it is never longer than it is: half a second after the first question that broke, 30 seconds at most. That holds for a question that broke before, while the app was away, and a moment after it came back.
 - The app can leave the screen while it still comes back, and the other way round. After every wait it looks whether that is still true, and that somebody looks is known before anything goes out.
-- An entry that the shop had and then forgot goes once more when the person taps "Try again", with the same number. The app always asks first whether it may be typed twice: the machine can have typed it before the shop forgot it, whatever this phone heard last. A forgotten undo goes once more too, after the person saw what would go now.
+- An entry that the shop had and then forgot goes once more when the person taps "Try again", with the same number. The app always asks first whether it may be typed twice: the machine can have typed it before the shop forgot it, whatever this phone heard last. The same holds when an answer comes to something from before the "no such number": it says nothing about the state, but the shop once had the entry. So the app stops sending it by itself and asks, until the shop has taken it again. Such an answer is also a reason for one question to the shop, because the shop can have taken a slow first send after it said so. An answer from before the yes of the person asks nobody again. A forgotten undo goes once more too, after the person saw what would go now.
 - "No such number" draws a line. What was asked or sent before that answer says nothing about the entry any more, also not "saved". Only its rights count.
 - When the line breaks, its last old screen goes away. The next line brings the whole screen again.
 - A line owes a picture when it opens and when the phone asks for one. After 8 seconds without it the line is given up, and a picture that comes later does not count, also when the phone slept with its timers.
@@ -117,13 +117,14 @@ Limits, accepted:
 
 `RightsTests` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTests` holds what may confirm the right, `BackTests` holds the phone that comes back from no network, a sleep or a no, `PersonTests` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTests` holds the class alone. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
 
-Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. Six seeds are known where the judge is stricter than the rules, and the app does what the rules say:
+Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. Seven seeds are known where the judge is stricter than the rules, and the app does what the rules say:
 
 | Seed | Walk | Why | Traced by |
 |---|---|---|---|
 | 201326, 202859 | first | An older picture on an open line is a word of that line too | the reviewer |
 | 100870 | second | The same | the reviewer |
 | 301351, 301720 | second | The same. The time of the right starts again with exactly that picture | us |
+| 100225 | first | The app gave up a line that never brought its first picture. That line ended too, so the answer on its way is late, and the time of the proof before it stays. The judge counts only a line that had a picture | us |
 | 200552, about 1 run in 16 | first | The phone asked while it knew the rights 2, and another answer named the rights 3 before its own came. So its own is late, and the time of the proof before it stays. The judge counts a question from the moment when it reaches the shop, and there it came after | us |
 
 ### What a no of the shop does

@@ -316,14 +316,19 @@ import Testing
     known[job.id] = one
     if job.kind == .undo, job.state == .saved, job.stateVersion > ops[job.id] ?? 0 { ops[job.id] = job.stateVersion; if let target = job.targetJobId { strong([target]) } }
   }
+  /// An answer from the life before. The shop once had the entry, so as long as it has not taken it again the person is asked first (rule 18).
+  private func had(_ id: String, _ asked: Int, _ kind: JobKind) {
+    saw("an answer from the life before")
+    if kind != .undo, known[id]?.version == 0, known[id]?.forgotten == false { known[id]!.forgotten = true; saw("the shop once had it") }
+  }
   private func heardHint(_ answer: JobAnswer, _ asked: Int) {
     raise(answer.rightsVersion)
-    if asked >= known[answer.job.id]?.life ?? 0 { hint(answer.job, answer.job.reason) } else { saw("an answer from the life before") }
+    if asked >= known[answer.job.id]?.life ?? 0 { hint(answer.job, answer.job.reason) } else { had(answer.job.id, asked, answer.job.kind) }
   }
   private func heardAnswer(_ id: String, _ answer: JobAnswer?, _ asked: Int, _ date: Date, _ isNull: Bool) {
     let one = known[id] ?? Known(), inTime = timers.now.timeIntervalSince(date) < 25
     // The shop said since then that it has no such number, so this is from before (rule 18), and only its rights count.
-    if asked < one.life { saw("an answer from the life before"); if let answer { raise(answer.rightsVersion) }; return }
+    if asked < one.life { if let answer { raise(answer.rightsVersion); had(id, asked, answer.job.kind) }; return }
     var late = !inTime || asked < one.strong || asked < one.weak
     guard let answer else {
       if isNull, !late { let ever = one.ever; known[id] = Known(strong: n, ever: ever, forgotten: one.version > 0 || one.forgotten, life: n); saw("null counts") }
