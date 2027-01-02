@@ -14,7 +14,7 @@ const repo = resolve(import.meta.dirname, '../../../..');
 /** The practice copy serves this one already, as the same pack. */
 const SERVED: Record<string, string> = { sccv: 'apps/web/src/local/sccv/sccv.pack' };
 /** One that opens whole, one with a damaged table, and one that our reader knows no table of. */
-const SAMPLES = ['sccv', 'fluxo', 'dhpos'];
+export const SAMPLES = ['sccv', 'fluxo', 'dhpos'];
 
 interface Manifest { name: string; maker: string; licence: string; source: string; mayShare: boolean; mayHost: boolean }
 export const manifest = (id: string) => JSON.parse(readFileSync(resolve(repo, 'programs', id, 'manifest.json'), 'utf8')) as Manifest;
