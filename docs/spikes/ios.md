@@ -88,6 +88,7 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - A wait stands still while the app is away, and it is never longer than it is: half a second after the first question that broke, 30 seconds at most. That holds for a question that broke before, while the app was away, and a moment after it came back.
 - The app can leave the screen while it still comes back, and the other way round. After every wait it looks whether that is still true, and that somebody looks is known before anything goes out.
 - An entry that the shop had and then forgot goes once more when the person taps "Try again", with the same number. The app always asks first whether it may be typed twice: the machine can have typed it before the shop forgot it, whatever this phone heard last. A forgotten undo goes once more too, after the person saw what would go now.
+- "No such number" draws a line. What was asked or sent before that answer says nothing about the entry any more, also not "saved". Only its rights count.
 - When the line breaks, its last old screen goes away. The next line brings the whole screen again.
 - A line owes a picture when it opens and when the phone asks for one. After 8 seconds without it the line is given up, and a picture that comes later does not count, also when the phone slept with its timers.
 - A no of the door counts also when it comes late. Only the word about the line of now does not change with it.
@@ -116,7 +117,7 @@ Limits, accepted:
 
 `RightsTests` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTests` holds what may confirm the right, `BackTests` holds the phone that comes back from no network, a sleep or a no, `PersonTests` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTests` holds the class alone. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
 
-Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. Seven seeds are known where the judge is stricter than the rules, and the app does what the rules say:
+Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTests`, and `ReviewAgainWalkTests` with a shop that forgets entries, a person who sends them again and the app that comes and goes. Six seeds are known where the judge is stricter than the rules, and the app does what the rules say:
 
 | Seed | Walk | Why | Traced by |
 |---|---|---|---|
@@ -124,7 +125,6 @@ Two more walks come from an independent reviewer, with a shop and a judge of the
 | 100870 | second | The same | the reviewer |
 | 301351, 301720 | second | The same. The time of the right starts again with exactly that picture | us |
 | 200552, about 1 run in 16 | first | The phone asked while it knew the rights 2, and another answer named the rights 3 before its own came. So its own is late, and the time of the proof before it stays. The judge counts a question from the moment when it reaches the shop, and there it came after | us |
-| 300869 | second | The shop forgot an entry before this phone had heard of it, so the phone sent it again by itself (rule 18). Then the answer to a question from before came, and it names a higher number. By rule 7 that one counts, so the phone says "checking" while the entry waits, until the machine has passed that number | us |
 
 ### What a no of the shop does
 
@@ -218,6 +218,13 @@ So the keyboard goes at Save without its slide. No test waits longer or skips a 
 **Still open:** once, on GitHub, the test that joins a shop by a typed code stood still after the tap on the code box. It was never seen again in 4 loops on slow cores, and there is no stack of it, so its cause is not known. One thing gives the same picture: with the system's privacy service (`tccd`) stopped for 20 seconds, the keyboard's own queue stood still at that tap. `screens.py` writes down the stack of the app if it happens again.
 
 It happened a second time on GitHub, at the first tap on the name box in the test of Save: the app answered every question, and no box got the keyboard. The tests now wait until the app says that the box is being written in, before they type. That makes the failure clear. It does not cure it.
+
+**A cause of this one is found, and it was the app.** The same failure came on `main`, in `test_an_empty_battery_is_said_while_an_entry_waits`, and a recording shows it. Whether the earlier one had the same cause is not known: the test of Save waits for the picture first. After a start in a shop that the phone had already, the form stood at the top. Then the first picture of the old program came in above it and pushed every box down by 172 points. The tap for the name landed on the old screen and opened the whole picture, so no keyboard came. Now these things hold, and `test_the_boxes_stay_where_they_are_when_the_first_picture_comes` and `test_the_last_boxes_stay_where_they_are_when_the_line_over_save_goes` look at them:
+
+- The place of the old screen stands there dark and in its full size from the first frame, as long as a picture can still come. It stays when the line is lost. It comes and goes only with something that the person did.
+- The line over Save keeps its place when it goes by itself.
+- What was half written before the app was closed comes back before the door is asked, so no box comes up under the finger a minute later.
+- **Still moving by itself:** a record that is being changed loses the shop's values when the right to see them was not confirmed for 30 seconds, and the boxes that hold nothing of the person go with them.
 
 **A third one, the test tool's:** after a return from the pulled down page of iOS, the tap on Close of the settings page sometimes makes XCTest wait 60 seconds for an animation that never reports its end. The test goes on and passes. The cover is not the reason, because it also happens without one:
 

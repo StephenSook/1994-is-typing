@@ -154,6 +154,7 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - The first late answer about an entry is asked again at once. From the second in a row on the next question waits: half a second, then twice as long each time, at most 30 seconds. An answer in its time, or a tap on "Try again", begins from the start.
 - A wait stands still while the app is away, and it is never longer than it is: half a second after the first question that broke, 30 seconds at most. That holds for a question that broke before, while the app was away, and a moment after it came back.
 - An entry that the shop had and then forgot goes once more when the person taps "Try again", with the same number. The app always asks first whether it may be typed twice: the machine can have typed it before the shop forgot it, whatever this phone heard last. A forgotten undo goes once more too, after the person saw what would go now.
+- "No such number" draws a line. What was asked or sent before that answer says nothing about the entry any more, also not "saved". Only its rights count.
 - When the line breaks, its last old screen goes away. The next line brings the whole screen again.
 - A line owes a picture when it opens and when the phone asks for one. After 8 seconds without it the line is given up, and a picture that comes later does not count, also when the phone slept with its timers.
 - A no of the door counts also when it comes late. Only the word about the line of now does not change with it.
@@ -181,7 +182,11 @@ Limits, accepted:
 
 `RightsTest` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTest` holds what may confirm the right, `PersonTest` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTest` holds the class alone. `ChangedTest` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
 
-Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTest`, and `ReviewForgetWalkTest` with a shop that forgets entries, a person who sends them again and work in the background. On January 1, 2027, 6,000 seeds from 100000 and 6,000 from 300000 of the second one broke nothing. Seed 698 of it is known to fail, and there the judge is stricter than the rules: the question went out at the moment when the line ended, its "no such number" counted, and then the very late answer to the first send brought "waiting" back. The judge allows only a phone that takes that "no such number" as late.
+Two more walks come from an independent reviewer, with a shop and a judge of their own: `ReviewWalkTest`, and `ReviewForgetWalkTest` with a shop that forgets entries, a person who sends them again and work in the background. On January 1, 2027, 6,000 seeds from 100000 and 6,000 from 300000 of the second one broke nothing.
+
+### What may move the boxes
+
+A tap lands where the finger saw the box, so nothing that comes by itself may move one. The place of the small old screen beside the name of the form stands there dark before the first picture. Without it the sign for the camera slid to the side, and a tap for it could open the old screen. The line over Save keeps its place when it goes, and a box behind "More" stays when what was wrong in it is right again. `PlaceTest` holds the picture back and compares the places, also on a narrow phone and from right to left.
 
 ### What a no of the shop does
 
