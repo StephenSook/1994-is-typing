@@ -1,0 +1,16 @@
+{
+  "name": "sweep",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node ../shared/bundle.ts",
+    "types": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@1994/lambda": "workspace:*"
+  },
+  "devDependencies": { "vitest": "5.1.2" }
+}

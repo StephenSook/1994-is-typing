@@ -86,6 +86,35 @@ jobs:
         run: |
           python3 -B -m unittest discover -s tests/second-reader
           python3 -B tests/second-reader/compare.py
+  # Every migration up, down and up again, then the tests of the tables and of who may see what, in a PostgreSQL 17 of their own.
+  # The key comes over https, and the package list that it signs is checked by apt.
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - name: PostgreSQL 17 and pgTAP
+        run: ./.github/postgres.sh
+      - run: ./tests/sql/run.sh --all-names
+  # A guest's entry from the form to Saved: the real tables, the real Gatekeeper and the real checker. Only AWS and the old program are stand-ins.
+  real:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: PostgreSQL 17
+        run: ./.github/postgres.sh
+      - name: The checker, built for Node
+        run: |
+          rustup run stable cargo install wasm-pack --version 0.15.2 --locked
+          make wasm-packages
+      - run: pnpm --filter checker test:real
+      - run: pnpm --filter gatekeeper test:real
   wasm:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -1,0 +1,19 @@
+{
+  "name": "@1994/lambda",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": { "./*": "./src/*.ts" },
+  "scripts": {
+    "types": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-amplifygen3/backend-client-js": "1.0.0",
+    "@aws-sdk/client-lambda-microvms": "3.1200.0",
+    "@aws-sdk/client-ssm": "3.1200.0",
+    "@aws-sdk/credential-providers": "3.1200.0"
+  },
+  "devDependencies": { "rolldown": "1.6.0", "vitest": "5.1.2" }
+}

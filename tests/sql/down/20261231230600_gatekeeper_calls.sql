@@ -1,0 +1,14 @@
+drop function public.present_machine(uuid, text);
+drop function private.count_loss(private.jobs);
+drop function public.machine_lost(uuid, text);
+drop function public.machine_stopping(uuid, text);
+drop function public.machine_started(uuid, text, text, text);
+drop function private.hold_reservation(uuid);
+drop function public.reserve_machine(uuid, text, text);
+drop function private.machine_view(private.machines);
+drop function public.may_open(uuid, text);
+drop function private.session_of(private.caller);
+drop function private.has_work(uuid);
+drop function private.is_over(private.shops);
+drop function private.only_caller(text, text);
+drop function private.put_caller(text, text);
