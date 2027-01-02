@@ -32,7 +32,7 @@ export default function WithDesk({ store, phone, ...rest }: Props) {
   const act: DeskActs = {
     see: store.see,
     practise: phone.practise,
-    forget: { run: () => void phone.forget(), unsent: unsentWords(phone.unsent(), t) },
+    forget: { run: () => void phone.forget(), unsent: unsentWords(phone.entries(), t) },
     ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) (await laterParts()).handOver(...found); }) }),
     ...((ready || (runs && now.practice === 'open')) && { cut: () => void run((l) => l.cut()) }),
     ...(ready && { restore: (asked) => void run((l) => l.restore(asked)) }),

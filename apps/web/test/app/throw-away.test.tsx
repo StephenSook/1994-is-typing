@@ -48,8 +48,8 @@ it.each([['it never left', {}, 'Not typed in'], ['nobody knows', { tried: true }
 it.each([
   ['is still waiting', { state: 'waiting' }, 'Could not tell', 'Put it in the new shop'],
   ['was set aside', { state: 'set_aside', reason: 'computer_lost' }, '', 'Put it in the new shop'],
-  ['may be there', { state: 'unsure', reason: 'computer_lost' }, 'Could not tell', 'It is there'],
-  ['was refused', { state: 'refused', reason: 'not_found' }, '', 'Change it'],
+  ['may be there', { state: 'unsure', reason: 'computer_lost' }, 'Could not tell', 'Put it in the new shop'],
+  ['was refused', { state: 'refused', reason: 'not_found' }, '', 'Put it in the new shop'],
   ['is saved without a proof', { state: 'saved' }, 'Could not tell', 'Put it in the new shop'],
 ] as const)('an entry of a shop that is over can always be thrown away, and asks no shop that is over: %s', async (_, heard, title, way) => {
   const { session, line } = await open({ tried: true, taken: true, heard: { version: 2, ...heard } }, C);
@@ -100,7 +100,7 @@ it('an entry that the shop has, or that is on its way, cannot be thrown away', a
   expect(page.queryByRole('button', { name: 'Delete' })).toBeNull();
 });
 
-it('everything that this browser keeps of a customer can be seen in the list, and what no shop has is in the question of "Forget everything"', async () => {
+it('everything that this browser keeps of a customer can be seen in the list, and what has no sure end is in the question of "Forget everything"', async () => {
   const id = (n: number) => `5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9f0${n}`;
   const names = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map((n) => `Sample, ${n}`);
   // Five and Six are the oldest. Six was never sent, and nobody looked at it.
@@ -110,5 +110,5 @@ it('everything that this browser keeps of a customer can be seen in the list, an
   await user.click(page.getByRole('button', { name: 'More 2' }));
   expect(seen()).toEqual(names);
   await user.click(button('Forget everything on this browser'));
-  expect(page.getByText('Never sent: 1')).toBeSeen();
+  expect(page.getByText('Never sent: 1. Could not tell: 5')).toBeSeen();
 });

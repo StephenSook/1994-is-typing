@@ -9,6 +9,7 @@ import { copiesOf } from '../../src/look/desktop/copies';
 import type { Said } from '../../src/words/use';
 import { twoWords } from '../desk-word';
 import { saysOf, type Browser } from './browser';
+import { notTaken } from '../not-taken';
 
 /** What one person wanted to have in the book once. */
 export interface Wish {
@@ -114,7 +115,7 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
     }
     const stays = now.mine.filter((m) => !out.has(m.id) && !m.refused && (!m.shopId || !now.shopId || m.shopId === now.shopId));
     if (now.waiting > stays.length) say('F', `${now.waiting} waiting on this phone, and only ${stays.length} never left it`);
-    const counts = tab.session.unsent();
+    const counts = notTaken(tab.session.entries());
     if (counts.never > new Set([...written(), ...waits()].filter((m) => !out.has(m.id) && !m.refused).map((m) => m.id)).size) say('F', `${counts.never} never sent is too many`);
   }
 

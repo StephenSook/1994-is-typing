@@ -11,6 +11,7 @@ import { device, type Hears } from './device';
 import { mine } from '../app/open-page';
 import { goneRow, LATER, savedJob, table } from '../app/real-line';
 import { deskWord, twoWords } from '../desk-word';
+import { notTaken } from '../not-taken';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
 const STORIES = 170;
@@ -143,7 +144,7 @@ it.each(stories)('$name', async (story) => {
     if (say === 'saved_at') expect(has && story.values === false).toBe(false);
     else expect(has).toBe(say === 'saved');
   }
-  if (story.counts) expect(session.unsent(), story.about).toEqual(story.counts);
+  if (story.counts) expect(notTaken(session.entries()), story.about).toEqual(story.counts);
   if (story.sends !== undefined) expect(own.sent, story.about).toHaveLength(story.sends);
   if (story.lines !== undefined) expect(own.lines, story.about).toBe(story.lines);
   if (story.questions !== undefined) expect(own.asked, story.about).toHaveLength(story.questions);
