@@ -27,7 +27,14 @@ test.each(['damaged', 'full'] as const)('%s: only its own button throws the old 
   expect(onStart).toHaveBeenCalledExactlyOnceWith(true);
 });
 
-test.each(['open_elsewhere', 'closed', 'broken'] as const)('%s: a new try keeps the book', async (problem) => {
+test('open in another tab: the button says what it does, and the book stays', async () => {
+  const onStart = await offer({ problem: 'open_elsewhere' });
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Use it here' }));
+  expect(onStart).toHaveBeenCalledExactlyOnceWith(false);
+});
+
+test.each(['closed', 'broken'] as const)('%s: a new try keeps the book', async (problem) => {
   const onStart = await offer({ problem });
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(onStart).toHaveBeenCalledExactlyOnceWith(false);

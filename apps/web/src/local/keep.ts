@@ -13,21 +13,27 @@ export interface Question { id: string; n: number; entry?: string; from: string;
 export interface Shop { shopId: string; deviceId: string }
 
 /** full = the browser has no room. closed = it lets us keep nothing. moved = another page changed the book. gone = another page threw it
- *  away, and there may be a new one. lost = the browser closed the database for good, as it does when somebody deletes the data of this site.
+ *  away, and there may be a new one, or a person took it over there. lost = the browser closed the database for good, as it does when somebody deletes the data of this site.
  *  open_elsewhere = another tab has it open. */
 export class KeepError extends Error {
   constructor(readonly why: 'full' | 'closed' | 'moved' | 'gone' | 'lost' | 'open_elsewhere') { super(`the browser did not keep it: ${why}`); }
 }
 const wrong = (error: DOMException | Error | null) => (error instanceof KeepError ? error : new KeepError(error?.name === 'QuotaExceededError' ? 'full' : 'closed'));
 
-/** One tab at a time, because two would type into the same book, or throw away one that is in use. Gives back the way to let go.
- *  A browser without locks cannot promise that, so the practice copy does not start there. */
-export async function onlyHere(): Promise<() => void> {
+/** One tab at a time, because two would type into the same book, or throw away one that is in use. Gives back the way to let go, and `still`.
+ *  A browser without locks cannot promise that, so the practice copy does not start there.
+ *  `take`: the person wants it here, also when another tab holds it and sleeps. That tab may hear of it only when it wakes, and until then it believes that it
+ *  has the book. So the lock alone is no promise: `shop` in openKeep. `onTaken`: another tab did the same to this one.
+ *  `still` refuses when that has happened. Asked after the number of the book is read: a tab that takes it later gives the book the next number. */
+export async function onlyHere(take = false, onTaken: () => void = () => undefined): Promise<{ letGo: () => void; still: () => Promise<void> }> {
   if (!('locks' in navigator)) throw new Error('This browser cannot hold a second tab back.');
   return new Promise((done, fail) => {
+    let [has, taken] = [false, false];
+    // The browser tells of a lock that was taken before it answers a later question about locks.
+    const still = async () => { await navigator.locks.query(); if (taken) throw new KeepError('open_elsewhere'); };
     // This tab may have let go of it just now, so it waits a moment.
-    navigator.locks.request('1994:practice', { signal: AbortSignal.timeout(500) }, () => new Promise<void>((letGo) => { done(letGo); }))
-      .catch(() => { fail(new KeepError('open_elsewhere')); });
+    navigator.locks.request('1994:practice', take ? { steal: true } : { signal: AbortSignal.timeout(500) }, () => new Promise<void>((letGo) => { has = true; done({ letGo, still }); }))
+      .catch(() => { if (has) { taken = true; onTaken(); } else fail(new KeepError('open_elsewhere')); });
   });
 }
 
@@ -69,11 +75,14 @@ export async function openKeep(name = '1994:practice') {
 
   /** The number of the book that this page opened. A new book has another one. */
   let own: string | undefined;
-  /** The same, but only while the book is still the one that this page opened. Asked in the same transaction, so nothing gets between. */
+  /** How often a person took the book over from another tab. A tab that slept through that still has the number from before, so it can do nothing here any more. */
+  let turn = 0;
+  /** The same, but only while the book is still the one that this page opened, and nobody took it over. Asked in the same transaction, so nothing gets between. */
   const inBook = <T = undefined>(mode: IDBTransactionMode, work: Parameters<typeof within<T>>[1]) => within<T>(mode, (store, give, stop) => {
     const ask = store('shop').get('own') as IDBRequest<Shop | undefined>;
-    ask.onsuccess = () => {
-      if (ask.result?.shopId !== own) return stop(new KeepError('gone'));
+    const taken = store('shop').get('turn') as IDBRequest<number | undefined>;
+    taken.onsuccess = () => {
+      if (ask.result?.shopId !== own || (taken.result ?? 0) !== turn) return stop(new KeepError('gone'));
       try { work(store, give, stop); } catch (error) { stop(error as Error); }
     };
   });
@@ -84,13 +93,21 @@ export async function openKeep(name = '1994:practice') {
   const keyOf = (id: string) => `question ${id}`;
 
   return {
-    shop: async (fresh: Shop) => {
-      const shop = await within<Shop>('readwrite', (store, give) => {
+    /** `take`: from here on every other page that has it open can neither read nor write it. */
+    shop: async (fresh: Shop, take = false) => {
+      const found = await within<{ shop: Shop; turn: number }>('readwrite', (store, give) => {
         const ask = store('shop').get('own') as IDBRequest<Shop | undefined>;
-        ask.onsuccess = () => { if (!ask.result) store('shop').put(fresh, 'own'); give(ask.result ?? fresh); };
+        const taken = store('shop').get('turn') as IDBRequest<number | undefined>;
+        taken.onsuccess = () => {
+          if (!ask.result) store('shop').put(fresh, 'own');
+          const now = (taken.result ?? 0) + (take ? 1 : 0);
+          if (take) store('shop').put(now, 'turn');
+          give({ shop: ask.result ?? fresh, turn: now });
+        };
       });
-      own = shop.shopId;
-      return shop;
+      own = found.shop.shopId;
+      turn = found.turn;
+      return found.shop;
     },
     /** The browser closes the database under this page. Not when the page closes it. */
     lost: (hears: () => void) => { onLost = hears; },
@@ -156,7 +173,7 @@ export async function openKeep(name = '1994:practice') {
         };
       };
     }),
-    clear: () => within('readwrite', (store) => { for (const s of ['shop', 'book', 'line'] as const) store(s).clear(); }),
+    clear: () => (own === undefined ? within : inBook)('readwrite', (store) => { for (const s of ['shop', 'book', 'line'] as const) store(s).clear(); }),
     close: () => db.close(),
   };
 }

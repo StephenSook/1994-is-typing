@@ -12,7 +12,7 @@ import { UNKNOWN, type Mine, type Session } from '../session';
 import { jobOf, told, type Line, type Now, type NowStore } from './now';
 import { withPage } from './withPage';
 
-interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; onError?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
+interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; take?: boolean; onGone?: (error: unknown) => void; onError?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
 
 /** What the copy knows besides its messages: the entries that are kept with their receipt, and what a person has to decide. */
 const known = (practice: Practice, now: NowStore) => {
@@ -48,7 +48,7 @@ const NOTHING = { stored: undefined, fate: undefined, question: undefined };
 const BOOK = 'book';
 const cannot = () => Promise.reject(Error('The practice copy cannot do this'));
 
-export async function openPracticeLine({ session, now, form: whole, newBook, onGone, onError = console.error, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
+export async function openPracticeLine({ session, now, form: whole, newBook, take, onGone, onError = console.error, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
   const form = forPractice(whole);
   now.set({ form, ...NOTHING });
   let practice: Practice | undefined;
@@ -67,6 +67,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   try {
     if (newBook) { await clear(); session.empty(); session.keepSetting(BOOK, crypto.randomUUID()); now.set({ mine: [] }); }
     practice = await open({
+      take,
       onGone(why) { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('The practice book is gone'), { why })); },
       onEvent(event) {
         const page = receive(now.get().page ?? { ...initial(event.shopId), local: (job) => fits(job, { ...told(now.get()), mode: 'practice' }) }, event, performance.now());

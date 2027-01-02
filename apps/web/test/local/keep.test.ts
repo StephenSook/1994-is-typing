@@ -105,3 +105,22 @@ test('the answer to a question that was never written down counts all the same, 
   await keep.choose(question('q'), head(1, 'a'), head(2, 'found'), [], false);
   expect(await keep.load()).toMatchObject({ head: { rev: 2, sha: 'found' }, questions: [] });
 });
+
+test('a book that a person took over in another tab: the first tab can do nothing with it any more, until somebody takes it back there', async () => {
+  const name = `keep ${n++}`;
+  const own = { shopId: 'a', deviceId: 'b' };
+  const open = async (take?: boolean) => { const one = await openKeep(name); await one.shop(own, take); return one; };
+  const first = await open();
+  await first.save(head(1, 'a'), entry('one'), { rev: 0, sha: 'start' });
+  const second = await open(true);
+  const all = (one: Keep) => [
+    () => one.here(), () => one.load(), () => one.put(unsure()), () => one.save(head(2, 'b'), entry('two'), { rev: 1, sha: 'a' }),
+    () => one.ask(question('q'), head(1, 'a')), () => one.choose(question('q'), head(1, 'a')), () => one.clear(),
+  ];
+  for (const does of all(first)) await expect(does()).rejects.toMatchObject({ why: 'gone' });
+  expect(await second.load()).toMatchObject({ head: { rev: 1, sha: 'a' }, line: [{ view: { id: 'one', state: 'saved' } }], questions: [] });
+  const back = await open(true);
+  for (const does of all(second)) await expect(does()).rejects.toMatchObject({ why: 'gone' });
+  await back.save(head(2, 'b'), entry('two'), { rev: 1, sha: 'a' });
+  expect((await back.load()).line).toHaveLength(2);
+});

@@ -17,10 +17,10 @@ export async function openPractice(options: Options): Promise<Practice> {
 /** Empties this browser of the practice copy without starting it. For a book that is damaged. Not while another tab has it open. */
 export async function clearPractice() {
   const { onlyHere, openKeep } = await import('./keep');
-  const letGo = await onlyHere();
+  const { letGo, still } = await onlyHere();
   try {
     const keep = await openKeep();
-    try { await keep.clear(); } finally { keep.close(); }
+    try { await still(); await keep.clear(); } finally { keep.close(); }
   } finally { letGo(); }
 }
 /** Why it did not start, for the offer. */

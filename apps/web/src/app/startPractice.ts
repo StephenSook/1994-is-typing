@@ -20,6 +20,8 @@ export function startPractice({ now, session, practise, newBook, leave, open, cl
   // The file came late, and another tab works by now.
   if (!now.get().working) return;
   const own = session.practice();
+  // The page just said that the copy is open in another tab, and the person wants it here. That tab can be asleep for days, so nobody waits for it.
+  const take = now.get().practice === 'open_elsewhere';
   const { link, page, shopId } = now.get();
   // It can be the second copy in a row.
   const left = practising(now.get()) ? now.get().left : { page: page && emptied(page), shopId };
@@ -34,5 +36,5 @@ export function startPractice({ now, session, practise, newBook, leave, open, cl
     now.set({ ...atRest(!!cloud, session.mine(), session.toGo()), ...letGo(now.get()), ...blank, ...left, left: undefined, link, practice: why(error) });
     if (cloud) cloud().catch(() => undefined);
   };
-  open((options) => practise({ ...options, newBook, onGone }), own).catch(onGone);
+  open((options) => practise({ ...options, newBook, take, onGone }), own).catch(onGone);
 }

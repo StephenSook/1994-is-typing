@@ -95,3 +95,20 @@ it(`${MANY} random orders`, async () => {
   }
   expect(wrong).toEqual([]);
 }, 10000 + MANY * 3000);
+
+it.each(MOMENTS.map((at) => [at] as const))('the book is taken over in another tab: %s', async (at) => {
+  // A question is open at some of these moments only.
+  expect(await play(checker, [{ at, does: 'taken' }])).toEqual([]);
+  expect(await play(checker, [{ at: 'first', does: 'phone5' }, { at, does: 'taken' }], ['last', 'cut', 'again', 'found', 'again'])).toEqual([]);
+});
+it(`${MANY} random orders with a take-over in the middle, or several`, async () => {
+  const wrong: string[] = [];
+  for (let seed = FROM; seed < FROM + MANY; seed++) {
+    const [happens, taps] = orders(seed);
+    const any = dice(seed + 500000);
+    const all: Happens[] = [...happens, ...Array.from({ length: 1 + any(3) }, () => ({ at: MOMENTS[any(MOMENTS.length)]!, does: 'taken' as const, nth: 1 + any(2) }))];
+    const broken = await play(checker, all, taps);
+    if (broken.length) wrong.push(`${seed}: ${all.map((h) => `${h.does} at ${h.at} (${h.nth})`).join(', ')}; ${JSON.stringify(taps)}: ${broken[0]}`);
+  }
+  expect(wrong).toEqual([]);
+}, 10000 + MANY * 3000);
