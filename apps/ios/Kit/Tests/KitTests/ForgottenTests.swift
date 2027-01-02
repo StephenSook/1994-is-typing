@@ -38,9 +38,8 @@ import Testing
 
   @Test func a_forgotten_entry_goes_once_more_under_its_number() async throws {
     let (world, form, id) = try await forgotten(), calls = world.server.calls.count
-    await form.ask()
-    await settled()
-    #expect(numbers(world, "add_job", "id") == [id, id] && world.server.paths[calls] == "add_job", "it is sent, and nobody asks first")
+    await twice(world, form, id)
+    #expect(numbers(world, "add_job", "id") == [id, id] && world.server.paths[calls] == "add_job", "it is sent, and the shop is not asked first")
     #expect(world.station.mine.map(\.id) == [id] && form.shown == id && form.trouble == nil && world.errors.isEmpty)
     #expect(world.station.state(id) == .waiting && world.station.book.facts(id)?.version == 1, "its versions begin again")
     // The machine goes on with it, and a second tap has nothing to do.
@@ -55,8 +54,7 @@ import Testing
   @Test func it_goes_after_the_next_start_too() async throws {
     let (world, form, id) = try await forgotten()
     await world.station.setOffline(true)
-    await form.ask()
-    await settled()
+    await twice(world, form, id)
     #expect(numbers(world, "add_job", "id") == [id] && form.trouble == nil)
     #expect(!world.station.isForgotten(id))
     try world.restart()
@@ -64,14 +62,18 @@ import Testing
     await settled()
     #expect(numbers(world, "add_job", "id") == [id, id] && world.jobs[id]?.state == .waiting)
   }
-  /// The machine had it in its hands. So its words can stand in the book already, and the person hears that before they go once more.
-  @Test func one_that_was_typed_asks_the_person_first() async throws {
-    let (world, form, id) = try await forgotten(.typing)
+  /// The app asks whether it may be typed twice, and the person says yes.
+  private func twice(_ world: World, _ form: FormModel, _ id: String) async {
     await form.ask()
     await settled()
     #expect(form.mayDouble && numbers(world, "add_job", "id") == [id], "nothing goes before the yes")
     await form.typeTwice(id)
     await settled()
+  }
+  /// The machine can have typed it, also when this phone only heard that it waits. So the person hears that before the words go once more.
+  @Test(arguments: [JobState.waiting, .typing]) func every_forgotten_entry_asks_the_person_first(_ heard: JobState) async throws {
+    let (world, form, id) = try await forgotten(heard)
+    await twice(world, form, id)
     #expect(!form.mayDouble && numbers(world, "add_job", "id") == [id, id] && world.station.mine.map(\.id) == [id], "the same number, and no second entry")
   }
   /// A question went out before the person said it. Its answer is about the time before.
@@ -186,7 +188,7 @@ import Testing
     }
     Task { try? await world.station.ask(id) }
     await settled()
-    if again { await form.ask(); await settled() }
+    if again { await twice(world, form, id) }
     #expect(numbers(world, "add_job", "id").count == (again ? 2 : 1) && world.station.mayShow && !first, "the control")
     gate.release()
     await settled()

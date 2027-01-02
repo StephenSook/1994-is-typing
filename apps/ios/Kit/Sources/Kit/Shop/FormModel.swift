@@ -343,14 +343,14 @@ import Observation
     }
   }
   /// "Try again" for an entry that says that nobody can tell. The shop is asked about its number. An entry that the shop had and then forgot
-  /// goes once more instead, and keeps its number (rule 18): asking about that one would only bring the same answer again.
+  /// goes once more instead, and keeps its number (rule 18): asking about that one would only bring the same answer again. The machine can have
+  /// typed it before the shop forgot it, whatever this phone heard last. So the person is always asked whether it may stand in the book twice.
   public func ask() async {
     guard let entry else { return }
     guard station.isForgotten(entry.id) else { return await about { try await self.station.ask(entry.id) } }
     // Nothing is taken back that the person did not see first.
     if entry.kind == .undo, let over = entry.over { if !preparing, preview == nil, !takingBack { await prepare(over) } } else if !entry.mayChange { await about { try await self.station.ask(entry.id) } }
-    // The machine had it in its hands, or the same words went out under another number too. So they can stand in the book already.
-    else if entry.mayBeTyped || !others(entry).isEmpty { mayDouble = true } else { await sendAgain(entry) }
+    else { mayDouble = true }
   }
   private func sendAgain(_ entry: Entry) async {
     guard retrying.insert(entry.id).inserted else { return }

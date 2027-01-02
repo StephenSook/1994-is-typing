@@ -311,7 +311,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     /**
      * "Try again" for an entry that says that nobody can tell. The shop is asked about its number. An entry that the shop had and then forgot
-     * goes once more instead, and keeps its number (rule 18): asking about that one would only bring the same answer again.
+     * goes once more instead, and keeps its number (rule 18): asking about that one would only bring the same answer again. The machine can have
+     * typed it before the shop forgot it, whatever this phone heard last. So the person is always asked whether it may stand in the book twice.
      */
     fun ask(entry: Mine) {
         val now = line.news.value
@@ -320,9 +321,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         // Nothing is taken back that the person did not see first.
         else if (entry.kind == JobKind.Undo && over != null) { if (shown == entry.id && !preparing && preview == null && !takingBack) prepare(over) }
         else if (!entry.mayChange) about { it.ask(entry.id) }
-        // The machine had it in its hands, or the same words went out under another number too. So they can stand in the book already.
-        else if (asKept(entry).mayBeTyped || now.mayBeIn(originOf(entry)).any { it != entry.id }) { if (shown == entry.id) mayDouble = true }
-        else sendAgain(entry)
+        else if (shown == entry.id) mayDouble = true
     }
     private fun sendAgain(entry: Mine) {
         if (retrying.add(entry.id)) about { it.sendAgain(entry.id); onSent(entry.id) }.invokeOnCompletion { retrying -= entry.id }
