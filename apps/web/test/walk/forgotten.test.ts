@@ -1,6 +1,6 @@
 // What the shop had and then does not have any more, and a browser that has no room at the start. docs/plan/CONTRACT.md, rule 18.
 import { expect, it } from 'vitest';
-import { begin, calls, each, saved } from './ours';
+import { begin, calls, each, keys, saved } from './ours';
 import type { Wild } from './world';
 
 const on = each(false);
@@ -231,4 +231,47 @@ it.each([false, true])('a forgotten entry is in the list: each new picture that 
   await w.breaks();
   await w.pass(60000, undefined, 500);
   expect([calls(w, 'read_job', from), calls(w, 'add_job', from), w.says(id).key]).toEqual([5, 0, 'unsure']);
+});
+
+it.each([['a question', 'read_job'], ['its sending', 'add_job']])('the answer to %s from before the shop forgot the entry comes after a person sent it again: it says nothing about the new one', async (_, name) => {
+  const { w } = on;
+  await begin(w);
+  const typing = (data: Wild) => ({ ...data, state: 'typing', stateVersion: 2, queuePosition: undefined });
+  // The shop is at version 2 when it answers this one, and the answer takes half a minute.
+  const late = () => { w.plan.push({ name, ms: 30000 }); let once = true; w.answer = (called, a) => { if (called !== name || !a.data || !once) return a; once = false; return { ...a, data: typing(a.data) }; }; };
+  if (name === 'add_job') late();
+  const id = (await w.save('ANN ONE'))!;
+  await w.pass(300);
+  await w.does(() => w.step(w.shop, w.job(id)!));
+  if (name === 'read_job') { late(); await w.does(() => { void w.tab.line.read(id).catch(() => undefined); }); await w.pass(300); }
+  w.shop.jobs.delete(id);
+  await w.breaks();
+  await w.pass(28000, undefined, 250);
+  expect(w.says(id).key).toBe('unsure');
+  await w.does(() => { void w.tab.phone.askAgain(); });
+  await w.pass(1000);
+  expect(w.job(id)).toMatchObject({ state: 'waiting', v: 1 });
+  const from = w.log.length;
+  expect(await keys(w, id, 5000)).toEqual(['waiting']);
+  expect(w.log.slice(from).some((l) => (l.t === 'answer' ? l.job : l.t === 'msg' ? l.e : {}).stateVersion === 2), 'the old one came').toBe(true);
+  expect(w.tab.now.get().page?.book.get(id)?.version).toBe(1);
+  await w.run(id);
+  await w.pass(1000);
+  expect(w.says(id).key).toBe('saved');
+});
+
+it.each([401, 403, 410, 'other rights'])('a question is on its way, the entry goes again, and the answer to that question is %s: that counts all the same', async (what) => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  w.plan.push({ name: 'read_job', ms: 3000, ...(typeof what === 'number' && { status: what }) });
+  await w.does(() => { void w.tab.line.read(id).catch(() => undefined); });
+  if (what === 'other rights') w.shop.rights++;
+  await w.does(() => { void w.tab.phone.askAgain(); });
+  const rights = w.tab.now.get().page!.rights;
+  let hidden = false;
+  await w.pass(3500, () => { hidden ||= !w.tab.now.get().valuesShown; }, 50);
+  expect(hidden).toBe(true);
+  if (what === 'other rights') expect(w.tab.now.get().page!.rights).toBe(rights + 1);
+  else if (what !== 403) expect(w.tab.now.get().link).toBe('ended');
 });

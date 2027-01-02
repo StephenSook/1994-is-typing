@@ -5,7 +5,7 @@ import { backend } from '../phone/backend';
 import { ANSWER_IN, LONGEST_WAIT } from '../phone/clocks';
 import { live } from '../phone/live';
 import { doubtful, emptied, initial, seeded, heardOf, sure, type Page } from '../phone/page';
-import { answer, disturbed, forget, reconnect } from '../phone/store';
+import { answer, disturbed, forget, reconnect, under } from '../phone/store';
 import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
 import { NoSuchJob, readable, refusedPreview, UnclearAnswer } from '../phone/answer';
@@ -115,6 +115,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const sends = new Map<string, number>();
   /** How often an entry was disturbed. An answer to a question from before that is late. */
   const words = (id: string) => (now.get().page?.forAll ?? 0) + (now.get().page?.words.get(id) ?? 0) + (sends.get(id) ?? 0);
+  /** How often a person sent a number again. What was asked or sent before that is about the one that the shop forgot. */
+  const lives = new Map<string, number>();
+  const lifeOf = (id: string) => lives.get(id) ?? 0;
   /** Entries that are on their way to the shop. It cannot say that it does not have one of those. */
   const onItsWay = new Map<string, number>();
   /** Nobody waits longer than this. What comes after it is a late word. */
@@ -123,14 +126,16 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     void going.then(yes, no).finally(stop);
   });
   /** The shop named this number, so it has the entry. What it says of it counts, and proves nothing unless it is an answer in time to a question. */
-  function weigh(job: JobAnswer, at: number, late: boolean) {
+  function weigh(job: JobAnswer, at: number, late: boolean, before = false) {
+    // It was said of the number before a person sent it again. What this person may see is true all the same.
+    if (before) return turn((page) => under(page, job.rightsVersion));
     learn(job.id, { it: 'answer' });
     mine();
     turn((page) => answer(page, job, { at, late, fits: fits(job, told(now.get())) }));
   }
   /** One question about one entry. Only here Saved and Undone can come from: docs/plan/CONTRACT.md, "Only an answer to read_job proves". */
   async function ask1(id: string): Promise<Said> {
-    const [at, asked, heard] = [clock.now(), right.asks(), words(id)];
+    const [at, asked, heard, life] = [clock.now(), right.asks(), words(id), lifeOf(id)];
     let over = false;
     const going = api.readJob(id, shop!.shopId).catch((error: unknown) => (error instanceof NoSuchJob ? null : readable(error))).then((job): Said => {
       // A device that slept can hear the answer before the clock.
@@ -143,7 +148,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const same = job.rightsVersion === (now.get().page?.rights || job.rightsVersion);
       const good = undisturbed && same && !right.since(asked) && job.stateVersion >= versionOf(id);
       if (!over && same) confirm(asked);
-      weigh(job, at, !good);
+      weigh(job, at, !good, life !== lifeOf(id));
       // Nobody waits for it any more, and it can be from before the last answer. So the shop is asked again: rule 9.
       if (over) questions.must(id);
       return { job, good };
@@ -153,7 +158,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const questions = asker({
     steady: clock.steady ?? clock.now, later: clock.later, page: () => now.get().page, drawn: () => now.drawn().flatMap((id) => [id, ...now.get().mine.filter((e) => e.kind === 'undo' && e.of === id).map((e) => e.id)]),
     awake: () => !closed && !!shop && now.get().working && now.get().link !== 'ended' && !now.get().phone.offline && document.visibilityState !== 'hidden',
-    onItsWay: (id) => onItsWay.has(id), taken: (id) => !!entryOf(id)?.taken, ask: ask1,
+    onItsWay: (id) => onItsWay.has(id), taken: (id, must) => { const e = entryOf(id); return !!e?.taken || (must && !!e?.gone); }, ask: ask1,
     // A line that opens brings the right by itself. Only after a no nobody waits for that.
     rightAge() { const age = right.age(); return right.dark || age < Infinity || socket?.opening === false ? age : undefined; },
     onSilent: (silent) => now.set({ silent }),
@@ -162,8 +167,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function sent(id: string, send: () => Promise<JobAnswer>) {
     for (const map of [sends, onItsWay]) map.set(id, (map.get(id) ?? 0) + 1);
     const arrived = () => { const left = onItsWay.get(id)! - 1; if (left) onItsWay.set(id, left); else onItsWay.delete(id); questions.pump(); };
+    const life = lifeOf(id);
     let over = false;
-    const going = send().catch(readable).then((job) => { weigh(job, clock.now(), true); questions.must(job.id); return job; }).finally(() => { if (!over) arrived(); });
+    const going = send().catch(readable).then((job) => { weigh(job, clock.now(), true, life !== lifeOf(id)); questions.must(job.id); return job; }).finally(() => { if (!over) arrived(); });
     return inTime(going, () => { over = true; arrived(); });
   }
   /** Something happened to an entry of this phone. It counts on this page also when there is no room to write it down. */
@@ -195,14 +201,14 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     for (const { id } of named) learn(id, { it: 'answer' });
     if (named.length) mine();
     keepMarks();
+    // A new picture that does not name a forgotten entry is a reason for one question. Nothing else asks about it but a person: rule 9.
+    if (sure(page) && page.forAll !== before?.forAll) for (const e of now.get().mine) if (e.gone && !elsewhere(now.get(), e)) questions.must(e.id);
     // The line is open, and its picture is missing from now on. That can take long, so the shop is asked about each Saved at once: rule 9.
     if (before && sure(before) && page.live && !sure(page)) for (const id of page.proofs.keys()) questions.must(id);
     questions.pump();
   };
 
   function onDoor(answer: DoorAnswer) {
-    // A new picture that does not name a forgotten entry is a reason for one question. Nothing else asks about it but a person: rule 9.
-    if (sure(page) && page.forAll !== before?.forAll) for (const e of now.get().mine) if (e.gone && !elsewhere(now.get(), e)) questions.must(e.id);
     const { phone } = now.get();
     // The practice copy starts only after a tap. Until then the page says why no computer is free, and offers it.
     const said = answer.source === 'practice' ? { mode: 'cloud' as const, machine: 'wait' as const } : fromDoor(answer);
@@ -433,6 +439,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function wish(entry: Mine, run: () => Promise<JobAnswer>): Promise<JobAnswer> {
     if (!session.remember({ ...entry, ...NEW, tried: true }, (e) => mayLeave(now.get(), e))) throw noRoom();
     mine();
+    lives.set(entry.id, lifeOf(entry.id) + 1);
     try { return await sent(entry.id, run); } catch (error) {
       // After a clear no the next try is a new one.
       if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(entry.id);
@@ -479,7 +486,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // From here on it can go out again, so nobody says any more that the shop does not have it.
     if (!session.mark(jobId, after(entry!, { it: 'retry', known: versionOf(jobId) }))) throw noRoom();
     // An answer to a question from before this says nothing about what goes out now, and its versions are over.
-    sends.set(jobId, (sends.get(jobId) ?? 0) + 1);
+    for (const map of [sends, lives]) map.set(jobId, (map.get(jobId) ?? 0) + 1);
     mine();
     turn((page) => forget(page, jobId));
     questions.soon(jobId);
