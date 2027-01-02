@@ -202,7 +202,7 @@ class Book(
         val named = jobs.map { it.id }.toSet()
         for (id in all.keys) {
             lateNow(id)
-            change(id) { one -> (if (one.plain) one.take() else one).let { it.copy(unnamed = id !in named && (it.facts.version > 0 || it.facts.taken)) } }
+            change(id) { one -> (if (one.plain) one.take() else one).let { it.copy(unnamed = id !in named && (it.facts.version > 0 || it.facts.taken || it.facts.gone)) } }
         }
         for (job in jobs) hint(job, time, date)
         speaks(time)

@@ -145,6 +145,32 @@ import Testing
     #expect(form.shown == id && world.station.isForgotten(id) && world.sockets.count == 1, "the control: it is seen, and the line is the same")
     #expect(before > 0 && numbers(world, "read_job", "job_id").count == before)
   }
+  /// A picture that does not name it is a reason for one question, until one answer in time came (rule 9). The shop can have it after all. The
+  /// question never sends the entry again.
+  @Test func each_picture_without_a_forgotten_entry_is_a_reason_for_one_question() async throws {
+    let (world, _, id) = try await forgotten(), before = numbers(world, "read_job", "job_id").count
+    func asked() -> Int { numbers(world, "read_job", "job_id").count - before }
+    var seq = 4
+    world.snapshot(seq)
+    await quiet(world, 1, &seq)
+    #expect(asked() == 1, "one question after the picture")
+    await quiet(world, 60, &seq)
+    #expect(asked() == 1 && world.station.isForgotten(id), "none after the next words of the line")
+    // Nobody sees it, so nobody asks. The reason stays until somebody looks.
+    world.station.shows(entry: nil)
+    seq += 1
+    world.snapshot(seq)
+    await quiet(world, 20, &seq)
+    #expect(asked() == 1, "it is not drawn")
+    world.jobs[id] = world.saved(id)
+    world.station.shows(entry: id)
+    await quiet(world, 1, &seq)
+    #expect(asked() == 2, "one more after the next picture")
+    #expect(world.station.said(id).status.name == .saved && !world.station.isForgotten(id) && world.station.receipt(id) != nil)
+    await quiet(world, 60, &seq)
+    #expect(asked() == 2 && world.sockets.count == 1)
+    #expect(numbers(world, "add_job", "id") == [id], "it was sent once, by the person")
+  }
   /// An undo goes once more too, with its number. But the person sees first what would go from the book of now.
   @Test func a_forgotten_undo_goes_once_more_after_a_new_look() async throws {
     let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), before = world.server.answer

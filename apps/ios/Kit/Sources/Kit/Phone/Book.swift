@@ -199,7 +199,7 @@ public struct Book: Sendable, Equatable {
     for id in all.keys {
       lateNow(id)
       if all[id]!.plain { all[id]!.take() }
-      all[id]!.unnamed = !named.contains(id) && (all[id]!.facts.version > 0 || all[id]!.facts.taken)
+      all[id]!.unnamed = !named.contains(id) && (all[id]!.facts.version > 0 || all[id]!.facts.taken || all[id]!.facts.gone)
     }
     for job in jobs { hint(job, time, date) }
     speaks(time)

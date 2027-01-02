@@ -304,4 +304,39 @@ class ConfirmTest : TwoShops() {
         assertEquals(before, phone.reads())
         phone.kill()
     }
+
+    /**
+     * A picture that does not name it is a reason for one question, until one answer in time came (rule 9). The shop can have it after all. The
+     * question never sends the entry again.
+     */
+    @Test fun `each picture without a forgotten entry is a reason for one question`() = runTest {
+        val phone = phone(Servers())
+        phone.snapshot()
+        val one = entry(UUID.randomUUID().toString())
+        phone.line.post(one); settle(100)
+        phone.at.jobs -= one.id
+        phone.snapshot(2); settle(100)
+        val before = phone.reads()
+        phone.snapshot(3)
+        var seq = quiet(phone, 1, 3)
+        assertEquals("one question after the picture", before + 1, phone.reads())
+        seq = quiet(phone, 60, seq)
+        assertEquals("none after the next words of the line", before + 1, phone.reads())
+        assertEquals(true, phone.now.entries.facts(one.id)?.gone)
+        // Nobody sees it, so nobody asks. The reason stays until somebody looks.
+        phone.line.shows(one.id, false)
+        phone.snapshot(++seq)
+        seq = quiet(phone, 20, seq)
+        assertEquals("it is not drawn", before + 1, phone.reads())
+        phone.at.jobs[one.id] = saved(one)
+        phone.line.shows(one.id, true)
+        seq = quiet(phone, 1, seq)
+        assertEquals("one more after the next picture", before + 2, phone.reads())
+        assertEquals(Say.Saved, phone.says(one.id))
+        assertNotNull("with its proof", phone.now.receipt(one.id))
+        quiet(phone, 60, seq)
+        assertEquals(before + 2 to 1, phone.reads() to phone.wires.size)
+        assertEquals("it was sent once, by the person", 1, phone.at.given.size)
+        phone.kill()
+    }
 }
