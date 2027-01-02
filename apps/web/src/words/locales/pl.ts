@@ -234,6 +234,7 @@ export default {
     findNone: "Nic nie znaleziono.",
     findWide: "Pasuje zbyt wiele rekordów. Wpisz więcej liter nazwy.",
     findLarge: "Ten rekord jest za duży, by go tu pokazać.",
+    recordGone: "Tego rekordu nie ma już w księdze.",
     editing: "Zmień wpis",
     noChange: "Nic jeszcze nie zmieniono.",
     buttonUndo: "Cofnij",

@@ -230,6 +230,7 @@ export default {
     findNone: "Nincs találat.",
     findWide: "Túl sok rekord felel meg. Írjon be többet a névből.",
     findLarge: "Ez a rekord túl nagy ahhoz, hogy itt megjelenjen.",
+    recordGone: "Ez a rekord már nincs a könyvben.",
     editing: "Bejegyzés módosítása",
     noChange: "Még nem változott semmi.",
     buttonUndo: "Visszavonás",

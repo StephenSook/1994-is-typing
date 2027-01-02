@@ -144,3 +144,7 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
   .sheet h3 { margin-block: 2mm 0.5mm; font-size: 11pt; }
   .sheet footer { display: block; margin-block-start: 2mm; color: var(--ink-soft); }
 }
+
+/* Instead of the whole page, when it broke. */
+.broke { align-content: center; justify-items: center; min-height: 100dvh; padding-block: var(--s-4); text-align: center; }
+.broke button { min-width: 12rem; min-height: calc(var(--touch) + 1px); padding: 0 var(--s-4); border: 2px solid var(--line); background: var(--paper); font-weight: var(--weight-strong); cursor: pointer; box-shadow: 3px 3px 0 var(--shadow); }

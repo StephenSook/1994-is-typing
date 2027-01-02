@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { OrBroke } from '../app/Broke';
 import { oneTab } from '../app/oneTab';
 import { addresses, openSession } from '../session';
 import { loadWords } from '../words';
@@ -27,7 +28,9 @@ const begin = () => new Promise<boolean>((done) => { tab.watch((works) => { if (
 let visit = 0;
 void loadWords().then((words) => {
   words.apply();
-  const show = () => root.render(<Join key={visit} words={words} invitation={invitation} session={session} begin={begin} ask={ask} onIn={() => location.replace('/')} />);
+  const show = () => root.render(<OrBroke key={visit} look="side-broke" t={words.t} again={again}><Join words={words} invitation={invitation} session={session} begin={begin} ask={ask} onIn={() => location.replace('/')} /></OrBroke>);
+  // Drawn again, not loaded again: the invitation is only in this memory, and a new load would come without it.
+  const again = () => { visit++; show(); };
   show();
   // Another invitation, opened in the same tab, changes only the part after #. The page does not load again.
   window.addEventListener('hashchange', () => { if (location.hash.length > 1) { invitation = takeInvitation(); visit++; show(); } });

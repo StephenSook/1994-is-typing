@@ -70,7 +70,7 @@ export default function RoomView(p: RoomViewProps) {
   useEffect(() => {
     const first = document.getElementById('room-first');
     const own = self.current?.querySelector('img');
-    if (first && own && !under) void own.decode?.().catch(() => undefined).then(() => first.remove());
+    if (first && own && !under) void own.decode?.().then(() => first.remove(), () => own.addEventListener('load', () => first.remove(), { once: true }));
   }, [under]);
 
   const hear = (e: RoomEvent) => {

@@ -232,6 +232,7 @@ export default {
     findNone: "Non trovato.",
     findWide: "Troppe schede corrispondono. Scriva più lettere del nome.",
     findLarge: "Questa scheda è troppo grande per essere mostrata qui.",
+    recordGone: "Questa scheda non è più nel registro.",
     editing: "Cambia una scheda",
     noChange: "Ancora nessuna modifica.",
     buttonUndo: "Annulla",

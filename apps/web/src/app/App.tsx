@@ -43,6 +43,8 @@ export function App({ session, store, connect, practise, tab, words, onWords, wo
   const now = useSyncExternalStore(store.subscribe, store.get);
   const [width, height] = useSize();
   const [sitting, setSitting] = useState(false);
+  /** The desk fades in once. After that it stands there, whatever becomes of the window. */
+  const [comes, setComes] = useState(false);
   const layout = layoutFor(width, height, sitting);
   const root = useRef<HTMLDivElement>(null);
   const [under, setUnder] = useState<HTMLElement | null>(null);
@@ -70,12 +72,12 @@ export function App({ session, store, connect, practise, tab, words, onWords, wo
   if (!now.working) return <WordsContext value={words}><main className="ph other-tab"><p role="status">{t('otherTab')}</p><button type="button" className="ph-main" onClick={tab.take}>{t('useHere')}</button></main></WordsContext>;
   return (
     <WordsContext value={words}>
-      <div className="desk" data-layout={layout} data-slab={layout === 'flat' ? slabOf(width, height) : undefined} data-from-room={sitting || undefined} data-night={night || undefined} data-colours={theme} ref={root}>
+      <div className="desk" data-layout={layout} data-slab={layout === 'flat' ? slabOf(width, height) : undefined} data-from-room={comes || undefined} onAnimationEnd={(e) => { if (e.animationName === 'desk-comes' && e.target !== e.currentTarget) setComes(false); }} data-night={night || undefined} data-colours={theme} ref={root}>
         <Guard instead={<Bones layout={layout} now={now} />}>
           <Suspense fallback={<Bones layout={layout} now={now} />}>
             <WithDesk
               store={store} phone={phone} root={root} layout={layout} width={width} height={height} under={under}
-              theme={theme} onTheme={pickTheme} night={night} onNight={turnLamp} onSit={setSitting}
+              theme={theme} onTheme={pickTheme} night={night} onNight={turnLamp} onSit={(sits) => { setSitting(sits); setComes(sits); }}
             />
           </Suspense>
         </Guard>

@@ -12,6 +12,8 @@ import { boxNow, cutOff, inEpoch, jobOf, LetGo, over as isOver, pageOf, practisi
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
+import { typed } from './tabStore';
+import { typedBefore, typedNow } from './typed';
 import type { Misses } from './reread';
 import { shopEnded } from './whichShop';
 import { OVER } from '../phone/says';
@@ -33,7 +35,7 @@ interface Options {
 
 /** Everything the phone shows and does. The page around it only decides where the phone lies. */
 export function usePhone({ store, now, session, line, practise, form, program, words, ...forgetting }: Options) {
-  const [kept, setDraft] = useState<Draft>(EMPTY);
+  const [kept, setDraft] = useState<Draft>(() => typedBefore(form, store.get().shopId ?? session.shop()?.shopId) ?? EMPTY);
   const { t, lang } = words;
   const reader = useMemo(() => readerFor(lang), [lang]);
   const fields = useMemo(() => fieldsFor(form, 'guest'), [form]);
@@ -50,7 +52,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   // The practice book is open, so the change of the real record is over. From here on the words belong to practice, also after it.
   if (now.practice === 'open' && practising(now) && own.row) setDraft({ ...draft, practice: true });
   const latest = useRef(draft);
-  useEffect(() => { latest.current = draft; });
+  useEffect(() => { latest.current = draft; typedNow(draft, form, fields, reader); });
+  useEffect(() => { typed.drop(); }, []);
   const [shown, setShown] = useState<string>();
   /** The box that needs the person, after a tap on Save. `n` changes with each tap, so the keyboard goes there again. */
   const [ask, setAsk] = useState<{ key?: string; same?: boolean; n: number }>({ n: 0 });
@@ -216,8 +219,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   const save = (sure = false) => {
     if (elsewhere()) return setAsk((was) => ({ n: was.n + 1 }));
-    // The person has not seen what the shop has in this record now. The page says so above this button.
-    if (draft.bare || draft.newer) return setAsk((was) => ({ n: was.n + 1 }));
+    // The person has not seen what the shop has in this record now, or it has none. The page says so above this button.
+    if (draft.bare || draft.newer || draft.gone) return setAsk((was) => ({ n: was.n + 1 }));
     const next = ready(draft, form, fields, checks, numbers.save(), reader);
     setDoubt(false);
     const { twice } = parts;
@@ -286,7 +289,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   };
 }
 /** The same words as an entry of their own, for no record. */
-const asNew = (was: Draft): Draft => ({ ...was, row: undefined, bare: undefined, clash: undefined, newer: undefined });
+const asNew = (was: Draft): Draft => ({ ...was, row: undefined, bare: undefined, clash: undefined, newer: undefined, gone: undefined });
 export type PhoneModel = ReturnType<typeof usePhone>;
 
 /** The one word about an entry. The phone, its lists and the desk all ask here, so they can never say two things. Only the store and the database's own answers decide it. */

@@ -117,3 +117,23 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
     });
   });
 }
+
+test('the desk fades in once, when the person sits down, and the bar stays when the window gets narrow or wide after that', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.evaluate(() => {
+    Object.assign(globalThis, { faded: 0 });
+    document.addEventListener('animationstart', (e) => { if (e.animationName === 'desk-comes' && !e.pseudoElement) (globalThis as unknown as { faded: number }).faded++; });
+  });
+  const faded = () => page.evaluate(() => (globalThis as unknown as { faded: number }).faded);
+  await shop.sitDown();
+  await expect(page.locator('.bar')).toHaveCSS('opacity', '1');
+  const first = await faded();
+  expect(first).toBeGreaterThan(0);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator('.desk')).toHaveAttribute('data-layout', width < 1000 ? 'phone' : 'flat');
+    await page.waitForTimeout(400);
+  }
+  expect(await faded()).toBe(first);
+});

@@ -230,6 +230,7 @@ export default {
     findNone: "Niets gevonden.",
     findWide: "Te veel records passen. Typ meer van de naam.",
     findLarge: "Dit record is te groot om hier te tonen.",
+    recordGone: "Dit record staat niet meer in het boek.",
     editing: "Record wijzigen",
     noChange: "Nog niets gewijzigd.",
     buttonUndo: "Ongedaan maken",

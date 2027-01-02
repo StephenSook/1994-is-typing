@@ -232,6 +232,7 @@ export default {
     findNone: "Rien trouvé.",
     findWide: "Trop de fiches correspondent. Tapez plus de lettres du nom.",
     findLarge: "Cette fiche est trop grande pour être affichée ici.",
+    recordGone: "Cette fiche n'est plus dans le registre.",
     editing: "Modifier une fiche",
     noChange: "Rien n'a encore changé.",
     buttonUndo: "Annuler",
