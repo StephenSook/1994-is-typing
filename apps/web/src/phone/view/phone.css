@@ -247,8 +247,8 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
   .ph-head { --compact: 1; }
   .ph-foot:first-child { margin-top: 0; }
   .ph-foot .ph-tag { justify-self: start; }
-  .answer[data-key='saved'] .answer-say { gap: 8px; }
-  .answer[data-key='saved'] .answer-title { text-wrap: auto; }
+  .answer:is([data-key='saved'],[data-key='saved_at']) .answer-say { gap: 8px; }
+  .answer:is([data-key='saved'],[data-key='saved_at']) .answer-title { text-wrap: auto; }
 }
 
 /* Follow a row that reflows in the short form. With More open the reader

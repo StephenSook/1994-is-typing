@@ -6,7 +6,7 @@ import type { PhoneModel } from '../../app/usePhone';
 import { bringUp } from './bringUp';
 import { SentRow } from './SentRow';
 
-export function SentRows({ phone, page, touched, remember }: { remember: (top: number) => void; phone: PhoneModel; touched: RefObject<boolean>; page: RefObject<HTMLFormElement | null> }) {
+export function SentRows({ phone, page, untouched, remember }: { remember: (top: number) => void; phone: PhoneModel; untouched: () => boolean; page: RefObject<HTMLFormElement | null> }) {
   const { entry, status } = phone;
   const phases = phasesOf(phone.now, entry?.id ?? '');
   // Nobody types while the power is off, so no row is lit then.
@@ -18,13 +18,13 @@ export function SentRows({ phone, page, touched, remember }: { remember: (top: n
   // On a small phone the box being typed can be below the edge, or under the answer.
   useEffect(() => {
     const row = now && page.current?.querySelector<HTMLElement>('[data-phase="started"]');
-    if (row && !touched.current) {
+    if (row && untouched()) {
       const form = page.current!;
       const before = form.scrollTop;
       bringUp(form, row);
       if (before !== form.scrollTop) remember(form.scrollTop);
     }
-  }, [now, page, touched, remember]);
+  }, [now, page, untouched, remember]);
 
   return phone.fields.filter((f) => entry!.values[f.key]).map((field) => (
     <SentRow key={field.key} field={field} form={phone.form} value={shownAs(entry!, field.key, phone.reader)} phase={phaseOf(field.key)} typed={now === field.key ? phone.now.typed : undefined} pattern={patternOf(phone, field.key)} old={phone.old} />

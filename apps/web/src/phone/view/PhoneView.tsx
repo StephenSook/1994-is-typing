@@ -26,15 +26,24 @@ export function PhoneView({ phone, onLanguage }: Props) {
   const { parts: later, failed } = phone.later;
   const id = entry?.id;
   const key = status?.key;
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => watchSize(page.current!, setCompact), []);
+  // A dated confirmation after reconnect is still the same result.
+  const outcome = key?.replace(/_at$/, '');
+  const first = compact && outcome === 'saved';
   const touched = useRef(false);
   const own = useRef([0, 0]);
-  const remember = useCallback((top: number) => { own.current[1] = top; }, []);
   const panes = () => [document.documentElement, page.current!];
-  const reveal = useCallback(() => {
-    const form = page.current!;
-    form.querySelector('.answer-say')?.scrollIntoView?.({ block: 'nearest' });
-    own.current = panes().map(el => el.scrollTop);
+  // The offset changes before the browser delivers the scroll event.
+  const untouched = useCallback(() => {
+    panes().forEach((el, i) => {
+      // A shorter answer can clamp our offset, even before its scroll event.
+      own.current[i] = Math.min(own.current[i]!, el.scrollHeight - el.clientHeight);
+      if (el.scrollTop !== own.current[i]) touched.current = true;
+    });
+    return !touched.current;
   }, []);
+  const remember = useCallback((top: number) => { own.current[1] = top; }, []);
   const shown = useRef(new Set<string>());
   useLayoutEffect(() => {
     if (!id) return;
@@ -42,24 +51,27 @@ export function PhoneView({ phone, onLanguage }: Props) {
     // A new entry starts at the top, including when the old form was very long.
     own.current = panes().map(el => (el.scrollTop = 0));
     const stop = (event: Event) => {
-      // A shorter message can clamp our offset to the new end of either pane.
-      if (event.type !== 'scroll' || panes().some((el, i) =>
-        el.scrollTop !== Math.min(own.current[i]!, el.scrollHeight - el.clientHeight))) touched.current = true;
+      if (event.type === 'scroll') untouched();
+      else touched.current = true;
     };
     const inputs = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'input', 'scroll'];
     for (const event of inputs) window.addEventListener(event, stop, true);
     return () => { for (const event of inputs) window.removeEventListener(event, stop, true); };
-  }, [id]);
+  }, [id, untouched]);
 
+  const wasCompact = useRef(false);
   // Losing the connection can replace the answer, without changing the entry.
   useLayoutEffect(() => {
-    if (id && key && results.some(result => result === key)) {
-      // A dated confirmation after reconnect is still the same result.
-      const result = id + ':' + key.replace(/_at$/, '');
-      if (!shown.current.has(result) && !touched.current) reveal();
+    if (id && key && untouched() && results.some(result => result === key)) {
+      const result = id + ':' + outcome;
+      if (!shown.current.has(result) || (outcome === 'saved' && compact !== wasCompact.current)) {
+        page.current!.querySelector('.answer-say')?.scrollIntoView?.({ block: 'nearest' });
+        own.current = panes().map(el => el.scrollTop);
+      }
       shown.current.add(result);
     }
-  }, [id, key, reveal]);
+    wasCompact.current = compact;
+  }, [id, key, outcome, compact, untouched]);
 
   useEffect(() => {
     const form = page.current!;
@@ -98,17 +110,9 @@ export function PhoneView({ phone, onLanguage }: Props) {
     }
   }, [moves, entry]);
 
-  const [compact, setCompact] = useState(false);
-  useLayoutEffect(() => watchSize(page.current!, setCompact), []);
-  // When a change in text size moves Saved before the heading, the old
-  // offset into the sent rows no longer describes this part of the form.
-  useLayoutEffect(() => {
-    if (compact && !touched.current && page.current?.querySelector('.answer[data-key=saved]')) reveal();
-  }, [compact, reveal]);
   const asked = entry ? undefined : phone.fields.find((f) => f.key === ask.key);
   const wrong = asked && phone.checks[asked.key]?.problems[0];
 
-  const first = compact && status?.key === 'saved';
   const tag = sample && <span className="ph-tag">{t('example')}</span>;
   const foot = (
     <footer key="foot" className="ph-foot" tabIndex={-1} role="group" aria-label={entry ? t('windowRecent') : undefined}>
@@ -140,7 +144,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
       </header>
       {entry ? (
         <div className="ph-rows" data-many={Object.values(entry.values).filter(Boolean).length > 5 || undefined}>
-          {Rows ? <Rows phone={phone} page={page} touched={touched} remember={remember} /> : phone.fields.filter((f) => entry.values[f.key]).map((field) => (
+          {Rows ? <Rows phone={phone} page={page} untouched={untouched} remember={remember} /> : phone.fields.filter((f) => entry.values[f.key]).map((field) => (
             <div className="row" key={field.key}><span className="row-label">{field.label}</span>
               <span className="row-value row-still"><bdi>{shownAs(entry, field.key, phone.reader)}</bdi></span>
             </div>
