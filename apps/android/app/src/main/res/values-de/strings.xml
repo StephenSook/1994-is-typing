@@ -26,6 +26,7 @@
     <string name="buttonSave">Speichern</string>
     <string name="buttonTheirs">Anderen behalten</string>
     <string name="buttonThere">Vorhanden</string>
+    <string name="buttonThrowAway">Löschen</string>
     <string name="buttonTwice">Nochmals speichern</string>
     <string name="buttonUndo">Rückgängig</string>
     <string name="buttonUse">%1$s verwenden</string>

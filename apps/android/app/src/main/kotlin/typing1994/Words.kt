@@ -34,7 +34,7 @@ val LANGUAGES = listOf("en", "pt-BR", "es", "fr", "de", "it", "nl", "pl", "cs", 
 
 /** title and more are what a person reads. say is what the app decides with. */
 data class Told(val say: Say, val title: String, val more: String? = null, val status: Status, val ended: Boolean, val asks: Boolean = false, /** The last thing a shop that is over said, with its time. */ val was: String? = null,
-    /** That the phone has no line now, when the word above it was proven before. */ val line: String? = null, /** When it was proven, for a place that nobody writes again when it changes. */ val time: String? = null, /** The shop did not answer three times in a row. */ val silent: Boolean = false)
+    /** That the phone has no line now, when the word above it was proven before. */ val line: String? = null, /** When it was proven, for a place that nobody writes again when it changes. */ val time: String? = null, /** The shop did not answer three times in a row. */ val silent: Boolean = false, /** Its shop is over for this phone. */ val over: Boolean = false)
 
 class Words(private val context: Context) {
     val locale: Locale = context.resources.configuration.locales[0]
@@ -152,8 +152,8 @@ class Words(private val context: Context) {
             Say.Unsure -> if (said.sent && !said.ended) {
                 title = t(R.string.checkArrived)
                 more = if (s.offline) t(R.string.offlineHint) else null
-            } else { title = t(R.string.unsure); more = if (said.ended) t(R.string.droppedHint) else if (said.asks) null else t(R.string.unsureHint) }
-            Say.SetAside -> { title = t(R.string.set_aside); more = t(R.string.setAsideHint) }
+            } else { title = t(R.string.unsure); more = if (said.ended) t(R.string.droppedHint) else if (said.asks || said.over) null else t(R.string.unsureHint) }
+            Say.SetAside -> { title = t(R.string.set_aside); more = if (said.ended) t(R.string.droppedHint) else if (said.over) null else t(R.string.setAsideHint) }
             Say.Undone -> title = t(R.string.undone)
             Say.Dropped -> { title = t(R.string.dropped); more = if (said.ended) t(R.string.droppedHint) else null }
             Say.Offline -> { title = t(R.string.offline); more = t(R.string.offlineHint) }
@@ -175,7 +175,7 @@ class Words(private val context: Context) {
         val proven = s.say == Say.Saved || s.say == Say.Undone
         val line = if (!proven || said.before == null && !s.offline) null else if (s.offline) t(R.string.offline) else if (said.ended) t(R.string.droppedHint) else why(said.link, now, stood = true) ?: t(R.string.refreshing)
         val time = if (proven) said.at?.let(::clock) else null
-        return Told(s.say, title, if (said.silent) t(R.string.noAnswer) else time.takeIf { said.before != null } ?: more ?: was, s, said.ended, said.asks, was, line, time, said.silent)
+        return Told(s.say, title, if (said.silent) t(R.string.noAnswer) else time.takeIf { said.before != null } ?: more ?: was, s, said.ended, said.asks, was, line, time, said.silent, said.over)
     }
 
     private companion object {

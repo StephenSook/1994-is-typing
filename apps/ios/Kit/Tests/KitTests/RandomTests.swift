@@ -377,7 +377,13 @@ import Testing
       if wish.kind != .undo, entry.send["name"] != wish.name { fail("D an entry has other words") }
       if let shop = wish.shop, entry.shopId != shop { fail("E an entry is in another shop") }
     }
-    for entry in shown where wishes[entry.id] == nil { fail("E an entry is still here after it went away, or was never taken: \(where_)") }
+    for (id, wish) in left {
+      guard let entry = shown.first(where: { $0.id == id }) else { fail("D an entry of a shop that is over is lost: \(where_)"); continue }
+      if wish.kind != .undo, entry.send["name"] != wish.name { fail("D an entry of a shop that is over has other words") }
+      if entry.shopId == nil || entry.shopId == station.shop?.shopId { fail("E an entry of a shop that is over is in the next one") }
+      if station.mine.contains(where: { $0.id == id }), !station.said(id).over || station.said(id).asks { fail("F an entry of a shop that is over looks like one that somebody can be asked about") }
+    }
+    for entry in shown where wishes[entry.id] == nil && left[entry.id] == nil { fail("E an entry is still here after it went away, or was never taken: \(where_)") }
     // F. What is open now is counted, each in its kind.
     let open = wishes.filter { station.shop != nil && $0.value.shop == station.shop!.shopId && isOpen($0.key) }
     // On a busy computer the last write can still be under way. One that never comes is a failure.
@@ -466,8 +472,17 @@ import Testing
     if wish.kind == .undo { wishes = wishes.filter { id, one in one.kind != .undo || one.over != wish.over || (mine ?? station.mine).contains { $0.id == id } } }
     if let old = entry.replaces, !(mine ?? station.mine).contains(where: { $0.id == old }) { wishes[old] = nil }
   }
-  /// The person agreed to it.
+  /// What the phone had of its shop before the person left it.
+  private var had: [Entry] = []
+  /// Entries of a shop that is left which it had taken and not ended. They stay until the person deletes them, each with its words.
+  private var left: [String: Wish] = [:]
+  private static func isEnded(_ entry: Entry) -> Bool { entry.noted == .there || entry.proven != nil && entry.facts?.doubt == nil }
+  /// The person agreed to it. What no question named and what has no sure end stays.
   private func forget(_ shop: String) {
+    for entry in station.mine { if let wish = wishes[entry.id], wish.shop == shop, entry.shopId == shop || entry.shopId == shop + " before" { left[entry.id] = wish; saw("stays after its shop") } }
+    for entry in had where wishes[entry.id]?.shop == shop && left[entry.id] == nil && !Self.isEnded(entry) && !vague.contains(entry.id) && !soft.contains(entry.id) {
+      if let facts = entry.facts, facts.version > 0, facts.version == told[entry.id], denied[entry.id] == nil { fail("D an entry without an end went with its shop, and no question named it") }
+    }
     wishes = wishes.filter { $0.value.shop != shop }
   }
 
@@ -704,7 +719,7 @@ import Testing
       light()
       say("opens a shop")
       let before = station.shop?.shopId
-      (leaving, mayLose) = (before, false)
+      (leaving, mayLose, had) = (before, false, station.mine)
       let open = Set(wishes.keys.filter(isOpen))
       await form.openShop()
       if let goes = form.wouldLose, !fuse.dead {
@@ -732,6 +747,8 @@ import Testing
   /// The question tells the numbers as they are.
   private func honest(_ goes: FormModel.Leaving, everything: Bool = false) {
     let open = wishes.filter { (everything && $0.value.shop == nil || $0.value.shop == station.shop?.shopId && $0.value.shop != nil) && isOpen($0.key) }.count
+      // Whoever deletes everything also reads of the ones that a shop took and did not end.
+      + (everything ? station.mine.count { $0.shopId != nil && (left[$0.id] != nil || !isOpen($0.id)) && !Self.isEnded($0) } : 0)
     if !(open - vague.count...open + soft.count).contains(goes.stake.never + goes.stake.unknown + goes.stake.refused) { fail("F the question tells another number than there is") }
     // Words of no shop go along into one's own by themselves, so nobody is asked about them.
     if goes.writing == .nothing, !form.isEmpty, form.invited != nil || written(form.values["name"]!) != nil { fail("F the question says nothing about the words in the form") }
@@ -745,7 +762,7 @@ import Testing
     honest(asked.leaving)
     if dice.chance(25) { form.decline(); return }
     // Something is saved while the question stands there. Then it has to be asked again.
-    (leaving, mayLose) = (before, true)
+    (leaving, mayLose, had) = (before, true, station.mine)
     await form.accept()
     if form.invited != nil, !fuse.dead { form.decline() }
     if fuse.dead { return }
@@ -924,10 +941,10 @@ import Testing
     if gone, !fuse.dead, let was, !was.over { fail("the key still works on the server after everything was deleted") }
     if fuse.dead {
       // It is one write. So there is all of it or nothing.
-      if let fresh = try? Storage(folder.appending(path: "line-3.db")), let mine = try? await fresh.mine(), mine.isEmpty { wishes = [:]; draft = nil }
+      if let fresh = try? Storage(folder.appending(path: "line-3.db")), let mine = try? await fresh.mine(), mine.isEmpty { wishes = [:]; left = [:]; draft = nil }
       return
     }
-    if gone { wishes = [:]; draft = nil; if !form.isEmpty { fail("E words stay in the form after everything was deleted") } }
+    if gone { wishes = [:]; left = [:]; draft = nil; if !form.isEmpty { fail("E words stay in the form after everything was deleted") } }
   }
   private func looks() async {
     guard let entry = station.mine.randomElement(using: &dice) else { return }

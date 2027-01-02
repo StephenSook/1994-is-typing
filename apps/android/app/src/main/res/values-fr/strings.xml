@@ -27,6 +27,7 @@
     <string name="buttonSave">Enregistrer</string>
     <string name="buttonTheirs">Leur version</string>
     <string name="buttonThere">Présent</string>
+    <string name="buttonThrowAway">Supprimer</string>
     <string name="buttonTwice">Enregistrer encore</string>
     <string name="buttonUndo">Annuler</string>
     <string name="buttonUse">Utiliser %1$s</string>

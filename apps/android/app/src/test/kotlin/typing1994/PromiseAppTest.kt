@@ -43,6 +43,8 @@ class PromiseAppTest {
         day.rest()
         return id
     }
+    /** The shop is left. These entries of it are not surely in the book or surely out of it again, so they stay in the list, and no other one does. */
+    private fun stays(vararg ids: String) { for (id in ids) day.left[id] = day.wishes.getValue(id); day.wishes.clear() }
     private fun join() = day.does { assertTrue(phone.join("t".repeat(24), false, phone.leaving()!!)) }!!.getOrThrow()
 
     @Test fun `a draft of one shop does not come up in another, and a join takes it off the disk`() {
@@ -202,7 +204,7 @@ class PromiseAppTest {
         day.here!!.end(); day.cut(); day.time(1)
         assertFalse(phone.save(Reader())); day.rest()
         val goes = phone.wouldLose!!
-        day.wishes.clear()
+        stays(first, second)
         phone.lose(goes, taking = true); day.rest()
         assertEquals("ANN", phone.draft.values["name"])
         askedAgain()
@@ -218,9 +220,9 @@ class PromiseAppTest {
         assertEquals(listOf(null, "ANN"), listOf(phone.shown, phone.draft.values["name"]))
         askedAgain()
         phone.openShop(); day.rest()
-        // The shop had taken this entry, so nothing of the phone is lost with the old shop.
+        // The shop had taken this entry and never ended it, so it stays in the list, and nobody has to be asked.
         assertEquals(null, phone.wouldLose)
-        day.wishes.clear()
+        stays(first)
         assertEquals("ANN", phone.draft.values["name"])
         askedAgain()
     }

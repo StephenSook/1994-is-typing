@@ -51,9 +51,10 @@ extension Words {
     case .undone: return Saying(undone)
     // The phone writes down that it goes before it goes. So without an answer nobody knows that it went, and "Sent" would be a guess.
     case .unsure where said.sent: return said.why == .ended ? Saying(unsure, droppedHint) : Saying(checkArrived, status.offline ? offlineHint : nil)
-    case .unsure: return Saying(unsure, unsureHint)
+    // Nobody can look at the screen of a shop that is over, and nothing goes on there.
+    case .unsure: return Saying(unsure, said.why == .ended ? droppedHint : said.over ? nil : unsureHint)
     case .conflict: return Saying(conflict, conflictHint)
-    case .set_aside: return Saying(set_aside, setAsideHint)
+    case .set_aside: return Saying(set_aside, said.why == .ended ? droppedHint : said.over ? nil : setAsideHint)
     case .dropped: return Saying(dropped, said.why == .ended ? droppedHint : nil)
     case .offline: return Saying(offline, offlineHint)
     case .practice: return Saying(practice)

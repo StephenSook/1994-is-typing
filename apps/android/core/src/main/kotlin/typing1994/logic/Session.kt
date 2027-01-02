@@ -102,7 +102,8 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
      * The only way into a shop: the shop, and what becomes of everything that belongs to the one before, in one step. It counts inside of it.
      * With more than the person agreed to, it throws and nothing is changed. Entries without a shop stay. sendLoose is what the person said
      * about them before going to the shop of somebody else, null = this phone opened the shop itself. takesDraft = the words in the form come along.
-     * Another person in the same shop is a change like every other one.
+     * Another person in the same shop is a change like every other one. What the person before sent there stays under another name of the shop, so that
+     * nobody asks about it as this one.
      */
     fun enter(shop: GuestShop, sendLoose: Boolean? = null, losing: Stake = Stake(), takesDraft: Boolean = false) {
         val sealed = safe.seal(shop.guestCredential) ?: throw NoRoom()
@@ -113,10 +114,11 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
                 if (it.shopId != null || it.held || sendLoose == null) it else if (sendLoose) it.copy(shopId = shop.shopId) else it.copy(held = true)
             }
             val draft = held()?.draft?.takeIf { takesDraft && it.row == null && !it.isEmpty }?.copy(shopId = shop.shopId, replaces = null)
+            val left = left(old).map { if (it.shopId == shop.shopId && old != null) it.copy(shopId = "${it.shopId} before") else it }
             val shown = held()?.shown?.takeIf { id -> stay.any { it.id == id } }
             put(mapOf(
                 "shop" to json(GuestShop.serializer(), shop.copy(guestCredential = sealed)), "person" to json(String.serializer(), personOf(shop)), "joined" to if (sendLoose == null) null else json(String.serializer(), shop.shopId),
-                "waiting" to json(stay), "mine" to json(stay.reversed()), "held" to if (draft == null && shown == null) null else json(Held.serializer(), Held(draft ?: DraftEntry(), shown)),
+                "waiting" to json(stay), "mine" to json(stay.reversed() + left.filter { l -> stay.none { it.id == l.id } }), "held" to if (draft == null && shown == null) null else json(Held.serializer(), Held(draft ?: DraftEntry(), shown)),
                 // What this phone knows of the book belongs to one shop, and the rights to one person in it.
                 "rights" to if (old == null) keep.get("rights") else null, "operations" to if (old == null) keep.get("operations") else null,
             ))
@@ -131,11 +133,23 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
         val waiting = strictly("waiting").filter { it.shopId == shopId && it.id !in line }
         // Also a wish to take something back, or to insist on it, whose answer got lost, and an entry that waits for a yes and of which the shop never said
         // more than that it has no such number. They stand only among the last entries.
-        val wishes = strictly("mine").count { m -> m.shopId == shopId && m.facts.let { it == null || it.gone && it.state == null } && m.id !in line && waiting.none { it.id == m.id } && failed.none { it.id == m.id } }
+        val wishes = strictly("mine").count { m -> m.shopId == shopId && m.isUnanswered && m.id !in line && waiting.none { it.id == m.id } && failed.none { it.id == m.id } }
         return Stake(waiting.size + line.count { !it.value.wentOut }, line.count { it.value.wentOut } + wishes, failed.size)
     }
-    /** What goes with "delete everything": also the entries that no shop has yet. */
-    fun everything(): Stake = (last()?.let { stake(it.shopId) } ?: Stake()).let { s -> s.copy(never = s.never + strictly("waiting").count { it.shopId == null }) }
+    /**
+     * The entries that stay in the list when the phone leaves this shop: no number of `stake` names them, and they are not surely at their end. The person
+     * deletes them. So nothing ever goes without a word. Null = the phone does not leave a shop.
+     */
+    private fun left(shopId: String?): List<Mine> {
+        val counted = shopId?.let { stores(it) }?.let { at -> at.steps().keys + at.failed().mapNotNull { it.id } }.orEmpty() + waiting().map { it.id }
+        return mine().filter { it.shopId != null && (it.shopId != shopId || !it.isSettled && !it.isUnanswered && it.id !in counted) }
+    }
+    /** What goes with "delete everything": also the entries that no shop has yet, and the ones that a shop took and did not end. */
+    fun everything(): Stake {
+        val at = last()
+        val (refused, open) = left(at?.shopId).filter { !it.isSettled }.partition { it.state?.isNotIn == true }
+        return (at?.let { stake(it.shopId) } ?: Stake()).let { s -> s.copy(never = s.never + strictly("waiting").count { it.shopId == null }, unknown = s.unknown + open.size, refused = s.refused + refused.size) }
+    }
     private fun strictly(name: String): List<Mine> {
         val all = keep.get(name)?.let { Contract.json.decodeFromString(JsonArray.serializer(), it) } ?: return emptyList()
         return all.map { checkNotNull(entry(it)) { "An entry without a number" } }
@@ -168,8 +182,13 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     private fun json(all: List<Mine>) = json(mines, all.map(Mine::letGo))
     private fun lists(waiting: List<Mine>, mine: List<Mine>) = put(mapOf("waiting" to json(waiting), "mine" to json(mine)))
     private fun change(id: String, with: (Mine) -> Mine) = put(mapOf("mine" to json(mine().map { if (it.id == id) with(it) else it })))
-    /** Only an entry that is surely saved or surely undone is pushed out by newer ones. With every other one the person has something to do still. */
-    private val Mine.isSettled get() = facts?.let { it.proven != null && it.doubt == null } == true
+    /**
+     * Only an entry that is surely saved or surely undone, or that the person found in the book, is pushed out by newer ones and goes with its shop. With
+     * every other one the person has something to do still.
+     */
+    private val Mine.isSettled get() = noted == "there" || facts?.let { it.proven != null && it.doubt == null } == true
+    /** It went out, and no shop ever said more than that it has no such number. */
+    private val Mine.isUnanswered get() = facts.let { it == null || it.gone && it.state == null }
     private fun List<Mine>.with(entry: Mine) = (listOf(entry) + filter { it.id != entry.id }).filterIndexed { i, e -> i < LAST_JOBS || !e.isSettled }
 
     /**
@@ -231,6 +250,8 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
 
     /** The person threw it away, or the shop said a clear no to a wish that was only remembered. */
     fun drop(id: String) = lists(waiting().filter { it.id != id }, mine().filter { it.id != id })
+    /** Nothing of it stays, also not in the line. */
+    fun throwAway(id: String) = keep.step { drop(id); last()?.let { stores(it.shopId).forget(id) } }
     /** A wish that goes out now. The same wish from before, that the shop never got, makes room for it. */
     fun remember(entry: Mine) = put(mapOf("mine" to json(mine().filterNot { it.id != entry.id && it.kind == entry.kind && it.over != null && it.over == entry.over && !it.known }.with(entry))))
     fun note(id: String, noted: String) = change(id) { it.copy(noted = noted) }

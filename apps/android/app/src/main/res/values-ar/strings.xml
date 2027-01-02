@@ -30,6 +30,7 @@
     <string name="buttonSave">حفظ</string>
     <string name="buttonTheirs">اعتماد نسختهم</string>
     <string name="buttonThere">موجود</string>
+    <string name="buttonThrowAway">حذف</string>
     <string name="buttonTwice">احفظه مرة أخرى</string>
     <string name="buttonUndo">تراجع</string>
     <string name="buttonUse">استخدام %1$s</string>

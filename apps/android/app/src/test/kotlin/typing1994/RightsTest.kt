@@ -122,6 +122,8 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
 
     /** What reached the phone in this shop, and how far its pictures went since the start. */
     private val heard = mutableMapOf<String, Heard>()
+    /** What was heard of the entries of a shop, or as a person, that the phone has left since. It can still stand in the list. */
+    private val once = mutableMapOf<String, Heard>()
     private var rights = 0L
     private var last = 0L to 0L
     /** How often something disturbed every entry, and one of them. An answer to a question from before that proves nothing. */
@@ -147,7 +149,7 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
     private val who get() = session.withKey()?.guestCredential
     /** The person that the numbers above are about. An answer to a join can come later than the step that asked for it. */
     private var about: String? = null
-    private fun moved() { who.let { if (it != about) { about = it; heard.clear(); rights = 0; last = 0L to 0L; allowed = null; undos.clear() } } }
+    private fun moved() { who.let { if (it != about) { about = it; once += heard; heard.clear(); rights = 0; last = 0L to 0L; allowed = null; undos.clear() } } }
     private val mine get() = line.news.value.mine
 
     fun clear() { fuse.blow(); scope.cancel(); clock.runCurrent(); db.close(); context.deleteDatabase(file) }
@@ -509,15 +511,15 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         saw(if (news.mayShow) "values shown" else "values hidden")
         if (news.mayShow && allowed.let { it == null || now - it >= Times.HIDE_VALUES_AFTER }) { say("allowed $allowed now $now no $no"); fail("G the shop's values stand there, and nothing confirmed the right to see them") }
         for (entry in mine) {
-            val its = heard[entry.id]
+            val its = if (entry.shopId == news.shopId) heard[entry.id] else once[entry.id]
             if (news.said(entry.id).status.say == Say.Undone && (its?.states != setOf(JobState.Undone) || !its.proof)) fail("A it says undone, and nothing proves it")
             if (news.said(entry.id).status.say == Say.Saved) {
                 saw("saved")
-                if (heard[entry.id]?.states != setOf(JobState.Saved)) fail("A it says saved, and the newest word is ${heard[entry.id]?.states}")
-                if (heard[entry.id]?.proof != true) fail("A it says saved, and no answer proves the newest word")
+                if (its?.states != setOf(JobState.Saved)) fail("A it says saved, and the newest word is ${its?.states}")
+                if (its?.proof != true) fail("A it says saved, and no answer proves the newest word")
             }
             // A version that nobody named may not be in the book.
-            if ((entry.facts?.version ?: 0) > (heard[entry.id]?.version ?: 0)) fail("F the phone keeps a version that no word of now named")
+            if (entry.shopId == news.shopId && (entry.facts?.version ?: 0) > (heard[entry.id]?.version ?: 0)) fail("F the phone keeps a version that no word of now named")
             if (old(news.copy(mayShow = true).receipt(entry.id)?.device.orEmpty(), "DEVICE")) fail("B a receipt of older rights is shown")
             if (old(entry.record?.values?.values.orEmpty().joinToString(), "SECRET")) fail("B a record of older rights is kept")
         }
@@ -554,7 +556,7 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         looks()
         // An entry that is asked about waits for an answer, and the shop can give an old one first.
         for (i in 0 until 40) if (mine.any { line.news.value.said(it.id).status.say in setOf(Say.Refreshing, Say.Checking) }) { clock.advanceTimeBy(20_000); rest() }
-        for (entry in mine) if (shop.jobs[entry.id] != null && entry.kind != JobKind.Undo) line.news.value.said(entry.id).status.say.let { if (it != Say.Saved) fail("D a newer Saved does not count, it says $it") }
+        for (entry in mine) if (entry.shopId == at && shop.jobs[entry.id] != null && entry.kind != JobKind.Undo) line.news.value.said(entry.id).status.say.let { if (it != Say.Saved) fail("D a newer Saved does not count, it says $it") }
         check()
     }
     private companion object {

@@ -129,7 +129,7 @@ data class Now(
         val went = line[id]?.wentOut == true
         // The others wait on this phone. This one does not when it went out, or when the shop has spoken about it.
         val phone = if (went || id !in line && word != Word.Nothing) phone.copy(waiting = 0) else phone
-        fun tell(status: Status, asks: Boolean = false, sent: Boolean = false) = Said(status, link, ended, asks = !over && (asks || silent), kind = entry?.kind, sent = sent, silent = silent)
+        fun tell(status: Status, asks: Boolean = false, sent: Boolean = false) = Said(status, link, ended, asks = !over && (asks || silent), kind = entry?.kind, sent = sent, silent = silent, over = entry?.shopId != null && (ended || !here))
         fun say(say: Say, asks: Boolean = false, sent: Boolean = false) = tell(Status(say, phone.offline, phone.waiting), asks, sent)
         if (entry?.held == true) return say(Say.WaitingOnPhone).let { it.copy(status = it.status.copy(waiting = 1)) }
         // Nobody can read what this phone kept of it, so there is nothing that an answer could be compared with.
@@ -185,6 +185,8 @@ data class Said(
     val sent: Boolean = false,
     /** The shop did not answer three times in a row. */
     val silent: Boolean = false,
+    /** Its shop is over for this phone: that one ended, or the phone is in another one now. So nobody can be asked about it. */
+    val over: Boolean = false,
 )
 
 class Line(
@@ -522,6 +524,8 @@ class Line(
     /** Asks about one entry as soon as the book allows it. Returns when an answer came that counts, and throws when none came. */
     internal suspend fun question(id: String): JobInSnapshot {
         check(api != null && shop != null && state.value.link != Link.Ended) { "Nobody can be asked" }
+        // The shop of now knows nothing of an entry of the one before, and its no would stand beside that entry for ever.
+        check(state.value.mine.none { it.id == id && it.shopId != null && !state.value.isHere(it) }) { "An entry of another shop" }
         // Nobody is asked without a network, and that can take hours. Whoever wanted to know hears so at once.
         if (!online && !woken) throw NoAnswer()
         val waits = id to CompletableDeferred<JobInSnapshot>()
@@ -839,8 +843,16 @@ class Line(
         return true
     }
 
-    /** The person throws away an entry that stayed here. The app asks before this. */
-    fun throwAway(id: String) { if (session.waiting().any { it.id == id && it.held }) { session.drop(id); refresh() } }
+    /**
+     * The person throws away an entry that stayed here, or one of a shop that is over for this phone. As long as the shop can still say what became of it,
+     * it stays. The app asks before this.
+     */
+    fun throwAway(id: String) {
+        val said = state.value.said(id)
+        if (session.waiting().none { it.id == id && it.held } && (!said.over || said.status.say == Say.Saved || said.status.say == Say.Undone)) return
+        session.throwAway(id)
+        refresh()
+    }
 
     /** "Try again" for an entry of which nobody knows the outcome. It asks with the same number, so nothing can be typed twice. */
     suspend fun ask(id: String) {

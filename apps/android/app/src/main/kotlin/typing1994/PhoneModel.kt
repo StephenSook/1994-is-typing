@@ -390,7 +390,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (!entry.mayChange) return
         val now = line.news.value
         // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
-        if (now.link == Link.Ended && entry.kind == JobKind.Add && now.said(entry.id).status.say == Say.Unsure)
+        if (now.said(entry.id).let { it.over && (it.status.say == Say.Unsure || it.status.say == Say.SetAside) } && entry.kind == JobKind.Add)
             return fresh(DraftEntry(words(entry), origin = originOf(entry).let { Origin(it.kin, now.mayBeIn(it)) }))
         if (!now.surelyOver(entry.id)) return
         // This one is surely not in, and it goes off the list when the next one is kept.

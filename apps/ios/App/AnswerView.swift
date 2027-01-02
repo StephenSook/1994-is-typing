@@ -7,6 +7,8 @@ struct AnswerView: View {
   /// Lives in the sheet: this view is made anew when the letters grow, and an open receipt must stay open.
   @Binding var proof: Bool
   @State private var question = Question()
+  /// The entry of which the person is asked whether it may go.
+  @State private var throwing: String?
 
   /// The question that stands here, if an answer to it can type something again or put it back.
   private var asked: String? {
@@ -14,6 +16,7 @@ struct AnswerView: View {
     if form.mayDouble { return "twice \(entry.id)" }
     if let theirs = form.theirs { return "mine \(entry.id) \(theirs.hash)" }
     if let preview = form.preview { return "undo \(preview.previewId)" }
+    if throwing == entry.id, station.said(entry.id).over { return "throw \(entry.id)" }
     return status == .set_aside || status == .unsure && entry.noted == .missing ? "again \(entry.id) \(status.rawValue)" : nil
   }
   private var ripe: Bool { question.ripe(asked) }
@@ -87,19 +90,33 @@ struct AnswerView: View {
   @ViewBuilder private func steps(_ said: Said) -> some View {
     // The shop did not answer, and the person need not wait for the next time by itself.
     if said.silent, said.asks, said.status.name != .unsure { main(Words.buttonRetry) { Task { await form.ask() } } }
+    if said.over, ![.saved, .undone, .read_back].contains(said.status.name) { left(said) } else { running(said) }
+  }
+  /// An entry of a shop that is over for this phone. Nobody can be asked about it, so there is nothing to try again and no screen to look at. Its
+  /// words can go into the next shop, and the person can delete it. A record of that shop cannot be changed any more.
+  @ViewBuilder private func left(_ said: Said) -> some View {
+    let name = said.status.name, open = [.unsure, .set_aside].contains(name)
+    if throwing == entry.id {
+      Text(name == .dropped ? Words.inviteLose(count: 1) : [.refused, .conflict].contains(name) ? Words.goesRefused(count: 1) : Words.goesUnknown(count: 1))
+        .font(.subheadline).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
+      pair((Words.buttonKeep, { throwing = nil }), (Words.buttonThrowAway, { Task { await form.throwAway() } }), mainLast: false, ready: ripe)
+    } else {
+      if station.link == .ended, open || name == .dropped { main(Words.openShop) { Task { await form.openShop() } } }
+      if entry.kind == .add, open { second(Words.buttonNewShop) { form.changeIt() } }
+      else if entry.kind == .add, [.refused, .dropped].contains(name) { second(Words.buttonChange) { form.changeIt() } }
+      else { second(Words.buttonAnother) { form.another() } }
+      Button(Words.buttonThrowAway) { throwing = entry.id }.buttonStyle(QuietButton()).padding(.vertical, -6).accessibilityIdentifier("throw away")
+    }
+  }
+  @ViewBuilder private func running(_ said: Said) -> some View {
     switch said.status.name {
     case .typing: EmptyView()
     case .refused: if entry.mayChange { main(Words.buttonChange) { form.changeIt() } } else { main(Words.buttonAnother) { form.another() } }
     case .dropped:
-      if station.link == .ended { main(Words.openShop) { Task { await form.openShop() } } }
-      // A record of a shop that is over cannot be changed any more.
-      if entry.mayChange, entry.kind == .add || station.link != .ended { second(Words.buttonChange) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
+      if entry.mayChange { second(Words.buttonChange) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
     case .set_aside: if entry.mayChange { main(Words.buttonRetry) { Task { await form.tryAgain() } }.disabled(!ripe) } else { main(Words.buttonAnother) { form.another() } }
     case .conflict where entry.row == nil: main(Words.buttonAnother) { form.another() }
     case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.askMine() } }), mainLast: true)
-    case .unsure where station.link == .ended:
-      main(Words.openShop) { Task { await form.openShop() } }
-      if entry.kind == .add { second(Words.buttonNewShop) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
     // The same number asks again. A new one could type the entry twice.
     case .unsure where said.asks: pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.ask() } }), mainLast: true)
     case .unsure:

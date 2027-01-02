@@ -125,6 +125,7 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
     val phone = LocalParts.current.phone
     val another = words.t(R.string.buttonAnother)
     if (entry.held) return Held(now, entry)
+    if (told.over && told.say !in setOf(Say.Saved, Say.Undone, Say.ReadBack)) return Left(now, entry, told)
     if (phone.preparing || phone.takingBack || phone.preview != null) return Undo()
     phone.theirs?.let { return Compare(entry, it) }
     // The shop did not answer three times in a row. The same number asks again.
@@ -135,20 +136,13 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
             if (phone.mayUndo(entry)) QuietButton(words.t(R.string.buttonUndo)) { phone.askUndo(entry) }
         }
         Say.Typing -> Unit
-        Say.Refused, Say.Dropped -> if (told.say == Say.Dropped && told.ended) {
-            Again(now)
-            // A record of a shop that is over cannot be changed any more.
-            if (entry.kind == JobKind.Add) SecondButton(words.t(R.string.buttonChange), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
-        } else if (entry.mayChange) MainButton(words.t(R.string.buttonChange)) { phone.changeIt(entry) } else MainButton(another, onClick = phone::another)
+        Say.Refused, Say.Dropped -> if (entry.mayChange) MainButton(words.t(R.string.buttonChange)) { phone.changeIt(entry) } else MainButton(another, onClick = phone::another)
         Say.SetAside -> if (phone.mayDouble) Twice(entry) else if (entry.mayChange) MainButton(words.t(R.string.buttonRetry), enabled = canRead("again ${entry.id}")) { phone.tryAgain(entry) } else MainButton(another, onClick = phone::another)
         Say.Conflict -> if (entry.row == null) MainButton(another, onClick = phone::another) else Pair { side ->
             SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
             MainButton(words.t(R.string.buttonMine), side) { phone.askMine(entry) }
         }
-        Say.Unsure -> if (told.ended) {
-            Again(now)
-            if (entry.kind == JobKind.Add) SecondButton(words.t(R.string.buttonNewShop), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
-        } else if (phone.mayDouble) Twice(entry) else if (told.asks) Pair { side ->
+        Say.Unsure -> if (phone.mayDouble) Twice(entry) else if (told.asks) Pair { side ->
             SecondButton(another, side, onClick = phone::another)
             // The same number asks again. A new one could type the entry twice.
             MainButton(words.t(R.string.buttonRetry), side) { phone.ask(entry) }
@@ -165,6 +159,30 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
         else -> SecondButton(another, Modifier.fillMaxWidth(), onClick = phone::another)
     }
     if (told.say == Say.Unsure && now.screen != null) QuietButton(words.t(R.string.windowProgram)) { onGo(Page.Glass) }
+}
+
+/**
+ * An entry of a shop that is over for this phone. Nobody can be asked about it, so there is nothing to try again and no screen to look at. Its words can
+ * go into the next shop, and the person can delete it. A record of that shop cannot be changed any more.
+ */
+@Composable
+private fun Left(now: Now, entry: Mine, told: Told) {
+    val words = LocalWords.current
+    val phone = LocalParts.current.phone
+    var asked by rememberSaveable(entry.id) { mutableStateOf(false) }
+    if (asked) {
+        Say(words.t(when (told.say) { Say.Refused, Say.Conflict -> R.string.goesRefused; Say.Dropped -> R.string.leaveUnsent; else -> R.string.goesUnknown }, 1), Type.label)
+        return Pair { side ->
+            SecondButton(words.t(R.string.buttonKeep), side) { asked = false }
+            SecondButton(words.t(R.string.buttonThrowAway), side, canRead("throw ${entry.id}"), LocalLook.current.stop) { phone.throwAway(entry) }
+        }
+    }
+    val open = told.say == Say.Unsure || told.say == Say.SetAside
+    if (told.ended && (open || told.say == Say.Dropped)) Again(now)
+    if (entry.kind == JobKind.Add && open) SecondButton(words.t(R.string.buttonNewShop), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
+    else if (entry.kind == JobKind.Add && (told.say == Say.Refused || told.say == Say.Dropped)) SecondButton(words.t(R.string.buttonChange), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
+    else SecondButton(words.t(R.string.buttonAnother), Modifier.fillMaxWidth(), onClick = phone::another)
+    QuietButton(words.t(R.string.buttonThrowAway)) { asked = true }
 }
 
 /** What the other person wrote beside what this one wrote. Only then can the person say that theirs counts. */

@@ -216,7 +216,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     world.sockets.last!.onClose?()
     await world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
     #expect(world.station.link == .ended)
-    #expect(world.station.said(form.shown!) == Said(status: Status(name: .unsure, offline: false, waiting: 0), why: .ended))
+    #expect(world.station.said(form.shown!) == Said(status: Status(name: .unsure, offline: false, waiting: 0), why: .ended, over: true))
   }
   @Test(arguments: [("full", Station.Link.busy), ("off", .closed)]) func no_free_computer_is_said_and_nothing_pretends(_ why: String, _ link: Station.Link) async throws {
     let world = try World(), old = world.server.answer

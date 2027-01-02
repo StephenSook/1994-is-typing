@@ -808,6 +808,13 @@ public struct Found: Sendable, Equatable, Identifiable {
     guard let now = mine.first(where: { $0.id == entry.id }), now.state == entry.state, now.facts?.gone == true || now.facts?.version == entry.facts?.version else { return nil }
     return now
   }
+  /// The person deletes an entry of a shop that is over for this phone. As long as the shop can still say what became of it, it stays.
+  public func throwAway(_ id: String) async throws {
+    let said = said(id)
+    guard said.over, ![.saved, .undone].contains(said.status.name) else { return }
+    try await storage.throwAway(id)
+    await reread()
+  }
   public func note(_ noted: Entry.Noted, on id: String) async throws {
     try await storage.note(noted, on: id)
     await reread()
@@ -1339,6 +1346,11 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   /// The one thing to say about an entry.
   public func said(_ id: String) -> Said {
+    var said = tell(id)
+    said.over = mine.contains { $0.id == id && $0.shopId != nil && (link == .ended || !isHere($0)) }
+    return said
+  }
+  private func tell(_ id: String) -> Said {
     let entry = mine.first { $0.id == id }, word = word(id), here = entry.map(isHere) ?? true
     // Nobody can be asked about an entry of another shop either.
     let over = !here || link == .ended, ends = !here || shopIsOver, silent = here && !over && book.isSilent(id)
@@ -1395,4 +1407,6 @@ public struct Said: Sendable, Equatable {
   public var sent = false
   /// The shop did not answer three times in a row.
   public var silent = false
+  /// Its shop is over for this phone: that one ended, or the phone is in another one now. So nobody can be asked about it.
+  public var over = false
 }

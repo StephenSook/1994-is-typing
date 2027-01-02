@@ -28,6 +28,7 @@
     <string name="buttonSave">Сохранить</string>
     <string name="buttonTheirs">Их вариант</string>
     <string name="buttonThere">Есть</string>
+    <string name="buttonThrowAway">Удалить</string>
     <string name="buttonTwice">Сохранить ещё раз</string>
     <string name="buttonUndo">Отменить</string>
     <string name="buttonUse">Взять %1$s</string>

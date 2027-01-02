@@ -404,7 +404,7 @@ import Observation
   public func changeIt() {
     guard let entry, entry.mayChange else { return }
     // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
-    let unknown = station.link == .ended && entry.kind == .add && station.said(entry.id).status.name == .unsure
+    let said = station.said(entry.id), unknown = said.over && entry.kind == .add && [.unsure, .set_aside].contains(said.status.name)
     guard unknown || station.isSurelyOver(entry.id) else { return }
     guard let row = entry.row, entry.record?.isBare ?? true, station.link != .ended else { return take(entry, entry.record, unknown) }
     let turn = station.turn
@@ -553,6 +553,14 @@ import Observation
     var receipt = receipt
     receipt.fields = receipt.fields.filter { box in fields.contains { $0.key == box.key } }
     return receipt
+  }
+  /// The person deletes an entry of a shop that is over for this phone.
+  public func throwAway() async {
+    guard let entry else { return }
+    await about {
+      try await self.station.throwAway(entry.id)
+      if self.shown == entry.id, !self.station.mine.contains(where: { $0.id == entry.id }) { self.another() }
+    }
   }
   public func note(_ noted: Entry.Noted) async {
     guard let entry else { return }

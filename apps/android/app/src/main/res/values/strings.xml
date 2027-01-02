@@ -27,6 +27,7 @@
     <string name="buttonSave">Save</string>
     <string name="buttonTheirs">Keep theirs</string>
     <string name="buttonThere">It is there</string>
+    <string name="buttonThrowAway">Delete</string>
     <string name="buttonTwice">Save it again</string>
     <string name="buttonUndo">Undo</string>
     <string name="buttonUse">Use %1$s</string>
