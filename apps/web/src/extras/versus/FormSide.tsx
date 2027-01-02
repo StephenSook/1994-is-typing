@@ -14,9 +14,11 @@ import { openSession, type Store } from '../../session';
 import { useWords } from '../../words/use';
 import { Counters } from './Counters';
 import { countIn } from './count';
+import { formGuide } from './guide';
 import type { HandEnd } from './hand';
+import { Say } from './Say';
 import { openOwnPractice, type Shop } from './shop';
-import type { Wish } from './steps';
+import { formStep, type FormStep, type Wish } from './steps';
 import type { Words } from './words';
 
 /** What the phone writes down here is gone with this page, so nothing of it comes near the person's own entries. */
@@ -25,10 +27,10 @@ function forgetful(): Store {
   return { getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n), key: (n) => [...all.keys()][n] ?? null, get length() { return all.size; } };
 }
 
-interface Props { shop: Shop; wish: Wish; words: Words; onEnd: (end: HandEnd) => void; onBroken: (why: string) => void }
+interface Props { shop: Shop; wish: Wish; words: Words; label: (key: string) => string; onEnd: (end: HandEnd) => void; onBroken: (why: string) => void }
 
 /** The same phone as on the first page, with the practice copy behind it, over a book of its own. */
-export function FormSide({ shop, wish, words: { t }, onEnd, onBroken }: Props) {
+export function FormSide({ shop, wish, words: { t }, label, onEnd, onBroken }: Props) {
   const words = useWords();
   const [session] = useState(() => { const store = forgetful(); return openSession(() => store); });
   const [store] = useState(() => openNow(atRest(false, [], 0)));
@@ -51,11 +53,29 @@ export function FormSide({ shop, wish, words: { t }, onEnd, onBroken }: Props) {
   const open = practice === 'open';
   useEffect(() => { if (practice && practice !== 'starting' && practice !== 'open' && !clock.current.ended) { clock.current.ended = true; tell.current.onBroken(practice); } }, [practice]);
 
-  // It counts while the form is open. What happens after Save is the work of the machine.
+  const [hint, setHint] = useState<FormStep>();
+  const help = () => { if (!place.current || !count.current) return; count.current.all.help++; setHint(formStep(place.current, wish)); };
+  // The line is for one step. When the form needs something else, it is gone.
+  useEffect(() => {
+    const el = place.current;
+    if (!hint || !el) return;
+    const check = () => { if (JSON.stringify(formStep(el, wish)) !== JSON.stringify(hint)) setHint(undefined); };
+    // Only after the form has taken the letter: a new drawing between the two would put the old word back.
+    let soon = 0;
+    const look = () => { clearTimeout(soon); soon = window.setTimeout(check); };
+    const watch = new MutationObserver(look);
+    watch.observe(el, { childList: true, subtree: true });
+    el.addEventListener('input', look);
+    el.addEventListener('change', look);
+    return () => { clearTimeout(soon); watch.disconnect(); el.removeEventListener('input', look); el.removeEventListener('change', look); };
+  }, [hint, wish]);
+
+  // It counts while the form is open, from the moment when it is in front of the person. What happens after Save is the work of the machine.
   useEffect(() => {
     const el = place.current;
     if (!open || !el) return;
-    const counter = count.current = countIn(el, wish, (at) => { clock.current.begun ??= at; });
+    const counter = count.current = countIn(el, wish);
+    clock.current.begun ??= performance.now();
     const saves = (e: Event) => { clock.current.saved = e.timeStamp; };
     const away = () => { if (document.visibilityState === 'hidden' && clock.current.begun !== undefined) clock.current.away = true; };
     el.addEventListener('submit', saves, true);
@@ -73,9 +93,9 @@ export function FormSide({ shop, wish, words: { t }, onEnd, onBroken }: Props) {
     const { begun = 0, away } = clock.current;
     const until = clock.current.begun === undefined ? 0 : (performance.now() - begun) / 1000;
     const files = await line().then((l) => l.files?.(), () => undefined);
-    const { keys = 0, taps = 0, wrong = 0, helped = false } = count.current?.all ?? {};
+    const { keys = 0, taps = 0, wrong = 0, help = 0, helped = false } = count.current?.all ?? {};
     // The judge of the other side gets the program's files too, and here the book never left our hands.
-    tell.current.onEnd({ counted: { seconds: seconds() / 1000, until, keys, taps, wrong, helped, away, stopped }, files: files && [...shop.program, ...files], typed });
+    tell.current.onEnd({ counted: { seconds: seconds() / 1000, until, keys, taps, wrong, help, helped, away, stopped }, files: files && [...shop.program, ...files], typed, ended: new Date() });
   }, [line, seconds, shop, typed]);
   const ended = !!id && (over(now, id) || now.failed.has(id));
   useEffect(() => { if (ended) void finish(false); }, [ended, finish]);
@@ -87,6 +107,7 @@ export function FormSide({ shop, wish, words: { t }, onEnd, onBroken }: Props) {
   return (
     <section className="vs-side" aria-label={t('form')}>
       {!open && <p className="vs-guide" role="status">{words.t('practiceStarting')}</p>}
+      {open && !id && <Say words={t} on hint={hint && formGuide(hint, t, label, { more: words.t('buttonMore'), save: words.t('buttonSave') })} onHelp={help} />}
       {open && <div className="vs-phone" ref={place} hidden={!!id}><PhoneView phone={phone} onLanguage={() => undefined} /></div>}
       {id && (
         <>

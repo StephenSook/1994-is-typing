@@ -4,7 +4,7 @@ import type { Checker } from '../../../src/local/checker';
 import type { Computers, Seen } from '../../../src/local/computer';
 import type { Frame } from '../../../src/local/driver';
 import type { Files } from '../../../src/local/pc.worker';
-import { approve, BOXES, columnFor } from '../../../src/local/sccv';
+import { approve, BOXES, columnFor, map } from '../../../src/local/sccv';
 import { CARDS } from '../../../src/extras/versus/cards';
 import { openHand } from '../../../src/extras/versus/hand';
 import { judge, wishFor, type Shop } from '../../../src/extras/versus/shop';
@@ -21,7 +21,7 @@ const after = (change: Record<string, string> = {}): Files => [...program, ...ty
 
 it('the customer number of the card is the next free one', () => {
   expect(DAY.start).toBe('20261231');
-  expect(wishFor(shop(), CARDS[0]!)).toMatchObject({ number: '23', values: { name: 'SAMPLE, ROSA', postcode: '13010000' } });
+  expect(wishFor(shop(), CARDS[0]!)).toMatchObject({ number: '23', taken: expect.arrayContaining(['1', '22']) as string[], values: { name: 'SAMPLE, ROSA', postcode: '13010000' } });
 });
 
 it('the judge says yes only to the book with this card in it', async () => {
@@ -32,6 +32,22 @@ it('the judge says yes only to the book with this card in it', async () => {
   expect(await judge(shop(), after({ NOMCLI: 'SAMPLE, ROSI' }), wish, today)).toMatchObject({ right: false, there: true, differs: [{ key: 'name', asked: 'SAMPLE, ROSA', found: 'SAMPLE, ROSI' }] });
   expect(await judge(shop(), [...program, ...book], wish, today)).toMatchObject({ right: false, there: false, check: 'refused: 0 new customers, not 1' });
   expect(await judge(shop(), undefined, wish, today)).toMatchObject({ right: false, there: false });
+});
+it('a run over midnight counts, with the day on which it began or the day on which it ended, and no other', async () => {
+  const wish = wishFor(shop(), CARDS[0]!);
+  const [began, ended] = [new Date(2026, 11, 31, 23, 58), new Date(2027, 0, 1, 0, 3)];
+  /** The record with this day, in a file that the program wrote on that day. */
+  const left = (record: string, file = record): Files => edited(after(), '23', { DATCLI: record }).map(([name, bytes]): Files[number] => {
+    if (name !== map.file) return [name, bytes];
+    const now = bytes.slice(); now.set([2, 4, 6].map((at) => Number(file.slice(at, at + 2))), 1);
+    return [name, now];
+  });
+  const says = async (files: Files, last = ended) => (await judge(shop(), files, wish, began, last)).check;
+  // The form was opened before midnight and saved after it, or all of it was after midnight.
+  expect([await says(left('20261231')), await says(left('20261231', '20270101')), await says(left('20270101'))]).toEqual(['accepted', 'accepted', 'accepted']);
+  expect(await says(left('20270102'))).toMatch(/^refused/);
+  expect(await says(left('20261230'))).toMatch(/^refused/);
+  expect(await says(left('20270101'), began)).toMatch(/^refused/);
 });
 it('the judge says no when something else changed too', async () => {
   const wish = wishFor(shop(), CARDS[0]!);
@@ -50,7 +66,7 @@ function desk() {
   };
   const look = (cursor: [number, number], ...words: [number, number, string][]): Frame => {
     const cells = new Uint8Array(2000).fill(32);
-    for (const [row, col, text] of words) cells.set(Uint8Array.from(text, (c) => c.charCodeAt(0)), row * 80 + col);
+    for (const [row, col, text] of [[7, 30, 'Manutencao    de    Clientes'] as const, ...words]) cells.set(Uint8Array.from(text, (c) => c.charCodeAt(0)), row * 80 + col);
     return { mode: 3, cells, colours: cells, cursor };
   };
   const ms = { now: 1000 };
@@ -60,7 +76,7 @@ function desk() {
 }
 const MENU = [[4, 2], [1, 20, 'S.C.C.V - Controle de Concessionaria'], [4, 2, ' Manutencao']] as const;
 
-it('the clock starts with the first key, and ends at the menu after the yes that saves', async () => {
+it('the clock starts when the menu is there. The time of the person ends with the yes that saves, and the other one at the menu', async () => {
   const { hand, pressed, ms, look, show, took } = desk();
   await hand.ready;
   const menu = look([4, 2], MENU[1] as never, MENU[2] as never);
@@ -72,12 +88,17 @@ it('the clock starts with the first key, and ends at the menu after the yes that
   show(menu);
   expect(hand.get().phase).toBe('on');
   hand.press('x', true); took(look([9, 22]));
+  // The boxes do not say what the card says, so this No is right.
   hand.press('N'); took(asks);
+  ms.now = 9000;
   hand.press('s'); took(asks);
+  // The way back to the menu is a key too, and no time of the person any more.
+  ms.now = 9300;
+  expect(hand.seconds()).toBe(8);
   ms.now = 9500;
   show(menu);
   const { counted, files } = await hand.end;
-  expect(counted).toMatchObject({ seconds: 4.5, until: 4.5, keys: 4, taps: 1, wrong: 2, stopped: false });
+  expect(counted).toMatchObject({ seconds: 8, until: 8.5, keys: 4, taps: 1, wrong: 1, stopped: false });
   expect(files).toHaveLength(program.length + book.length);
   expect(pressed).toEqual([13, 120, 78, 115]);
 });
@@ -89,7 +110,26 @@ it('a stopped one keeps what was counted, and a key after that goes nowhere', as
   ms.now = 3000;
   await hand.stop();
   expect(hand.press('b')).toBe(true);
-  expect((await hand.end).counted).toMatchObject({ seconds: 2, keys: 1, stopped: true });
+  expect((await hand.end).counted).toMatchObject({ seconds: 2, until: 2, help: 0, keys: 1, stopped: true });
   expect(pressed).toEqual([97]);
   expect(all.end).toHaveBeenCalled();
+});
+
+it('the next key is shown for one place, and each time that somebody asks is counted once', async () => {
+  const { hand, look, show } = desk();
+  const menu = look([4, 2], MENU[1] as never, MENU[2] as never);
+  hand.help();
+  await hand.ready;
+  show(menu);
+  expect(hand.get()).toMatchObject({ hint: false, counted: { help: 0 } });
+  hand.help(); hand.help(); show(menu);
+  expect(hand.get()).toMatchObject({ hint: true, counted: { help: 1 } });
+  show(look([9, 22]));
+  expect(hand.get().hint).toBe(false);
+  hand.help(); show(look([9, 25]));
+  expect(hand.get()).toMatchObject({ hint: true, counted: { help: 2 } });
+  show(look([10, 22]));
+  expect(hand.get().hint).toBe(false);
+  await hand.stop();
+  expect((await hand.end).counted.help).toBe(2);
 });

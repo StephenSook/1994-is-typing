@@ -20,6 +20,7 @@ export function Table({ run, words: { t, lang }, label }: { run: Run; words: Wor
           {row('keys', (s) => number(s.keys))}
           {sides.some((s) => s.taps) && row('taps', (s) => number(s.taps))}
           {row('wrong', (s) => number(s.wrong))}
+          {row('helps', (s) => number(s.help))}
           {row('same', (s) => t(s.right ? 'yes' : 'no'))}
         </tbody>
       </table>

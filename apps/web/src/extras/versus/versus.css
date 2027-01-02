@@ -35,6 +35,16 @@ body:has(.vs) { margin: 0; height: auto; min-height: 100vh; background: var(--de
 
 .vs-side { display: grid; gap: var(--s-3); align-content: start; }
 .vs-guide { min-height: 3.25rem; padding: var(--s-2) var(--s-3); background: #ffe23d; color: #15181a; font: 400 1.5rem/1.25 var(--font-desk); overflow-wrap: anywhere; }
+.vs-say { position: sticky; top: 0; z-index: 2; display: grid; }
+.vs-goal { min-height: 3.25rem; padding: var(--s-2) var(--s-3); border: 2px solid var(--line); background: var(--paper); color: var(--ink); font: 400 1.5rem/1.25 var(--font-desk); }
+.vs-say .vs-quiet { border-top: 0; }
+.vs-say .vs-guide + .vs-quiet { border-top: 2px solid var(--line); }
+.vs-say [aria-disabled='true'] { color: var(--ink-soft); cursor: default; }
+.vs-knew { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-5); margin: 0; padding: 0; border: 0; }
+.vs-knew label { display: flex; align-items: center; gap: var(--s-2); min-height: 2.875rem; }
+.vs-how summary { min-height: 2.875rem; padding: var(--s-2) 0; cursor: pointer; }
+.vs-how summary:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.vs-how p + p { padding-top: var(--s-2); }
 .vs-glass { overflow: hidden; background: var(--crt-black); }
 .vs-glass .old { place-items: center start; }
 .vs-keys { display: flex; flex-wrap: wrap; gap: var(--s-2); }
@@ -61,10 +71,8 @@ body:has(.vs) { margin: 0; height: auto; min-height: 100vh; background: var(--de
 
 @media (max-width: 43.74rem) { .vs-keys input { flex-basis: 100%; } .vs-keys button { flex: 1; } }
 @media (max-width: 69.99rem) {
-  /* The line above the glass says what to type, so there the card comes after the keys. */
-  .vs main[data-at='hand'] .vs-card { order: 1; }
   .vs main:is([data-at='hand'], [data-at='form']) { padding-top: var(--s-3); }
-  .vs main[data-at='form'] .vs-card dl { gap: 0; line-height: 1.35; }
+  .vs main:is([data-at='hand'], [data-at='form']) .vs-card dl { gap: 0; line-height: 1.35; }
 }
 @media (min-width: 70rem) {
   .vs main:is([data-at='hand'], [data-at='form']) { max-width: none; grid-template-columns: minmax(18rem, 24rem) auto; justify-content: center; align-items: start; gap: var(--s-5); }

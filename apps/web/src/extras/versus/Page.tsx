@@ -31,6 +31,8 @@ export function Page({ words, runs }: Props) {
   const [n, setN] = useState(() => (runs ? runs.all().length + 1 : 0));
   const turn = turnAt(n);
   const [run, setRun] = useState<Run>();
+  /** Asked once, before the first card of a series. */
+  const [knew, setKnew] = useState<boolean | undefined>(() => runs?.all()[0]?.knew);
   const [trouble, setTrouble] = useState<SiteKey>();
   const [open, setOpen] = useState<{ work: Work; shop: Shop; wish: Wish }>();
   const ends = useRef<Partial<Record<Way, HandEnd>>>({});
@@ -50,7 +52,7 @@ export function Page({ words, runs }: Props) {
       const shop = await work.openShop();
       setOpen({ work, shop, wish: work.wishFor(shop, card) });
       const now = new Date();
-      const started: Run = run && !run.hand && !run.form ? run : { id: crypto.randomUUID(), day: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, card: turn.card, first: turn.first, touch: matchMedia('(pointer: coarse)').matches };
+      const started: Run = run && !run.hand && !run.form ? run : { id: crypto.randomUUID(), day: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, card: turn.card, first: turn.first, touch: matchMedia('(pointer: coarse)').matches, ...(runs && { knew }) };
       // It is written down before the first key, so a run that somebody leaves in the middle stands in the list too.
       setRun(started);
       runs?.put(started);
@@ -65,8 +67,8 @@ export function Page({ words, runs }: Props) {
     const done: Run = { ...run! };
     // Only now, when nobody types any more, so the check takes no time from either side.
     for (const side of [turn.first, second]) {
-      const { counted, files, typed } = ends.current[side]!;
-      done[side] = { ...counted, ...(await work.judge(shop, files, wish, typed)) };
+      const { counted, files, typed, ended: late } = ends.current[side]!;
+      done[side] = { ...counted, ...(await work.judge(shop, files, wish, typed, late)) };
     }
     setRun(done);
     runs?.put(done);
@@ -100,12 +102,15 @@ export function Page({ words, runs }: Props) {
         )}
         {at !== 'result' && !over && <Paper card={card} label={label} about={runs ? t('card', { at: n, of: SERIES.length }) : t('invented')} />}
         {at === 'hand' && open && <open.work.HandSide shop={open.shop} wish={open.wish} words={words} label={label} onEnd={(end) => void ended('hand', end)} onBroken={() => broke()} />}
-        {at === 'form' && open && <open.work.FormSide shop={open.shop} wish={open.wish} words={words} onEnd={(end) => void ended('form', end)} onBroken={broke} />}
+        {at === 'form' && open && <open.work.FormSide shop={open.shop} wish={open.wish} words={words} label={label} onEnd={(end) => void ended('form', end)} onBroken={broke} />}
         {at === 'result' && run && <Table run={run} words={words} label={label} />}
         {!working && (
           <div className="vs-acts">
             {trouble && <p className="vs-trouble" role="alert">{siteSay(trouble)}</p>}
-            {at === 'card' && !over && <button type="button" className="vs-main" onClick={() => void begin()}>{t('start')}</button>}
+            {at === 'card' && !over && runs && !all.length && (
+              <fieldset className="vs-knew"><legend>{t('knew')}</legend>{([true, false] as const).map((is) => <label key={String(is)}><input type="radio" name="knew" checked={knew === is} onChange={() => setKnew(is)} />{t(is ? 'yes' : 'no')}</label>)}</fieldset>
+            )}
+            {at === 'card' && !over && <button type="button" className="vs-main" disabled={!!runs && knew === undefined} onClick={() => void begin()}>{t('start')}</button>}
             {at === 'loading' && <p role="status">{site.t('practiceStarting')}</p>}
             {at === 'between' && <button type="button" className="vs-main" onClick={() => { setTrouble(undefined); setStage({ at: second }); }}>{t('start')}</button>}
             {at === 'checking' && <p role="status">{t('checking')}</p>}
@@ -113,6 +118,7 @@ export function Page({ words, runs }: Props) {
             {(at === 'result' || (runs && at === 'card' && all.length > 0)) && <button type="button" className="vs-quiet" onClick={save}>{t('file')}</button>}
           </div>
         )}
+        {(at === 'card' || at === 'between' || at === 'result') && <details className="vs-how"><summary>{t('how')}</summary><p>{t('rule')}</p><p>{t('starts')}</p></details>}
       </main>
     </div>
   );

@@ -1,5 +1,4 @@
 // The words of this part in the language that the page speaks now.
-import { useEffect, useState } from 'react';
 import { isolate, type Language } from '../../words';
 import { en, type Key } from './words/en';
 
@@ -22,14 +21,4 @@ export function say(lang: Language, words: Record<Key, string>): Words {
 export async function loadVersusWords(lang: Language): Promise<Words> {
   const load = loaders[`./words/${lang}.ts`];
   return load ? load().then((m) => say(lang, m.default), () => say('en', en)) : say('en', en);
-}
-/** For the link on the first page: English until the others are there. */
-export function useVersusWords(lang: Language): Words {
-  const [words, setWords] = useState(() => say('en', en));
-  useEffect(() => {
-    let left = false;
-    void loadVersusWords(lang).then((w) => { if (!left) setWords(w); });
-    return () => { left = true; };
-  }, [lang]);
-  return words;
 }

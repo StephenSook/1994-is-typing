@@ -9,6 +9,8 @@ export const en = {
   stop: "Stop",
   typeHere: "Type here",
   menu: "Press Enter to open the customers.",
+  left: "Press the left arrow until Clientes is open.",
+  up: "Press the up arrow until Manutenção is marked.",
   code: "Type {number}, the next free number. Then press Enter.",
   fresh: "It is a new number. Press S for yes.",
   taken: "This number is taken. Press R and type another one.",
@@ -40,5 +42,14 @@ export const en = {
   file: "Save this run as a file",
   card: "Card {at} of {of}",
   next: "Next card",
+  goal: "Put this person into the program.",
+  help: "Show me the next key",
+  helps: "Times help was needed",
+  how: "How is this measured?",
+  rule: "On both sides the clock starts when the start screen is in front of you, your time ends with the key or tap that saves, and the second time ends when the entry is in the file.",
+  starts: "By hand you start at the main menu of the old program. From the form you start at the empty form.",
+  put: "{label}: {value}",
+  tap: "Press {label}.",
+  knew: "Have you used this old program before?",
 };
 export type Key = keyof typeof en;

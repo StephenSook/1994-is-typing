@@ -1,4 +1,4 @@
-// One old computer with a person at its keyboard. It counts from the first key until the program is at its menu again with the entry saved.
+// One old computer with a person at its keyboard. The clock starts when the main menu is there, and ends when the program is at it again with the entry saved.
 import { Stop } from '../../local/driver';
 import type { Files } from '../../local/pc.worker';
 import { map } from '../../local/sccv';
@@ -14,51 +14,56 @@ const KEYS: Record<string, readonly [number, number]> = {
 };
 const codeOf = (key: string) => KEYS[key] ?? (/^[ -~]$/.test(key) ? [key.charCodeAt(0), 0] as const : undefined);
 
-export interface HandNow { phase: 'starting' | 'on' | 'over' | 'broken'; screen?: ScreenState; place?: Place; begun?: number; counted: Measured }
-export interface HandEnd { counted: Measured; files?: Files; typed: Date }
+export interface HandNow { phase: 'starting' | 'on' | 'over' | 'broken'; screen?: ScreenState; place?: Place; /** The person asked for the next key, and is still at the same place. */ hint: boolean; begun?: number; counted: Measured }
+export interface HandEnd { counted: Measured; files?: Files; /** When the old computer was started, and when this side was over. */ typed: Date; ended: Date }
 export type Hand = ReturnType<typeof openHand>;
 
 export function openHand(shop: Shop, wish: Wish, clock = () => performance.now()) {
-  const counted: Measured = { seconds: 0, until: 0, keys: 0, taps: 0, wrong: 0, stopped: false, helped: false, away: false };
+  const counted: Measured = { seconds: 0, until: 0, keys: 0, taps: 0, wrong: 0, help: 0, stopped: false, helped: false, away: false };
   const all = shop.make();
   const typed = new Date();
-  const sent: string[] = [];
-  let now: HandNow = { phase: 'starting', counted };
-  let saves = false;
+  const sent: { key: string; at: number }[] = [];
+  let now: HandNow = { phase: 'starting', hint: false, counted };
+  /** When the yes that saves was pressed. */
+  let saved: number | undefined;
   let over: (end: HandEnd) => void = () => undefined;
   const end = new Promise<HandEnd>((done) => { over = done; });
   const heard = new Set<() => void>();
   const set = (change: Partial<HandNow>) => { now = { ...now, ...change, counted: { ...counted } }; for (const run of heard) run(); };
-  const seconds = () => (now.begun === undefined ? 0 : (clock() - now.begun) / 1000);
+  const since = (at: number) => (now.begun === undefined ? 0 : (at - now.begun) / 1000);
+  const seconds = () => since(saved ?? clock());
 
   async function finish(stopped: boolean) {
     if (now.phase === 'over' || now.phase === 'broken') return;
-    Object.assign(counted, { stopped, seconds: seconds(), until: seconds() });
+    Object.assign(counted, { stopped, seconds: seconds(), until: since(clock()) });
     const began = now.phase === 'on';
     set({ phase: 'over' });
     // At its menu the program has closed its files. A computer that was stopped is switched off as it is, as a person would do it.
     const files = began ? await pc.last().catch(() => undefined) : undefined;
     all.end();
-    over({ counted: { ...counted }, files, typed });
+    over({ counted: { ...counted }, files, typed, ended: new Date() });
   }
   const pc = all.make({
     frame({ cells, colours, cursor }) {
       if (now.phase === 'over') return;
       const place = placeOf({ cells, cursor });
-      set({ place, screen: { rows: 25, cols: 80, cells, colours, cursor, table: map.text.screen.table, frame: (now.screen?.frame ?? 0) + 1 } });
-      if (saves && place.at === 'menu') void finish(false);
+      // The line is for one step. At the next place it is gone.
+      const hint = now.hint && now.place?.at === place.at && now.place.box?.key === place.box?.key;
+      set({ place, hint, screen: { rows: 25, cols: 80, cells, colours, cursor, table: map.text.screen.table, frame: (now.screen?.frame ?? 0) + 1 } });
+      if (saved !== undefined && place.at === 'menu') void finish(false);
     },
     tell: () => undefined,
     pressed(look) {
-      const key = sent.shift();
-      if (key === undefined || now.phase !== 'on') return;
+      const one = sent.shift();
+      if (!one || now.phase !== 'on') return;
+      const { key, at } = one;
       if (isWrong(look, key, wish)) counted.wrong++;
       // Only the yes to "is it right?" saves. After it the way back to the menu is the end.
-      if (placeOf(look).at === 'right' && key.toUpperCase() === 'S') saves = true;
+      if (placeOf(look).at === 'right' && key.toUpperCase() === 'S') saved = at;
       set({});
     },
   });
-  const ready = pc.start([...shop.program, ...shop.book], typed).then(() => { if (now.phase === 'starting') set({ phase: 'on' }); }, (error: unknown) => {
+  const ready = pc.start([...shop.program, ...shop.book], typed).then(() => { if (now.phase === 'starting') set({ phase: 'on', begun: clock() }); }, (error: unknown) => {
     all.end();
     if (now.phase !== 'over') set({ phase: 'broken' });
     if (!(error instanceof Stop)) console.warn(error);
@@ -74,13 +79,15 @@ export function openHand(shop: Shop, wish: Wish, clock = () => performance.now()
       if (!code || now.phase !== 'on') return !!code;
       counted.keys++;
       if (tapped) counted.taps++;
-      sent.push(key);
-      set(now.begun === undefined ? { begun: at } : {});
+      sent.push({ key, at });
+      set({});
       pc.press?.(...code);
       return true;
     },
+    /** The next key, for this one place. */
+    help() { if (now.phase !== 'on' || now.hint) return; counted.help++; set({ hint: true }); },
     helped() { counted.helped = true; },
-    away() { if (now.begun !== undefined) counted.away = true; },
+    away() { if (now.phase === 'on') counted.away = true; },
     stop: () => finish(true),
     close() { if (now.phase !== 'over') { now = { ...now, phase: 'over' }; all.end(); } heard.clear(); },
   };

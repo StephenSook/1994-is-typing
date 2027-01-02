@@ -93,8 +93,8 @@ export async function openAgain(checker: Checker, pc: Computer, number: string, 
   } catch (error) { return { number, shown: {}, same: false, why: error instanceof Error ? error.message : String(error) }; }
 }
 
-/** One entry against the shared checker of crates/web, the one that decides Saved in our product. */
-export async function shared(checker: Checker, parent: Files, files: Files, asked: Vals, opened: Opened | undefined, today: string): Promise<string> {
+/** One entry against the shared checker of crates/web, the one that decides Saved in our product. `last` is the day on which the old computer was switched off, when that is a later one. */
+export async function shared(checker: Checker, parent: Files, files: Files, asked: Vals, opened: Opened | undefined, today: string, last = today): Promise<string> {
   try {
     const before = checker.rows(parent);
     const after = checker.rows(files);
@@ -123,7 +123,7 @@ export async function shared(checker: Checker, parent: Files, files: Files, aske
       rowsBefore: before.length, rowsAfter: after.length,
     };
     // The days of the old computer: the program writes them into the book, and the checker takes no save without them.
-    checker.check({ job, map, parentRev: 0, parentSha: await bookSha(parent), machineDays: { start: today, end: today }, draft }, parent, files);
+    checker.check({ job, map, parentRev: 0, parentSha: await bookSha(parent), machineDays: { start: today, end: last }, draft }, parent, files);
     return 'accepted';
   } catch (error) { return `refused: ${error instanceof Refusal ? error.message : String(error)}`; }
 }

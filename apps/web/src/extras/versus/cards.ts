@@ -29,12 +29,30 @@ export const CARDS: readonly Card[] = [
   card('Sample, Zelia Zimbro', '20 Rua da Amostra', 'Sobral', '62010-000', 'CE', '0088 555-0160', '111.222.720-0', '11122272020-020'),
 ];
 
-const hand = (card: number): Turn => ({ card, first: 'hand' });
-const form = (card: number): Turn => ({ card, first: 'form' });
-/** The 20 cards of a whole series, mixed once and then written down, so nobody can choose an order that looks better. Half of them go by hand first. */
-export const SERIES: readonly Turn[] = [
-  form(14), hand(3), hand(11), form(8), hand(19), form(2), form(17), hand(6), form(20), hand(13),
-  hand(5), form(10), form(1), hand(16), form(7), hand(9), hand(18), form(4), hand(12), form(15),
-];
+/** The order of the series comes out of this number, so nobody could choose one that looks better. */
+export const MIX = 1994;
+/** mulberry32: the same numbers on every computer. */
+function numbers(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+/** Fisher and Yates. */
+function mixed<T>(list: readonly T[], next: () => number): T[] {
+  const all = [...list];
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [all[i], all[j]] = [all[j]!, all[i]!]; }
+  return all;
+}
+/** The 20 cards of a whole series: first the cards are mixed, then which side goes first. Half of them go by hand first. */
+export const SERIES: readonly Turn[] = (() => {
+  const next = numbers(MIX);
+  const cards = mixed(CARDS.slice(1).map((_, i) => i + 1), next);
+  const firsts = mixed(cards.map((_, i): Way => (i % 2 ? 'form' : 'hand')), next);
+  return cards.map((card, i) => ({ card, first: firsts[i]! }));
+})();
 /** The turn with this number, from 1. Turn 0 is the one of a visitor: the short card, by hand first. */
-export const turnAt = (n: number): Turn => (n < 1 ? hand(0) : SERIES[(n - 1) % SERIES.length]!);
+export const turnAt = (n: number): Turn => (n < 1 ? { card: 0, first: 'hand' } : SERIES[(n - 1) % SERIES.length]!);

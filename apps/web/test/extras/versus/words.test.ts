@@ -1,7 +1,7 @@
 // The words of /by-hand, the line that says what to do next, and the list of a whole series.
 import { expect, it } from 'vitest';
 import { CARDS } from '../../../src/extras/versus/cards';
-import { guide } from '../../../src/extras/versus/guide';
+import { formGuide, guide } from '../../../src/extras/versus/guide';
 import { fileOf, nameOf, type Run } from '../../../src/extras/versus/run';
 import { openRuns } from '../../../src/extras/versus/runs';
 import { say } from '../../../src/extras/versus/words';
@@ -12,7 +12,8 @@ import { languages } from '../../../src/words';
 const slots = (line: string) => line.match(/\{\w+\}/g)?.sort() ?? [];
 it('every language has every line, with the same places for words, and no line promises or compares', async () => {
   expect(languages.length).toBe(20);
-  for (const line of Object.values(en)) expect(line).not.toMatch(/\b(never|can't|cannot|impossible|always|guarantee\w*|proves?|perfect|faster|slower|better|times)\b/i);
+  // "Times help was needed" counts, and compares nothing.
+  for (const line of Object.values({ ...en, helps: '' })) expect(line).not.toMatch(/\b(never|can't|cannot|impossible|always|guarantee\w*|proves?|perfect|faster|slower|better|times)\b/i);
   for (const lang of languages.filter((l) => l !== 'en')) {
     const { default: words } = await import(`../../../src/extras/versus/words/${lang}.ts`) as { default: Record<Key, string> };
     expect(Object.keys(words).sort(), lang).toEqual(Object.keys(en).sort());
@@ -25,7 +26,7 @@ it('every language has every line, with the same places for words, and no line p
 });
 
 it('the line names the key for every place', () => {
-  const wish = { number: '23', values: approve(CARDS[0]!).values! };
+  const wish = { number: '23', taken: [], values: approve(CARDS[0]!).values! };
   const line = (at: string) => guide({ at } as never, wish, say('en', en).t, (key) => key).replace(/[\u2066-\u2069]/g, '');
   const inBox = (key: string) => guide({ at: 'box', box: BOXES.find((b) => b.key === key)! }, wish, say('en', en).t, (k) => k).replace(/[\u2066-\u2069]/g, '');
   expect(line('code')).toBe('Type 23, the next free number. Then press Enter.');
@@ -33,6 +34,8 @@ it('the line names the key for every place', () => {
   expect(inBox('name')).toBe('name: type SAMPLE, ROSA. Then press Enter.');
   expect(inBox('phone')).toBe('phone: type 00195550140. It goes on by itself.');
   expect(inBox('rg')).toBe('rg: nothing to type. Press Enter.');
+  const inForm = (step: Parameters<typeof formGuide>[0]) => formGuide(step, say('en', en).t, (k) => k, { more: 'More', save: 'Save' }).replace(/[\u2066-\u2069]/g, '');
+  expect([inForm({ at: 'box', key: 'name', value: 'SAMPLE, ROSA' }), inForm({ at: 'box', key: 'rg', value: '' }), inForm({ at: 'more' }), inForm({ at: 'save' })]).toEqual(['name: SAMPLE, ROSA', 'rg: nothing', 'Press More.', 'Press Save.']);
   expect(guide(undefined, wish, say('en', en).t, String)).toBe('');
 });
 

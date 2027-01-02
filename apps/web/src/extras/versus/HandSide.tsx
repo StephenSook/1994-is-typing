@@ -5,6 +5,7 @@ import { useWords } from '../../words/use';
 import { Counters } from './Counters';
 import { guide } from './guide';
 import { openHand, type HandEnd } from './hand';
+import { Say } from './Say';
 import type { Shop } from './shop';
 import type { Wish } from './steps';
 import type { Words } from './words';
@@ -50,10 +51,10 @@ export function HandSide({ shop, wish, words: { t }, label, onEnd, onBroken }: P
   const on = phase === 'on';
   return (
     <section className="vs-side" aria-label={t('hand')}>
-      <p className="vs-guide" role="status">{on ? guide(place, wish, t, label) : site.t('practiceStarting')}</p>
+      {on ? <Say words={t} on hint={now.hint ? guide(place, wish, t, label) : undefined} onHelp={hand.help} /> : <p className="vs-guide" role="status">{site.t('practiceStarting')}</p>}
       <div className="vs-glass">
         <OldGlass
-          label={site.t('windowProgram')} lang="pt-BR" picture={on ? screen : undefined} box={on ? at : undefined} quiet
+          label={site.t('windowProgram')} lang="pt-BR" picture={on ? screen : undefined} box={on && now.hint ? at : undefined} quiet
           zoom={width >= 1560 ? 1.5 : 1} follow={wide || !near ? null : { rows: 12, near }}
         />
       </div>
