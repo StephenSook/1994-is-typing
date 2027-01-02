@@ -63,6 +63,19 @@ internal fun troubleOf(error: Exception) = when {
     error is Refusal && error.tooMuch == Refusal.TooMuch.Large -> Trouble.TooLarge
     else -> Trouble.Failed
 }
+/** What keeps Save from taking the words in the form. */
+sealed interface WhyNot {
+    /** The shop is over. */
+    data object Over : WhyNot
+    /** The words are of another shop. */
+    data object Elsewhere : WhyNot
+    /** The record has to be read again first. It could not be, or it is being read. */
+    data class Unread(val trouble: Trouble?) : WhyNot
+    /** The same words may be in already, and the person is asked. */
+    data object Doubt : WhyNot
+    /** Nothing is changed. */
+    data object Same : WhyNot
+}
 /** The box that needs the person after a tap on Save. n changes with each tap, so the keyboard goes there again. */
 data class Ask(val key: String? = null, val same: Boolean = false, val n: Int = 0)
 
@@ -101,6 +114,23 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** How many saved entries the person has looked at and left. */
     var finished by mutableStateOf(0); private set
     var trouble by mutableStateOf<Trouble?>(null)
+    /** Why the record that is open here could not be read again. It lives with that reading, and goes when the next one works. */
+    private var unread by mutableStateOf<Trouble?>(null)
+    /** What keeps Save from taking these words. It always stands first above Save, and an error of something else never hides it. */
+    fun whyNot(now: Now): WhyNot? {
+        val over = now.link == Link.Ended
+        return when {
+            over && draft.shopId != null -> WhyNot.Over
+            !draft.isEmpty && now.shopId != null && (draft.shopId != null || draft.row != null) && draft.shopId != now.shopId -> WhyNot.Elsewhere
+            draft.isBare -> WhyNot.Unread(unread)
+            doubt -> WhyNot.Doubt
+            ask.same -> WhyNot.Same
+            over -> WhyNot.Over
+            else -> null
+        }
+    }
+    /** The error that stands under that reason, or alone. Not when it says the same. */
+    fun also(why: WhyNot?): Trouble? = trouble.takeUnless { why is WhyNot.Unread && why.trouble == it || why == WhyNot.Elsewhere && it == Trouble.Elsewhere }
     /** What a pasted message had that fits no box. */
     var unused by mutableStateOf<List<String>?>(null); private set
     /** This would go away with the shop that is over. The person is asked, and lose goes on. */
@@ -144,12 +174,23 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     private fun readAgain(tapped: Boolean = false) {
         val row = draft.row ?: return
         readRefused = false
-        launch { l ->
-            val now = try { l.again(row.key) } catch (e: Exception) {
-                if (draft.row == row) { if (!tapped && e is Refusal && e.isNo) readRefused = true; readLater(e) }
-                throw e
+        if (tapped) unread = null
+        // An entry can stand on the screen meanwhile, and nothing of this is said under it.
+        if (shown == null) trouble = null
+        scope.launch {
+            val now = try { line.again(row.key) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                if (draft.row != row) return@launch
+                unread = troubleOf(e)
+                if (shown == null) trouble = unread
+                if (!tapped && e is Refusal && e.isNo) readRefused = true
+                return@launch readLater(e)
             }
-            if (draft.row == row) draft = draft.readAgain(now, form)
+            if (draft.row == row) {
+                unread = null
+                draft = draft.readAgain(now, form)
+                // The question was about the record of before, so Save asks anew.
+                doubt = false
+            }
         }
     }
     /**
@@ -264,6 +305,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         draft = next.copy(order = order)
         shown = null
         trouble = null
+        unread = null
         unused = null
         mayDouble = false
         doubt = false

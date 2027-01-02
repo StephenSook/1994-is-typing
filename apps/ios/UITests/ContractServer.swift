@@ -38,7 +38,7 @@ final class ContractServer: @unchecked Sendable {
 
   // MARK: What a test says and asks
 
-  /// "aws", "starting" or "busy".
+  /// "aws", "starting", "busy" or "ended".
   var door: String { get { queue.sync { _door } } set { queue.sync { _door = newValue } } }
   /// Answers nothing, as when there is no way to the server.
   var down: Bool { get { queue.sync { _down } } set { queue.sync { _down = newValue; if newValue { for one in live.values { one.cancel() }; live = [:] } } } }
@@ -231,6 +231,7 @@ final class ContractServer: @unchecked Sendable {
     case "join_guest_shop": return said["invitation"] as? String == "good-invitation-0123456789" ? (200, ["shopId": Self.other, "guestCredential": "guest-of-the-test-0002", "endsAt": later]) : (404, ["code": "NO_INVITATION"])
     case "door":
       if _door == "starting" { return (202, ["source": "starting", "waitingFor": "machine", "retryAfterSeconds": 1]) }
+      if _door == "ended" { return (401, ["code": "ENDED"]) }
       if _door == "busy" { return (503, ["source": "practice", "reason": "full"]) }
       return (200, ["source": "aws", "url": "wss://machine.example.com/live", "token": "test", "port": 8080, "endsAt": later, "sees": "everything"])
     case "wake":

@@ -58,6 +58,35 @@ import Observation
   private var approved: Set<String> = []
   public var takingBack: Bool { shown.map(approved.contains) ?? false }
   public var trouble: Trouble?
+  /// Why the record that is open here could not be read again. It lives with that reading, and goes when the next one works.
+  private var unread: Trouble?
+  /// What keeps Save from taking these words.
+  public enum WhyNot: Sendable, Equatable {
+    /// The shop is over.
+    case over
+    /// The words are of another shop.
+    case elsewhere
+    /// The record has to be read again first. It could not be, or it is being read.
+    case unread(Trouble?)
+    /// The same words may be in already, and the person is asked.
+    case doubt
+    /// Nothing is changed.
+    case same
+  }
+  public var whyNot: WhyNot? {
+    let over = station.link == .ended
+    if over, wordsShop != nil { return .over }
+    if !isEmpty, wordsShop != nil || row != nil, !station.unread, wordsShop != station.shop?.shopId { return .elsewhere }
+    if bare { return .unread(unread) }
+    return doubt ? .doubt : nothingChanged ? .same : over ? .over : nil
+  }
+  /// The lines over Save, from above. What keeps Save back always stands first. An error of something else never hides it, and is not lost either.
+  public enum Note: Sendable, Equatable { case why(WhyNot), trouble(Trouble) }
+  public var notes: [Note] {
+    guard let why = whyNot else { return trouble.map { [.trouble($0)] } ?? [] }
+    guard let trouble, why != .unread(trouble), why != .elsewhere || trouble != .elsewhere else { return [.why(why)] }
+    return [.why(why), .trouble(trouble)]
+  }
   /// This would go away with the shop. The person is asked, and `lose` goes on.
   public var wouldLose: Leaving?
   /// The shop knows the number of the entry on the screen. Its words under a new number can stand in the book twice, so the person is asked.
@@ -119,16 +148,24 @@ import Observation
   private func readAgain(tapped: Bool = false) async {
     guard let row, bare else { return }
     readRefused = false
-    await run {
-      var now: RecordRow
-      do { now = try await self.station.again(self.form.id, .init(row)) } catch {
-        if !tapped, self.row == row, (error as? ServerError)?.isNo == true { self.readRefused = true }
-        if self.row == row { self.readLater(error) }
-        throw error
-      }
+    if tapped { unread = nil }
+    // An entry can stand on the screen meanwhile, and nothing of this is said under it.
+    if shown == nil { trouble = nil }
+    do {
+      var now = try await station.again(form.id, .init(row))
       guard self.row == row else { return }
+      unread = nil
       (now.rowVersion, now.hash) = (row.rowVersion, row.hash)
-      (self.values, self.row) = (asRead(now, self.form, for: self.reader.order).merging(self.values) { $1 }, now)
+      (values, self.row) = (asRead(now, form, for: reader.order).merging(values) { $1 }, now)
+      // The question was about the record of before, so Save asks anew.
+      doubt = false
+    } catch {
+      station.onError(error)
+      guard self.row == row else { return }
+      unread = Trouble(error)
+      if shown == nil { trouble = unread }
+      if !tapped, (error as? ServerError)?.isNo == true { readRefused = true }
+      readLater(error)
     }
   }
   /// A change whose record nobody may show any more. Only the boxes are there that the person wrote in.
@@ -254,7 +291,7 @@ import Observation
   private func fresh(_ next: Vals = [:], row: RecordRow? = nil, of shop: String? = nil) {
     numbers.start()
     (values, self.row, shown, ask, nothingChanged, trouble, replaces, mayDouble) = (next, row, nil, nil, false, nil, nil, false)
-    (origin, doubt) = (nil, false)
+    (origin, doubt, unread) = (nil, false, nil)
     wordsShop = isEmpty ? nil : shop ?? (station.link == .ended ? nil : station.shop?.shopId)
     if held { Task { await hold() } }
   }

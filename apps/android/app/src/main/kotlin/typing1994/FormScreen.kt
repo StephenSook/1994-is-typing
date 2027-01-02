@@ -474,7 +474,7 @@ private fun SaveFoot(now: Now, form: Form) {
         // The line comes and goes by itself. Its place stays, so that the last boxes do not slip when it goes.
         var kept by remember { mutableIntStateOf(0) }
         var filled by remember { mutableStateOf(false) }
-        val byItself = phone.trouble == null && !phone.doubt && !phone.ask.same && now.link != Link.Ended
+        val byItself = phone.trouble == null && !phone.doubt && !phone.ask.same && phone.whyNot(now) != WhyNot.Over
         Box(Modifier.fillMaxWidth().padding(top = if (filled || kept > 0) 8.dp else 0.dp).heightIn(min = with(LocalDensity.current) { kept.toDp() }), Alignment.BottomCenter) {
             Column(Modifier.fillMaxWidth().onSizeChanged { filled = it.height > 0; if (byItself) kept = maxOf(kept, it.height) }, horizontalAlignment = Alignment.CenterHorizontally) { NoteLine(now, form) }
         }

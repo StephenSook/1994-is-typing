@@ -606,6 +606,28 @@ final class MainPath: ShopCase {
     XCTAssertTrue(server.calls.contains { $0.path == "end_guest_shop" })
   }
 
+  /// The shop is over, and a new one cannot be opened now. That error never takes away why Save does nothing, nor the way on.
+  func test_why_save_does_nothing_stays_when_the_way_on_fails() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    // No keyboard, because that lies over the line.
+    see("example").tap()
+    server.door = "ended"
+    server.down = true
+    Thread.sleep(forTimeInterval: 1)
+    server.down = false
+    let why = app.staticTexts["This copy of the shop has ended."], open = app.buttons["Open your own shop"]
+    XCTAssertTrue(why.comes(20) && open.comes(5))
+    server.down = true
+    open.tap()
+    let keep = app.alerts.buttons["Keep what I am writing"].firstMatch
+    if keep.comes(3) { yes(keep) }
+    XCTAssertTrue(app.staticTexts["That did not work. Please try again."].comes(10))
+    shot("why-first")
+    XCTAssertTrue(why.exists && open.exists, "the error hides why Save does nothing")
+  }
+
   /// A sticker with an invitation, scanned by somebody who only wanted to fill a box.
   func test_an_invitation_in_front_of_a_box_does_not_move_the_phone() {
     launch(language: "en")

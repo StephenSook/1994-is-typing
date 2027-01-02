@@ -329,48 +329,65 @@ private fun unplugged(said: Intent): Int? {
 
 // ---------- the one line above Save ----------
 
-/** Two facts are never mixed: this phone, and the old computer. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * What keeps Save from taking the words always stands first. An error of something else never hides it, and stands under it.
+ * Two facts are never mixed: this phone, and the old computer.
+ */
 @Composable
 fun NoteLine(now: Now, form: Form) {
-    val look = LocalLook.current
+    val phone = LocalParts.current.phone
+    val words = LocalWords.current
+    val why = phone.whyNot(now)
+    val also = phone.also(why)
+    when (why) {
+        WhyNot.Over -> { Say(words.t(R.string.droppedHint), Type.label, colour = LocalLook.current.warn); Again(now) }
+        WhyNot.Elsewhere -> Wrong(Trouble.Elsewhere)
+        WhyNot.Doubt -> Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            Say(words.t(R.string.twiceAsk), Type.button, colour = LocalLook.current.warn)
+            // A change that is written twice makes no second record.
+            if (phone.draft.row == null) Say(words.t(R.string.twiceHint), Type.label)
+            QuietButton(words.t(R.string.buttonTwice), enabled = canRead("save")) { phone.saveTwice(words.reader) }
+        }
+        WhyNot.Same -> OneLine(words.t(R.string.noChange))
+        is WhyNot.Unread -> if (now.phone.offline || why.trouble == null) LineNote(now, otherwise = words.t(R.string.moment)) else LineNote(now, otherwise = null) { Wrong(why.trouble) }
+        null -> if (also == null) News(now, form)
+    }
+    also?.let { Wrong(it) }
+}
+@Composable
+private fun Wrong(trouble: Trouble) = OneLine(LocalWords.current.t(sayOf(trouble)), LocalLook.current.stop)
+
+/** What came by itself: the entries that wait, this phone, the line, and how the old program writes. */
+@Composable
+private fun News(now: Now, form: Form) {
     val words = LocalWords.current
     val parts = LocalParts.current
-    val phone = parts.phone
-    val offline = now.phone.offline
-    val trouble = phone.trouble
-    if (phone.doubt && trouble == null) return Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-        Say(words.t(R.string.twiceAsk), Type.button, colour = look.warn)
-        // A change that is written twice makes no second record.
-        if (phone.draft.row == null) Say(words.t(R.string.twiceHint), Type.label)
-        QuietButton(words.t(R.string.buttonTwice), enabled = canRead("save")) { phone.saveTwice(words.reader) }
+    if (now.waiting > 0 && (now.phone.offline || now.link != Link.Open)) return OneLine(words.t(R.string.waiting_on_phone, now.waiting) + ". " + words.t(R.string.ifLost), LocalLook.current.warn, waits = true)
+    LineNote(now, if (parts.phone.draft.values.values.any { it.isNotEmpty() } && form.fields.all { it.box.letters == Letters.Capitals }) words.t(R.string.capitals, words.name(parts.program)) else null)
+}
+/** What this phone and its line say. When they say nothing, `otherwise`. */
+@Composable
+private fun LineNote(now: Now, otherwise: String?, or: @Composable () -> Unit = {}) {
+    val words = LocalWords.current
+    val parts = LocalParts.current
+    if (now.phone.offline) return OneLine(words.t(R.string.offline) + ". " + words.t(R.string.offlineHint), LocalLook.current.warn, waits = true)
+    val text = when (now.link) {
+        Link.Off -> words.t(R.string.notConnected)
+        Link.Busy -> words.t(R.string.full)
+        Link.Lost -> words.hidden(now, stood = parts.phone.draft.row != null)
+        Link.Opening, Link.Resting -> words.t(R.string.writeNow)
+        Link.Closed -> return OneLine(words.t(R.string.off), act = words.t(R.string.buttonRetry) to parts.line::again)
+        Link.OldApp -> words.t(R.string.tooOld)
+        else -> otherwise
     }
-    if (now.link == Link.Ended && trouble == null) {
-        Say(words.t(R.string.droppedHint), Type.label, colour = look.warn)
-        return Again(now)
-    }
-    var act: Pair<String, () -> Unit>? = null
-    var warn = false
-    val text: String? = when {
-        trouble != null -> words.t(sayOf(trouble)).also { warn = true }
-        phone.ask.same -> words.t(R.string.noChange)
-        now.waiting > 0 && (offline || now.link != Link.Open) -> words.t(R.string.waiting_on_phone, now.waiting) + ". " + words.t(R.string.ifLost)
-        offline -> words.t(R.string.offline) + ". " + words.t(R.string.offlineHint)
-        else -> when (now.link) {
-            Link.Off -> words.t(R.string.notConnected)
-            Link.Busy -> words.t(R.string.full)
-            Link.Lost -> words.hidden(now, stood = phone.draft.row != null)
-            Link.Opening, Link.Resting -> words.t(R.string.writeNow)
-            Link.Closed -> { act = words.t(R.string.buttonRetry) to parts.line::again; words.t(R.string.off) }
-            Link.OldApp -> words.t(R.string.tooOld)
-            else -> if (phone.draft.values.values.any { it.isNotEmpty() } && form.fields.all { it.box.letters == Letters.Capitals }) words.t(R.string.capitals, words.name(parts.program)) else null
-        }
-    }
-    if (text == null) return
-    val waits = trouble == null && (offline || now.waiting > 0 && now.link != Link.Open)
+    if (text != null) OneLine(text) else or()
+}
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OneLine(text: String, colour: Color = LocalLook.current.muted, waits: Boolean = false, act: Pair<String, () -> Unit>? = null) {
     FlowRow(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.Center, Alignment.CenterVertically) {
-        if (waits) Box(Modifier.padding(top = 1.dp)) { Mark(Marks.noSignal, 18.dp, look.warn) }
-        Say(text, Type.label, Modifier.weight(1f, fill = false), if (warn) look.stop else if (waits) look.warn else look.muted, centred = !waits)
+        if (waits) Box(Modifier.padding(top = 1.dp)) { Mark(Marks.noSignal, 18.dp, colour) }
+        Say(text, Type.label, Modifier.weight(1f, fill = false), colour, centred = !waits)
         act?.let { (label, run) -> QuietButton(label, onClick = run) }
     }
 }

@@ -152,7 +152,7 @@ struct SheetView: View {
   }
 
   /// Did the line over Save come by itself? The other ones answer something that the person did.
-  private var noteIsNews: Bool { form.trouble == nil && !form.doubt && !form.nothingChanged && station.link != .ended }
+  private var noteIsNews: Bool { form.trouble == nil && !form.doubt && !form.nothingChanged && form.whyNot != .over }
 
   // MARK: What the hand feels
 
@@ -169,13 +169,37 @@ struct SheetView: View {
   private var matched: Int { entry.flatMap { station.page?.boxes[$0.id]?.values.count { $0 == .matched } } ?? 0 }
 }
 
-/// One line above Save, only when there is something to know.
+/// The line above Save, only when there is something to know. What keeps Save back stands first, and an error of something else under it.
 struct FootNote: View {
   let station: Station, form: FormModel
   @State private var question = Question()
   var body: some View {
-    if let trouble = form.trouble { Trouble(trouble: trouble) }
-    else if form.doubt {
+    let notes = form.notes
+    if notes.isEmpty { news } else {
+      VStack(spacing: 4) {
+        ForEach(notes.indices, id: \.self) { i in
+          switch notes[i] {
+          case .why(let why): reason(why)
+          case .trouble(let trouble): Trouble(trouble: trouble)
+          }
+        }
+      }
+    }
+  }
+  @ViewBuilder private func reason(_ why: FormModel.WhyNot) -> some View {
+    switch why {
+    case .over:
+      VStack(spacing: 2) {
+        line(Words.droppedHint, nil, Paint.warn)
+        Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(QuietButton())
+      }
+    case .elsewhere: Trouble(trouble: .elsewhere)
+    case .unread(let trouble):
+      if station.phone.offline { offline }
+      else if let why = Words.why(station, stood: true) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
+      else if let trouble { Trouble(trouble: trouble) }
+      else if station.link == .open { line(Words.moment) } else { starting }
+    case .doubt:
       VStack(spacing: 2) {
         line(Words.twiceAsk, nil, Paint.warn)
         // A change that is written twice makes no second record.
@@ -183,22 +207,24 @@ struct FootNote: View {
         Button(Words.buttonTwice) { Task { await form.saveTwice() } }.buttonStyle(QuietButton()).disabled(!question.ripe("save")).accessibilityIdentifier("save-twice")
       }
       .asks(question, "save")
+    case .same: line(Words.noChange)
     }
-    else if form.nothingChanged { line(Words.noChange) }
-    else if station.phone.offline { line(Words.offline + ". " + Words.sendLater, "wifi.slash", Paint.warn) }
-    else if station.link == .ended {
-      VStack(spacing: 2) {
-        line(Words.droppedHint, nil, Paint.warn)
-        Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(QuietButton())
-      }
-    }
-    else if let why = Words.why(station, stood: form.row != nil) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
-    else if station.link == .opening || station.screen == nil && station.sees, let since = station.askedAt {
+  }
+  private var offline: some View { line(Words.offline + ". " + Words.sendLater, "wifi.slash", Paint.warn) }
+  /// The line to the old computer is not there yet.
+  @ViewBuilder private var starting: some View {
+    if let since = station.askedAt {
       TimelineView(.periodic(from: since, by: 1)) { time in
         let seconds = Int(time.date.timeIntervalSince(since))
         line(Words.machine_starting + ". " + (seconds < 4 ? Words.writeNow : Words.soFar(count: seconds)))
       }
-    }
+    } else { line(Words.machine_starting + ". " + Words.writeNow) }
+  }
+  /// What came by itself, about this phone and its line.
+  @ViewBuilder private var news: some View {
+    if station.phone.offline { offline }
+    else if let why = Words.why(station, stood: form.row != nil) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
+    else if station.link == .opening || station.screen == nil && station.sees, station.askedAt != nil { starting }
     else if form.values.values.contains(where: { $0 != $0.uppercased() }) { line(Words.capitals(program: form.program.called)) }
   }
   private func line(_ text: String, _ symbol: String? = nil, _ tint: Tint = Paint.muted) -> some View {
