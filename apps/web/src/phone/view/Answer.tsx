@@ -29,7 +29,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const { status, job, entry, sample } = phone;
   const [undoing, setUndoing] = useState(false);
   if (!status || !entry) return null;
-  const { key, title, more, marked, link } = status;
+  const { key, title, why, more, marked, link } = status;
   const Ask = phone.now.question?.under(entry.id);
   const reason = job?.reason;
   const good = TONES[key] === 'good';
@@ -58,7 +58,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {good && <Tick size={40} />}
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
-          : <div><p className="answer-title">{title}</p>{more && !Ask && <p className="answer-line">{more}</p>}{link && <p className="answer-line">{link}</p>}</div>}
+          : <div><p className="answer-title">{title}</p>{why && !Ask && <p className="answer-line">{why}</p>}{more && !Ask && <p className="answer-line">{more}</p>}{link && <p className="answer-line">{link}</p>}</div>}
         {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}

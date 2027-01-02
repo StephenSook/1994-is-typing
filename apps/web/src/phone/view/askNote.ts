@@ -8,7 +8,7 @@ import { lineNote, type Noted } from './Note';
 export function askNote(model: PhoneModel, t: Said['t']): Noted | undefined {
   const { ask, form, draft, checks, now, openAgain, missed, missedFor, readAgain, moveHere, doubt, saveTwice, reader } = model;
   // What the shop has now comes before this question: until that is read and seen, a yes sends nothing.
-  if (doubt && !draft.newer && !draft.bare) return { kind: 'warn', title: t('twiceAsk'), more: draft.row ? undefined : t('twiceHint'), act: { label: t('buttonTwice'), run: saveTwice, what: 'twice' } };
+  if (doubt && !draft.newer && !draft.bare) return { kind: 'warn', title: t('twiceAsk'), more: draft.row ? undefined : t('twiceHint'), act: { label: t('buttonTwice'), run: saveTwice, what: `twice ${draft.kin}` } };
   // The shop has something else in this record now. So the person looks at that before anything is saved.
   if (draft.newer) return { kind: 'warn', title: t('conflict'), more: t('conflictHint'), act: { label: t('buttonReload'), run: openAgain } };
   // Only the words of the person are here. The record is being read, or nobody can read it now, or the shop has none under this number any more.

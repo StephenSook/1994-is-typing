@@ -30,7 +30,7 @@ it('a question that is drawn and that nobody said is there yet takes nothing, ho
 });
 it('a held Enter clicks again and again, and only its first click can answer', () => {
   const { first, after } = ready();
-  first.begins('one', true);
+  first.begins('one', undefined, 'key');
   expect(first.answers('one')).toBe(true);
   first.shows('two'); after(2 * READ_FIRST);
   for (let i = 0; i < 3; i++) { first.repeats(); expect(first.answers('two')).toBe(false); }
@@ -42,10 +42,10 @@ it('a key that went down somewhere else answers nothing here', () => {
 });
 it('a held Space answers when it is let go, if it went down in time', () => {
   const { first, after } = ready();
-  first.begins('one', true); after(600); first.repeats(); first.repeats();
+  first.begins('one', undefined, 'key'); after(600); first.repeats(); first.repeats();
   expect(first.answers('one')).toBe(true);
   const early = setUp();
-  early.first.shows('one'); early.first.begins('one', true); early.after(READ_FIRST); early.first.repeats();
+  early.first.shows('one'); early.first.begins('one', undefined, 'key'); early.after(READ_FIRST); early.first.repeats();
   expect(early.first.answers('one')).toBe(false);
 });
 it('a finger that went down early and slid away is forgotten', () => {
@@ -57,9 +57,9 @@ it('a finger that went down early and slid away is forgotten', () => {
 });
 it('a key that is down while the keyboard goes away is forgotten, and a finger is not', () => {
   const { first, after } = setUp();
-  first.shows('one'); first.begins('one', true); first.leaves(); after(READ_FIRST);
+  first.shows('one'); first.begins('one', undefined, 'key'); first.leaves('key'); after(READ_FIRST);
   expect(first.answers('one')).toBe(true);
-  first.shows('two'); first.begins('two'); first.leaves(); after(READ_FIRST);
+  first.shows('two'); first.begins('two'); first.leaves('key'); after(READ_FIRST);
   expect(first.answers('two')).toBe(false);
 });
 it('the same question, drawn again, goes on with its time, and one that nobody could see begins again', () => {
@@ -72,4 +72,30 @@ it('the same question, drawn again, goes on with its time, and one that nobody c
 it('a screen reader sends only the click', () => {
   const { first } = ready();
   expect(first.answers('one')).toBe(true);
+});
+it('the time of the press counts, not the time at which a busy page heard of it', () => {
+  const { first, after } = setUp();
+  first.shows('one'); after(1300);
+  first.begins('one', 128);
+  expect(first.answers('one')).toBe(false);
+  first.begins('one', 99999); // a clock that is ahead says nothing more than now
+  expect(first.answers('one')).toBe(true);
+});
+it('an answer begins the second again', () => {
+  const { first, after } = ready();
+  expect(first.answers('one')).toBe(true);
+  expect(first.answers('one')).toBe(false);
+  after(READ_FIRST);
+  expect(first.answers('one')).toBe(true);
+});
+it('a press that is over is forgotten when its click cannot come any more, and not before', () => {
+  const { first, after } = setUp();
+  const early = (at: number) => { first.begins('one', at, 1); first.ends(1, at + 30); first.begins('one', at + 600, 1); first.ends(1, at + 630); };
+  first.shows('one'); after(900);
+  early(200); // long apart for the person, and the page heard of both at once
+  after(200);
+  expect([first.answers('one', true), first.answers('one', true)]).toEqual([false, false]);
+  first.begins('one', undefined, 1); first.shows('two'); first.ends(1); after(READ_FIRST); // it slid away
+  first.begins('two', undefined, 1); first.ends(1);
+  expect(first.answers('two', true)).toBe(true);
 });

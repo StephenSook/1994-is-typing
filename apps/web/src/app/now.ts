@@ -62,8 +62,9 @@ export interface Now {
   form?: Form;
   /** Entries that this browser has written down together with their receipt. */
   stored?: ReadonlySet<string>;
-  /** What to say of an entry that was saved and whose record does not stand in the kept book as it was saved. Nothing for all others. */
-  fate?(id: string, lang: Language): { title: string } | undefined;
+  /** What the practice copy adds to what is said of an entry. title: it was saved, and its record does not stand in the kept book as it was saved.
+   *  why: a person said that it is not there, and is asked once more. */
+  fate?(id: string, lang: Language): { title?: string; why?: string } | undefined;
   /** The practice copy found something that it did not type, or could not look. Nothing is typed until a person answers the question with this number.
    *  kept: what was found is kept apart. usable: the shop can go on with it. under: how the page asks, if it asks under this entry.
    *  up: the entry that comes up by itself, so that the question is seen. */

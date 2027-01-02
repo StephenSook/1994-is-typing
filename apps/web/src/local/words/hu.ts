@@ -6,4 +6,5 @@ export default {
   changed: "A rekordot a régi programban megváltoztatták.",
   hint: "A fájlokban olyan változások vannak, amelyeket nem mi írtunk be. A visszaállítással elvesznek.",
   unread: "A régi számítógép leállt, mielőtt kiolvashattuk volna.",
+  same: "A könyvben van egy ügyfél ugyanezekkel a szavakkal.",
 } satisfies Record<Key, string>;

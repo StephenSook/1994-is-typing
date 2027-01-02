@@ -1,4 +1,5 @@
 // The table people read, and the comparison with the kept result. Both are made from the runs and nothing else.
+import type { Case } from './jobs';
 import type { Outcome } from './judge';
 import type { Parting, Step } from './trace';
 
@@ -7,28 +8,35 @@ export interface Load { before: number; after: number; cores: number }
 interface Run { job: number; outcome: Outcome; book: string; tries: number; wrong: string[] }
 interface Side { runs: Run[]; ms: number; openedAtTheEnd: { customers: number; same: number; bookUntouched: boolean } }
 interface Half { outcome: Outcome; said: string[]; wrong: string[]; found: number[]; book: string; planted: number; tries: number; how: string[]; apart?: { found: number[]; wrong: string[]; book: string } }
-interface CaseRun { id: string; what: string; load: Load; plain: Half; ours: Half; parting: Parting | null }
+/** `first`: who typed first. The first two runs have none: there the plain typer always did. */
+interface CaseRun { id: string; what: string; first?: 'plain' | 'ours'; load: Load; plain: Half; ours: Half; parting: Parting | null }
 export interface Result {
   about: { browser: string; computer: string; ranOn: string; commit?: string; rounds: number; pace: { letter: number; box: number; screen: number } };
   controls: Record<string, { outcome: Outcome; checker: string }>;
-  rounds: { load: Load; sides: { plain: Side; ours: Side }; between: { pieces: number; other: number }[] }[];
+  rounds: { first?: string[]; load: Load; sides: { plain: Side; ours: Side }; between: { pieces: number; other: number }[] }[];
   faults: { id: string; name: string; cases: CaseRun[] }[];
 }
 
 const RIGHT = 'the right book';
-/** The books that the judge is tried with before a run. Only the first one is right. In the second the side is wrong about a right book, so there the checker has nothing to refuse. */
+/** The books that the judge is tried with before a run. The first one is right, and ASKS is a good question to a person. In the second the side is wrong about a right book, so there the checker has nothing to refuse. */
 const WRONG = {
   'the right book, but the side says not done': 'accepted', 'the old book, and the side says done': 'refused', 'one letter of the new customer is wrong': 'refused',
   'one letter of old customer 3 is wrong': 'refused', 'one byte of the parts file is wrong': 'refused',
+  'it asks a person, and the work of the desk is not in what it kept': 'refused', 'it asks a person, and old customer 3 is wrong in what it kept': 'refused',
 } as const;
+const ASKS = 'it asks a person, and the work of the desk is kept apart';
 /** What the judge says wrongly of them. Nothing when it can be used. A book that it was not tried with counts as wrong too. */
 export function wrongJudge(controls: Result['controls']): string[] {
   const is = (name: string, outcome: Outcome, checker: string) => controls[name]?.outcome === outcome && controls[name].checker.startsWith(checker);
-  return [...(is(RIGHT, 'right', 'accepted') ? [] : [RIGHT]), ...Object.entries(WRONG).filter(([name, checker]) => !is(name, 'got through', checker)).map(([name]) => name)]
+  return [...(is(RIGHT, 'right', 'accepted') ? [] : [RIGHT]), ...(is(ASKS, 'asked', 'accepted') ? [] : [ASKS]), ...Object.entries(WRONG).filter(([name, checker]) => !is(name, 'got through', checker)).map(([name]) => name)]
     .map((name) => `${name}: ${controls[name]?.outcome ?? 'not tried'}, ${controls[name]?.checker ?? ''}`);
 }
 
 const SIDES = ['plain', 'ours'] as const;
+/** A fault that never happened shows nothing, so a run with one is no run. Each side writes down how often it was planted. */
+export const notPlanted = (c: Case, run: Record<'plain' | 'ours', { planted: number }>): string[] =>
+  (c.plant ? SIDES : []).filter((side) => !run[side].planted).map((side) => `${c.id}: nothing was planted for ${side}`);
+
 const count = <T>(list: readonly T[], test: (x: T) => boolean) => list.filter(test).length;
 const step = (s: Step | null) => (s ? `presses ${s.key} ${s.at === 'question' ? `at the question "${s.asks}"` : s.at === 'elsewhere' ? 'outside every box' : s.at === 'menu' ? 'in the menu' : `in the box ${s.at}`}` : 'presses nothing more');
 const cell = (text: string) => text.replaceAll('|', '/');
@@ -52,6 +60,9 @@ export function table(r: Result, title = 'Results', file = 'twin.json'): string 
 
   out.push(`## ${title}`, '', `Ran on ${r.about.ranOn}, ${r.about.browser}, ${r.about.computer}.${r.about.commit ? ` Commit ${r.about.commit.slice(0, 7)}.` : ''} No person typed.`, '');
   out.push(`Load of the computer over all runs: ${Math.min(...loads).toFixed(1)} to ${Math.max(...loads).toFixed(1)} programs waiting or running, on ${r.rounds[0]!.load.cores} cores. Each run's own load is in ${file}.`, '');
+  const turns = [...r.rounds.flatMap((x) => x.first ?? []), ...cases.flatMap((c) => c.first ?? [])];
+  const jobs = r.rounds.reduce((n, x) => n + (x.first?.length ?? 0), 0);
+  if (turns.length) out.push(`The plain typer went first in ${count(turns.slice(0, jobs), (x) => x === 'plain')} of ${jobs} jobs and in ${count(turns.slice(jobs), (x) => x === 'plain')} of ${turns.length - jobs} faults.`, '');
   out.push(lost.length ? `**Ours failed here:** ${lost.map((f) => `${f.name.toLowerCase()}, ${count(f.cases, (c) => c.ours.outcome === 'got through')} of ${f.cases.length}`).join('; ')}. The details are below.` : '**Ours let nothing through.**', '');
 
   out.push('### Part 1. 20 ordinary jobs', '');
@@ -85,18 +96,23 @@ export function table(r: Result, title = 'Results', file = 'twin.json'): string 
   return out.join('\n');
 }
 
-const MARK = '<!-- second run: written by bench/twin/run.mjs -->';
-/** The page with the second run under its rule, or nothing when it has no such rule. All that stands before stays. */
-export function withSecond(page: string, text: string): string | undefined {
-  const at = page.indexOf(MARK);
-  return at < 0 ? undefined : `${page.slice(0, at)}${MARK}\n\n${text}\n`;
+/** What the page says of a run from its first moment on. Only its result takes this line away, so a run that stopped for any reason can be seen. */
+export const began = (day: string, commit: string, why = '') => `- A run began on ${day} with commit ${commit.slice(0, 7)} and gave no result.${why && ` It stopped: ${why.replace(/\s+/g, ' ').trim()}`}`;
+
+/** The page with a later run under its rule, or nothing when it has no such rule. All that stands before stays, and so does every run that gave no result. */
+export function withRun(page: string, text: string, run: 'second' | 'third'): string | undefined {
+  const mark = `<!-- ${run} run: written by bench/twin/run.mjs -->`;
+  const at = page.indexOf(mark);
+  if (at < 0) return undefined;
+  const stopped = page.slice(at).match(/^- A run began on .*$/gm) ?? [];
+  return `${[page.slice(0, at) + mark, stopped.join('\n'), text].filter(Boolean).join('\n\n')}\n`;
 }
 
 /** What is not the same as in the kept result. Times and load may differ, outcomes and books may not. */
 export function compare(kept: Result, now: Result): string[] {
   const out: string[] = [];
   const same = (name: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.push(`${name}: kept ${JSON.stringify(a)}, now ${JSON.stringify(b)}`); };
-  same('controls', kept.controls, now.controls);
+  for (const name of Object.keys(kept.controls)) same(`the judge, ${name}`, kept.controls[name], now.controls[name]);
   kept.rounds.forEach((r, i) => {
     for (const s of SIDES) r.sides[s].runs.forEach((x, k) => {
       const y = now.rounds[i]?.sides[s].runs[k];

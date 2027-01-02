@@ -91,9 +91,17 @@ it('P1 after "Keep it" on an entry that may be there: "It is not there", "Try ag
   await waitFor(() => expect(said()).toContain('Is it there?'), { timeout: 4000 });
   await user.click(await ripe('It is not there'));
   const was = said();
+  const reason = 'A customer with the same words is in the book.';
+  expect(was).not.toContain(reason);
   await user.click(await ripe('Try again'));
-  await few();
-  expect(said()).not.toBe(was);
+  await waitFor(() => expect(said()).not.toBe(was), { timeout: 4000 });
+  // The same question once more. The page says why, and still says where to look.
+  expect(said()).toContain('Is it there?');
+  expect(said()).toContain(reason);
+  // A screen reader hears the title, the reason and the hint, each of them once and in this order, as they stand in the answer.
+  const lines = [...document.querySelectorAll('.answer-say p')].map((p) => p.textContent);
+  expect(lines).toEqual(['Could not tell', reason, expect.stringContaining('Is it there?')]);
+  await waitFor(() => expect(document.querySelector('.ph > [role="status"]')!.textContent).toBe(lines.join('. ')));
 }, 20000);
 
 it('files that were found and kept later: "It is not there" has to be said again', async () => {
@@ -133,9 +141,9 @@ it('P2 another tab saved this very entry while this one found work of the desk: 
   await user.click(button('Save'));
   await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 6000 });
   await user.click(await ripe('Put it back'));
-  await few();
+  await waitFor(() => button('Add another'), { timeout: 4000 });
   await user.click(button('Add another'));
-  await few();
+  await waitFor(() => expect(page.queryByRole('textbox', { name: 'Name' })).not.toBeNull());
   const two = '22222222-2222-4222-8222-222222222222';
   await practice().save({ name: 'Sample, Bea', postcode: '13010000', state: 'SP', group: 'N' }, two);
   await few();
@@ -176,7 +184,7 @@ it('P5 (Grok 1) the words of a saved entry after the person kept a book without 
   await user.click(button('Add another'));
   const last = document.querySelector('.last')!;
   const ann = [...last.querySelectorAll('button')].find((b) => /ann/i.test(b.textContent!));
-  if (ann) { await user.click(ann); await few(); }
+  if (ann) { await user.click(ann); await waitFor(() => expect(said()).not.toContain('Saved in this browser'), { timeout: 4000 }); }
   expect(practice().records().some((r) => r.values.name === 'ANN')).toBe(false);
   expect(said()).not.toContain('Saved in this browser');
   // The window of the line on the desk says the same about it.
