@@ -391,6 +391,8 @@ class Line(
             if (book.rights > wiped && written { session.raise(at, book.rights) }) wiped = book.rights
         }
         lookAtRight()
+        // What the shop ended has an answer now, so the question before "delete everything" names one less. refresh counts by itself.
+        if (heard.isNotEmpty() && !left) try { val all = session.everything(); state.update { it.copy(everything = all) } } catch (e: Exception) { onError(e); state.update { it.copy(everything = null) } }
         if (left) refresh() else ask()
     }
     /** False = this phone had no room. */

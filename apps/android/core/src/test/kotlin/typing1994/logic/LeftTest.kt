@@ -26,7 +26,7 @@ class LeftTest {
     private val first = Contract.GUEST.read(Recorded.value("requests/guest-shop"))
     private val next = first.copy(shopId = "0b5e2b0e-0c55-4a65-9d4c-3a3f6f0d2b11", guestCredential = "b".repeat(first.guestCredential.length))
     private val start = Instant.parse(first.endsAt).toEpochMilli() - 3_600_000
-    private val keep = MemoryKeep()
+    private var keep = MemoryKeep()
     private val safe = object : Safe {
         override fun seal(plain: String) = plain.reversed()
         override fun open(sealed: String) = sealed.reversed()
@@ -177,6 +177,15 @@ class LeftTest {
         ends(line)
         assertEquals(Stake(refused = 1), line.news.value.everything)
         line.close()
+    }
+
+    @Test fun `the count moves with every word of the shop`() = runTest {
+        for ((state, stake) in listOf(JobState.Waiting to Stake(unknown = 1), JobState.Saved to Stake(), JobState.Refused to Stake(refused = 1))) {
+            keep = MemoryKeep()
+            val line = taken(state)
+            assertEquals("$state", stake, line.news.value.everything)
+            line.close()
+        }
     }
 
     @Test fun `it stays when another person goes into the same shop, and that one does not ask about it`() = runTest {

@@ -395,7 +395,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         val one = shop.work.getValue(id)
         val wish = wishes[id]
         return when {
-            shop.shop.shopId != now.shopId -> "an entry of another shop"
+            // What the phone heard before it left that shop stays true with its time, also when there was no room to write it down.
+            shop.shop.shopId != now.shopId -> if (past && now.mine.find { it.id == id }?.shopId == shop.shop.shopId) null else "an entry of another shop"
             !past && shop.over && now.link != Link.Open -> "a shop that is over"
             one.job.state == JobState.Checking && (told[id] ?: 0) >= one.job.stateVersion -> "the machine still checks it, and the phone had heard so"
             !one.right -> "other words are in the book"
