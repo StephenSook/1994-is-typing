@@ -121,6 +121,18 @@ pub(crate) fn is_sha(s: &str) -> bool {
     s.len() == 64 && is_hex(s)
 }
 
+/// The name of a file or of a folder as DOS writes it, in capitals. One name only, never a path, and no device of DOS, also not with an ending.
+pub(crate) fn is_dos_name(s: &str) -> bool {
+    let part = |s: &str, most: usize| {
+        (1..=most).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b"_$~!#%&@^{}()'-".contains(&b))
+    };
+    let (name, end) = s.split_once('.').map_or((s, None), |(name, end)| (name, Some(end)));
+    let numbered = |n: &str| matches!(n.as_bytes(), [b'1'..=b'9']);
+    let device = matches!(name, "CON" | "PRN" | "AUX" | "NUL" | "CLOCK$")
+        || ["COM", "LPT"].iter().any(|d| name.strip_prefix(d).is_some_and(numbered));
+    part(name, 8) && end.is_none_or(|e| part(e, 3)) && !device
+}
+
 pub(crate) fn is_hex(s: &str) -> bool {
     s.len().is_multiple_of(2) && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }

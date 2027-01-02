@@ -1,4 +1,4 @@
-use crate::{Checked, Job, Rows, Rules, Vals, is_address, is_name, named_fit};
+use crate::{Checked, Job, Rows, Rules, Vals, is_address, is_dos_name, is_name, named_fit};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -641,6 +641,8 @@ pub struct ProgramManifest {
     pub typing: TypingWay,
     pub fixed_files: BTreeMap<String, String>,
     pub book_files: Vec<String>,
+    /// The folders that the program makes by itself, one level deep. The machine refuses every other one.
+    pub book_folders: Vec<String>,
     pub tables: Vec<BookTable>,
     pub original_sha: String,
     pub clean_book_sha: String,
@@ -660,6 +662,13 @@ impl Checked for ProgramManifest {
             .need(is_address(&self.source, &["http://", "https://"]), "the source is an address that begins with http:// or https://")
             .need(self.fixed_files.keys().all(|k| is_name(k)), "the name of a file has 1 to 80 letters")
             .need(!self.book_files.is_empty() && !self.tables.is_empty(), "a program needs its book files and tables")
+            .need(self.book_folders.iter().all(|f| is_dos_name(f)), "a folder has a DOS name in capitals")
+            .need(self.book_folders.iter().collect::<BTreeSet<_>>().len() == self.book_folders.len(), "the same folder twice")
+            .need(
+                // For DOS a and A are one letter in a name.
+                !self.book_files.iter().chain(self.fixed_files.keys()).any(|f| self.book_folders.contains(&f.to_ascii_uppercase())),
+                "a folder has the name of a file",
+            )
             .sha(&self.original_sha)
             .sha(&self.clean_book_sha);
         for s in self.fixed_files.values() {
