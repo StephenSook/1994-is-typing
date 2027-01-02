@@ -30,7 +30,7 @@ interface Props { shop: Shop; wish: Wish; words: Words; onEnd: (end: HandEnd) =>
 /** The same phone as on the first page, with the practice copy behind it, over a book of its own. */
 export function FormSide({ shop, wish, words: { t }, onEnd, onBroken }: Props) {
   const words = useWords();
-  const [session] = useState(() => openSession(forgetful));
+  const [session] = useState(() => { const store = forgetful(); return openSession(() => store); });
   const [store] = useState(() => openNow(atRest(false, [], 0)));
   const now = useSyncExternalStore(store.subscribe, store.get);
   const [typed] = useState(() => new Date());
