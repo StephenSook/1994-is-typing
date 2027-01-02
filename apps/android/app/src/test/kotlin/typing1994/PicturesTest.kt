@@ -69,7 +69,7 @@ class PicturesTest(private val name: String, private val phone: String, private 
         go("checking"); says(Say.Checking); keep("06-checking")
         go("saved", ""","hide":"city""""); says(Say.Saved); keep("07-saved")
         tap(R.string.receipt); keep("08-checks")
-        rule.onNodeWithText(word(R.string.hidden, "1")).performScrollTo(); keep("08-hidden")
+        rule.onNodeWithText(Words(rule.activity).t(R.string.hidden, 1)).performScrollTo(); keep("08-hidden")   // the digits of this phone, which are not the same in each Java
         tap(R.string.receipt)
         tap(R.string.buttonUndo); rule.until("the moment") { rule.onAllNodesWithTextCount(word(R.string.moment)) == 1 }; keep("09-moment"); rule.until("preview") { rule.onAllNodesWithTextCount(word(R.string.undoAsk)) == 1 }; keep("09-undo")
         tap(R.string.buttonKeep)
