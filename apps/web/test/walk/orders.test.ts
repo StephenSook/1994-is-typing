@@ -1,9 +1,9 @@
 // Random orders with a judge of its own, written by a reviewer from docs/plan/CONTRACT.md, rules 1 to 18, and not from our code. So it finds what the judge of walk.test.ts has wrong too.
-// SEED and ORDERS choose which ones, and SHOW=1 tells about each fault.
+// It begins where a page that took a look at an entry for a yes went wrong four times. SEED and ORDERS choose which ones, and SHOW=1 tells about each fault.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { unuse, use, world, type Wild } from './world';
 beforeEach(use); afterEach(unuse);
-const from = Number(process.env.SEED ?? 1), many = Number(process.env.ORDERS ?? 60);
+const from = Number(process.env.SEED ?? 5245), many = Number(process.env.ORDERS ?? 80);
 const S = 1000;
 const dice = (s: number) => () => { s = (s * 1664525 + 1013904223) >>> 0; let x = s; x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d) >>> 0; x ^= x >>> 12; return (x >>> 0) / 4294967296; };
 const total = { checks: 0, plain: 0, nulls: 0, oldAfterNull: 0, yes: 0, lost: 0, again: 0, race: 0 };
