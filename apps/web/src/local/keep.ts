@@ -13,9 +13,10 @@ export interface Question { id: string; n: number; entry?: string; from: string;
 export interface Shop { shopId: string; deviceId: string }
 
 /** full = the browser has no room. closed = it lets us keep nothing. moved = another page changed the book. gone = another page threw it
- *  away, and there may be a new one. open_elsewhere = another tab has it open. */
+ *  away, and there may be a new one. lost = the browser closed the database for good, as it does when somebody deletes the data of this site.
+ *  open_elsewhere = another tab has it open. */
 export class KeepError extends Error {
-  constructor(readonly why: 'full' | 'closed' | 'moved' | 'gone' | 'open_elsewhere') { super(`the browser did not keep it: ${why}`); }
+  constructor(readonly why: 'full' | 'closed' | 'moved' | 'gone' | 'lost' | 'open_elsewhere') { super(`the browser did not keep it: ${why}`); }
 }
 const wrong = (error: DOMException | Error | null) => (error instanceof KeepError ? error : new KeepError(error?.name === 'QuotaExceededError' ? 'full' : 'closed'));
 
@@ -43,7 +44,9 @@ export async function openKeep(name = '1994:practice') {
     ask.onblocked = () => fail(new KeepError('closed'));
     ask.onsuccess = () => done(ask.result);
   });
-  db.onversionchange = () => db.close();
+  let onLost: () => void = () => undefined;
+  db.onversionchange = () => { db.close(); onLost(); };
+  db.onclose = () => { onLost(); };
 
   /** Done means the browser has finished the whole transaction, not only taken the question. */
   const within = <T = undefined>(mode: IDBTransactionMode, work: (store: (name: 'shop' | 'book' | 'line') => IDBObjectStore, give: (result: T) => void, stop: (error: Error) => void) => void) =>
@@ -53,7 +56,11 @@ export async function openKeep(name = '1994:practice') {
       let stopped: Error | undefined;
       try {
         tx = db.transaction(['shop', 'book', 'line'], mode, { durability: 'strict' });
-      } catch (error) { return fail(wrong(error as DOMException)); }
+      } catch (error) {
+        // Of a closed database, or of one without its parts, nothing can be read again.
+        const { name: why } = error as DOMException;
+        return fail(why === 'InvalidStateError' || why === 'NotFoundError' ? new KeepError('lost') : wrong(error as DOMException));
+      }
       tx.oncomplete = () => done(result);
       tx.onabort = () => fail(wrong(stopped ?? tx.error));
       const stop = (error: Error) => { stopped ??= error; try { tx.abort(); } catch { /* it has ended by itself */ } };
@@ -85,6 +92,8 @@ export async function openKeep(name = '1994:practice') {
       own = shop.shopId;
       return shop;
     },
+    /** The browser closes the database under this page. Not when the page closes it. */
+    lost: (hears: () => void) => { onLost = hears; },
     /** Fails when the book is gone. */
     here: () => inBook('readonly', () => undefined),
     load: () => inBook<{ head?: Head; line: Entry[]; questions: Question[] }>('readonly', (store, give) => {

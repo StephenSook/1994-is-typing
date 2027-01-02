@@ -67,7 +67,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   try {
     if (newBook) { await clear(); session.empty(); session.keepSetting(BOOK, crypto.randomUUID()); now.set({ mine: [] }); }
     practice = await open({
-      onGone() { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
+      onGone(why) { stopLooking(); now.set(NOTHING); onGone?.(Object.assign(Error('The practice book is gone'), { why })); },
       onEvent(event) {
         const page = receive(now.get().page ?? { ...initial(event.shopId), local: (job) => fits(job, { ...told(now.get()), mode: 'practice' }) }, event, performance.now());
         if (practice) onTheList(practice);

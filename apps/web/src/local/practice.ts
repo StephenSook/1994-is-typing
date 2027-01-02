@@ -25,7 +25,7 @@ export interface Parts { keep: Keep; checker: Checker; computers: Computers; pro
 export interface Options {
   onEvent(event: LiveEvent): void;
   /** Another tab threw the book away. Nothing that this one said is true any more, and it has ended. */
-  onGone?(): void;
+  onGone?(why: 'open_elsewhere' | 'closed'): void;
   /** Milliseconds between two letters. 0 is as fast as the program takes them. */
   pace?: number;
   /** Milliseconds that the old computer stays off after a cut, so a person sees that it is off. */
@@ -473,7 +473,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     for (const e of kept.line) {
       const mine = line.find((x) => x.view.id === e.view.id)?.view;
       // The page has already heard of a higher number, and would not believe a lower one.
-      if (mine && mine.state !== e.view.state && mine.stateVersion >= e.view.stateVersion) e.view = { ...e.view, stateVersion: mine.stateVersion + 1 };
+      if (mine && (mine.state !== e.view.state || mine.reason !== e.view.reason) && mine.stateVersion >= e.view.stateVersion) e.view = { ...e.view, stateVersion: mine.stateVersion + 1 };
     }
     // What this browser had no room for is only known here. There the entry still looks as if it is being typed.
     const asking = (e: Entry) => e.view.state !== 'saved' && [...unwritten].some((q) => q.entry === e.view.id);
@@ -486,8 +486,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   const moved = (error: unknown) => error instanceof KeepError && error.why === 'moved';
   /** True when the book was thrown away. Then this page has nothing more to say about it. */
   const gone = (error: unknown) => {
-    if (!(error instanceof KeepError) || error.why !== 'gone') return false;
-    if (!ended) { close(); onGone?.(); }
+    if (!(error instanceof KeepError) || (error.why !== 'gone' && error.why !== 'lost')) return false;
+    if (!ended) { close(); onGone?.(error.why === 'gone' ? 'open_elsewhere' : 'closed'); }
     return true;
   };
 
@@ -597,10 +597,12 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       const was = e.view.id === question.entry;
       if (isSaved(e) || (!found && !was)) continue;
       const doubt = (e.doubt ? after : fresh).some((row) => canBe(e, row));
-      if (!was && !doubt) continue;
+      // "The same words are in the book" was said about the book before.
+      const old = e.view.reason === 'same_words';
+      if (!was && !doubt && !old) continue;
       const then: Entry = { ...e, tries: 0, doubt, number: doubt ? e.number : undefined, view: { ...e.view } };
       const more = questions.some((q) => q !== question && q.entry === e.view.id);
-      step(then, more ? { state: 'unsure', reason: 'somebody_else' } : doubt ? { state: 'unsure', reason: 'may_be_there' } : { state: 'waiting' });
+      step(then, more ? { state: 'unsure', reason: 'somebody_else' } : doubt || !was ? { state: 'unsure', reason: 'may_be_there' } : { state: 'waiting' });
       answered.set(e, then);
     }
     // So is an entry that this browser could not write down. The phone still has it, and sends it again one day.
@@ -679,6 +681,9 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     return true;
   }
 
+  const check = () => (ended ? Promise.resolve() : keep.here()).catch((error: unknown) => { if (!gone(error)) console.warn(error); });
+  keep.lost(() => { void check(); });
+
   const close = () => {
     ended = true;
     computers.end();
@@ -694,7 +699,9 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     const old = line.find((e) => e.view.id === id);
     if (!old) return undefined;
     if (old.job.kind !== 'add' || JSON.stringify(old.job.values) !== JSON.stringify(values)) throw new Error('Job number reused with a different body');
-    const canBeThere = old.doubt && checker.rows(head.files).some((row) => (looked ? isSame : canBe)(old, row));
+    // The record of another customer with the same words, who is saved, is not this one.
+    const ofAnother = (row: BookRow) => line.some((e) => e !== old && isSaved(e) && !lost().has(e.view.id) && (e.row?.key ?? e.view.receipt?.changedRowKey) === row.key);
+    const canBeThere = old.doubt && checker.rows(head.files).some((row) => (looked ? isSame(old, row) && !ofAnother(row) : canBe(old, row)));
     const waits = !questions.some((q) => q.entry === id) && ['set_aside', 'conflict', 'unsure'].includes(old.view.state);
     // The same question comes again, so the page has to say why.
     if (waits && canBeThere && looked) step(old, { state: 'unsure', reason: 'same_words' });
@@ -751,7 +758,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       return q && { number: q.id, id: q.entry, values: job?.kind === 'add' ? job.values : undefined, files: q.files, usable: isUsable(q) };
     },
     meddle: (id, hand) => { hands.set(id, hand); },
-    check: () => (ended ? Promise.resolve() : keep.here()).catch((error: unknown) => { if (!gone(error)) console.warn(error); }),
+    check,
     stored: () => new Set(line.filter((e) => isSaved(e) && !lost().has(e.view.id)).map((e) => e.view.id)),
     lost,
     records: () => checker.rows(head.files).map((r) => ({ key: r.key, values: valuesOf(r) })),

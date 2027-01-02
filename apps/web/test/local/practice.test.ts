@@ -26,7 +26,7 @@ async function tab(name: string, { typing, change = (keep) => keep }: { typing?:
   const keep = change(await openKeep(name));
   let page = initial('');
   const left = gate();
-  const gone = vi.fn(left.open);
+  const gone = vi.fn((_why: string) => left.open());
   const job = (id: string): JobInSnapshot | undefined => page.jobs.get(id);
   const state = (id: string) => job(id)?.state;
   const { ends, heard } = waits(state);
@@ -179,6 +179,25 @@ it('a browser that fills up before the first letter says so, and the next entry 
   later.practice.close();
 });
 
+it.each(['by itself', 'look', 'save'] as const)('somebody deletes the data of this site under an open page: nothing is Saved any more (%s)', async (how) => {
+  const name = database();
+  // A browser can also close the database without a word to this page.
+  const { practice, ends, gone, left } = await tab(name, { change: (keep) => (how === 'by itself' ? keep : { ...keep, lost: () => undefined }) });
+  await practice.save(values('ANA'), ONE);
+  await ends(ONE, 'saved');
+  await new Promise((done, fail) => { const ask = indexedDB.deleteDatabase(name); ask.onsuccess = done; ask.onerror = fail; ask.onblocked = fail; });
+  if (how === 'look') await practice.check();
+  if (how === 'save') await expect(practice.save(values('BEA'), TWO)).rejects.toMatchObject({ why: 'open_elsewhere' });
+  await left;
+  expect(gone.mock.calls).toEqual([['closed']]);
+});
+it('a page that closes by itself does not say that its book is gone', async () => {
+  const { practice, gone } = await tab(database());
+  practice.close();
+  await practice.check();
+  expect(gone).not.toHaveBeenCalled();
+});
+
 /** Another tab throws the book away and begins a new one. */
 const newBook = async (name: string) => { const keep = await openKeep(name); await keep.clear(); keep.close(); return tab(name); };
 it.each(['look', 'save', 'typing'] as const)('a tab whose book was thrown away finds that out, and writes nothing into the next book: %s', async (how) => {
@@ -195,7 +214,7 @@ it.each(['look', 'save', 'typing'] as const)('a tab whose book was thrown away f
   if (how === 'save') await expect(old.practice.save(values('BEA'), TWO)).rejects.toMatchObject({ why: 'open_elsewhere' });
   slow.open();
   await old.left;
-  expect(old.gone).toHaveBeenCalledOnce();
+  expect(old.gone.mock.calls).toEqual([['open_elsewhere']]);
   expect(await kept(name)).toEqual({ head: undefined, line: [], questions: [] });
   await next.practice.check();
   expect(next.gone).not.toHaveBeenCalled();

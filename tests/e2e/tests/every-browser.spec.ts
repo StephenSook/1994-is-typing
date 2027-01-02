@@ -131,6 +131,30 @@ test('a second tab leaves the practice book alone, and a tab whose book is gone 
   await expect(page.getByText('Saved in this browser')).toHaveCount(0);
 });
 
+test('somebody deletes the data of this site under an open page: nothing says Saved any more, and a new copy can begin', async ({ page, shop, context, browserName }) => {
+  test.setTimeout(90000);
+  await page.goto(NO_ADDRESS);
+  await shop.button(/^Start practice/).click();
+  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  await page.keyboard.press('Shift');
+  if (browserName === 'chromium') {
+    // The button of the browser itself: it closes the database and asks nobody.
+    const tools = await context.newCDPSession(page);
+    await tools.send('Storage.clearDataForOrigin', { origin: new URL(page.url()).origin, storageTypes: 'all' });
+  } else {
+    await page.evaluate(() => new Promise<void>((done, fail) => {
+      const ask = indexedDB.deleteDatabase('1994:practice');
+      ask.onsuccess = () => { done(); };
+      ask.onerror = ask.onblocked = () => { fail(Error('not deleted')); };
+    }));
+  }
+  await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  await expect(page.locator('.offer')).toContainText('This browser does not let us keep anything.');
+  await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+  await shop.button('Try again').click();
+  await expect(page.locator('.offer')).toHaveCount(0, { timeout: 40000 });
+});
+
 test('an undo waits for its preview, and the keyboard alone is enough', async ({ page, shop }) => {
   await shop.afterExample();
   await shop.person();
