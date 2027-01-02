@@ -92,7 +92,7 @@ export interface Questions {
   title: [{ frame: Frame; table: string; first: At; covered: At[] }, Seen['title'] | null];
   build: [{ seen: Seen; before: string; afters: string[] }, { map: FormMap; form: Form; problems: string[] }];
   read_box: [{ frame: Frame; table: string; rule: BoxRule }, string | null];
-  proof: [{ map: FormMap; before: string; after: string; asked: Vals; run: Run; again: [run: Run, empty: Frame, folder: string] | null; /** the folder after one more record, when the new start began on it */ later?: string }, Proof];
+  proof: [{ map: FormMap; before: string; after: string; asked: Vals; run: Run; again: [run: Run, empty: Frame, folder: string] | null; /** the folder after one more record and what was typed for it, when the new start began on it */ later?: [folder: string, values: Vals] }, Proof];
   strayed: [{ first: Hashes; now: Hashes; visits: Hashes[] }, string[]];
   understood: [{ folder: string; file: string; known: string[] }, Understood];
   publish: [{ tries: Try[]; earlier: Vals[] }, Verdict];

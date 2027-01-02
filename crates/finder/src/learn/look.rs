@@ -126,7 +126,7 @@ impl Frame {
     }
 
     /// The run of cells with one colour around a place.
-    fn run(&self, row: usize, col: usize) -> At {
+    pub(super) fn run(&self, row: usize, col: usize) -> At {
         let here = self.colour(row, col);
         let start = (0..=col).rev().take_while(|&c| self.colour(row, c) == here).last().unwrap_or(col);
         let end = (col..COLS).take_while(|&c| self.colour(row, c) == here).last().unwrap_or(col);

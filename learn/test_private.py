@@ -458,7 +458,7 @@ class Proof(unittest.TestCase):
     def test_the_proof_gets_the_run_and_the_files(self):
         asked, k = self.ask(dict(after="x", stop=None, run="run"))
         self.assertEqual(asked[5], dict(map={}, before="", after="x", asked=dict(price="5"), run="run", again=["again", "empty", "end"], later=None))
-        self.assertEqual([a["later"] for a in asked], ["x", *[None] * 9], "one record is looked up with another one behind it")
+        self.assertEqual([a["later"] for a in asked], [["x", {"price": "16"}], *[None] * 9], "one record is looked up with another one behind it, and that one goes along with its own values")
         self.assertEqual(k.verdict["tries"][5], dict(part="unseen", values=dict(price="5"), map=k.shas["map"], state="notSaved", openedAgain=False, lookedUp=False, older=False, readBack={}))
         self.assertEqual(k.verdict["earlier"], [dict(price="1005")], "what any copy typed before, the walks too")
 
@@ -998,7 +998,7 @@ class Ready(unittest.TestCase):
             m = cloud.Machine(types.SimpleNamespace(s=types.SimpleNamespace(lines=[], number=437, conf={}, table="cp437", byte=ord), private=None, brain=brain), "", "")
             m.look()
             with contextlib.suppress(cloud.Stuck):
-                m.key(dict(text="AY"), dict(boxes=[dict(key="name", at=[9, 16, 20])]), {})
+                m.key(dict(text="AY"), dict(boxes=[dict(key="name", at=[9, 16, 20])]))
             self.assertEqual(p.letters(), sent, lit)
 
     def test_a_text_of_the_shop_goes_in_only_in_memory_and_the_result_says_so(self):
@@ -1011,7 +1011,7 @@ class Ready(unittest.TestCase):
         m, sent = cloud.Machine.__new__(cloud.Machine), []
         m.k, m.run, m.f = types.SimpleNamespace(s=types.SimpleNamespace(byte=ord)), [], dict(whole="search")
         m.hands = lambda do, seen=None, **more: sent.append((do, seen)) or dict(moved=True)
-        self.assertFalse(m.key(dict(key="F2"), {}, {}))
+        self.assertFalse(m.key(dict(key="F2"), {}))
         self.assertEqual((sent, m.run), ([("key", "search")], []), "one try, and only on the screen that the driver saw")
 
     def test_a_moved_screen_and_a_key_that_nobody_took_are_two_things(self):
@@ -1019,7 +1019,32 @@ class Ready(unittest.TestCase):
         m = cloud.Machine.__new__(cloud.Machine)
         m.k, m.run, m.f, m.hands = None, [], dict(whole="x"), lambda *_, **__: dict(moved=False, taken=False)
         with self.assertRaisesRegex(cloud.Stuck, "did not take the key"):
-            m.key(dict(key="F2"), {}, {})
+            m.key(dict(key="F2"), {})
+
+    def test_a_letter_belongs_to_a_box_only_when_the_driver_says_so(self):
+        """Red before: the hand looked for a box with the same value. So the 7 of a menu counted as typed for the box `code`."""
+        m, steps = cloud.Machine.__new__(cloud.Machine), []
+        todo = [dict(do=dict(key=dict(text="7"), box=None)), dict(do=dict(key=dict(text="7"), box="crew")), dict(do=dict(end="over"))]
+        m.k, m.run, m.out, m.f = types.SimpleNamespace(s=types.SimpleNamespace(byte=ord, table=None), brain=lambda *_, **__: dict(here=None)), steps, None, dict(rows=25, cells="", colours="", cursor=[0, 0], whole="x")
+        m.look, m.hands = lambda: m.f, type("H", (), dict(__call__=lambda *_, **__: dict(taken=True), close=lambda _: None))()
+        k = types.SimpleNamespace(private=types.SimpleNamespace(say=lambda *_: None), s=types.SimpleNamespace(home=""))
+        typist = types.SimpleNamespace(ready="ready", ask=lambda _: todo.pop(0))
+        with unittest.mock.patch.multiple(cloud, Typist=lambda *_: typist, Machine=lambda *_: m):
+            cloud.record(k, dict(boxes=[dict(key="code", column="CODE", at=[1, 1, 9])], keyColumn="CODE"), "", dict(code="7", crew="7"), pathlib.Path("x"))
+        self.assertEqual([s["from"] for s in steps], [None, "crew"])
+
+    def test_the_names_in_braces_are_those_of_the_contract(self):
+        """Red before: a name with a large letter, or with two signs beside each other, was typed with its braces into the program."""
+        for name in ("codigo_2", "someName", "name__2", "start-1"):
+            self.assertEqual(one.real_text(f"{{{name}}}", {name: "x"}), "x")
+            self.assertTrue(out.only_a_key(f"={{{name}}}"), name)
+        for text in ("{codigo-2}", "{2nd}", "{Name}", "{a b}", "{name", "{start-0}", "{" + "a" * 81 + "}"):
+            with self.assertRaises(one.Stuck, msg=text):
+                one.real_text(text, {text.strip("{}"): "x"})
+            self.assertFalse(out.only_a_key(f"={text}"), text)
+        with self.assertRaises(ask.BadAnswer):
+            one.placeholders("show", ["Enter", "@codigo-2"], {})
+        self.assertEqual([one.real_text(t, {}) for t in ("{", "12")], ["{", "12"])
 
     def test_every_letter_of_a_text_needs_its_box(self):
         """Red before: the first letter opened a menu, and the rest of the text went in there as commands."""
@@ -1036,7 +1061,7 @@ class Ready(unittest.TestCase):
             k = types.SimpleNamespace(s=types.SimpleNamespace(lines=[], number=437, conf={}, table="cp437", byte=ord), private=None, brain=brain)
             m = cloud.Machine(k, "", "")
             m.look()
-            return p, lambda: m.key(dict(text="Anna"), dict(boxes=[dict(key="name", at=box)]), dict(name="Anna"))
+            return p, lambda: m.key(dict(text="Anna"), dict(boxes=[dict(key="name", at=box)]), "name")
 
         p, act = typing(lambda p, key: p.write(key))
         self.assertEqual((act(), p.letters()), (True, "Anna"))

@@ -31,7 +31,9 @@ TESTED = {
     "screenPrint": "a hash of the fixed words of the form. The learner made sure before that no private text stands among them",
     "provenLetters": "letters that every box takes, in the order of their table",
 }
-KEY = re.compile(r"=?(.|\{[a-z0-9]+(-[a-z0-9]+)*\})", re.S)  # one letter that the menu shows, or the name of a text like {start-1}
+# What can stand in braces in a row of keys: the name of a box as the contract writes it, or the name of a text that a person gives.
+NAME = r"\{([a-z][A-Za-z0-9_]{0,79}|(?:start|menu|show)-[1-9][0-9]*)\}"
+KEY = re.compile(rf"=?(.|{NAME})", re.S)  # one letter that the menu shows, or such a name
 # A key of our data is the name of a field when it stands in our own code. Every other key came from a screen or from a file.
 OWN = {w for p in pathlib.Path(__file__).resolve().parent.glob("*.py") if not p.name.startswith("test_") for w in re.findall(r"[a-z][A-Za-z]*", p.read_text("utf8"))}
 

@@ -456,7 +456,7 @@ export class Learner {
   }
 
   /** The one proof, with the files after the save and the files as they are after the new start. */
-  private async prove(map: FormMap, after: string, asked: Vals, made: Outcome<'record'>, again?: Outcome<'reopen'>, later?: string) {
+  private async prove(map: FormMap, after: string, asked: Vals, made: Outcome<'record'>, again?: Outcome<'reopen'>, later?: [files: string, values: Vals]) {
     const end = again?.got && this.keep(again.files);
     const said = await this.judge.ask('proof', { map, before: 'book', after, asked, run: made.run!, again: end ? [again.run!, this.opened, end] : null, later });
     if (end) this.judge.forget(end);
@@ -476,7 +476,7 @@ export class Learner {
       const more = made.stop || !next ? undefined : await this.run({ op: 'record', plan: this.mapPlan(map), values: next, explore: false }, work, made.files);
       const again = made.stop || more?.stop ? undefined : await this.reopen(map, values, (more ?? made).files, work);
       const later = more && this.keep(more.files);
-      const said = await this.prove(map, name, values, made, again, later);
+      const said = await this.prove(map, name, values, made, again, later ? [later, next!] : undefined);
       for (const folder of [name, later]) if (folder) this.judge.forget(folder);
       const { state, openedAgain, lookedUp, older, readBack } = said;
       const got: Try = { part, values, map: sha, state, openedAgain, lookedUp, older, readBack };

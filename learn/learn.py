@@ -782,7 +782,7 @@ class Learner:
 
     def proof(self, m, values, made, again=None, later=None):
         """The one proof, from raw things: the files before and after, every screen with the key that went in on it, and where each letter
-        came from. `later`: the files after one more record, when the new start began on those."""
+        came from. `later`: the files after one more record and its values, when the new start began on those."""
         seen = [again["run"], self.form_opened, again["files"]] if again and again["run"] else None
         return self.brain_new("proof", map=m, before=self.s.home, after=made["after"], asked=values, run=made["run"], again=seen, later=later)
 
@@ -811,7 +811,7 @@ class Learner:
                 more = next and type_record(self.setup(folder=str(made["after"])), m, next, self.new(part + "-next"), check=True)
                 if not (more and more["stop"]):
                     again = self.look_at((more or made)["after"], m, values, self.new(part + "-again"))
-            said = self.proof(m, values, made, again, str(more["after"]) if more and again else None) if made["after"] else dict(state="notSaved", openedAgain=False, lookedUp=False, older=False, readBack={})
+            said = self.proof(m, values, made, again, [str(more["after"]), next] if more and again else None) if made["after"] else dict(state="notSaved", openedAgain=False, lookedUp=False, older=False, readBack={})
             return dict(part=part, values=values, map=sha, **{k: said[k] for k in TRY},
                         why=made["stop"] or more and more["stop"] or again and again["stop"] or said.get("why") or (None if said["lookedUp"] else "nothing that names it was typed"), said=said, made=made)
 

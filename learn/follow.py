@@ -62,7 +62,7 @@ class Typist(Copy):
         return name in ("startKeys", "pathKeys") and not own or name == "endKeys" and said
 
     def play(self, name, between=None):
-        self.step = dict(endKeys="the save", leaveKeys="the leaving after the save").get(name)
+        self.step = dict(endKeys="the save", leaveKeys="the leaving after the save").get(name, self.step)
         for n, step in enumerate(self.map["openRow"]["keys"] if name == "openRow" else self.map[name]):
             self.ask_nothing()
             if name in ("startKeys", "pathKeys", "openRow"):
@@ -246,7 +246,7 @@ def type_record(setup, map, values, out, check=False, loose=False):
 def asks_for(steps):
     """The boxes whose values a way to a record needs: ={last_name}."""
     named = [BOX.fullmatch(s["press"].get("text", "")) for s in steps]
-    return [n[1] for n in named if n and not re.fullmatch(r"(start|menu|show)-\d+", n[1])]
+    return [n[1] for n in named if n and "-" not in n[1]]  # a text of a person has a name like show-3
 
 
 def open_again(setup, map, values, out, form):
@@ -260,7 +260,7 @@ def open_again(setup, map, values, out, form):
     named = asks_for(map["openRow"]["keys"])
     try:
         with Typist(setup, out, map) as c:
-            c.values, c.saves = {k: values.get(k, "") for k in named}, False
+            c.values, c.saves, c.step = {k: values.get(k, "") for k in named}, False, "a look at a saved record"
 
             def type_key():
                 here = c.cursor_box()

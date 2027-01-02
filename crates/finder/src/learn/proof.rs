@@ -37,8 +37,8 @@ pub struct Raw<'a> {
     pub run: &'a Run,
     /// The run after a new start, the form as it stands without a record, and the files as they were when this run was over.
     pub again: Option<(&'a Run, &'a Frame, &'a Files)>,
-    /// The files after one more record was saved behind this one, when the new start began on those.
-    pub later: Option<&'a Files>,
+    /// The files after one more record was saved behind this one, and what was typed for that record, when the new start began on those.
+    pub later: Option<(&'a Files, &'a Vals)>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -47,9 +47,9 @@ pub struct Proof {
     #[serde(flatten)]
     pub said: Said,
     pub opened_again: bool,
-    /// A value that names the record went in, letter by letter, before the program showed it.
+    /// A value that names the record went in, letter by letter, up to the key that first brought the whole record onto the screen.
     pub looked_up: bool,
-    /// Another record was saved after this one, and the program still showed this one.
+    /// Another record was saved after this one, with another key and another value in a box that the program showed again by itself.
     pub older: bool,
     /// The values that only the program itself can have shown again, by their boxes.
     pub read_back: Vals,
@@ -66,7 +66,7 @@ pub fn prove(raw: &Raw) -> Proof {
         // With one more record behind it, the checker saw our row before that save. Here the same row still has to stand in both files.
         match raw.later {
             None => said = check(now),
-            Some(later) if [later, now].into_iter().all(|files| saved::one_more(raw.map, raw.after, files)) => {}
+            Some((later, next)) if saved::second(raw.map, raw.after, [later, now], raw.asked, next) => {}
             Some(_) => {
                 said = Said {
                     state: State::NotSaved,
@@ -82,20 +82,17 @@ pub fn prove(raw: &Raw) -> Proof {
     }
     let good = said.state != State::NotSaved;
     let looked_up = good && raw.again.is_some_and(|(run, _, _)| looked_up(raw.map, raw.asked, run));
-    Proof {
-        opened_again: good,
-        looked_up,
-        older: good && raw.later.is_some(),
-        said,
-        read_back: seen.and_then(Result::ok).filter(|_| good).map(|s| s.1).unwrap_or_default(),
-    }
+    let read_back = seen.and_then(Result::ok).filter(|_| good).map(|s| s.1).unwrap_or_default();
+    let other = |next: &Vals| read_back.iter().any(|(key, value)| bare(next.get(key).map_or("", String::as_str)) != bare(value));
+    Proof { opened_again: good, looked_up, older: good && raw.later.is_some_and(|(_, next)| other(next)), said, read_back }
 }
 
-fn bare(text: &str) -> String {
+pub(super) fn bare(text: &str) -> String {
     text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_uppercase).collect()
 }
 
-/// Did the whole value of a box that names the record go in? That is the box of the key, or one that the way to a record asks for.
+/// Did the whole value of a box that names the record go in, no later than with the key that first brought the whole record onto the
+/// screen? That is the box of the key, or one that the way to a record asks for. What goes in after that looked nothing up.
 fn looked_up(map: &FormMap, asked: &Vals, run: &Run) -> bool {
     let way = &map.open_row;
     let named = |b: &&BoxRule| {
@@ -103,7 +100,10 @@ fn looked_up(map: &FormMap, asked: &Vals, run: &Run) -> bool {
         let asks = way.keys.iter().any(|s| matches!(&s.press, contract::Key::Text(text) if *text == place));
         b.column == map.key_column || way.column.as_ref() == Some(&b.column) || asks
     };
-    let typed = |b: &BoxRule| bare(&run.steps.iter().filter(|s| s.from.as_deref() == Some(&b.key)).filter_map(letter).collect::<String>());
+    let Some(table) = text::Table::by_name(&map.text.storage.table) else { return false };
+    let came = run.steps.iter().position(|s| shown(&s.on, &table, map, asked).is_some()).unwrap_or(run.steps.len());
+    let typed =
+        |b: &BoxRule| bare(&run.steps[..came].iter().filter(|s| s.from.as_deref() == Some(&b.key)).filter_map(letter).collect::<String>());
     map.boxes.iter().filter(named).any(|b| !bare(&asked[&b.key]).is_empty() && typed(b).contains(&bare(&asked[&b.key])))
 }
 

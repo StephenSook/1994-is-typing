@@ -119,6 +119,17 @@ fn every_label_gives_a_key_that_the_contract_takes() {
     assert_eq!(keys, ["r_g", "data_de_nascimento", "box_2_endereco", "cep_uf", "box_5", &"a".repeat(80)]);
 }
 
+/// Red before: two boxes got one key, and the contract takes each key once.
+#[test]
+fn no_two_boxes_get_one_key() {
+    let long = "A".repeat(90);
+    let labels = ["2", "Box 2", "Code 2", "Code", "Code", &long, &long, "Box 2"];
+    let boxes: Vec<_> = labels.iter().zip(5..).map(|(l, row)| (Some((*l).to_owned()), (row, 22, 5))).collect();
+    let keys: Vec<String> = name(&boxes).into_iter().map(|n| n.key).collect();
+    let cut = "a".repeat(78) + "_2";
+    assert_eq!(keys, ["box_2", "box_2_2", "code_2", "code", "code_2_2", &"a".repeat(80), &cut, "box_2_2_2"]);
+}
+
 fn tries() -> Vec<Try> {
     let one = |part, n: usize| Try {
         part,

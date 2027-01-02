@@ -72,7 +72,8 @@ fn unknown(why: &str) -> Result<(), No> {
 }
 
 /// The one gate before a key or a text. `text` must come with every typed letter, or the letter stays out. With a key it says that the
-/// cursor is in this box, and that needs the same proof. `given`: a person gave this key for the way to the form, or as an answer.
+/// cursor is in this box, and that needs the same proof. `given`: a person gave this key for the way to the form, or as an answer. It is for
+/// the screen that the person expected, so an open question stops it like every other key, also when the same letter would answer it.
 pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &Form, text: Option<&Text>, given: bool) -> Result<(), No> {
     let seen = text
         .iter()
@@ -84,9 +85,14 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
     if text.is_some_and(|t| t.at.0 >= frame.rows || t.at.2 == 0 || t.at.1 + t.at.2 > COLS) {
         return unknown("this place is not on the screen");
     }
+    let asked = || {
+        let before = around.before.clone().or_else(|| form.way.last().cloned()); // on the way, new is what the last screen did not show
+        frame.asks(table, &Around { before, ..around.clone() }).is_some()
+    };
     if let Some(t) = text {
         match &t.typed {
             Some((before, typed)) => next_letter(before, frame, table, around, t, typed)?,
+            None if t.given && asked() => return unknown("the screen asks something here, and a text is no answer"),
             None if t.given => self::given(frame, table, t.at)?,
             None => proof(frame, table, around, form, t)?,
         }
@@ -94,7 +100,7 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
     match press {
         Press::Typed(_) if text.is_none() => unknown("nobody proved the place"),
         Press::Typed(_) => Ok(()),
-        _ if given || press.free() => Ok(()),
+        _ if given && !asked() || !given && press.free() => Ok(()),
         // Enter takes the lit line of a menu. When the program is back on a screen from before the form, that is no key of the form.
         Press::Key(name)
             if name == "Enter"
@@ -319,6 +325,10 @@ fn next_letter(before: &Frame, now: &Frame, table: &Table, around: &Around, t: &
     // Just behind the last cell the next letter can already belong to something else.
     if !inside(now, t.at) {
         return unknown("the last key led away from this place");
+    }
+    // The place has to end where it ended at the first letter. Else the program made two boxes of it, and the cursor can be in the other.
+    if now.run(r, now.cursor.1) != before.run(r, before.cursor.1) {
+        return unknown("this place does not end where it ended before its first letter");
     }
     let place = r * COLS + c..r * COLS + c + n;
     if moved.iter().any(|i| !place.contains(i) && !counts(before, now, table, *i)) {

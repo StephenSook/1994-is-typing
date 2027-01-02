@@ -447,6 +447,44 @@ class Letters(Case):
                 sent += len(p.came_on(first))
             self.assertGreater(sent, 0, "the question itself does get its answer")
 
+    def test_a_given_letter_never_answers_a_question_by_itself(self):
+        """Red before: the letter for a menu was the answer to a question that came in place of the menu, and nobody was asked. Also when a
+        person had named that letter for the question."""
+        text = "Erase all records / Proceed (Y/N)?"
+        for told in ([], [dict(question=text, answer="Y")]):
+            for who, sent in ((Nobody, []), (Anybody, ["Y"])):
+                p = Program([(9, 5, "Erase all records"), (10, 5, "Proceed (Y/N)?")], (), (10, 20), lambda p, key: None)
+                c = self.copy(p, opened=False, told=told, allowed=who())
+                self.assertEqual(c.look()["asks"]["text"], text)
+                with contextlib.suppress(one.Stuck, one.Danger):
+                    c.go(["=Y"])
+                self.assertEqual((p.keys(), len(c.s.allowed.asked)), (sent, 1))
+
+    def test_a_yes_for_the_empty_form_is_none_for_a_saved_record(self):
+        """Red before: both looks may change no file, and the step was made from that. So one yes did for both."""
+        steps = []
+
+        class Sees(Nobody):
+            def ask(self, want, keys, whole=None):
+                steps.append(want["step"])
+
+        def program():
+            return Program([(1, 0, LONG), (24, 0, "INS-insert  ESC-quit")], (), (9, 20), lambda p, key: None)
+        for act in ("opened", "again"):
+            InProcess.program = program()
+            s = setup(home=self.top.name, folder=self.top.name, menu=[], allowed=Sees())
+            self.addCleanup(s.private.close)
+            if act == "opened":
+                me = learn.Learner.__new__(learn.Learner)
+                me.s, me.private = s, Out(one.Brain)
+                me.say, me.new, me.each = lambda *_: None, lambda _: self.out(), lambda todo: [do(*more) for do, *more in todo]
+                with self.assertRaises(one.NotLearned):
+                    me.opened()
+            else:
+                map = dict(boxes=[], keyColumn="A", startKeys=[], openRow=dict(by="key", keys=[dict(press=dict(key="Insert"))]), endKeys=[], afterSaveAnswers=[], maskedCells=[])
+                self.assertIn("nobody allowed", follow.open_again(s, map, {}, self.out(), None)["stop"])
+        self.assertEqual([*dict.fromkeys(steps)], ["the way to the form", "a look at a saved record"])
+
     def test_an_answer_on_the_way_is_no_key_of_the_map(self):
         """Red before: the answer stood among the keys to the form, and a copy that played them typed it into another question."""
         first, other = "Print it (Y/N)?", "Erase it (Y/N)?"

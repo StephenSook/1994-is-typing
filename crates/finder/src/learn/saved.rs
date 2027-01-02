@@ -1,7 +1,7 @@
 //! Is the record saved? Only the real checker in `crates/check` says so. It is asked when there is one new living row and when
 //! `proof` found that the old program itself showed the record after a new start.
 
-use super::{evidence::Files, evidence::LAYOUTS, evidence::same_value, evidence::tables, look::Frame, look::border};
+use super::{evidence::Files, evidence::LAYOUTS, evidence::same_value, evidence::tables, look::Frame, look::border, proof::bare};
 use check::{Input, book_sha};
 use contract::*;
 use serde::{Deserialize, Serialize};
@@ -260,15 +260,27 @@ pub(super) fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, 
     said
 }
 
-/// Does every living row still stand there with the same bytes, and exactly one more beside them?
-pub(super) fn one_more(map: &FormMap, before: &Files, after: &Files) -> bool {
-    let rows = |files: &Files| {
-        let all = tables(files, &map.text.storage.table);
-        let mine = all.iter().find(|t| t.file == map.file)?;
-        Some(mine.live().map(|r| (r.number, r.bytes.clone())).collect::<std::collections::BTreeMap<_, _>>())
+/// Do both files hold the same one more row beside all the old ones, with what was typed for it and under another key than ours?
+pub(super) fn second(map: &FormMap, before: &Files, after: [&Files; 2], ours: &Vals, asked: &Vals) -> bool {
+    let table = |files: &Files| tables(files, &map.text.storage.table).into_iter().find(|t| t.file == map.file);
+    let [Some(old), Some(new), Some(now)] = [before, after[0], after[1]].map(table) else { return false };
+    let more = |t: &Table| -> Option<Row> {
+        let all: Vec<&Row> = t.live().collect();
+        let there = |r: &&Row| all.iter().any(|n| (n.number, &n.bytes) == (r.number, &r.bytes));
+        let mut fresh = all.iter().filter(|n| !old.live().any(|r| r.number == n.number));
+        fresh.next().filter(|_| all.len() == old.live().count() + 1 && old.live().all(|r| there(&r))).map(|r| (*r).clone())
     };
-    let (Some(old), Some(new)) = (rows(before), rows(after)) else { return false };
-    new.len() == old.len() + 1 && old.iter().all(|(n, r)| new.get(n) == Some(r))
+    let (Some(row), Some(still)) = (more(&new), more(&now)) else { return false };
+    let value = |of: &Vals, b: &BoxRule| of.get(&b.key).cloned().unwrap_or_default();
+    let kind = |b: &BoxRule| new.columns.iter().find(|c| c.name == b.column).map_or("", |c| c.kind.as_str());
+    let holds = |b: &BoxRule| {
+        let (want, stored) = (value(asked, b), row.values.get(&b.column).cloned().unwrap_or_default());
+        stored == want || same_value(kind(b), &stored, &want).is_some()
+    };
+    let key = map.boxes.iter().find(|b| b.column == map.key_column);
+    (row.number, &row.bytes) == (still.number, &still.bytes)
+        && map.boxes.iter().all(holds)
+        && key.is_some_and(|b| bare(&value(asked, b)) != bare(&value(ours, b)))
 }
 
 /// Stored bytes without the spaces that fill the column.

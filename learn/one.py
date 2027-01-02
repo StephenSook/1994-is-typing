@@ -7,6 +7,7 @@ import json, os, re, subprocess, sys, threading, time
 
 import ask
 from box import REPO, Gone, Hands
+from out import NAME
 
 sys.path.append(str(REPO / "spikes/2a"))  # `hands` stands beside this file in the container too, and it needs its own helper
 from hands import TICKS
@@ -88,7 +89,7 @@ class Brain:
         self.p.wait(10)
 
 
-BOX = re.compile(r"\{([a-z0-9]+(?:[-_][a-z0-9]+)*)\}")
+BOX = re.compile(NAME)
 
 
 def placeholders(where, steps, texts):
@@ -100,6 +101,8 @@ def placeholders(where, steps, texts):
     for n, step in enumerate(steps, 1):
         if where == "show" and step.startswith("@"):
             step = f"={{{step[1:]}}}"
+            if not BOX.fullmatch(step[1:]):
+                raise ask.BadAnswer(f"key {n} of {where} is no name of a box: small letters, digits and _, with a letter first")
         elif step == "ask" or step.startswith("="):
             if step != "ask" and len(step) != 2:
                 raise ask.BadAnswer(f"key {n} of {where} is a text and not one letter: write the word ask in its place, and the learner reads the text without a trace")
@@ -112,6 +115,8 @@ def placeholders(where, steps, texts):
 def real_text(text, texts):
     name = BOX.fullmatch(text)
     if not name:
+        if len(text) > 1 and {"{", "}"} & {*text}:
+            raise Stuck("a key of the map has braces and no name that we know in them, so nothing is typed for it")
         return text
     if not texts.get(name[1]):
         raise Stuck(f"the map needs the text {text}, and nobody gave it")
@@ -136,7 +141,7 @@ class Copy:
     had, mark, wrote = (), 0, False  # boxes begun, files changed when the last one began, and whether a file changed since then
     values = {}  # the record that this copy looks for
     moved_on = False
-    step = None  # the save, or the leaving after it. A yes counts for one step only
+    step = None  # what this copy does, when it is not the way to the form and not the form. A yes counts for one step only
     alone = None  # the form as it was last seen with nothing over it, and its boxes that held our own text there
     saves = True  # may this copy change a file? A copy that only looks ends at the first change that an empty visit does not make too
 
@@ -185,7 +190,7 @@ class Copy:
     def around(self):
         """What the gate has to know besides the screen: the form, our own values that still stand in it, the clock, what a person said."""
         ours = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
-        step = self.step or ("a look at a saved record" if not self.saves else "the form" if self.opened else "the way to the form")
+        step = self.step or ("the form" if self.opened else "the way to the form")
         return dict(before=self.form, ours=ours, moving=sorted(self.idle), since=self.since, yes=self.s.allowed.yes(), step=step,
                     under=self.alone and dict(screen=self.alone[0], ours=self.alone[1]))
 
@@ -450,7 +455,7 @@ class Copy:
 
     def on_the_way(self, next=None):
         """A question that nobody named in the row of keys. A person answered it by its words, so that answer goes in. It is no key of the map:
-        every copy reads the question again. When the next key of the person is this answer, that key does it."""
+        every copy reads the question again. When the next key of the person is this answer, that key does it, and the gate asks for its yes."""
         for _ in range(4):
             self.form = self.way[-1] if self.way and self.way[-1]["rows"] == self.f["rows"] else None  # a row of answers is what was not there before
             try:

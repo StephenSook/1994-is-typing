@@ -55,11 +55,11 @@ class Machine:
             self.run.append({"on": self.f, "press": press, "from": whose})
         return bool(got.get("taken"))
 
-    def key(self, key, map, values):
+    def key(self, key, map, whose=None):
         """Says whether all of it went in. The driver gives a whole text at once and sees no screen in between. So before every later letter
         the place of the first one must still be open, show what went in so far, and nothing else may have changed. A place ends where this
         screen shows that it ends. Nobody knows that when its edges were not seen, so only one letter goes in there. When the map says
-        another end, nothing goes in."""
+        another end, nothing goes in. `whose`: the box whose value the driver types. A key of the map and a text of the shop have none."""
         if "key" in key:
             return self.send("key", {"key": key["key"]}, name=key["key"])
         start, text, (row, col) = self.f, key["text"], self.f["cursor"]
@@ -69,7 +69,6 @@ class Machine:
             raise Stuck("a text stays out: the map and the screen do not agree where this box ends")
         if not at and len(text) > 1:
             raise Stuck("a text stays out: the edges of this place were not seen")
-        whose = next((key for key, v in values.items() if v == text), None)
         for n, ch in enumerate(text):
             if n:
                 self.open_still(at, start, text[:n], ch, hidden=not own)
@@ -134,7 +133,7 @@ def record(k, map, typist, values, out):
                 continue
             k.private.say(f"{ms:6d} ms  {action(do)}")
             if "key" in do:
-                if not m.key(do["key"], map, values):
+                if not m.key(do["key"], map, do.get("box")):
                     t.ask("missed")  # another screen stood there by then, so it did not go in
             elif do == "CheckFiles":
                 file = find(k, map, values, m, "after")

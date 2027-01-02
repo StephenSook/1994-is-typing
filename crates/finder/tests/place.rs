@@ -467,3 +467,39 @@ fn a_key_needs_a_yes_or_was_given() {
     }
     assert_eq!(press("Tab", false), Ok(()));
 }
+
+/// Red before: the first letter made two boxes of one, with the cursor in the second. The next letter went in there.
+#[test]
+fn every_letter_needs_the_ends_that_the_first_one_had() {
+    let first = form();
+    let s = seen(&[menu(0)], std::slice::from_ref(&first), 0, false);
+    let next = |f: Frame, given: bool| {
+        let t = Text { typed: Some((first.clone(), "S".into())), given, ..text(NAME) };
+        gate(&f, &table(), &Press::Typed('a'), &Around::default(), &s, Some(&t))
+    };
+    let mut one = cursor(form(), 10, 53);
+    one.cells[10 * 80 + 52] = b'S';
+    let mut two = cursor(one.clone(), 10, 60);
+    two.colours[10 * 80 + 59] = PLAIN;
+    let mut gone = one.clone();
+    gone.colours[10 * 80 + 52..10 * 80 + 72].fill(PLAIN);
+    for given in [false, true] {
+        assert_eq!(next(one.clone(), given), Ok(()), "the control");
+        assert!(unknown(next(two.clone(), given)) && unknown(next(gone.clone(), given)), "{given}");
+    }
+}
+
+/// Red before: a letter that a person gave for a menu went into a question that nobody expected there, and nobody was asked.
+#[test]
+fn a_given_key_answers_no_open_question() {
+    let menu = menu(0);
+    let asks = cursor(screen(&[(9, 5, "Erase all records"), (10, 5, "Proceed (Y/N)?")]), 10, 20);
+    let way = seen(std::slice::from_ref(&menu), &[], 0, false);
+    let go = |f: &Frame, press: Press, t: Option<&Text>| may(f, &table(), &press, &Around::default(), &way, t, true);
+    for press in [Press::Command('Y'), Press::Key("Enter".into()), Press::Key("Down".into())] {
+        assert_eq!(go(&menu, press.clone(), None), Ok(()), "the control");
+        assert!(matches!(go(&asks, press.clone(), None), Err(No::Allow(_))), "{press:?}");
+    }
+    let place = Text { given: true, ..text((10, 20, 8)) };
+    assert!(unknown(go(&asks, Press::Typed('Y'), Some(&place))));
+}

@@ -404,7 +404,9 @@ fn a_new_start_that_undoes_the_save_is_no_record() {
 fn a_record_counts_as_looked_up_only_by_its_own_value_and_as_older_only_with_one_behind_it() {
     let (map, before, after, values) = (map(), files(&old()), with(good()), asked(GOOD));
     let newer = files(&[old(), vec![good(), row("Carp", 9, 1, b"30303")]].concat());
+    let carp = asked(["Carp", "9", "1", "30303"]);
     let prove = |from: Option<&str>, text: &str, later: Option<&Files>, now: &Files| {
+        let later = later.map(|files| (files, &carp));
         let mut shows = [""; 4].map(str::to_owned);
         let mut steps = type_into(0, &mut shows, text, from);
         steps.push(press(&shown(std::array::from_fn(|i| shows[i].as_str())), "Enter"));
@@ -419,4 +421,59 @@ fn a_record_counts_as_looked_up_only_by_its_own_value_and_as_older_only_with_one
     for (later, now) in [(&after, &after), (&newer, &after), (&newer, &files(&[old(), vec![row("Carp", 9, 1, b"30303")]].concat()))] {
         assert_eq!(said(prove(Some("name"), GOOD[0], Some(later), now)), (false, false, false), "the files do not hold both records");
     }
+}
+
+/// Red before: nobody compared the second record with what was typed for it. A program that saved the first one once more, or a second one
+/// with the same values, and always opened its newest record, passed as one that finds the older record.
+#[test]
+fn the_record_behind_it_is_the_one_that_was_typed_and_tells_the_two_apart() {
+    let (map, before, after, values) = (map(), files(&old()), with(good()), asked(GOOD));
+    let mut shows = [""; 4].map(str::to_owned);
+    let mut steps = type_into(0, &mut shows, GOOD[0], Some("name"));
+    steps.push(press(&shown([GOOD[0], "", "", ""]), "Enter"));
+    let run = Run { steps, last: Some(shown(GOOD)) };
+    let said = |next: [&str; 4], rows: &[Vec<u8>], still: &[Vec<u8>]| {
+        let [later, now] = [rows, still].map(|more| files(&[old(), vec![good()], more.to_vec()].concat()));
+        let (form, next) = (empty(), asked(next));
+        let again = Some((&run, &form, &now));
+        let raw = Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again, later: Some((&later, &next)) };
+        let got = prove(&raw);
+        (got.opened_again, got.older)
+    };
+    let (carp, other) = (["Carp", "9", "1", "30303"], row("Carp", 9, 1, b"30303"));
+    let twin = row("Carp", 312, 7, b"40519");
+    assert_eq!(said(carp, &[other.clone()], &[other.clone()]), (true, true), "the control");
+    assert_eq!(said(carp, &[good()], &[good()]), (false, false), "it saved the first record once more");
+    assert_eq!(said(GOOD, &[good()], &[good()]), (false, false), "the same key twice");
+    assert_eq!(
+        said(["Carp", "312", "7", "40519"], &[twin.clone()], &[twin.clone()]),
+        (true, false),
+        "nothing on the screen tells the two apart"
+    );
+    assert_eq!(said(carp, &[other.clone()], &[twin]), (false, false), "the new start changed the second one");
+    assert_eq!(said(carp, &[other], &[]), (false, false), "the new start lost the second one");
+}
+
+/// Red before: Enter brought the record, and then its name went into another box that was still open. That counted as a look for it.
+#[test]
+fn what_goes_in_behind_the_record_looked_nothing_up() {
+    let (map, before, after, values) = (map(), files(&old()), with(good()), asked(GOOD));
+    let late = search(&[("name", GOOD[0])]).into_iter().map(|s| Step { on: Frame { cursor: s.on.cursor, ..shown(GOOD) }, ..s });
+    let enter = press(&empty(), "Enter");
+    let looked_up = |steps: Vec<Step>| {
+        let run = Run { steps, last: Some(shown(GOOD)) };
+        let got = prove(&Raw {
+            map: &map,
+            before: &before,
+            after: &after,
+            asked: &values,
+            run: &no_run(),
+            again: Some((&run, &empty(), &after)),
+            later: None,
+        });
+        assert!(got.opened_again, "{:?}", got.said.why);
+        got.looked_up
+    };
+    assert!(!looked_up([enter.clone()].into_iter().chain(late).collect()));
+    assert!(looked_up([search(&[("name", GOOD[0])]), vec![enter]].concat()), "the control: the same letters before it");
 }

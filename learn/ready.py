@@ -6,7 +6,7 @@ be in the files, and both have to be found again after a restart. Where they sta
 
 A map can leave a place open for a text of the shop, like {show-8}. Then this asks for the text, uses it in memory only, and the result says so.
 The result goes into cloud.json beside the map and into page.md. The driver is `crates/driver` at the commit that `--driver` names, with
-`learn/driver/typist.rs` built inside. It does not run in CI, because that crate is not on this branch.
+`learn/driver/typist.rs` built inside. It runs by hand and not in CI.
 """
 import json, pathlib, re, sys, tempfile
 

@@ -40,6 +40,15 @@ pub type Labelled = (Option<String>, (u8, u8, u8));
 pub fn name(boxes: &[Labelled]) -> Vec<Named> {
     let mut got: Vec<Named> = Vec::new();
     let mut base = String::from("Box");
+    // Two labels can give one key, and the contract wants each key once. So a number goes behind it, and a long key makes room for it.
+    let once = |got: &[Named], key: String| {
+        let other = |n: usize| {
+            let end = format!("_{n}");
+            key.chars().take(80 - end.len()).collect::<String>() + &end
+        };
+        let taken = |k: &String| got.iter().any(|g| g.key == *k);
+        std::iter::once(key.clone()).chain((2..).map(other)).find(|k| !taken(k)).unwrap_or_default()
+    };
     for (label, at) in boxes {
         if let Some(l) = label {
             base.clone_from(l);
@@ -49,7 +58,7 @@ pub fn name(boxes: &[Labelled]) -> Vec<Named> {
         let old_label = if same == 0 { old } else { format!("{old} #{}", same + 1) };
         // The key comes from the old label, so a new name never breaks a saved draft or a map.
         got.push(Named {
-            key: Some(key_of(&old_label)).filter(|k| !k.is_empty()).unwrap_or_else(|| format!("box_{}", got.len() + 1)),
+            key: once(&got, Some(key_of(&old_label)).filter(|k| !k.is_empty()).unwrap_or_else(|| format!("box_{}", got.len() + 1))),
             label: tidy(&old_label.replace(" #", " ")),
             old_label,
             at: *at,
