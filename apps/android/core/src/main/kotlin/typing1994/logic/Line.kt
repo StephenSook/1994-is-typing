@@ -1092,16 +1092,18 @@ class Line(
 
     private fun closeLine() {
         visit++
+        // The shop goes first. What stops below still says a word, and after a word somebody may be asked: about the shop that this phone leaves.
+        val (client, line, entries) = Triple(api, live, outbox)
+        live = null; outbox = null; api = null; shop = null
         stopUndo()
         nobodyAnswers(IllegalStateException("The phone went into another shop"))
         looks?.cancel()
         retry?.cancel()
         retry = null
         owed = null
-        api?.stopWakes()
-        live?.close()
-        outbox?.close()
-        live = null; outbox = null; api = null; shop = null
+        client?.stopWakes()
+        line?.close()
+        entries?.close()
     }
 
     // Last, because it needs everything above.

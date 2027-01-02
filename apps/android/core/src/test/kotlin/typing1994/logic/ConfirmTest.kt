@@ -390,6 +390,27 @@ class ConfirmTest : TwoShops() {
         phone.kill()
     }
 
+    /** The line of the old shop is closed on the way into the new one, and that is a word too. Nobody asks the old shop then, and its rights do not count here. */
+    @Test fun `nobody asks the old shop on the way into the next one`() = runTest {
+        val at = Servers()
+        val before = phone(at)
+        before.snapshot()
+        val one = entry(UUID.randomUUID().toString())
+        before.line.post(one); settle(100)
+        val phone = Phone(this, at, before.stop())
+        before.kill()
+        at.instead["read_job"] = { said(at.jobs.getValue(at.text(it, "job_id")), rights = 4) }
+        phone.line.look(); runCurrent()
+        phone.line.shows(one.id); runCurrent()
+        val asked = phone.reads()
+        phone.line.join(token, sendLoose = false); runCurrent()
+        assertEquals("the control", shopB.shopId, phone.now.shopId)
+        assertEquals("a question about the old shop", asked, phone.reads())
+        phone.snapshot()
+        assertTrue("the rights of the old shop do not count here", phone.now.mayShow)
+        phone.kill()
+    }
+
     /** The shop refuses the entry, and at the same moment the door says no as well. The refusal on the disk has to reach the list. */
     @Test fun `a refusal and a no of the door at the same moment`() = runTest {
         for (late in 0L..60) {
