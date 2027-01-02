@@ -1,5 +1,5 @@
 import { ClientMessage, DoorAnswer, type Door, type Key } from '@1994/contract';
-import { HERE_EVERY, LOST_AFTER, PICTURE_IN } from './clocks';
+import { CLOCK_EVERY, HERE_EVERY, LOST_AFTER, PICTURE_IN } from './clocks';
 import { hear } from './hear';
 import { doubtful, emptied } from './page';
 import { initial, lost as shaken, receive, reconnect, signalAge, type Page } from './store';
@@ -54,6 +54,7 @@ export function live(options: Options) {
   let generation = 0;
   let cancelConnect: (() => void) | undefined;
   let cancelHere: (() => void) | undefined;
+  let cancelLook: (() => void) | undefined;
   let resting = false; // hidden with no socket: wait until somebody looks
   let away: number | undefined; // since when nobody looks
   let askedFullScreen = false;
@@ -75,7 +76,8 @@ export function live(options: Options) {
     cancelAsk?.();
     cancelConnect?.();
     cancelHere?.();
-    cancel = cancelAsk = cancelConnect = cancelHere = awaited = undefined;
+    cancelLook?.();
+    cancel = cancelAsk = cancelConnect = cancelHere = cancelLook = awaited = undefined;
     askedFullScreen = false;
     const old = socket;
     socket = undefined;
@@ -102,6 +104,15 @@ export function live(options: Options) {
   /** It said nothing for so long, or its picture takes so long, that nobody can say what became of it. */
   const mute = () => (!!page.seq && (signalAge(page, steady()) ?? 0) >= LOST_AFTER) || (awaited !== undefined && steady() - awaited >= PICTURE_IN);
 
+  /** With a line there is always this clock. It is the one that gives a silent line up. */
+  function look() {
+    const id = generation;
+    cancelLook = clock.later(CLOCK_EVERY, async () => {
+      if (id !== generation || closed) return;
+      if (mute()) retry(); else look();
+    });
+  }
+
   /** false = it did not go out. A dead line starts again by itself. */
   function send(message: ClientMessage) {
     if (!socket) return false;
@@ -117,10 +128,8 @@ export function live(options: Options) {
   function sayHere() {
     cancelHere?.();
     const id = generation;
-    const left = LOST_AFTER - (signalAge(page, steady()) ?? 0);
-    cancelHere = clock.later(Math.min(HERE_EVERY, Math.max(0, left)), async () => {
+    cancelHere = clock.later(HERE_EVERY, async () => {
       if (id !== generation || closed) return;
-      if (mute()) return retry();
       if (!sight.seen() || send({ t: 'here' })) sayHere();
     });
   }
@@ -210,6 +219,7 @@ export function live(options: Options) {
       };
       current.onclose = current.onerror = () => { if (socket === current) retry(); };
       schedule(remaining - Math.min(30000, remaining / 2));
+      look();
       cancelConnect = clock.later(PICTURE_IN, async () => {
         if (socket === current && cancelConnect) retry();
       });

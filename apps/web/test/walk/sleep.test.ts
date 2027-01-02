@@ -1,0 +1,42 @@
+// A computer that sleeps. Its clocks stand still meanwhile, and not every browser says that it slept. docs/plan/CONTRACT.md, rules 4, 12 and 14.
+import { expect, it, vi } from 'vitest';
+import { each, saved } from './ours';
+
+const on = each();
+/** So long after the wake the page may still not know that it slept. */
+const WAKE = 300;
+
+it.each([20, 600, 86400])('it sleeps for %i seconds with the page in sight, while an entry goes out: one entry, and it comes to its end', async (seconds) => {
+  const { w } = on;
+  w.plan.push({ name: 'add_job', ms: 3000 });
+  const id = (await w.save('ANN ONE'))!;
+  await w.pass(500);
+  vi.setSystemTime(Date.now() + seconds * 1000);
+  await w.pass(40000, undefined, 250);
+  expect([w.shop.jobs.size, w.says(id).key]).toEqual([1, 'waiting']);
+  await w.run(id);
+  await w.pass(1000);
+  expect(w.says(id).key).toBe('saved');
+});
+
+it.each(['the browser says nothing of it', 'the page was hidden'])('it sleeps for ten minutes with a saved entry open, and somebody took that back meanwhile: no plain Saved after the wake (%s)', async (how) => {
+  const { w } = on;
+  const id = await saved(w);
+  const hidden = how === 'the page was hidden';
+  if (hidden) await w.looks(false);
+  w.tab.socket!.mute = true;
+  w.move(w.shop, w.job(id)!, 'undone');
+  vi.setSystemTime(Date.now() + 600000);
+  if (hidden) await w.looks(true);
+  let [t, plain, values] = [0, 0, 0];
+  const from = w.log.length;
+  const told = () => w.log.slice(from).some((l) => l.t === 'msg' || l.t === 'answer');
+  await w.pass(40000, () => {
+    t += 50;
+    if (w.says(id).key === 'saved') plain = t;
+    if (!told() && w.tab.phone.job?.receipt) values = t;
+  }, 50);
+  expect(w.says(id).key).toBe('undone');
+  expect(plain, 'a line on which nothing came for 25 seconds is given up').toBeLessThanOrEqual(WAKE);
+  expect(values, 'nobody confirmed the right to see them for more than 30 seconds').toBeLessThanOrEqual(WAKE);
+});
