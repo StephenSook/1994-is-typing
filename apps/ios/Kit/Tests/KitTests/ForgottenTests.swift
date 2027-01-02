@@ -171,6 +171,29 @@ import Testing
     #expect(asked() == 2 && world.sockets.count == 1)
     #expect(numbers(world, "add_job", "id") == [id], "it was sent once, by the person")
   }
+  /// A question about a forgotten entry is on its way, the person sends the entry again, and then the shop answers that question. Its job says
+  /// nothing. But a no is about the person or the shop, and so are higher rights (rules 14 and 15). again = false is the control.
+  @Test(arguments: [403, 410, 200], [false, true]) func a_no_counts_also_when_the_entry_went_again(_ status: Int, _ again: Bool) async throws {
+    let (world, form, id) = try await forgotten(), gate = Gate(), usual = world.server.answer
+    let old = JobInSnapshot(id: id, kind: .add, state: .typing, stateVersion: 9, queuePosition: nil, reason: nil, receipt: nil)
+    var first = true
+    world.server.answer = { call in
+      guard call.path == "read_job" else { return try await usual(call) }
+      guard first else { throw URLError(.timedOut) }
+      first = false
+      await gate.wait()
+      return status == 200 ? (json(old, rights: 2), 200) : (Data("{}".utf8), status)
+    }
+    Task { try? await world.station.ask(id) }
+    await settled()
+    if again { await form.ask(); await settled() }
+    #expect(numbers(world, "add_job", "id").count == (again ? 2 : 1) && world.station.mayShow && !first, "the control")
+    gate.release()
+    await settled()
+    #expect(!world.station.mayShow, "the values went")
+    #expect((world.station.link == .ended) == (status == 410))
+    if again, status != 410 { #expect(world.station.book.facts(id)?.version == 1, "the job in it is from before") }
+  }
   /// An undo goes once more too, with its number. But the person sees first what would go from the book of now.
   @Test func a_forgotten_undo_goes_once_more_after_a_new_look() async throws {
     let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), before = world.server.answer

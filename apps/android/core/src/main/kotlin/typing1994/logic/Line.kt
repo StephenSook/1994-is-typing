@@ -333,9 +333,11 @@ class Line(
         }
         settle()
     }
+    /** Somebody named the rights of this person. Lower ones say nothing. */
+    private fun heardRights(now: Long) { if (book.rights in 1 until now) otherRights(now, line = false) else if (now > book.rights) book.newRights(now) }
     /** What the answer to something that makes a job says. Its rights count, and the rest is a word like one of the line. */
     private fun hinted(job: JobInSnapshot) {
-        if (book.rights in 1 until job.rights) otherRights(job.rights, line = false) else if (job.rights > book.rights) book.newRights(job.rights)
+        heardRights(job.rights)
         book.hint(Hint(job), steady(), now())
         // It says which number to follow, and that number is asked about.
         book.follow(job.id, steady())
@@ -459,20 +461,24 @@ class Line(
     private fun ask(id: String, client: Backend) {
         val number = book.ask(id, steady(), now())
         val kind = state.value.mine.find { it.id == id }?.kind
+        val here = visit
+        fun isNow() = here == visit && state.value.link != Link.Ended
         scope.launch {
             val said = try { client.readJob(id, kind = kind) } catch (e: CancellationException) { throw e } catch (_: NoSuchJob) { null } catch (e: DamagedAnswer) { e.job } catch (e: Exception) {
-                if (!book.waits(number)) return@launch
+                // Also when the entry went again meanwhile and nobody waits for this number: a no is about the person or the shop (rule 15).
+                if (!isNow()) return@launch
                 if (book.fails(number, steady(), after = (e as? Refusal)?.after ?: 0)) answer(id) { it.completeExceptionally(e) }
                 onError(e)
                 heardNo(e)
                 return@launch settle()
             }
-            answered(number, id, said)
+            answered(number, id, said, isNow())
         }
     }
-    private fun answered(number: Int, id: String, said: JobInSnapshot?) {
+    private fun answered(number: Int, id: String, said: JobInSnapshot?, isNow: Boolean) {
         when (book.answer(number, said, proves = said?.proves(state.value.mine.find { it.id == id }) == true, steady())) {
-            Book.Meaning.Nothing -> return
+            // The entry went again meanwhile, so the job in it is from before. But the rights that it names are of the person who is here.
+            Book.Meaning.Nothing -> if (said != null && isNow) heardRights(said.rights) else return
             Book.Meaning.Late -> Unit
             Book.Meaning.OtherRights -> otherRights(line = false)
             Book.Meaning.Good -> answer(id) { it.complete(checkNotNull(said)) }

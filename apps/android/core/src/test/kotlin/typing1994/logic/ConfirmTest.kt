@@ -339,4 +339,42 @@ class ConfirmTest : TwoShops() {
         assertEquals("it was sent once, by the person", 1, phone.at.given.size)
         phone.kill()
     }
+
+    /** An entry that the shop forgot. slow = its first add_job arrives, and the answer waits for this. */
+    private fun TestScope.forgotten(slow: CompletableDeferred<Unit>? = null): Pair<Phone, Mine> {
+        val at = Servers()
+        if (slow != null) at.instead["add_job"] = {
+            at.instead -= "add_job"
+            val id = at.given.last().second.id
+            at.jobs[id] = JobInSnapshot(id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0)
+            slow.await()
+            at.say(JobInSnapshot(id, JobKind.Add, JobState.Typing, 2))
+        }
+        val phone = phone(at)
+        phone.snapshot()
+        val one = entry(UUID.randomUUID().toString())
+        phone.line.post(one)
+        val seq = quiet(phone, 30, 1)
+        assertEquals("the control: the shop had it", true, phone.now.entries.facts(one.id)?.let { it.version == 1L && !it.gone })
+        phone.at.jobs -= one.id
+        phone.snapshot(seq + 1); settle(100)
+        assertTrue(phone.now.isForgotten(one.id))
+        return phone to one
+    }
+
+    /** The question is from the time before the entry went again, so its job says nothing. But the rights that it names are of the person. */
+    @Test fun `higher rights count also from a question that nobody waits for`() = runTest {
+        val (phone, one) = forgotten()
+        val gate = CompletableDeferred<Unit>()
+        phone.at.instead["read_job"] = { gate.await(); said(JobInSnapshot(one.id, JobKind.Add, JobState.Typing, 9), rights = 2) }
+        phone.does { phone.line.ask(one.id) }; runCurrent()
+        phone.at.instead["read_job"] = { throw OFFLINE }
+        phone.does { phone.line.sendAgain(one.id) }; runCurrent()
+        assertTrue("the control", phone.now.mayShow)
+        val lines = phone.wires.size
+        gate.complete(Unit); runCurrent()
+        assertEquals("the values go, and the line of the old rights too", false to 1, phone.now.mayShow to phone.wires[lines - 1].closed)
+        assertEquals("the job in it is from before", 1L, phone.now.entries.facts(one.id)?.version)
+        phone.kill()
+    }
 }

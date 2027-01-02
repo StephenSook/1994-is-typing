@@ -841,8 +841,9 @@ public struct Found: Sendable, Equatable, Identifiable {
     Task {
       // It runs a moment later. The phone can be in the next shop by then, and would ask that one.
       guard session == self.session else { return }
-      do { answered(number, id, try await backend.readJob(id, kind: kind)) } catch Unclear.noSuchJob { answered(number, id, nil) } catch Unclear.damaged(let said) { answered(number, id, said) } catch {
-        guard book.waits(number) else { return }
+      do { answered(number, id, try await backend.readJob(id, kind: kind), session) } catch Unclear.noSuchJob { answered(number, id, nil, session) } catch Unclear.damaged(let said) { answered(number, id, said, session) } catch {
+        // Also when the entry went again meanwhile and nobody waits for this number: a no is about the person or the shop (rule 15).
+        guard session == self.session, link != .ended else { return }
         if book.fails(number, clock.steady(), after: (error as? ServerError)?.after ?? 0) { answer(id, .failure(error)) }
         onError(error)
         heardNo(error)
@@ -850,10 +851,13 @@ public struct Found: Sendable, Equatable, Identifiable {
       }
     }
   }
-  private func answered(_ number: Int, _ id: String, _ said: JobInSnapshot?) {
+  private func answered(_ number: Int, _ id: String, _ said: JobInSnapshot?, _ session: Int) {
     let meaning = book.answer(number, said, proves: said?.proves(mine.first { $0.id == id }) ?? false, clock.steady())
     switch meaning {
-    case .nothing: return
+    // The entry went again meanwhile, so the job in it is from before. But the rights that it names are of the person who is here.
+    case .nothing:
+      guard let said, session == self.session, link != .ended else { return }
+      heard(rights: said.rights)
     case .late: break
     case .otherRights: otherRights(line: false)
     case .good: answer(id, .success(said!))
@@ -913,8 +917,12 @@ public struct Found: Sendable, Equatable, Identifiable {
       }
     }
   }
+  /// Somebody named the rights of this person. Lower ones say nothing.
+  private func heard(rights: Int) {
+    if book.rights > 0, rights > book.rights { otherRights(rights, line: false) } else if rights > book.rights { book.newRights(rights) }
+  }
   private func hinted(_ job: JobInSnapshot) {
-    if book.rights > 0, job.rights > book.rights { otherRights(job.rights, line: false) } else if job.rights > book.rights { book.newRights(job.rights) }
+    heard(rights: job.rights)
     book.hint(Hint(job), clock.steady(), clock.now())
     // It says which number to follow, and that number is asked about.
     book.follow(job.id, clock.steady())
