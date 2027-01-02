@@ -143,16 +143,21 @@ it('a tab that is still typing keeps nothing while another tab asks about the sa
   other.practice.close();
 });
 
-it.each(['the browser tells it', 'nobody tells it, and it goes on typing'] as const)('the book is taken over in another tab in the middle of an entry: %s', async (how) => {
+it.each(['the browser tells it', 'nobody tells it, and it goes on typing', 'it stands still for a question, and goes on after that', 'it stands still for a question, and the browser tells it'] as const)('the book is taken over in another tab in the middle of an entry: %s', async (how) => {
   const name = database();
   const [begun, asleep] = [gate(), gate()];
   const old = await tab(name, { typing: () => { begun.open(); return asleep.shut; } });
   await old.practice.save(values('ANA'), ONE);
   await old.ends(ONE, 'typing');
   await begun.shut;
+  const asked = how.startsWith('it stands still');
+  if (asked) { old.practice.hold(true); expect(old.page().paused).toBe(true); }
   const other = await tab(name, { take: true });
   expect(other.job(ONE)).toMatchObject({ state: 'unsure', reason: 'computer_lost' });
-  if (how === 'the browser tells it') old.practice.taken();
+  // The question stood in the old tab. In the new one nothing stands still.
+  expect(other.page().paused).toBe(false);
+  if (how.endsWith('the browser tells it')) old.practice.taken();
+  if (asked) old.practice.hold(false);
   asleep.open();
   await old.left;
   expect(old.gone.mock.calls).toEqual([['open_elsewhere']]);
@@ -169,6 +174,20 @@ it.each(['the browser tells it', 'nobody tells it, and it goes on typing'] as co
   await back.ends(TWO, 'saved');
   expect(rowsOf((await kept(name)).head!.files).map((r) => r.values.NOMCLI)).toEqual(['ANA', 'BEA']);
   back.practice.close();
+});
+
+it('the book is taken over while this tab still opens it: it says so, and not that it is broken', async () => {
+  const name = database();
+  const left = await tab(name, { typing: () => new Promise(() => undefined) });
+  await left.practice.save(values('ANA'), ONE);
+  await left.ends(ONE, 'typing');
+  left.practice.close();
+  let other: Awaited<ReturnType<typeof tab>> | undefined;
+  // Ana was being typed, so the opening asks about her first. That is where the other tab comes.
+  const change = (keep: Keep): Keep => ({ ...keep, async ask(...all) { other = await tab(name, { take: true }); return keep.ask(...all); } });
+  await expect(tab(name, { change })).rejects.toMatchObject({ why: 'open_elsewhere' });
+  expect(other!.job(ONE)).toMatchObject({ state: 'unsure' });
+  other!.practice.close();
 });
 
 it('a number that another tab has saved is answered with that entry, and not typed again', async () => {

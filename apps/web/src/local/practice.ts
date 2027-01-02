@@ -508,7 +508,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     look();
     goOn();
   }
-  const endHere = (why?: 'open_elsewhere') => { if (!ended) { close(); onGone?.(why); } };
+  let elsewhere = false;
+  const endHere = (why?: 'open_elsewhere') => { if (!ended) { elsewhere = why !== undefined; close(); onGone?.(why); } };
   const moved = (error: unknown) => error instanceof KeepError && error.why === 'moved';
   /** True when the book was thrown away. Then this page has nothing more to say about it. */
   const gone = (error: unknown) => {
@@ -782,7 +783,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     const given = head;
     desk = { computer: await computer(given.files), head: given };
     if (!ready()) await desk.computer.rest();
-  }).catch((error: unknown) => { close(); throw error; });
+  }).catch((error: unknown) => { close(); throw elsewhere ? new PracticeError('open_elsewhere') : error; });
   goOn();
 
   return {
