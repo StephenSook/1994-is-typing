@@ -201,6 +201,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   };
 
   function onDoor(answer: DoorAnswer) {
+    // A new picture that does not name a forgotten entry is a reason for one question. Nothing else asks about it but a person: rule 9.
+    if (sure(page) && page.forAll !== before?.forAll) for (const e of now.get().mine) if (e.gone && !elsewhere(now.get(), e)) questions.must(e.id);
     const { phone } = now.get();
     // The practice copy starts only after a tap. Until then the page says why no computer is free, and offers it.
     const said = answer.source === 'practice' ? { mode: 'cloud' as const, machine: 'wait' as const } : fromDoor(answer);
@@ -365,7 +367,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // A page can die between any two of its notes. What was written and has no answer goes on from here, and the line knows what it had already.
     for (const entry of session.mine()) {
       if (outbox !== here) return;
-      if (entry.taken || entry.refused || entry.sample || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
+      // What the shop forgot waits for a picture or a person: onPage(). Only an undo whose preview is over is asked about once more, and then it goes.
+      if (entry.taken || entry.refused || entry.sample || (entry.gone && (entry.of === undefined || entry.until! > clock.now())) || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
       if (!entry.tried) await enqueue(entry).catch(onError);
       // Another tab can have asked for this one a moment ago. Then it is too early to say that the shop does not have it.
       else if (entry.of !== undefined) { if (!old || old.has(entry.id)) void settle(entry).catch(onError); }

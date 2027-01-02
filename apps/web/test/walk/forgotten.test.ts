@@ -129,3 +129,106 @@ it('the browser has no room for the shop: "Try again" begins again, and then the
   await saved(w);
   expect(w.shops.size).toBe(1);
 });
+
+it('the shop forgot an undo, and two quick taps on the same yes send one', async () => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  let preview: Wild;
+  await w.does(() => { void w.tab.phone.previewUndo(id).then((x) => { preview = x; }); });
+  await w.pass(2500);
+  await w.does(() => { void w.tab.phone.undo(preview); });
+  await w.pass(1000);
+  const undos = () => [...w.shop.jobs.values()].filter((j) => j.kind === 'undo');
+  w.shop.jobs.delete(undos()[0]!.id);
+  await w.breaks();
+  await w.pass(3000);
+  await w.does(() => { for (let i = 0; i < 2; i++) void w.tab.phone.undo(preview); });
+  await w.pass(3000);
+  expect(undos()).toHaveLength(1);
+  await w.run(undos()[0]!.id);
+  await w.pass(2000);
+  expect([w.says(id).key, w.job(id)!.state]).toEqual(['undone', 'undone']);
+});
+
+it.each(['saved', 'waiting'])('the shop forgot an entry that was %s, the page is loaded again, and the answer to the yes is lost on the way: one entry, and its versions begin at 1', async (state) => {
+  const { w } = on;
+  await begin(w);
+  const id = (await w.save('ANN ONE'))!;
+  await w.pass(1000);
+  if (state === 'saved') await w.run(id);
+  w.shop.jobs.delete(id);
+  await w.breaks();
+  await w.pass(4000);
+  await w.reload();
+  await w.pass(3000);
+  await w.does(() => w.tab.phone.show(id));
+  await w.pass(5000);
+  expect([w.shop.jobs.size, w.says(id).key]).toEqual([0, 'unsure']);
+  w.plan.push({ name: 'add_job', lost: true });
+  await w.does(() => { void w.tab.phone.askAgain(); });
+  await w.pass(40000, undefined, 250);
+  expect([w.shop.jobs.size, w.job(id)?.v]).toEqual([1, 1]);
+  await w.run(id);
+  await w.pass(1500);
+  expect(w.says(id).key).toBe('saved');
+});
+
+it('a yes, and a reload before the entry went: it goes, once', async () => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  w.shop.jobs.delete(id);
+  await w.breaks();
+  await w.pass(4000);
+  w.plan.push({ name: 'read_job', ms: 5000 });
+  await w.does(() => { void w.tab.phone.askAgain(); });
+  await w.reload();
+  await w.pass(8000, undefined, 250);
+  expect(w.shop.jobs.size).toBe(1);
+  await w.run(id);
+  await w.pass(1500);
+  expect(w.says(id).key).toBe('saved');
+});
+
+it('nobody looks at a forgotten entry and the line is quiet: the shop is not asked about it, so its database can sleep, and a tap asks at once', async () => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  w.shop.jobs.delete(id);
+  await w.breaks();
+  await w.pass(5000);
+  expect(w.says(id).key).toBe('unsure');
+  await w.does(() => w.tab.phone.another());
+  let from = w.log.length;
+  await w.pass(300000, undefined, 500);
+  expect([calls(w, 'read_job', from), calls(w, 'add_job', from)]).toEqual([0, 0]);
+  from = w.log.length;
+  await w.does(() => w.tab.phone.show(id));
+  await w.does(() => { void w.tab.phone.askAgain(); });
+  await w.pass(2000);
+  expect(calls(w, 'read_job', from)).toBeGreaterThan(0);
+  expect(w.says(id).key).toBe('waiting');
+});
+
+it.each([false, true])('a forgotten entry is in the list: each new picture that does not name it is a reason for one question, also when the first answer is lost, and it never goes by itself (after a reload: %s)', async (reload) => {
+  const { w } = on;
+  await begin(w);
+  const id = await saved(w);
+  w.shop.jobs.delete(id);
+  await w.breaks();
+  await w.pass(5000);
+  if (reload) { await w.reload(); await w.pass(5000); }
+  await w.does(() => w.tab.phone.another());
+  await w.does(() => w.tab.phone.showAll());
+  const from = w.log.length;
+  for (let n = 1; n <= 3; n++) {
+    await w.breaks();
+    await w.pass(60000, undefined, 500);
+    expect(calls(w, 'read_job', from), `after picture ${n}`).toBe(n);
+  }
+  w.plan.push({ name: 'read_job', net: true });
+  await w.breaks();
+  await w.pass(60000, undefined, 500);
+  expect([calls(w, 'read_job', from), calls(w, 'add_job', from), w.says(id).key]).toEqual([5, 0, 'unsure']);
+});

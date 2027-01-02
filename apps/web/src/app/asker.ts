@@ -27,8 +27,8 @@ interface Options {
   awake: () => boolean;
   /** It is on its way to the shop, which cannot say yet if it has it. */
   onItsWay: (id: string) => boolean;
-  /** This phone wrote down that the shop has it. When no word of it is known, only an answer can tell what became of it. */
-  taken: (id: string) => boolean;
+  /** This phone wrote down that the shop has it. When no word of it is known, only an answer can tell what became of it. `must`: something happened, and then that is so for one that the shop forgot too. */
+  taken: (id: string, must: boolean) => boolean;
   ask: (id: string) => Promise<Said>;
   /** For how long nobody confirmed the right to see the values of the shop. Nothing: that is not for a question to find out now. */
   rightAge: () => number | undefined;
@@ -56,7 +56,7 @@ export function asker(o: Options) {
   function needs(id: string, note: Note, page: Page): { now: boolean; left?: number } {
     if (note.forced || note.wishes.length || page.asks.has(id)) return { now: true };
     const [state, on, known] = [page.jobs.get(id)?.state, page.proofs.get(id), page.book.get(id)];
-    if (!known) return { now: o.taken(id) };
+    if (!known) return { now: o.taken(id, !!note.must) };
     if (known.torn || on === 'unfit' || state === 'unsure') return { now: false };
     if (note.must) return { now: true };
     if (state === 'saved' || state === 'undone') return { now: typeof on !== 'object' || (!on.plain && sure(page)) };
