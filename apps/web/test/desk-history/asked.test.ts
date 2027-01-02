@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Now } from '../../src/app/now';
 import { canUndo, inFile, nameOf, open, stands, stateOf, type Ask } from '../../src/desk/history/asked';
 import { ask, done, form, id, now, page, question, receipt, sent } from './facts';
+import { cutSaid, type wishSaid } from '../../src/desk/history/said';
 
 const at = (change: Partial<Now>) => ({ ...now([done(2), done(3)]), ...change });
 const waits = (more = {}) => page([done(2), done(3)], { needSnapshot: true, ...more });
@@ -28,6 +29,27 @@ describe('a question', () => {
     const q = open(at({ page: page([typing]) }), 'cut', 'now')!;
     expect(q).toMatchObject({ jobId: id(4), stateVersion: 2 });
     for (const next of [{ ...typing, state: 'checking' as const, stateVersion: 3 }, { ...typing, id: id(5) }]) expect(stands(q, at({ page: page([next]) }))).toBe('no');
+  });
+});
+
+describe('a cut while an undo or a copy runs', () => {
+  const words = { t: (key: string) => `<${key}>`, say: (key: string) => `<${key}>` } as unknown as Parameters<typeof wishSaid>[3];
+  const runs = (kind: 'undo' | 'restore', state: 'waiting' | 'typing' | 'checking' = 'typing') => ({ id: id(4), kind, state, stateVersion: 2, ...(state === 'waiting' && { queuePosition: 0 }) }) as const;
+  const card = (q: Parameters<typeof ask>[1], jobs: Parameters<typeof page>[0]) => cutSaid(at({ page: page(jobs), asks: [ask(9, q, 'proven')] }), form, words);
+  it.each([['undo', 'buttonUndo', 'undo', 'typing'], ['restore', 'buttonRestore', 'restore', 'checking']] as const)('%s: the card names it, says how far it is, and never that nothing was in the computer', (kind, name, end, first) => {
+    const q = open(at({ page: page([done(2), done(3), runs(kind)]) }), 'cut', 'now')!;
+    expect(q.jobId).toBe(id(4));
+    expect(card(q, [done(2), done(3), runs(kind)])).toMatchObject({ name: `<${name}>`, state: `<${first}>`, again: false });
+    expect(card(q, [done(2), done(3), runs(kind, 'waiting')])).toMatchObject({ state: '<waiting>' });
+    expect(card(q, [done(2), done(3), done(4, { kind })])).toMatchObject({ state: `<${end}>`, again: false });
+  });
+  it('is about the entry when there is one too, and about nothing only when nothing is there', () => {
+    const waiting = { id: id(5), kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: 1 } as const;
+    expect(open(at({ page: page([runs('undo'), waiting]) }), 'cut', 'now')!.jobId).toBe(id(5));
+    const none = open(at({}), 'cut', 'now')!;
+    expect(none.jobId).toBeUndefined();
+    expect(card(none, [done(2), done(3)])).toMatchObject({ state: '<noEntry>' });
+    expect(stands(none, at({ page: page([done(2), done(3), runs('undo')]) })), 'an undo begins while the question stands').toBe('no');
   });
 });
 

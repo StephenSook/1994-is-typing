@@ -178,9 +178,25 @@ describe('an undo', () => {
     expect(all).toRead('No answer. Nothing was changed.');
     expect(line.undo).not.toHaveBeenCalled();
   });
-  it('a shop that is too slow is no answer', async () => {
-    const { all } = await start({ previewUndo: vi.fn(async () => { throw new Refused('undoSlow'); }) });
-    expect(all).toRead('No answer. Nothing was changed.');
+  it.each([['undoSlow', 'Not ready yet. Nothing was changed.'], ['undoCannot', 'This entry cannot be undone.']] as const)('the shop says why there is none, %s: that stands here, and not on the phone too', async (why, words) => {
+    const { all } = await start({ previewUndo: vi.fn(async () => { throw new Refused(why); }) });
+    expect(all).toRead(words);
+    expect(all).not.toRead('No answer');
+    expect(document.querySelector('.ph')!.textContent).not.toContain(words);
+  });
+  it('a yes while the page waits for its picture sends nothing, and after the picture it goes', async () => {
+    const { line, all, store, hear } = await start({ previewUndo: vi.fn(async () => preview()), undo: vi.fn(async () => undefined) });
+    const group = await within(all).findByRole('group', { name: 'Undo this entry?' });
+    const undo = within(group).getByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(undo.getAttribute('aria-disabled')).toBe('false'), { timeout: 3000 });
+    await act(async () => store.set({ page: { ...store.get().page!, needSnapshot: true } }));
+    expect(undo.getAttribute('aria-disabled')).toBe('true');
+    await user.click(undo);
+    expect(line.undo).not.toHaveBeenCalled();
+    expect(group).toBeSeen();
+    await hear(book(3, [first(), second()]));
+    await press(group, 'Undo');
+    expect(line.undo).toHaveBeenCalledOnce();
   });
   it.each(['asking', 'shown'])('keeps the keyboard in the history while it is %s', async (at) => {
     const style = document.createElement('style');
@@ -233,16 +249,34 @@ describe('the power', () => {
     await press(page.getByRole('alertdialog'), 'Cut it');
     expect(line.cut).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'cut', target: 'after_save_key', jobId: ID }));
   });
+  it('knows no moment of an undo that runs, and tells of it after the cut', async () => {
+    const { line, hear, store } = await openPage({ entries: [mine(maria)] });
+    const undo = { id: WISH, kind: 'undo' as const };
+    await hear(job(WISH, 'typing', { ...undo, stateVersion: 2 }));
+    await ask();
+    expect(free()).toEqual([true, false, false, false]);
+    await press(page.getByRole('alertdialog'), 'Cut it');
+    const [[q]] = line.cut.mock.calls as [[Question]];
+    await act(async () => store.set({ asks: [{ id: OTHER, said: 'proven', q }] }));
+    const card = await page.findByRole('region', { name: 'Power' });
+    expect(card).toRead('Undo: The old program is typing');
+    await hear(snapshot([{ ...undo, state: 'waiting', stateVersion: 3, queuePosition: 0 }]));
+    expect(card).toRead('Undo: Waiting');
+  });
   it.each(['the entry goes on', 'another shop', 'another machine', 'a new copy'])('%s closes the question', async (what) => {
     const { line, hear, store } = await openPage({ entries: [mine(maria)] });
     await hear(job(ID, 'typing'));
     await ask();
+    // The person is on the yes when it goes away.
+    page.getByRole('button', { name: 'Cut it' }).focus();
     if (what === 'the entry goes on') await hear(job(ID, 'checking'));
     if (what === 'another shop') await act(async () => store.set({ shopId: OTHER }));
     if (what === 'another machine') await act(async () => store.set({ page: { ...store.get().page!, fence: 9 } }));
     if (what === 'a new copy') await hear({ t: 'record', op: 'upsert', rev: 4, formId: 'customer', key: '901', rowVersion: 2, hash: 'a'.repeat(64), values: {} } as never);
     expect(page.queryByRole('button', { name: 'Cut it' })).toBeNull();
     expect(page.getByRole('alertdialog')).toRead('Something changed since then.');
+    expect(page.getByRole('button', { name: 'Close' })).toHaveKeyboard();
+    expect(free()).toEqual([false, false, false, false]);
     await user.click(within(page.getByRole('alertdialog')).getByRole('button'));
     expect(page.queryByRole('alertdialog')).toBeNull();
     expect(line.cut).not.toHaveBeenCalled();
@@ -268,13 +302,16 @@ it.each(['Cut it', 'Leave it on'])('the keyboard stays on "%s" when the question
   const Late = lazy(() => new Promise<{ default: typeof CutQuestion }>((done) => { come = done; }));
   const shared = { waits: false, onNo: vi.fn(), onYes: vi.fn() };
   const words = await loadWords('en');
-  render(<WordsContext value={words}><Suspense fallback={<PowerQuestion {...shared} />}><Late {...shared} q={{ kind: 'cut', target: 'now' } as Question} now={store.get()} /></Suspense></WordsContext>);
+  render(<WordsContext value={words}><Suspense fallback={<PowerQuestion empty {...shared} />}><Late {...shared} q={{ kind: 'cut', target: 'now' } as Question} now={store.get()} /></Suspense></WordsContext>);
   const on = () => document.activeElement?.textContent;
   expect(on()).toBe('Leave it on');
+  // Nothing is in the line, so nothing comes back.
+  expect(page.getByRole('alertdialog')).toRead('Nothing to type.');
   if (name === 'Cut it') await user.tab();
   expect(on()).toBe(name);
   await act(async () => come({ default: CutQuestion }));
   await waitFor(() => expect(document.querySelector('.cut-when')).not.toBeNull());
   expect(on()).toBe(name);
   expect(document.activeElement!.isConnected).toBe(true);
+  expect(page.getByRole('alertdialog')).toRead('Nothing to type.');
 });

@@ -24,6 +24,9 @@ export type FileBytes = Pick<EventOf<'bytes'>, 'file' | 'at' | 'hex'>;
 /** checking = it was there, and a new picture of it is on its way. */
 export type MachineState = 'on' | 'off' | 'starting' | 'checking' | 'none';
 
+/** Why the shop shows nothing that an undo would take. The words have the same names. */
+export type NoPreview = 'undoSlow' | 'undoCannot';
+
 /** Everything the desk and its windows show. All of it comes from the one store. */
 export interface DeskState {
   now: Now;
@@ -51,7 +54,7 @@ export interface DeskActs {
   press?: (key: Key) => void;
   restore?: (q: Question) => void;
   /** What would go with this entry. It can take minutes. Undefined: no answer came, and the phone says so. */
-  previewUndo?: (jobId: string, signal?: AbortSignal, shopId?: string) => Promise<UndoPreview | undefined>;
+  previewUndo?: (jobId: string, signal?: AbortSignal, shopId?: string) => Promise<UndoPreview | NoPreview | undefined>;
   undo?: (preview: UndoPreview, q?: Question) => Promise<boolean | undefined>;
   /** Asks once more what became of something that this tab asked. */
   lookAgain?: (id: string) => void;

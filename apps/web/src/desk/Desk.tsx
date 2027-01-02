@@ -92,7 +92,7 @@ export default function Desk(p: DeskProps) {
   const asked = !!power.q;
   useEffect(() => { if (!asked) return; holds.current?.(true); return () => holds.current?.(false); }, [asked]);
   // It stands in while the one with the moments is loading.
-  const plainCut = power.q && <PowerQuestion waits={waits} onNo={power.leave} onYes={() => { power.leave(); act.cut?.(power.q!); }} />;
+  const plainCut = power.q && <PowerQuestion empty={power.q.jobId === undefined} waits={waits} onNo={power.leave} onYes={() => { power.leave(); act.cut?.(power.q!); }} />;
   const onCut = act.cut && (() => power.put(ask(now, 'cut', 'now')));
   const shared: Omit<RoomViewProps, 'width' | 'height' | 'standing'> = { state, night, onNight, sound, onSound, onSit: sit, onCut, onOpen: open, onBell: p.onBell, play };
   const bar = (sitter?: ReactNode) => (

@@ -2,7 +2,7 @@ import type { UndoPreview, Vals } from '@1994/contract';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Careful } from '../../phone/view/Careful';
 import { useWords } from '../../words/use';
-import type { DeskState } from '../types';
+import type { DeskState, NoPreview } from '../types';
 import { open, type Question } from './asked';
 import { boxesFor } from './rights';
 import { useQuestion } from './useQuestion';
@@ -15,7 +15,7 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
   const { q, waits, over, put, leave } = useQuestion(now);
   /** What the shop answered to this one question: what would go, and the record that the receipt has to name. */
   const [answer, setAnswer] = useState<{ to: Question; preview: UndoPreview; key: string; file: string }>();
-  const [none, setNone] = useState(false);
+  const [none, setNone] = useState<NoPreview | 'noAnswer'>();
   const self = useRef<HTMLDivElement>(null);
   /** The keyboard goes on to the next step only when it was still in this one. */
   const had = useRef(false);
@@ -30,16 +30,17 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
   const keep = () => go(leave);
   const start = () => {
     const next = open(now, 'undo', '', target);
-    go(() => { setNone(false); put(next); });
+    go(() => { setNone(undefined); put(next); });
     if (!next) return;
     const end = new AbortController();
     waiting.current = { q: next, end };
     void previewUndo(target, end.signal, next.shopId).then((preview) => {
       if (end.signal.aborted) return;
       const { file } = form;
+      if (typeof preview === 'string') return go(() => { leave(); setNone(preview); });
       const key = preview?.gone.find((row) => row.file === file)?.key;
       const good = preview?.targetJobId === target && preview.expectedHead === next.head && key !== undefined;
-      go(() => { if (good) setAnswer({ to: next, preview, key, file }); else { leave(); setNone(true); } });
+      go(() => { if (good) setAnswer({ to: next, preview, key, file }); else { leave(); setNone('noAnswer'); } });
     });
   };
   const details = `goes-${target}`;
@@ -61,7 +62,7 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
   }
   return (
     <div className="hist-undo" data-asking={!!q || undefined} ref={self}>
-      <p role="status">{q ? say('looking') : none ? say('noAnswer') : over ? say('moved') : ''}</p>
+      <p role="status">{q ? say('looking') : none ? (none === 'noAnswer' ? say(none) : t(none)) : over ? say('moved') : ''}</p>
       {q ? <button key="keep" type="button" data-first onClick={keep}>{t('buttonKeep')}</button>
         : <button key="ask" type="button" data-first onClick={start}>{none || over ? say('again') : say('undoThis')}</button>}
     </div>

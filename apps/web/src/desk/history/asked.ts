@@ -5,7 +5,7 @@ import { seenNow, stands as stood, type Seen } from '../../app/seen';
 import { sure } from '../../phone/page';
 import { may, namesFor, ROLE } from './rights';
 
-/** What the person saw when the question opened. The yes is about this and nothing else. For a cut `jobId` is the entry in the computer, or the next in the line. */
+/** What the person saw when the question opened. The yes is about this and nothing else. For a cut `jobId` is what `nextEntry` says. */
 export interface Question extends Seen {
   kind: 'restore' | 'undo' | 'cut';
   shopId: string;
@@ -29,12 +29,12 @@ export interface Ask {
 export type State = Ask['said'];
 export type When = CutRequest['when'];
 
-const typed = (kind: JobKind) => kind === 'add' || kind === 'edit';
-/** The entry in the computer, or the next one in the line. */
+export const typed = (kind: JobKind) => kind === 'add' || kind === 'edit';
+const OPEN: ReadonlySet<string> = new Set(['waiting', 'typing', 'checking']);
+/** What a cut is about: the entry in the computer, or the next one in the line. When there is none, the undo or the copy that is there. */
 export function nextEntry({ page }: Pick<Now, 'page'>): JobInSnapshot | undefined {
-  const all = [...(page?.jobs.values() ?? [])].filter((j) => typed(j.kind));
-  return all.find((j) => j.state === 'typing' || j.state === 'checking')
-    ?? all.filter((j) => j.state === 'waiting').sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0))[0];
+  const place = (j: JobInSnapshot) => (typed(j.kind) ? 0 : 1e6) + (j.state === 'waiting' ? 1 + (j.queuePosition ?? 0) : 0);
+  return [...(page?.jobs.values() ?? [])].filter((j) => OPEN.has(j.state) && (typed(j.kind) || j.kind === 'undo' || j.kind === 'restore')).sort((a, b) => place(a) - place(b))[0];
 }
 
 const deviceOf = (now: Now, jobId: string | undefined) => (jobId === undefined ? undefined : jobOf(now, jobId)?.receipt?.device);
@@ -75,7 +75,6 @@ export function told(now: NowStore, id: string, change: Partial<Pick<Ask, 'said'
 }
 
 const NO: ReadonlySet<string> = new Set(['refused', 'conflict', 'dropped']);
-const OPEN: ReadonlySet<string> = new Set(['waiting', 'typing', 'checking']);
 
 /**
  * How far it is. Proven only over the receipt of an answer: app/now.ts, provenBy. An undo is done when that one names the entry, the file and the record of the

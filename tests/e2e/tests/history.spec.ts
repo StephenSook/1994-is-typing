@@ -1,4 +1,6 @@
-import type { Page } from '@playwright/test';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Locator, Page } from '@playwright/test';
 import { clean, expect, test, type Shop } from './shop.ts';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -180,5 +182,107 @@ for (const [lang, width, height] of [['en', 1440, 900], ['ar', 1440, 900], ['de'
       return [...document.querySelectorAll('.phone-slot, .tapes button, .tapes a, .thing')].filter((e) => { const b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map((e) => e.getAttribute('data-thing') ?? (e.className || e.textContent)).concat(inside ? [] : ['outside the window']);
     });
     expect(over).toEqual([]);
+  });
+}
+
+const LANGUAGES = readdirSync(join(import.meta.dirname, '../../../apps/web/src/desk/history/words')).map((f) => f.replace('.ts', ''));
+/** What of it a person cannot see whole, because it goes over an edge of the window or of its own box. */
+const lost = (inside: Locator) => inside.evaluate((top) => [top, ...top.querySelectorAll('*')].flatMap((e) => {
+  const b = e.getBoundingClientRect();
+  if (!b.width || e.closest('.sr-only') || e.tagName === 'OPTION') return [];
+  const cut = e.matches('button, h2, h3, h4, p, th, td') && e.scrollWidth > e.clientWidth + 1;
+  return b.left < -1 || b.right > innerWidth + 1 || cut ? [`${e.tagName} ${e.textContent?.slice(0, 30)}`] : [];
+}));
+/** All letters of the desk twice as large, as when a browser makes only the text larger. */
+const TWICE = ':is(.hist, .ask), :is(.hist, .ask) * { font-size: 40px !important; line-height: 48px !important } .hist h2, .hist-one > h3 { font-size: 60px !important; line-height: 64px !important } .ask h2 { font-size: 80px !important; line-height: 80px !important }';
+for (const zoom of [1, 2]) for (let i = 0; i < LANGUAGES.length; i += 3) {
+  const some = LANGUAGES.slice(i, i + 3);
+  test(`at 320 no answer and no way out is over the edge, text x${zoom}: ${some.join(', ')}`, async ({ page, shop }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await twoCopies(shop);
+    for (const lang of some) {
+      await page.evaluate((l) => localStorage.setItem('phone.language', l), lang);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      if (zoom === 2) await page.evaluate((css) => { const sheet = new CSSStyleSheet(); sheet.replaceSync(css); document.adoptedStyleSheets = [sheet]; }, TWICE);
+      const fits = async (what: Locator, name: string) => expect.soft(await lost(what), `${lang}, ${name}`).toEqual([]);
+      await page.locator('.under-room .tapes button').first().click();
+      await page.locator('.win-buttons button:not([aria-disabled=true])').last().click();
+      const all = page.locator('.hist');
+      await all.getByRole('radio').nth(1).check();
+      await fits(all, 'the history');
+      await expect.soft(all.locator('.hist-head button'), lang).toBeInViewport({ ratio: 1 });
+      await all.locator('.hist-undo button').click();
+      const undo = all.locator('.hist-undo[role=group]');
+      await undo.waitFor();
+      await fits(all, 'what an undo takes');
+      for (const answer of await undo.getByRole('button').all()) { await answer.scrollIntoViewIfNeeded(); await expect.soft(answer, lang).toBeInViewport({ ratio: 1 }); }
+      await undo.getByRole('button').first().click();
+      const ask = page.getByRole('alertdialog');
+      const whole = async (name: string) => {
+        await fits(ask, name);
+        for (const answer of await ask.getByRole('button').all()) { await answer.scrollIntoViewIfNeeded(); await expect.soft(answer, `${lang}, ${name}`).toBeInViewport({ ratio: 1 }); }
+        await ask.getByRole('button').first().click();
+      };
+      await all.locator('.hist-acts > button').click();
+      await whole('the question about a copy');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await page.locator('.under-room [data-tape=power]').click();
+      await ask.locator('.cut-when').waitFor();
+      await whole('the question about the power');
+    }
+  });
+}
+
+for (const [lang, width, height] of [['en', 390, 844], ['hu', 320, 640], ['ar', 320, 640]] as const) {
+  test(`on a phone the line about the power comes where the strip was pulled, and moves nothing: ${lang} ${width}`, async ({ page, shop }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript((l) => localStorage.setItem('phone.language', l), lang);
+    await shop.set({ letter: 250 });
+    await page.goto('/');
+    await page.locator('.ph [data-phase="matched"]').first().waitFor();
+    const strip = page.locator('.under-room [data-tape=power]');
+    await strip.scrollIntoViewIfNeeded();
+    const places = () => page.locator('.ph :is(input, select, button)').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().top + scrollY)));
+    const before = await places();
+    await strip.click();
+    await page.locator('.ask button').last().click();
+    const line = page.locator('.cut-line');
+    await expect(line).toBeInViewport({ ratio: 1 });
+    expect(await line.evaluate((el) => {
+      const a = el.getBoundingClientRect();
+      const under = [...document.querySelectorAll('button, a, input, select')].filter((e) => { const b = e.getBoundingClientRect(); return !el.contains(e) && b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; });
+      return [...under.map((e) => e.textContent), ...[...el.querySelectorAll('p')].filter((p) => p.scrollHeight > p.clientHeight + 1).map(() => 'the words are cut off')];
+    })).toEqual([]);
+    expect(await places()).toEqual(before);
+    await expect(strip).toBeEnabled();
+    // Asked from the top of the page it stands there, above the form.
+    await page.evaluate(() => { scrollTo(0, 0); });
+    await page.locator('.bar [aria-haspopup]').last().click();
+    await page.getByRole('menuitem').filter({ hasText: (await strip.textContent())! }).click();
+    await page.locator('.ask button').last().click();
+    await expect(page.locator('.desk > .cut-line')).toBeInViewport({ ratio: 1 });
+  });
+}
+
+for (const [width, height] of [[320, 640], [390, 844], [820, 1180], [1440, 900]] as const) {
+  test(`when the question about the power ends under the finger, the tap goes to nothing: ${width}`, async ({ page, shop }) => {
+    await page.setViewportSize({ width, height });
+    await shop.set({ letter: 250 });
+    await page.goto('/');
+    await page.locator('.ph [data-phase="matched"]').first().waitFor();
+    await page.locator('[data-tape=power]').click();
+    const ask = page.getByRole('alertdialog');
+    await ask.locator('.cut-when').waitFor();
+    const yes = (await ask.getByRole('button', { name: 'Cut it' }).boundingBox())!;
+    await shop.set({ letter: 1 });
+    await expect(ask).toContainText('Something changed since then.', { timeout: 15000 });
+    await page.mouse.click(yes.x + yes.width / 2, yes.y + yes.height / 2);
+    await expect(ask).toContainText('Something changed since then.');
+    await expect(page.locator('.desk')).toHaveAttribute('data-layout', width < 600 ? 'phone' : width < 900 ? 'stack' : 'room');
+    await ask.getByRole('button', { name: 'Close' }).click();
+    await expect(ask).toHaveCount(0);
+    expect((await shop.see()).jobs).toHaveLength(1);
   });
 }
