@@ -1,11 +1,11 @@
-// The built page has a React without the parts that nobody here uses. It has to do the same as the whole one, and our code may never ask for what is missing.
+// The built page has a React without the animation between two pictures of the page. It has to do the same as the whole one in a browser that has no such animation.
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type * as ReactNames from 'react';
 import type * as ClientNames from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { lessReact, MISSING } from '../less-react';
+import { lessReact } from '../less-react';
 
 const web = join(import.meta.dirname, '..');
 const folder = (name: string, from = web) => dirname(realpathSync(createRequire(join(from, 'x.js')).resolve(`${name}/package.json`)));
@@ -99,34 +99,75 @@ it('the smaller React does the same as the whole one with all that our pages do'
   expect(one.filter((line) => line.startsWith('over: ')).join()).toContain('over:  | ');
 });
 
-it('what is missing says so, and does nothing by half', async () => {
-  const errors: string[] = [];
-  const { React: R, client } = load(less);
-  expect(() => client.hydrateRoot(document.body, null)).toThrow(MISSING);
+/** Something is typed, and then the parts come that no page of ours uses today: a <ViewTransition> that changes, and a <Fragment> with a ref. */
+async function newcomers(client: string) {
+  const { React: R, client: { createRoot } } = load(client);
+  const h = R.createElement;
+  const errors: unknown[] = [];
   const at = document.body.appendChild(document.createElement('main'));
-  const ref = R.createRef();
-  client.createRoot(at, { onUncaughtError: (error) => { errors.push(String(error)); } }).render(R.createElement(R.Fragment, { ref } as object, R.createElement('p')));
+  const ref = R.createRef<unknown>();
+  let go!: (step: number) => void;
+  function Page() {
+    const [step, setStep] = R.useState(0);
+    const [own, setOwn] = R.useState('');
+    R.useEffect(() => { go = setStep; }, []);
+    return h('form', null,
+      h('input', { name: 'free', defaultValue: '' }), h('input', { name: 'own', value: own, onChange: (e: ReactNames.ChangeEvent<HTMLInputElement>) => setOwn(e.target.value) }),
+      step > 0 && h(R.ViewTransition, null, h('p', { key: step }, `step ${step}`)),
+      step > 1 && h(R.Fragment, { ref } as object, h('b', null, 'one'), step > 2 && h('b', null, 'two')));
+  }
+  const fail = (error: unknown) => { errors.push(error); };
+  createRoot(at, { onUncaughtError: fail, onCaughtError: fail, onRecoverableError: fail }).render(h(Page));
   await turn();
-  expect(errors.join()).toContain(MISSING);
+  const boxes = [...at.querySelectorAll('input')];
+  const type = (box: HTMLInputElement, text: string) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, text); box.dispatchEvent(new Event('input', { bubbles: true })); };
+  for (const box of boxes) type(box, `typed in ${box.name}`);
+  const seen: string[] = [];
+  for (const step of [1, 2, 3, 1, 0, 3]) {
+    R.startTransition(() => go(step)); await turn();
+    seen.push(`${step}: ${at.innerHTML} ${boxes.map((b) => `${b.isConnected} ${b.value}`).join()} ${ref.current ? 'ref' : ''}`);
+  }
+  // A box still takes what is typed after all of it.
+  type(boxes[1]!, 'more'); await turn();
+  seen.push(boxes[1]!.value);
+  return { seen, errors };
+}
+
+it('a page that uses an animation or a fragment with a ref later loses nothing that was typed: the change is there at once, as in a browser without animations', async () => {
+  const [one, two] = [await newcomers(whole), await newcomers(less)];
+  expect(two).toEqual(one);
+  expect(two.errors).toEqual([]);
+  expect(two.seen.at(-2)).toContain('<p>step 3</p><b>one</b><b>two</b></form> true typed in free,true typed in own ref');
+  expect(two.seen.at(-1)).toBe('more');
+});
+
+it('where the browser has animations, the whole React asks for one and the smaller one does not', async () => {
+  const start = vi.fn(() => { throw Error('asked'); });
+  Object.assign(document, { startViewTransition: start });
+  try {
+    await newcomers(whole);
+    expect(start).toHaveBeenCalled();
+    start.mockClear();
+    expect((await newcomers(less)).errors).toEqual([]);
+    expect(start).not.toHaveBeenCalled();
+  } finally { Reflect.deleteProperty(document, 'startViewTransition'); }
 });
 
 it('every line of the smaller React stands where it stood, so the map of the code is right', () => {
   const [a, b] = [whole.split('\n'), less.split('\n')];
   expect(b.length).toBe(a.length);
   const changed = b.filter((line, i) => line !== a[i] && line);
-  // One for the word that says so, one for hydrateRoot, and one for each function.
-  expect(changed.length).toBe(2 + 19);
-  expect(changed.every((line) => line.includes('notHere'))).toBe(true);
+  expect(changed.map((line) => line.slice(0, line.indexOf('(')))).toEqual(['function commitAfterMutationEffectsOnFiber', 'function startViewTransition']);
 });
 
 it('another React stops the build, until somebody has looked at it', () => {
   expect(() => lessReact(`${whole}\n`)).toThrow('another React');
 });
 
-it('no page of ours asks for a part that is missing', () => {
+it('no page of ours uses <ViewTransition>: it would move on the computer of who builds it, and not in the built page', () => {
   const files = readdirSync(join(web, 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
   expect(files.length).toBeGreaterThan(200);
-  const asks = /\bhydrateRoot\b|\bViewTransition\b|<(?:React\.)?Fragment[^>]*\bref=/;
-  for (const line of ['import { hydrateRoot } from', '<ViewTransition>', '<Fragment key={n} ref={x}>']) expect(line).toMatch(asks);
+  const asks = /\bViewTransition\b/;
+  expect('<ViewTransition>').toMatch(asks);
   expect(files.filter((f) => asks.test(readFileSync(join(web, 'src', f), 'utf8')))).toEqual([]);
 });

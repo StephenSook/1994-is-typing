@@ -29,8 +29,12 @@ for (const dist of ['dist-e2e', 'dist-e2e-off']) {
     const scripts = first.filter((f) => f.endsWith('.js'));
     expect(first.length).toBeGreaterThan(1);
     expect(size(scripts)).toBeLessThan(90 * 1024);
-    // The React in them is the smaller one: apps/web/less-react.ts.
-    expect(scripts.some((f) => read(f).includes('This part of React is not in our build'))).toBe(true);
+    // The React in them is the smaller one: apps/web/less-react.ts. This sentence stands in the whole one only, and the other one in both.
+    const react = readFileSync(join(web, 'node_modules/react-dom/cjs/react-dom-client.production.js'), 'utf8');
+    for (const [words, there] of [['View transition was skipped because document visibility state is hidden.', false], ['https://react.dev/errors/', true]] as const) {
+      expect(react).toContain(words);
+      expect(scripts.some((f) => read(f).includes(words)), words).toBe(there);
+    }
     expect(size(first.filter((f) => f.endsWith('.css')))).toBeLessThan(15 * 1024);
     // Each of these is somewhere in the build, but in no first file.
     const later = files.filter((f) => f.endsWith('.js') && !first.includes(f));
