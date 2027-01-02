@@ -8,7 +8,7 @@ import { answer } from '../../src/phone/store';
 import { sccv } from '../../src/app/programs/sccv';
 import { mayBeIn } from '../../src/app/twice';
 import { originOf } from '../../src/app/again';
-import { seenNow } from '../../src/app/seen';
+import { open as question } from '../../src/desk/history/asked';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptFor } from '../../src/draft-assets/recorded';
 import { loadWords } from '../../src/words';
@@ -110,7 +110,7 @@ it('every call that names a job names its shop too', async () => {
   others.take_keyboard = async ({ request_id }) => waitingJob({ id: request_id as string, kind: 'desk' });
   await page.line.read(ID);
   await page.line.undo(await page.line.previewUndo(ID));
-  await page.line.restore({ ...seenNow(page.now.get()), rev: 3 });
+  await page.line.restore({ ...question(page.now.get(), 'cut', '3')!, kind: 'restore' });
   await page.line.takeKeyboard();
   const named = calls.filter(([name]) => name !== 'add_job');
   expect(new Set(named.map(([name]) => name))).toEqual(new Set(['read_job', 'preview_undo', 'request_undo', 'restore_copy', 'take_keyboard']));

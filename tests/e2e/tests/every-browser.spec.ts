@@ -52,7 +52,7 @@ test('the real old program runs in this browser, and says so', async ({ page, sh
 });
 
 /** Acts in the same moment in which the page says "is typing". On a slow computer a look from outside can miss the whole entry. */
-const whileTyping = (page: Page, act: 'cut' | 'reload') => page.evaluate((what) => new Promise<void>((done) => {
+const whileTyping = (page: Page, act: 'ask' | 'cut' | 'reload') => page.evaluate((what) => new Promise<void>((done) => {
   const press = (words: string) => {
     const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === words && !b.disabled && b.ariaDisabled !== 'true');
     button?.click();
@@ -61,9 +61,11 @@ const whileTyping = (page: Page, act: 'cut' | 'reload') => page.evaluate((what) 
   let asked = false;
   const look = () => {
     if (!asked && !document.querySelector('.answer-say')?.textContent.includes('is typing')) return;
+    // So that there is something on the screen.
+    if (what === 'ask' && !document.querySelector('.ph [data-phase="matched"]')) return;
     if (what === 'reload') { seen.disconnect(); done(); location.reload(); return; }
     asked ||= press('Power strip');
-    if (asked && press('Cut it')) { seen.disconnect(); done(); }
+    if (asked && (what === 'ask' || press('Cut it'))) { seen.disconnect(); done(); }
   };
   const seen = new MutationObserver(look);
   seen.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
@@ -103,6 +105,29 @@ test('the power strip cuts the real program in this browser, and the entry is ty
   // 22 old rows and this one: typed four times, and in the file once.
   await expect(await shop.window('Shop files')).toContainText('23');
   await expect(await shop.window('The line')).toContainText('Ann');
+});
+
+test('the program stands still while a person is asked about its power, and goes on from there', async ({ page, shop }) => {
+  await page.goto(NO_ADDRESS);
+  await shop.field('Name').fill('Sample, Ann');
+  await shop.field('Postcode').fill('50010000');
+  await shop.button(/^Start practice/).click();
+  await expect(shop.button('Power strip')).toBeEnabled({ timeout: 40000 });
+  await page.getByRole('combobox', { name: 'State' }).selectOption('PE');
+  // Enough to type after the name, also when the page is slow to ask.
+  await page.locator('.ph').getByRole('button', { name: /^More/ }).click();
+  await shop.field('Address').fill('12 Rua do Exemplo Comprido de Cima');
+  await shop.field('City').fill('Campinas do Norte');
+  await shop.save.click();
+  await whileTyping(page, 'ask');
+  const screen = page.locator('.crt-words').filter({ hasText: 'Ann' }).first();
+  const before = await screen.textContent();
+  // Longer than the program may take for one letter.
+  await page.waitForTimeout(3000);
+  expect(await screen.textContent()).toBe(before);
+  await expect(shop.answer).toContainText('The line is paused');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Leave it on' }).click();
+  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
 });
 
 test('a second tab leaves the practice book alone, and a tab whose book is gone no longer says Saved', async ({ page, shop, context }) => {
