@@ -1,6 +1,6 @@
 import type { JobAnswer, JobInSnapshot, LiveEvent } from '@1994/contract';
 import './match';
-import { bare, emptied, initial, settled, type EventOf, type Page } from './page';
+import { bare, doubtful, emptied, initial, isOld, settled, sure, type EventOf, type Page } from './page';
 import type { Unread } from './hear';
 import { note, textOf } from './note';
 import { neither, type Damaged, type On } from './proofs';
@@ -9,8 +9,8 @@ export { initial, type Page };
 
 /** A new connection: its numbers begin again. `ended`: there was a line before, so the page can have missed something at its end. */
 export function reconnect(page: Page, ended = true): Page {
-  const next = { ...page, seq: 0, live: false, needSnapshot: true, keyboard: undefined, needFullScreen: page.needFullScreen || !!page.screen };
-  return ended ? { ...stirred(next), proofs: new Map([...page.proofs].map(([id, on]) => [id, typeof on === 'object' ? { at: on.at } : on])) } : next;
+  const next = doubtful({ ...page, seq: 0, live: false, keyboard: undefined, needFullScreen: page.needFullScreen || !!page.screen });
+  return ended ? stirred(next) : next;
 }
 
 export function signalAge(page: Page, now: number) {
@@ -57,8 +57,14 @@ export const disturbed = (page: Page, id: string): Page => unproven({ ...page, w
 
 /** What is known of this entry, or what its word says, when that is not older. */
 interface Word { state?: JobInSnapshot['state']; reason?: string; rest?: string; /** Nobody could read all of it. */ damaged?: Damaged }
+/** A word that leaves the reason out takes none away that another word named for the same version. */
+function reasoned<J extends JobInSnapshot>({ jobs }: Page, job: J): J {
+  const was = jobs.get(job.id);
+  return job.reason === undefined && was?.stateVersion === job.stateVersion && was.state === job.state && was.reason !== undefined ? { ...job, reason: was.reason } : job;
+}
 /** One word about an entry: its version, its state and its reason count, whoever said it and however late. It proves nothing. */
-function word(page: Page, job: JobInSnapshot, { damaged, ...said }: Word): Page {
+function word(page: Page, one: JobInSnapshot, { damaged, ...said }: Word): Page {
+  const job = reasoned(page, one);
   const { id, stateVersion } = job;
   const known = page.book.get(id);
   const book = new Map(page.book);
@@ -89,6 +95,9 @@ function touch(page: Page, job: JobInSnapshot, state: JobInSnapshot['state'] | u
   return kind === 'undo' && targetJobId && !damaged?.any ? disturbed(next, targetJobId) : shaken(next, id);
 }
 
+/** The entry without its receipt, when its record grew too large after that one: what it shows is not the present any more. */
+const told = (page: Page, job: JobInSnapshot): JobInSnapshot => (job.receipt?.changedRowKey !== undefined && isOld(page, job.receipt.changedRowKey, job.receipt.rev) ? bare(job) : job);
+
 /** How an answer came. `at`: when its question went out. `late`: something happened since then, its time was over, or it is older than what is known. `fits`: does its receipt prove this entry? */
 export interface Came { at: number; late?: boolean; fits: boolean }
 const FINAL: ReadonlySet<string> = new Set(['saved', 'undone']);
@@ -98,16 +107,16 @@ export function answer(page: Page, job: JobAnswer, { at, late, fits }: Came): Pa
   const now = under(page, job.rightsVersion);
   const final = FINAL.has(job.state);
   // What an answer says under lower rights was written for what this person could see before, so its reason and its receipt are compared with nothing and not shown.
-  const same = job.rightsVersion === now.rights && { reason: job.reason ?? '', ...(fits && job.receipt && { rest: textOf(job.receipt) }) };
-  const was = now.jobs.get(job.id);
-  const said = word(now, same ? job : { ...job, reason: was?.stateVersion === job.stateVersion ? was.reason : undefined }, { state: job.state, ...same });
+  const same = job.rightsVersion === now.rights && { reason: job.reason, ...(fits && job.receipt && { rest: textOf(job.receipt) }) };
+  const heard = reasoned(now, same ? job : { ...job, reason: undefined });
+  const said = word(now, heard, { state: job.state, ...same });
   if (late) return said;
   const { id } = job;
   const [asks, proofs] = [new Set(said.asks), new Map(said.proofs)];
   asks.delete(id);
   if (said.book.get(id)?.torn) return { ...said, asks };
-  if (final) proofs.set(id, fits ? { at, ...(page.live && { plain: true as const }) } : 'unfit'); else proofs.delete(id);
-  return { ...said, asks, proofs, jobs: new Map(said.jobs).set(id, final && fits ? job : bare(job)) };
+  if (final) proofs.set(id, fits ? { at, ...(sure(page) && { plain: true as const }) } : 'unfit'); else proofs.delete(id);
+  return { ...said, asks, proofs, jobs: new Map(said.jobs).set(id, final && fits ? told(said, heard) : bare(heard)) };
 }
 
 /** The shop does not have this number. So nothing that was heard of it counts any more, and the next word about it is the first one. */
@@ -117,9 +126,10 @@ export function forget(page: Page, id: string): Page {
 }
 
 /** The page under these rights. They only go up. Then the values go and every proof but one with its time, and what was unfit for the old ones can be right now. */
-function under(page: Page, rights: number): Page {
+export function under(page: Page, rights: number): Page {
   if (!page.rights || rights <= page.rights) return rights <= page.rights ? page : { ...page, rights };
-  const next = renewed(emptied(page, { rights }));
+  // First the plain ones: after emptied() none is left to find.
+  const next = emptied(renewed(page), { rights });
   return { ...next, proofs: new Map([...next.proofs].filter(([, on]) => on !== 'unfit')) };
 }
 
@@ -150,17 +160,21 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const said = (job: JobInSnapshot): Word => {
     const damaged = unread?.get(job);
     if (damaged) return { state: damaged.state, damaged };
-    return { state: job.state, reason: next.live || e.t === 'snapshot' || next.local ? job.reason ?? '' : undefined, ...(next.local && job.receipt && { rest: textOf(job.receipt) }) };
+    return { state: job.state, reason: next.live || e.t === 'snapshot' || next.local ? job.reason : undefined, ...(next.local && job.receipt && { rest: textOf(job.receipt) }) };
   };
-  if (e.t === 'record' && e.op === 'too_large') next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
+  if (e.t === 'record' && e.op === 'too_large') {
+    next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
+    next.jobs = new Map([...next.jobs].map(([id, job]) => [id, told(next, job)]));
+  }
   if (e.t === 'snapshot') {
     // It is older than the page, so it is no picture of now. What it says of each entry is compared all the same.
-    if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...e.jobs.reduce((all, job) => named(all, job, said(job)), lost(next)), needSnapshot: true };
+    if (e.eventNo < page.eventNo || e.headRev < page.headRev) return doubtful(e.jobs.reduce((all, job) => named(all, job, said(job)), stirred(next)));
     const there = new Set(e.jobs.map((j) => j.id));
-    const now = renewed(next);
+    // In the practice copy an entry that it does not name is not there at all: the storage did not take it, and nobody can be asked about it.
+    const left = next.local ? [...next.jobs.values()].filter((job) => !there.has(job.id) && !settled(job)) : [];
+    const now = renewed(left.reduce<Page>((all, job) => forget(all, job.id), next));
     // What the picture does not name is as it was, as far as anybody knows. In the line it is not any more, because the picture has all of those.
-    // In the practice copy such an entry is not there: the storage did not take it, and nobody can be asked about it.
-    const jobs = new Map([...now.jobs].filter(([id, job]) => !now.local || there.has(id) || settled(job)).map(([id, job]) => [id, there.has(id) || settled(job) ? job : { ...bare(job), state: 'checking' as const, queuePosition: undefined }]));
+    const jobs = new Map([...now.jobs].map(([id, job]) => [id, there.has(id) || settled(job) ? job : { ...bare(job), state: 'checking' as const, queuePosition: undefined }]));
     const seen: Page = {
       ...now, jobs, asks: new Set([...now.book.keys()].filter((id) => !there.has(id) && !now.local)), live: true, headRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
       lineReason: undefined, boxes: new Map(), needSnapshot: false,
@@ -175,7 +189,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const heard = e.t === 'job' ? named(next, e, said(e)) : next;
   if (base.needSnapshot || gap) {
     const rev = e.t === 'record' ? e.rev : e.t === 'job' ? e.headRev : 0;
-    return { ...heard, headRev: Math.max(page.headRev, rev), needSnapshot: true, needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' };
+    return doubtful({ ...heard, headRev: Math.max(page.headRev, rev), needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' });
   }
   switch (e.t) {
     case 'screen': return screenUpdate(next, e);
@@ -184,7 +198,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
       return { ...next, boxes: new Map(page.boxes).set(e.jobId, phases) };
     }
     case 'job': return { ...heard, headRev: Math.max(page.headRev, e.headRev) };
-    case 'power': return { ...next, power: e.state, needSnapshot: e.state !== 'on' };
+    case 'power': { const to = { ...next, power: e.state }; return e.state === 'on' ? to : doubtful(to); }
     case 'keyboard': return { ...next, keyboard: e };
     case 'line': return { ...next, paused: e.paused, lineReason: e.reason };
     case 'record': return { ...next, headRev: Math.max(page.headRev, e.rev) };

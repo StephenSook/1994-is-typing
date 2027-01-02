@@ -212,12 +212,16 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
     if (!tab.dead && by.luck(70)) await write(tab);
     const all = tab.now.get().mine;
     if (tab.dead || !all.length) return;
-    const before = JSON.stringify(tab.phone.draft);
+    const [before, { gone }] = [tab.phone.draft, tab.now.get()];
     if (forms.get(tab)) seen.add('looked in the middle of an entry');
     await does(() => tab.phone.show(by.of(all).id));
     await quiet();
     if (!tab.dead) await does(() => tab.phone.another());
-    if (!tab.dead && JSON.stringify(tab.phone.draft) !== before) throw Error('D: the person only looked, and the form is not as it was');
+    if (tab.dead) return;
+    const { draft } = tab.phone;
+    // The question about that entry can bring other rights. Then the values of the shop go (rule 14), and each word of the person is still there.
+    const stays = tab.now.get().gone === gone ? JSON.stringify(draft) === JSON.stringify(before) : Object.entries(before.values).every(([key, value]) => value === (before.row?.values[key] ?? '') || draft.values[key] === value);
+    if (!stays) throw Error('D: the person only looked, and the form is not as it was');
   }
   /** The person empties every box, and writes the same words once more, or goes on to somebody else. */
   async function retype(tab: Tab) {

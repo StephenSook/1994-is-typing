@@ -223,7 +223,6 @@ export default {
     trashEmpty: "סל המיחזור ריק.",
     trashOld: "הקובץ הזה צריך מחשב חדש יותר.",
     nothing: "אין מה להקליד.",
-    bytesNone: "הקובץ לא השתנה.",
     bytesChanged: "השתנה בקובץ {file}",
     confirmHint: "בפתק כתוב לא לכבות. הרישום שלך ייבדק שוב כשהחשמל יחזור.",
     cutFailed: "לא ניתן היה לנתק את החשמל.",

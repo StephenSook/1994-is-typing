@@ -1,6 +1,6 @@
 // What waited before the practice copy opened, and a question that was open from the start. The real line of the page, session, copy and database.
 import { expect, it, vi } from 'vitest';
-import { atRest, openNow, type Now } from '../../src/app/now';
+import { atRest, mayLeave, openNow, type Now } from '../../src/app/now';
 import { openPracticeLine } from '../../src/app/practiceLine';
 import { customer as form } from '../../src/app/programs/sccv';
 import type { Computers } from '../../src/local/computer';
@@ -24,7 +24,9 @@ async function start({ name = `opening ${n++}`, pcs, change = (k) => k, waiting 
   const session = openSession(() => ({ lasting: true, get length() { return kept.size; }, key: (i: number) => [...kept.keys()][i] ?? null, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => void kept.delete(k) }), Date.now).practice();
   const ids = waiting.map((who) => {
     const values = { name: who, postcode: '13010000', state: 'SP', group: 'N' };
-    const e = { id: crypto.randomUUID(), kind: 'add' as const, formId: 'customer', formVersion: 1, values, send: values };
+    // The page sends every box, the empty ones too. Else the receipt tells of boxes that nobody sent, and it proves nothing.
+    const send = { ...Object.fromEntries(form.fields.filter((f) => f.key !== form.rowKey.box && f.fixed === undefined).map((f) => [f.key, ''])), ...values };
+    const e = { id: crypto.randomUUID(), kind: 'add' as const, formId: 'customer', formVersion: 1, values, send };
     session.remember(e); session.wait(e);
     return e.id;
   });
@@ -133,17 +135,13 @@ it('an entry of which nobody can tell stays on the list, however many come after
     pcs: oldComputers(await realChecker(), undefined, { after: (f) => (left-- > 0 ? edited(f, '5', { TELCLI: '(0019)555-0199' }) : f) }), waiting: ['SAMPLE, ANA'],
   });
   const { choose, close } = await line;
-  const others = (n: number) => { for (let i = 0; i < n; i++) session.remember({ ...session.mine()[0]!, id: crypto.randomUUID(), taken: true, heard: undefined }); };
+  const others = (n: number) => { for (let i = 0; i < n; i++) session.remember({ ...session.mine().find((m) => m.id === ids[0])!, id: crypto.randomUUID(), noted: 'there' }, (e) => mayLeave(now.get(), e)); };
   const there = () => session.mine().some((m) => m.id === ids[0]);
   await vi.waitFor(() => expect(practice().question()).toBeDefined(), { timeout: 4000 });
-  // What the page holds of it says the same, because it is written down again from there.
-  expect(now.get().mine.find((m) => m.id === ids[0])?.heard?.state).toBe('unsure');
   others(13);
   expect([there(), session.mine().length]).toEqual([true, 13]);
   await choose!('last', practice().question()!.number);
   await vi.waitFor(() => expect(now.get().stored?.size).toBe(1), { timeout: 4000 });
-  // Only the next picture of the book may say Saved of it, so that is not written down.
-  expect(session.mine().find((m) => m.id === ids[0])?.heard).toBeUndefined();
   others(1);
   expect([there(), session.mine().length]).toEqual([false, 12]);
   close();

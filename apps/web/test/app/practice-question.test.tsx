@@ -99,8 +99,10 @@ it('P1 after "Keep it" on an entry that may be there: "It is not there", "Try ag
   // The same question once more. The page says why, and still says where to look.
   expect(said()).toContain('Is it there?');
   expect(said()).toContain(reason);
-  // A screen reader hears it too.
-  await waitFor(() => expect(document.querySelector('.ph > [role="status"]')!.textContent).toContain(reason));
+  // A screen reader hears the title, the reason and the hint, each of them once and in this order, as they stand in the answer.
+  const lines = [...document.querySelectorAll('.answer-say p')].map((p) => p.textContent);
+  expect(lines).toEqual(['Could not tell', reason, expect.stringContaining('Is it there?')]);
+  await waitFor(() => expect(document.querySelector('.ph > [role="status"]')!.textContent).toBe(lines.join('. ')));
 }, 20000);
 
 it('files that were found and kept later: "It is not there" has to be said again', async () => {

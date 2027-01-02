@@ -94,8 +94,6 @@ function safe(open: () => Store): { store: Store; full: boolean } {
 export interface Unsent { never: number; unknown: number; refused: number }
 
 const LAST_JOBS = 12;
-/** A person has to decide about it: nobody could tell, it was put aside, or the shop has something else there. */
-export const waitsForPerson = (heard?: Heard) => !!heard && (!!heard.torn || ['unsure', 'set_aside', 'conflict'].includes(heard.state!));
 /** Why an entry is out of the line when nobody could say what became of it. It may be in the shop, so it keeps its number and is only asked about. */
 export const UNKNOWN = 'unknown';
 /** The database that knows which tab shows the example. */
@@ -215,11 +213,11 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     sent: (id: string) => waits.take(id),
     /** The last jobs of this phone, the newest first. */
     mine,
-    /** The list is short, but one that no shop has yet, or that a person still has to decide about, never falls out of it. Who saw it in the shop has decided. */
-    remember(entry: Mine) {
+    /** The list is short, but one that no shop has yet never falls out of it, and neither does one of which `known` says no: now.ts. */
+    remember(entry: Mine, known: (e: Mine) => boolean = () => false) {
       if (!keeps(entry) || !last.put(entry)) return false;
       // It leaves the short list here, and nowhere else. A later part can look after it: app/parts.ts.
-      for (const e of mine().slice(LAST_JOBS)) if (!unsent(e) && (e.noted === 'there' || !waitsForPerson(e.heard)) && (parts.fell?.(e) ?? true)) last.take(e.id);
+      for (const e of mine().slice(LAST_JOBS)) if (!unsent(e) && known(e) && (parts.fell?.(e) ?? true)) last.take(e.id);
       return true;
     },
     /** Takes one out: it could not be kept, its words are kept again under another number, or a person throws it away. Nothing else takes an entry

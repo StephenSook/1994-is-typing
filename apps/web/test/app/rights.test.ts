@@ -653,7 +653,8 @@ it('a question without an answer ends after a while, and then the next one goes 
   await vi.waitFor(() => expect(waits).toHaveLength(3));
   expect(page.key()).toBe('refreshing');
   waits[2]!({ ...U5, rightsVersion: 1 });
-  await vi.waitFor(() => expect(page.key()).toBe('undone'));
+  // The machine said nothing in all this time either, so the line is over and the word stands with its time.
+  await vi.waitFor(() => expect(page.key()).toBe('undone_at'));
   page.line.close();
 });
 it.each([
@@ -729,7 +730,7 @@ it.each(['undo', 'restore'] as const)('the saved %s comes in an answer and nobod
   expect([page.key(), asked]).toEqual(['saved', 2]);
   page.line.close();
 });
-it('something was lost and the new picture never comes: one answer about the entry gives Saved, and nobody asks again', async () => {
+it('something was lost and the new picture never comes: one answer about the entry gives Saved with its time, and nobody asks again', async () => {
   const page = await open();
   await page.picture([J], { head: 8 });
   page.database.read_job = broken;
@@ -739,7 +740,7 @@ it('something was lost and the new picture never comes: one answer about the ent
   page.database.read_job = async () => { asked++; return { ...J, rightsVersion: 1 }; };
   await page.line.read(J.id);
   expect(page.now.get().page!.needSnapshot).toBe(true);
-  expect(page.key()).toBe('saved');
+  expect(page.key()).toBe('saved_at');
   expect(asked).toBe(1);
   page.line.close();
 });

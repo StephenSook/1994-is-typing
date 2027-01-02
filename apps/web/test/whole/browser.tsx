@@ -165,7 +165,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   noRoom = () => world.full;
 
   /** The one that works from here on reads what the one before wrote down. */
-  function took(tab: Tab) { for (const { id, heard } of listIn(kept, 'mine')) { const has = tab.known.version.get(id) ?? 0; if (heard && (heard.version > has || (heard.version === has && !heard.state))) tab.known.begins(id, heard.version, heard.state); } if (worker && worker !== tab) { world.moves++; worker.known.every(false); } worker = tab; world.tellTabs = true; }
+  function took(tab: Tab) { for (const { id, heard } of listIn(kept, 'mine')) if (heard) tab.known.takes(id, heard); if (worker && worker !== tab) { world.moves++; worker.known.every(false); } worker = tab; world.tellTabs = true; }
   const storeOf = (tab: Tab): Store => ({
     ...(!lasting && { lasting: false }),
     getItem: (name) => (tab.dead ? null : kept.get(name) ?? null),

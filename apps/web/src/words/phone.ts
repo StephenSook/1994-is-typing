@@ -13,6 +13,9 @@ export const nameOf = ({ name, year, yearProof }: Program) => (year && yearProof
 /** Why the browser could not keep an entry. It was typed, and the program is fine, so "we stopped trying" would be wrong. */
 const ASIDE: Partial<Record<string, 'practiceNoRoom' | 'practiceClosed'>> = { storage_full: 'practiceNoRoom', storage_closed: 'practiceClosed' };
 
+/** All of them say Saved in one way or another, and a copy that was put back is not that: docs/plan/CONTRACT.md. */
+const SAVED: ReadonlySet<string> = new Set(['saved', 'saved_at', 'practice', 'saved_in_browser']);
+
 /** The pattern of an old box as an example: 0 for a number, A for a letter. */
 const pattern = (mask = '') => mask.replaceAll('9', '0');
 
@@ -38,6 +41,7 @@ export function phoneWords(t: Translate) {
     const said = says(page, id, phone);
     const { key, line, waiting, position } = said;
     const words = (title: string, more?: string) => ({ ...said, title, more });
+    if (SAVED.has(key) && page.jobs.get(id)?.kind === 'restore') return words(t('restore'));
     switch (key) {
       case 'saved': return words(t(key), line && savedLine(line));
       case 'waiting_on_phone': return words(t(key, { count: waiting }), said.offline ? t('sendLater') : undefined);

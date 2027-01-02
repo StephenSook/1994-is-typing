@@ -13,7 +13,7 @@ import { goneRow, LATER, savedJob, table } from '../app/real-line';
 import { deskWord, twoWords } from '../desk-word';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 169;
+const STORIES = 170;
 interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; question?: number; seconds?: number; line?: number; entry?: number; hiddenFor?: Partial<Record<string, Role[]>> }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
@@ -125,6 +125,8 @@ it.each(stories)('$name', async (story) => {
     }
   }
   for (const [n, step] of story.steps.entries()) {
+    // The stories name no question of a client. Here the page asks if it may be typed twice before a forgotten entry goes, and the person wants it.
+    if (step.do.startsWith('send') && phone().twice) await own.does(() => phone().sendTwice());
     await play(step).catch((error: unknown) => { throw Error(`Step ${n + 1}, ${step.do}: ${String(error)}`, { cause: error }); });
     expect(twoWords(own.tab.now.get(), words), `step ${n + 1}, ${step.do}`).toEqual([]);
   }

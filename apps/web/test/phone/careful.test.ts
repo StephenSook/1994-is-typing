@@ -22,7 +22,7 @@ const KINDS = {
   intoPractice: 'free', // as practise
   practise: 'free', // with `true` it throws the old book away, and then it is an answer: see below
   // the line
-  choose: 'answer', restore: 'answer', cut: 'answer', send: 'answer', ask: 'answer',
+  readAgain: 'free', choose: 'answer', restore: 'answer', cut: 'answer', send: 'answer', ask: 'answer',
   takeKeyboard: 'free', giveKeyboard: 'free', press: 'free', look: 'free', read: 'free', files: 'free', close: 'free',
   // the desk
   download: 'free', take: 'free', give: 'free',

@@ -143,3 +143,17 @@ test('every window works by keyboard on a phone too, where each one is a page', 
     });
   }
 });
+
+test('a copy that is put back says so, and never Saved', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await twoSaves(shop);
+  await shop.sitDown();
+  const files = await shop.window('Shop files');
+  await files.getByRole('radio').nth(1).check();
+  await files.getByRole('button', { name: 'Put it back' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Put it back' }).click();
+  // The list of the copies has one more, and the line says what it was.
+  await expect(files.getByRole('radio')).toHaveCount(3);
+  const line = await shop.window('The line');
+  await expect(line).toContainText('Copy restored.');
+});

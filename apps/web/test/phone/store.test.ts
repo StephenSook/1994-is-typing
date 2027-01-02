@@ -132,3 +132,22 @@ it('what a picture leaves out stays as far as anybody knows, without its proof, 
   expect([picture.jobs.get(add.id)?.state, picture.jobs.get(add.id)?.receipt, picture.proofs.get(add.id), picture.asks.has(add.id)]).toEqual(['saved', undefined, 'gone', true]);
   expect(answered(picture, saved).asks.has(add.id)).toBe(false);
 });
+it('an entry that a picture of the practice copy does not name is forgotten, and begins again at its first version', () => {
+  const job = (state: 'typing' | 'waiting', stateVersion: number) => ({ id: add.id, kind: 'add' as const, state, stateVersion, queuePosition: state === 'waiting' ? 0 : undefined });
+  const play = (page: typeof fresh) => [[job('typing', 2)], [], [job('waiting', 1)]].map((jobs, n) => (page = receive(page, { ...snapshot, seq: n + 1, jobs }, n)).jobs.get(add.id)?.state);
+  expect(play({ ...initial(add.shopId), local: () => true })).toEqual(['typing', undefined, 'waiting']);
+  // The cloud can be asked, so there it stays until an answer comes, and an older word changes nothing.
+  expect(play(initial(add.shopId))).toEqual(['typing', 'checking', 'checking']);
+});
+
+const no = (reason?: string) => ({ id: add.id, kind: 'add' as const, state: 'refused' as const, stateVersion: 3, ...(reason !== undefined && { reason }) });
+const line = (page: typeof fresh, reason?: string) => receive(page, { ...saved, seq: page.seq + 1, ...no(reason), receipt: undefined }, 1);
+const told = (page: typeof fresh, reason?: string) => answered(page, no(reason));
+const shown = (page: typeof fresh) => { const job = page.jobs.get(add.id)!; return [job.state, job.reason]; };
+it.each([['line and line', line, line], ['line and answer', line, told], ['answer and line', told, line], ['answer and answer', told, told]] as const)('a reason that is left out is no second content, and the one that was named stays: %s', (_, one, two) => {
+  expect(shown(two(one(fresh), 'CODIGO JA CADASTRADO'))).toEqual(['refused', 'CODIGO JA CADASTRADO']);
+  expect(shown(two(one(fresh, 'CODIGO JA CADASTRADO')))).toEqual(['refused', 'CODIGO JA CADASTRADO']);
+  expect(shown(two(one(fresh, 'CODIGO JA CADASTRADO'), 'ESTADO INVALIDO'))).toEqual(['unsure', undefined]);
+  // A third word is still compared with the first reason that was named.
+  expect(shown(two(two(one(fresh, 'CODIGO JA CADASTRADO')), 'ESTADO INVALIDO'))).toEqual(['unsure', undefined]);
+});

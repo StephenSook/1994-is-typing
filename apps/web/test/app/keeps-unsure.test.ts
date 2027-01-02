@@ -1,14 +1,18 @@
 // The short list of this phone, with an entry that a person has to decide about. opening.test.ts has the same for the practice copy.
 import type { JobInSnapshot } from '@1994/contract';
 import { expect, it, vi } from 'vitest';
-import type { Mine, Session } from '../../src/session';
+import { mayLeave } from '../../src/app/now';
+import type { Mine } from '../../src/session';
 import { ID, mine } from './open-page';
-import { phone, table, waitingJob } from './real-line';
+import { phone, savedJob, table, waitingJob } from './real-line';
+
+type Page = ReturnType<ReturnType<typeof phone>['open']>;
 
 let n = 0;
 /** Others come after it. Is it still on the list then? */
-const after = (session: Session, count: number) => {
-  for (let i = 0; i < count; i++) session.remember({ ...mine(), id: `later ${n++}`, taken: true } as Mine);
+const after = (page: Page, count: number) => {
+  const { session } = page;
+  for (let i = 0; i < count; i++) session.remember({ ...mine(), id: `later ${n++}`, taken: true, noted: 'there' } as Mine, (e) => mayLeave(page.now.get(), e));
   return session.mine().some((m) => m.id === ID);
 };
 async function inTheCloud() {
@@ -29,10 +33,10 @@ async function inTheCloud() {
 it.each(['unsure', 'set_aside', 'conflict'] as const)('%s: it stays, however many come after it, also after a reload', async (state) => {
   const { all, page, is } = await inTheCloud();
   await is(state);
-  expect(after(page.session, 40)).toBe(true);
+  expect(after(page, 40)).toBe(true);
   page.line.close();
   const next = all.open();
-  expect(after(next.session, 40)).toBe(true);
+  expect(after(next, 40)).toBe(true);
   next.line.close();
 });
 it('two words under one version speak against each other: nobody could tell, so it stays', async () => {
@@ -41,22 +45,25 @@ it('two words under one version speak against each other: nobody could tell, so 
   const job = { ...waitingJob({ id: ID, kind: 'add' }), state: 'checking', stateVersion: 2, queuePosition: undefined } as JobInSnapshot;
   await page.hear(table([job], 10));
   expect(page.session.mine().find((m) => m.id === ID)?.heard?.torn).toBe(true);
-  expect(after(page.session, 40)).toBe(true);
+  expect(after(page, 40)).toBe(true);
   page.line.close();
 });
-it('the shop could tell after all: it goes when twelve others came', async () => {
-  const { page, is } = await inTheCloud();
+it('the shop could tell after all, and a receipt proves it: it goes when twelve others came', async () => {
+  const { all, page, is } = await inTheCloud();
   await is('unsure');
-  await is('refused');
-  expect(after(page.session, 11)).toBe(true);
-  expect(after(page.session, 1)).toBe(false);
+  const job = savedJob(mine(), 10);
+  all.database.read_job = async () => job;
+  await page.hear(table([job], 10));
+  await vi.waitFor(() => expect(typeof page.now.get().page!.proofs.get(ID)).toBe('object'));
+  expect(after(page, 11)).toBe(true);
+  expect(after(page, 1)).toBe(false);
   page.line.close();
 });
 it('a person saw it on the old screen: that is a decision too', async () => {
   const { page, is } = await inTheCloud();
   await is('unsure');
   page.session.mark(ID, { noted: 'there' });
-  expect(after(page.session, 12)).toBe(false);
+  expect(after(page, 12)).toBe(false);
   page.line.close();
 });
 
@@ -65,10 +72,10 @@ it('other rights: what the shop said goes, and the entry of this person stays wi
   const word = 'WORD OF THE SHOP';
   const job = { ...waitingJob({ id: ID, kind: 'add' }), state: 'unsure', stateVersion: 2, queuePosition: undefined, reason: word, receipt: { note: word } } as unknown as JobInSnapshot;
   await page.hear(table([job], 9));
-  expect(after(page.session, 40)).toBe(true);
+  expect(after(page, 40)).toBe(true);
   await page.hear({ ...table([], 9, 10), rightsVersion: 2 } as never);
   expect(page.now.get().page!.rights).toBe(2);
-  expect(after(page.session, 40)).toBe(true);
+  expect(after(page, 40)).toBe(true);
   const kept = page.session.mine().find((m) => m.id === ID)!;
   expect(kept.values).toEqual(mine().values);
   expect(kept.heard).toEqual({ version: 2, state: 'unsure' });
@@ -80,7 +87,7 @@ it.each([['the next shop of this visitor', false], ['the shop of other people', 
   const { all, page, is } = await inTheCloud();
   await is('unsure');
   await page.end();
-  expect(after(page.session, 40)).toBe(true);
+  expect(after(page, 40)).toBe(true);
   expect(page.session.mine().find((m) => m.id === ID)).toMatchObject({ values: mine().values, heard: { state: 'unsure' } });
   if (invited) page.session.join({ shopId: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', guestCredential: 'x'.repeat(24), endsAt: '2099-01-01T00:00:00Z' });
   page.line.again();

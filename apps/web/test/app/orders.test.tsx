@@ -492,10 +492,10 @@ it.each([['it sleeps and says nothing', () => new Promise(() => undefined)], ['e
 async function noDoor(all: Pick<Page, 'gate' | 'database'>, page: Pick<Page, 'hear' | 'again'>) {
   for (const name of ['warn', 'error'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'], now: new Date('2027-01-04T10:33:00') });
-  await page.hear({ t: 'here' } as Bare);
   const nothing = async () => { throw new TypeError('Failed to fetch'); };
   all.gate.door = nothing;
   all.database.read_job = nothing;
+  await page.hear({ t: 'here' } as Bare);
   await page.again();
   return async (seconds: number) => { for (let n = 0; n < seconds; n++) { await act(async () => { vi.advanceTimersByTime(1000); }); await settle(); } };
 }
@@ -505,7 +505,7 @@ async function provenAt(time: string) {
   return proven();
 }
 it('without the door the details of a saved entry stay for half a minute, and it says when it was saved', async () => {
-  const all = await provenAt('2027-01-04T10:32:00');
+  const all = await provenAt('2027-01-04T10:32:50');
   const pass = await noDoor(all, all);
   const title = () => all.view.container.querySelector('.answer')!.textContent;
   const receipt = () => all.store.get().page?.jobs.get(ID)?.receipt;
@@ -530,6 +530,7 @@ it('without the door the details of a saved entry stay for half a minute, and it
   expect(title()).not.toMatch(/10:32/);
 });
 it('without the door the values of an open record go after half a minute, and the words of the person stay', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-04T10:32:50') });
   const all = browser();
   all.others.find_records = async () => [ann(1)];
   const page = await all.open();
@@ -549,7 +550,7 @@ it.each([
   ['it did not fit', { id: ID, kind: 'add', state: 'conflict', stateVersion: 5 }, 'conflict'],
   ['the same version has two contents', saved(4, { receipt: { ...whole, rev: 7 } }), 'unsure'],
 ])('without the door an answer that was on its way ends the word Saved, also after the half minute: %s', async (_, word, want) => {
-  const all = await proven();
+  const all = await provenAt('2027-01-04T10:32:50');
   let give!: (job: unknown) => void;
   all.database.read_job = () => new Promise((done) => { give = done; });
   void all.line().read(ID).catch(() => undefined);
