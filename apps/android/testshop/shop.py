@@ -28,7 +28,7 @@ START = {
     "stop_at": None,     # the box where a job in mode typing or power stands still
     "stop_after": 6,     # after so many letters
     "undo": "soon",      # soon: null until the bell was rung after the first question, as the real one. never: always null. Or the word of a refusal
-    "find": "good",      # or the word of a refusal: search_too_wide answer_too_large
+    "find": "good",      # held: the shop thinks about it. Or the word of a refusal: search_too_wide answer_too_large
     "screen": "good",    # held: the picture of the old screen does not come before this is good again
     "hide": None,        # the box that the old screen does not show
     "wish": "good",      # the yes to an undo. held: the shop thinks about it. lost: it is taken, and the answer is lost. refuse: it is not taken
@@ -301,6 +301,7 @@ async def client(reader, writer):
                 elif control["net"] == "refuse" and path.endswith("_job") and "job" in data: status, answer = 400, {"code": "23514"}
                 elif path.startswith("/rest/rpc/"):
                     while control["wish"] == "held" and path.endswith("/request_undo"): await asyncio.sleep(0.05)
+                    while control["find"] == "held" and path.endswith("/find_records"): await asyncio.sleep(0.05)
                     status, answer = rpc(path[10:], data)
                 else: status, answer = 404, {}
                 if control["net"] == "slow": await asyncio.sleep(control["slow"])

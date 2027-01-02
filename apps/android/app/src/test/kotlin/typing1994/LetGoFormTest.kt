@@ -109,10 +109,12 @@ class LetGoFormTest {
         rule.until("less to see") { !line.news.value.sees }
         says(Say.Refused)
         val asked = shop.asked().count { it.endsWith("/find_records") }
-        rule.runOnUiThread {
-            phone.changeIt(before)
-            assertTrue("nothing of it comes from this phone", phone.draft.isEmpty)
-        }
+        // On a slow computer the answer can be there before changeIt returns. So the shop waits, and what stands there now is from this phone.
+        shop.set("""{"find":"held"}""")
+        rule.runOnUiThread { phone.changeIt(before) }
+        rule.until("the question") { shop.asked().count { it.endsWith("/find_records") } == asked + 1 }
+        assertTrue("nothing of it comes from this phone", phone.draft.isEmpty)
+        shop.set("""{"find":"good"}""")
         // The shop is asked for the record, and it decides what this person may see of it now.
         rule.until("it was read again") { phone.draft.row != null }
         assertEquals(asked + 1, shop.asked().count { it.endsWith("/find_records") })
@@ -160,8 +162,17 @@ class LetGoFormTest {
         assertEquals(listOf("name" to "Maria Lima", "city" to null), phone.compared(line.news.value.mine.first { it.id == phone.shown }, seen).map { it.field.key to it.mine }.sortedBy { it.first == "city" })
         assertEquals("SOMEWHERE ELSE", seen.values["city"])
         rule.onNodeWithText(word(R.string.buttonMine)).assertHeightIsAtLeast(44.dp)
+        val mine = line.news.value.mine.first { it.id == phone.shown }
+        fun keeps() = shop.asked().count { it.endsWith("/keep_mine") }
+        rule.runOnUiThread { phone.keepMine(mine, seen.copy(hash = "0".repeat(64))) }
+        rule.waitForIdle()
+        assertEquals("that is not the one on the screen", 0, keeps())
         tap(R.string.buttonMine)
         says(Say.Saved)
+        rule.runOnUiThread { phone.show(mine.id); phone.keepMine(mine, seen) }
+        rule.waitForIdle()
+        assertEquals("nothing stands on the screen to compare", 1, keeps())
+        rule.runOnUiThread { phone.show(line.news.value.mine.first { it.over == mine.id }.id) }
         assertEquals(seen.rowVersion, line.news.value.mine.first { it.id == phone.shown }.record?.rowVersion)
     }
 
