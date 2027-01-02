@@ -566,6 +566,24 @@ final class MainPath: ShopCase {
     shot("joined")
   }
 
+  /// The line goes and comes back while a person writes. The keyboard stays, and the next letters go into the same box.
+  func test_a_lost_line_does_not_take_the_keyboard_away() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    fill("name", "Mar")
+    let box = see("box-name"), doors = server.calls.filter { $0.path.hasSuffix("door") }.count
+    server.down = true
+    Thread.sleep(forTimeInterval: 3)
+    server.down = false
+    let back = XCTNSPredicateExpectation(predicate: NSPredicate { [server] _, _ in server!.calls.filter { $0.path.hasSuffix("door") }.count > doors }, object: nil)
+    XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 20 * Self.slow), .completed, "the line did not come back")
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertEqual(box.value(forKey: "hasKeyboardFocus") as? Bool, true, "the keyboard went away")
+    app.typeText("ia")
+    XCTAssertEqual(box.value as? String, "Maria")
+  }
+
   func test_a_code_that_fits_several_boxes_asks() {
     launch(language: "en")
     app.buttons["Open your own shop"].tap()
