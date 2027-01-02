@@ -277,3 +277,18 @@ it('"the same words are in the book" goes when the book is replaced by one witho
   expect([state(ONE), often(practice.files(), 'SAMPLE, ANA')]).toEqual(['saved', 1]);
   practice.close();
 });
+
+it('one record is the proof of one entry: the first customer is deleted at the desk, and the next one with the same words gets its number', async () => {
+  let at = 0;
+  const name = db();
+  const person = { after: (files: Files) => (++at === 2 ? phone(files) : files), before: (files: Files) => (at === 1 ? (at++, phone(newestGone(files))) : files) };
+  const first = await tab(name, { person });
+  await first.practice.save(ANA, ONE); await first.ends(ONE, 'saved');
+  await first.practice.save(ANA, TWO); await takeFound(first.practice); await first.ends(TWO, 'saved');
+  const told = ({ page, practice }: typeof first) => [often(practice.files(), 'SAMPLE, ANA'), [...practice.stored()], page().jobs.get(ONE)?.state, reason(page(), ONE), page().jobs.get(TWO)?.state];
+  expect(told(first)).toEqual([1, [TWO], 'undone', 'row_gone', 'saved']);
+  first.practice.close();
+  const again = await tab(name);
+  expect(told(again)).toEqual([1, [TWO], 'undone', 'row_gone', 'saved']);
+  again.practice.close();
+});

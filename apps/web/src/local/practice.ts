@@ -25,7 +25,8 @@ export interface Parts { keep: Keep; checker: Checker; computers: Computers; pro
 export interface Options {
   onEvent(event: LiveEvent): void;
   /** Another tab threw the book away. Nothing that this one said is true any more, and it has ended. */
-  onGone?(why: 'open_elsewhere' | 'closed'): void;
+  /** The book is gone. Without a reason the browser closed it, and what it held can be there or not. */
+  onGone?(why?: 'open_elsewhere'): void;
   /** Milliseconds between two letters. 0 is as fast as the program takes them. */
   pace?: number;
   /** Milliseconds that the old computer stays off after a cut, so a person sees that it is off. */
@@ -163,13 +164,18 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   const wrote = (e: Entry) => { written.set(e.view.id, e.view.stateVersion); };
   const isSaved = (e: Entry) => e.view.state === 'saved';
   let missing: { head: Head; of: number; lost: Map<string, Lost> } | undefined;
+  const keyOf = ({ row, view }: Entry) => row?.key ?? view.receipt?.changedRowKey;
+  const savedAt = ({ view }: Entry) => view.receipt?.rev ?? 0;
   /** The saved entries whose record is not in the kept book as it was saved. Worked out anew for each book and never written down. */
   function lost(): ReadonlyMap<string, Lost> {
     const saved = line.filter(isSaved);
     if (missing?.head === head && missing.of === saved.length) return missing.lost;
     const rows = checker.rows(head.files);
     const found = new Map<string, Lost>();
-    for (const { view, row } of saved) {
+    for (const e of saved) {
+      const { view, row } = e;
+      // One record is the proof of one entry. When somebody deletes it at the old computer, the program gives its number to the next customer.
+      if (saved.some((x) => keyOf(x) === keyOf(e) && savedAt(x) > savedAt(e))) { found.set(view.id, 'gone'); continue; }
       // An entry of an older version of this page has only its receipt.
       const as = (now: BookRow) => (row ? now.key === row.key && JSON.stringify(now.bytes) === JSON.stringify(row.bytes) : !!view.receipt?.fields.every((f) => f.found === undefined || valuesOf(now)[f.key] === f.found));
       if (!rows.some(as)) found.set(view.id, row && rows.some((now) => now.key === row.key) ? 'changed' : 'gone');
@@ -487,7 +493,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   /** True when the book was thrown away. Then this page has nothing more to say about it. */
   const gone = (error: unknown) => {
     if (!(error instanceof KeepError) || (error.why !== 'gone' && error.why !== 'lost')) return false;
-    if (!ended) { close(); onGone?.(error.why === 'gone' ? 'open_elsewhere' : 'closed'); }
+    if (!ended) { close(); onGone?.(error.why === 'gone' ? 'open_elsewhere' : undefined); }
     return true;
   };
 
@@ -700,7 +706,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     if (!old) return undefined;
     if (old.job.kind !== 'add' || JSON.stringify(old.job.values) !== JSON.stringify(values)) throw new Error('Job number reused with a different body');
     // The record of another customer with the same words, who is saved, is not this one.
-    const ofAnother = (row: BookRow) => line.some((e) => e !== old && isSaved(e) && !lost().has(e.view.id) && (e.row?.key ?? e.view.receipt?.changedRowKey) === row.key);
+    const ofAnother = (row: BookRow) => line.some((e) => e !== old && isSaved(e) && !lost().has(e.view.id) && keyOf(e) === row.key);
     const canBeThere = old.doubt && checker.rows(head.files).some((row) => (looked ? isSame(old, row) && !ofAnother(row) : canBe(old, row)));
     const waits = !questions.some((q) => q.entry === id) && ['set_aside', 'conflict', 'unsure'].includes(old.view.state);
     // The same question comes again, so the page has to say why.

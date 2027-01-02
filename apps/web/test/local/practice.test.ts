@@ -26,7 +26,7 @@ async function tab(name: string, { typing, change = (keep) => keep }: { typing?:
   const keep = change(await openKeep(name));
   let page = initial('');
   const left = gate();
-  const gone = vi.fn((_why: string) => left.open());
+  const gone = vi.fn((_why?: string) => left.open());
   const job = (id: string): JobInSnapshot | undefined => page.jobs.get(id);
   const state = (id: string) => job(id)?.state;
   const { ends, heard } = waits(state);
@@ -105,7 +105,7 @@ it('two tabs that find the same entry in doubt keep one record and one receipt',
     const one = [first, second][tap % 2]!.practice;
     await one.choose('last', one.question()?.number ?? '');
     await one.save(values('ANA'), ONE);
-    await new Promise((done) => setTimeout(done, 60));
+    await vi.waitFor(() => expect(one.question() ?? one.stored().has(ONE)).toBeTruthy(), { timeout: 4000 });
   }
   for (const one of [first, second]) { expect(one.state(ONE)).toBe('saved'); expect(one.practice.stored().has(ONE)).toBe(true); expect(one.page().needSnapshot).toBe(false); }
   // The tab that lost goes on from the book of the other one.
@@ -189,7 +189,7 @@ it.each(['by itself', 'look', 'save'] as const)('somebody deletes the data of th
   if (how === 'look') await practice.check();
   if (how === 'save') await expect(practice.save(values('BEA'), TWO)).rejects.toMatchObject({ why: 'open_elsewhere' });
   await left;
-  expect(gone.mock.calls).toEqual([['closed']]);
+  expect(gone.mock.calls).toEqual([[undefined]]);
 });
 it('a page that closes by itself does not say that its book is gone', async () => {
   const { practice, gone } = await tab(database());

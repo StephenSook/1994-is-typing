@@ -156,9 +156,9 @@ test('somebody deletes the data of this site under an open page: nothing says Sa
       ask.onerror = ask.onblocked = () => { fail(Error('not deleted')); };
     }));
   }
-  await expect(page.locator('.offer')).toContainText('This browser does not let us keep anything.');
+  await expect(shop.button(/^Start practice/)).toBeVisible();
   await expect(page.getByText('Saved in this browser')).toHaveCount(0);
-  await shop.button('Try again').click();
+  await shop.button(/^Start practice/).click();
   await expect(page.locator('.offer')).toHaveCount(0, { timeout: 40000 });
 });
 

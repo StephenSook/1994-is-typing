@@ -3,7 +3,7 @@ import { emptied } from '../phone/page';
 import { atRest, letGo, practising, type NotStarted, type NowStore } from './now';
 import type { Connect, Practise } from './useLine';
 
-const why = (error: unknown) => (error instanceof Error && 'why' in error ? (error.why as NotStarted) : 'broken');
+const why = (error: unknown) => (error instanceof Error && 'why' in error ? (error.why as NotStarted | undefined) : 'broken');
 
 interface Options {
   now: NowStore; session: Session; practise: Practise; newBook: boolean;
