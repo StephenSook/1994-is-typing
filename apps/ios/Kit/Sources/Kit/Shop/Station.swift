@@ -441,7 +441,10 @@ public struct Found: Sendable, Equatable, Identifiable {
     let (time, date) = (clock.steady(), clock.now())
     switch word {
     case .knocks: book.knocks()
-    case .opens: book.lineOpens()
+    case .opens:
+      pictures = [lives]
+      book.lineOpens()
+    case .asks: pictures.append(lives)
     case .ends: book.lineEnds()
     case .lost: book.lost()
     case .job(let job): book.hint(job, time, date)
@@ -449,7 +452,9 @@ public struct Found: Sendable, Equatable, Identifiable {
     case .picture(let jobs, let rights):
       // What was read under older rights can hold what this person may no longer see, so it goes before this picture counts.
       if book.rights > 0, rights > book.rights { otherRights(rights, line: true) }
-      book.picture(jobs, rights: rights, time, date)
+      let before = pictures.isEmpty ? lives : pictures.removeFirst(), old = Set(jobs.map(\.id).filter { lost.contains($0) && lives[$0] != before[$0] })
+      book.picture(jobs, before: old, rights: rights, time, date)
+      for id in old { had(id) }
     }
     settle()
   }
@@ -894,6 +899,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     case .good: answer(id, .success(said!))
     case .unknown:
       lives[id, default: 0] += 1
+      if book.facts(id)?.gone == true { lost.insert(id) }
       answer(id, .failure(Unclear.noSuchJob))
     }
     settle()
@@ -1001,10 +1007,14 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// Goes up when the shop says that it has no such number. What was sent before says nothing about its state then (rule 18).
   @ObservationIgnored private var lives: [String: Int] = [:]
+  /// The lives when each picture that did not come yet was asked for. It can show the shop as it was then, so what it says of an entry that
+  /// the shop did not know since is about the life before.
+  @ObservationIgnored private var pictures: [[String: Int]] = []
   /// An answer to something from before the shop said that it has no such number. The person is asked then, also one who was asked before.
   /// An undo takes nothing back twice.
   private func had(_ id: String) {
     guard let entry = mine.first(where: { $0.id == id }), entry.kind != .undo else { return }
+    lost.insert(id)
     book.had(id, clock.steady(), clock.now())
   }
   /// They begin anew, and the disk does not know it yet. So what it says of them is from the time before.

@@ -193,7 +193,7 @@ class Book(
     fun speaks(now: Long) { if (wire == Wire.Open) right = right.confirm(wireBegan, now) }
 
     /** A picture under rights that are not lower than the known ones. */
-    fun picture(jobs: List<Hint>, now: Long, time: Long, date: Long) {
+    fun picture(jobs: List<Hint>, now: Long, time: Long, date: Long, before: Set<String> = emptySet()) {
         if (now > rights) newRights(now)
         // It was made for the rights of now, whatever its line was opened under.
         wire = Wire.Open
@@ -202,7 +202,7 @@ class Book(
             lateNow(id)
             change(id) { one -> (if (one.plain) one.take() else one).let { it.copy(unnamed = id !in named && (it.facts.version > 0 || it.facts.taken || it.facts.gone)) } }
         }
-        for (job in jobs) hint(job, time, date)
+        for (job in jobs) if (job.id in before) follow(job.id, time) else hint(job, time, date)
         speaks(time)
     }
     /** One job on the line, or the answer to a call that makes a job (rules 1, 2 and 17). */

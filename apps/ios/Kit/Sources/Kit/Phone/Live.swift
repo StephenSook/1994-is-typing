@@ -13,6 +13,8 @@ import Foundation
 enum LineWord: Sendable, Equatable {
   /// The door is asked. There is a line now. It is gone, or there will be none.
   case knocks, opens, ends
+  /// A new picture was asked for. The first one of a line comes without that.
+  case asks
   /// A word never came, or nobody could read it.
   case lost
   case picture([Hint], rights: Int)
@@ -230,6 +232,7 @@ enum LineWord: Sendable, Equatable {
 
   private func askSnapshot() {
     guard cancelAsk == nil, send(.need_snapshot) else { return }
+    onWord(.asks)
     owedSince = clock.steady()
     let id = generation
     cancelAsk = clock.later(Times.pictureLimit) { [weak self] in

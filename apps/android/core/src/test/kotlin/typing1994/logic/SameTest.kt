@@ -410,6 +410,22 @@ class SameTest {
         line.tryAgainQuietly(this); settle()
         assertTrue("the control", line.news.value.isForgotten(entry().id))
         return line
+    }
+
+    @Test fun `a picture that was asked for before the shop forgot an entry says nothing about the one that went again`() = runTest {
+        val line = forgotten()
+        line.sendAgain(entry().id); settle()
+        assertEquals("the control: it went again", Say.Waiting, line.says())
+        val old = JobInSnapshot(entry().id, JobKind.Add, JobState.Refused, 2, reason = "why")
+        fun shows(seq: Long) { wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = 41, eventNo = 100, jobs = listOf(old))); settle() }
+        shows(1)
+        assertEquals("it was asked for before that", Say.Waiting, line.says())
+        line.again(); settle()
+        shows(1)
+        assertEquals("the control: one that was asked for since counts", Say.Refused, line.says())
+        line.close()
+    }
+
     @Test fun `an old answer in the moment of the send stops it`() = runTest {
         var orders = 0
         for (yields in 0 until 60) {

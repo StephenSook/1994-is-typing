@@ -20,6 +20,7 @@ import Testing
       case .opens: book.lineOpens()
       case .ends: book.lineEnds()
       case .lost: book.lost()
+      case .asks: break
       case .job(let job): book.hint(job, time, now)
       case .speaks: book.speaks(time)
       case .picture(let jobs, let rights): book.picture(jobs, rights: rights, time, now)

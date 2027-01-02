@@ -322,7 +322,8 @@ class Line(
         if (state.value.link == Link.Ended) return
         when (word) {
             LineWord.Knocks -> book.knocks()
-            LineWord.Opens -> book.lineOpens()
+            LineWord.Opens -> { pictures = listOf(lives.toMap()); book.lineOpens() }
+            LineWord.Asks -> pictures += lives.toMap()
             LineWord.Ends -> book.lineEnds()
             LineWord.Lost -> book.lost()
             LineWord.Speaks -> book.speaks(steady())
@@ -330,7 +331,11 @@ class Line(
             is LineWord.Picture -> {
                 // What was read under older rights can hold what this person may no longer see, so it goes before this picture counts.
                 if (book.rights in 1 until word.rights) otherRights(word.rights, line = true)
-                book.picture(word.jobs, word.rights, steady(), now())
+                val before = pictures.firstOrNull() ?: lives
+                pictures = pictures.drop(1)
+                val old = word.jobs.map { it.id }.filter { it in lost && lives[it] != before[it] }.toSet()
+                book.picture(word.jobs, word.rights, steady(), now(), old)
+                old.forEach(::had)
             }
         }
         settle()
@@ -485,7 +490,7 @@ class Line(
         }
     }
     private fun answered(number: Int, id: String, said: JobInSnapshot?, isNow: Boolean) {
-        when (book.answer(number, said, proves = said?.proves(state.value.mine.find { it.id == id }) == true, steady())) {
+        when (val meant = book.answer(number, said, proves = said?.proves(state.value.mine.find { it.id == id }) == true, steady())) {
             // The shop said since then that it has no such number, so the job in it is from before (rule 18). But the rights that it names are of the
             // person who is here, and the shop once had the entry.
             Book.Meaning.Nothing -> if (said != null && isNow) { heardRights(said.rights); had(id) } else return
@@ -494,6 +499,7 @@ class Line(
             Book.Meaning.Good -> answer(id) { it.complete(checkNotNull(said)) }
             is Book.Meaning.Unknown -> {
                 lives[id] = (lives[id] ?: 0) + 1
+                if (meant.knew) lost += id
                 answer(id) { it.completeExceptionally(NoSuchJob()) }
             }
         }
@@ -853,12 +859,23 @@ class Line(
     /** Goes up when the shop says that it has no such number. What was sent before says nothing about its state then (rule 18). */
     private val lives = mutableMapOf<String, Int>()
     /**
+     * The lives when each picture that did not come yet was asked for. It can show the shop as it was then, so what it says of an entry that the
+     * shop did not know since is about the life before.
+     */
+    private var pictures = listOf<Map<String, Int>>()
+    /**
+     * What the shop had once and did not know later. Of any other entry nobody knows that it was there before, and then a picture that names it says
+     * that it arrived by now.
+     */
+    private val lost = mutableSetOf<String>()
      * An answer to something from before the shop said that it has no such number. The person is asked then, also one who was asked before.
      * An undo takes nothing back twice.
      */
     private fun had(id: String) {
         val entry = state.value.mine.find { it.id == id } ?: return
-        if (entry.kind != JobKind.Undo) book.had(id, steady(), now())
+        if (entry.kind == JobKind.Undo) return
+        lost += id
+        book.had(id, steady(), now())
     }
     /** Nothing that was heard of this number counts any more. */
     private fun begins(id: String) {
