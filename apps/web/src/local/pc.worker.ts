@@ -6,9 +6,10 @@ import { onMenu, openCustomer, Stop, typeCustomer, type Frame, type Pc, type Pla
 
 export type Files = [name: string, bytes: Uint8Array][];
 export interface Start { engine: string; /** Not compiled yet. Each worker compiles its own, once. */ wasm: Uint8Array<ArrayBuffer>; files: Files; today: string; seconds: number }
-export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' | 'last' | 'nights' | 'cut' | 'rest' | 'off' };
+export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'press'; letter: number; scan: number } | { op: 'files' | 'last' | 'nights' | 'cut' | 'rest' | 'off' };
 export type Answer =
   | { t: 'frame'; cells: Uint8Array; colours: Uint8Array; cursor: [number, number] }
+  | { t: 'pressed'; at: Frame } // the screen right before a person's own key went in
   | { t: 'tell'; step: Exclude<Step, { step: 'starting' }> }
   | { t: 'disk'; files?: Files } // the disk, in the moment when the plug was pulled
   | { t: 'done'; result: unknown }
@@ -214,6 +215,22 @@ let filming = false;
 let shownAt = 0;
 
 const disk = (): Files => M.FS.readdir(BOOK).filter((n) => !/^\.\.?$/.test(n)).map((n) => [n, M.FS.readFile(`${BOOK}/${n}`)]);
+/** A person's own keys, one after another. Each one waits until the program took the one before it and its screen stands still, so the page knows at which place it went in. */
+let keys = Promise.resolve();
+async function byHand({ letter, scan }: { letter: number; scan: number }) {
+  const own = session;
+  const end = performance.now() + 2000;
+  for (let was = ''; performance.now() < end; await sleep(8)) {
+    if (session !== own) return;
+    const { cells, cursor } = frame();
+    const now = `${cells.join()}${cursor.join()}`;
+    if (!pc.waiting() && now === was) break;
+    was = now;
+  }
+  if (session !== own || !own) return;
+  say({ t: 'pressed', at: frame() });
+  pc.press(letter, scan);
+}
 /** What this computer was given. Before the first key of an entry its disk must still be that, byte for byte. */
 let given: Files = [];
 function untouched() {
@@ -230,6 +247,7 @@ const jobs = {
   start: (ask: Extract<Ask, { op: 'start' }>) => start(ask.start),
   type: (ask: Extract<Ask, { op: 'type' }>) => typeCustomer(pc, ask.plan, (step) => { if ('step' in step && step.step === 'starting') untouched(); else say({ t: 'tell', step }); }),
   open: (ask: Extract<Ask, { op: 'open' }>) => openCustomer(pc, ask.plan),
+  press: (ask: Extract<Ask, { op: 'press' }>) => (keys = keys.then(() => byHand(ask))),
   files: async () => disk(),
   last: async () => last(),
   cut: async () => { let files: Files | undefined; try { files = last(); } catch { session = ''; } say({ t: 'disk', files }); },
@@ -238,6 +256,8 @@ const jobs = {
   rest: async () => { resting = true; tell('wc-pause'); },
 };
 
+/** Nobody waits for the end of these. */
+const ALONE = new Set<Ask['op']>(['cut', 'off', 'press']);
 /** After these the computer is off. */
 const OFF = new Set<Ask['op']>(['last', 'cut', 'off']);
 self.addEventListener('message', (e: MessageEvent<Ask | undefined>) => {
@@ -247,7 +267,7 @@ self.addEventListener('message', (e: MessageEvent<Ask | undefined>) => {
   if (resting && !OFF.has(ask.op) && ask.op !== 'start') tell('wc-resume');
   resting = false;
   (jobs[ask.op] as (a: Ask) => Promise<unknown>)(ask).then(
-    (result) => { const off = OFF.has(ask.op); if (!off) show(); if (off || ask.op === 'rest') filming = false; if (ask.op !== 'off' && ask.op !== 'cut') say({ t: 'done', result }); },
+    (result) => { const off = OFF.has(ask.op); if (!off) show(); if (off || ask.op === 'rest') filming = false; if (!ALONE.has(ask.op)) say({ t: 'done', result }); },
     (error: unknown) => { show(); say(error instanceof Stop ? { t: 'stop', how: error.how, reason: error.reason } : { t: 'stop', how: 'broken', reason: String(error) }); },
   );
 });
