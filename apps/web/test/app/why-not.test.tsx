@@ -26,7 +26,7 @@ async function opened() {
   const book: { row?: RecordRow | Error } = { row: version(1) };
   const room = { full: false };
   const find = vi.fn(async () => { if (book.row instanceof Error) throw book.row; return book.row ? [book.row] : []; });
-  const all = await openPage({ now: { shopId: SHOP }, line: { find }, room });
+  const all = await openPage({ now: { shopId: SHOP, link: 'open' }, line: { find }, room });
   await user.click(button('More'));
   await user.click(button('Find a record'));
   await user.keyboard('ann{Enter}');
@@ -84,6 +84,8 @@ const REASONS: [what: string, says: string[], make: (all: Opened) => Promise<unk
   ['the record is gone', ['Nothing found.'], async (all) => { all.book.row = undefined; await loses(all); await waitFor(() => expect(foot()).toContain('Nothing found.')); }],
   ['the record has to be read again and the phone is offline', ['Your phone is offline'], async ({ store }) => { await act(async () => void store.set({ ...hidden(store.get()), phone: { ...store.get().phone, offline: true } })); }],
   ['the record has to be read again and the page gave its line up', ['Try again'], async ({ store }) => { await act(async () => void store.set({ ...hidden(store.get()), link: 'closed' })); expect(foot()).not.toContain('This takes a moment.'); }],
+  ...([['busy', 'All computers are busy.'], ['lost', 'The connection is lost.'], ['opening', 'The old computer does not answer.'], ['off', 'The old computer is not connected yet.']] as const).map(([link, says]): typeof REASONS[number] =>
+    [`the record has to be read again and the line is ${link}`, [says], async ({ store }) => { await act(async () => void store.set({ ...hidden(store.get()), link })); expect(foot()).not.toContain('This takes a moment.'); }]),
   ['the words are for another shop', ['These words were not written for this shop.'], ({ store }) => act(async () => void store.set({ shopId: OTHER }))],
   ['this phone has no room', ['This phone has no room to keep it.'], async ({ room }) => { room.full = true; }],
 ];
@@ -100,9 +102,10 @@ it.each(REASONS.flatMap(([what, says, make]) => [false, true].map((old) => [what
   if (says[0] !== 'Name') await waitFor(() => expect(plain(document.querySelector('.ph [role=status]')!.textContent ?? '')).toContain(says[0] === 'Try again' ? '' : says[0]!), { timeout: 3000 });
 });
 
-it.each([false, true])('the words may be in already, and the record changes while that question stands there: what the shop has comes first, and then the question again (after the error of a search: %s)', async (old) => {
+const ASKS = 'It may be in already. Save it again?';
+/** Ann's record is open with "2 Way", and Save asks if those words go again: another tab has sent the same ones meanwhile. */
+async function asked(old = false) {
   for (const name of ['warn', 'error'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
-  const ASKS = 'It may be in already. Save it again?';
   const all = await opened();
   const row = { key: '923', rowVersion: 1, seenHash: '1'.repeat(64) };
   const change = mine({ address: '2 Way' }, { kind: 'edit', shopId: SHOP, row, refused: true });
@@ -110,20 +113,72 @@ it.each([false, true])('the words may be in already, and the record changes whil
   act(() => all.store.set({ mine: all.session.mine() }));
   await user.click(page.getAllByRole('button').find((b) => b.closest('.last'))!);
   await user.click(button('Change it'));
-  // Another tab saved the same words meanwhile.
   all.session.mark(change.id, { kin: change.id, heirs: [OTHER] });
-  all.session.remember({ ...change, refused: undefined, id: OTHER, kin: change.id, heirs: [OTHER], tried: true });
+  const other = { ...change, refused: undefined, id: OTHER, kin: change.id, heirs: [OTHER], tried: true };
+  all.session.remember(other);
   await all.turns(version(1), 2);
   if (old) await all.searches();
   await user.click(button('Save'));
   expect(foot()).toContain(ASKS);
+  return { ...all, other };
+}
+const reads = async () => { await act(async () => undefined); if (page.queryByRole('button', { name: (n) => plain(n) === 'Load it again' })) await user.click(button('Load it again')); };
+
+it.each([false, true])('the words may be in already, and the record changes while that question stands there: what the shop has comes first, and then the question again (after the error of a search: %s)', async (old) => {
+  const all = await asked(old);
   await all.turns(version(2, { city: 'OLINDA' }), 3);
   expect(foot()).toContain('Someone changed this');
   expect(foot()).not.toContain(ASKS);
   await user.click(button('Load it again'));
+  expect(foot()).not.toContain(ASKS);
   await user.click(button('Save'));
   expect(foot()).toContain(ASKS);
   expect(all.line.send).not.toHaveBeenCalled();
+});
+
+const NEWER = version(2, { address: '9 ROAD' });
+it.each<[string, (all: Awaited<ReturnType<typeof asked>>) => Promise<unknown>]>([
+  ['the shop tells of a newer one', ({ turns }) => turns(NEWER, 3)],
+  ['the values went and came back', async (all) => { all.book.row = NEWER; await loses(all); }],
+  ['it could not be read, and the next look works', async (all) => {
+    all.book.row = Error('no'); await loses(all);
+    await waitFor(() => expect(foot()).toContain('That did not work.'));
+    all.book.row = NEWER; await user.click(button('Try again'));
+  }],
+  ['the shop took the entry that it asked about', async ({ store, session, other, turns }) => {
+    session.mark(other.id, { taken: true }); await act(async () => void store.set({ mine: session.mine() })); await turns(NEWER, 3);
+  }],
+  ['that entry ends as a conflict', async ({ hear, turns }) => {
+    await hear({ t: 'job', headRev: 2, id: OTHER, kind: 'edit', state: 'conflict', stateVersion: 3 }); await turns(NEWER, 3);
+  }],
+])('somebody else changed the same box while "Save it again?" stood there, and %s: the question is over, both values stand there, and nothing went', async (_, make) => {
+  const all = await asked();
+  await make(all);
+  await waitFor(() => expect(foot()).toContain('Someone changed this'));
+  await reads();
+  for (const words of ['Someone changed this', '9 ROAD', '2 Way']) expect(foot()).toContain(words);
+  expect(foot()).not.toContain(ASKS);
+  expect(page.queryByRole('button', { name: /Save it again/ })).toBeNull();
+  expect(all.line.send).not.toHaveBeenCalled();
+}, 15000);
+
+it('the same record comes back as it was, so the question about it still stands', async () => {
+  const all = await asked();
+  await loses(all);
+  await waitFor(() => expect(foot()).toContain(ASKS));
+  expect(all.line.send).not.toHaveBeenCalled();
+});
+
+it('the open record is too large to be read, and that stands only above its own form, not under another entry', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const all = await opened();
+  all.session.remember(mine({ name: 'BOB' }, { shopId: SHOP, tried: true, taken: true }));
+  act(() => all.store.set({ mine: all.session.mine() }));
+  await all.turns(new Refused('findLarge'), 2);
+  await waitFor(() => expect(foot()).toContain(LARGE));
+  await user.click(page.getAllByRole('button').find((b) => b.closest('.last'))!);
+  expect(foot()).not.toContain(LARGE);
+  await waitFor(() => expect(plain(document.querySelector('.ph [role=status]')!.textContent ?? '')).not.toContain(LARGE), { timeout: 3000 });
 });
 
 it('both values of a box stand there, and an error that comes later stands under them', async () => {
