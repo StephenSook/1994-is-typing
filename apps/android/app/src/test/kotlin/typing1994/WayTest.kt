@@ -164,6 +164,21 @@ class WayTest {
         rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-name")) and androidx.compose.ui.test.hasText("Marila")).assertExists()
     }
 
+    /** The box would go from under the finger, and the keyboard with it. */
+    @Test fun `a box behind More stays when what was wrong in it is right`() {
+        open()
+        tap(R.string.buttonMore)
+        write("city", "S\u0142a")
+        tap(R.string.buttonMore)
+        rule.onNode(hasTestTag("box-city")).assertExists()
+        rule.onNode(hasTestTag("box-address")).assertExists()
+        write("city", "Sla")
+        rule.onNode(hasTestTag("box-city")).assertExists()
+        // A tap puts them away, because nothing is wrong any more.
+        tap(R.string.buttonMore)
+        rule.onNode(hasTestTag("box-city")).assertDoesNotExist()
+    }
+
     @Test fun `an answer that gets lost or cannot be read does not make a second record`() {
         open()
         for (net in listOf("unclear", "garbled")) {

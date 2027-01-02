@@ -714,6 +714,17 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     form.another()
     #expect(form.isEmpty && form.shown == nil)
   }
+  /// The box would go from under the finger, and the keyboard with it.
+  @Test func a_box_behind_more_stays_when_its_last_letter_goes() throws {
+    let (_, form) = try form(), city = try #require(form.fields.first { $0.key == "city" })
+    #expect(!form.seen(false).contains { $0.key == "city" }, "the control: it waits behind More")
+    form.change(city, to: "C")
+    #expect(form.seen(false).contains { $0.key == "city" })
+    form.change(city, to: "")
+    #expect(form.seen(false).contains { $0.key == "city" } && form.isEmpty)
+    form.another()
+    #expect(!form.seen(false).contains { $0.key == "city" }, "the next form begins with the first boxes")
+  }
   @Test func an_example_fits_every_box_and_says_that_it_is_one() throws {
     for order in [DateRule.Order.dmy, .mdy, .ymd] {
       for turn in 0..<3 {

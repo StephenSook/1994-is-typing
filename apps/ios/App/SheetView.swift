@@ -83,12 +83,7 @@ struct SheetView: View {
 
   // MARK: The boxes
 
-  /// Four boxes first. The others when the person wants them, or when something is in them or wrong with them.
-  private var seen: [Field] {
-    let first = form.fields.first
-    if form.bare { return form.fields.filter { form.values[$0.key] != nil } }
-    return more || form.row != nil ? form.fields : form.fields.filter { f in first.contains { $0.key == f.key } || form.values[f.key]?.isEmpty == false || form.ask == f.key }
-  }
+  private var seen: [Field] { form.seen(more) }
   @ViewBuilder private var open: some View {
     ForEach(seen, id: \.key) { InputRow(field: $0, form: form, box: $box, last: $0.key == seen.last?.key) { next(1) }.id($0.key) }
     if seen.count < form.fields.count { Button(Words.buttonMore) { withAnimation { more = true } }.buttonStyle(QuietButton()).padding(.top, 6) }

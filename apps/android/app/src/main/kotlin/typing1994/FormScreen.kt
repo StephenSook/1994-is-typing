@@ -49,6 +49,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -185,10 +186,15 @@ private fun OpenForm(form: Form, fields: List<Field>, onGo: (Page) -> Unit) {
     val draft = phone.draft
     val checks = remember(draft, form, words) { checkAll(draft, form, fields, words.reader) }
     var open by rememberSaveable { mutableStateOf(false) }
+    // They stay when what was wrong is right again: the person may still be writing there. A tap puts them away.
+    var stay by rememberSaveable { mutableStateOf(false) }
     val first = remember(fields) { firstBoxes(fields) }
     // A box behind "More" that needs a fix is never hidden, and filled ones are counted on the button.
     val rest = fields - first.toSet()
-    val more = open || draft.row != null || rest.any { f -> phone.ask.key == f.key || f.key in draft.unsure || !draft.values[f.key].isNullOrEmpty() && checks[f.key]?.problems?.isNotEmpty() == true }
+    val needs = rest.any { f -> phone.ask.key == f.key || f.key in draft.unsure || !draft.values[f.key].isNullOrEmpty() && checks[f.key]?.problems?.isNotEmpty() == true }
+    if (needs) SideEffect { stay = true }
+    val more = open || stay || needs || draft.row != null
+    val closes = open || stay && !needs
     val filled = if (more) 0 else rest.count { !draft.values[it.key].isNullOrEmpty() }
     val seen = if (more) first + rest else first
     for (f in seen) {
@@ -206,10 +212,10 @@ private fun OpenForm(form: Form, fields: List<Field>, onGo: (Page) -> Unit) {
         Say(listOfNotNull(words.t(R.string.reviewPaste), if (left.isEmpty()) null else "${words.t(R.string.unused)}: ${left.joinToString("; ") { isolate(it) }}").joinToString(" "), Type.label,
             Modifier.padding(horizontal = 20.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, LocalLook.current.muted)
     }
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.defaultMinSize(minHeight = 56.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !closes; if (closes) stay = needs }.defaultMinSize(minHeight = 56.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Say(words.t(R.string.buttonMore), Type.button, colour = LocalLook.current.action)
         if (filled > 0) Say(words.number(filled), Type.button, colour = LocalLook.current.muted)
-        Mark(if (open) Marks.up else Marks.down, 14.dp, LocalLook.current.action)
+        Mark(if (closes) Marks.up else Marks.down, 14.dp, LocalLook.current.action)
     }
     if (open) {
         Line()

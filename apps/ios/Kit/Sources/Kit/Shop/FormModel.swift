@@ -154,6 +154,13 @@ import Observation
   public var entry: Entry? { shown.flatMap { id in station.mine.first { $0.id == id } } }
   public var isEmpty: Bool { row == nil && values.values.allSatisfy(\.isEmpty) }
 
+  /// Four boxes first. The others when the person wants them, or when something is in them or wrong with them. One that
+  /// was written in stays when its last letter goes, because the finger and the keyboard are still there.
+  public func seen(_ more: Bool) -> [Field] {
+    let first = fields.first
+    if bare { return fields.filter { values[$0.key] != nil } }
+    return more || row != nil ? fields : fields.filter { f in first.contains { $0.key == f.key } || values[f.key] != nil || ask == f.key }
+  }
   /// The boxes this entry sends. Of an old record only the changed ones go, so nothing else in it can be touched.
   private var sends: [Field] { fields.filter { field in row.map { $0.values.isEmpty ? values[field.key] != nil : differs(values[field.key] ?? "", field, of: $0, form, reader) } ?? true } }
   public func checked(_ field: Field) -> Checked? {
